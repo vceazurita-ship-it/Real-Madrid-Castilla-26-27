@@ -28,6 +28,7 @@ import { traeJson } from "@/lib/hojaCsv";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { urlPostDelPartido } from "@/lib/post-partido";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
+import { Pases } from "@/components/sala/Pases";
 import { filaDelPlan, planEnElCampo, rumbo, type FilaPlan } from "@/lib/sala/rumbo";
 import { AvisoDominio, useTemporadaDescanso } from "./AvisoDominio";
 import { dominioSinPremio } from "@/lib/sala/dominio";
@@ -454,6 +455,9 @@ export function SalaPartido() {
                 <Campo p={partido} t={tVista} v={ventana} capa={capa} setCapa={setCapa} />
               </div>
             </div>
+
+            {/* 28/11/2026 (David, analista): mapa y matriz de pases, reproductor y secuencias al último cuarto; justo bajo el campo. */}
+            <Pases p={partido} t={tVista} v={ventana} />
 
             {plan && plan.cruces.length > 0 && <PlanEnCampo cruces={plan.cruces} jornada={plan.jornada} />}
 

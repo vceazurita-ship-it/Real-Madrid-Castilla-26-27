@@ -145,7 +145,7 @@ export function Panel({ titulo, detalle, children, className = "", derecha, id }
 }
 
 /** Un botón de pastilla (capas, tramos, filtros). */
-function Pastilla({ activa, onClick, children, desactivada, titulo }: { activa: boolean; onClick: () => void; children: ReactNode; desactivada?: boolean; titulo?: string }) {
+export function Pastilla({ activa, onClick, children, desactivada, titulo }: { activa: boolean; onClick: () => void; children: ReactNode; desactivada?: boolean; titulo?: string }) {
   return (
     <button
       type="button"
@@ -988,7 +988,7 @@ function imagenCalor(p: Partido, capas: { L: number[]; V: number[] } | null, sol
   return lienzo.toDataURL("image/png");
 }
 
-function Lineas() {
+export function Lineas() {
   const c = "rgba(160, 220, 255, 0.62)";
   return (
     <g fill="none" stroke={c} strokeWidth="2.2">

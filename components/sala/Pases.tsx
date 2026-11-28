@@ -1,0 +1,529 @@
+"use client";
+
+/**
+ * EL PANEL DE PASES DE LA SALA (28/11/2026, petición de David, analista):
+ * mapa de pases, matriz pasador × receptor interactiva, tramos de tiempo,
+ * reproductor cronológico con el vídeo de cada instante, completado e
+ * incompleto diferenciados y las secuencias que llegan al último cuarto.
+ * «Info más gestionable en tiempo real… veo demasiado xG»: aquí no hay xG.
+ *
+ * Las cuentas, en lib/sala/pases.ts. Como el resto de la sala, todo llega
+ * hasta el minuto que se ve (directo o repetición).
+ */
+
+import { useEffect, useMemo, useState } from "react";
+import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
+
+import { VideoOpta } from "@/components/opta/VideoOpta";
+import { Lineas, Panel, Pastilla, S } from "@/components/sala/piezas";
+import { nombreEquipoCorto, reloj, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
+import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuenciasUltimoCuarto, type Pase, type Secuencia, type TramoPase } from "@/lib/sala/pases";
+
+type Estado = "todos" | "ok" | "fallo";
+type Foco = { k: "pareja"; a: string; b: string } | { k: "pasa"; id: string } | { k: "recibe"; id: string } | { k: "secuencia"; n: number } | null;
+
+const FALLO = S.aviso;
+const px = (x: number) => x * 10.5;
+const py = (y: number) => (100 - y) * 6.8;
+const mezcla = (c: string, pct: number) => `color-mix(in srgb, ${c} ${Math.round(pct)}%, transparent)`;
+const pc = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : "—");
+const FINAL: Record<Secuencia["final"], { t: string; c: string }> = {
+  gol: { t: "gol", c: S.oro },
+  remate: { t: "remate", c: S.favor },
+  perdida: { t: "pérdida", c: FALLO },
+  parada: { t: "a balón parado", c: S.info },
+  sigue: { t: "sigue", c: S.tenue },
+};
+const VELOCIDADES = [
+  { ms: 1400, t: "lento" },
+  { ms: 700, t: "normal" },
+  { ms: 300, t: "rápido" },
+];
+
+export function Pases({ p, t, v }: { p: Partido; t: number; v: Ventana }) {
+  const [lado, setLado] = useState<Lado>(p.nuestro ?? "L");
+  const [tramo, setTramo] = useState<TramoPase>("arriba");
+  const [estado, setEstado] = useState<Estado>("todos");
+  const [conAbp, setConAbp] = useState(false);
+  const [foco, setFoco] = useState<Foco>(null);
+  const [minPases, setMinPases] = useState(3);
+  /* El reproductor: qué pase (por su índice en la lista) y con qué firma de filtros; si cambian los filtros, vuelve al principio. */
+  const [rep, setRep] = useState<{ firma: string; idx: number } | null>(null);
+  const [play, setPlay] = useState(false);
+  const [vel, setVel] = useState(700);
+
+  /* Dos del mismo apellido (Martínez, 5 y 16): con el dorsal delante, si no, no se sabe quién es. */
+  const repetidos = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const j of p.jugadores.values()) n.set(`${j.lado}|${j.corto}`, (n.get(`${j.lado}|${j.corto}`) ?? 0) + 1);
+    return n;
+  }, [p]);
+  const nombre = (id: string) => {
+    const j = p.jugadores.get(id);
+    if (!j) return "?";
+    return (repetidos.get(`${j.lado}|${j.corto}`) ?? 0) > 1 && j.dorsal ? `${j.corto} (${j.dorsal})` : j.corto;
+  };
+  const dorsal = (id: string) => p.jugadores.get(id)?.dorsal ?? "";
+  const color = lado === "L" ? p.local.color : p.visitante.color;
+  const corto = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
+
+  const enTramo = useMemo(() => {
+    if (tramo === "arriba") return (parte: number, min: number) => min >= v.desde && min <= v.hasta && (!v.parte || parte === v.parte);
+    const n = Number(tramo.slice(1));
+    return (parte: number, min: number) => bloqueDe(parte, min) === n;
+  }, [tramo, v.desde, v.hasta, v.parte]);
+
+  const todos = useMemo(() => pasesHasta(p, t), [p, t]);
+  const delTramo = useMemo(() => todos.filter((x) => x.lado === lado && enTramo(x.parte, x.min) && (conAbp || !x.saque)), [todos, lado, enTramo, conAbp]);
+  const m = useMemo(() => matriz(p, delTramo), [p, delTramo]);
+
+  const secuencias = useMemo(() => secuenciasUltimoCuarto(p, t), [p, t]);
+  const susSecuencias = useMemo(() => secuencias.filter((s) => s.lado === lado && enTramo(s.parte, s.desde) && s.completados >= minPases), [secuencias, lado, enTramo, minPases]);
+  const secFoco = foco?.k === "secuencia" ? (susSecuencias[foco.n] ?? null) : null;
+
+  const visibles = useMemo(() => {
+    if (secFoco) return secFoco.pases;
+    return delTramo.filter((x) => {
+      if (estado === "ok" && !x.ok) return false;
+      if (estado === "fallo" && x.ok) return false;
+      if (!foco) return true;
+      if (foco.k === "pareja") return x.jugador === foco.a && x.receptor === foco.b;
+      if (foco.k === "pasa") return x.jugador === foco.id;
+      if (foco.k === "recibe") return x.receptor === foco.id;
+      return true;
+    });
+  }, [delTramo, estado, foco, secFoco]);
+
+  const firma = `${lado}|${tramo}|${estado}|${conAbp}|${JSON.stringify(foco)}|${minPases}`;
+  const idx = rep && rep.firma === firma ? Math.min(rep.idx, visibles.length - 1) : null;
+  const actual = idx != null && idx >= 0 ? visibles[idx] : null;
+  const ir = (i: number) => setRep({ firma, idx: Math.max(0, Math.min(visibles.length - 1, i)) });
+
+  /* Reproducir: un pase cada `vel` ms; al llegar al último, se para (sin setState en el efecto: `sonando` ya lo dice). */
+  const sonando = play && idx != null && visibles.length > 0 && idx < visibles.length - 1;
+  useEffect(() => {
+    if (!sonando) return;
+    const id = window.setInterval(() => setRep((r) => ({ firma, idx: r && r.firma === firma ? r.idx + 1 : 0 })), vel);
+    return () => window.clearInterval(id);
+  }, [sonando, vel, firma]);
+
+  const cambiaFoco = (f: Foco) => {
+    setPlay(false);
+    setFoco((ahora) => (JSON.stringify(ahora) === JSON.stringify(f) ? null : f));
+  };
+
+  /* Las cifras de la cabecera: sin xG, lo que se puede corregir desde la banda. */
+  const resumen = useMemo(() => {
+    const ok = delTramo.filter((x) => x.ok);
+    return {
+      intentos: delTramo.length,
+      ok: ok.length,
+      progresivos: ok.filter((x) => x.progresivo).length,
+      alCuarto: ok.filter((x) => x.fx >= ULTIMO_CUARTO).length,
+      largos: delTramo.filter((x) => metros(x) >= 30),
+      largosOk: delTramo.filter((x) => metros(x) >= 30 && x.ok).length,
+    };
+  }, [delTramo]);
+  const porBloque = useMemo(() => {
+    const n = BLOQUES.map(() => ({ L: 0, V: 0 }));
+    for (const s of secuencias) if (s.completados >= minPases) n[bloqueDe(s.parte, s.desde)][s.lado]++;
+    return n;
+  }, [secuencias, minPases]);
+  const hayBloque = useMemo(() => {
+    const h = BLOQUES.map(() => false);
+    for (const x of todos) h[bloqueDe(x.parte, x.min)] = true;
+    return h;
+  }, [todos]);
+  const maxBloque = Math.max(1, ...porBloque.map((b) => Math.max(b.L, b.V)));
+  const remates = susSecuencias.filter((s) => s.final === "remate" || s.final === "gol").length;
+
+  const textoFoco = !foco
+    ? ""
+    : foco.k === "pareja"
+      ? `${nombre(foco.a)} → ${nombre(foco.b)}`
+      : foco.k === "pasa"
+        ? `pases de ${nombre(foco.id)}`
+        : foco.k === "recibe"
+          ? `pases a ${nombre(foco.id)}`
+          : secFoco
+            ? `secuencia del ${reloj(secFoco.desde, secFoco.parte)}`
+            : "";
+  const nombreTramo = tramo === "arriba" ? v.nombre : `${BLOQUES.find((b) => b.k === tramo)?.t}`;
+
+  /* Lo que se pinta: en el reproductor, el pase actual y los cuatro anteriores; si no, todos los visibles. */
+  /* En una secuencia, la cadena entera: lo ya jugado encendido y lo que falta, tenue. */
+  const pintar: { x: Pase; peso: number }[] = secFoco && idx != null ? visibles.map((x, k) => ({ x, peso: k <= idx ? 1 : 0.05 })) : actual && idx != null ? visibles.slice(Math.max(0, idx - 4), idx + 1).map((x, k, arr) => ({ x, peso: (k + 1) / arr.length })) : visibles.map((x) => ({ x, peso: 0 }));
+
+  return (
+    <Panel
+      id="sala-pases"
+      titulo="Pases"
+      detalle={
+        <>
+          Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto ({nombreTramo}). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
+          <span style={{ color: FALLO }}>discontinua naranja</span>, fallado. Ataca siempre hacia la derecha.
+        </>
+      }
+      derecha={
+        <div className="flex rounded-full p-0.5" role="group" aria-label="Equipo" style={{ border: `1px solid ${S.borde}` }}>
+          {(["L", "V"] as Lado[]).map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={lado === l}
+              onClick={() => {
+                setLado(l);
+                setFoco(null);
+                setPlay(false);
+              }}
+              className="min-h-[30px] rounded-full px-3 py-1 text-[12px] font-bold"
+              style={{ background: lado === l ? mezcla(l === "L" ? p.local.color : p.visitante.color, 30) : "transparent", color: lado === l ? S.texto : S.suave }}
+            >
+              {corto(l)}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {/* MANDOS: tramo, completado o no, balón parado. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.tenue }}>Tramo</span>
+        <Pastilla activa={tramo === "arriba"} onClick={() => setTramo("arriba")} titulo="El mismo tramo que «Mirar», arriba">
+          Como arriba
+        </Pastilla>
+        {BLOQUES.map((b, i) => (
+          <Pastilla key={b.k} activa={tramo === b.k} onClick={() => setTramo(b.k)} desactivada={!hayBloque[i]}>
+            {b.t}
+          </Pastilla>
+        ))}
+      </div>
+      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+        <Pastilla activa={estado === "todos"} onClick={() => setEstado("todos")}>Todos</Pastilla>
+        <Pastilla activa={estado === "ok"} onClick={() => setEstado("ok")}>Completados</Pastilla>
+        <Pastilla activa={estado === "fallo"} onClick={() => setEstado("fallo")}>Fallados</Pastilla>
+        <Pastilla activa={conAbp} onClick={() => setConAbp((c) => !c)} titulo="Saques de banda, de puerta y córners">
+          {conAbp ? "Con saques" : "Sin saques"}
+        </Pastilla>
+        {foco && (
+          <button type="button" onClick={() => cambiaFoco(null)} className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold" style={{ background: "rgba(233,196,106,0.16)", color: S.oro, border: `1px solid ${S.oro}` }} title="Quitar el filtro">
+            {textoFoco} <X size={13} aria-hidden />
+          </button>
+        )}
+      </div>
+
+      {/* CIFRAS DEL TRAMO */}
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: pc(resumen.ok, resumen.intentos) },
+          { t: "Progresivos", v: String(resumen.progresivos), d: "acercan un 25 % o más" },
+          { t: "Al último cuarto", v: String(resumen.alCuarto), d: "completados que acaban ahí" },
+          { t: `Secuencias ${minPases}+ al último cuarto`, v: String(susSecuencias.length), d: `${remates} con remate` },
+        ].map((k) => (
+          <div key={k.t} className="rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: S.tenue }}>{k.t}</p>
+            <p className="font-mono text-[22px] font-bold tabular-nums" style={{ color: S.texto }}>{k.v}</p>
+            <p className="text-[11px]" style={{ color: S.tenue }}>{k.d}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {/* MAPA */}
+        <div className="min-w-0">
+          <svg viewBox="-24 -16 1098 712" className="block h-auto w-full" role="img" aria-label={`Mapa de pases de ${corto(lado)}`}>
+            <defs>
+              <marker id="pases-ok" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+                <path d="M0,0 L10,5 L0,10 z" fill={color} />
+              </marker>
+              <marker id="pases-actual" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+                <path d="M0,0 L10,5 L0,10 z" fill={S.oro} />
+              </marker>
+            </defs>
+            <rect x="0" y="0" width="1050" height="680" fill="#082A1F" />
+            <Lineas />
+            <line x1={px(ULTIMO_CUARTO)} y1="2" x2={px(ULTIMO_CUARTO)} y2="678" stroke={S.oro} strokeOpacity="0.55" strokeWidth="2" strokeDasharray="10 8" />
+            <text x={px(ULTIMO_CUARTO) + 8} y="24" fontSize="17" fontWeight="700" fill={S.oro} fillOpacity="0.85">
+              último cuarto
+            </text>
+            {pintar.map(({ x, peso }) => {
+              const esActual = actual?.i === x.i;
+              const c = esActual ? S.oro : x.ok ? color : FALLO;
+              const op = actual ? 0.25 + 0.75 * peso : visibles.length > 250 ? 0.4 : 0.65;
+              return (
+                <g key={x.i} style={{ cursor: "pointer" }} onClick={() => { setPlay(false); ir(visibles.indexOf(x)); }}>
+                  <line x1={px(x.x)} y1={py(x.y)} x2={px(x.fx)} y2={py(x.fy)} stroke="transparent" strokeWidth="14" />
+                  <line
+                    x1={px(x.x)}
+                    y1={py(x.y)}
+                    x2={px(x.fx)}
+                    y2={py(x.fy)}
+                    stroke={c}
+                    strokeOpacity={op}
+                    strokeWidth={esActual ? 5 : x.progresivo ? 3 : 2}
+                    strokeDasharray={x.ok ? undefined : "8 6"}
+                    markerEnd={x.ok ? (esActual ? "url(#pases-actual)" : "url(#pases-ok)") : undefined}
+                    strokeLinecap="round"
+                  />
+                  {!x.ok && <circle cx={px(x.fx)} cy={py(x.fy)} r={esActual ? 7 : 4.5} fill="none" stroke={c} strokeOpacity={op} strokeWidth="2.5" />}
+                  <circle cx={px(x.x)} cy={py(x.y)} r={esActual ? 7 : 3} fill={c} fillOpacity={op} />
+                  <title>{`${reloj(x.min, x.parte)} · ${nombre(x.jugador)}${x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`} · ${Math.round(metros(x))} m`}</title>
+                </g>
+              );
+            })}
+            {actual && (
+              <text x={px(actual.x)} y={py(actual.y) - 16} textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff" paintOrder="stroke" stroke="#04131c" strokeWidth="5">
+                {nombre(actual.jugador)}
+              </text>
+            )}
+          </svg>
+
+          {/* REPRODUCTOR */}
+          <div className="mt-2 rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <button type="button" onClick={() => ir((idx ?? 0) - 1)} disabled={!visibles.length} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-35" style={{ border: `1px solid ${S.borde}`, color: S.suave }} aria-label="Pase anterior">
+                <SkipBack size={15} aria-hidden />
+              </button>
+              <button
+                type="button"
+                disabled={!visibles.length}
+                onClick={() => {
+                  if (sonando) return setPlay(false);
+                  if (idx == null || idx >= visibles.length - 1) setRep({ firma, idx: 0 });
+                  else setRep({ firma, idx });
+                  setPlay(true);
+                }}
+                className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-35"
+                style={{ background: "linear-gradient(135deg, #3D8BFF, #2BE3A0)", color: "#031020" }}
+                aria-label={sonando ? "Pausa" : "Reproducir los pases"}
+              >
+                {sonando ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+              </button>
+              <button type="button" onClick={() => ir(idx == null ? 0 : idx + 1)} disabled={!visibles.length} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-35" style={{ border: `1px solid ${S.borde}`, color: S.suave }} aria-label="Pase siguiente">
+                <SkipForward size={15} aria-hidden />
+              </button>
+              <select value={vel} onChange={(e) => setVel(Number(e.target.value))} aria-label="Velocidad del reproductor de pases" className="rounded-full px-2 py-1 text-[12px]" style={{ background: "#0A1730", color: S.texto, border: `1px solid ${S.borde}` }}>
+                {VELOCIDADES.map((x) => (
+                  <option key={x.ms} value={x.ms}>
+                    {x.t}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, visibles.length - 1)}
+                value={idx ?? 0}
+                onChange={(e) => {
+                  setPlay(false);
+                  ir(Number(e.target.value));
+                }}
+                disabled={!visibles.length}
+                aria-label="Ir a un pase"
+                className="min-w-[8rem] flex-1 accent-[#6FB2FF]"
+              />
+              <span className="font-mono text-[12px] tabular-nums" style={{ color: S.tenue }}>
+                {idx == null ? `${visibles.length} pases` : `${idx + 1} / ${visibles.length}`}
+              </span>
+              {actual && (
+                <button type="button" onClick={() => { setPlay(false); setRep(null); }} className="text-[12px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+                  Ver todos
+                </button>
+              )}
+            </div>
+            {actual && (
+              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+                <span className="font-mono font-bold tabular-nums" style={{ color: S.oro }}>{reloj(actual.min, actual.parte)}</span>
+                <span style={{ color: S.texto }}>
+                  <b>{dorsal(actual.jugador) ? `${dorsal(actual.jugador)} · ` : ""}{nombre(actual.jugador)}</b>
+                  {actual.ok ? <> → <b>{nombre(actual.receptor)}</b></> : null}
+                </span>
+                <span className="rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ background: actual.ok ? mezcla(color, 25) : "rgba(255,138,61,0.18)", color: actual.ok ? S.texto : FALLO }}>
+                  {actual.ok ? "completado" : `fallado${actual.motivo ? ` · ${actual.motivo}` : ""}`}
+                </span>
+                <span className="text-[12px]" style={{ color: S.tenue }}>
+                  {Math.round(metros(actual))} m{actual.progresivo ? " · progresivo" : ""}{actual.fx >= ULTIMO_CUARTO && actual.ok ? " · al último cuarto" : ""}{actual.saque ? ` · saque de ${actual.saque === "corner" ? "esquina" : actual.saque}` : ""}
+                </span>
+                {p.fecha && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: actual.parte, segundo: Math.round(actual.min * 60) }} tipo="passes" etiqueta="▶ Ver en Opta" descripcion={`Pase de ${nombre(actual.jugador)}, ${reloj(actual.min, actual.parte)}`} />}
+              </div>
+            )}
+          </div>
+
+          {/* LISTA CRONOLÓGICA */}
+          <div className="relative mt-2 max-h-56 overflow-y-auto rounded-xl" style={{ border: `1px solid ${S.borde}` }}>
+            {visibles.length === 0 && <p className="px-3 py-4 text-center text-[13px]" style={{ color: S.tenue }}>Ningún pase con estos filtros.</p>}
+            {visibles.map((x, k) => {
+              const activo = k === idx;
+              return (
+                <button
+                  key={x.i}
+                  type="button"
+                  ref={
+                    activo
+                      ? (el) => {
+                          const c = el?.parentElement;
+                          if (el && c && (el.offsetTop < c.scrollTop || el.offsetTop > c.scrollTop + c.clientHeight - el.offsetHeight)) c.scrollTop = el.offsetTop - c.clientHeight / 2;
+                        }
+                      : undefined
+                  }
+                  onClick={() => {
+                    setPlay(false);
+                    ir(k);
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-1 text-left text-[13px]"
+                  style={{ background: activo ? "rgba(233,196,106,0.14)" : k % 2 ? "rgba(255,255,255,0.02)" : "transparent", color: S.suave }}
+                >
+                  <span className="w-12 shrink-0 font-mono tabular-nums" style={{ color: activo ? S.oro : S.tenue }}>{reloj(x.min, x.parte)}</span>
+                  <span className="inline-block h-0.5 w-4 shrink-0" style={{ background: x.ok ? color : `repeating-linear-gradient(90deg, ${FALLO} 0 4px, transparent 4px 7px)` }} aria-hidden />
+                  <span className="min-w-0 truncate">
+                    {nombre(x.jugador)}
+                    {x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`}
+                  </span>
+                  <span className="ml-auto shrink-0 text-[11px]" style={{ color: S.tenue }}>{Math.round(metros(x))} m</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* MATRIZ */}
+        <div className="min-w-0">
+          <p className="mb-1 text-[12px]" style={{ color: S.tenue }}>
+            Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe.
+            {m.pareja ? (
+              <>
+                {" "}La que más se asocia: <b style={{ color: S.texto }}>{nombre(m.pareja.a)} → {nombre(m.pareja.b)}</b> ({m.pareja.n}).
+              </>
+            ) : null}
+          </p>
+          <div className="max-w-full overflow-auto rounded-xl" style={{ border: `1px solid ${S.borde}` }}>
+            <table className="border-collapse text-[12px]" style={{ color: S.suave }}>
+              <thead>
+                <tr>
+                  <th className="sticky left-0 z-10 px-2 py-1 text-left font-semibold" style={{ background: "#0A1730", color: S.tenue }}>
+                    pasa ↓ recibe →
+                  </th>
+                  {m.jugadores.map((j) => {
+                    const on = foco?.k === "recibe" && foco.id === j.id;
+                    return (
+                      <th key={j.id} className="px-0.5 py-1">
+                        <button type="button" onClick={() => cambiaFoco({ k: "recibe", id: j.id })} title={`Lo que recibe ${j.corto} (${j.recibidos})`} className="h-7 w-7 rounded font-mono font-bold" style={{ background: on ? S.oro : "transparent", color: on ? "#031020" : S.texto }}>
+                          {j.dorsal || j.corto.slice(0, 2)}
+                        </button>
+                      </th>
+                    );
+                  })}
+                  <th className="px-2 py-1 text-right font-semibold" style={{ color: FALLO }} title="Pases fallados">✗</th>
+                  <th className="px-2 py-1 text-right font-semibold" style={{ color: S.tenue }}>%</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.jugadores.map((a) => {
+                  const on = foco?.k === "pasa" && foco.id === a.id;
+                  return (
+                    <tr key={a.id}>
+                      <th className="sticky left-0 z-10 px-1 py-0.5 text-left font-semibold" style={{ background: "#0A1730" }}>
+                        <button type="button" onClick={() => cambiaFoco({ k: "pasa", id: a.id })} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left" style={{ background: on ? S.oro : "transparent", color: on ? "#031020" : S.texto }} title={`Todos los pases de ${a.corto} (${a.intentos})`}>
+                          <span className="w-5 shrink-0 text-right font-mono">{a.dorsal}</span>
+                          <span className="max-w-[7.5rem] truncate">{a.corto}</span>
+                        </button>
+                      </th>
+                      {m.jugadores.map((b) => {
+                        const n = a.id === b.id ? 0 : (m.celda.get(`${a.id}>${b.id}`) ?? 0);
+                        const sel = foco?.k === "pareja" && foco.a === a.id && foco.b === b.id;
+                        return (
+                          <td key={b.id} className="p-0.5">
+                            {a.id === b.id ? (
+                              <span className="block h-7 w-7 rounded" style={{ background: "rgba(255,255,255,0.03)" }} />
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!n}
+                                onClick={() => cambiaFoco({ k: "pareja", a: a.id, b: b.id })}
+                                title={`${a.corto} → ${b.corto}: ${n}`}
+                                className="h-7 w-7 rounded font-mono text-[12px] font-bold tabular-nums"
+                                style={{ background: n ? mezcla(color, 12 + 78 * (n / Math.max(1, m.max))) : "rgba(255,255,255,0.02)", color: n ? S.texto : "transparent", outline: sel ? `2px solid ${S.oro}` : undefined }}
+                              >
+                                {n || ""}
+                              </button>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="px-2 text-right font-mono tabular-nums" style={{ color: FALLO }}>{a.intentos - a.completados || ""}</td>
+                      <td className="px-2 text-right font-mono tabular-nums" style={{ color: S.tenue }}>{a.intentos ? pc(a.completados, a.intentos) : ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* SECUENCIAS AL ÚLTIMO CUARTO */}
+      <div className="mt-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <h3 className="mr-2 fuente-club text-[15px] uppercase tracking-[0.14em]" style={{ color: S.texto }}>Secuencias que llegan al último cuarto</h3>
+          {[1, 3, 5, 8].map((n) => (
+            <Pastilla key={n} activa={minPases === n} onClick={() => { setMinPases(n); if (foco?.k === "secuencia") setFoco(null); }}>
+              {n}+ pases
+            </Pastilla>
+          ))}
+        </div>
+        <p className="mt-1 text-[12px]" style={{ color: S.tenue }}>
+          Una cadena de pases sin que el rival toque el balón, que empieza antes de la raya y la cruza con un pase completado. Por tramos, los dos equipos:
+        </p>
+        {/* Por tramos de 15′, los dos equipos (arriba el local). */}
+        <div className="mt-2 grid grid-cols-6 gap-1.5">
+          {BLOQUES.map((b, i) => (
+            <button key={b.k} type="button" disabled={!hayBloque[i]} onClick={() => setTramo(tramo === b.k ? "arriba" : b.k)} className="rounded-lg px-1 py-1.5 text-center disabled:opacity-30" style={{ background: tramo === b.k ? "rgba(120,190,255,0.16)" : "rgba(255,255,255,0.03)", border: `1px solid ${tramo === b.k ? "rgba(120,190,255,0.6)" : S.borde}` }} title={`${b.t}: ${corto("L")} ${porBloque[i].L} · ${corto("V")} ${porBloque[i].V}`}>
+              <div className="flex h-10 items-end justify-center gap-1">
+                {(["L", "V"] as Lado[]).map((l) => (
+                  <span key={l} className="w-3 rounded-t" style={{ height: `${Math.max(porBloque[i][l] ? 8 : 0, (100 * porBloque[i][l]) / maxBloque)}%`, background: l === "L" ? p.local.color : p.visitante.color, opacity: l === lado ? 1 : 0.45 }} />
+                ))}
+              </div>
+              <p className="mt-0.5 font-mono text-[12px] tabular-nums" style={{ color: S.texto }}>{porBloque[i].L}-{porBloque[i].V}</p>
+              <p className="text-[10px]" style={{ color: S.tenue }}>{b.t}</p>
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 grid max-h-72 gap-1 overflow-y-auto">
+          {susSecuencias.length === 0 && <p className="py-2 text-[13px]" style={{ color: S.tenue }}>{corto(lado)} no ha llegado al último cuarto con {minPases} pases o más en este tramo.</p>}
+          {[...susSecuencias].reverse().map((s) => {
+            const n = susSecuencias.indexOf(s);
+            const on = foco?.k === "secuencia" && foco.n === n;
+            const f = FINAL[s.final];
+            const cadena = s.cadena.map(nombre);
+            const corta = cadena.length > 7 ? [...cadena.slice(0, 3), "…", ...cadena.slice(-3)] : cadena;
+            return (
+              <div key={`${n}-${s.parte}-${s.desde}`} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-3 py-1.5" style={{ background: on ? "rgba(233,196,106,0.12)" : "rgba(255,255,255,0.03)", border: `1px solid ${on ? S.oro : S.borde}` }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    cambiaFoco({ k: "secuencia", n });
+                    if (!on) {
+                      setRep({ firma: `${lado}|${tramo}|${estado}|${conAbp}|${JSON.stringify({ k: "secuencia", n })}|${minPases}`, idx: 0 });
+                      setPlay(true);
+                    }
+                  }}
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-[13px] sm:flex-nowrap"
+                  title="Verla en el mapa, pase a pase"
+                >
+                  <span className="w-12 shrink-0 font-mono font-bold tabular-nums" style={{ color: on ? S.oro : S.texto }}>{reloj(s.desde, s.parte)}</span>
+                  <span className="shrink-0 font-mono tabular-nums" style={{ color: S.tenue }}>{s.completados} p</span>
+                  <span className="w-full min-w-0 sm:w-auto sm:truncate" style={{ color: S.suave }}>{corta.join(" › ")}</span>
+                </button>
+                <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ color: f.c, border: `1px solid ${f.c}` }}>{f.t}</span>
+                {p.fecha && s.pases[0] && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: s.parte, segundo: Math.round(s.pases[0].min * 60) }} tipo="passes" etiqueta="▶ Opta" descripcion={`Secuencia de ${corto(lado)}, ${reloj(s.desde, s.parte)}`} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <p className="mt-3 text-[11px]" style={{ color: S.tenue }}>
+        Opta, evento a evento hasta el minuto que se ve. Pase = Pass, BlockedPass y OffsidePass (los dos últimos, fallados). Último cuarto = x ≥ 75 de 100. «▶ Ver en Opta» abre ProVision en ese segundo con su vídeo (hace falta la sesión de Opta).
+      </p>
+    </Panel>
+  );
+}
