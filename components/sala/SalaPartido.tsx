@@ -29,6 +29,9 @@ import { mismoClub } from "@/lib/rivals/mismoClub";
 import { urlPostDelPartido } from "@/lib/post-partido";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { Pases } from "@/components/sala/Pases";
+import { DuelosVivo, EnUnaMirada, TendenciaPanel, conclusiones, duelosCruzados, tendencia } from "@/components/sala/Contexto";
+import { useDuelosPrevistos, usePrevios } from "@/components/sala/useContexto";
+import { habitual } from "@/lib/sala/historial";
 import { filaDelPlan, planEnElCampo, rumbo, type FilaPlan } from "@/lib/sala/rumbo";
 import { AvisoDominio, useTemporadaDescanso } from "./AvisoDominio";
 import { dominioSinPremio } from "@/lib/sala/dominio";
@@ -354,11 +357,29 @@ export function SalaPartido() {
     [dominio, partido, temporada.lista, temporada.sinPartidos],
   );
   const haciaDonde = useMemo(() => (partido ? rumbo(partido, tVista) : null), [partido, tVista]);
+  /*
+   * EL PARTIDO DEL CASTILLA CRUZADO (28/11/2026, el analista: «cruzado con el
+   * plan de partido y duelos y tendencia y comportamientos de partidos
+   * previos»): los 5 últimos partidos de cada uno (resumidos en el aparato) y
+   * los duelos de /duelos, una vez por partido.
+   */
+  const rivalOpta = useMemo(() => (partido?.nuestro ? ((todas.find((x) => x.partido === partido.id)?.equipos ?? []).find((e) => e !== CASTILLA_EN_OPTA) ?? (partido.nuestro === "L" ? partido.visitante : partido.local).nombre) : ""), [partido, todas]);
+  const previos = usePrevios(FUENTES[fuente].prefijo, todas, rivalOpta ? [CASTILLA_EN_OPTA, rivalOpta] : [], partido?.fecha ?? "", conPlan && !!rivalOpta);
+  const habYo = useMemo(() => (previos.lista ? habitual(CASTILLA_EN_OPTA, previos.lista) : null), [previos.lista]);
+  const habEl = useMemo(() => (previos.lista && rivalOpta ? habitual(rivalOpta, previos.lista) : null), [previos.lista, rivalOpta]);
+  const habituales = useMemo(() => (partido?.nuestro ? (partido.nuestro === "L" ? { L: habYo, V: habEl } : { L: habEl, V: habYo }) : undefined), [partido, habYo, habEl]);
+  const previstos = useDuelosPrevistos(rivalOpta, partido?.fecha ?? "", conPlan && !!rivalOpta);
   const plan = useMemo(() => {
     if (!partido || !conPlan || !filasPlan.length) return null;
     const fila = filaDelPlan(filasPlan, partido, mismoClub);
-    return fila ? { cruces: planEnElCampo(partido, fila, tVista), jornada: fila.JORNADA ? `jornada ${String(fila.JORNADA)}` : "", id: fila.ID ? String(fila.ID) : "" } : null;
-  }, [partido, conPlan, filasPlan, tVista]);
+    return fila ? { cruces: planEnElCampo(partido, fila, tVista, { yo: habYo, el: habEl }), jornada: fila.JORNADA ? `jornada ${String(fila.JORNADA)}` : "", id: fila.ID ? String(fila.ID) : "" } : null;
+  }, [partido, conPlan, filasPlan, tVista, habYo, habEl]);
+  const cruce = useMemo(() => {
+    if (!partido?.nuestro || !conPlan) return null;
+    const duelos = duelosCruzados(partido, tVista, habYo, habEl, previstos.duelos);
+    const tend = habYo || habEl ? tendencia(partido, tVista, habYo, habEl) : null;
+    return { duelos, tend, mirada: conclusiones(partido, tVista, plan?.cruces ?? [], duelos, tend) };
+  }, [partido, conPlan, tVista, habYo, habEl, previstos.duelos, plan]);
   /*
    * A un toque desde cada nombre (28/11/2026, los tres jueces): los del Castilla
    * a su ficha en /individual (por nombre, no por JUG-XX) y a su seguimiento;
@@ -428,9 +449,29 @@ export function SalaPartido() {
             {/* 28/11/2026 (fútbol): lo que se entrena el martes, a todo el ancho bajo el marcador y el resultado justo. */}
             {tocar.length > 0 && <QueTocamos lista={tocar} final={modo === "final"} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />}
 
+            {/* EN UNA MIRADA (28/11/2026): lo que más se separa de lo previsto, cruzando plan, duelos y partidos previos. Sólo con el Castilla. */}
+            {cruce && <EnUnaMirada lista={cruce.mirada} cargando={tVista >= 15 && (previos.lista == null || previstos.cargando)} />}
+
             {/* 28/11/2026 (jueces de estilo): «Mirar» sube bajo el marcador, a todo el ancho: manda en
                 todo lo de debajo (campo, cara a cara, lectura) y en el móvil quedaba tras la lectura. */}
             <SelectorTramo valor={disponibles[tramo] ? tramo : "todo"} onCambia={setTramo} disponibles={disponibles} />
+
+            {/* Saltar de bloque en bloque en el directo (28/11/2026). */}
+            <nav aria-label="Ir a" className="-mx-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap">
+              {[
+                ["sala-campo", "Campo"],
+                ["sala-pases", "Pases"],
+                ...(cruce ? [["sala-duelos", "Duelos"], ...(cruce.tend ? [["sala-tendencia", "Tendencia"]] : [])] : []),
+                ...(plan && plan.cruces.length ? [["sala-plan", "Plan"]] : []),
+                ["sala-cara", "Cara a cara"],
+                ["sala-jugadores", "Jugadores"],
+                ["sala-xg", "xG y probabilidad"],
+              ].map(([id, texto]) => (
+                <a key={id} href={`#${id}`} className="inline-flex min-h-[30px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave, background: "rgba(255,255,255,0.03)" }}>
+                  {texto}
+                </a>
+              ))}
+            </nav>
 
             {/* En el móvil, los avisos van justo después del marcador (el experto de fútbol: es lo primero que se lee en el banquillo).
                 28/11/2026 (jueces de estilo): y el campo, justo después de los avisos; «Hacia dónde va» y la lectura, detrás
@@ -451,17 +492,24 @@ export function SalaPartido() {
                   </div>
                 )}
               </div>
-              <div className="order-2 grid min-w-0 content-start gap-3 xl:order-none xl:col-start-1 xl:row-start-1">
+              <div id="sala-campo" className="order-2 grid min-w-0 scroll-mt-28 content-start gap-3 xl:order-none xl:col-start-1 xl:row-start-1">
                 <Campo p={partido} t={tVista} v={ventana} capa={capa} setCapa={setCapa} />
               </div>
             </div>
 
-            {/* 28/11/2026 (David, analista): mapa y matriz de pases, reproductor y secuencias al último cuarto; justo bajo el campo. */}
-            <Pases p={partido} t={tVista} v={ventana} />
+            {/* 28/11/2026 (David, analista): mapa y matriz de pases, reproductor y secuencias al último cuarto; con el Castilla, con lo que suele cada uno. */}
+            <Pases p={partido} t={tVista} v={ventana} habituales={habituales} />
 
-            {plan && plan.cruces.length > 0 && <PlanEnCampo cruces={plan.cruces} jornada={plan.jornada} />}
+            {cruce && <DuelosVivo p={partido} lista={cruce.duelos} cargando={previstos.cargando} fallo={previstos.fallo} fuenteSuya={previstos.duelos?.fuenteSuya} />}
+            {cruce?.tend && <TendenciaPanel p={partido} t={tVista} tend={cruce.tend} yo={habYo} el={habEl} cargando={previos.lista == null} />}
 
-            <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            {plan && plan.cruces.length > 0 && (
+              <div id="sala-plan" className="scroll-mt-28">
+                <PlanEnCampo cruces={plan.cruces} jornada={plan.jornada} />
+              </div>
+            )}
+
+            <div id="sala-cara" className="grid min-w-0 scroll-mt-28 gap-4 lg:grid-cols-2">
               <Duelo p={partido} v={ventana} k={k} />
               <div className="grid min-w-0 content-start gap-4">
                 <AbpTransiciones p={partido} v={ventana} enlace={enlaceJugador} />
@@ -469,12 +517,20 @@ export function SalaPartido() {
               </div>
             </div>
 
-            <Jugadores p={partido} v={ventana} enlace={enlaceJugador} />
-
-            <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <Pulso p={partido} t={tVista} hitos={calculo.hitos} />
-              <Probabilidad p={partido} t={tVista} hitos={calculo.hitos} />
+            <div id="sala-jugadores" className="scroll-mt-28">
+              <Jugadores p={partido} v={ventana} enlace={enlaceJugador} />
             </div>
+
+            {/* 28/11/2026 (David: «veo demasiado xG»): el pulso y la probabilidad, al final y plegados. */}
+            <details id="sala-xg" className="scroll-mt-28 rounded-2xl" style={{ border: `1px solid ${S.borde}` }}>
+              <summary className="cursor-pointer px-4 py-3 text-[14px] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+                xG y probabilidad minuto a minuto <span className="text-[12px] font-normal normal-case tracking-normal" style={{ color: S.tenue }}>· el pulso, la carrera de xG y la probabilidad de cada resultado</span>
+              </summary>
+              <div className="grid min-w-0 gap-4 p-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <Pulso p={partido} t={tVista} hitos={calculo.hitos} />
+                <Probabilidad p={partido} t={tVista} hitos={calculo.hitos} />
+              </div>
+            </details>
 
             <p className="text-center text-[12px]" style={{ color: S.tenue }}>
               Opta ProVision · {partido.liga || (fuente === "castilla" ? "Primera RFEF" : "")} · todo se cuenta desde el evento a evento hasta el minuto que se ve
@@ -483,7 +539,7 @@ export function SalaPartido() {
           </div>
         ),
       } : null,
-    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador],
+    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl],
   );
 
   const tv = pantalla || tvUrl;

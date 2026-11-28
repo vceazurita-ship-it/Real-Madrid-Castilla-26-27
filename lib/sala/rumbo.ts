@@ -23,6 +23,7 @@
 */
 
 import { DURACION, cifrasEntre, oficialEntre, posesion, type Lado, type Partido } from "./modelo";
+import { huella, type Habitual } from "./historial";
 
 const coma = (v: number, d = 1) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
 const nombreDe = (p: Partido, l: Lado) => {
@@ -188,7 +189,26 @@ export function filaDelPlan(filas: FilaPlan[], p: Partido, mismoClub: (a: string
   return mejor && mejor.d <= 4 ? mejor.f : null;
 }
 
-export function planEnElCampo(p: Partido, fila: FilaPlan, t: number): Cruce[] {
+/*
+| POR QUÉ LADO (28/11/2026, el analista: «cruzado con el plan… y con los
+| partidos previos»): las líneas del plan que nombran una banda o el carril
+| central se miden con las entradas al último tercio por ese carril (pases
+| completados que cruzan x 66,7), en % de las de ese equipo, contra su % de
+| los últimos partidos. Lo nuestro, en nuestro sentido; su debilidad, la
+| atacamos nosotros (su izquierda es nuestra derecha); su fortaleza, lo que
+| defendemos y el ABP defensivo, en el suyo.
+*/
+const LADO_RE = /banda|carril|lado|costado|sector|perfil|por (la )?(derecha|izquierda)|por dentro|interior|por el centro/i;
+function carrilDe(linea: string): 0 | 1 | 2 | null {
+  if (!LADO_RE.test(linea)) return null;
+  if (/derech/i.test(linea)) return 0;
+  if (/izquierd/i.test(linea)) return 2;
+  if (/dentro|interior|por el centro|carril central/i.test(linea)) return 1;
+  return null;
+}
+const NOMBRE_CARRIL = ["por la derecha", "por dentro", "por la izquierda"];
+
+export function planEnElCampo(p: Partido, fila: FilaPlan, t: number, previos?: { yo: Habitual | null; el: Habitual | null }): Cruce[] {
   if (!p.nuestro) return [];
   const yo = p.nuestro, el: Lado = yo === "L" ? "V" : "L";
   const o = oficialEntre(p, 0, t);
@@ -202,6 +222,36 @@ export function planEnElCampo(p: Partido, fila: FilaPlan, t: number): Cruce[] {
       .map((x) => x.replace(/^[\s•\-–*·?]+/, "").trim())
       .filter((x) => x.length > 3 && !/^[A-ZÁÉÍÓÚÑ0-9 .:/()-]+$/.test(x));
     for (const linea of lineas) {
+      const carril = carrilDe(linea);
+      if (carril != null) {
+        /* Su debilidad la atacamos nosotros: su izquierda es nuestra derecha. */
+        const nuestroLado = (a.de === "nuestro" && a.campo !== "DEFENSA") || a.tipo === "debilidad";
+        const quien: Lado = nuestroLado ? yo : el;
+        const k = a.tipo === "debilidad" ? ((2 - carril) as 0 | 1 | 2) : carril;
+        const h = huella(p, quien, t);
+        const total = h.carril[0] + h.carril[1] + h.carril[2];
+        if (total >= 5) {
+          const hoy = h.carril[k] / total;
+          const hab = nuestroLado ? previos?.yo?.hace : previos?.el?.hace;
+          const tHab = hab ? hab.carril[0] + hab.carril[1] + hab.carril[2] : 0;
+          const ref = hab && tHab ? hab.carril[k] / tHab : null;
+          const quienN = nombreDe(p, quien);
+          const cifra = `${Math.round(hoy * 100)} % de las entradas al último tercio ${NOMBRE_CARRIL[k]} (${h.carril[k]} de ${total})${ref != null ? `; lo habitual, ${Math.round(ref * 100)} %` : ""} · ${quienN}`;
+          const dif = ref == null ? 0 : hoy - ref;
+          const mas = dif >= 0.1, menos = dif <= -0.1;
+          let lectura = ref == null ? "sin partidos previos para comparar" : mas ? "más que en sus últimos partidos" : menos ? "menos que en sus últimos partidos" : "como en sus últimos partidos";
+          let tono: Cruce["tono"] = "neutro";
+          if (a.tipo === "debilidad") {
+            if (mas) { lectura = `la estamos atacando (${lectura})`; tono = "bien"; }
+            else if (menos) { lectura = `no la estamos atacando (${lectura})`; tono = "mal"; }
+          } else if (!nuestroLado) {
+            if (mas) { lectura = `nos entra por ahí más de lo que suele (${lectura})`; tono = "mal"; }
+            else if (menos) { lectura = `se lo estamos cerrando (${lectura})`; tono = "bien"; }
+          }
+          salida.push({ apartado: a.titulo, linea, tema: "por dónde", cifra, lectura, tono });
+          continue;
+        }
+      }
       const t1 = TEMAS.find((x) => x.re.test(linea));
       if (!t1) {
         salida.push({ apartado: a.titulo, linea, tema: null, cifra: null, lectura: "sin cifra de Opta que la mida", tono: "neutro" });

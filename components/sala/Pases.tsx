@@ -16,6 +16,7 @@ import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Lineas, Panel, Pastilla, S } from "@/components/sala/piezas";
+import { alMinuto, type Habitual } from "@/lib/sala/historial";
 import { nombreEquipoCorto, reloj, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuenciasUltimoCuarto, type Pase, type Secuencia, type TramoPase } from "@/lib/sala/pases";
 
@@ -40,7 +41,7 @@ const VELOCIDADES = [
   { ms: 300, t: "rápido" },
 ];
 
-export function Pases({ p, t, v }: { p: Partido; t: number; v: Ventana }) {
+export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Ventana; habituales?: { L: Habitual | null; V: Habitual | null } }) {
   const [lado, setLado] = useState<Lado>(p.nuestro ?? "L");
   const [tramo, setTramo] = useState<TramoPase>("arriba");
   const [estado, setEstado] = useState<Estado>("todos");
@@ -135,6 +136,10 @@ export function Pases({ p, t, v }: { p: Partido; t: number; v: Ventana }) {
     return h;
   }, [todos]);
   const maxBloque = Math.max(1, ...porBloque.map((b) => Math.max(b.L, b.V)));
+  /* Lo que suele a este minuto (sus 5 últimos partidos): sólo con el partido entero hasta aquí y sin saques, que es como se cuenta lo habitual. */
+  const hab = habituales?.[lado] ?? null;
+  const conSuele = !!hab && tramo === "arriba" && v.desde === 0 && !v.parte && !conAbp && minPases === 3;
+  const suele = (f: (h: Habitual["hace"]) => number) => (conSuele && hab ? ` · suele ${alMinuto(f(hab.hace), hab.hace, t).toLocaleString("es-ES", { maximumFractionDigits: 1 })}` : "");
   const remates = susSecuencias.filter((s) => s.final === "remate" || s.final === "gol").length;
 
   const textoFoco = !foco
@@ -214,10 +219,10 @@ export function Pases({ p, t, v }: { p: Partido; t: number; v: Ventana }) {
       {/* CIFRAS DEL TRAMO */}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: pc(resumen.ok, resumen.intentos) },
-          { t: "Progresivos", v: String(resumen.progresivos), d: "acercan un 25 % o más" },
-          { t: "Al último cuarto", v: String(resumen.alCuarto), d: "completados que acaban ahí" },
-          { t: `Secuencias ${minPases}+ al último cuarto`, v: String(susSecuencias.length), d: `${remates} con remate` },
+          { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: `${pc(resumen.ok, resumen.intentos)}${conSuele && hab && hab.hace.intentos ? ` · suele ${Math.round((100 * hab.hace.ok) / hab.hace.intentos)} %` : ""}` },
+          { t: "Progresivos", v: String(resumen.progresivos), d: `acercan un 25 % o más${suele((h) => h.progresivos)}` },
+          { t: "Al último cuarto", v: String(resumen.alCuarto), d: `completados que acaban ahí${suele((h) => h.alCuarto)}` },
+          { t: `Secuencias ${minPases}+ al último cuarto`, v: String(susSecuencias.length), d: `${remates} con remate${suele((h) => h.sec3)}` },
         ].map((k) => (
           <div key={k.t} className="rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
             <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: S.tenue }}>{k.t}</p>

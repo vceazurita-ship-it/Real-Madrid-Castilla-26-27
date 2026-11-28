@@ -1,0 +1,326 @@
+"use client";
+
+/**
+ * EL PARTIDO DEL CASTILLA CRUZADO (28/11/2026). El analista: «en los partidos
+ * del Castilla debe estar cruzado con la información de plan de partido y
+ * duelos y tendencia y comportamientos de partidos previos para facilitar
+ * sacar conclusiones».
+ *
+ * - EnUnaMirada: lo que más pesa de los tres cruces (plan, duelos, tendencia),
+ *   arriba, en frases cortas para el banquillo.
+ * - DuelosVivo: cada duelo de /duelos (con sus nombres y lo previsto) medido
+ *   en su zona del campo contra lo esperado a este minuto.
+ * - Tendencia: lo de hoy contra lo habitual de cada uno y lo que suele
+ *   conceder el otro, y las llegadas al último cuarto por tramos de 15′.
+ *
+ * Las cuentas, en lib/sala/historial.ts; la carga, en ./useContexto.ts.
+ */
+
+import { Panel, S } from "@/components/sala/piezas";
+import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
+import { DUELOS } from "@/lib/duelos";
+import { alMinuto, duelosEnVivo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
+import { nombreEquipoCorto, type Lado, type Partido } from "@/lib/sala/modelo";
+import { BLOQUES } from "@/lib/sala/pases";
+import type { Cruce } from "@/lib/sala/rumbo";
+
+const uno = (x: number) => x.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+const pc = (x: number) => `${Math.round(x * 100)} %`;
+const BIEN = S.favor, MAL = S.aviso;
+
+export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; tono: "bien" | "mal"; ancla: string };
+
+/* ------------------------------------------------------------------ */
+/*  DUELOS EN VIVO                                                     */
+/* ------------------------------------------------------------------ */
+
+const PREVISTO: Record<VeredictoDuelo, { t: string; c: string }> = {
+  ventaja: { t: "previsto a favor", c: BIEN },
+  parejo: { t: "previsto parejo", c: S.tenue },
+  desventaja: { t: "previsto en contra", c: MAL },
+  "sin-datos": { t: "sin previsión", c: S.tenue },
+};
+
+/** Lo previsto en /duelos y lo que pasa en su zona, en una frase y un tono. */
+function veredictoCruzado(previsto: VeredictoDuelo | null, v: DueloVivo): { t: string; tono: "bien" | "mal" | "neutro" } {
+  if (v.lectura === "pronto") return { t: "pronto para decir", tono: "neutro" };
+  if (v.lectura === "sin") return { t: "sin partidos previos para comparar", tono: "neutro" };
+  if (v.lectura === "como") return { t: "como se esperaba", tono: "neutro" };
+  if (v.lectura === "gana") return { t: previsto === "ventaja" ? "se cumple: lo estamos ganando" : previsto === "desventaja" ? "lo estamos tapando mejor de lo previsto" : "va a nuestro favor", tono: "bien" };
+  return { t: previsto === "ventaja" ? "no se cumple: no lo estamos aprovechando" : previsto === "desventaja" ? "se cumple el riesgo: hace falta ayuda" : "va en contra", tono: "mal" };
+}
+
+export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: Habitual | null, previstos: DuelosInforme | null) {
+  {
+    if (!p.nuestro) return [];
+    const vivos = duelosEnVivo(p, p.nuestro, t, yo, el);
+    return DUELOS.map((def) => {
+      const v = vivos.find((x) => x.clave === def.clave)!;
+      const pr = previstos?.lista.find((x) => x.clave === def.clave) ?? null;
+      return { def, v, pr, cruzado: veredictoCruzado(pr?.veredicto ?? null, v) };
+    });
+  }
+}
+export type DueloCruzado = ReturnType<typeof duelosCruzados>[number];
+
+const nombres = (lista: string[], rotulos?: Record<string, string>) => lista.map((n) => rotulos?.[n] ?? n.split(" ").slice(-1)[0]).join(" y ");
+
+export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya }: { p: Partido; lista: DueloCruzado[]; cargando: boolean; fallo: boolean; fuenteSuya?: string }) {
+  const rival = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
+  const zonas: { k: "ataque" | "medio" | "defensa"; t: string }[] = [
+    { k: "ataque", t: "Cuando atacamos" },
+    { k: "medio", t: "En el centro del campo" },
+    { k: "defensa", t: "Cuando nos atacan" },
+  ];
+  const color = (x: "bien" | "mal" | "neutro") => (x === "bien" ? BIEN : x === "mal" ? MAL : S.tenue);
+  return (
+    <Panel
+      id="sala-duelos"
+      titulo="Duelos en vivo"
+      detalle={
+        <>
+          Los nueve duelos de Duelos (Wyscout: quién gana cada pareja antes del partido{fuenteSuya ? `; su once, ${fuenteSuya}` : ""}) medidos hoy en su zona del campo con Opta, contra lo esperado a este minuto: la media entre lo que suele hacer quien ataca esa zona y lo que suele conceder quien la defiende (sus 5 últimos partidos).
+          {cargando ? " Calculando lo previsto…" : fallo ? " Lo previsto no ha llegado (sin datos de Wyscout del rival): se ve sólo lo de hoy." : ""}
+        </>
+      }
+    >
+      <div className="grid gap-3 lg:grid-cols-3">
+        {zonas.map((z) => (
+          <div key={z.k} className="min-w-0">
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>{z.t}</p>
+            <ul className="grid gap-1.5">
+              {lista
+                .filter((d) => d.def.zona === z.k)
+                .map((d) => {
+                  const pr = d.pr ? PREVISTO[d.pr.veredicto] : null;
+                  return (
+                    <li key={d.def.clave} className="rounded-xl px-3 py-2 text-[13px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${color(d.cruzado.tono)}` }} title={d.pr?.resumen ?? ""}>
+                      <p className="font-semibold" style={{ color: S.texto }}>{d.def.titulo}</p>
+                      {d.pr && (d.pr.nuestros.length > 0 || d.pr.suyos.length > 0) && (
+                        <p className="text-[12px]" style={{ color: S.suave }}>
+                          {nombres(d.pr.nuestros, d.pr.rotulos)} <span style={{ color: S.tenue }}>contra</span> {nombres(d.pr.suyos, d.pr.rotulos)} ({rival})
+                        </p>
+                      )}
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {pr && <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ color: pr.c, border: `1px solid ${pr.c}` }}>{pr.t}</span>}
+                        <b style={{ color: color(d.cruzado.tono) }}>{d.cruzado.t}</b>
+                      </p>
+                      <p className="mt-0.5 text-[12px]" style={{ color: S.tenue }}>{d.v.texto}</p>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  TENDENCIA: HOY CONTRA SUS PARTIDOS PREVIOS                         */
+/* ------------------------------------------------------------------ */
+
+type Fila = { clave: string; que: string; hoy: number; hab: number | null; concede: number | null; pct?: boolean; texto: (x: number) => string };
+
+function filas(h: Huella, hab: Habitual | null, conc: Habitual | null, t: number): Fila[] {
+  const al = (f: (x: Huella) => number, x: Habitual | null, lado: "hace" | "concede") => (x ? alMinuto(f(x[lado]), x[lado], t) : null);
+  const pctPase = (x: Huella) => (x.intentos ? x.ok / x.intentos : 0);
+  return [
+    { clave: "pase", que: "Acierto en el pase", hoy: pctPase(h), hab: hab ? pctPase(hab.hace) : null, concede: conc ? pctPase(conc.concede) : null, pct: true, texto: pc },
+    { clave: "prog", que: "Pases progresivos", hoy: h.progresivos, hab: al((x) => x.progresivos, hab, "hace"), concede: al((x) => x.progresivos, conc, "concede"), texto: uno },
+    { clave: "cuarto", que: "Pases al último cuarto", hoy: h.alCuarto, hab: al((x) => x.alCuarto, hab, "hace"), concede: al((x) => x.alCuarto, conc, "concede"), texto: uno },
+    { clave: "sec", que: "Secuencias 3+ al último cuarto", hoy: h.sec3, hab: al((x) => x.sec3, hab, "hace"), concede: al((x) => x.sec3, conc, "concede"), texto: uno },
+    { clave: "area", que: "Balones al área y remates desde ella", hoy: h.zonas.area, hab: al((x) => x.zonas.area, hab, "hace"), concede: al((x) => x.zonas.area, conc, "concede"), texto: uno },
+  ];
+}
+
+/** Cuánto se separa lo de hoy de lo esperado (la media de lo habitual y lo que concede el otro): >0, más. */
+function desvio(f: Fila): number | null {
+  const refs = [f.hab, f.concede].filter((x): x is number => x != null);
+  if (!refs.length) return null;
+  const e = refs.reduce((a, b) => a + b, 0) / refs.length;
+  if (f.pct) return Math.abs(f.hoy - e) >= 0.04 ? f.hoy - e : 0;
+  if (Math.abs(f.hoy - e) < 2 || !e) return 0;
+  const r = f.hoy / e - 1;
+  return Math.abs(r) >= 0.25 ? r : 0;
+}
+
+export function tendencia(p: Partido, t: number, yo: Habitual | null, el: Habitual | null) {
+  {
+    if (!p.nuestro) return null;
+    const rival: Lado = p.nuestro === "L" ? "V" : "L";
+    const hy = huella(p, p.nuestro, t), he = huella(p, rival, t);
+    return { hy, he, nuestras: filas(hy, yo, el, t), suyas: filas(he, el, yo, t) };
+  }
+}
+export type Tendencia = NonNullable<ReturnType<typeof tendencia>>;
+
+const CARRIL = ["su derecha", "el centro", "su izquierda"];
+function carrilTexto(c: [number, number, number]) {
+  const t = c[0] + c[1] + c[2];
+  if (!t) return "—";
+  return c.map((n, i) => `${Math.round((100 * n) / t)} % ${CARRIL[i].replace("su ", "")}`).join(" · ");
+}
+
+export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t: number; tend: Tendencia; yo: Habitual | null; el: Habitual | null; cargando: boolean }) {
+  const nos = p.nuestro!;
+  const nuestroN = nombreEquipoCorto((nos === "L" ? p.local : p.visitante).nombre);
+  const rivalN = nombreEquipoCorto((nos === "L" ? p.visitante : p.local).nombre);
+  const bloque = (titulo: string, lista: Fila[], hab: Habitual | null, conc: Habitual | null, hoy: Huella, esNuestro: boolean) => (
+    <div className="min-w-0">
+      <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>{titulo}</p>
+      <table className="w-full text-[13px]" style={{ color: S.suave }}>
+        <thead>
+          <tr className="text-[11px]" style={{ color: S.tenue }}>
+            <th className="py-1 text-left font-semibold">a esta altura</th>
+            <th className="px-1 text-right font-semibold">hoy</th>
+            <th className="px-1 text-right font-semibold" title={hab ? `Media de sus ${hab.n} últimos partidos, llevada a este minuto` : ""}>suele</th>
+            <th className="pl-1 text-right font-semibold" title={conc ? `Lo que suele conceder ${esNuestro ? rivalN : nuestroN} (${conc.n} partidos)` : ""}>le conceden</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lista.map((f) => {
+            const d = desvio(f);
+            const bueno = d == null || d === 0 ? null : esNuestro ? d > 0 : d < 0;
+            return (
+              <tr key={f.clave} className="border-t" style={{ borderColor: S.linea }}>
+                <td className="py-1">{f.que}</td>
+                <td className="px-1 text-right font-mono font-bold tabular-nums" style={{ color: bueno == null ? S.texto : bueno ? BIEN : MAL }}>{f.texto(f.hoy)}</td>
+                <td className="px-1 text-right font-mono tabular-nums">{f.hab == null ? "—" : f.texto(f.hab)}</td>
+                <td className="pl-1 text-right font-mono tabular-nums">{f.concede == null ? "—" : f.texto(f.concede)}</td>
+              </tr>
+            );
+          })}
+          <tr className="border-t" style={{ borderColor: S.linea }}>
+            <td className="py-1">Entra al último tercio por</td>
+            <td colSpan={3} className="pl-1 text-right text-[12px]">
+              <span style={{ color: S.texto }}>{carrilTexto(hoy.carril)}</span>
+              {hab && <span className="block" style={{ color: S.tenue }}>suele: {carrilTexto(hab.hace.carril)}</span>}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+  const maxB = Math.max(1, ...tend.hy.bloques, ...tend.he.bloques, ...(yo?.hace.bloques ?? []), ...(el?.hace.bloques ?? []));
+  return (
+    <Panel
+      id="sala-tendencia"
+      titulo="Tendencia: hoy contra sus partidos previos"
+      detalle={
+        <>
+          Cada cifra de hoy al lado de lo que suele hacer ese equipo y de lo que suele conceder el otro, a este mismo minuto (sus 5 últimos partidos de Opta). En verde o naranja, lo que se sale un 25 % o más (4 puntos en el acierto).
+          {cargando ? " Leyendo los partidos previos…" : ""}
+        </>
+      }
+    >
+      {(yo || el) && (
+        <div className="mb-3 grid gap-1 text-[12px] sm:grid-cols-2" style={{ color: S.tenue }}>
+          {[{ h: yo, n: nuestroN }, { h: el, n: rivalN }].map(({ h, n }) =>
+            h ? (
+              <p key={n}>
+                <b style={{ color: S.suave }}>{n}</b>, últimos {h.n}:{" "}
+                {h.partidos.map((x) => (
+                  <span key={x.fecha + x.rival} className="mr-1 whitespace-nowrap rounded px-1 font-mono" style={{ background: "rgba(255,255,255,0.05)" }} title={x.fecha}>
+                    {x.casa ? "" : "@"}{nombreEquipoCorto(x.rival === "Real Madrid II" ? "Real Madrid Castilla" : x.rival)} {x.marcador}
+                  </span>
+                ))}
+              </p>
+            ) : null,
+          )}
+        </div>
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
+        {bloque(nuestroN, tend.nuestras, yo, el, tend.hy, true)}
+        {bloque(rivalN, tend.suyas, el, yo, tend.he, false)}
+      </div>
+      <div className="mt-4">
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>Pases al último cuarto por tramos · hoy (lleno) y lo que suele (raya)</p>
+        <div className="grid grid-cols-6 gap-1.5">
+          {BLOQUES.map((b, i) => (
+            <div key={b.k} className="rounded-lg px-1 pb-1 pt-2 text-center" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
+              <div className="relative flex h-16 items-end justify-center gap-1.5">
+                {([
+                  { hoy: tend.hy.bloques[i], hab: yo?.hace.bloques[i], c: (nos === "L" ? p.local : p.visitante).color },
+                  { hoy: tend.he.bloques[i], hab: el?.hace.bloques[i], c: (nos === "L" ? p.visitante : p.local).color },
+                ]).map((x, k) => (
+                  <div key={k} className="relative h-full w-3.5">
+                    <span className="absolute bottom-0 left-0 w-full rounded-t" style={{ height: `${(100 * x.hoy) / maxB}%`, background: x.c, opacity: t >= (i + 1) * 15 || i === 5 ? 1 : 0.75 }} />
+                    {x.hab != null && <span className="absolute left-[-3px] w-[calc(100%+6px)]" style={{ bottom: `${(100 * x.hab) / maxB}%`, borderTop: `2px solid ${S.texto}` }} title={`suele ${uno(x.hab)}`} />}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums" style={{ color: S.texto }}>{tend.hy.bloques[i]}-{tend.he.bloques[i]}</p>
+              <p className="text-[10px]" style={{ color: S.tenue }}>{b.t}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  EN UNA MIRADA                                                      */
+/* ------------------------------------------------------------------ */
+
+export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: DueloCruzado[], tend: Tendencia | null): Conclusion[] {
+  if (!p.nuestro || t < 15) return [];
+  const nuestroN = nombreEquipoCorto((p.nuestro === "L" ? p.local : p.visitante).nombre);
+  const rivalN = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
+  const salida: (Conclusion & { peso: number })[] = [];
+  for (const d of duelos) {
+    if (d.cruzado.tono === "neutro") continue;
+    const peso = d.v.esperado ? Math.abs(d.v.hoy - d.v.esperado) / Math.max(1, d.v.esperado) : 0.1;
+    salida.push({ de: "Duelo", ancla: "sala-duelos", tono: d.cruzado.tono, peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0), texto: `${d.def.titulo}: ${d.cruzado.t} · ${d.v.texto}` });
+  }
+  if (tend) {
+    for (const [lista, esNuestro] of [[tend.nuestras, true], [tend.suyas, false]] as const) {
+      for (const f of lista) {
+        const d = desvio(f);
+        if (!d) continue;
+        const bueno = esNuestro ? d > 0 : d < 0;
+        const refs = [f.hab, f.concede].filter((x): x is number => x != null);
+        const e = refs.reduce((a, b) => a + b, 0) / refs.length;
+        salida.push({
+          de: "Tendencia",
+          ancla: "sala-tendencia",
+          tono: bueno ? "bien" : "mal",
+          peso: Math.abs(d),
+          texto: `${esNuestro ? nuestroN : rivalN}: ${f.que.toLowerCase()} ${f.texto(f.hoy)}, ${d > 0 ? "más" : "menos"} de lo esperado (${f.texto(e)}: lo que suele y lo que le concede ${esNuestro ? rivalN : nuestroN})`,
+        });
+      }
+    }
+  }
+  for (const c of plan) {
+    if (c.tono === "neutro" || !c.cifra) continue;
+    salida.push({ de: "Plan", ancla: "sala-plan", tono: c.tono, peso: 0.6, texto: `${c.apartado} — «${c.linea.length > 70 ? `${c.linea.slice(0, 68)}…` : c.linea}»: ${c.lectura}` });
+  }
+  /* Lo malo primero (es lo que se corrige), y de cada fuente como mucho dos. */
+  salida.sort((a, b) => Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
+  const cuenta: Record<string, number> = {};
+  return salida.filter((c) => (cuenta[c.de] = (cuenta[c.de] ?? 0) + 1) <= 2).slice(0, 6);
+}
+
+export function EnUnaMirada({ lista, cargando }: { lista: Conclusion[]; cargando: boolean }) {
+  if (!lista.length && !cargando) return null;
+  return (
+    <Panel id="sala-mirada" titulo="En una mirada" detalle="Lo que más se separa de lo previsto, cruzando el plan de partido, los duelos y sus partidos previos. Naranja, a corregir; verde, a mantener. Cada línea lleva a su bloque.">
+      {!lista.length ? (
+        <p className="text-[13px]" style={{ color: S.tenue }}>Cruzando el plan, los duelos y los partidos previos…</p>
+      ) : (
+        <ul className="grid gap-1.5 md:grid-cols-2">
+          {lista.map((c, i) => (
+            <li key={i}>
+              <a href={`#${c.ancla}`} className="block rounded-xl px-3 py-2 text-[13.5px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}`, color: S.texto }}>
+                <span className="mr-1.5 text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
+                {c.texto}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
