@@ -2720,3 +2720,16 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
 }
 .sala-aviso-dia { display: none; }
 :root[data-theme="light"] .sala-aviso-dia { display: inline-flex; }
+
+/* 29/11/2026 (jueces de la sala): las filas que se deslizan en el móvil avisan con un difuminado en el borde derecho. */
+@media (max-width: 1023px) {
+  .sala-desliza { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+}
+
+/* 29/11/2026 (jueces de la sala: «se lee desde el banquillo sólo el marcador»): en escritorio, nada por debajo de 13 px. */
+@media (min-width: 1024px) {
+  .sala-raiz .text-\[10px\] { font-size: 12.5px; }
+  .sala-raiz .text-\[11px\] { font-size: 13px; }
+  .sala-raiz .text-\[12px\] { font-size: 13.5px; }
+  .sala-raiz .text-\[13px\] { font-size: 14.5px; }
+}

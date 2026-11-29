@@ -284,6 +284,70 @@ async function partidosDelCastilla(supabase) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  EL PRIMER EQUIPO (29/11/2026)                                      */
+/* ------------------------------------------------------------------ */
+/*
+| «El partido de ayer en directo que jugó el primer equipo no salió»: el
+| Real Madrid-Alavés del 28/11. El directo del primer equipo sólo se había
+| lanzado una vez, a mano (la tarea de prueba del RM-PSV del 24/11). Ahora el
+| vigía lee su calendario de BeSoccer (equipo/partidos/real-madrid, cada seis
+| horas, en .cache/) y, diez minutos antes de cada partido, lo lanza aquí con
+| el Chrome de Opta, con su competición de Opta y en opta:rm.
+| Sólo las competiciones que Opta ProVision tiene con ese nombre; las demás
+| (Copa del Rey, Supercopa…) se apuntan una vez y se saltan.
+*/
+/*
+| 29/11/2026: y el Como, el PSG y el Arsenal (el analista: «en la sala y en el
+| directo, sólo para mi usuario»), en opta:elite (la API sólo se lo sirve al
+| administrador) y cada uno con su índice del día.
+*/
+const SEGUIDOS = [
+  { nombre: "primer equipo", slug: "real-madrid", equipo: "Real Madrid", clave: "opta:rm", indice: "opta:rm", registro: "rm" },
+  { nombre: "Como", slug: "como", equipo: "como", clave: "opta:elite", indice: "opta:elite:como", registro: "como" },
+  { nombre: "PSG", slug: "paris-saint-germain-fc", equipo: "paris|psg", clave: "opta:elite", indice: "opta:elite:psg", registro: "psg" },
+  { nombre: "Arsenal", slug: "arsenal", equipo: "arsenal", clave: "opta:elite", indice: "opta:elite:arsenal", registro: "arsenal" },
+];
+/** De la competición de BeSoccer a la de Opta (opta-directo.mjs la compara sin tildes). */
+const LIGA_OPTA = [
+  [/^primera divisi/i, "Primera Division"],
+  [/^champions league/i, "UEFA Champions League"],
+  [/^serie a\b/i, "Serie A"],
+  [/^ligue 1/i, "Ligue 1"],
+  [/^premier league/i, "Premier League"],
+];
+
+/** Los partidos de una página de equipo de BeSoccer, con su competición. Pura. */
+function leeCalendarioEquipo(html) {
+  const salida = [];
+  for (const trozo of String(html).split('<a id="match-').slice(1)) {
+    const enlace = trozo.slice(0, trozo.indexOf("</a>"));
+    const cuando = (enlace.match(/starttime="([^"]+)"/) || [])[1] || "";
+    const nombres = [...enlace.matchAll(/<div class="name">([^<]*)<\/div>/g)].map((m) => m[1].replace(/&amp;/g, "&").trim());
+    const competicion = ((enlace.match(/"description":\s*"Partido ([^".:]+?)(?:\. Jornada[^"]*)?:/) || [])[1] || "").trim();
+    if (!cuando || nombres.length < 2) continue;
+    salida.push({ cuando: cuando.slice(0, 16), local: nombres[0], visitante: nombres[1], competicion });
+  }
+  return salida;
+}
+const ligaOpta = (competicion) => (LIGA_OPTA.find(([re]) => re.test(competicion)) || [])[1] || "";
+
+async function partidosDe(seguido, ahora, apunta) {
+  const fichero = path.join(CARPETA, `horarios-${seguido.registro}.json`);
+  const guardado = leeJson(fichero, null);
+  if (guardado && ahora - (guardado.leidoEn ?? 0) < HORARIOS_CADA_MS) return guardado.partidos ?? [];
+  const { cuerpo, estado } = await traePagina(`https://es.besoccer.com/equipo/partidos/${seguido.slug}`);
+  const todos = estado === 200 ? leeCalendarioEquipo(cuerpo) : [];
+  /* Sólo los de los próximos días (y los de ayer, por si se reinicia en pleno partido). */
+  const partidos = todos.filter((p) => {
+    const t = madridAInstante(p.cuando);
+    return Number.isFinite(t) && t > ahora - 86_400_000 && t < ahora + 10 * 86_400_000;
+  });
+  if (!todos.length) apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} en BeSoccer (${estado}).`);
+  guardaJson(fichero, { leidoEn: todos.length ? ahora : ahora - HORARIOS_CADA_MS + 3_600_000, partidos });
+  return partidos;
+}
+
+/* ------------------------------------------------------------------ */
 /*  LANZAR                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -366,6 +430,36 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
       }
     }
 
+    /* El primer equipo, el Como, el PSG y el Arsenal: aparte (otra competición, otra clave), siempre aquí con el Chrome de Opta. */
+    estado.lanzadosRm ??= {};
+    for (const seguido of SEGUIDOS) {
+      try {
+        const suyos = await partidosDe(seguido, ahora, apunta);
+        /* Lo lanzado se apunta por equipo: PSG-Arsenal en Champions lleva un directo para cada índice. */
+        const yaDeEste = Object.fromEntries(Object.entries(estado.lanzadosRm).filter(([k]) => k.startsWith(`${seguido.registro}#`)).map(([k, v]) => [k.slice(seguido.registro.length + 1), v]));
+        const toca = queToca(suyos, ahora, yaDeEste);
+        if (!toca) continue;
+        const p = toca.partidos[0];
+        const liga = ligaOpta(p.competicion);
+        const cuando = new Date(ahora).toISOString();
+        if (!liga) {
+          apunta(`Directo de Opta: ${p.local} - ${p.visitante} (${p.competicion || "competición sin nombre"}) no está en Opta ProVision; sin directo.`);
+        } else {
+          const registro = await lanzaAqui({ DURACION_MIN: String(Math.min(TOPE_MIN, 150)), INTERVALO_S: "60", LIGA: liga, EQUIPO: seguido.equipo, CLAVE: seguido.clave, INDICE: seguido.indice }, `${seguido.registro}-${diaDe(ahora).replace(/-/g, "")}`);
+          if (!registro) {
+            apunta(`Directo de Opta del ${seguido.nombre}: el Chrome de Opta no abre; se reintenta en la próxima vuelta.`);
+            continue;
+          }
+          apunta(`Directo de Opta del ${seguido.nombre} lanzado (${liga}): ${p.local} - ${p.visitante} ${String(p.cuando).slice(11, 16)}.`);
+        }
+        for (const x of toca.partidos) estado.lanzadosRm[`${seguido.registro}#${claveDe(x)}`] = { lanzadoEn: cuando, liga };
+        for (const [clave, v] of Object.entries(estado.lanzadosRm)) if (ahora - Date.parse(v.lanzadoEn ?? 0) > 31 * 86_400_000) delete estado.lanzadosRm[clave];
+        guardaJson(FICHERO_ESTADO, estado);
+      } catch (error) {
+        apunta(`Directo de Opta del ${seguido.nombre}: no se ha podido mirar (${String(error?.message ?? error).slice(0, 160)}).`);
+      }
+    }
+
     const delCastilla = await partidosDelCastilla(supabase);
     const delGrupo = await horariosDelGrupo(ahora, apunta);
 
@@ -401,7 +495,7 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
   }
 }
 
-module.exports = { miraDirectoOpta, queToca, madridAInstante, claveDe };
+module.exports = { miraDirectoOpta, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
 
 /* ------------------------------------------------------------------ */
 /*  PRUEBA EN SECO                                                     */
@@ -457,6 +551,15 @@ if (require.main === module && process.argv.includes("--prueba")) {
 
   /* Partido sin hora: se ignora. */
   assert.strictEqual(queToca([{ cuando: "", local: "X", visitante: "Y" }], t("2026-11-22T12:00"), {}), null);
+
+  /* El calendario del primer equipo: competición de BeSoccer → la de Opta. */
+  const html = `<a id="match-1" starttime="2026-12-09T21:00:00+01:00"><div class="name">Arsenal</div><div class="name">Real Madrid</div>"description": "Partido Champions League. Jornada 6: Arsenal vs Real Madrid"</a><a id="match-2" starttime="2026-12-02T19:00:00+01:00"><div class="name">Real Sociedad</div><div class="name">Real Madrid</div>"description": "Partido Primera División. Jornada 23: Real Sociedad vs Real Madrid"</a><a id="match-3" starttime="2027-01-08T20:00:00+01:00"><div class="name">X</div><div class="name">Real Madrid</div>"description": "Partido Supercopa de España: X vs Real Madrid"</a>`;
+  const cal = leeCalendarioEquipo(html);
+  assert.deepStrictEqual(cal.map((x) => [x.cuando, x.competicion, ligaOpta(x.competicion)]), [
+    ["2026-12-09T21:00", "Champions League", "UEFA Champions League"],
+    ["2026-12-02T19:00", "Primera División", "Primera Division"],
+    ["2027-01-08T20:00", "Supercopa de España", ""],
+  ]);
 
   console.log("Prueba en seco: bien.");
 }

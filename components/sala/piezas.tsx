@@ -127,12 +127,12 @@ export function Panel({ titulo, detalle, children, className = "", derecha, id }
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(120,190,255,0.55), transparent)" }} />
       <header className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <h2 className="fuente-club flex items-center gap-2 text-[17px] uppercase tracking-[0.16em]" style={{ color: S.texto }}>
+          <h2 className="fuente-club flex items-center gap-2 text-[19px] uppercase tracking-[0.16em]" style={{ color: S.texto }}>
             <span aria-hidden className="inline-block h-4 w-[3px] shrink-0 rounded-full" style={{ background: S.oro }} />
             {titulo}
           </h2>
           {detalle && (
-            <p className="mt-0.5 max-w-[60ch] text-[12px] leading-snug" style={{ color: S.tenue }}>
+            <p className="mt-0.5 max-w-[70ch] text-[14px] leading-snug" style={{ color: S.tenue }}>
               {detalle}
             </p>
           )}
@@ -238,7 +238,7 @@ export function Marcador({
         <span className="mt-2 h-1 w-20 rounded-full sm:w-28" style={{ background: `linear-gradient(90deg, ${derecha ? "transparent" : color}, ${derecha ? color : "transparent"})`, boxShadow: `0 0 18px ${color}` }} />
         <span className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[12px] tabular-nums sm:text-[13px]" style={{ color: S.suave, justifyContent: derecha ? "flex-end" : "flex-start" }}>
           <b className="rounded-md px-1.5 py-0.5 text-[14px] sm:text-[16px]" style={{ background: `${color}22`, color: S.texto, border: `1px solid ${color}55` }}>
-            xG {fmt(yo.xg, 2)}
+            <abbr title="xG, goles esperados: la probabilidad de gol de cada remate, sumada (0,30 = una ocasión de gol de cada tres)" className="no-underline">xG</abbr> {fmt(yo.xg, 2)}
           </b>
           {/* Dos trozos que no se parten por dentro (en el móvil salía «3 a / puerta»). */}
           <span className="whitespace-nowrap">{yo.tiros} rem.</span>
@@ -246,11 +246,11 @@ export function Marcador({
         </span>
         {/* Goles, tarjetas y cambios (estos dos, en los documentos desde el 26/11/2026). */}
         {(suyas.length > 0 || juntas) && (
-          <ul className={`mt-2 grid gap-0.5 text-[12px] sm:text-[13px] ${derecha ? "justify-items-end" : ""}`} style={{ color: S.suave }}>
+          <ul className={`mt-2 grid gap-0.5 text-[13px] sm:text-[15px] ${derecha ? "justify-items-end" : ""}`} style={{ color: S.suave }}>
             {suyas.map((h, i) => (
               <li key={i} className="flex max-w-full items-center gap-1 truncate sm:gap-1.5">
                 {h.tipo === "gol" ? <span aria-label="Gol">⚽</span> : h.tipo === "amarilla" ? <span aria-label="Amarilla" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#F5D547" }} /> : h.tipo === "roja" ? <span aria-label="Roja" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#FF3B4E" }} /> : <ArrowLeftRight size={12} aria-label="Cambio" />}
-                <span className="shrink-0 font-mono text-[11px] tabular-nums sm:text-[13px]" style={{ color: S.texto }}>
+                <span className="shrink-0 font-mono text-[12px] tabular-nums sm:text-[15px]" style={{ color: S.texto }}>
                   {reloj(h.min, h.parte)}
                 </span>
                 {/* En el móvil sólo el apellido («Ciria», no «Ciria po…»). */}
@@ -473,7 +473,7 @@ export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito
     <figure className="relative mx-auto mt-4 max-w-[58rem]">
       {/* La leyenda baja de línea si no cabe (antes se cortaba «· gol» en el móvil). */}
       <figcaption className="mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[12px] font-semibold uppercase tracking-[0.14em]" style={{ color: S.suave }}>
-        <span>xG acumulado</span>
+        <span>xG acumulado (goles esperados: la probabilidad de gol de cada remate, sumada)</span>
         {(["L", "V"] as Lado[]).map((k) => (
           <span key={k} className="inline-flex items-center gap-1 normal-case tracking-normal">
             <span className="inline-block h-[3px] w-4 rounded-full" style={{ background: colorDe(p, k) }} />

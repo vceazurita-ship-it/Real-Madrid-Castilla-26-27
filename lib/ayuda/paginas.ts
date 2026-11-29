@@ -1787,8 +1787,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sala de partido",
     resumen: "El directo de Opta como sala de control, siempre en oscuro (a propósito: es una pantalla para la TV del vestuario o del palco, también con la app en modo día) y a pantalla completa si se quiere: marcador con la probabilidad en vivo, el campo (remates, por dónde llega, mapa de calor o red de pases), los pases (mapa, matriz de quién pasa a quién, reproductor pase a pase con vídeo de Opta y secuencias que llegan al último cuarto, por tramos), y en los partidos del Castilla, todo cruzado con el plan de partido, los duelos y sus partidos previos (En una mirada, Duelos en vivo, Tendencia), lo que está pasando contra lo que suele hacer cada equipo, la probabilidad minuto a minuto, el pulso del partido con la carrera de xG, el cara a cara contra su media y quién está marcando el partido. Con repetición de cualquier partido ya jugado. Castilla y primer equipo.",
     origen: "El documento de cada partido que escribe scripts/opta-directo.mjs desde Opta ProVision: opta:directo:<partido> (el Castilla y su categoría; el directo del día y el archivo) y opta:rm:<partido> (el primer equipo, con scripts/opta-directo-rm.cmd). Todo se cuenta desde el evento a evento hasta el minuto que se ve (lib/sala/modelo.ts); la previa de cada equipo es su media por partido en la competición, sin ese partido, que el script guarda en el documento. Juvenil A y RM C no están en Opta ProVision.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-29",
     bloques: [
+      {
+        titulo: "Lo nuevo (29/11/2026): al entrar, el directo; Como, PSG y Arsenal; más fácil de leer",
+        filas: [
+          { que: "Al entrar", es: "Si el Castilla está jugando, se abre su partido. Si no, y hay otros partidos en directo, lo primero es «En directo ahora · elige cuál ver»: una tarjeta por partido (marcador y de qué grupo o competición es) y «O ver el último partido del Castilla». Con un partido abierto, una tira «En directo» bajo la cabecera salta de uno a otro. Si se entra con un enlace a un partido, equipo o jornada, se abre eso", cuenta: "Índices del día de Opta: opta:directo (Primera RFEF) y, sólo el administrador, opta:rm y opta:elite:<equipo>; se releen cada 2 minutos" },
+          { que: "Primer equipo, sin tocar nada", es: "El directo del Real Madrid se lanza solo diez minutos antes de cada partido de LaLiga o de Champions (antes sólo se había lanzado a mano para el RM-PSV del 24/11; el RM-Alavés del 28/11 se quedó sin directo y ya está recuperado en el archivo). Copa y Supercopa no están en Opta ProVision: se saltan", cuenta: "El vigía del ordenador del club (scripts/opta-directo-vigia.cjs) lee cada 6 h el calendario del equipo en BeSoccer, traduce la competición a la de Opta («Primera Division», «UEFA Champions League») y lanza opta-directo.mjs con el Chrome de Opta" },
+          { que: "Como · PSG · Arsenal (sólo administrador)", es: "Tercera fuente arriba: los partidos del Como, el PSG y el Arsenal en Serie A, Ligue 1, Premier y Champions, con directo automático igual que el primer equipo y su archivo (desde los últimos seis de cada uno). Nadie más los ve: la API no los sirve sin la sesión de administrador", cuenta: "Documentos opta:elite:<partido>, archivo opta:elite:archivo e índice del día por equipo (opta:elite:como, :psg, :arsenal: el PSG y el Arsenal pueden jugar a la vez). Equipo por nombre de Opta que contenga «como», «paris»/«psg» o «arsenal»" },
+          { que: "Orden y lectura (jueces de usabilidad, 29/11)", es: "La fila «Ir a» (Campo, Pases, Duelos, Tendencia, Plan, Cara a cara, Jugadores, xG y probabilidad) va pegada arriba con la barra de la repetición y resalta el bloque que se está viendo; la barra lleva también el resultado. «Lo que pasa», «Hacia dónde va» y «Lectura» son pestañas de un solo bloque junto al campo. «Qué tocar» va bajo el campo (en juego, plegado). Letra mayor en escritorio (nada por debajo de 13 px); en el móvil, las filas que se deslizan se difuminan en el borde. Fuera el rótulo «en oscuro a propósito»; la fuente de Primera RFEF se llama «1.ª RFEF»" },
+          { que: "Duelos y Pases", es: "Cada duelo lleva una barra (hoy) con una raya (lo esperado) y «Abrir Duelos ↗»; mientras se calcula, un esqueleto. Sin referencia sólo sale la cifra de hoy. En Pases: «suele» con su base, cifras grandes, casillas de la matriz más grandes, los apellidos repetidos con la inicial del nombre («S. Martínez»), «ficha ↗» de los nuestros, la lista de pases plegada y las 5 últimas secuencias con «Ver todas». El xG se explica en texto bajo la escalera" },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): el partido del Castilla cruzado con el plan, los duelos y sus partidos previos",
         filas: [
@@ -3953,11 +3963,12 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario y la clasificación de BeSoccer (se ponen al día cada noche), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-29",
     bloques: [
       {
         titulo: "Lo nuevo (27/11/2026): repaso de los expertos",
         filas: [
+          { que: "Sala de partido desde la portada (29/11/2026)", es: "El día de partido, el primer atajo de «MD» es «Sala de partido»; y mientras hay directo de Opta, junto a «Ver el directo» sale «Sala de partido». El resto de días, en el menú (Partido → Sala de partido)" },
           { que: "El último partido", es: "Sale del calendario de BeSoccer (el último jugado). Si Opta aún no lo tiene, la tarjeta lleva su resultado, jornada y enlaces, sin cifras de Opta." },
           { que: "Nombre del día", es: "Los dos días después de un partido son MD+1 y MD+2 (si el próximo queda a más de dos días); después, la cuenta atrás MD-n. Lo usan la chapa, la tira y «lo de hoy»." },
           { que: "Tarjeta del rival", es: "«Preparar contra él» lleva a su pizarra de ABP y al plan de la jornada con el rival ya elegido." },

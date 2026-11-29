@@ -360,7 +360,11 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
           atajos: [
             /* 10/11/2026 (fase 4): el día de partido, las cifras en directo, lo primero. */
             ...(faltan <= 0
-              ? [{ href: "/data-analisis?area=directo", texto: "En directo", title: "Las cifras del partido mientras se juega" }]
+              ? [
+                  /* 29/11/2026: la sala de partido, lo primero el día de partido (pantalla grande, en directo y repetición). */
+                  { href: "/directo", texto: "Sala de partido", title: "El partido en directo: campo, pases, duelos y tendencia frente al plan" },
+                  { href: "/data-analisis?area=directo", texto: "En directo", title: "Las cifras del partido mientras se juega" },
+                ]
               : []),
             { href: conRival("/abp-pizarra"), texto: "PDF y vídeo ABP por jugador", title: "La pizarra de balón parado: «PDF por jugador» para mandarlo por WhatsApp" },
             { href: conRival("/match-preparation"), texto: "Plan de partido", title: `El plan contra ${nombreRival}` },

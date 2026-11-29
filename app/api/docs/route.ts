@@ -62,7 +62,8 @@ const vetada = (key: string) =>
 | opción del primer equipo sólo la vea yo»): opta:rm y sus partidos, sólo con
 | la sesión de administrador. Se escriben desde el script, no desde aquí.
 */
-const DEL_ADMIN = /^opta:rm(:|$)/i;
+/* 29/11/2026: también opta:elite (Como, PSG y Arsenal), «sólo para mi usuario». */
+const DEL_ADMIN = /^opta:(rm|elite)(:|$)/i;
 
 const SOLO_LECTURA = new Set(["quiniela", "apuestas-staff", "hudl:clips-rival"]);
 

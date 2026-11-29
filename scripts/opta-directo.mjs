@@ -50,7 +50,18 @@ const SITIO = "https://realmadrid.opta.trumediasports.com";
 */
 const LIGA = (process.env.LIGA || "Primera División RFEF").trim();
 const EQUIPO = (process.env.EQUIPO || "").trim().toLowerCase();
+/*
+| 29/11/2026 (el analista: «los partidos del Como, del PSG y del Arsenal en la
+| sala, sólo para mi usuario»): EQUIPO admite varios nombres separados por «|»
+| y vale con que el nombre de Opta los contenga, sin tildes («paris|psg»).
+| INDICE = el documento del día (por defecto CLAVE): con varios equipos en la
+| misma noche (PSG y Arsenal en Champions), cada uno el suyo.
+*/
+const sinTildes = (v) => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const EQUIPOS = EQUIPO ? EQUIPO.split("|").map((x) => sinTildes(x).trim()).filter(Boolean) : [];
+const esDeEquipo = (nombre) => EQUIPOS.some((e) => sinTildes(nombre) === e || sinTildes(nombre).includes(e));
 const CLAVE = /^opta:[a-z0-9-]+$/i.test(process.env.CLAVE ?? "") ? process.env.CLAVE : "opta:directo";
+const INDICE = /^opta:[a-z0-9:-]+$/i.test(process.env.INDICE ?? "") ? process.env.INDICE : CLAVE;
 /* Acotados aquí también: el workflow se puede lanzar a mano con cualquier
    texto, y un NaN dejaba el bucle sin vueltas (duración) o sin espera
    (intervalo: setTimeout(NaN) es 1 ms, una consulta tras otra a Opta). */
@@ -379,7 +390,7 @@ async function vuelta(S) {
   /* Sólo los partidos de EQUIPO (si se pide): los demás ni se guardan ni se piden sus eventos. */
   if (EQUIPO) {
     const cE = cifras.cols.indexOf("equipo");
-    const suyos = new Set(cifras.filas.filter((f) => String(f[cE]).toLowerCase() === EQUIPO).map((f) => f[0]));
+    const suyos = new Set(cifras.filas.filter((f) => esDeEquipo(f[cE])).map((f) => f[0]));
     ids = ids.filter((i) => suyos.has(i));
     delDia = delDia.filter((g) => suyos.has(g[0]));
   }
@@ -471,7 +482,7 @@ async function vuelta(S) {
     if (filas.length) await guarda(`${CLAVE}:${partido}`, { partido, fecha, estado, actualizado: ahora, liga: LIGA, previa: previas.get(partido) ?? null, equipos: { cols: cifras.cols, filas }, anterior: anteriores.get(partido) ?? null, tramos: { cols: tramos.cols, filas: suyos }, eventos: { cols: eventos.cols, filas: eventos.filas.filter((f) => f[0] === partido) }, marcas: eventos.marcas ? { cols: eventos.marcas.cols, filas: eventos.marcas.filas.filter((f) => f[0] === partido) } : undefined, jugadores: { cols: jugadores.cols, filas: jugadores.filas.filter((f) => f[0] === partido) } });
   }
   /* SIN_INDICE (carga de la temporada): no se pisa el índice del directo del día. */
-  if (!process.env.SIN_INDICE) await guarda(CLAVE, { liga: LIGA, dia: delDia[0] ? String(delDia[0][1]).slice(0, 10) : dia, actualizado: ahora, hasta: new Date(fin).toISOString(), partidos: indice });
+  if (!process.env.SIN_INDICE) await guarda(INDICE, { liga: LIGA, dia: delDia[0] ? String(delDia[0][1]).slice(0, 10) : dia, actualizado: ahora, hasta: new Date(fin).toISOString(), partidos: indice });
 
   /* EL ARCHIVO (14/11/2026): todos los partidos que ya tienen su documento, para el
      desplegable «Ver otro partido» de la pantalla (sólo salen los que tienen datos). */

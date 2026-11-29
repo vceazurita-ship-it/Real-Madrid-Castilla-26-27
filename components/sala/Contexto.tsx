@@ -44,7 +44,8 @@ const PREVISTO: Record<VeredictoDuelo, { t: string; c: string }> = {
 /** Lo previsto en /duelos y lo que pasa en su zona, en una frase y un tono. */
 function veredictoCruzado(previsto: VeredictoDuelo | null, v: DueloVivo): { t: string; tono: "bien" | "mal" | "neutro" } {
   if (v.lectura === "pronto") return { t: "pronto para decir", tono: "neutro" };
-  if (v.lectura === "sin") return { t: "sin partidos previos para comparar", tono: "neutro" };
+  /* Sin referencia no se nombra la carencia (jueces, 29/11): sólo la cifra de hoy. */
+  if (v.lectura === "sin") return { t: "", tono: "neutro" };
   if (v.lectura === "como") return { t: "como se esperaba", tono: "neutro" };
   if (v.lectura === "gana") return { t: previsto === "ventaja" ? "se cumple: lo estamos ganando" : previsto === "desventaja" ? "lo estamos tapando mejor de lo previsto" : "va a nuestro favor", tono: "bien" };
   return { t: previsto === "ventaja" ? "no se cumple: no lo estamos aprovechando" : previsto === "desventaja" ? "se cumple el riesgo: hace falta ayuda" : "va en contra", tono: "mal" };
@@ -65,7 +66,7 @@ export type DueloCruzado = ReturnType<typeof duelosCruzados>[number];
 
 const nombres = (lista: string[], rotulos?: Record<string, string>) => lista.map((n) => rotulos?.[n] ?? n.split(" ").slice(-1)[0]).join(" y ");
 
-export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya }: { p: Partido; lista: DueloCruzado[]; cargando: boolean; fallo: boolean; fuenteSuya?: string }) {
+export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargandoPrevios = false }: { p: Partido; lista: DueloCruzado[]; cargando: boolean; fallo: boolean; fuenteSuya?: string; href?: string; cargandoPrevios?: boolean }) {
   const rival = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
   const zonas: { k: "ataque" | "medio" | "defensa"; t: string }[] = [
     { k: "ataque", t: "Cuando atacamos" },
@@ -77,10 +78,17 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya }: { p: Parti
     <Panel
       id="sala-duelos"
       titulo="Duelos en vivo"
+      derecha={
+        href ? (
+          <a href={href} className="inline-flex min-h-[32px] items-center rounded-full px-3 py-1 text-[13px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave }}>
+            Abrir Duelos ↗
+          </a>
+        ) : undefined
+      }
       detalle={
         <>
-          Los nueve duelos de Duelos (Wyscout: quién gana cada pareja antes del partido{fuenteSuya ? `; su once, ${fuenteSuya}` : ""}) medidos hoy en su zona del campo con Opta, contra lo esperado a este minuto: la media entre lo que suele hacer quien ataca esa zona y lo que suele conceder quien la defiende (sus 5 últimos partidos).
-          {cargando ? " Calculando lo previsto…" : fallo ? " Lo previsto no ha llegado (sin datos de Wyscout del rival): se ve sólo lo de hoy." : ""}
+          Los nueve duelos de Duelos (Wyscout: quién gana cada pareja antes del partido{fuenteSuya ? `; su once, ${fuenteSuya}` : ""}) medidos hoy en su zona del campo con Opta. Barra = hoy; raya = lo esperado a este minuto: la media entre lo que suele hacer quien ataca esa zona y lo que suele conceder quien la defiende, en sus 5 últimos partidos de Opta.
+          {fallo ? " Lo previsto no ha llegado (sin datos de Wyscout del rival): se ve sólo lo de hoy." : ""}
         </>
       }
     >
@@ -94,18 +102,30 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya }: { p: Parti
                 .map((d) => {
                   const pr = d.pr ? PREVISTO[d.pr.veredicto] : null;
                   return (
-                    <li key={d.def.clave} className="rounded-xl px-3 py-2 text-[13px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${color(d.cruzado.tono)}` }} title={d.pr?.resumen ?? ""}>
+                    <li key={d.def.clave} className="rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${color(d.cruzado.tono)}` }} title={d.pr?.resumen ?? ""}>
                       <p className="font-semibold" style={{ color: S.texto }}>{d.def.titulo}</p>
                       {d.pr && (d.pr.nuestros.length > 0 || d.pr.suyos.length > 0) && (
-                        <p className="text-[12px]" style={{ color: S.suave }}>
+                        <p className="text-[13px]" style={{ color: S.suave }}>
                           {nombres(d.pr.nuestros, d.pr.rotulos)} <span style={{ color: S.tenue }}>contra</span> {nombres(d.pr.suyos, d.pr.rotulos)} ({rival})
                         </p>
                       )}
                       <p className="mt-1 flex flex-wrap items-center gap-1.5">
                         {pr && <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ color: pr.c, border: `1px solid ${pr.c}` }}>{pr.t}</span>}
-                        <b style={{ color: color(d.cruzado.tono) }}>{d.cruzado.t}</b>
+                        {!pr && cargando && <span className="inline-block h-4 w-24 animate-pulse rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} aria-label="Calculando lo previsto" />}
+                        {d.cruzado.t && <b style={{ color: color(d.cruzado.tono) }}>{d.cruzado.t}</b>}
+                        {cargandoPrevios && d.v.lectura !== "pronto" && <span className="inline-block h-3 w-28 animate-pulse rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} aria-label="Cargando sus partidos previos" />}
                       </p>
-                      <p className="mt-0.5 text-[12px]" style={{ color: S.tenue }}>{d.v.texto}</p>
+                      {d.v.esperado != null && d.v.lectura !== "pronto" && (() => {
+                        /* 29/11/2026 (marketing: «semáforos visuales»): hoy (barra) frente a lo esperado (raya). */
+                        const tope = Math.max(d.v.hoy, d.v.esperado, d.def.clave === "medio" ? 1 : 1) * 1.15;
+                        return (
+                          <div className="relative mt-1.5 h-2.5 w-full rounded-full" style={{ background: "rgba(255,255,255,0.06)" }} aria-hidden>
+                            <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(100 * d.v.hoy) / tope}%`, background: color(d.cruzado.tono) === S.tenue ? S.info : color(d.cruzado.tono) }} />
+                            <span className="absolute -inset-y-1 w-0.5" style={{ left: `${(100 * d.v.esperado) / tope}%`, background: S.texto }} />
+                          </div>
+                        );
+                      })()}
+                      <p className="mt-1 text-[13px]" style={{ color: S.tenue }}>{d.v.texto}</p>
                     </li>
                   );
                 })}
@@ -170,7 +190,7 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
   const bloque = (titulo: string, lista: Fila[], hab: Habitual | null, conc: Habitual | null, hoy: Huella, esNuestro: boolean) => (
     <div className="min-w-0">
       <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>{titulo}</p>
-      <table className="w-full text-[13px]" style={{ color: S.suave }}>
+      <table className="w-full text-[14px]" style={{ color: S.suave }}>
         <thead>
           <tr className="text-[11px]" style={{ color: S.tenue }}>
             <th className="py-1 text-left font-semibold">a esta altura</th>
@@ -194,7 +214,7 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
           })}
           <tr className="border-t" style={{ borderColor: S.linea }}>
             <td className="py-1">Entra al último tercio por</td>
-            <td colSpan={3} className="pl-1 text-right text-[12px]">
+            <td colSpan={3} className="pl-1 text-right text-[13px]">
               <span style={{ color: S.texto }}>{carrilTexto(hoy.carril)}</span>
               {hab && <span className="block" style={{ color: S.tenue }}>suele: {carrilTexto(hab.hace.carril)}</span>}
             </td>
@@ -216,7 +236,7 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
       }
     >
       {(yo || el) && (
-        <div className="mb-3 grid gap-1 text-[12px] sm:grid-cols-2" style={{ color: S.tenue }}>
+        <div className="mb-3 grid gap-1 text-[13px] sm:grid-cols-2" style={{ color: S.tenue }}>
           {[{ h: yo, n: nuestroN }, { h: el, n: rivalN }].map(({ h, n }) =>
             h ? (
               <p key={n}>
@@ -273,7 +293,7 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   for (const d of duelos) {
     if (d.cruzado.tono === "neutro") continue;
     const peso = d.v.esperado ? Math.abs(d.v.hoy - d.v.esperado) / Math.max(1, d.v.esperado) : 0.1;
-    salida.push({ de: "Duelo", ancla: "sala-duelos", tono: d.cruzado.tono, peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0), texto: `${d.def.titulo}: ${d.cruzado.t} · ${d.v.texto}` });
+    salida.push({ de: "Duelo", ancla: "sala-duelos", tono: d.cruzado.tono, peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0), texto: `${d.def.titulo}: ${d.cruzado.t} · ${d.v.texto}${d.v.esperado != null ? " · media de sus 5 últimos partidos de Opta" : ""}` });
   }
   if (tend) {
     for (const [lista, esNuestro] of [[tend.nuestras, true], [tend.suyas, false]] as const) {
@@ -288,7 +308,7 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
           ancla: "sala-tendencia",
           tono: bueno ? "bien" : "mal",
           peso: Math.abs(d),
-          texto: `${esNuestro ? nuestroN : rivalN}: ${f.que.toLowerCase()} ${f.texto(f.hoy)}, ${d > 0 ? "más" : "menos"} de lo esperado (${f.texto(e)}: lo que suele y lo que le concede ${esNuestro ? rivalN : nuestroN})`,
+          texto: `${esNuestro ? nuestroN : rivalN}: ${f.que.toLowerCase()} ${f.texto(f.hoy)}, ${d > 0 ? "más" : "menos"} de lo esperado (${f.texto(e)} = media de lo que suele y lo que le concede ${esNuestro ? rivalN : nuestroN}, en sus 5 últimos partidos de Opta, a este minuto)`,
         });
       }
     }
@@ -308,12 +328,12 @@ export function EnUnaMirada({ lista, cargando }: { lista: Conclusion[]; cargando
   return (
     <Panel id="sala-mirada" titulo="En una mirada" detalle="Lo que más se separa de lo previsto, cruzando el plan de partido, los duelos y sus partidos previos. Naranja, a corregir; verde, a mantener. Cada línea lleva a su bloque.">
       {!lista.length ? (
-        <p className="text-[13px]" style={{ color: S.tenue }}>Cruzando el plan, los duelos y los partidos previos…</p>
+        <p className="text-[14px]" style={{ color: S.tenue }}>Cruzando el plan, los duelos y los partidos previos…</p>
       ) : (
         <ul className="grid gap-1.5 md:grid-cols-2">
           {lista.map((c, i) => (
             <li key={i}>
-              <a href={`#${c.ancla}`} className="block rounded-xl px-3 py-2 text-[13.5px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}`, color: S.texto }}>
+              <a href={`#${c.ancla}`} className="block rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}`, color: S.texto }}>
                 <span className="mr-1.5 text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
                 {c.texto}
               </a>

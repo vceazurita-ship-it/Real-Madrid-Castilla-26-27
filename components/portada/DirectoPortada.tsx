@@ -9,7 +9,8 @@
  * no puede lanzarlo, sólo mientras hay un directo vivo, y su botón sólo lleva a verlo.
  */
 
-import { Radio } from "lucide-react";
+import Link from "next/link";
+import { MonitorPlay, Radio } from "lucide-react";
 
 import { useDirectoOpta } from "@/hooks/useDirectoOpta";
 
@@ -48,6 +49,13 @@ export function DirectoPortada() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+      {/* 29/11/2026 (el analista: «¿desde la home se debería poder ir a la sala?»): con el directo en marcha, la sala de partido a un toque. */}
+      {d.enMarcha && (
+        <Link href="/directo" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-red-500/50 px-5 text-[14px] font-bold text-white/90 transition hover:bg-red-500/10" title="La sala de partido: campo, pases, duelos y tendencia en directo, a pantalla completa">
+          <MonitorPlay className="h-4 w-4" aria-hidden /> Sala de partido
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => void d.abre()}
@@ -58,6 +66,7 @@ export function DirectoPortada() {
         <Radio className="h-4 w-4" aria-hidden />
         {d.lanzando ? "Lanzando…" : d.enMarcha ? "Ver el directo" : "Empezar directo"}
       </button>
+      </div>
     </section>
   );
 }

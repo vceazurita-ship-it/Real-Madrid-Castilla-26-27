@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
-import { Lineas, Panel, Pastilla, S } from "@/components/sala/piezas";
+import { Lineas, Panel, Pastilla, S, type EnlaceJugador } from "@/components/sala/piezas";
 import { alMinuto, type Habitual } from "@/lib/sala/historial";
 import { nombreEquipoCorto, reloj, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuenciasUltimoCuarto, type Pase, type Secuencia, type TramoPase } from "@/lib/sala/pases";
@@ -41,7 +41,11 @@ const VELOCIDADES = [
   { ms: 300, t: "rápido" },
 ];
 
-export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Ventana; habituales?: { L: Habitual | null; V: Habitual | null } }) {
+export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; v: Ventana; habituales?: { L: Habitual | null; V: Habitual | null }; enlace?: EnlaceJugador }) {
+  /* 29/11/2026 (marketing: «un muro de texto»): la lista cronológica, plegada hasta que se pide o se reproduce. */
+  const [verLista, setVerLista] = useState(false);
+  /* 29/11/2026 (análisis): las 5 secuencias más recientes y «ver todas». */
+  const [todasSec, setTodasSec] = useState(false);
   const [lado, setLado] = useState<Lado>(p.nuestro ?? "L");
   const [tramo, setTramo] = useState<TramoPase>("arriba");
   const [estado, setEstado] = useState<Estado>("todos");
@@ -62,7 +66,9 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
   const nombre = (id: string) => {
     const j = p.jugadores.get(id);
     if (!j) return "?";
-    return (repetidos.get(`${j.lado}|${j.corto}`) ?? 0) > 1 && j.dorsal ? `${j.corto} (${j.dorsal})` : j.corto;
+    if ((repetidos.get(`${j.lado}|${j.corto}`) ?? 0) <= 1) return j.corto;
+    const pila = j.nombre.trim().split(/\s+/)[0] ?? "";
+    return pila && pila !== j.corto ? `${pila[0]}. ${j.corto}` : j.dorsal ? `${j.corto} (${j.dorsal})` : j.corto;
   };
   const dorsal = (id: string) => p.jugadores.get(id)?.dorsal ?? "";
   const color = lado === "L" ? p.local.color : p.visitante.color;
@@ -181,7 +187,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                 setFoco(null);
                 setPlay(false);
               }}
-              className="min-h-[30px] rounded-full px-3 py-1 text-[12px] font-bold"
+              className="min-h-[30px] rounded-full px-3 py-1 text-[13px] font-bold"
               style={{ background: lado === l ? mezcla(l === "L" ? p.local.color : p.visitante.color, 30) : "transparent", color: lado === l ? S.texto : S.suave }}
             >
               {corto(l)}
@@ -210,13 +216,18 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
           {conAbp ? "Con saques" : "Sin saques"}
         </Pastilla>
         {foco && (
-          <button type="button" onClick={() => cambiaFoco(null)} className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[12px] font-bold" style={{ background: "rgba(233,196,106,0.16)", color: S.oro, border: `1px solid ${S.oro}` }} title="Quitar el filtro">
+          <button type="button" onClick={() => cambiaFoco(null)} className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold" style={{ background: "rgba(233,196,106,0.16)", color: S.oro, border: `1px solid ${S.oro}` }} title="Quitar el filtro">
             {textoFoco} <X size={13} aria-hidden />
           </button>
         )}
       </div>
 
       {/* CIFRAS DEL TRAMO */}
+      {conSuele && hab && (
+        <p className="mt-3 text-[13px]" style={{ color: S.tenue }}>
+          «suele» = media de sus {hab.n} últimos partidos de Opta, llevada a este minuto.
+        </p>
+      )}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
           { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: `${pc(resumen.ok, resumen.intentos)}${conSuele && hab && hab.hace.intentos ? ` · suele ${Math.round((100 * hab.hace.ok) / hab.hace.intentos)} %` : ""}` },
@@ -226,7 +237,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
         ].map((k) => (
           <div key={k.t} className="rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
             <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: S.tenue }}>{k.t}</p>
-            <p className="font-mono text-[22px] font-bold tabular-nums" style={{ color: S.texto }}>{k.v}</p>
+            <p className="font-mono text-[30px] font-bold leading-tight tabular-nums" style={{ color: S.texto }}>{k.v}</p>
             <p className="text-[11px]" style={{ color: S.tenue }}>{k.d}</p>
           </div>
         ))}
@@ -306,7 +317,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
               <button type="button" onClick={() => ir(idx == null ? 0 : idx + 1)} disabled={!visibles.length} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-35" style={{ border: `1px solid ${S.borde}`, color: S.suave }} aria-label="Pase siguiente">
                 <SkipForward size={15} aria-hidden />
               </button>
-              <select value={vel} onChange={(e) => setVel(Number(e.target.value))} aria-label="Velocidad del reproductor de pases" className="rounded-full px-2 py-1 text-[12px]" style={{ background: "#0A1730", color: S.texto, border: `1px solid ${S.borde}` }}>
+              <select value={vel} onChange={(e) => setVel(Number(e.target.value))} aria-label="Velocidad del reproductor de pases" className="rounded-full px-2 py-1 text-[13px]" style={{ background: "#0A1730", color: S.texto, border: `1px solid ${S.borde}` }}>
                 {VELOCIDADES.map((x) => (
                   <option key={x.ms} value={x.ms}>
                     {x.t}
@@ -326,11 +337,11 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                 aria-label="Ir a un pase"
                 className="min-w-[8rem] flex-1 accent-[#6FB2FF]"
               />
-              <span className="font-mono text-[12px] tabular-nums" style={{ color: S.tenue }}>
+              <span className="font-mono text-[13px] tabular-nums" style={{ color: S.tenue }}>
                 {idx == null ? `${visibles.length} pases` : `${idx + 1} / ${visibles.length}`}
               </span>
               {actual && (
-                <button type="button" onClick={() => { setPlay(false); setRep(null); }} className="text-[12px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+                <button type="button" onClick={() => { setPlay(false); setRep(null); }} className="text-[13px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
                   Ver todos
                 </button>
               )}
@@ -342,10 +353,10 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                   <b>{dorsal(actual.jugador) ? `${dorsal(actual.jugador)} · ` : ""}{nombre(actual.jugador)}</b>
                   {actual.ok ? <> → <b>{nombre(actual.receptor)}</b></> : null}
                 </span>
-                <span className="rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ background: actual.ok ? mezcla(color, 25) : "rgba(255,138,61,0.18)", color: actual.ok ? S.texto : FALLO }}>
+                <span className="rounded-full px-2 py-0.5 text-[13px] font-bold" style={{ background: actual.ok ? mezcla(color, 25) : "rgba(255,138,61,0.18)", color: actual.ok ? S.texto : FALLO }}>
                   {actual.ok ? "completado" : `fallado${actual.motivo ? ` · ${actual.motivo}` : ""}`}
                 </span>
-                <span className="text-[12px]" style={{ color: S.tenue }}>
+                <span className="text-[13px]" style={{ color: S.tenue }}>
                   {Math.round(metros(actual))} m{actual.progresivo ? " · progresivo" : ""}{actual.fx >= ULTIMO_CUARTO && actual.ok ? " · al último cuarto" : ""}{actual.saque ? ` · saque de ${actual.saque === "corner" ? "esquina" : actual.saque}` : ""}
                 </span>
                 {p.fecha && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: actual.parte, segundo: Math.round(actual.min * 60) }} tipo="passes" etiqueta="▶ Ver en Opta" descripcion={`Pase de ${nombre(actual.jugador)}, ${reloj(actual.min, actual.parte)}`} />}
@@ -354,8 +365,13 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
           </div>
 
           {/* LISTA CRONOLÓGICA */}
+          {!verLista && idx == null ? (
+            <button type="button" onClick={() => setVerLista(true)} className="mt-2 text-[14px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+              Ver la lista de los {visibles.length} pases, en orden
+            </button>
+          ) : (
           <div className="relative mt-2 max-h-56 overflow-y-auto rounded-xl" style={{ border: `1px solid ${S.borde}` }}>
-            {visibles.length === 0 && <p className="px-3 py-4 text-center text-[13px]" style={{ color: S.tenue }}>Ningún pase con estos filtros.</p>}
+            {visibles.length === 0 && <p className="px-3 py-4 text-center text-[14px]" style={{ color: S.tenue }}>Ningún pase con estos filtros.</p>}
             {visibles.map((x, k) => {
               const activo = k === idx;
               return (
@@ -374,7 +390,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                     setPlay(false);
                     ir(k);
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1 text-left text-[13px]"
+                  className="flex w-full items-center gap-2 px-3 py-1 text-left text-[14px]"
                   style={{ background: activo ? "rgba(233,196,106,0.14)" : k % 2 ? "rgba(255,255,255,0.02)" : "transparent", color: S.suave }}
                 >
                   <span className="w-12 shrink-0 font-mono tabular-nums" style={{ color: activo ? S.oro : S.tenue }}>{reloj(x.min, x.parte)}</span>
@@ -388,11 +404,12 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
               );
             })}
           </div>
+          )}
         </div>
 
         {/* MATRIZ */}
         <div className="min-w-0">
-          <p className="mb-1 text-[12px]" style={{ color: S.tenue }}>
+          <p className="mb-1 text-[13px]" style={{ color: S.tenue }}>
             Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe.
             {m.pareja ? (
               <>
@@ -401,7 +418,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
             ) : null}
           </p>
           <div className="max-w-full overflow-auto rounded-xl" style={{ border: `1px solid ${S.borde}` }}>
-            <table className="border-collapse text-[12px]" style={{ color: S.suave }}>
+            <table className="border-collapse text-[13px]" style={{ color: S.suave }}>
               <thead>
                 <tr>
                   <th className="sticky left-0 z-10 px-2 py-1 text-left font-semibold" style={{ background: "#0A1730", color: S.tenue }}>
@@ -411,7 +428,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                     const on = foco?.k === "recibe" && foco.id === j.id;
                     return (
                       <th key={j.id} className="px-0.5 py-1">
-                        <button type="button" onClick={() => cambiaFoco({ k: "recibe", id: j.id })} title={`Lo que recibe ${j.corto} (${j.recibidos})`} className="h-7 w-7 rounded font-mono font-bold" style={{ background: on ? S.oro : "transparent", color: on ? "#031020" : S.texto }}>
+                        <button type="button" onClick={() => cambiaFoco({ k: "recibe", id: j.id })} title={`Lo que recibe ${j.corto} (${j.recibidos})`} className="h-8 w-8 rounded font-mono font-bold" style={{ background: on ? S.oro : "transparent", color: on ? "#031020" : S.texto }}>
                           {j.dorsal || j.corto.slice(0, 2)}
                         </button>
                       </th>
@@ -429,8 +446,13 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                       <th className="sticky left-0 z-10 px-1 py-0.5 text-left font-semibold" style={{ background: "#0A1730" }}>
                         <button type="button" onClick={() => cambiaFoco({ k: "pasa", id: a.id })} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left" style={{ background: on ? S.oro : "transparent", color: on ? "#031020" : S.texto }} title={`Todos los pases de ${a.corto} (${a.intentos})`}>
                           <span className="w-5 shrink-0 text-right font-mono">{a.dorsal}</span>
-                          <span className="max-w-[7.5rem] truncate">{a.corto}</span>
+                          <span className="max-w-[7.5rem] truncate">{nombre(a.id)}</span>
                         </button>
+                        {(() => {
+                          /* 29/11/2026 (fútbol): los nuestros, a su ficha. */
+                          const ficha = enlace?.(lado, p.jugadores.get(a.id)?.nombre ?? "")?.ficha;
+                          return ficha ? <a href={ficha} className="block px-1 text-[11px] font-normal underline decoration-dotted" style={{ color: S.tenue }} aria-label={`Ficha de ${a.corto}`}>ficha ↗</a> : null;
+                        })()}
                       </th>
                       {m.jugadores.map((b) => {
                         const n = a.id === b.id ? 0 : (m.celda.get(`${a.id}>${b.id}`) ?? 0);
@@ -438,14 +460,14 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                         return (
                           <td key={b.id} className="p-0.5">
                             {a.id === b.id ? (
-                              <span className="block h-7 w-7 rounded" style={{ background: "rgba(255,255,255,0.03)" }} />
+                              <span className="block h-8 w-8 rounded" style={{ background: "rgba(255,255,255,0.03)" }} />
                             ) : (
                               <button
                                 type="button"
                                 disabled={!n}
                                 onClick={() => cambiaFoco({ k: "pareja", a: a.id, b: b.id })}
                                 title={`${a.corto} → ${b.corto}: ${n}`}
-                                className="h-7 w-7 rounded font-mono text-[12px] font-bold tabular-nums"
+                                className="h-8 w-8 rounded font-mono text-[14px] font-bold tabular-nums"
                                 style={{ background: n ? mezcla(color, 12 + 78 * (n / Math.max(1, m.max))) : "rgba(255,255,255,0.02)", color: n ? S.texto : "transparent", outline: sel ? `2px solid ${S.oro}` : undefined }}
                               >
                                 {n || ""}
@@ -475,7 +497,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
             </Pastilla>
           ))}
         </div>
-        <p className="mt-1 text-[12px]" style={{ color: S.tenue }}>
+        <p className="mt-1 text-[13px]" style={{ color: S.tenue }}>
           Una cadena de pases sin que el rival toque el balón, que empieza antes de la raya y la cruza con un pase completado. Por tramos, los dos equipos:
         </p>
         {/* Por tramos de 15′, los dos equipos (arriba el local). */}
@@ -487,14 +509,14 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                   <span key={l} className="w-3 rounded-t" style={{ height: `${Math.max(porBloque[i][l] ? 8 : 0, (100 * porBloque[i][l]) / maxBloque)}%`, background: l === "L" ? p.local.color : p.visitante.color, opacity: l === lado ? 1 : 0.45 }} />
                 ))}
               </div>
-              <p className="mt-0.5 font-mono text-[12px] tabular-nums" style={{ color: S.texto }}>{porBloque[i].L}-{porBloque[i].V}</p>
+              <p className="mt-0.5 font-mono text-[13px] tabular-nums" style={{ color: S.texto }}>{porBloque[i].L}-{porBloque[i].V}</p>
               <p className="text-[10px]" style={{ color: S.tenue }}>{b.t}</p>
             </button>
           ))}
         </div>
         <div className="mt-2 grid max-h-72 gap-1 overflow-y-auto">
-          {susSecuencias.length === 0 && <p className="py-2 text-[13px]" style={{ color: S.tenue }}>{corto(lado)} no ha llegado al último cuarto con {minPases} pases o más en este tramo.</p>}
-          {[...susSecuencias].reverse().map((s) => {
+          {susSecuencias.length === 0 && <p className="py-2 text-[14px]" style={{ color: S.tenue }}>{corto(lado)} no ha llegado al último cuarto con {minPases} pases o más en este tramo.</p>}
+          {[...susSecuencias].reverse().slice(0, todasSec ? undefined : 5).map((s) => {
             const n = susSecuencias.indexOf(s);
             const on = foco?.k === "secuencia" && foco.n === n;
             const f = FINAL[s.final];
@@ -511,7 +533,7 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
                       setPlay(true);
                     }
                   }}
-                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-[13px] sm:flex-nowrap"
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-[14px] sm:flex-nowrap"
                   title="Verla en el mapa, pase a pase"
                 >
                   <span className="w-12 shrink-0 font-mono font-bold tabular-nums" style={{ color: on ? S.oro : S.texto }}>{reloj(s.desde, s.parte)}</span>
@@ -524,6 +546,11 @@ export function Pases({ p, t, v, habituales }: { p: Partido; t: number; v: Venta
             );
           })}
         </div>
+        {susSecuencias.length > 5 && (
+          <button type="button" onClick={() => setTodasSec((x) => !x)} className="mt-1.5 text-[14px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+            {todasSec ? "Ver sólo las 5 últimas" : `Ver las ${susSecuencias.length} secuencias`}
+          </button>
+        )}
       </div>
 
       <p className="mt-3 text-[11px]" style={{ color: S.tenue }}>

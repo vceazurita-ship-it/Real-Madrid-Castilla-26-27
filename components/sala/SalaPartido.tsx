@@ -32,21 +32,30 @@ import { Pases } from "@/components/sala/Pases";
 import { DuelosVivo, EnUnaMirada, TendenciaPanel, conclusiones, duelosCruzados, tendencia } from "@/components/sala/Contexto";
 import { useDuelosPrevistos, usePrevios } from "@/components/sala/useContexto";
 import { habitual } from "@/lib/sala/historial";
+import { EnDirecto, type Vivo } from "@/components/sala/EnDirecto";
 import { filaDelPlan, planEnElCampo, rumbo, type FilaPlan } from "@/lib/sala/rumbo";
 import { AvisoDominio, useTemporadaDescanso } from "./AvisoDominio";
 import { dominioSinPremio } from "@/lib/sala/dominio";
 import { CASTILLA_EN_OPTA, estructuraLiga, nombreLista, type EntradaLiga, type Liga } from "@/lib/sala/liga";
 import { AbpTransiciones, Alertas, Campo, Duelo, HaciaDonde, PlanEnCampo, Jugadores, Lectura, Linea, Marcador, Probabilidad, Pulso, QueTocamos, S, SelectorTramo, Tramos, type Capa, type EnlaceJugador } from "./piezas";
 
-type Fuente = "castilla" | "rm";
+/* 29/11/2026: «elite» = el Como, el PSG y el Arsenal (el analista: «sólo para mi usuario»; la API sólo se lo da al administrador). */
+type Fuente = "castilla" | "rm" | "elite";
+/** Sólo del administrador. */
+const DEL_ADMIN = (f: Fuente) => f === "rm" || f === "elite";
 type EntradaArchivo = EntradaLiga;
 type Indice = { actualizado?: string; partidos?: (EntradaArchivo & { conDatos?: boolean })[] };
 /* 28/11/2026 (el analista: «cualquier partido de Primera RFEF»): qué partidos se ofrecen. */
 type ModoLista = "castilla" | "jornada" | "equipo";
+/** La pestaña del bloque de lectura (29/11/2026). */
+type Columna = "avisos" | "rumbo" | "lectura";
 
-const FUENTES: Record<Fuente, { nombre: string; indice: string; archivo: string; prefijo: string }> = {
-  castilla: { nombre: "Castilla", indice: "opta:directo", archivo: "opta:directo:archivo", prefijo: "opta:directo:" },
-  rm: { nombre: "Primer equipo", indice: "opta:rm", archivo: "opta:rm:archivo", prefijo: "opta:rm:" },
+const FUENTES: Record<Fuente, { nombre: string; indices: string[]; archivo: string; prefijo: string }> = {
+  /* 29/11/2026 (fútbol): «1.ª RFEF» y no «Castilla», que se repetía en la fila de debajo (Castilla / Jornada / Equipo). */
+  castilla: { nombre: "1.ª RFEF", indices: ["opta:directo"], archivo: "opta:directo:archivo", prefijo: "opta:directo:" },
+  rm: { nombre: "Primer equipo", indices: ["opta:rm"], archivo: "opta:rm:archivo", prefijo: "opta:rm:" },
+  /* Cada equipo deja su índice del día (PSG y Arsenal pueden jugar a la vez en Champions). */
+  elite: { nombre: "Como · PSG · Arsenal", indices: ["opta:elite:como", "opta:elite:psg", "opta:elite:arsenal"], archivo: "opta:elite:archivo", prefijo: "opta:elite:" },
 };
 
 const VELOCIDADES = [30, 60, 120, 300];
@@ -75,12 +84,12 @@ const leeUrl = () => {
   if (typeof window === "undefined") return { fuente: null as Fuente | null, partido: "", tv: false, equipo: "", jornada: 0 };
   const q = new URLSearchParams(window.location.search);
   const f = q.get("fuente");
-  return { fuente: f === "rm" || f === "castilla" ? (f as Fuente) : null, partido: q.get("partido") ?? "", tv: q.get("tv") === "1", equipo: q.get("equipo") ?? "", jornada: Number(q.get("jornada")) || 0 };
+  return { fuente: f === "rm" || f === "castilla" || f === "elite" ? (f as Fuente) : null, partido: q.get("partido") ?? "", tv: q.get("tv") === "1", equipo: q.get("equipo") ?? "", jornada: Number(q.get("jornada")) || 0 };
 };
 const porFecha = (a: EntradaArchivo, b: EntradaArchivo) => String(b.fecha).localeCompare(String(a.fecha));
 /** Los partidos que se ofrecen en el desplegable, según el modo. */
 function filtraLista(todas: EntradaArchivo[], fuente: Fuente, modo: ModoLista, liga: Liga, jornada: number, equipo: string): EntradaArchivo[] {
-  if (fuente === "rm") return [...todas].sort(porFecha);
+  if (fuente !== "castilla") return [...todas].sort(porFecha);
   if (modo === "castilla") return todas.filter((x) => (x.equipos ?? []).includes(CASTILLA_EN_OPTA)).sort(porFecha);
   if (modo === "equipo") return todas.filter((x) => (x.equipos ?? []).includes(equipo)).sort(porFecha);
   /* Por jornada: primero el grupo del Castilla. */
@@ -107,14 +116,23 @@ export function SalaPartido() {
   const [capa, setCapa] = useState<Capa>("remates");
   const [pantalla, setPantalla] = useState(false);
   const [tramo, setTramo] = useState<TramoClave>("todo");
+  const [columna, setColumna] = useState<Columna>("avisos");
+  /* El bloque que se está viendo (29/11/2026, jueces: «Ir a» pegada arriba y con el activo resaltado). */
+  const [bloqueVisto, setBloqueVisto] = useState("");
   /* Modo TV (26/11/2026): pantalla completa o ?tv=1. La barra se esconde tras 3 s sin mover el ratón. */
   const [quieta, setQuieta] = useState(false);
   const [tvUrl, setTvUrl] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   /* El primer equipo, de momento sólo para el administrador (27/11/2026; la API tampoco lo sirve a nadie más). */
   const { admin } = useAdmin();
-  const fuentes = (Object.keys(FUENTES) as Fuente[]).filter((f) => f !== "rm" || admin);
+  const fuentes = (Object.keys(FUENTES) as Fuente[]).filter((f) => !DEL_ADMIN(f) || admin);
   const inicial = useRef(leeUrl());
+  /* ¿Se entró pidiendo un partido, equipo o jornada? Entonces no se ofrece elegir directo. */
+  const pedidoAlEntrar = useRef(false);
+  useEffect(() => {
+    const q = inicial.current;
+    pedidoAlEntrar.current = !!(q.partido || q.equipo || q.jornada || (q.fuente != null && DEL_ADMIN(q.fuente)));
+  }, []);
   const liga = useMemo(() => estructuraLiga(todas), [todas]);
   const lista = useMemo(() => filtraLista(todas, fuente, modoLista, liga, jornadaSel, equipoSel), [todas, fuente, modoLista, liga, jornadaSel, equipoSel]);
   /* Cambiar de modo, jornada o equipo: si el partido abierto sigue en la lista, se queda; si no, el primero. */
@@ -142,9 +160,10 @@ export function SalaPartido() {
   }, []);
   /* «?fuente=rm» sólo vale con la sesión de administrador (se sabe un poco después). */
   useEffect(() => {
-    if (admin && inicial.current.fuente === "rm") {
+    const pedida = inicial.current.fuente;
+    if (admin && pedida && DEL_ADMIN(pedida)) {
       inicial.current.fuente = null;
-      void Promise.resolve().then(() => setFuente("rm"));
+      void Promise.resolve().then(() => setFuente(pedida));
     }
   }, [admin]);
 
@@ -153,7 +172,8 @@ export function SalaPartido() {
     let vivo = true;
     const F = FUENTES[fuente];
     void (async () => {
-      const [indice, archivo] = await Promise.all([doc<Indice>(F.indice), doc<{ partidos?: EntradaArchivo[] }>(F.archivo)]);
+      const [indices, archivo] = await Promise.all([Promise.all(F.indices.map((k) => doc<Indice>(k))), doc<{ partidos?: EntradaArchivo[] }>(F.archivo)]);
+      const indice: Indice = { partidos: indices.flatMap((x) => x?.partidos ?? []) };
       if (!vivo) return;
       const delDia = (indice?.partidos ?? []).filter((x) => x.conDatos);
       const todos = new Map<string, EntradaArchivo>();
@@ -301,7 +321,83 @@ export function SalaPartido() {
     return () => document.removeEventListener("fullscreenchange", cambia);
   }, []);
 
+  /*
+   * EN DIRECTO AHORA (29/11/2026, el analista: «si se entra en la sala, lo
+   * primero que ofrezca sea el partido en directo del Castilla y, si no, los
+   * partidos en directo para elegir cuál ver»). Los índices del día de las dos
+   * fuentes (el primer equipo, sólo el administrador), cada 2 minutos.
+   */
+  const [vivosTodos, setVivosTodos] = useState<Vivo[]>([]);
+  const [vivosLeidos, setVivosLeidos] = useState(false);
+  const [eligiendo, setEligiendo] = useState(false);
+  const decidido = useRef(false);
+  useEffect(() => {
+    let vivo = true;
+    const lee = async () => {
+      const una = async (f: Fuente): Promise<Indice> => ({ partidos: (await Promise.all(FUENTES[f].indices.map((k) => doc<Indice>(k)))).flatMap((x) => x?.partidos ?? []) });
+      const [cas, rm, elite] = await Promise.all([una("castilla"), admin ? una("rm") : Promise.resolve(null), admin ? una("elite") : Promise.resolve(null)]);
+      if (!vivo) return;
+      const de = (ind: Indice | null, f: Fuente): Vivo[] =>
+        (ind?.partidos ?? [])
+          .filter((x) => x.conDatos && !esAcabado(String(x.estado ?? "")))
+          .map((x) => ({ fuente: f, partido: x.partido, equipos: x.equipos ?? [], goles: x.goles ?? [], estado: String(x.estado ?? ""), grupo: f === "castilla" ? (liga.grupoDe.get(x.equipos?.[0] ?? "") ?? null) : null }));
+      /* El mismo partido en dos índices (PSG-Arsenal), una vez. */
+      const todos = [...de(cas, "castilla"), ...de(rm, "rm"), ...de(elite, "elite")];
+      setVivosTodos(todos.filter((v, i) => todos.findIndex((w) => w.partido === v.partido) === i));
+      setVivosLeidos(true);
+    };
+    void lee();
+    const id = window.setInterval(() => void lee(), 120_000);
+    return () => {
+      vivo = false;
+      window.clearInterval(id);
+    };
+  }, [admin, liga]);
+  /* Una vez, al entrar sin pedir partido: si el Castilla no juega y hay otros en directo, se ofrece elegir. */
+  useEffect(() => {
+    if (decidido.current || cargando || !vivosLeidos) return;
+    decidido.current = true;
+    if (pedidoAlEntrar.current) return;
+    const castillaEnJuego = vivosTodos.some((v) => v.equipos.includes(CASTILLA_EN_OPTA));
+    if (!castillaEnJuego && vivosTodos.length) void Promise.resolve().then(() => setEligiendo(true));
+  }, [cargando, vivosLeidos, vivosTodos]);
+  const eligeVivo = (v: Vivo) => {
+    setEligiendo(false);
+    if (v.fuente !== fuente) {
+      inicial.current.partido = v.partido;
+      setError("");
+      setCargando(true);
+      setPartido(null);
+      setElegido("");
+      setFuente(v.fuente);
+      return;
+    }
+    if (v.partido === elegido) return;
+    if (fuente === "castilla" && !lista.some((x) => x.partido === v.partido)) {
+      const enCastilla = v.equipos.includes(CASTILLA_EN_OPTA);
+      cambiaLista(enCastilla ? "castilla" : "jornada", liga.jornadaDe.get(v.partido) ?? jornadaSel, equipoSel);
+    }
+    setPartido(null);
+    setElegido(v.partido);
+  };
+
   const k = useMemo(() => (partido ? calibracion(partido) : null), [partido]);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const ids = ["sala-campo", "sala-pases", "sala-duelos", "sala-tendencia", "sala-plan", "sala-cara", "sala-jugadores", "sala-xg"];
+    const obs = new IntersectionObserver(
+      (entradas) => {
+        const visible = entradas.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visible) setBloqueVisto(visible.target.id);
+      },
+      { rootMargin: "-140px 0px -55% 0px" },
+    );
+    const vigila = window.setTimeout(() => ids.forEach((id) => { const el = document.getElementById(id); if (el) obs.observe(el); }), 800);
+    return () => {
+      window.clearTimeout(vigila);
+      obs.disconnect();
+    };
+  }, [partido?.id, eligiendo]);
   /* El plan de partido (hoja de rivales, la copia del aparato): sólo en partidos del Castilla. */
   const [filasPlan, setFilasPlan] = useState<FilaPlan[]>([]);
   const conPlan = fuente === "castilla" && !!partido?.nuestro;
@@ -446,8 +542,8 @@ export function SalaPartido() {
         cabeza: <Marcador p={partido} t={tVista} c={calculo.c} modo={modo} parte={calculo.parte} prob={calculo.prob} justo={calculo.justo} titular={calculo.titular} hitos={calculo.hitos} fichas={calculo.fichas} k={k} aviso={avisoDominio} enlace={enlaceJugador} conVideo={fuente === "castilla"} />,
         cuerpo: (
           <div className="mt-4 grid gap-4">
-            {/* 28/11/2026 (fútbol): lo que se entrena el martes, a todo el ancho bajo el marcador y el resultado justo. */}
-            {tocar.length > 0 && <QueTocamos lista={tocar} final={modo === "final"} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />}
+            {/* 29/11/2026 (jueces): acabado, «Qué tocamos esta semana» primero; en juego, «En una mirada» primero y «Qué tocar ahora» bajo el campo. */}
+            {/* 29/11/2026 (análisis y marketing, segunda vuelta): «Qué tocamos» va siempre bajo el campo; arriba, el partido. */}
 
             {/* EN UNA MIRADA (28/11/2026): lo que más se separa de lo previsto, cruzando plan, duelos y partidos previos. Sólo con el Castilla. */}
             {cruce && <EnUnaMirada lista={cruce.mirada} cargando={tVista >= 15 && (previos.lista == null || previstos.cargando)} />}
@@ -456,51 +552,54 @@ export function SalaPartido() {
                 todo lo de debajo (campo, cara a cara, lectura) y en el móvil quedaba tras la lectura. */}
             <SelectorTramo valor={disponibles[tramo] ? tramo : "todo"} onCambia={setTramo} disponibles={disponibles} />
 
-            {/* Saltar de bloque en bloque en el directo (28/11/2026). */}
-            <nav aria-label="Ir a" className="-mx-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap">
-              {[
-                ["sala-campo", "Campo"],
-                ["sala-pases", "Pases"],
-                ...(cruce ? [["sala-duelos", "Duelos"], ...(cruce.tend ? [["sala-tendencia", "Tendencia"]] : [])] : []),
-                ...(plan && plan.cruces.length ? [["sala-plan", "Plan"]] : []),
-                ["sala-cara", "Cara a cara"],
-                ["sala-jugadores", "Jugadores"],
-                ["sala-xg", "xG y probabilidad"],
-              ].map(([id, texto]) => (
-                <a key={id} href={`#${id}`} className="inline-flex min-h-[30px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave, background: "rgba(255,255,255,0.03)" }}>
-                  {texto}
-                </a>
-              ))}
-            </nav>
 
             {/* En el móvil, los avisos van justo después del marcador (el experto de fútbol: es lo primero que se lee en el banquillo).
                 28/11/2026 (jueces de estilo): y el campo, justo después de los avisos; «Hacia dónde va» y la lectura, detrás
                 (la columna derecha se deshace en el móvil con `contents` y cada pieza lleva su orden). */}
             <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <div className="contents min-w-0 content-start gap-4 xl:col-start-2 xl:row-start-1 xl:grid">
-                <div className="order-1 min-w-0 xl:order-none">
-                  <Alertas lista={avisos} p={partido} final={modo === "final"} />
-                </div>
-                {haciaDonde && (
-                  <div className="order-3 min-w-0 xl:order-none">
-                    <HaciaDonde p={partido} r={haciaDonde} final={modo === "final"} />
+              {/* 29/11/2026 (los tres jueces: «cuatro bloques cuentan lo mismo»): lo que pasa, hacia dónde va y la lectura, en un solo bloque con pestañas. */}
+              <div className="order-1 grid min-w-0 content-start gap-2 xl:order-none xl:col-start-2 xl:row-start-1">
+                {(haciaDonde || lectura) && (
+                  <div className="sala-desliza flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto" role="tablist" aria-label="Lectura del partido">
+                    {(
+                      [
+                        ["avisos", modo === "final" ? "Lo que pasó" : "Lo que pasa"],
+                        ...(haciaDonde ? [["rumbo", modo === "final" ? "Cómo se movió" : "Hacia dónde va"]] : []),
+                        ...(lectura ? [["lectura", "Lectura"]] : []),
+                      ] as [Columna, string][]
+                    ).map(([k2, texto]) => (
+                      <button key={k2} type="button" role="tab" aria-selected={columna === k2} onClick={() => setColumna(k2)} className="min-h-[34px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1 text-[14px] font-semibold" style={{ background: columna === k2 ? "rgba(120,190,255,0.22)" : "rgba(255,255,255,0.04)", color: columna === k2 ? S.texto : S.suave, border: `1px solid ${columna === k2 ? "rgba(120,190,255,0.65)" : S.borde}` }}>
+                        {texto}
+                      </button>
+                    ))}
                   </div>
                 )}
-                {lectura && (
-                  <div className="order-3 min-w-0 xl:order-none">
-                    <Lectura p={partido} v={lectura.v} titulo={lectura.titulo} omitir={omitir} />
-                  </div>
-                )}
+                {(columna === "avisos" || (columna === "rumbo" && !haciaDonde) || (columna === "lectura" && !lectura)) && <Alertas lista={avisos} p={partido} final={modo === "final"} />}
+                {columna === "rumbo" && haciaDonde && <HaciaDonde p={partido} r={haciaDonde} final={modo === "final"} />}
+                {columna === "lectura" && lectura && <Lectura p={partido} v={lectura.v} titulo={lectura.titulo} omitir={omitir} />}
               </div>
               <div id="sala-campo" className="order-2 grid min-w-0 scroll-mt-28 content-start gap-3 xl:order-none xl:col-start-1 xl:row-start-1">
                 <Campo p={partido} t={tVista} v={ventana} capa={capa} setCapa={setCapa} />
               </div>
             </div>
 
-            {/* 28/11/2026 (David, analista): mapa y matriz de pases, reproductor y secuencias al último cuarto; con el Castilla, con lo que suele cada uno. */}
-            <Pases p={partido} t={tVista} v={ventana} habituales={habituales} />
+            {tocar.length > 0 &&
+              (modo === "final" ? (
+                <QueTocamos lista={tocar} final planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
+              ) : (
+                /* 29/11/2026 (análisis): en juego, la consigna semanal no compite con el partido: plegada. */
+                <details className="rounded-2xl" style={{ border: "1px solid rgba(233,196,106,0.45)" }}>
+                  <summary className="cursor-pointer px-4 py-3 text-[15px] font-bold" style={{ color: S.oro }}>
+                    Qué tocar ahora · {tocar.length} {tocar.length === 1 ? "consigna" : "consignas"}
+                  </summary>
+                  <QueTocamos lista={tocar} final={false} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
+                </details>
+              ))}
 
-            {cruce && <DuelosVivo p={partido} lista={cruce.duelos} cargando={previstos.cargando} fallo={previstos.fallo} fuenteSuya={previstos.duelos?.fuenteSuya} />}
+            {/* 28/11/2026 (David, analista): mapa y matriz de pases, reproductor y secuencias al último cuarto; con el Castilla, con lo que suele cada uno. */}
+            <Pases p={partido} t={tVista} v={ventana} habituales={habituales} enlace={enlaceJugador} />
+
+            {cruce && <DuelosVivo p={partido} lista={cruce.duelos} cargando={previstos.cargando} fallo={previstos.fallo} fuenteSuya={previstos.duelos?.fuenteSuya} href={`/duelos?equipo=${encodeURIComponent(rivalOpta)}`} cargandoPrevios={previos.lista == null} />}
             {cruce?.tend && <TendenciaPanel p={partido} t={tVista} tend={cruce.tend} yo={habYo} el={habEl} cargando={previos.lista == null} />}
 
             {plan && plan.cruces.length > 0 && (
@@ -539,7 +638,7 @@ export function SalaPartido() {
           </div>
         ),
       } : null,
-    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl],
+    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta],
   );
 
   const tv = pantalla || tvUrl;
@@ -576,10 +675,7 @@ export function SalaPartido() {
             <Radio size={18} style={{ color: enDirecto ? "#FF4D6D" : S.info }} className={enDirecto ? "sala-latido" : ""} aria-hidden />
             Sala de partido
           </p>
-          {/* 28/11/2026 (fútbol): la sala es oscura a propósito (sala de control, se ve en la tele); en modo día lo dice. */}
-          <span className="sala-aviso-dia items-center rounded-full px-2 py-0.5 text-[11px]" style={{ border: `1px solid ${S.borde}`, color: S.tenue }} title="La sala de partido se ve siempre en oscuro, también con el modo día: está pensada para la pantalla grande.">
-            en oscuro a propósito
-          </span>
+          {/* 29/11/2026 (los tres jueces): fuera el rótulo «en oscuro a propósito»; la sala sigue siempre en oscuro. */}
           <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
             {fuentes.length > 1 && <div className="flex rounded-full p-0.5" style={{ border: `1px solid ${S.borde}`, background: "rgba(255,255,255,0.03)" }}>
               {fuentes.map((f) => (
@@ -604,7 +700,7 @@ export function SalaPartido() {
               ))}
             </div>}
             {/* En el móvil, sólo el icono (los jueces: cinco filas de mandos antes del marcador). */}
-            <button type="button" onClick={() => void completa()} className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave }} title="Pantalla completa (F)" aria-label={pantalla ? "Salir de pantalla completa" : "Pantalla completa"}>
+            <button type="button" onClick={() => void completa()} className="hidden min-h-[32px] items-center gap-1 sm:inline-flex rounded-full px-3 py-1.5 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave }} title="Pantalla completa (F)" aria-label={pantalla ? "Salir de pantalla completa" : "Pantalla completa"}>
               {pantalla ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
               <span className="hidden sm:inline">{pantalla ? "Salir" : "Pantalla completa"}</span>
             </button>
@@ -745,7 +841,7 @@ export function SalaPartido() {
           }
           if (!enlaces.length) return null;
           return (
-            <nav aria-label="A un toque" className="-mx-3 mt-2 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            <nav aria-label="A un toque" className="sala-desliza -mx-3 mt-2 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
               {enlaces.map((x) => (
                 <Link key={x.href} href={x.href} className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave, background: "rgba(255,255,255,0.03)" }}>
                   <ArrowUpRight size={13} aria-hidden style={{ color: S.oro }} /> {x.texto}
@@ -755,13 +851,25 @@ export function SalaPartido() {
           );
         })()}
 
+        {/* En directo ahora (29/11/2026): al entrar, elegir; después, una tira para saltar de uno a otro. */}
+        <EnDirecto
+          lista={vivosTodos}
+          actual={elegido}
+          grande={eligiendo}
+          onElige={eligeVivo}
+          onCastilla={() => {
+            setEligiendo(false);
+            if (fuente !== "castilla" || modoLista !== "castilla") cambiaLista("castilla", jornadaSel, equipoSel);
+          }}
+        />
+
         {/* El marcador, antes que la barra de la repetición (28/11/2026, marketing: en el móvil se veía tras cinco filas de mandos). */}
-        {paneles?.cabeza && <div className="mt-3">{paneles.cabeza}</div>}
+        {!eligiendo && paneles?.cabeza && <div className="mt-3">{paneles.cabeza}</div>}
 
         {/* LA BARRA DE LA REPETICIÓN (28/11/2026, jueces de estilo): antes iba fija al pie de la ventana y tapaba
             la parte alta del campo (escritorio) y el rótulo del resultado justo (móvil). Ahora tiene su hueco en el
             flujo, bajo el marcador, y se queda pegada arriba al bajar: no se monta sobre nada. */}
-        {partido && calculo && (
+        {!eligiendo && partido && calculo && (
           <div className="sala-barra sticky top-0 z-30 -mx-3 mt-3 sm:-mx-6" style={{ background: "linear-gradient(180deg, #030812 78%, rgba(3,8,18,0.92))", borderBottom: "1px solid rgba(120,170,255,0.14)" }}>
             {/* En el móvil, dos filas: la línea del tiempo a todo el ancho arriba y los mandos debajo. */}
             <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-0.5 px-3 pb-2 pt-1 sm:flex-nowrap sm:gap-y-0 sm:px-6 sm:py-2">
@@ -796,6 +904,10 @@ export function SalaPartido() {
                   }}
                 />
               </div>
+              {/* 29/11/2026 (marketing): el resultado, siempre a la vista al bajar (la barra va pegada arriba). */}
+              <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap font-mono text-[15px] font-bold tabular-nums sm:inline-flex" style={{ color: S.texto }} aria-label="Resultado">
+                {nombreEquipoCorto(partido.local.nombre)} {calculo.c.L.goles}-{calculo.c.V.goles} {nombreEquipoCorto(partido.visitante.nombre)}
+              </span>
               {/* El mismo reloj que el marcador («45+2′», «90+3′»). */}
               <span className="ml-auto w-16 text-right font-mono text-[14px] font-bold tabular-nums sm:ml-0">{reloj(Math.min(t, partido.ultimo - 0.01), calculo.parte)}</span>
               {enDirecto && !siguiendo && (
@@ -812,18 +924,41 @@ export function SalaPartido() {
                 </button>
               )}
             </div>
+            {/* 29/11/2026 (los tres jueces): «Ir a» pegada con la barra, deslizable en el móvil y con el bloque que se ve resaltado. */}
+            {paneles && (
+              <nav aria-label="Ir a" className="sala-desliza mx-auto flex max-w-[1600px] min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-2 sm:px-6">
+                {(
+                  [
+                    ["sala-campo", "Campo"],
+                    ["sala-pases", "Pases"],
+                    ...(cruce ? [["sala-duelos", "Duelos"], ...(cruce.tend ? [["sala-tendencia", "Tendencia"]] : [])] : []),
+                    ...(plan && plan.cruces.length ? [["sala-plan", "Plan"]] : []),
+                    ["sala-cara", "Cara a cara"],
+                    ["sala-jugadores", "Jugadores"],
+                    ["sala-xg", "xG y probabilidad"],
+                  ] as [string, string][]
+                ).map(([id, texto]) => {
+                  const activo = bloqueVisto === id;
+                  return (
+                    <a key={id} href={`#${id}`} aria-current={activo ? "true" : undefined} className="inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1 text-[14px] font-semibold" style={{ border: `1px solid ${activo ? "rgba(233,196,106,0.8)" : S.borde}`, color: activo ? S.texto : S.suave, background: activo ? "rgba(233,196,106,0.16)" : "rgba(255,255,255,0.03)" }}>
+                      {texto}
+                    </a>
+                  );
+                })}
+              </nav>
+            )}
           </div>
         )}
 
         {cargando && <p className="py-24 text-center text-[14px]" style={{ color: S.tenue }}>Abriendo la sala…</p>}
         {!cargando && !lista.length && (
           <p className="py-24 text-center text-[14px]" style={{ color: S.tenue }}>
-            {modoLista === "castilla" || fuente === "rm" ? `Todavía no hay partidos guardados de ${FUENTES[fuente].nombre.toLowerCase()}.` : "En el archivo de Opta no hay partidos con esta elección: prueba otra jornada u otro equipo."}
+            {modoLista === "castilla" || fuente !== "castilla" ? `Todavía no hay partidos guardados de ${FUENTES[fuente].nombre.toLowerCase()}.` : "En el archivo de Opta no hay partidos con esta elección: prueba otra jornada u otro equipo."}
           </p>
         )}
         {!cargando && lista.length > 0 && !partido && <p className="py-24 text-center text-[14px]" style={{ color: S.tenue }}>{error || "Cargando el partido…"}</p>}
 
-        {paneles?.cuerpo}
+        {!eligiendo && paneles?.cuerpo}
       </div>
 
     </div>
