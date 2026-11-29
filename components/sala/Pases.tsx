@@ -23,6 +23,15 @@ import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuencia
 type Estado = "todos" | "ok" | "fallo";
 type Foco = { k: "pareja"; a: string; b: string } | { k: "pasa"; id: string } | { k: "recibe"; id: string } | { k: "secuencia"; n: number } | null;
 
+/* 29/11/2026 (el analista): los fallados, con la misma flecha que los completados pero en rojo. */
+const ROJO = "#FF4D5E";
+/** ¿El color del equipo ya es rojizo? Entonces el fallado va en naranja, para que no se confunda. */
+const esRojizo = (hex: string) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return false;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16));
+  return r > 150 && r > g * 1.6 && r > b * 1.6;
+};
 const FALLO = S.aviso;
 const px = (x: number) => x * 10.5;
 const py = (y: number) => (100 - y) * 6.8;
@@ -72,6 +81,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   };
   const dorsal = (id: string) => p.jugadores.get(id)?.dorsal ?? "";
   const color = lado === "L" ? p.local.color : p.visitante.color;
+  const rojo = esRojizo(color) ? S.aviso : ROJO;
   const corto = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
 
   const enTramo = useMemo(() => {
@@ -172,7 +182,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
       detalle={
         <>
           Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto ({nombreTramo}). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
-          <span style={{ color: FALLO }}>discontinua naranja</span>, fallado. Ataca siempre hacia la derecha.
+          <span style={{ color: rojo }}>{rojo === ROJO ? "en rojo" : "en naranja"}</span>, fallado (las dos con flecha). Ataca siempre hacia la derecha.
         </>
       }
       derecha={
@@ -251,6 +261,9 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
               <marker id="pases-ok" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
                 <path d="M0,0 L10,5 L0,10 z" fill={color} />
               </marker>
+              <marker id="pases-fallo" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+                <path d="M0,0 L10,5 L0,10 z" fill={rojo} />
+              </marker>
               <marker id="pases-actual" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto">
                 <path d="M0,0 L10,5 L0,10 z" fill={S.oro} />
               </marker>
@@ -263,7 +276,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
             </text>
             {pintar.map(({ x, peso }) => {
               const esActual = actual?.i === x.i;
-              const c = esActual ? S.oro : x.ok ? color : FALLO;
+              const c = esActual ? S.oro : x.ok ? color : rojo;
               const op = actual ? 0.25 + 0.75 * peso : visibles.length > 250 ? 0.4 : 0.65;
               return (
                 <g key={x.i} style={{ cursor: "pointer" }} onClick={() => { setPlay(false); ir(visibles.indexOf(x)); }}>
@@ -276,11 +289,9 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                     stroke={c}
                     strokeOpacity={op}
                     strokeWidth={esActual ? 5 : x.progresivo ? 3 : 2}
-                    strokeDasharray={x.ok ? undefined : "8 6"}
-                    markerEnd={x.ok ? (esActual ? "url(#pases-actual)" : "url(#pases-ok)") : undefined}
+                    markerEnd={esActual ? "url(#pases-actual)" : x.ok ? "url(#pases-ok)" : "url(#pases-fallo)"}
                     strokeLinecap="round"
                   />
-                  {!x.ok && <circle cx={px(x.fx)} cy={py(x.fy)} r={esActual ? 7 : 4.5} fill="none" stroke={c} strokeOpacity={op} strokeWidth="2.5" />}
                   <circle cx={px(x.x)} cy={py(x.y)} r={esActual ? 7 : 3} fill={c} fillOpacity={op} />
                   <title>{`${reloj(x.min, x.parte)} · ${nombre(x.jugador)}${x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`} · ${Math.round(metros(x))} m`}</title>
                 </g>
@@ -353,7 +364,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                   <b>{dorsal(actual.jugador) ? `${dorsal(actual.jugador)} · ` : ""}{nombre(actual.jugador)}</b>
                   {actual.ok ? <> → <b>{nombre(actual.receptor)}</b></> : null}
                 </span>
-                <span className="rounded-full px-2 py-0.5 text-[13px] font-bold" style={{ background: actual.ok ? mezcla(color, 25) : "rgba(255,138,61,0.18)", color: actual.ok ? S.texto : FALLO }}>
+                <span className="rounded-full px-2 py-0.5 text-[13px] font-bold" style={{ background: actual.ok ? mezcla(color, 25) : mezcla(rojo, 18), color: actual.ok ? S.texto : rojo }}>
                   {actual.ok ? "completado" : `fallado${actual.motivo ? ` · ${actual.motivo}` : ""}`}
                 </span>
                 <span className="text-[13px]" style={{ color: S.tenue }}>
@@ -394,7 +405,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                   style={{ background: activo ? "rgba(233,196,106,0.14)" : k % 2 ? "rgba(255,255,255,0.02)" : "transparent", color: S.suave }}
                 >
                   <span className="w-12 shrink-0 font-mono tabular-nums" style={{ color: activo ? S.oro : S.tenue }}>{reloj(x.min, x.parte)}</span>
-                  <span className="inline-block h-0.5 w-4 shrink-0" style={{ background: x.ok ? color : `repeating-linear-gradient(90deg, ${FALLO} 0 4px, transparent 4px 7px)` }} aria-hidden />
+                  <span className="inline-block h-0.5 w-4 shrink-0" style={{ background: x.ok ? color : rojo }} aria-hidden />
                   <span className="min-w-0 truncate">
                     {nombre(x.jugador)}
                     {x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`}
@@ -434,7 +445,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                       </th>
                     );
                   })}
-                  <th className="px-2 py-1 text-right font-semibold" style={{ color: FALLO }} title="Pases fallados">✗</th>
+                  <th className="px-2 py-1 text-right font-semibold" style={{ color: rojo }} title="Pases fallados">✗</th>
                   <th className="px-2 py-1 text-right font-semibold" style={{ color: S.tenue }}>%</th>
                 </tr>
               </thead>
@@ -476,7 +487,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                           </td>
                         );
                       })}
-                      <td className="px-2 text-right font-mono tabular-nums" style={{ color: FALLO }}>{a.intentos - a.completados || ""}</td>
+                      <td className="px-2 text-right font-mono tabular-nums" style={{ color: rojo }}>{a.intentos - a.completados || ""}</td>
                       <td className="px-2 text-right font-mono tabular-nums" style={{ color: S.tenue }}>{a.intentos ? pc(a.completados, a.intentos) : ""}</td>
                     </tr>
                   );
