@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   abreSubida,
   apuntaPendienteLista,
+  aseguraLista,
   credenciales,
   esCuotaAgotada,
   vaciaPendientesLista,
@@ -214,12 +215,31 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    /*
+    | La lista de un rival (29/11/2026): la que se llama así, o se crea. La
+    | usa el vídeo de cada jugador rival del Laboratorio («<EQUIPO> INDIVIDUAL»).
+    */
+    if (accion === "lista") {
+      const nombre = String(cuerpo.nombre ?? "").trim();
+
+      if (!nombre) return mal("¿Qué lista?");
+
+      const ajustes = await leeAjustes();
+
+      return NextResponse.json({ ok: true, ...(await aseguraLista(await dameAcceso(ajustes), nombre, ajustes.privacidad)) });
+    }
+
     if (accion === "publica") {
       const videoId = String(cuerpo.videoId ?? "");
 
       if (!videoId) return mal("Falta el vídeo que se acaba de subir.");
 
-      const ajustes = await leeAjustes();
+      const guardados = await leeAjustes();
+
+      /* 29/11/2026: quien sube puede decir a qué lista va (la del rival); sin eso, la de los ajustes. */
+      const ajustes = cuerpo.listaId
+        ? { ...guardados, listaId: String(cuerpo.listaId), listaNombre: String(cuerpo.listaNombre ?? guardados.listaNombre) }
+        : guardados;
 
       /*
       | La lista es lo único que puede fallar **después** de subir, y no puede

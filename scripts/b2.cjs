@@ -117,6 +117,16 @@ async function comprueba(ruta, bytes) {
   return r.ok && Number(r.headers.get("content-length")) === bytes;
 }
 
+/** Baja un fichero del bucket con la llave (29/11/2026: los clips que se reaprovechan al volver a montar). */
+async function baja(ruta) {
+  const s = await autoriza();
+  const r = await fetch(`${s.downloadUrl}/file/${s.bucket}/${codifica(ruta)}`, { headers: { Authorization: s.token } });
+
+  if (!r.ok) throw new Error(`no se ha podido bajar ${ruta} (${r.status})`);
+
+  return Buffer.from(await r.arrayBuffer());
+}
+
 const SITIO = (process.env.SITIO_PUBLICO || "https://rmcf-castilla.onrender.com").replace(/\/$/, "");
 
 /** El enlace sin esperar a Backblaze. */
@@ -268,4 +278,4 @@ async function borraVersiones(ruta, { todas = false } = {}) {
   return { borradas, bytes };
 }
 
-module.exports = { configurado, esVideo, sube, urlPublica, urlPublicaYa, comprueba, lista, oculta, autoriza, borraVersiones, ocupacion, TOPE_B2 };
+module.exports = { configurado, esVideo, sube, baja, urlPublica, urlPublicaYa, comprueba, lista, oculta, autoriza, borraVersiones, ocupacion, TOPE_B2 };

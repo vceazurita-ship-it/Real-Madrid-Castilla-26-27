@@ -17,18 +17,34 @@
  *   campo… con sus cifras; y el vídeo por capítulos (pastillas que saltan);
  * - debajo, los que no tienen vídeo y por qué.
  *
- * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-jugador)
- * y en /api/video (la carpeta `privado/` sólo para el administrador).
+ * EDITAR, MARCAR Y SUBIR (29/11/2026, el analista: «las lupas no señalan al
+ * jugador correcto… prefiero que me pidas que yo te lo indique»; «que cada clip
+ * pueda quitarse o añadirse, acortarse o alargarse»; «que se pueda pedir algún
+ * clip más»; «que lo pueda subir directamente a nuestro canal de YouTube»):
+ * - «Editar clips» abre el editor (components/laboratorio/EditorClips.tsx):
+ *   quitar, poner, reordenar, segundos antes y después, marcar al jugador en
+ *   el fotograma de cada clip y «Pedir más clips». «Volver a montar» deja el
+ *   encargo `clips-video` al ordenador del club (tope de 2 minutos).
+ * - «Subir a YouTube» (components/laboratorio/SubirYoutubeRival.tsx): a la
+ *   lista del rival, con el título «Equipo - dorsal Nombre» y el enlace en su
+ *   ficha de Plantillas rivales.
+ *
+ * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-jugador
+ * y /api/opta/clips-edicion) y en /api/video (la carpeta `privado/` sólo para
+ * el administrador).
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Clapperboard, Film, Play } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Clapperboard, Crosshair, Film, Play, Scissors } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { AbpHeader } from "@/components/abp/ui";
 import { useEscudos } from "@/components/data/graficas";
-import { minutoDe, type ClipsJugador, type CorteJugador, type DocClipsJugador } from "@/lib/opta-clips-jugador";
+import { EditorClips } from "@/components/laboratorio/EditorClips";
+import { SubirYoutubeRival } from "@/components/laboratorio/SubirYoutubeRival";
+import { claveCorte, faltaMarcar, listaDeTrabajo, montajePendiente, normalizaDocEdicion, type DocEdicionClips, type EdicionClips, type SubidaYoutube } from "@/lib/clips-edicion";
+import { cortesBaseJugador, minutoDe, type ClipsJugador, type CorteJugador, type DocClipsJugador } from "@/lib/opta-clips-jugador";
 
 /* Un color por fortaleza, el mismo en la barra, la etiqueta y el corte. */
 const COLOR: Record<string, string> = {
@@ -82,7 +98,22 @@ function capitulosDe(j: ClipsJugador, cortes: CorteJugador[]): Capitulo[] {
 
 const fechaCorta = (iso: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
 
-function Tarjeta({ j, escudo }: { j: ClipsJugador; escudo: string | null }) {
+function Tarjeta({
+  j,
+  escudo,
+  edicion,
+  onEditar,
+  onSubido,
+}: {
+  j: ClipsJugador;
+  escudo: string | null;
+  edicion: EdicionClips | null;
+  onEditar: () => void;
+  onSubido: (s: Omit<SubidaYoutube, "en">) => void;
+}) {
+  /* Lo que falta por marcar, contado sobre lo que va a montarse (la edición si la hay). */
+  const pendientesDeMarca = useMemo(() => faltaMarcar(listaDeTrabajo(cortesBaseJugador(j), edicion)).length, [j, edicion]);
+  const montando = montajePendiente(edicion, j.montaje);
   const video = useRef<HTMLVideoElement>(null);
   const [activo, setActivo] = useState(-1);
 
@@ -180,6 +211,20 @@ function Tarjeta({ j, escudo }: { j: ClipsJugador; escudo: string | null }) {
           <div className="relative mx-4 mt-3 overflow-hidden rounded-xl border border-white/10 bg-black">
             <video ref={video} src={j.url.replace(/^https?:\/\/[^/]+/, "")} controls preload="metadata" playsInline className="aspect-video w-full" onTimeUpdate={alAvanzar} />
           </div>
+          {/* Editar el vídeo por clips y subirlo al canal (29/11/2026). */}
+          <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4">
+            <button type="button" onClick={onEditar} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[12.5px] font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
+              <Scissors className="h-4 w-4" /> Editar clips
+            </button>
+            {j.ruta && <SubirYoutubeRival nombre={j.nombre} equipo={j.equipo} ruta={j.ruta} segundos={j.segundos} subido={edicion?.youtube} onSubido={onSubido} />}
+            {montando ? (
+              <span className="text-[11.5px] text-white/55">Montaje pedido al ordenador del club</span>
+            ) : pendientesDeMarca ? (
+              <button type="button" onClick={onEditar} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-amber-200 hover:underline">
+                <Crosshair className="h-3.5 w-3.5" /> Te falta indicar al jugador en {pendientesDeMarca === 1 ? "1 clip" : `${pendientesDeMarca} clips`}
+              </button>
+            ) : null}
+          </div>
           {/* Los capítulos: pinchar salta al primero de sus cortes. */}
           {capitulos.length > 1 && (
             <ol className="relative mt-2 flex flex-wrap gap-1.5 px-4">
@@ -231,6 +276,11 @@ export default function JugadoresRivalPage() {
   const [error, setError] = useState("");
   const [equipo, setEquipo] = useState("");
   const escudoDe = useEscudos();
+  /* Lo editado a mano (29/11/2026) y el jugador abierto en el editor. */
+  const [ediciones, setEdiciones] = useState<DocEdicionClips>({ jugadores: {} });
+  const [editando, setEditando] = useState<string | null>(null);
+  /* Sube al acabar un montaje: se vuelve a leer el vídeo. */
+  const [testigo, setTestigo] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -242,20 +292,51 @@ export default function JugadoresRivalPage() {
         else setError(j?.error ?? "No se ha podido leer.");
       })
       .catch(() => vivo && setError("No se ha podido leer."));
+    fetch("/api/opta/clips-edicion?seccion=rival", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => vivo && j?.ok && setEdiciones(normalizaDocEdicion(j.doc, "rival")))
+      .catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [testigo]);
+
+  const guardaEdicion = useCallback((id: string, e: EdicionClips) => setEdiciones((d) => ({ jugadores: { ...d.jugadores, [id]: e } })), []);
+  const recarga = useCallback(() => setTestigo((n) => n + 1), []);
+
+  /* La subida a YouTube queda apuntada en la edición del jugador (para enseñar el enlace). */
+  const apuntaSubida = async (id: string, s: Omit<SubidaYoutube, "en">) => {
+    try {
+      const r = await fetch("/api/opta/clips-edicion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seccion: "rival", clave: id, youtube: s }) });
+      const j = (await r.json()) as { ok?: boolean; edicion?: EdicionClips };
+      if (j.ok && j.edicion) guardaEdicion(id, j.edicion);
+    } catch {
+      /* el enlace ya está en la ficha; aquí sólo no se enseña */
+    }
+  };
 
   /* Los equipos por cuándo se revisaron (el próximo rival suele ir primero en la pasada). */
   const equipos = useMemo(() => (doc ? Object.entries(doc.equipos).map(([teamId, e]) => ({ teamId, ...e })) : []), [doc]);
   const elegido = equipos.find((e) => e.teamId === equipo) ?? equipos[0];
 
   const jugadores = useMemo(() => {
-    if (!doc || !elegido) return { con: [] as ClipsJugador[], sin: [] as ClipsJugador[] };
-    const suyos = elegido.jugadores.map((id) => doc.jugadores[id]).filter(Boolean);
-    return { con: suyos.filter((j) => j.url), sin: suyos.filter((j) => !j.url) };
+    if (!doc || !elegido) return { con: [] as { id: string; j: ClipsJugador }[], sin: [] as ClipsJugador[] };
+    const suyos = elegido.jugadores.map((id) => ({ id, j: doc.jugadores[id] })).filter((x) => x.j);
+    return { con: suyos.filter((x) => x.j.url), sin: suyos.filter((x) => !x.j.url).map((x) => x.j) };
   }, [doc, elegido]);
+
+  /* El editor: los cortes del vídeo montado y dónde empieza cada uno en él (carátula y portada delante). */
+  const abierto = editando && doc?.jugadores[editando] ? doc.jugadores[editando] : null;
+  const vistaAbierta = useMemo(() => {
+    if (!abierto?.url) return null;
+    let t = abierto.portada ?? 3;
+    const tramos: Record<string, { inicio: number; dura: number }> = {};
+    for (const c of abierto.cortes ?? []) {
+      tramos[claveCorte(c)] = { inicio: t, dura: c.dura };
+      t += c.dura;
+    }
+    return { completo: abierto.url.replace(/^https?:\/\/[^/]+/, ""), tramos };
+  }, [abierto]);
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -311,10 +392,48 @@ export default function JugadoresRivalPage() {
                 </div>
 
                 <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-                  {jugadores.con.map((j) => (
-                    <Tarjeta key={j.nombre} j={j} escudo={escudoDe(j.equipo)} />
+                  {jugadores.con.map(({ id, j }) => (
+                    <Tarjeta
+                      key={id}
+                      j={j}
+                      escudo={escudoDe(j.equipo)}
+                      edicion={ediciones.jugadores[id] ?? null}
+                      onEditar={() => setEditando(id)}
+                      onSubido={(s) => void apuntaSubida(id, s)}
+                    />
                   ))}
                 </div>
+
+                {abierto && editando && vistaAbierta && (
+                  <EditorClips
+                    key={editando}
+                    seccion="rival"
+                    clave={editando}
+                    nombre={abierto.nombre}
+                    subtitulo={`${abierto.equipo} · ${abierto.rol || abierto.puesto} · sus últimos partidos · como mucho 2 minutos`}
+                    base={cortesBaseJugador(abierto)}
+                    fotos={abierto.fotos ?? {}}
+                    candidatos={abierto.candidatos ?? []}
+                    edicion={ediciones.jugadores[editando] ?? null}
+                    montaje={abierto.montaje}
+                    vista={vistaAbierta}
+                    onGuardado={(e) => guardaEdicion(editando, e)}
+                    onMontado={recarga}
+                    onCerrar={() => setEditando(null)}
+                    extra={
+                      abierto.ruta ? (
+                        <SubirYoutubeRival
+                          nombre={abierto.nombre}
+                          equipo={abierto.equipo}
+                          ruta={abierto.ruta}
+                          segundos={abierto.segundos}
+                          subido={ediciones.jugadores[editando]?.youtube}
+                          onSubido={(s) => void apuntaSubida(editando, s)}
+                        />
+                      ) : null
+                    }
+                  />
+                )}
 
                 {jugadores.sin.length > 0 && (
                   <details className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4">

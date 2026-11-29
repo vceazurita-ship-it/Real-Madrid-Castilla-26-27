@@ -115,6 +115,13 @@ export const ETAPAS: Record<Tarea, Etapa[]> = {
     { nombre: "Guardar", minutos: 0.1, marca: /^PASO:\s*4\// },
   ],
 
+  /* Las líneas «PASO: n/3» de scripts/clips-montaje.mjs (29/11/2026); la cuenta, «[2/5]». */
+  "clips-video": [
+    { nombre: "Qué vídeos hay que montar", minutos: 0.2, marca: /^PASO:\s*1\// },
+    { nombre: "Jugadores rivales", minutos: 4, marca: /^PASO:\s*2\// },
+    { nombre: "Clips de los nuestros", minutos: 4, marca: /^PASO:\s*3\// },
+  ],
+
   /* Las líneas «PASO: n/5» de scripts/entreno/analiza-entreno.mjs (16/10/2026). */
   entreno: [
     /* 17/10/2026: nada se baja entero; cada parte se pide a Hudl y se borra tras mirarla. */
@@ -162,6 +169,7 @@ const FALLO: Record<Tarea, RegExp> = {
   x: /^FALLO/,
   "x-idea": /^FALLO/,
   "hudl-clips": /: FALLO /,
+  "clips-video": /^FALLO/,
 };
 
 /* ------------------------------------------------------------------ */

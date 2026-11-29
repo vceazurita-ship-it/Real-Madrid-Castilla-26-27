@@ -872,7 +872,7 @@ function limpiaRegistros() {
   try {
     const viejos = fs
       .readdirSync(REGISTRO)
-      .filter((f) => /^(quiniela|wyscout|calendario|rivales|carpeta|partido|pendientes|entreno|videojug|agentes|opta|x|x-idea|hudl-clips|datos)-\d+\.log$/.test(f))
+      .filter((f) => /^(quiniela|wyscout|calendario|rivales|carpeta|partido|pendientes|entreno|videojug|agentes|opta|x|x-idea|hudl-clips|clips-video|datos)-\d+\.log$/.test(f))
       .sort()
       .reverse()
       .slice(40);
@@ -1220,6 +1220,26 @@ async function haceHudlClips() {
   /* El código 8 (sesión de Hudl caducada o nada que bajar) no es un fallo. */
   await acaba("hudl-clips", codigo === 0 || codigo === 8, dice);
   apunta(`Clips de Hudl: ${dice}.`);
+}
+
+/*
+| VÍDEOS EDITADOS DEL LABORATORIO (29/11/2026). «Volver a montar» en Jugadores
+| rivales en vídeo o en Clips de los nuestros: clips-montaje.mjs monta lo
+| editado a mano (clips quitados, alargados, añadidos y el jugador marcado por
+| el analista). Usa el Chrome de Opta (9335) sólo para los clips que hay que
+| volver a pedir. Códigos: 0 bien, 8 sin Chrome de Opta o su sesión (queda
+| pedido para la próxima), 1 fallo.
+*/
+async function haceClipsVideo() {
+  await empieza("clips-video");
+
+  apunta("Vídeos editados: montando lo pedido…");
+  const { codigo, texto } = await ejecuta("clips-video", process.execPath, [path.join(RAIZ, "scripts/clips-montaje.mjs")], sigue("clips-video"));
+  const dice = resumen(texto) || (codigo === 0 ? "hecho" : `ha fallado (código ${codigo})`);
+  const enlace = texto.match(/^ENLACE: (\/\S+)$/m)?.[1];
+
+  await acaba("clips-video", codigo === 0, dice, enlace ? { enlace } : {});
+  apunta(`Vídeos editados: ${dice}.`);
 }
 
 /**
@@ -1621,7 +1641,13 @@ async function ronda() {
     x: estadoEncargo("x", encargos.x),
     "x-idea": estadoEncargo("x-idea", encargos["x-idea"]),
     "hudl-clips": estadoEncargo("hudl-clips", encargos["hudl-clips"]),
+    "clips-video": estadoEncargo("clips-video", encargos["clips-video"]),
   };
+
+  /* Vídeos editados del Laboratorio (29/11/2026): el Chrome de Opta; no a la vez que la descarga de Opta. */
+  if (estados["clips-video"] === "pedido" && !enMarcha.has("clips-video") && !enMarcha.has("opta")) {
+    arranca("clips-video", haceClipsVideo);
+  }
 
   /* Clips de Hudl (17/11/2026): el Chrome del Wyscout; no a la vez que Wyscout ni que el partido. */
   if (estados["hudl-clips"] === "pedido" && !enMarcha.has("hudl-clips") && !enMarcha.has("wyscout") && !enMarcha.has("partido")) {

@@ -55,19 +55,37 @@
  * cortes sin fecha ni rival (salen de los partidos del equipo) y la firma en
  * hash; se guarda cada 4 vídeos y al final, no tras cada uno.
  *
+ * 6. EDITADO A MANO (29/11/2026, el analista: «que cada clip que compone el
+ *    vídeo completo pueda quitarse o añadirse, acortarse o alargarse de manera
+ *    independiente; que se pueda pedir algún clip más y ofrezca varios de Opta
+ *    para elegir», y de la lupa: «fallan muchísimo; si en algún vídeo no eres
+ *    capaz, prefiero que no lo hagas y me pidas que yo te lo indique»).
+ *    - Si el jugador tiene edición (`opta:clips-jugador-edicion`,
+ *      lib/clips-edicion.ts), se monta SU lista: su orden, sus segundos, sin
+ *      los quitados, con los añadidos y con el jugador donde lo marcó él.
+ *    - Cada clip deja un fotograma JPG en B2 (`fotos`): la imagen en la que
+ *      el analista toca al jugador.
+ *    - `candidatos`: acciones de Opta que no entraron (por capítulo, con su
+ *      xG o xPV y por qué encajan), para «Pedir más clips».
+ *    - La lupa automática, APAGADA por defecto (--lupa-auto la enciende;
+ *      --mide-lupa la compara con las marcas del analista).
+ *
+ *   node scripts/opta-clips-jugador.mjs --edicion       sólo los «Volver a montar» pendientes (encargo clips-video)
+ *   node scripts/opta-clips-jugador.mjs --lupa-auto     con la marca automática en los clips sin marcar
+ *   node scripts/opta-clips-jugador.mjs --mide-lupa     mide la automática contra las marcas del analista
+ *
  * Termina con «RESUMEN: …». Códigos: 0 bien · 8 falta el Chrome de Opta o su
  * sesión (se sigue en la próxima pasada) · 1 fallo.
  */
-import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { baseConfigurada, guardaDoc, leeDocs } from "./docs-base.mjs";
 import { abreChromeOpta, conectaOpta } from "./opta-ssql.mjs";
 import { contexto, NOMBRE_GRUPO, rasgosDe } from "./opta-rasgos-jugador.mjs";
+import { claveCorte, DESFASE_POR_DEFECTO, duracion, ESCALA, ffmpeg, fotograma, INTERMEDIO, marcaYComprime, pideBrutos, rutaFoto, SALIDA, saltos } from "./clips-comun.mjs";
 
 const require = createRequire(import.meta.url);
 require("./cargador-ts.cjs");
@@ -77,13 +95,11 @@ for (const [k, v] of Object.entries(entorno() ?? {})) if (!process.env[k]) proce
 
 const { casaEquipo } = require("../lib/opta-eventos.ts");
 const { PUESTO_OPTA } = require("../lib/opta.ts");
+const E = require("../lib/clips-edicion.ts");
 const b2 = require("./b2.cjs");
 const { caratulaJpeg, leeHojaRivales, datosRival } = require("./caratula-node.cjs");
-const { hayVision, relojDeClips, analiza, kitDe, pinta, DESFASE_POR_DEFECTO } = require("./vision/marca.cjs");
 let hojaRivales = null;
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const FFMPEG = path.join(RAIZ, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 const CLAVE = "opta:clips-jugador";
 const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
 const TOPE_SEGUNDOS = 120;
@@ -97,7 +113,8 @@ const PARTIDOS = 5;
 | del marcador en cada partido y parte (en la segunda parte no eran 3 s sino 6-7);
 | el jugador marcado sólo si lleva su camiseta (el analista vio marcas en el rival).
 */
-const VERSION = "v8-reloj-por-corte";
+/* v9 (29/11/2026): sin lupa automática, con fotograma por clip y candidatos. */
+const VERSION = "v9-edicion";
 const MAX_CAPITULOS = 6;
 const MAX_POR_CAPITULO = 4;
 const MIN_MINUTOS = 360;
@@ -114,6 +131,11 @@ const EQUIPO = arg("equipo");
 const MAX_JUGADORES = Number(arg("jugadores") ?? 60);
 const VER = process.argv.includes("--ver");
 const REHACER = process.argv.includes("--rehacer");
+const EDICION = process.argv.includes("--edicion");
+const LUPA_AUTO = process.argv.includes("--lupa-auto");
+const MIDE_LUPA = process.argv.includes("--mide-lupa");
+/* Cuántos candidatos de Opta se guardan por jugador para «Pedir más clips». */
+const MAX_CANDIDATOS = 10;
 
 
 /* La carpeta de trabajo: se borra también si se sale antes de tiempo (revisión 24/11/2026). */
@@ -211,29 +233,39 @@ function percentil(v, muestra) {
 /*  DATOS QUE YA HAY                                                   */
 /* ------------------------------------------------------------------ */
 
-const docs = await leeDocs([CLAVE, "opta:partidos", "opta:equipos", "opta:jugadores", "castilla:calendario", "rivals:stats"]);
+const docs = await leeDocs([CLAVE, E.CLAVE_EDICION_RIVAL, "opta:partidos", "opta:equipos", "opta:jugadores", "castilla:calendario", "rivals:stats"]);
 const tabla = (t) => (t?.cols ? t.filas.map((f) => Object.fromEntries(t.cols.map((c, i) => [c, f[i]]))) : []);
 const filasPartidos = tabla(docs["opta:partidos"]);
 const equiposOpta = tabla(docs["opta:equipos"]).map((f) => ({ teamId: String(f.teamId), equipo: String(f.equipo) }));
 const jugadoresOpta = tabla(docs["opta:jugadores"]);
 
-if (!filasPartidos.length || !equiposOpta.length) await fin(1, "faltan opta:partidos u opta:equipos (la descarga de Opta de los lunes)");
+const doc = docs[CLAVE] ?? {};
+doc.equipos ??= {};
+doc.jugadores ??= {};
+/* Lo editado a mano en /laboratorio/jugadores-rival (29/11/2026). */
+const ediciones = E.normalizaDocEdicion(docs[E.CLAVE_EDICION_RIVAL], "rival").jugadores;
+const pendientes = EDICION ? Object.keys(ediciones).filter((id) => E.montajePendiente(ediciones[id], doc.jugadores[id]?.montaje)) : [];
+if (EDICION && !pendientes.length) await fin(0, "ningún vídeo de jugador rival pendiente de montar");
 
-/* Los rivales: --equipo, o los próximos del calendario de BeSoccer. */
+if (!EDICION && (!filasPartidos.length || !equiposOpta.length)) await fin(1, "faltan opta:partidos u opta:equipos (la descarga de Opta de los lunes)");
+
+/* Los rivales: --equipo, o los próximos del calendario de BeSoccer (con --edicion, ninguno: sólo lo pedido). */
 const hoy = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 10);
-const nombresRival = EQUIPO
-  ? [EQUIPO]
-  : (docs["castilla:calendario"]?.partidos ?? [])
-      .filter((p) => String(p.cuando ?? "").slice(0, 10) >= hoy && p.golesLocal == null)
-      .sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))
-      .slice(0, RIVALES)
-      .map((p) => (/castilla/i.test(p.local) ? p.visitante : p.local));
+const nombresRival = EDICION
+  ? []
+  : EQUIPO
+    ? [EQUIPO]
+    : (docs["castilla:calendario"]?.partidos ?? [])
+        .filter((p) => String(p.cuando ?? "").slice(0, 10) >= hoy && p.golesLocal == null)
+        .sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))
+        .slice(0, RIVALES)
+        .map((p) => (/castilla/i.test(p.local) ? p.visitante : p.local));
 
 const rivales = nombresRival
   .map((nombre) => ({ nombre, teamId: casaEquipo(nombre, equiposOpta) }))
   .filter((r) => r.teamId && r.teamId !== CASTILLA);
 
-if (!rivales.length) await fin(0, `no hay rival que casar con Opta (${nombresRival.join(", ") || "sin próximos partidos"})`);
+if (!EDICION && !rivales.length) await fin(0, `no hay rival que casar con Opta (${nombresRival.join(", ") || "sin próximos partidos"})`);
 
 for (const r of rivales) {
   r.equipo = equiposOpta.find((e) => e.teamId === r.teamId)?.equipo ?? r.nombre;
@@ -259,8 +291,9 @@ const opta = await conectaOpta();
 if (!opta) await fin(8, "no está abierto el Chrome de Opta del club (puerto 9335) con ProVision; se sigue en la próxima pasada");
 
 let S;
-let temporada;
-try {
+let temporada = [];
+/* Con --edicion no hace falta la temporada ni los partidos: la lista la da el analista y la portada, el documento. */
+if (!EDICION) try {
   S = { sseas: [await opta.temporada()] };
   /*
   | 26/11/2026, el analista: los vídeos «la noche tras el partido jugado nuestro
@@ -385,7 +418,7 @@ function cortesDe(fortalezas, rasgos, eventos, partidos) {
   const deFortaleza = fortalezas
     .filter((x) => !temas.has(x.F.clave))
     .map(({ F, percentil }) => ({
-      clave: F.clave, titulo: F.nombre, peso: percentil * 0.9, fortaleza: true,
+      clave: F.clave, titulo: F.nombre, peso: percentil * 0.9, fortaleza: true, percentil,
       cola: eventos
         .filter((e) => F.elige(e))
         .sort((a, b) => F.valor(b) - F.valor(a) || (reciente.get(a.partido) ?? 9) - (reciente.get(b.partido) ?? 9))
@@ -415,7 +448,8 @@ function cortesDe(fortalezas, rasgos, eventos, partidos) {
       const dura = x.antes + x.despues;
       if (total + dura > TOPE_SEGUNDOS) continue;
       usados.add(x);
-      elegidos.push({ partido: x.e.partido, parte: x.e.parte, segundo: x.e.segundo, tipo: x.e.tipo, fortaleza: cap.clave, titulo: cap.titulo, que: x.que, antes: x.antes, despues: x.despues });
+      /* Los segundos DE VERDAD alrededor del momento de Opta (las ventanas buenas del 25/11: antes + 3, después − 3). */
+      elegidos.push({ partido: x.e.partido, parte: x.e.parte, segundo: x.e.segundo, tipo: x.e.tipo, fortaleza: cap.clave, titulo: cap.titulo, que: x.que, antes: x.antes + DESFASE_POR_DEFECTO, despues: Math.max(1.5, x.despues - DESFASE_POR_DEFECTO) });
       total += dura;
       alguno = true;
     }
@@ -425,7 +459,31 @@ function cortesDe(fortalezas, rasgos, eventos, partidos) {
   const enUso = capitulos.filter((c) => elegidos.some((e) => e.fortaleza === c.clave));
   const orden = new Map(enUso.map((c, i) => [c.clave, i]));
   elegidos.sort((a, b) => orden.get(a.fortaleza) - orden.get(b.fortaleza) || (reciente.get(a.partido) ?? 9) - (reciente.get(b.partido) ?? 9) || a.parte - b.parte || a.segundo - b.segundo);
-  return { cortes: elegidos, capitulos: enUso.map((c) => ({ clave: c.clave, titulo: c.titulo, tema: c.tema, fortaleza: Boolean(c.fortaleza) })) };
+
+  /*
+  | LOS CANDIDATOS (29/11/2026, «Pedir más clips»): lo mejor que se quedó
+  | fuera de cada capítulo (también de las fortalezas y rasgos sin capítulo),
+  | por turnos entre capítulos, sin pisar lo elegido ni entre ellos.
+  */
+  const candidatos = [];
+  const colas = [...deFortaleza, ...deRasgo].sort((a, b) => b.peso - a.peso).map((cap) => ({ cap, cola: cap.cola.filter((y) => !usados.has(y)).slice(0, 8) }));
+  const pisaCandidato = (e) => pisa(e) || candidatos.some((c) => c.partido === e.partido && c.parte === e.parte && Math.abs(c.segundo - e.segundo) < 10);
+  for (let ronda = 0; ronda < 8 && candidatos.length < MAX_CANDIDATOS; ronda++) {
+    for (const { cap, cola } of colas) {
+      if (candidatos.length >= MAX_CANDIDATOS) break;
+      const x = cola[ronda];
+      if (!x || pisaCandidato(x.e)) continue;
+      const cifras = [x.e.xG != null && x.e.xG > 0 ? `xG ${x.e.xG.toFixed(2).replace(".", ",")}` : "", x.e.xPV ? `xPV ${x.e.xPV.toFixed(3).replace(".", ",")}` : ""].filter(Boolean).join(" · ");
+      candidatos.push({
+        clave: claveCorte(x.e), partido: x.e.partido, parte: x.e.parte, segundo: x.e.segundo, tipo: x.e.tipo, fortaleza: cap.clave, titulo: cap.titulo, que: x.que || cap.titulo,
+        fecha: partidos.find((p) => p.partido === x.e.partido)?.fecha ?? "", rival: partidos.find((p) => p.partido === x.e.partido)?.rival ?? "",
+        antes: x.antes + DESFASE_POR_DEFECTO, despues: Math.max(1.5, x.despues - DESFASE_POR_DEFECTO),
+        xG: x.e.xG ?? null, xPV: x.e.xPV ? Math.round(x.e.xPV * 1000) / 1000 : null,
+        porque: [cap.titulo, cap.fortaleza ? `su fortaleza (mejor que el ${cap.percentil} % de su línea)` : "rasgo de su puesto en sus últimos partidos", cifras].filter(Boolean).join(" · "),
+      });
+    }
+  }
+  return { cortes: elegidos, capitulos: enUso.map((c) => ({ clave: c.clave, titulo: c.titulo, tema: c.tema, fortaleza: Boolean(c.fortaleza) })), candidatos };
 }
 
 /* ------------------------------------------------------------------ */
@@ -434,48 +492,7 @@ function cortesDe(fortalezas, rasgos, eventos, partidos) {
 
 const FUENTE = ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf"].find((f) => fs.existsSync(f));
 
-/*
-| Lo que dura de verdad un corte (25/11/2026): Opta a veces da unas décimas
-| menos de lo pedido y, sumadas, las pastillas de la página saltaban hasta 2 s
-| tarde al final del vídeo. Se guarda la duración medida, no la pedida.
-*/
-function duracion(dir, fichero) {
-  return new Promise((ok) => {
-    const p = spawn(FFMPEG, ["-hide_banner", "-i", fichero], { cwd: dir, windowsHide: true });
-    let err = "";
-    p.stderr.on("data", (d) => (err += d));
-    p.on("close", () => {
-      const m = err.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
-      ok(m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null);
-    });
-  });
-}
-
-function ffmpeg(args, cwd, tope = 180_000) {
-  return new Promise((ok) => {
-    const p = spawn(FFMPEG, ["-y", "-loglevel", "error", ...args], { cwd, windowsHide: true });
-    let err = "";
-    p.stderr.on("data", (d) => (err += d));
-    const reloj = setTimeout(() => p.kill(), tope);
-    p.on("close", (c) => {
-      clearTimeout(reloj);
-      ok(c === 0 ? null : err.slice(0, 300) || `ffmpeg ${c}`);
-    });
-  });
-}
-
-/* Los rótulos van en ficheros de texto (textfile): así no hay que escapar tildes, comillas ni dos puntos. */
-const ESCALA = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,fps=25,setsar=1";
-/*
-| CALIDAD (27/11/2026, el analista: «los vídeos no pueden perder tanta calidad»):
-| antes cada corte se comprimía DOS veces a ~400-450 kb/s (al cortar y al
-| pintar la marca), y en 720p eso es papilla. Ahora se corta a un intermedio
-| casi sin pérdida (INTERMEDIO) y se comprime UNA sola vez al final, a CRF 20
-| con techo de 2,5 Mb/s (≈ 18 MB por minuto como mucho; en la práctica bastante
-| menos, el césped comprime bien). Vigilar el hueco de B2 con --ver.
-*/
-const SALIDA = ["-an", "-c:v", "libx264", "-preset", "medium", "-tune", "film", "-crf", "20", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
-const INTERMEDIO = ["-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
+/* ffmpeg, duracion, ESCALA, SALIDA e INTERMEDIO viven en scripts/clips-comun.mjs (29/11/2026), comunes con los clips de los nuestros. */
 const corta = (t, n) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const texto = (fichero, x, y, tam, color, borde = 12) =>
   `drawtext=expansion=none:fontfile=fuente.ttf:textfile=${fichero}:x=${x}:y=${y}:fontsize=${tam}:fontcolor=${color}:box=1:boxcolor=0x0B0F14@0.72:boxborderw=${borde}`;
@@ -518,8 +535,10 @@ async function portada(dir, jugador, equipo, fuertes, rasgos, relativa = false) 
 /* Cada corte: el nombre, el capítulo en dorado y debajo qué es, el rival, la fecha y el minuto. */
 async function corte(dir, n, hls, c, jugador, contra, salta = 0, dura = c.antes + c.despues) {
   const min = `${Math.floor(c.segundo / 60) + 1}'`;
-  fs.writeFileSync(path.join(dir, `a${n}.txt`), corta(c.titulo.toUpperCase(), 44));
-  fs.writeFileSync(path.join(dir, `b${n}.txt`), corta(`${c.que ? `${c.que} · ` : ""}${contra ? `vs ${contra} · ` : ""}${c.fecha.split("-").reverse().slice(0, 2).join("/")} · ${min}`, 80));
+  /* Sin capítulo (un clip editado de un documento viejo), el qué va arriba y no se repite abajo. */
+  const arriba = c.titulo || c.que || "";
+  fs.writeFileSync(path.join(dir, `a${n}.txt`), corta(arriba.toUpperCase(), 44));
+  fs.writeFileSync(path.join(dir, `b${n}.txt`), corta(`${c.que && c.titulo ? `${c.que} · ` : ""}${contra ? `vs ${contra} · ` : ""}${c.fecha.split("-").reverse().slice(0, 2).join("/")} · ${min}`, 80));
   fs.writeFileSync(path.join(dir, `c${n}.txt`), jugador);
   const vf = [ESCALA, texto(`c${n}.txt`, 36, "h-200", 26, "white", 10), texto(`a${n}.txt`, 36, "h-142", 40, "0xC8A96B", 14), texto(`b${n}.txt`, 36, "h-76", 26, "0xD7DEE6", 10)].join(",");
   return ffmpeg([...(salta ? ["-ss", String(salta)] : []), "-i", hls, "-t", String(dura), "-vf", vf, ...INTERMEDIO, `k${n}.mp4`], dir);
@@ -529,14 +548,12 @@ async function corte(dir, n, hls, c, jugador, contra, salta = 0, dura = c.antes 
 /*  PRINCIPAL                                                          */
 /* ------------------------------------------------------------------ */
 
-const doc = docs[CLAVE] ?? {};
-
 /*
 | --lunes (la jornada nocturna): el vídeo se hace la noche del lunes, con el
 | Opta de la semana ya bajado (lunes 7:30): del lunes a las 8:00 al martes. Otro
 | día sólo se sigue con un rival que el tope de tiempo dejó a medias.
 */
-if (LUNES && !EQUIPO) {
+if (LUNES && !EQUIPO && !EDICION) {
   const madrid = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Madrid" }));
   /* Desde el lunes a las 8:00 (la pasada de las 00:00 del lunes es la noche del DOMINGO, con el Opta viejo) hasta el martes entero (si el ordenador estaba apagado). */
   const dia = madrid.getDay();
@@ -545,8 +562,6 @@ if (LUNES && !EQUIPO) {
   if (!nocheDelLunes && !aMedias.length) await fin(0, `hoy no toca: el vídeo de los jugadores rivales se hace la noche del lunes (${rivales.map((r) => r.equipo).join(", ")})`);
   if (!nocheDelLunes) rivales.splice(0, rivales.length, ...aMedias);
 }
-doc.equipos ??= {};
-doc.jugadores ??= {};
 
 const guarda = async () => {
   doc.actualizado = new Date().toISOString();
@@ -571,6 +586,231 @@ let fallos = 0;
 let sinFortaleza = 0;
 let borrados = 0;
 let liberados = 0;
+let editados = 0;
+let marcadosTotal = 0;
+
+/* Los tipos de Opta en que el balón es suyo seguro: con ellos se aprende su camiseta (sólo la lupa automática). */
+const CON_BALON = new Set(["Pass", "TakeOn", "Goal", "AttemptSaved", "Miss", "Post"]);
+
+/** Los fotogramas de un jugador que ya no hacen falta (los que no están en `quedan`), fuera de B2. */
+async function borraFotos(j, quedan = new Set()) {
+  let bytes = 0;
+  for (const [clave, ruta] of Object.entries(j?.fotos ?? {})) {
+    if (quedan.has(clave)) continue;
+    if (!VER) bytes += (await b2.borraVersiones(ruta, { todas: true }).catch(() => ({ bytes: 0 }))).bytes;
+    delete j.fotos[clave];
+  }
+  return bytes;
+}
+
+/** La firma: la versión del montaje y lo que cambia el vídeo (con edición, la de lib/clips-edicion.ts). */
+const firmaDe = (cortes, edicion) =>
+  crypto
+    .createHash("sha1")
+    .update(edicion ? `${VERSION};ed;${E.firmaEdicion(edicion.cortes)}` : `${VERSION};${cortes.map((c) => `${c.partido}|${c.parte}|${c.segundo}|${c.fortaleza}|${c.que}`).join(";")}`)
+    .digest("hex")
+    .slice(0, 16);
+
+/**
+ * EL MONTAJE DE UN JUGADOR (automático o editado). Corta de Opta cada clip,
+ * guarda su fotograma, pinta la marca del analista (la automática sólo con
+ * --lupa-auto), pone la carátula y la portada, lo junta y lo sube a B2. Si sale,
+ * deja el jugador al día en el documento; si no, sólo sus fotogramas.
+ * `cortes` llevan los segundos de verdad (antes/después del momento de Opta).
+ */
+async function monta({ id, nombre, teamId, equipo, partidos, ficha, cortes, firma, portadaDe, edad, minimo, quedanFotos }) {
+  for (const viejo of fs.readdirSync(tmp)) if (viejo !== "fuente.ttf") fs.rmSync(path.join(tmp, viejo), { force: true });
+  const previo = doc.jugadores[id] ?? {};
+  const fotos = { ...(previo.fotos ?? {}) };
+  const carpeta = `privado/opta-jugador/${teamId}`;
+  /* Un clip editado puede ser de un partido que ya no está entre sus 5 últimos: entonces trae su fecha y su rival. */
+  const partidoDe = (pid) => partidos.find((p) => p.partido === pid) ?? cortes.find((c) => c.partido === pid && c.fecha) ?? null;
+
+  /*
+  | EL RELOJ DE CADA CORTE (26/11/2026): Opta entrega cada clip adelantado una
+  | cantidad distinta (3-7 s), así que se pide un tramo de sobra, se lee el
+  | reloj del marcador y se corta en el segundo exacto (scripts/clips-comun.mjs).
+  */
+  const brutos = await pideBrutos({ dir: tmp, cortes, pide: (c, a, d) => opta.video({ partido: c.partido, fecha: partidoDe(c.partido)?.fecha, parte: c.parte, segundo: c.segundo, tipo: c.tipo }, a, d) });
+  const salta = await saltos({ dir: tmp, brutos });
+  const cortados = [];
+  for (const [i, b] of brutos.entries()) {
+    const { c, n } = b;
+    const p = partidoDe(c.partido);
+    const clave = claveCorte(c);
+    /* El fotograma del instante de la acción: la imagen en la que el analista toca al jugador. */
+    if (!fotos[clave]) {
+      const jpg = await fotograma({ dir: tmp, bruto: b.bruto, en: salta[i] + c.antes, salida: `f${n}.jpg` });
+      if (jpg) {
+        const ruta = rutaFoto(`${carpeta}/${id}`, clave);
+        try {
+          await b2.sube(ruta, jpg, "image/jpeg");
+          fotos[clave] = ruta;
+        } catch (e) {
+          console.log(`      fotograma sin subir (${e?.message || e})`);
+        }
+      }
+    }
+    const error = await corte(tmp, n, b.bruto, { ...c, fecha: p?.fecha ?? "" }, nombre, p?.rival ?? "", salta[i], c.antes + c.despues);
+    fs.rmSync(path.join(tmp, b.bruto), { force: true });
+    if (error) {
+      console.log(`      ${c.titulo ?? c.que} ${Math.floor(c.segundo / 60) + 1}': ${error.split(/\r?\n/)[0]}`);
+      continue;
+    }
+    cortados.push({ c, n, k: `k${n}.mp4`, m: `m${n}.mp4` });
+  }
+
+  await marcaYComprime({ dir: tmp, cortados, nombre, lupaAuto: LUPA_AUTO, mideLupa: MIDE_LUPA, conBalon: (c) => CON_BALON.has(c.tipo) });
+  const piezas = [];
+  const buenos = [];
+  for (const x of cortados) {
+    const real = await duracion(tmp, x.m);
+    if (real != null && real < 1) continue;
+    piezas.push(x.m);
+    const { c } = x;
+    /* Sin fecha ni rival: salen de los partidos del equipo (normalizaClipsJugador los repone). */
+    buenos.push({
+      partido: c.partido, parte: c.parte, segundo: c.segundo, tipo: c.tipo, fortaleza: c.fortaleza, ...(c.titulo ? { titulo: c.titulo } : {}), que: c.que,
+      antes: c.antes, despues: c.despues, dura: real != null ? Math.round(real * 100) / 100 : c.antes + c.despues,
+      ...(x.marca?.marcado ? { marcado: x.marca.quien ?? "auto" } : {}),
+    });
+  }
+  const marcados = buenos.filter((c) => c.marcado).length;
+
+  const guardaFotos = () => {
+    if (doc.jugadores[id]) doc.jugadores[id].fotos = fotos;
+  };
+  if (buenos.length < minimo) {
+    guardaFotos();
+    return { ok: false, texto: `sin vídeo bastante en Opta (${buenos.length} clips)` };
+  }
+
+  /* La portada: sus fortalezas con su percentil y los rasgos (primero los que salen en el vídeo). */
+  const errPortada = await portada(tmp, nombre, `${equipo} · ${portadaDe.rol} · sus últimos ${partidos.length} partidos`, portadaDe.fuertes, portadaDe.lineas, portadaDe.relativa);
+  /* La carátula del club (la de la ficha de /rivals: hoja RIVALES y rivals:stats), 3 s antes de todo. */
+  hojaRivales ??= await leeHojaRivales();
+  const jpeg = await caratulaJpeg(datosRival({ hoja: hojaRivales, statsDoc: docs["rivals:stats"], equipo, nombre, rol: portadaDe.rol, edad }));
+  let conCaratula = false;
+  if (jpeg) {
+    fs.writeFileSync(path.join(tmp, "caratula.jpg"), jpeg);
+    conCaratula = !(await ffmpeg(["-loop", "1", "-framerate", "25", "-i", "caratula.jpg", "-t", String(CARATULA), "-vf", ESCALA, ...SALIDA, "c.mp4"], tmp));
+  }
+  const lista = [...(conCaratula ? ["c.mp4"] : []), ...(errPortada ? [] : ["p.mp4"]), ...piezas].map((p) => `file '${p}'`).join("\n");
+  fs.writeFileSync(path.join(tmp, "lista.txt"), lista);
+  const errJunta = await ffmpeg(["-f", "concat", "-safe", "0", "-i", "lista.txt", "-c", "copy", "-movflags", "+faststart", "final.mp4"], tmp);
+  if (errJunta) {
+    guardaFotos();
+    return { ok: false, texto: `no se ha podido juntar: ${errJunta.split("\n")[0]}` };
+  }
+
+  const datos = fs.readFileSync(path.join(tmp, "final.mp4"));
+  const ruta = `${carpeta}/${id}.mp4`;
+  let url;
+  try {
+    url = await b2.sube(ruta, datos, "video/mp4");
+  } catch (e) {
+    guardaFotos();
+    return { ok: false, texto: `no se pudo subir a B2 (${e?.message || e})` };
+  }
+  /* La versión anterior de este vídeo, fuera ya (no esperar a la regla del bucket). */
+  const viejas = await b2.borraVersiones(ruta).catch((e) => (console.log(`      (no se han podido borrar las versiones viejas: ${e.message})`), { borradas: 0, bytes: 0 }));
+  liberados += viejas.bytes;
+
+  const tapa = (conCaratula ? CARATULA : 0) + (errPortada ? 0 : PORTADA);
+  doc.jugadores[id] = {
+    ...ficha, fotos, url, ruta, bytes: datos.length, firma, en: new Date().toISOString(), portada: tapa,
+    segundos: Math.round(tapa + buenos.reduce((s, c) => s + c.dura, 0)), cortes: buenos,
+  };
+  /* Los fotogramas que ya no salen en ningún sitio (ni en el vídeo ni en la edición), fuera. */
+  liberados += await borraFotos(doc.jugadores[id], new Set([...(quedanFotos ?? []), ...buenos.map(claveCorte)]));
+  marcadosTotal += marcados;
+  const texto = `${buenos.length} clips, ${doc.jugadores[id].segundos} s${marcados ? `, ${marcados} con el jugador marcado` : ""}`;
+  console.log(`      ${(datos.length / 1e6).toFixed(1)} MB · ${texto}${viejas.borradas ? ` (${viejas.borradas > 1 ? `borradas ${viejas.borradas} versiones viejas` : "borrada 1 versión vieja"}, ${(viejas.bytes / 1e6).toFixed(1)} MB)` : ""}`);
+  return { ok: true, texto };
+}
+
+/** Monta y apunta cómo fue; la sesión de Opta caducada corta la pasada (código 8). */
+async function montaYApunta(args, edicion) {
+  let res;
+  try {
+    res = await monta(args);
+  } catch (e) {
+    if (!e.sesion) throw e;
+    await guarda();
+    opta.cierra();
+    await fin(8, `la sesión de Opta ha caducado tras ${hechos} vídeos: entra en ProVision en el Chrome de Opta del club`);
+  }
+  if (edicion?.pedidoEn && doc.jugadores[args.id]) {
+    doc.jugadores[args.id].montaje = { pedidoEn: edicion.pedidoEn, en: new Date().toISOString(), ok: res.ok, texto: res.texto };
+  }
+  if (res.ok) hechos++;
+  else {
+    fallos++;
+    console.log(`      ${res.texto}`);
+  }
+  if (edicion) editados++;
+  /* Al documento cada 4 vídeos (y al final): no reescribirlo entero tras cada uno. */
+  if (res.ok && hechos % 4 === 0 && !VER) await guarda();
+  return res;
+}
+
+/* Los rasgos de la portada: primero los que salen en el vídeo; fuera los de forma reciente. */
+const lineasDe = (rasgos, enVideo) => [...rasgos.filter((x) => enVideo(x)), ...rasgos.filter((x) => !enVideo(x) && !x.reciente)].map((x) => x.titulo);
+
+/*
+| --edicion (el encargo `clips-video`, «Volver a montar»): sólo los jugadores
+| con un pedido sin atender, con SU lista. La portada y la carátula salen de lo
+| que ya hay en el documento; Opta sólo para el vídeo de cada clip.
+*/
+for (const id of pendientes) {
+  const ed = ediciones[id];
+  const previo = doc.jugadores[id];
+  const equipoDoc = previo ? doc.equipos[previo.teamId] : null;
+  const responde = (ok, texto) => {
+    if (previo) previo.montaje = { pedidoEn: ed.pedidoEn, en: new Date().toISOString(), ok, texto };
+    console.log(`  · ${previo?.nombre ?? id}: ${texto}`);
+    if (!ok) fallos++;
+    editados++;
+  };
+  if (!previo || !equipoDoc) {
+    responde(false, "ese jugador ya no está en el vídeo de los rivales (el rival dejó de ser el próximo)");
+    continue;
+  }
+  /* El capítulo de cada clip, si la edición no lo trae: el nombre de su fortaleza o rasgo. */
+  const titulos = new Map([...(previo.fortalezas ?? []).map((x) => [x.clave, x.nombre]), ...(previo.rasgos ?? []).map((x) => [x.clave, x.titulo])]);
+  const cortes = E.enVideo(ed.cortes).map((c) => ({ ...c, titulo: c.titulo || titulos.get(c.fortaleza) || "" }));
+  if (!cortes.length) {
+    responde(false, "no queda ningún clip en el vídeo");
+    continue;
+  }
+  const sobra = E.sobraDelTope(ed.cortes, "rival");
+  if (sobra > 0) {
+    responde(false, `pasa de ${E.TOPE_RIVAL_SEGUNDOS} s por ${sobra} s: quita o acorta algún clip`);
+    continue;
+  }
+  const firma = firmaDe(cortes, ed);
+  if (!REHACER && previo.firma === firma && previo.url) {
+    iguales++;
+    responde(true, "sin cambios: el vídeo ya era así");
+    continue;
+  }
+  console.log(`  · ${previo.nombre} (${previo.equipo}): ${cortes.length} clips editados, ${E.duracionPrevista(ed.cortes, E.PORTADA_RIVAL)} s previstos, ${cortes.filter((c) => c.punto).length} con el jugador marcado`);
+  if (VER) continue;
+  const fuertes = (previo.fortalezas ?? []).slice(0, 3).map((x) => ({ nombre: x.nombre, percentil: x.percentil }));
+  const { url: _u, ruta: _r, bytes: _b, firma: _f, en: _e, portada: _p, segundos: _s, cortes: _c, montaje: _m, ...ficha } = previo;
+  void [_u, _r, _b, _f, _e, _p, _s, _c, _m];
+  /* Los candidatos que el analista ya ha metido en la lista dejan de ofrecerse. */
+  const enLista = new Set(ed.cortes.map((c) => c.clave));
+  ficha.candidatos = (ficha.candidatos ?? []).filter((c) => !enLista.has(c.clave));
+  await montaYApunta(
+    {
+      id, nombre: previo.nombre, teamId: previo.teamId, equipo: previo.equipo, partidos: equipoDoc.partidos ?? [], ficha, cortes, firma, minimo: 1,
+      portadaDe: { fuertes, lineas: lineasDe(previo.rasgos ?? [], (x) => x.enVideo), relativa: fuertes.length > 0 && (previo.fortalezas ?? []).slice(0, 3).every((x) => x.relativa), rol: previo.rol || previo.puesto },
+      edad: infoJugador.get(id)?.Age, quedanFotos: ed.cortes.map((c) => c.clave),
+    },
+    ed,
+  );
+}
 
 for (const r of rivales) {
   let eventos;
@@ -631,8 +871,13 @@ for (const r of rivales) {
       x.cortes = [];
       x.texto += `. Ojo: en la temporada «${fz.F.nombre}» es una de sus fortalezas (mejor que el ${fz.percentil} % de su línea por 90'); en estos 5 partidos le va peor`;
     }
-    const { cortes, capitulos } = cortesDe(fortalezas, rasgos, eventos.filter((e) => e.jugadorId === id), r.partidos);
+    const { cortes: automaticos, capitulos, candidatos } = cortesDe(fortalezas, rasgos, eventos.filter((e) => e.jugadorId === id), r.partidos);
+    /* Con edición del analista, manda su lista (29/11/2026); los candidatos siguen saliendo de Opta. */
+    const ed = ediciones[id]?.cortes.length ? ediciones[id] : null;
+    const titulos = new Map([...fortalezas.map((x) => [x.F.clave, x.F.nombre]), ...rasgos.map((x) => [x.clave, x.titulo])]);
+    const cortes = ed ? E.enVideo(ed.cortes).map((c) => ({ ...c, titulo: c.titulo || titulos.get(c.fortaleza) || "" })) : automaticos;
     const enVideo = new Set(capitulos.flatMap((c) => [c.clave, c.tema].filter(Boolean)));
+    const enLista = new Set((ed?.cortes ?? cortes).map(claveCorte));
     const ficha = {
       nombre, teamId: r.teamId, equipo: r.equipo, puesto: PUESTO_OPTA[String(f.puesto ?? "")] ?? String(f.puesto ?? ""), minutos: Number(temporadaDe.get(id)?.Min) || 0,
       /* El puesto en sus últimos partidos (el que manda en los rasgos), si no es el de la temporada. */
@@ -642,188 +887,85 @@ for (const r of rivales) {
       rasgos: [...rasgos.filter((x) => enVideo.has(x.clave)), ...rasgos.filter((x) => !enVideo.has(x.clave))]
         .slice(0, 7)
         .map((x) => ({ clave: x.clave, titulo: x.titulo, texto: x.texto, enVideo: enVideo.has(x.clave), ...(x.reciente ? { reciente: true } : {}) })),
+      /* «Pedir más clips» (29/11/2026): lo que no entró, sin lo que ya está en la lista. */
+      candidatos: candidatos.filter((c) => !enLista.has(c.clave)),
     };
 
-    if (cortes.length < 3) {
+    if (!ed && cortes.length < 3) {
       sinFortaleza++;
       const { cortes: _c, url: _u, ...resto } = doc.jugadores[id] ?? {};
       void _c;
       void _u;
       doc.jugadores[id] = { ...resto, ...ficha, sinVideo: fortalezas.length || rasgos.length ? "pocas acciones que enseñar en sus últimos partidos" : "ninguna métrica en la mitad mejor de su línea ni rasgo con muestra" };
       if (resto.ruta && !VER) await b2.borraVersiones(resto.ruta, { todas: true }).catch(() => {});
+      liberados += await borraFotos(doc.jugadores[id]);
       delete doc.jugadores[id].ruta;
       console.log(`  · ${nombre}: sin vídeo (${doc.jugadores[id].sinVideo})`);
       continue;
     }
+    if (ed && E.sobraDelTope(ed.cortes, "rival") > 0) {
+      /* El editor no deja pedirlo así, pero por si acaso: se queda el vídeo que había. */
+      console.log(`  · ${nombre}: la edición pasa de ${E.TOPE_RIVAL_SEGUNDOS} s; se queda el vídeo de antes`);
+      if (doc.jugadores[id]) doc.jugadores[id] = { ...doc.jugadores[id], ...ficha };
+      continue;
+    }
 
-    /* La firma, en hash corto: la versión del montaje y los cortes elegidos. */
-    const firma = crypto.createHash("sha1").update(`${VERSION};${cortes.map((c) => `${c.partido}|${c.parte}|${c.segundo}|${c.fortaleza}|${c.que}`).join(";")}`).digest("hex").slice(0, 16);
+    /* La firma, en hash corto: la versión del montaje y los cortes elegidos (o lo editado). */
+    const firma = firmaDe(cortes, ed);
     const previo = doc.jugadores[id];
     if (!REHACER && previo?.firma === firma && previo?.url) {
       doc.jugadores[id] = { ...previo, ...ficha };
+      if (ed && E.montajePendiente(ed, previo.montaje)) doc.jugadores[id].montaje = { pedidoEn: ed.pedidoEn, en: new Date().toISOString(), ok: true, texto: "sin cambios: el vídeo ya era así" };
       iguales++;
       continue;
     }
 
     const segundos = CARATULA + PORTADA + cortes.reduce((s, c) => s + c.antes + c.despues, 0);
-    console.log(`  · ${nombre} (${ficha.rol}): ${capitulos.map((c) => c.titulo).join(" | ")} · ${cortes.length} cortes, ${segundos} s`);
+    console.log(`  · ${nombre} (${ficha.rol}): ${ed ? "editado a mano" : capitulos.map((c) => c.titulo).join(" | ")} · ${cortes.length} cortes, ${segundos} s`);
     if (VER) {
       console.log(`      fortalezas: ${fortalezas.slice(0, 5).map((x) => `${x.F.nombre} p${x.percentil}`).join(", ") || "ninguna"}`);
       for (const x of rasgos) console.log(`      - ${x.reciente ? "(forma reciente) " : ""}${x.titulo}: ${x.texto}`);
+      console.log(`      candidatos para «Pedir más clips»: ${ficha.candidatos.length}`);
       continue;
     }
 
-    /* Corte a corte. */
-    for (const viejo of fs.readdirSync(tmp)) if (viejo !== "fuente.ttf") fs.rmSync(path.join(tmp, viejo), { force: true });
-    const piezas = [];
-    const buenos = [];
-    const cortados = [];
-    /*
-    | EL RELOJ DE CADA CORTE (26/11/2026, como en los clips de los nuestros).
-    | Opta entrega cada clip adelantado una cantidad distinta (3-7 s, según el
-    | trozo de su vídeo), así que medirlo una vez por parte no basta: se pide un
-    | tramo de sobra, se copia tal cual, se lee el reloj del marcador en dos
-    | fotogramas de cada uno (relojDeClips) y se corta en el segundo exacto.
-    | Las ventanas (antes + 3, después − 3) son las que se vieron buenas el 25/11.
-    */
-    const SOBRA = 12;
-    const brutos = [];
-    for (const [n, c] of cortes.entries()) {
-      const partido = r.partidos.find((p) => p.partido === c.partido);
-      const A = c.antes + DESFASE_POR_DEFECTO;
-      const D = Math.max(1.5, c.despues - DESFASE_POR_DEFECTO);
-      const pideAntes = Math.ceil(A);
-      const v = await opta.video({ partido: c.partido, fecha: partido?.fecha, parte: c.parte, segundo: c.segundo, tipo: c.tipo }, pideAntes, Math.ceil(D) + SOBRA);
-      if (v.sesion) {
-        await guarda();
-        opta.cierra();
-        await fin(8, `la sesión de Opta ha caducado tras ${hechos} vídeos: entra en ProVision en el Chrome de Opta del club`);
-      }
-      if (!v.url) continue;
-      const error = await ffmpeg(["-i", v.url, "-t", String(pideAntes + Math.ceil(D) + SOBRA), "-an", "-c", "copy", `r${n}.mp4`], tmp);
-      if (error) {
-        console.log(`      ${c.titulo} ${Math.floor(c.segundo / 60) + 1}': ${error.split(/\r?\n/)[0]}`);
-        continue;
-      }
-      brutos.push({ c, n, A, D, partido, bruto: `r${n}.mp4`, inicioPedido: c.segundo - pideAntes });
-    }
-    const relojes = await relojDeClips({ dir: tmp, lista: brutos, ffmpeg: FFMPEG });
-    const adelanto = brutos.map((b, i) => (relojes[i] == null ? null : b.inicioPedido - relojes[i]));
-    /* Sin reloj leído: la mediana de su partido y parte; sin ninguna, el de siempre. */
-    const medianaDe = (b) => {
-      const v = brutos.map((x, i) => (x.c.partido === b.c.partido && x.c.parte === b.c.parte ? adelanto[i] : null)).filter((x) => x != null && x >= -2 && x <= 20).sort((x, y) => x - y);
-      return v.length ? v[Math.floor(v.length / 2)] : DESFASE_POR_DEFECTO;
-    };
-    console.log(`      reloj leído en ${relojes.filter((x) => x != null).length} de ${brutos.length} cortes`);
-    for (const [i, b] of brutos.entries()) {
-      const { c, n, A, D, partido } = b;
-      const d = adelanto[i] != null && adelanto[i] >= -2 && adelanto[i] <= 20 ? adelanto[i] : medianaDe(b);
-      /* El bruto arranca en (segundo − pideAntes − d); el corte bueno, en (segundo − A). */
-      const salta = Math.max(0, Math.round((c.segundo - A - (b.inicioPedido - d)) * 100) / 100);
-      const error = await corte(tmp, n, b.bruto, { ...c, fecha: partido?.fecha ?? "" }, nombre, partido?.rival ?? "", salta, A + D);
-      fs.rmSync(path.join(tmp, b.bruto), { force: true });
-      if (error) {
-        console.log(`      ${c.titulo} ${Math.floor(c.segundo / 60) + 1}': ${error.split(/\r?\n/)[0]}`);
-        continue;
-      }
-      const an = await analiza({ dir: tmp, entrada: `k${n}.mp4`, segundo: A, json: `a${n}.json` });
-      cortados.push({ c, n, cabeza: an?.cabeza ?? null });
-    }
-
-    /* La camiseta de este jugador EN CADA PARTIDO (cambia de equipación): la de quien lleva el balón en sus pases, regates y remates. */
-    const CON_BALON = new Set(["Pass", "TakeOn", "Goal", "AttemptSaved", "Miss", "Post"]);
-    const kits = new Map();
-    for (const pid of new Set(cortados.map((x) => x.c.partido))) {
-      kits.set(pid, kitDe(cortados.filter((x) => x.c.partido === pid && CON_BALON.has(x.c.tipo)).map((x) => x.cabeza)));
-    }
-    let marcados = 0;
-    for (const { c, n } of cortados) {
-      const m = await pinta({ dir: tmp, entrada: `k${n}.mp4`, salida: `m${n}.mp4`, json: `a${n}.json`, nombre, kit: kits.get(c.partido), ffmpeg: FFMPEG, salidaFfmpeg: SALIDA });
-      if (m.marcado) marcados++;
-      /* Sin marca, pinta deja una copia del intermedio: se comprime aquí (la única vez). */
-      else await ffmpeg(["-i", `k${n}.mp4`, ...SALIDA, `m${n}.mp4`], tmp);
-      const fichero = `m${n}.mp4`;
-      const real = await duracion(tmp, fichero);
-      if (real != null && real < 1) continue;
-      piezas.push(fichero);
-      /* Sin fecha ni rival: salen de los partidos del equipo (normalizaClipsJugador los repone). */
-      buenos.push({ partido: c.partido, parte: c.parte, segundo: c.segundo, fortaleza: c.fortaleza, que: c.que, dura: real != null ? Math.round(real * 100) / 100 : c.antes + c.despues });
-    }
-    if (hayVision()) console.log(`      marcado en ${marcados} de ${cortados.length} cortes`);
-
-    if (buenos.length < 3) {
-      fallos++;
-      console.log(`      sin vídeo bastante en Opta (${buenos.length} cortes)`);
-      continue;
-    }
-
-    /* La portada: sus fortalezas con su percentil y los rasgos (primero los que salen en el vídeo). */
+    /* Para que el montaje no tire lo que ya tenía (fotogramas, montaje anterior). */
+    if (previo) doc.jugadores[id] = { ...previo, ...ficha };
     const fuertes = fortalezas.slice(0, 3).map((x) => ({ nombre: x.F.nombre, percentil: x.percentil }));
-    const lineas = [...rasgos.filter((x) => enVideo.has(x.clave)), ...rasgos.filter((x) => !enVideo.has(x.clave) && !x.reciente)].map((x) => x.titulo);
-    const errPortada = await portada(tmp, nombre, `${r.equipo} · ${ficha.rol || ficha.puesto} · sus últimos ${r.partidos.length} partidos`, fuertes, lineas, fortalezas.length > 0 && fortalezas.every((x) => x.relativa));
-    /* La carátula del club (la de la ficha de /rivals: hoja RIVALES y rivals:stats), 3 s antes de todo. */
-    hojaRivales ??= await leeHojaRivales();
-    const jpeg = await caratulaJpeg(datosRival({ hoja: hojaRivales, statsDoc: docs["rivals:stats"], equipo: r.equipo, nombre, rol: ficha.rol || ficha.puesto, edad: infoJugador.get(id)?.Age }));
-    let conCaratula = false;
-    if (jpeg) {
-      fs.writeFileSync(path.join(tmp, "caratula.jpg"), jpeg);
-      conCaratula = !(await ffmpeg(["-loop", "1", "-framerate", "25", "-i", "caratula.jpg", "-t", String(CARATULA), "-vf", ESCALA, ...SALIDA, "c.mp4"], tmp));
-    }
-    const lista = [...(conCaratula ? ["c.mp4"] : []), ...(errPortada ? [] : ["p.mp4"]), ...piezas].map((p) => `file '${p}'`).join("\n");
-    fs.writeFileSync(path.join(tmp, "lista.txt"), lista);
-    const errJunta = await ffmpeg(["-f", "concat", "-safe", "0", "-i", "lista.txt", "-c", "copy", "-movflags", "+faststart", "final.mp4"], tmp);
-    if (errJunta) {
-      fallos++;
-      console.log(`      no se ha podido juntar: ${errJunta.split("\n")[0]}`);
-      continue;
-    }
-
-    const datos = fs.readFileSync(path.join(tmp, "final.mp4"));
-    const ruta = `privado/opta-jugador/${r.teamId}/${id}.mp4`;
-    let url;
-    try {
-      url = await b2.sube(ruta, datos, "video/mp4");
-    } catch (e) {
-      fallos++;
-      console.log(`      no se pudo subir a B2 (${e?.message || e})`);
-      continue;
-    }
-    /* La versión anterior de este vídeo, fuera ya (no esperar a la regla del bucket). */
-    const viejas = await b2.borraVersiones(ruta).catch((e) => (console.log(`      (no se han podido borrar las versiones viejas: ${e.message})`), { borradas: 0, bytes: 0 }));
-    liberados += viejas.bytes;
-
-    doc.jugadores[id] = {
-      ...ficha, url, ruta, bytes: datos.length, firma, en: new Date().toISOString(), portada: (conCaratula ? CARATULA : 0) + (errPortada ? 0 : PORTADA),
-      segundos: Math.round((conCaratula ? CARATULA : 0) + (errPortada ? 0 : PORTADA) + buenos.reduce((s, c) => s + c.dura, 0)), cortes: buenos,
-    };
-    hechos++;
-    console.log(`      ${(datos.length / 1e6).toFixed(1)} MB, ${doc.jugadores[id].segundos} s${viejas.borradas ? ` (${viejas.borradas > 1 ? `borradas ${viejas.borradas} versiones viejas` : "borrada 1 versión vieja"}, ${(viejas.bytes / 1e6).toFixed(1)} MB)` : ""}`);
-    /* Al documento cada 4 vídeos (y al final): no reescribirlo entero tras cada uno. */
-    if (hechos % 4 === 0) await guarda();
+    await montaYApunta(
+      {
+        id, nombre, teamId: r.teamId, equipo: r.equipo, partidos: r.partidos, ficha: { ...ficha, ...(previo?.montaje ? { montaje: previo.montaje } : {}) }, cortes, firma, minimo: ed ? 1 : 3,
+        portadaDe: { fuertes, lineas: lineasDe(rasgos, (x) => enVideo.has(x.clave)), relativa: fortalezas.length > 0 && fortalezas.every((x) => x.relativa), rol: ficha.rol || ficha.puesto },
+        edad: infoJugador.get(id)?.Age, quedanFotos: ed ? ed.cortes.map((c) => c.clave) : [],
+      },
+      ed,
+    );
   }
   doc.equipos[r.teamId].completo = !cortado;
 
-  /* Los que ya no están en su lista (bajas, menos de 360'), fuera con su vídeo. */
+  /* Los que ya no están en su lista (bajas, menos de 360'), fuera con su vídeo y sus fotogramas. */
   if (!cortado && !VER) {
     const siguen = new Set(doc.equipos[r.teamId].jugadores);
     for (const [id, j] of Object.entries(doc.jugadores)) {
       if (j.teamId !== r.teamId || siguen.has(id)) continue;
       if (j.ruta) liberados += (await b2.borraVersiones(j.ruta, { todas: true }).catch(() => ({ bytes: 0 }))).bytes;
+      liberados += await borraFotos(j);
       delete doc.jugadores[id];
       borrados++;
     }
   }
 }
 
-/* Los equipos que ya no son próximo rival, fuera a los 10 días (vídeo incluido, todas sus versiones). */
+/* Los equipos que ya no son próximo rival, fuera a los 10 días (vídeo y fotogramas incluidos, todas sus versiones). */
 const vigentes = new Set(rivales.map((r) => r.teamId));
 const hace10 = Date.now() - 10 * 864e5;
-if (!VER && !EQUIPO) {
+if (!VER && !EQUIPO && !EDICION) {
   for (const [teamId, e] of Object.entries(doc.equipos)) {
     if (vigentes.has(teamId) || Date.parse(e.revisado ?? 0) > hace10) continue;
     for (const [id, j] of Object.entries(doc.jugadores)) {
       if (j.teamId !== teamId) continue;
       if (j.ruta) liberados += (await b2.borraVersiones(j.ruta, { todas: true }).catch(() => ({ bytes: 0 }))).bytes;
+      liberados += await borraFotos(j);
       delete doc.jugadores[id];
       borrados++;
     }
@@ -837,5 +979,5 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 await fin(
   fallos && !hechos && !iguales ? 1 : 0,
-  `${VER ? "(--ver, sin bajar nada) " : ""}${rivales.map((r) => r.equipo).join(" y ")}: ${hechos} vídeos nuevos, ${iguales} sin cambios, ${sinFortaleza} sin vídeo${fallos ? `, ${fallos} fallos` : ""}${borrados ? `; ${borrados} jugadores que ya no tocan borrados` : ""}${liberados ? `; ${(liberados / 1e6).toFixed(1)} MB liberados en B2` : ""}; documento de ${(JSON.stringify(doc).length / 1024).toFixed(0)} KB`,
+  `${VER ? "(--ver, sin bajar nada) " : ""}${EDICION ? "vídeos editados de jugadores rivales" : rivales.map((r) => r.equipo).join(" y ")}: ${hechos} vídeos nuevos, ${iguales} sin cambios${EDICION ? "" : `, ${sinFortaleza} sin vídeo`}${fallos ? `, ${fallos} fallos` : ""}${editados && !EDICION ? `, ${editados} con la edición del analista` : ""}${marcadosTotal ? `, ${marcadosTotal} clips con el jugador marcado` : ""}${borrados ? `; ${borrados} jugadores que ya no tocan borrados` : ""}${liberados ? `; ${(liberados / 1e6).toFixed(1)} MB liberados en B2` : ""}; documento de ${(JSON.stringify(doc).length / 1024).toFixed(0)} KB`,
 );
