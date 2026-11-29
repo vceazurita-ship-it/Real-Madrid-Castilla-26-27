@@ -62,7 +62,6 @@ const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "");
 const llano = (t: string) => sinTildes(String(t ?? "")).toLowerCase().replace(/\s+/g, " ").trim();
 const limpia = (t: string) => String(t ?? "").replace(/\s+/g, " ").trim().replace(/[,;]+$/, "").trim();
 
-const ETIQUETAS = ["COMPORTAMIENTO / CONDUCTA", "CONTENIDO", "TAREA", "TIEMPO", "COMPLEMENTARIO", "MESOCICLO", "COMPORTAMIENTOS MACRO"];
 const etiquetaDe = (celda: string) => {
   const c = llano(celda);
   if (c.startsWith("comportamientos macro")) return "MACRO";
