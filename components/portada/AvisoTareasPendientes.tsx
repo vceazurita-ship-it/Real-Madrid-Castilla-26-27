@@ -126,12 +126,12 @@ function Vigia({ enPortada }: { enPortada: boolean }) {
 
 function Aviso({ hoy, cerrado, alCerrar, ventana }: { hoy: string; cerrado: boolean; alCerrar: () => void; ventana: boolean }) {
   const { partidos, cargando: sinCalendario } = useCalendario();
-  const { sesiones, listo } = useSesionesDelMicro();
+  const { sesiones, listo, rastros } = useSesionesDelMicro();
   const { hechas, doc, cambiaHechas, cambiaDoc, cargando } = useMisTareas();
 
   const todas = useMemo(
-    () => (partidos.length && listo && !cargando ? pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones }) : null),
-    [partidos, listo, cargando, hoy, hechas, doc, sesiones],
+    () => (partidos.length && listo && !cargando ? pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones, rastros }) : null),
+    [partidos, listo, cargando, hoy, hechas, doc, sesiones, rastros],
   );
 
   /* La misma tarea del mismo día una sola vez (19/11/2026: salían repetidas
@@ -175,7 +175,7 @@ function Aviso({ hoy, cerrado, alCerrar, ventana }: { hoy: string; cerrado: bool
 
   const marca = (t: TareaDelDia) => {
     for (const c of copias(t)) {
-      if (c.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, c.clave, true));
+      if (c.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, c.clave, true, Boolean(c.prueba)));
       else cambiaDoc((d) => alternaHechaPropia(d, c.id, true));
     }
   };

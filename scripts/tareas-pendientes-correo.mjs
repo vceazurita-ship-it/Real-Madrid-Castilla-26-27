@@ -11,6 +11,11 @@
 | la MISMA función que el aviso de la app (`pendientesAnteriores`). Si hay
 | algo, manda el correo desde la cuenta del club con scripts/aviso-correo.mjs.
 |
+| Desde el 29/11/2026 cuenta también lo que la plataforma ya sabe hecho (las
+| mismas reglas que la portada, `lib/portada/tareas-auto.ts`, con los rastros
+| de `lib/portada/rastros-tareas.ts` y la hoja RIVALES de la copia del
+| servidor): lo hecho sale de la lista aunque nadie lo marcara.
+|
 | Sólo lee: no escribe nada en Supabase ni en la hoja.
 |
 |   --seco     imprime el correo y no lo manda.
@@ -91,13 +96,30 @@ async function principal() {
 
   /* Los días con sesión; si la hoja no contesta, se supone la semana de siempre (como en la app). */
   let sesiones = null;
+  let registro = null;
 
   try {
     const { loadRegistro } = require("../lib/abp/registro.ts");
 
-    sesiones = m.sesionesDeRegistro((await loadRegistro()).tareas);
+    registro = (await loadRegistro()).tareas;
+    sesiones = m.sesionesDeRegistro(registro);
   } catch (e) {
     console.log(`Hoja de registro sin leer (${e instanceof Error ? e.message : e}): se supone la semana de siempre.`);
+  }
+
+  /* Lo que la plataforma ya sabe hecho (29/11/2026). Si falla, cuenta sólo lo marcado a mano. */
+  let rastros = { registro };
+
+  try {
+    const { createClient } = require("../lib/datos/cliente.cjs");
+    const { reuneRastros } = require("../lib/portada/rastros-tareas.ts");
+
+    const servidor = await reuneRastros(createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY), hoy);
+    const copiaRivales = await doc("cache:apps-script:rivales").catch(() => null);
+
+    rastros = { ...servidor, registro, rivales: Array.isArray(copiaRivales?.data) ? copiaRivales.data : null };
+  } catch (e) {
+    console.log(`Rastros de lo hecho sin leer (${e instanceof Error ? e.message : e}): cuenta sólo lo marcado a mano.`);
   }
 
   const pendientes = m.pendientesAnteriores({
@@ -106,6 +128,7 @@ async function principal() {
     hechas: hechas && typeof hechas === "object" ? hechas : {},
     doc: m.normalizaPropias(propias),
     sesiones,
+    rastros,
   });
 
   if (!pendientes.length) {

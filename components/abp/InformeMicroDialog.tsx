@@ -1396,6 +1396,7 @@ function InformeMicroDialogInterno({
       rotulo: `Informe de balón parado · ${informe.titulo} · ${informe.modoRotulo}`,
       href: "/abp-microciclo",
       ejecuta: corre,
+      rastro: { tipo: "abp", modo: informe.modo, titulo: informe.titulo },
     });
   };
 

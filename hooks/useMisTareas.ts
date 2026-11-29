@@ -13,7 +13,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
-import { loadRegistro } from "@/lib/abp/registro";
+import { loadRegistro, type RegistroTarea } from "@/lib/abp/registro";
+import { traeJson } from "@/lib/hojaCsv";
+import type { FilaPlan, RastrosServidor, RastrosTareas } from "@/lib/portada/tareas-auto";
 import {
   CLAVE_HECHAS,
   CLAVE_PROPIAS,
@@ -28,27 +30,60 @@ import {
 } from "@/lib/portada/mis-tareas";
 
 /* Una lectura de la hoja por pestaña: la portada y el aviso comparten esta. */
-let sesionesEnCamino: Promise<Set<string> | null> | null = null;
+let registroEnCamino: Promise<RegistroTarea[] | null> | null = null;
 
-function cargaSesiones() {
-  sesionesEnCamino ??= loadRegistro()
-    .then((r) => sesionesDeRegistro(r.tareas))
+function cargaRegistro() {
+  registroEnCamino ??= loadRegistro()
+    .then((r) => r.tareas)
     .catch(() => {
-      sesionesEnCamino = null;
+      registroEnCamino = null;
 
       return null;
     });
 
-  return sesionesEnCamino;
+  return registroEnCamino;
+}
+
+/*
+| Las pruebas de lo hecho (29/11/2026, `lib/portada/tareas-auto.ts`): el
+| resumen del servidor (unos KB, `/api/mis-tareas/rastros`, sólo admin) y la
+| hoja RIVALES, que la portada ya pide por `traeJson`. Una vez por pestaña y,
+| como mucho, cada cinco minutos.
+*/
+const VIDA_RASTROS = 5 * 60_000;
+
+let rastrosEnCamino: { en: number; promesa: Promise<Omit<RastrosTareas, "registro"> | null> } | null = null;
+
+function cargaRastros() {
+  if (rastrosEnCamino && Date.now() - rastrosEnCamino.en < VIDA_RASTROS) return rastrosEnCamino.promesa;
+
+  const servidor = fetch("/api/mis-tareas/rastros", { cache: "no-store" })
+    .then((r) => (r.ok ? (r.json() as Promise<RastrosServidor | null>) : null))
+    .catch(() => null);
+
+  const rivales = traeJson<unknown>("/api/rivals?action=rivales")
+    .then((d) => (Array.isArray(d) ? (d as FilaPlan[]) : null))
+    .catch(() => null);
+
+  const promesa = Promise.all([servidor, rivales]).then(([s, rivales]) => (s || rivales ? { ...(s ?? {}), rivales } : null));
+
+  rastrosEnCamino = { en: Date.now(), promesa };
+
+  return promesa;
 }
 
 /**
  * Los días con sesión según la hoja de registro de tareas. `null` mientras
  * llega o si no llega (a los 12 s se deja de esperar): entonces la agenda
  * supone la semana de siempre.
+ *
+ * Y, desde el 29/11/2026, `rastros`: las pruebas de lo hecho, para que las
+ * tareas se marquen solas. `listo` espera también por ellas (el aviso no
+ * debe enseñar como pendiente lo que la regla ya da por hecho).
  */
 export function useSesionesDelMicro(activo = true) {
-  const [sesiones, setSesiones] = useState<Set<string> | null>(null);
+  const [registro, setRegistro] = useState<RegistroTarea[] | null>(null);
+  const [servidor, setServidor] = useState<Omit<RastrosTareas, "registro"> | null>(null);
   const [listo, setListo] = useState(false);
 
   useEffect(() => {
@@ -58,13 +93,17 @@ export function useSesionesDelMicro(activo = true) {
 
     const reloj = setTimeout(() => vivo && setListo(true), 12_000);
 
-    void cargaSesiones().then((s) => {
+    void Promise.all([
+      cargaRegistro().then((r) => {
+        if (vivo) setRegistro(r);
+      }),
+      cargaRastros().then((r) => {
+        if (vivo) setServidor(r);
+      }),
+    ]).then(() => {
       clearTimeout(reloj);
 
-      if (!vivo) return;
-
-      setSesiones(s);
-      setListo(true);
+      if (vivo) setListo(true);
     });
 
     return () => {
@@ -73,7 +112,11 @@ export function useSesionesDelMicro(activo = true) {
     };
   }, [activo]);
 
-  return { sesiones, listo };
+  const sesiones = useMemo(() => (registro ? sesionesDeRegistro(registro) : null), [registro]);
+
+  const rastros = useMemo<RastrosTareas | null>(() => (registro || servidor ? { ...(servidor ?? {}), registro } : null), [registro, servidor]);
+
+  return { sesiones, listo, rastros };
 }
 
 export function useMisTareas() {
