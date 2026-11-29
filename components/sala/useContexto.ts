@@ -60,7 +60,8 @@ async function doc<T>(clave: string): Promise<T | null> {
 async function resumenDe(prefijo: string, id: string): Promise<ResumenPartido | null> {
   const guardado = lee<ResumenPartido>(COPIA + prefijo + id);
   if (guardado) return guardado;
-  const d = await doc<DocPartido>(prefijo + id);
+  /* Revisión 29/11: una lectura fallida se repite una vez (antes el habitual salía con menos partidos sin decirlo). */
+  const d = (await doc<DocPartido>(prefijo + id)) ?? (await doc<DocPartido>(prefijo + id));
   const p = d ? partidoDe(d) : null;
   /* Sin acabar: no se guarda (se mira la próxima vez). */
   if (!p || !p.acabado) return null;

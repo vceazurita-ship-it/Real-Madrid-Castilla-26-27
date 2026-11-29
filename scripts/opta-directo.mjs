@@ -59,7 +59,8 @@ const EQUIPO = (process.env.EQUIPO || "").trim().toLowerCase();
 */
 const sinTildes = (v) => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const EQUIPOS = EQUIPO ? EQUIPO.split("|").map((x) => sinTildes(x).trim()).filter(Boolean) : [];
-const esDeEquipo = (nombre) => EQUIPOS.some((e) => sinTildes(nombre) === e || sinTildes(nombre).includes(e));
+/* Revisión 29/11: igualdad, no subcadena («paris» casaba también con el Paris FC). */
+const esDeEquipo = (nombre) => EQUIPOS.includes(sinTildes(nombre).trim());
 const CLAVE = /^opta:[a-z0-9-]+$/i.test(process.env.CLAVE ?? "") ? process.env.CLAVE : "opta:directo";
 const INDICE = /^opta:[a-z0-9:-]+$/i.test(process.env.INDICE ?? "") ? process.env.INDICE : CLAVE;
 /* Acotados aquí también: el workflow se puede lanzar a mano con cualquier

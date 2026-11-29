@@ -1911,13 +1911,18 @@ function BloqueIndice({ jugadores, onAbre, wyEstado }: { jugadores: Jugador[]; o
 | de Primera RFEF). Las cuentas, en lib/plantilla/rendimiento-opta.ts. El
 | documento se pide sólo al abrir esta pestaña.
 */
+/** opta:jugadores, una vez por pestaña (se reutiliza al volver a abrir «¿Quién rinde más?»). */
+let optaJugadoresUnaVez: Promise<TablaOpta | null> | null = null;
+
 function BloqueIndiceOpta({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (id: string) => void }) {
   const [tabla, setTabla] = useState<TablaOpta | null>(null);
   const [estado, setEstado] = useState<"cargando" | "listo" | "falla">("cargando");
 
   useEffect(() => {
     let vivo = true;
-    void traeOpta(DOCS_OPTA.jugadores).then((t) => {
+    /* Revisión 29/11 (egress): una sola bajada por pestaña aunque se abra el bloque varias veces. */
+    void (optaJugadoresUnaVez ??= traeOpta<TablaOpta>(DOCS_OPTA.jugadores)).then((t) => {
+      if (!t) optaJugadoresUnaVez = null; /* si falla, la próxima vez se pide otra vez */
       if (!vivo) return;
       if (t?.filas?.length) {
         setTabla(t);

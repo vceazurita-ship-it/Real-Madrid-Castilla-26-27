@@ -116,7 +116,8 @@ function corre(trabajo: Interno) {
 
   void pedido.ejecuta(paso).then(
     (resultado) => {
-      apuntaEnvio(pedido.rastro, resultado.whatsapp?.mensajes.length ? "whatsapp" : "correo");
+      /* 29/11/2026 (revisión): un envío a medias no cuenta como enviado; al reintentar con éxito, se apunta entonces. */
+      if (!resultado.fallo) apuntaEnvio(pedido.rastro, resultado.whatsapp?.mensajes.length ? "whatsapp" : "correo");
 
       if (resultado.whatsapp?.mensajes.length) {
         trabajo.estado = "whatsapp";

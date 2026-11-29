@@ -90,8 +90,8 @@ async function jornadasAbp(): Promise<number[]> {
     ),
   );
 
-  /* Si no contesta ninguna, se queda lo de la vez anterior. */
-  if (textos.every((t) => !t)) return hojasAbp?.jornadas ?? [];
+  /* Si falta alguna, se queda lo de la vez anterior (revisión 29/11: antes se guardaba el conjunto parcial 15 min). */
+  if (textos.some((t) => !t)) return hojasAbp?.jornadas ?? [];
 
   const jornadas = new Set<number>();
 

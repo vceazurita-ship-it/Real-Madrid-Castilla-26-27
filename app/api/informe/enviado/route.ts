@@ -13,13 +13,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { cambiaDoc } from "@/lib/docStore";
-import { puedeMandar } from "@/lib/correo/peticionInforme";
+import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
 import { CLAVE_ENVIOS, KIND_ENVIOS, anadeEnvio, leeRastro } from "@/lib/informes/envios";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  if (!puedeMandar(request)) return NextResponse.json({ ok: false, error: "Sin sesión del cuerpo técnico." }, { status: 401 });
+  /* 29/11/2026 (revisión): sólo el administrador; sus tareas son las que se marcan solas con esto. */
+  if (!esAdmin(request.cookies.get(COOKIE_ADMIN)?.value)) return NextResponse.json({ ok: true, apuntado: false });
 
   const rastro = leeRastro(await request.json().catch(() => null));
 

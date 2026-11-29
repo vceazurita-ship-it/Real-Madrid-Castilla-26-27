@@ -303,9 +303,9 @@ async function partidosDelCastilla(supabase) {
 */
 const SEGUIDOS = [
   { nombre: "primer equipo", slug: "real-madrid", equipo: "Real Madrid", clave: "opta:rm", indice: "opta:rm", registro: "rm" },
-  { nombre: "Como", slug: "como", equipo: "como", clave: "opta:elite", indice: "opta:elite:como", registro: "como" },
-  { nombre: "PSG", slug: "paris-saint-germain-fc", equipo: "paris|psg", clave: "opta:elite", indice: "opta:elite:psg", registro: "psg" },
-  { nombre: "Arsenal", slug: "arsenal", equipo: "arsenal", clave: "opta:elite", indice: "opta:elite:arsenal", registro: "arsenal" },
+  { nombre: "Como", slug: "como", equipo: "como|como 1907", clave: "opta:elite", indice: "opta:elite:como", registro: "como" },
+  { nombre: "PSG", slug: "paris-saint-germain-fc", equipo: "paris saint-germain|psg|paris sg|paris saint germain", clave: "opta:elite", indice: "opta:elite:psg", registro: "psg" },
+  { nombre: "Arsenal", slug: "arsenal", equipo: "arsenal|arsenal fc", clave: "opta:elite", indice: "opta:elite:arsenal", registro: "arsenal" },
 ];
 /** De la competición de BeSoccer a la de Opta (opta-directo.mjs la compara sin tildes). */
 const LIGA_OPTA = [
@@ -342,7 +342,13 @@ async function partidosDe(seguido, ahora, apunta) {
     const t = madridAInstante(p.cuando);
     return Number.isFinite(t) && t > ahora - 86_400_000 && t < ahora + 10 * 86_400_000;
   });
-  if (!todos.length) apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} en BeSoccer (${estado}).`);
+  if (!todos.length) {
+    /* Revisión 29/11: sin lectura, se sigue con lo anterior y se reintenta en una hora (antes se perdía el partido de esa tarde). */
+    apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} en BeSoccer (${estado}); sigo con el anterior.`);
+    const anteriores = guardado?.partidos ?? [];
+    guardaJson(fichero, { leidoEn: ahora - HORARIOS_CADA_MS + 3_600_000, partidos: anteriores });
+    return anteriores;
+  }
   guardaJson(fichero, { leidoEn: todos.length ? ahora : ahora - HORARIOS_CADA_MS + 3_600_000, partidos });
   return partidos;
 }

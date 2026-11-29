@@ -198,12 +198,13 @@ export function filaDelPlan(filas: FilaPlan[], p: Partido, mismoClub: (a: string
 | atacamos nosotros (su izquierda es nuestra derecha); su fortaleza, lo que
 | defendemos y el ABP defensivo, en el suyo.
 */
-const LADO_RE = /banda|carril|lado|costado|sector|perfil|por (la )?(derecha|izquierda)|por dentro|interior|por el centro/i;
+const LADO_RE = /(banda|carril|lado|costado|sector|perfil) (derech|izquierd)|por (la )?(derecha|izquierda)|por dentro|por el centro|carril central/i;
 function carrilDe(linea: string): 0 | 1 | 2 | null {
-  if (!LADO_RE.test(linea)) return null;
+  /* Revisión 29/11: «saque de banda», «pase interior»… no son de carril. */
+  if (!LADO_RE.test(linea) || /saque de banda|c[oó]rner|falta/i.test(linea)) return null;
   if (/derech/i.test(linea)) return 0;
   if (/izquierd/i.test(linea)) return 2;
-  if (/dentro|interior|por el centro|carril central/i.test(linea)) return 1;
+  if (/por dentro|por el centro|carril central/i.test(linea)) return 1;
   return null;
 }
 const NOMBRE_CARRIL = ["por la derecha", "por dentro", "por la izquierda"];
@@ -239,7 +240,7 @@ export function planEnElCampo(p: Partido, fila: FilaPlan, t: number, previos?: {
           const cifra = `${Math.round(hoy * 100)} % de las entradas al último tercio ${NOMBRE_CARRIL[k]} (${h.carril[k]} de ${total})${ref != null ? `; lo habitual, ${Math.round(ref * 100)} %` : ""} · ${quienN}`;
           const dif = ref == null ? 0 : hoy - ref;
           const mas = dif >= 0.1, menos = dif <= -0.1;
-          let lectura = ref == null ? "sin partidos previos para comparar" : mas ? "más que en sus últimos partidos" : menos ? "menos que en sus últimos partidos" : "como en sus últimos partidos";
+          let lectura = ref == null ? "lo de hoy" : mas ? "más que en sus últimos partidos" : menos ? "menos que en sus últimos partidos" : "como en sus últimos partidos";
           let tono: Cruce["tono"] = "neutro";
           if (a.tipo === "debilidad") {
             if (mas) { lectura = `la estamos atacando (${lectura})`; tono = "bien"; }

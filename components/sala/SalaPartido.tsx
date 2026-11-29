@@ -334,11 +334,17 @@ export function SalaPartido() {
   useEffect(() => {
     let vivo = true;
     const lee = async () => {
-      const una = async (f: Fuente): Promise<Indice> => ({ partidos: (await Promise.all(FUENTES[f].indices.map((k) => doc<Indice>(k)))).flatMap((x) => x?.partidos ?? []) });
+      const una = async (f: Fuente): Promise<Indice> => {
+        const lista = await Promise.all(FUENTES[f].indices.map((k) => doc<Indice>(k)));
+        const frescos = lista.filter((x) => x && (!x.actualizado || Date.now() - Date.parse(x.actualizado) < 3 * 3_600_000));
+        return { partidos: frescos.flatMap((x) => x?.partidos ?? []) };
+      };
       const [cas, rm, elite] = await Promise.all([una("castilla"), admin ? una("rm") : Promise.resolve(null), admin ? una("elite") : Promise.resolve(null)]);
       if (!vivo) return;
+      /* Revisión 29/11: un índice que nadie ha tocado en 3 h es de un directo que se quedó a medias. */
+      const fresco = (ind: Indice | null) => !ind?.actualizado || Date.now() - Date.parse(ind.actualizado) < 3 * 3_600_000;
       const de = (ind: Indice | null, f: Fuente): Vivo[] =>
-        (ind?.partidos ?? [])
+        (fresco(ind) ? (ind?.partidos ?? []) : [])
           .filter((x) => x.conDatos && !esAcabado(String(x.estado ?? "")))
           .map((x) => ({ fuente: f, partido: x.partido, equipos: x.equipos ?? [], goles: x.goles ?? [], estado: String(x.estado ?? ""), grupo: f === "castilla" ? (liga.grupoDe.get(x.equipos?.[0] ?? "") ?? null) : null }));
       /* El mismo partido en dos índices (PSG-Arsenal), una vez. */

@@ -125,7 +125,7 @@ const GENERICAS = new Set(["real", "club", "cf", "fc", "cd", "ud", "ad", "sd", "
 const palabras = (texto: string) =>
   String(texto ?? "")
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((p) => p.length >= 4 && !GENERICAS.has(p) && !/^\d+$/.test(p) && !/^j\d+$/.test(p));
@@ -221,7 +221,11 @@ const REGLAS: Record<string, Regla> = {
 
   "informe-post": (r, c) => envioEn(r, "abp", "post", semana(c)),
 
-  "informe-previa": (r, c) => envioEn(r, "abp", "previa", semana(c)),
+  /* La previa de este partido no se manda el día del anterior (revisión 29/11). */
+  "informe-previa": (r, c) => {
+    const s = semana(c);
+    return envioEn(r, "abp", "previa", c.anterior ? { ...s, desde: isoMas(s.desde, 1) } : s);
+  },
 
   /* ABP del rival: su coding de ABP (la carpeta del rival) tocado esta semana. */
   "abp-rival": (r, c) => {
