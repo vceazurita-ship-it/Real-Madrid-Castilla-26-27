@@ -65,6 +65,7 @@ import type { PatternCatalog } from "@/components/abp/PatternCombo";
 import { AbpWyscoutRival } from "@/components/abp/AbpWyscoutRival";
 import { ComoMarcaCorner } from "@/components/abp/ComoMarcaCorner";
 import { PenaltisLanzadores } from "@/components/abp/PenaltisLanzadores";
+import { VolumenAciertoCorner } from "@/components/abp/VolumenAciertoCorner";
 import { useAlturasBesoccer } from "@/hooks/useAlturasBesoccer";
 import { RivalScoutEditor } from "@/components/abp/RivalScoutEditor";
 import { AnalisisRival } from "@/components/rivals/analisis/AnalisisRival";
@@ -1082,6 +1083,11 @@ export default function ScoutRivalAbpPage() {
                   página pasa a leer de ahí.
                 </Notice>
                 </Explicativo>
+              )}
+
+              {/* Volumen o acierto en el córner (29/11/2026, idea de X): su córner frente a la liga (Opta), con o sin acciones registradas. */}
+              {vista === "resumen" && grupo === "liga" && side === "ofensivo" && equipo && (
+                <VolumenAciertoCorner equipo={equipo} id="x-idea-2126815799595696343-1" />
               )}
 
               {/* ---------------------- totales --------------------- */}

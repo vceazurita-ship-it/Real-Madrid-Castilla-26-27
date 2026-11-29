@@ -1,0 +1,231 @@
+"use client";
+
+/*
+| VOLUMEN O ACIERTO EN EL CÓRNER (29/11/2026, idea de X)
+|
+| Plano de los equipos de su grupo: córners a favor por partido (X) y goles de
+| córner por cada 100 córners (Y), con el rival resaltado y las dos medias de
+| la liga. Decide si el plan sin balón tiene que evitar córners (es de acierto:
+| el riesgo está en cada córner concedido) o basta con defenderlos (es de
+| volumen: saca muchos y marca lo normal).
+|
+| - Todo de Opta (`opta:equipos`): `Corners` y `GoalCrnrs`. GoalCrnrs cuenta
+|   el gol cuyo primer remate o segunda jugada nace del córner; los penaltis
+|   no entran (van en PenGoal).
+| - Partidos: sus filas de `opta:partidos` (como en el resto del panel); si no
+|   hay, `GM`.
+| - Grupo: el suyo, deducido de quién ha jugado contra quién.
+| - Medias: X, la media de los equipos; Y, la de la liga en conjunto (todos sus
+|   goles de córner entre todos sus córners), que no se la lleva un equipo con
+|   pocos córners.
+| - Bandas: «muchos/pocos» córners si se separa un 10 % de la media; «marca
+|   mucho/poco» si se separa un 25 % y con 2 goles o más (con 0-1 no se afirma
+|   acierto). Sin eso, «en la media».
+*/
+
+import { useMemo, useState } from "react";
+import { Target } from "lucide-react";
+
+import { Panel } from "@/components/abp/ui";
+import { useDocsOpta } from "@/hooks/useDocsOpta";
+import { aObjetos, DOCS_OPTA, num, type TablaOpta } from "@/lib/opta";
+import { casaEquipo } from "@/lib/opta-eventos";
+import { gruposDePartidos } from "@/lib/opta-abp";
+import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
+import { chipInk } from "@/lib/theme";
+
+type PuntoCorner = { id: string; nombre: string; partidos: number; corners: number; goles: number; x: number; y: number };
+
+const ORO = "#C8A96B";
+const coma = (n: number, d = 1) => n.toFixed(d).replace(".", ",");
+
+export type PerfilCorner = "volumen" | "acierto" | "ambos" | "poco" | "media";
+
+/** Lectura del rival frente a las dos medias (exportada para la ayuda y pruebas). */
+export function perfilCorner(p: { x: number; y: number; goles: number }, mediaX: number, mediaY: number): PerfilCorner {
+  const muchos = p.x > mediaX * 1.1;
+  const pocos = p.x < mediaX * 0.9;
+  const marcaMucho = p.goles >= 2 && p.y > mediaY * 1.25;
+  const marcaPoco = p.y < mediaY * 0.75;
+  if (muchos && marcaMucho) return "ambos";
+  if (muchos && !marcaMucho) return "volumen";
+  if (!muchos && marcaMucho) return "acierto";
+  if (pocos && marcaPoco) return "poco";
+  return "media";
+}
+
+export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: string }) {
+  const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
+  const [equiposT, partidosT] = docs;
+  const [encima, setEncima] = useState<string | null>(null);
+
+  const datos = useMemo(() => {
+    if (!equipo || !equiposT) return null;
+    const filas = aObjetos(equiposT);
+    const rivalId = casaEquipo(equipo, filas.map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") })));
+    if (!rivalId) return null;
+    const grupos = gruposDePartidos(partidosT);
+    const g = grupos.get(rivalId);
+    const filasP = aObjetos(partidosT);
+    const jugados = (t: string) => filasP.filter((f) => String(f.teamId) === t).length;
+
+    const puntos: PuntoCorner[] = filas
+      .filter((f) => g == null || grupos.get(String(f.teamId)) === g)
+      .map((f) => {
+        const tid = String(f.teamId ?? "");
+        const partidos = jugados(tid) || num(f.GM) || 0;
+        const corners = Math.max(0, Math.round(num(f.Corners) ?? 0));
+        const goles = Math.max(0, Math.round(num(f.GoalCrnrs) ?? 0));
+        return { id: tid, nombre: nombreEquipo(String(f.equipo ?? "")), partidos, corners, goles, x: partidos ? corners / partidos : 0, y: corners ? (goles / corners) * 100 : 0 };
+      })
+      .filter((p) => p.partidos > 0 && p.corners > 0);
+
+    const rival = puntos.find((p) => p.id === rivalId);
+    if (!rival || puntos.length < 5) return null;
+    const mediaX = puntos.reduce((s, p) => s + p.x, 0) / puntos.length;
+    const totC = puntos.reduce((s, p) => s + p.corners, 0);
+    const totG = puntos.reduce((s, p) => s + p.goles, 0);
+    const mediaY = totC ? (totG / totC) * 100 : 0;
+    const puestoY = puntos.filter((p) => p.y > rival.y).length + 1;
+    const puestoX = puntos.filter((p) => p.x > rival.x).length + 1;
+    return { puntos, rival, mediaX, mediaY, puestoX, puestoY, perfil: perfilCorner(rival, mediaX, mediaY) };
+  }, [equipo, equiposT, partidosT]);
+
+  if (!datos) return null;
+
+  const { puntos, rival, mediaX, mediaY, puestoX, puestoY, perfil } = datos;
+  const W = 640;
+  const H = 400;
+  const M = { l: 50, r: 18, t: 24, b: 46 };
+  const maxX = Math.max(...puntos.map((p) => p.x), mediaX) * 1.08;
+  const minX = Math.max(0, Math.min(...puntos.map((p) => p.x), mediaX) * 0.9);
+  const maxY = Math.max(...puntos.map((p) => p.y), mediaY, 1) * 1.12;
+  const px = (v: number) => M.l + ((v - minX) / (maxX - minX || 1)) * (W - M.l - M.r);
+  const py = (v: number) => M.t + (H - M.t - M.b) - (v / maxY) * (H - M.t - M.b);
+  const ticksX = Array.from({ length: 5 }, (_, i) => minX + ((maxX - minX) * i) / 4);
+  const ticksY = Array.from({ length: 5 }, (_, i) => (maxY * i) / 4);
+  const activo = puntos.find((p) => p.id === encima);
+
+  const nombre = rival.nombre;
+  const cifras = `${coma(rival.x)} córners por partido (media ${coma(mediaX)}; ${puestoX}.º de ${puntos.length}) y ${coma(rival.y)} goles por cada 100 córners (media ${coma(mediaY)}; ${puestoY}.º): ${rival.goles} ${rival.goles === 1 ? "gol" : "goles"} en ${rival.corners} córners`;
+  const lectura: Record<PerfilCorner, { titulo: string; frase: string; plan: string; riesgo: boolean }> = {
+    acierto: {
+      titulo: "Es de acierto",
+      frase: `${nombre} saca pocos córners o los normales, pero marca muchos de cada uno.`,
+      plan: "El riesgo está en cada córner que le concedamos, no en cuántos le concedemos: sin balón, evitar córners (despejar a banda, no tirarla fuera bajo presión) y cada córner, defendido como si fuera ocasión.",
+      riesgo: true,
+    },
+    ambos: {
+      titulo: "De volumen y de acierto",
+      frase: `${nombre} saca muchos córners y además marca más que la media en cada uno.`,
+      plan: "Doble aviso: cada córner concedido es un riesgo y concede muchos. Evitar córners en el plan sin balón (despejes a banda, no tirarla fuera bajo presión) y defenderlos con los mejores en el área.",
+      riesgo: true,
+    },
+    volumen: {
+      titulo: "Es de volumen",
+      frase: `${nombre} saca muchos córners y marca lo normal en cada uno (o menos).`,
+      plan: "Basta con defenderlos bien: no hace falta renunciar a nada para evitar córners; ordenar las marcas y ganar el primer balón.",
+      riesgo: false,
+    },
+    poco: {
+      titulo: "Ni volumen ni acierto",
+      frase: `${nombre} saca pocos córners y marca poco de ellos.`,
+      plan: "El córner no es por donde nos va a hacer daño: defenderlos con orden y sin cambiar el plan sin balón.",
+      riesgo: false,
+    },
+    media: {
+      titulo: "En la media de la liga",
+      frase: `${nombre} no se separa de la liga ni en cuántos córners saca ni en cuántos mete.`,
+      plan: "Defenderlos bien es suficiente; ni evitar córners a toda costa ni bajar la guardia.",
+      riesgo: false,
+    },
+  };
+  const l = lectura[perfil];
+
+  return (
+    <Panel id={id} title="Volumen o acierto en el córner" subtitle="Su córner a favor frente a los equipos de su grupo · Opta" icon={Target}>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0">
+          <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[760px] text-white" role="img" aria-label="Córners a favor por partido frente a goles de córner por cada 100 córners" onMouseLeave={() => setEncima(null)}>
+            {ticksX.map((v) => (
+              <g key={`x${v}`}>
+                <line x1={px(v)} x2={px(v)} y1={py(0)} y2={py(maxY)} stroke="currentColor" strokeOpacity={0.07} />
+                <text x={px(v)} y={py(0) + 16} textAnchor="middle" fontSize={12} fill="currentColor" fillOpacity={0.55}>{coma(v)}</text>
+              </g>
+            ))}
+            {ticksY.map((v) => (
+              <g key={`y${v}`}>
+                <line x1={px(minX)} x2={px(maxX)} y1={py(v)} y2={py(v)} stroke="currentColor" strokeOpacity={0.07} />
+                <text x={M.l - 6} y={py(v) + 4} textAnchor="end" fontSize={12} fill="currentColor" fillOpacity={0.55}>{coma(v)}</text>
+              </g>
+            ))}
+
+            {/* Las dos medias de la liga. */}
+            <line x1={px(mediaX)} x2={px(mediaX)} y1={py(0)} y2={py(maxY)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="5 4" />
+            <line x1={px(minX)} x2={px(maxX)} y1={py(mediaY)} y2={py(mediaY)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="5 4" />
+            <text x={px(mediaX) + 4} y={M.t + 10} fontSize={11} fill="currentColor" fillOpacity={0.6}>{`media ${coma(mediaX)}`}</text>
+            <text x={px(maxX) - 2} y={py(mediaY) - 5} textAnchor="end" fontSize={11} fill="currentColor" fillOpacity={0.6}>{`media ${coma(mediaY)}`}</text>
+
+            {/* Los cuadrantes. */}
+            <text x={px(minX) + 6} y={M.t + 10} fontSize={11} fontWeight={700} letterSpacing="0.1em" fill="currentColor" fillOpacity={0.45}>ACIERTO</text>
+            <text x={px(maxX) - 4} y={M.t + 24} textAnchor="end" fontSize={11} fontWeight={700} letterSpacing="0.1em" fill="currentColor" fillOpacity={0.45}>VOLUMEN Y ACIERTO</text>
+            <text x={px(maxX) - 4} y={py(0) - 6} textAnchor="end" fontSize={11} fontWeight={700} letterSpacing="0.1em" fill="currentColor" fillOpacity={0.45}>VOLUMEN</text>
+
+            {[...puntos].sort((a, b) => Number(a.id === rival.id) - Number(b.id === rival.id)).map((p) => {
+              const esRival = p.id === rival.id;
+              const visto = esRival || encima === p.id;
+              return (
+                <g key={p.id} onMouseEnter={() => setEncima(p.id)} onClick={() => setEncima(p.id)} style={{ cursor: "pointer" }}>
+                  <circle cx={px(p.x)} cy={py(p.y)} r={esRival ? 8 : 5} fill={esRival ? ORO : "currentColor"} fillOpacity={esRival ? 1 : encima === p.id ? 0.8 : 0.35} stroke={esRival ? "var(--background)" : "none"} strokeWidth={2}>
+                    <title>{`${p.nombre} · ${coma(p.x)} córners por partido · ${coma(p.y)} goles por 100 córners (${p.goles} en ${p.corners})`}</title>
+                  </circle>
+                  <circle cx={px(p.x)} cy={py(p.y)} r={13} fill="transparent" />
+                  {visto && (
+                    <text
+                      x={px(p.x) > W - 170 ? px(p.x) - 12 : px(p.x) + 12}
+                      y={py(p.y) < M.t + 20 ? py(p.y) + 16 : py(p.y) - 8}
+                      textAnchor={px(p.x) > W - 170 ? "end" : "start"}
+                      fontSize={esRival ? 14 : 12}
+                      fontWeight={esRival ? 800 : 600}
+                      fill="currentColor"
+                      style={{ paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, ...(esRival ? { fill: chipInk(ORO) } : {}) }}
+                    >
+                      {p.nombre}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            <text x={(M.l + W - M.r) / 2} y={H - 8} textAnchor="middle" fontSize={12} fontWeight={700} letterSpacing="0.08em" fill="currentColor" fillOpacity={0.75}>CÓRNERS A FAVOR POR PARTIDO</text>
+            <text x={13} y={(M.t + H - M.b) / 2} textAnchor="middle" fontSize={12} fontWeight={700} letterSpacing="0.08em" fill="currentColor" fillOpacity={0.75} transform={`rotate(-90 13 ${(M.t + H - M.b) / 2})`}>GOLES POR 100 CÓRNERS</text>
+          </svg>
+          <p className="mt-1 min-h-[1.25rem] text-[12px] text-white/60">
+            {activo && activo.id !== rival.id
+              ? `${activo.nombre} · ${coma(activo.x)} córners por partido · ${coma(activo.y)} goles por 100 córners (${activo.goles} en ${activo.corners})`
+              : "Toca o pasa por un punto para ver quién es. Las rayas son las medias de la liga."}
+          </p>
+        </div>
+
+        <div className="min-w-0 space-y-2.5 text-[13.5px] leading-relaxed text-white/80">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Qué es</p>
+          <p className="text-lg font-bold" style={{ color: chipInk(ORO) }}>{l.titulo}</p>
+          <p>{l.frase}</p>
+          <p className="text-white/65">{cifras}.</p>
+          <div
+            className={`rounded-xl border px-3 py-2.5 ${l.riesgo ? "border-[var(--rmcf-rate-low)]/40 bg-[var(--rmcf-rate-low)]/10" : "border-white/10 bg-white/[0.03]"}`}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{l.riesgo ? "Aviso · plan sin balón" : "Plan sin balón"}</p>
+            <p className="mt-1 text-white/85">{l.plan}</p>
+          </div>
+          {rival.goles < 2 && perfil !== "acierto" && perfil !== "ambos" && (
+            <p className="text-[12px] text-white/50">Con {rival.goles === 0 ? "ningún gol" : "un gol"} de córner no se afirma que sea de acierto: es tendencia.</p>
+          )}
+          <p className="text-[12px] text-white/45">
+            Sólo cuentan los goles cuyo primer remate o segunda jugada nace del córner (Opta), sin penaltis. Media de córners: la de los {puntos.length} equipos; media de goles: todos los de córner de la liga entre todos sus córners.
+          </p>
+        </div>
+      </div>
+    </Panel>
+  );
+}

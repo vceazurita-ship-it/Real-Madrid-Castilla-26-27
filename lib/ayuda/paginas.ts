@@ -3041,9 +3041,19 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen:
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
-      "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección, de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-11-28",
+      "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
+    revisada: "2026-11-29",
     bloques: [
+      {
+        titulo: "Lo nuevo (29/11/2026): volumen o acierto en el córner",
+        filas: [
+          {
+            que: "Volumen o acierto en el córner",
+            es: "Al abrir «¿Cuánto peligro tiene?» en Liga y «Su ataque»: plano con los equipos de su grupo, córners a favor por partido (eje horizontal) y goles de córner por cada 100 córners (vertical), el rival en oro y las dos medias de la liga en raya. Al lado, la frase: de volumen (saca muchos y marca lo normal: basta con defenderlos bien), de acierto (pocos o normales y marca mucho: el riesgo está en cada córner concedido, evitar córners en el plan sin balón), de las dos cosas, de ninguna o en la media. Toca un punto para ver quién es",
+            cuenta: "Opta (opta:equipos): Corners y GoalCrnrs, sólo goles cuyo primer remate o segunda jugada nace del córner, sin penaltis. Partidos: sus filas de opta:partidos (si no, GM). Grupo deducido de quién ha jugado contra quién. Media de córners = media de los equipos; media de goles = todos los goles de córner del grupo ÷ todos sus córners × 100. «Muchos/pocos» córners: ±10 % de la media; «marca mucho»: 25 % por encima y 2 goles o más; «marca poco»: 25 % por debajo (components/abp/VolumenAciertoCorner.tsx)",
+          },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
