@@ -79,6 +79,7 @@ import { toast } from "sonner";
 import { useHistorial } from "@/hooks/useHistorial";
 import { TableroSemana } from "@/components/microciclo/TableroSemana";
 import { CopiarDia, type CopiaElegida } from "@/components/microciclo/CopiarDia";
+import { PegarSemana } from "@/components/microciclo/PegarSemana";
 import { BuscaEjercicio } from "@/components/microciclo/BuscaEjercicio";
 import {
   avisosDelDia,
@@ -3586,6 +3587,17 @@ export default function EditorMicrocicloPage() {
                       onChange={(valor) => cambiaMicro((actual) => (actual ? { ...actual, objetivo: valor } : actual), { agrupa: "objetivo" })}
                       placeholder={`Qué buscamos contra ${partidoDelMicro?.rival || micro.rival || "el rival"}, en una línea`}
                       hint="Sale bajo el rival en la lámina y abre el texto del grupo. No se escribe en la hoja."
+                    />
+                  </div>
+
+                  {/* 29/11/2026 (el analista): pegar la hoja semanal del cuerpo técnico y que se rellenen fase y contenidos. */}
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <PegarSemana
+                      micro={micro}
+                      onAplica={(nuevo, cuantos) => {
+                        cambiaMicro(nuevo);
+                        toast.success(`Hoja de la semana aplicada a ${cuantos} ${cuantos === 1 ? "tarea" : "tareas"}`, { description: "Revisa y pulsa «Escribir» para llevarlo a la hoja. Ctrl+Z lo deshace." });
+                      }}
                     />
                   </div>
 
