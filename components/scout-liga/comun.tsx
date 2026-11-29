@@ -90,9 +90,10 @@ export function Marco({ children }: { children: ReactNode }) {
     <main className="min-h-screen bg-[#0B0F14] text-white">
       <div className="flex">
         <Sidebar />
-        <section className="flex min-w-0 flex-1 flex-col">
+        {/* 29/11/2026: en el móvil nada ensancha la página (la fila de avisos y la cinta de secciones se deslizan por dentro). */}
+        <section className="flex min-w-0 flex-1 flex-col overflow-x-clip">
           <Topbar />
-          <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">{children}</div>
+          <div className="min-w-0 overflow-x-clip px-4 py-6 sm:px-6 lg:px-10">{children}</div>
         </section>
       </div>
     </main>
