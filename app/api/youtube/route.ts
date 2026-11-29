@@ -1,3 +1,4 @@
+import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -127,6 +128,11 @@ export async function POST(request: NextRequest) {
   }
 
   const accion = String(cuerpo.accion ?? "");
+
+  /* Revisión 29/11: crear listas o subir a la lista de un rival (vídeos de jugador) sólo el administrador; lo de Coding sigue igual. */
+  if ((accion === "lista" || cuerpo.listaId) && !esAdmin(request.cookies.get(COOKIE_ADMIN)?.value)) {
+    return mal("Sólo el administrador puede subir a las listas de los rivales.", 403);
+  }
 
   try {
     if (accion === "desconectar") {

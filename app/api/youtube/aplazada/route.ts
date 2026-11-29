@@ -1,3 +1,4 @@
+import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
 import { NextRequest, NextResponse } from "next/server";
 
 import { hayB2 } from "@/lib/almacen/b2-servidor";
@@ -20,6 +21,12 @@ export async function POST(request: NextRequest) {
   if (!hayB2()) return mal("El servidor no tiene dónde guardar el vídeo (faltan las llaves de Backblaze).", 503);
 
   const accion = request.nextUrl.searchParams.get("accion");
+
+  /* Revisión 29/11: la subida a la lista de un rival o con su ficha, sólo el administrador. */
+  const crudo = (await request.clone().json().catch(() => ({}))) as Record<string, unknown>;
+  if ((crudo.listaId || crudo.ficha) && !esAdmin(request.cookies.get(COOKIE_ADMIN)?.value)) {
+    return mal("Sólo el administrador puede subir a las listas de los rivales.", 403);
+  }
 
   try {
     if (accion === "empieza") {

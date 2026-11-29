@@ -35,13 +35,25 @@ function corre(script, args) {
   });
 }
 
-console.log("PASO: 1/3 · qué vídeos hay que montar");
-console.log("PASO: 2/3 · jugadores rivales");
-const rival = await corre("opta-clips-jugador.mjs", ["--edicion", ...extra]);
-console.log("PASO: 3/3 · clips de los nuestros");
-const nuestros = await corre("opta-clips-castilla-edicion.mjs", extra);
-
 const nada = (r) => /^ningún vídeo/.test(r.resumen);
+
+/* Revisión 29/11: lo que se pide mientras se monta entra en otra vuelta (antes se perdía y la pantalla decía «hecho»). Como mucho 3 vueltas. */
+console.log("PASO: 1/3 · qué vídeos hay que montar");
+let rival = { codigo: 0, resumen: "" }, nuestros = { codigo: 0, resumen: "" };
+const juntos = { rival: [], nuestros: [] };
+for (let vuelta = 0; vuelta < 3; vuelta++) {
+  console.log("PASO: 2/3 · jugadores rivales");
+  const r = await corre("opta-clips-jugador.mjs", ["--edicion", ...extra]);
+  console.log("PASO: 3/3 · clips de los nuestros");
+  const n = await corre("opta-clips-castilla-edicion.mjs", extra);
+  if (!nada(r) && r.resumen) juntos.rival.push(r.resumen);
+  if (!nada(n) && n.resumen) juntos.nuestros.push(n.resumen);
+  rival = { codigo: Math.max(rival.codigo === 1 ? 1 : 0, r.codigo === 1 ? 1 : r.codigo), resumen: juntos.rival.join(" · ") || r.resumen };
+  nuestros = { codigo: Math.max(nuestros.codigo === 1 ? 1 : 0, n.codigo === 1 ? 1 : n.codigo), resumen: juntos.nuestros.join(" · ") || n.resumen };
+  /* Nada nuevo en esta vuelta, o falta Opta / falló: no se repite. */
+  if ((nada(r) && nada(n)) || [r.codigo, n.codigo].some((c) => c !== 0) || extra.includes("--ver")) break;
+}
+
 const codigos = [rival.codigo, nuestros.codigo];
 const codigo = codigos.includes(1) ? 1 : codigos.includes(8) ? 8 : 0;
 const partes = [rival, nuestros].filter((r) => !nada(r)).map((r) => r.resumen).filter(Boolean);

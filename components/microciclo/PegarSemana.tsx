@@ -25,7 +25,8 @@ export function PegarSemana({ micro, onAplica }: { micro: MicroNuevo; onAplica: 
   const [texto, setTexto] = useState("");
   const [quita, setQuita] = useState<Set<string>>(new Set());
   /* La temporada del micro («2026 - 2027») dice el año de «23-Nov». */
-  const inicio = Number(/(\d{4})/.exec(micro.temporada)?.[1]) || new Date().getFullYear();
+  /* «2026 - 2027» o «26/27» (revisión 29/11). */
+  const inicio = Number(/(\d{4})/.exec(micro.temporada)?.[1]) || (/(\d{2})\s*[/-]\s*\d{2}/.test(micro.temporada) ? 2000 + Number(/(\d{2})\s*[/-]/.exec(micro.temporada)![1]) : new Date().getFullYear());
   const hoja = useMemo(() => (texto.trim() ? leeHojaSemana(texto, inicio) : null), [texto, inicio]);
   const vista = useMemo(() => (hoja ? aplicaHojaSemana(micro, hoja) : null), [hoja, micro]);
   const elegidos = vista ? vista.cambios.filter((c) => !quita.has(`${c.fecha}|${c.tarea}`)).length : 0;

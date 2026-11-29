@@ -1702,7 +1702,7 @@ async function ronda() {
   }
 
   /* Opta pedido «de la nube» (10/11/2026) lo hace GitHub: aquí no se toca. */
-  if (estados.opta === "pedido" && !enMarcha.has("opta") && encargos.opta?.pedidoPor !== "nube") {
+  if (estados.opta === "pedido" && !enMarcha.has("opta") && !enMarcha.has("clips-video") && encargos.opta?.pedidoPor !== "nube") {
     arranca("opta", haceOpta);
   }
 

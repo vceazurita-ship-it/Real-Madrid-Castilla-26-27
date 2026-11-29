@@ -119,7 +119,8 @@ export function celdasDe(texto: string): string[][] {
 
 /** «23-Nov» → AAAA-MM-DD, en la temporada (de julio a junio) que empieza en `inicioTemporada`. */
 export function fechaDeSemana(texto: string, inicioTemporada: number): string | null {
-  const m = /(\d{1,2})\s*[-/ ]\s*([a-zA-Záéíóú]{3,})/.exec(texto) ?? null;
+  /* Revisión 29/11: el número pegado a un mes conocido («SEMANA 23-Nov» en una sola celda, o tras «20 SEMANA»). */
+  const m = /(\d{1,2})\s*[-/ ]\s*(ene|feb|mar|abr|may|jun|jul|ago|aug|sept?|oct|nov|dic|dec|jan|apr)[a-zá-ú]*/i.exec(sinTildes(texto)) ?? null;
   const n = /(\d{1,2})\s*[-/]\s*(\d{1,2})/.exec(texto);
   let dia: number, mes: number;
   if (m && MESES[llano(m[2]).slice(0, 4)] != null) { dia = Number(m[1]); mes = MESES[llano(m[2]).slice(0, 4)]; }
@@ -227,8 +228,9 @@ export function faseDe(contenido: string, comportamiento: string): string | null
   if (/ritmo de juego/.test(c)) return "Global";
   if (/^tad$|transicion defensiva|tras perdida|press(ion)? (tras )?perdida/.test(c)) return "Tr Defensiva";
   if (/^tda$|transicion ofensiva|tras robo/.test(c)) return "Tr Ofensiva";
+  /* Revisión 29/11: lo defensivo primero («presión a la salida de balón», «defensa del ataque posicional»). */
+  if (/duelo|defens|bloque|marcaje|compactar|presion|pressing/.test(c)) return "Defensiva";
   if (/ultimo tercio|inicio|construcci|progresi|finaliz|ataque|salida de balon/.test(c)) return "Ofensiva";
-  if (/duelo|defens|bloque|marcaje|compactar|presion/.test(c)) return "Defensiva";
   if (/tad|transici/.test(c)) return "Global";
   return null;
 }
@@ -306,7 +308,9 @@ export function aplicaHojaSemana(micro: MicroNuevo, hoja: HojaSemana, quita: Set
     d.bloques.forEach((b, k) => {
       if (casa[k] || !b.tarea) return;
       const t = libres.find((x) => !usadas.has(x) && noEsp(x) && tipoDeHoja(x.tipoTarea) === tipoDeHoja(b.tarea));
-      if (t) { casa[k] = t; usadas.add(t); como[k] = "tipo"; }
+      /* Revisión 29/11: con dos del mismo tipo ese día no se sabe cuál es cuál: sólo rellena lo vacío. */
+      const dudoso = libres.filter((x) => noEsp(x) && tipoDeHoja(x.tipoTarea) === tipoDeHoja(b.tarea)).length > 1 || d.bloques.filter((y) => tipoDeHoja(y.tarea) === tipoDeHoja(b.tarea)).length > 1;
+      if (t) { casa[k] = t; usadas.add(t); como[k] = dudoso ? "orden" : "tipo"; }
     });
     /* 3) por orden, entre las que quedan (sin las específicas) */
     const resto = libres.filter((x) => !usadas.has(x) && noEsp(x));
