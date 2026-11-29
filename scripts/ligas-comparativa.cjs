@@ -35,9 +35,21 @@ const esAmistoso = (competicion) => /friendl|amistos/i.test(competicion);
 const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const redondea = (x) => (x === null ? null : Math.round(x * 1000) / 1000);
 
-function ligaDe({ slug, nombre, corto, nivel, pais, carpeta }) {
+/*
+| `filtro` (29/11/2026, la Champions): sólo los partidos de esa competición.
+| El informe de un club de Champions trae también su liga y su copa, y sin
+| esto «la competición que más partidos tiene» sería su liga.
+*/
+const deLaCompeticion = (filtro) => {
+  if (!filtro) return () => true;
+  const patron = new RegExp(filtro, "i");
+  return (competicion) => patron.test(competicion) && !/youth|women|femen|u19|u-19/i.test(competicion);
+};
+
+function ligaDe({ slug, nombre, corto, nivel, pais, carpeta, filtro }) {
   const dir = path.join(RAIZ, carpeta);
   if (!fs.existsSync(dir)) return null;
+  const vale = deLaCompeticion(filtro);
 
   /* Una fila por equipo y partido; el mismo partido viene en el fichero de los dos equipos. */
   const porLlave = new Map();
@@ -53,7 +65,7 @@ function ligaDe({ slug, nombre, corto, nivel, pais, carpeta }) {
     }
 
     for (const fila of filas) {
-      if (esAmistoso(fila.competicion)) continue;
+      if (esAmistoso(fila.competicion) || !vale(fila.competicion)) continue;
       const llave = `${fila.fecha}|${fila.equipo}|${fila.rival}`;
       const previa = porLlave.get(llave);
       if (!previa || Object.keys(fila.datos).length > Object.keys(previa.datos).length) porLlave.set(llave, fila);

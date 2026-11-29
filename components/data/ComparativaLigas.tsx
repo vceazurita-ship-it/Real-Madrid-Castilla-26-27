@@ -5,7 +5,7 @@
 | COMPARATIVA DE LIGAS (23/11/2026; rehecha el mismo día)
 |--------------------------------------------------------------------------
 |
-| Las cinco grandes, Segunda y los dos grupos de Primera RFEF, con la misma
+| Las cinco grandes, la Champions (29/11/2026), Segunda y los dos grupos de Primera RFEF, con la misma
 | vara (los «Team Stats» de Wyscout, media por partido de la temporada en
 | curso). Tras la primera versión el analista pidió «visualizaciones y
 | comparaciones» de verdad y «el Castilla en todos los sitios». Cinco vistas,
@@ -209,7 +209,7 @@ export function ComparativaLigas() {
       <AbpHeader
         area="DATA"
         title="Comparativa de ligas"
-        lead="Cómo se juega en las cinco grandes, en Segunda y en los dos grupos de Primera RFEF, con la misma vara (los informes de equipo de Wyscout, media por partido de esta temporada), y dónde cae el Castilla en cada una."
+        lead="Cómo se juega en las cinco grandes, en la Champions (sólo sus partidos de Champions), en Segunda y en los dos grupos de Primera RFEF, con la misma vara (los informes de equipo de Wyscout, media por partido de esta temporada), y dónde cae el Castilla en cada una."
       />
 
       <div className="mt-4">

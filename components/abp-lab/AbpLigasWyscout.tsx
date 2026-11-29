@@ -20,6 +20,12 @@
  * puesto), «La liga, escudo a escudo» (una tarjeta por equipo con sus dos
  * barras, ordenada por el balance) y la comparación con la Premier escudo
  * contra escudo. Los números son los mismos de antes.
+ *
+ * 29/11/2026 (el analista: «añade la Serie A y la Champions y sus equipos»):
+ * también la Serie A y la Champions League (sólo sus partidos de Champions),
+ * como ligas propias, y la comparación «Frente a la élite» deja elegir la
+ * referencia entre la Premier, la Serie A y la Champions. Cada uno sigue
+ * midiéndose contra su propia competición.
  */
 
 import { useMemo, useState } from "react";
@@ -36,7 +42,9 @@ import { formatea } from "@/lib/data-analisis/metricas";
 const nombreDeLiga = (competicion: string) =>
   competicion
     .replace(/^Spain\.\s*Primera Division RFEF/i, "Primera RFEF · España")
-    .replace(/^England\.\s*Premier League/i, "Premier League · Inglaterra");
+    .replace(/^England\.\s*Premier League/i, "Premier League · Inglaterra")
+    .replace(/^Italy\.\s*Serie A/i, "Serie A · Italia")
+    .replace(/^Europe\.\s*UEFA Champions League/i, "UEFA Champions League");
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import {
   METRICA,
@@ -52,8 +60,14 @@ import {
   type MetricaAbp,
 } from "@/lib/abp-ligas/modelo";
 
-/** Con quién abre cada liga: nosotros en la nuestra; en la Premier, el Arsenal (la referencia de balón parado). */
-const ABRE_CON: Record<string, string> = { "primera-rfef-g2": "Castilla", "premier-league": "Arsenal" };
+/** Con quién abre cada liga: nosotros en la nuestra; en la Premier y en la Champions, el Arsenal (la referencia de balón parado); en la Serie A, el Inter. */
+const ABRE_CON: Record<string, string> = { "primera-rfef-g2": "Castilla", "premier-league": "Arsenal", "serie-a": "Inter", champions: "Arsenal" };
+
+/** Las competiciones que pueden hacer de referencia de élite, en este orden (29/11/2026). */
+const ELITE = ["premier-league", "serie-a", "champions"];
+
+/** «la Premier», «la Serie A», «la Champions»: para las frases. */
+const enLa = (l: LigaAbp) => `la ${l.corto}`;
 
 const fila = (tabla: FilaLiga[], equipo: string, m: MetricaAbp): FilaPercentil => {
   const p = posicionEn(tabla, equipo, m);
@@ -136,13 +150,13 @@ function FilaVistazo({ fila: f, otra, nombreOtra, punto }: { fila: FilaPercentil
 }
 
 /**
- * El equipo de la Premier con el balón parado más parecido: la menor
- * distancia entre los percentiles de cada uno contra su liga, en las
- * métricas que se juzgan (no en las de estilo). Es parecido de perfil, no
- * de nivel: un percentil 80 en Primera RFEF no es un percentil 80 en la
- * Premier.
+ * El equipo de la referencia de élite (Premier, Serie A o Champions) con el
+ * balón parado más parecido: la menor distancia entre los percentiles de
+ * cada uno contra su competición, en las métricas que se juzgan (no en las de
+ * estilo). Es parecido de perfil, no de nivel: un percentil 80 en Primera
+ * RFEF no es un percentil 80 en la Premier.
  */
-function gemeloEn(tabla: FilaLiga[], equipo: string, tablaPremier: FilaLiga[]) {
+function gemeloEn(tabla: FilaLiga[], equipo: string, tablaRef: FilaLiga[]) {
   const juzgables = METRICAS_ABP.filter((x) => x.mejorAlto !== null);
 
   const perfil = (t: FilaLiga[], e: string) => juzgables.map((x) => posicionEn(t, e, x).percentil);
@@ -151,9 +165,9 @@ function gemeloEn(tabla: FilaLiga[], equipo: string, tablaPremier: FilaLiga[]) {
 
   if (mio.filter((v) => v !== null).length < 4) return null;
 
-  const distancias = tablaPremier
+  const distancias = tablaRef
     .map((f) => {
-      const suyo = perfil(tablaPremier, f.equipo);
+      const suyo = perfil(tablaRef, f.equipo);
 
       const pares = mio.map((v, i) => [v, suyo[i]] as const).filter((p): p is readonly [number, number] => p[0] !== null && p[1] !== null);
 
@@ -174,16 +188,20 @@ export function AbpLigasWyscout() {
   const [elegido, setElegido] = useState("");
   const [metrica, setMetrica] = useState("abpRemF");
   const [referencia, setReferencia] = useState("");
+  const [slugRef, setSlugRef] = useState("");
 
   const ligas = useMemo(() => datos?.ligas ?? [], [datos]);
 
   const liga: LigaAbp | null = ligas.find((l) => l.slug === slug) ?? ligas[0] ?? null;
 
-  const premier = ligas.find((l) => l.slug === "premier-league") ?? null;
+  /* La referencia de élite (29/11/2026): la elegida, o la primera bajada que no sea la liga que se mira. */
+  const elites = useMemo(() => ELITE.map((s) => ligas.find((l) => l.slug === s)).filter((l): l is LigaAbp => !!l && l !== liga), [ligas, liga]);
+
+  const ligaRef = useMemo(() => elites.find((l) => l.slug === slugRef) ?? elites[0] ?? null, [elites, slugRef]);
 
   const tabla = useMemo(() => (liga ? tablaDe(liga) : []), [liga]);
 
-  const tablaPremier = useMemo(() => (premier ? tablaDe(premier) : []), [premier]);
+  const tablaRef = useMemo(() => (ligaRef ? tablaDe(ligaRef) : []), [ligaRef]);
 
   /* Sin equipo de referencia en esa liga, abre con el que más remata a balón parado: lo interesante, no el primero del abecedario. */
   const elMasPeligroso = [...tabla].sort((a, b) => (b.valores.abpRemF ?? -1) - (a.valores.abpRemF ?? -1))[0]?.equipo ?? "";
@@ -195,7 +213,7 @@ export function AbpLigasWyscout() {
 
   const comparado = delProximo && delProximo !== equipo ? delProximo : "";
 
-  const ref = premier ? (referencia && premier.equipos.includes(referencia) ? referencia : equipoQueCasa(premier, "Arsenal") || premier.equipos[0]) : "";
+  const ref = ligaRef ? (referencia && ligaRef.equipos.includes(referencia) ? referencia : equipoQueCasa(ligaRef, ABRE_CON[ligaRef.slug] ?? "") || ligaRef.equipos[0]) : "";
 
   const m = METRICA[metrica] ?? METRICAS_ABP[0];
 
@@ -239,7 +257,7 @@ export function AbpLigasWyscout() {
 
   const serie = useMemo(() => (liga ? serieDe(liga, equipo, m) : []), [liga, equipo, m]);
 
-  const gemelo = useMemo(() => (premier && premier !== liga && equipo ? gemeloEn(tabla, equipo, tablaPremier) : null), [premier, liga, equipo, tabla, tablaPremier]);
+  const gemelo = useMemo(() => (ligaRef && ligaRef !== liga && equipo ? gemeloEn(tabla, equipo, tablaRef) : null), [ligaRef, liga, equipo, tabla, tablaRef]);
 
   /* La liga, escudo a escudo: ABP con remate a favor y en contra por partido, ordenada por el balance. */
   const mosaico = useMemo(
@@ -464,16 +482,31 @@ export function AbpLigasWyscout() {
                     </div>
                   </Panel>
                   {/* ------------------ CONTRA LA REFERENCIA ----------------- */}
-                  {premier && premier !== liga && ref && (
+                  {ligaRef && ligaRef !== liga && ref && (
                     <Panel
                       id="lig-premier"
                       title={`${equipo} frente a ${ref}`}
-                      subtitle={`Cada uno contra su liga: ${equipo} en ${liga.nombre}, ${ref} en la Premier League. Se comparan percentiles, no cifras`}
+                      subtitle={`Cada uno contra su competición: ${equipo} en ${liga.nombre}, ${ref} en ${ligaRef.nombre}. Se comparan percentiles, no cifras`}
                       icon={GitCompareArrows}
                       className="xl:col-span-2"
                       action={
-                        <div className="w-full sm:w-48">
-                          <Select label="Referencia Premier" value={ref} options={premier.equipos} onChange={setReferencia} />
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                          {elites.length > 1 && (
+                            <div className="w-full sm:w-44">
+                              <Select
+                                label="Competición de referencia"
+                                value={ligaRef.slug}
+                                options={elites.map((l) => ({ value: l.slug, label: l.nombre }))}
+                                onChange={(s) => {
+                                  setSlugRef(s);
+                                  setReferencia("");
+                                }}
+                              />
+                            </div>
+                          )}
+                          <div className="w-full sm:w-48">
+                            <Select label={`Referencia · ${ligaRef.corto}`} value={ref} options={ligaRef.equipos} onChange={setReferencia} />
+                          </div>
                         </div>
                       }
                     >
@@ -489,14 +522,14 @@ export function AbpLigasWyscout() {
                           <span className="w-full truncate text-[13px] font-semibold" style={{ color: COMPARADO }}>
                             {ref}
                           </span>
-                          <span className="text-[10.5px] text-white/45">Premier League</span>
+                          <span className="text-[10.5px] text-white/45">{ligaRef.nombre}</span>
                         </span>
                       </div>
                       {gemelo && (
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3.5 py-2.5">
                           <Escudo src={escudoDe(gemelo.equipo)} nombre={gemelo.equipo} lado={30} />
                           <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
-                            <span className="font-semibold text-[#C8A96B]">Su gemelo en la Premier: {gemelo.equipo}.</span> Es el perfil de balón parado más parecido, cada uno contra su liga (de media, a {Math.round(gemelo.d)} puntos de percentil).
+                            <span className="font-semibold text-[#C8A96B]">Su gemelo en {enLa(ligaRef)}: {gemelo.equipo}.</span> Es el perfil de balón parado más parecido, cada uno contra su liga (de media, a {Math.round(gemelo.d)} puntos de percentil).
                           </p>
                           {gemelo.equipo !== ref && (
                             <button
@@ -510,11 +543,11 @@ export function AbpLigasWyscout() {
                         </div>
                       )}
                       <div className="mb-1 border-b border-white/[0.06] pb-2">
-                        <LeyendaPista nuestro={`${equipo} (en ${liga.nombre})`} puntoNuestro={puntoEquipo} rival={`${ref} (en la Premier)`} />
+                        <LeyendaPista nuestro={`${equipo} (en ${liga.nombre})`} puntoNuestro={puntoEquipo} rival={`${ref} (en ${enLa(ligaRef)})`} />
                       </div>
                       <div className="grid gap-x-10 md:grid-cols-2">
                         {METRICAS_ABP.filter((x) => x.mejorAlto !== null).map((x) => (
-                          <FilaVistazo key={x.key} fila={fila(tabla, equipo, x)} punto={puntoEquipo} otra={fila(tablaPremier, ref, x)} nombreOtra={ref} />
+                          <FilaVistazo key={x.key} fila={fila(tabla, equipo, x)} punto={puntoEquipo} otra={fila(tablaRef, ref, x)} nombreOtra={ref} />
                         ))}
                       </div>
                     </Panel>

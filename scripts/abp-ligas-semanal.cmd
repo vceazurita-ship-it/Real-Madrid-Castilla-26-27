@@ -76,6 +76,20 @@ for %%L in ("Espa|La Liga|laliga" "Espa|Segunda|segunda" "Italia|Serie A|serie-a
   )
 )
 
+rem  29/11/2026: LA CHAMPIONS (el analista: "anade la Serie A y la Champions
+rem  y sus equipos"). Fuera del bucle porque el "|" de --pais separa ahi los
+rem  campos: cuelga de la zona Europa, no de un pais, y se prueba "Europa" y
+rem  luego "Europe". El informe de cada club trae tambien su liga y su copa:
+rem  ligas-comparativa.cjs y abp-ligas.cjs se quedan solo con la Champions.
+rem  La Serie A ya va en el bucle de arriba (y ahora tambien entra en el ABP).
+if "!CADUCADA!"=="0" (
+  echo. >> "%LOG%"
+  echo --- UEFA Champions League --- >> "%LOG%"
+  call node scripts\wyscout-liga.mjs "--pais=Europa|Europe" "--competicion=UEFA Champions League" --solo-equipos "--carpeta=public/data/wys-ligas/champions" --desatendido >> "%LOG%" 2>&1
+  if errorlevel 1 set "INCOMPLETO=1"
+  findstr /c:"HA CADUCADO" "%LOG%" >NUL 2>&1 && set "CADUCADA=1"
+)
+
 if "%CADUCADA%"=="1" (
   echo   RESUMEN: la sesion de Wyscout ha caducado; no se ha bajado nada. >> "%LOG%"
   set "CODIGO=2"

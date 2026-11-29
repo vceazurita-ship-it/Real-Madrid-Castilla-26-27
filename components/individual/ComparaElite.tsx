@@ -16,6 +16,13 @@
 | Debajo, «Dónde está la diferencia»: las métricas en las que más le saca el
 | primero elegido, con lo que le falta por 90′, y en las que ya está por
 | delante. Lo que no tiene dato no se nombra.
+|
+| 29/11/2026 (el analista: «añade la Serie A y la Champions»): la vara son
+| las tres ligas (Primera, Premier y Serie A). La Champions NO entra en la
+| vara: sus jugadores ya están en sus ligas (y si no, juegan otra liga) y
+| contarlos dos veces torcería la escala; se pueden elegir igual, con sus
+| cifras de Champions, y se miden contra la misma vara. Por eso el id lleva
+| la liga: el mismo jugador puede estar en su liga y en la Champions.
 */
 
 import { useMemo, useState } from "react";
@@ -31,7 +38,13 @@ const COLORES = ["#22D3EE", "#A78BFA", "#F59E0B"];
 const MAX = 3;
 
 const coma = (n: number, d = 1) => n.toFixed(d).replace(".", ",");
-const idDe = (j: FilaJugador) => `${j.jugador}|${j.equipo}`;
+/** Con la liga delante: el mismo jugador puede venir de su liga y de la Champions. */
+export const idElite = (j: JugadorElite) => `${j.liga}|${j.jugador}|${j.equipo}`;
+const idDe = idElite;
+/** «Champions» → «Champions League»; las ligas, tal cual. */
+const nombreLiga = (liga: string) => (liga === "Champions" ? "Champions League" : liga);
+/** Las ligas que forman la vara (la Champions no: ver arriba). */
+const enLaVara = (j: JugadorElite) => j.liga !== "Champions";
 /** «xG» → «Goles esperados (xG)»: la jerga, explicada la primera vez. */
 const nombreMetrica = (n: string) =>
   n
@@ -94,7 +107,7 @@ function ResultadoElite({ j, conPuesto = false }: { j: JugadorElite; conPuesto?:
     <>
       <span className="block break-words text-[13px] font-semibold leading-snug text-white">{j.jugador}</span>
       <span className="mt-0.5 block text-[11px] leading-snug text-white/50">
-        {j.equipo} · {j.liga === "Premier" ? "Premier" : "Primera"}
+        {j.equipo} · {nombreLiga(j.liga)}
         {puestoTxt ? ` · ${puestoTxt}` : ""} · {j.edad} años · {j.minutos}′
       </span>
     </>
@@ -114,9 +127,9 @@ export function ComparaElite({
   puesto: Puesto;
   nombreCorto: string;
   elite: JugadorElite[];
-  /** Todos los de Primera y Premier, de cualquier edad y puesto (el buscador libre). */
+  /** Todos los de las cuatro (Primera, Premier, Serie A y Champions), de cualquier edad y puesto (el buscador libre). */
   todos?: JugadorElite[];
-  /** Los que más se le parecen (ids «jugador|equipo»), para empezar con algo. */
+  /** Los que más se le parecen (ids de `idElite`: «liga|jugador|equipo»), para empezar con algo. */
   sugeridos: string[];
   actualizado?: string | null;
 }) {
@@ -124,17 +137,25 @@ export function ComparaElite({
   const [busca, setBusca] = useState("");
   const [buscaLibre, setBuscaLibre] = useState("");
 
-  /* La vara: élite de su puesto y edad; si son pocos, todas las edades. */
+  /* La vara: élite de su puesto y edad en las ligas (sin la Champions); si son pocos, todas las edades. */
   const vara = useMemo(() => {
-    const delPuesto = elite.filter((j) => puestoDe(j.posicion) === puesto);
-    const deSuEdad = delPuesto.filter((j) => j.edad > 0 && Math.abs(j.edad - fila.edad) <= 3);
-    return deSuEdad.length >= 12 ? { lista: deSuEdad, deSuEdad: true } : { lista: delPuesto, deSuEdad: false };
+    const filtra = (lista: JugadorElite[]) => {
+      const delPuesto = lista.filter((j) => puestoDe(j.posicion) === puesto);
+      const deSuEdad = delPuesto.filter((j) => j.edad > 0 && Math.abs(j.edad - fila.edad) <= 3);
+      return deSuEdad.length >= 12 ? { lista: deSuEdad, deSuEdad: true } : { lista: delPuesto, deSuEdad: false };
+    };
+    const enLigas = filtra(elite.filter(enLaVara));
+    /* Los que se pueden elegir con el primer buscador: los de la vara y, con el mismo corte, los de la Champions. */
+    const champions = filtra(elite.filter((j) => !enLaVara(j)));
+    const elegibles = [...enLigas.lista, ...(enLigas.deSuEdad ? champions.lista.filter((j) => j.edad > 0 && Math.abs(j.edad - fila.edad) <= 3) : champions.lista)];
+    const ligas = [...new Set(enLigas.lista.map((j) => nombreLiga(j.liga)))];
+    return { ...enLigas, elegibles, ligas: ligas.length > 1 ? `${ligas.slice(0, -1).join(", ")} y ${ligas.at(-1)}` : (ligas[0] ?? "") };
   }, [elite, puesto, fila.edad]);
 
-  const ids = (elegidos ?? sugeridos.filter((id) => vara.lista.some((j) => idDe(j) === id))).slice(0, MAX);
+  const ids = (elegidos ?? sugeridos.filter((id) => vara.elegibles.some((j) => idDe(j) === id))).slice(0, MAX);
   /* Los del buscador libre pueden ser de otro puesto o edad: se miden igual, contra la misma vara y con las métricas del puesto de él. */
   const comparados = ids
-    .map((id) => vara.lista.find((j) => idDe(j) === id) ?? todos.find((j) => idDe(j) === id))
+    .map((id) => vara.elegibles.find((j) => idDe(j) === id) ?? todos.find((j) => idDe(j) === id))
     .filter((j): j is JugadorElite => Boolean(j));
 
   /* Sin memorizar: son unas decenas de jugadores y se recalcula sólo al elegir. */
@@ -176,7 +197,7 @@ export function ComparaElite({
   const leSaca = [...diferencias].sort((a, b) => b.brecha - a.brecha).filter((d) => d.brecha >= 15).slice(0, 3);
   const leGana = [...diferencias].sort((a, b) => a.brecha - b.brecha).filter((d) => d.brecha <= -10 && !/acciones defensivas|defensivas realizadas/i.test(d.mio.metrica.nombre)).slice(0, 2); /* tener más o menos acciones defensivas no es mejor por sí solo */
 
-  const candidatos = vara.lista
+  const candidatos = vara.elegibles
     .filter((j) => !ids.includes(idDe(j)))
     .filter((j) => !busca.trim() || `${j.jugador} ${j.equipo}`.toLowerCase().includes(busca.trim().toLowerCase()))
     .sort((a, b) => a.jugador.localeCompare(b.jugador, "es"))
@@ -200,11 +221,12 @@ export function ComparaElite({
       <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: ROSA }}>
         Cara a cara con la élite{" "}
         <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">
-          · la misma vara para todos: {vara.lista.length} de Primera y Premier de su puesto{vara.deSuEdad ? " y edad (±3 años)" : " (de su edad hay pocos: todas las edades)"}
+          · la misma vara para todos: {vara.lista.length} de {vara.ligas} de su puesto{vara.deSuEdad ? " y edad (±3 años)" : " (de su edad hay pocos: todas las edades)"}
         </span>
       </h4>
       <p className="text-[12px] text-white/60">
-        Su radiografía (cuñas rosas) con hasta {MAX} jugadores encima, cada uno con su color: el arco marca su percentil en esa métrica. Todos medidos contra los mismos {vara.lista.length}, con 450′ o más esta temporada · Wyscout{actualizado ? ` · descarga del ${actualizado.split("-").reverse().join("/")}` : ""}.
+        Su radiografía (cuñas rosas) con hasta {MAX} jugadores encima, cada uno con su color: el arco marca su percentil en esa métrica. Todos medidos contra los mismos {vara.lista.length}, con 450′ o más esta temporada en su liga · Wyscout{actualizado ? ` · descarga del ${actualizado.split("-").reverse().join("/")}` : ""}.
+        {vara.elegibles.length > vara.lista.length ? " Los de la Champions League se pueden elegir (con 270′ o más, sólo sus partidos de Champions) y se miden contra esa misma vara; no entran en ella para no contar dos veces a quien ya está en su liga." : ""}
       </p>
 
       {/* Quién sale: los elegidos y el buscador */}
@@ -217,7 +239,7 @@ export function ComparaElite({
           <span key={idDe(j)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-[12px]">
             <span style={{ color: COLORES[k] }}>●</span>
             <span className="font-semibold text-white/90">{j.jugador}</span>
-            <span className="text-white/50">· {j.equipo} · {j.liga === "Premier" ? "Premier" : "Primera"} · {j.edad} años · {j.minutos}′{puestoDe(j.posicion) !== puesto && j.posicion ? ` · ${j.posicion.split(",")[0].trim()} (otro puesto)` : ""}</span>
+            <span className="text-white/50">· {j.equipo} · {nombreLiga(j.liga)} · {j.edad} años · {j.minutos}′{puestoDe(j.posicion) !== puesto && j.posicion ? ` · ${j.posicion.split(",")[0].trim()} (otro puesto)` : ""}</span>
             {calculo.indices[k] != null && <span className="text-white/70" title="Nota de perfil contra la misma vara">· nota {calculo.indices[k]}</span>}
             <button type="button" aria-label={`Quitar a ${j.jugador}`} onClick={() => pon(ids.filter((x) => x !== idDe(j)))} className="ml-0.5 rounded-full p-0.5 text-white/50 hover:bg-white/10 hover:text-white">
               <X size={12} />
@@ -236,7 +258,7 @@ export function ComparaElite({
             />
             {busca.trim().length >= 3 && candidatos.length === 0 && (
               <p className="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-white/10 bg-[#11161C] px-3 py-2 text-[12px] text-white/70 shadow-xl">
-                No está entre los {vara.lista.length} de su puesto{vara.deSuEdad ? " y edad" : ""} con 450′: sólo se compara con los de su mismo puesto, que se miden con las mismas métricas.
+                No está entre los {vara.elegibles.length} de su puesto{vara.deSuEdad ? " y edad" : ""} con 450′ (270′ en la Champions): sólo se compara con los de su mismo puesto, que se miden con las mismas métricas.
               </p>
             )}
             {candidatos.length > 0 && (
@@ -265,14 +287,14 @@ export function ComparaElite({
             <input
               value={buscaLibre}
               onChange={(e) => setBuscaLibre(e.target.value)}
-              placeholder="Cualquier jugador de Primera o Premier"
-              aria-label="Buscar por nombre a cualquier jugador de Primera o Premier, sea cual sea su puesto"
+              placeholder="Cualquier jugador de Primera, Premier, Serie A o Champions"
+              aria-label="Buscar por nombre a cualquier jugador de Primera, Premier, Serie A o Champions, sea cual sea su puesto"
               title="Cualquier puesto y edad con 180′ o más. Se mide con las métricas del puesto de este jugador y contra la misma vara"
               className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pl-7 pr-2 text-[12px] text-white placeholder:text-white/35"
             />
             {buscaLibre.trim().length >= 3 && libres.length === 0 && (
               <p className="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-white/10 bg-[#11161C] px-3 py-2 text-[12px] text-white/70 shadow-xl">
-                Nadie con ese nombre entre los {todos.length} de Primera y Premier con 180′ o más.
+                Nadie con ese nombre entre los {todos.length} de Primera, Premier, Serie A y Champions con 180′ o más.
               </p>
             )}
             {libres.length > 0 && (

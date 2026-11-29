@@ -1299,7 +1299,8 @@ export const AYUDAS: AyudaDePagina[] = [
             es: "Todas, sub-21, sub-23, su edad ±2 o un rango a mano",
             cuenta: "Se vuelve a ordenar sólo entre los de esa edad; él entra siempre. Hacen falta 5 además de él",
           },
-          { que: "Cara a cara con la élite", es: "Hasta 3 jugadores de Primera o Premier sobre su radiografía. Dos buscadores: «Añadir: nombre o equipo», entre los de su puesto y edad (la vara), y al lado «Cualquier jugador de Primera o Premier», por nombre, de cualquier puesto y edad. En la lista, el nombre va entero y en grande; debajo, equipo, liga, puesto, edad y minutos (18/11/2026)", cuenta: "El del buscador libre se mide igual que los demás: con las métricas del puesto de nuestro jugador y contra la misma vara; si es de otro puesto lo dice su chapa («otro puesto»). Entran los que llevan 180′ o más en la descarga de Wyscout de esa liga" },
+          { que: "Frente a la élite de su edad (Serie A y Champions desde el 29/11/2026)", es: "Una tarjeta por liga con su percentil medio y a quién se parece: Primera, Premier, Serie A y Champions League, cada una con su color; las mismas ligas salen como marcas en «Momentos del juego». Una liga sale cuando su descarga mensual de Wyscout está hecha", cuenta: "Mismo puesto y ±3 años, menores de 28, con 450′ o más en su liga; en la Champions, 270′ o más y sólo sus partidos de Champions (son ocho en la fase de liga). Hacen falta 5 de su puesto y edad" },
+          { que: "Cara a cara con la élite", es: "Hasta 3 jugadores de Primera, Premier, Serie A o Champions sobre su radiografía. Dos buscadores: «Añadir: nombre o equipo», entre los de su puesto y edad (la vara, más los de la Champions con el mismo corte), y al lado «Cualquier jugador de Primera, Premier, Serie A o Champions», por nombre, de cualquier puesto y edad. En la lista, el nombre va entero y en grande; debajo, equipo, liga, puesto, edad y minutos (18/11/2026)", cuenta: "La vara son los de Primera, Premier y Serie A de su puesto y edad; la Champions no entra en ella (sus jugadores ya están en su liga y contarían dos veces), pero sus jugadores se pueden elegir y se miden contra esa misma vara con sus cifras de Champions. El del buscador libre se mide igual: con las métricas del puesto de nuestro jugador y contra la misma vara; si es de otro puesto lo dice su chapa («otro puesto»). Entran los que llevan 180′ o más en la descarga de Wyscout de esa liga" },
           { que: "Tendencia", es: "Nota partido a partido, Wyscout semana a semana y 26/27 frente a 25/26" },
           { que: "Opta: radiografía y mapa de su puesto (27/11/2026)", es: "Debajo de lo de Wyscout, el bloque de Opta trae ahora también su radiografía (la misma pizza, con las métricas de Opta que tienen volumen, dos por grupo) y el mapa de su puesto con todos los de la categoría en Opta: centrales defender/sacar el balón, laterales defender/aportar arriba, mediocentros recuperar/crear y circular, banda creación/gol, delanteros juego/gol. Sirve sobre todo a quien Wyscout no tiene o tiene con poca muestra", cuenta: "opta:jugadores, los dos grupos de Primera RFEF con 270′ o más; cada eje, la media de percentiles de sus grupos, re-escalada dentro del mapa" },
           { que: "Quién es quién en Wyscout (27/11/2026)", es: "Se busca primero entre los del Castilla y, con dos del mismo apellido, decide la inicial: Sergio Martínez («S. Martínez») y Javi Navarro ya tienen sus datos. Fuera del Castilla sólo si el nombre de pila empieza igual (antes Adrián Pérez salía con el del Águilas, Diego Arroyo con uno del Racing de Ferrol y Fran Santamaría con uno del Avilés)" },
@@ -1332,7 +1333,7 @@ export const AYUDAS: AyudaDePagina[] = [
       },
     ],
     ojo: ["Cada evento de Opta (saque, remate, penalti, acción, gol) lleva su vídeo (18/11/2026): si el ordenador del club ya bajó su corte a B2 (opta:goles-video, los goles; opta:acciones-video, las acciones del Castilla; 10 s antes y 6 s después), se ve aquí mismo, en un pop-up y sin sesión de Opta; si no, abre el Event Log de ProVision filtrado a esa parte y ese segundo, con el vídeo abierto (8 s antes y después), y hace falta la sesión de Opta (lib/opta-cortes.ts, lib/opta-video.ts). Sin reloj no hay enlace: el segundo no se inventa. Se comprueba con node scripts/opta-clips-comprueba.mjs (sólo lectura)."],
-    revisada: "2026-11-28",
+    revisada: "2026-11-29",
   },
   {
     ruta: "/individual_proc",
@@ -1408,9 +1409,16 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/dashboard-plantilla",
     titulo: "Dashboard de plantilla",
     resumen: "Quién juega, cuánto y cómo rinde: minutos por puesto, avisos de la semana, jornada a jornada, la ficha de cada uno y quién rinde más.",
-    origen: "Wyscout (minutos, edad, contrato, amarillas, goles, asistencias y percentiles por puesto), Valoraciones (quién jugó cada jornada, titular o suplente, minutos y nota), hoja JUGADORES (plantilla, licencia y ficha de competencias) y Jugadores sesión (documento «jugadores-sesion», desde el 21/10).",
-    revisada: "2026-11-28",
+    origen: "Wyscout (minutos, edad, contrato, amarillas, goles, asistencias y percentiles por puesto), Opta (opta:jugadores: percentiles por puesto en «¿Quién rinde más?», desde el 29/11), Valoraciones (quién jugó cada jornada, titular o suplente, minutos y nota), hoja JUGADORES (plantilla, licencia y ficha de competencias) y Jugadores sesión (documento «jugadores-sesion», desde el 21/10).",
+    revisada: "2026-11-29",
     bloques: [
+      {
+        titulo: "Lo nuevo (29/11/2026): «¿Quién rinde más?» también con Opta",
+        filas: [
+          { que: "Dos bloques gemelos", es: "Arriba, uno al lado del otro: «según Wyscout» (sello azul) y «según Opta» (sello oro), cada uno con su fuente escrita y una raya de su color; la nota de partido, debajo" },
+          { que: "Por qué no coinciden", es: "Otras métricas, otra muestra y el puesto de cada fuente: un jugador puede salir con otra cifra o en otro puesto en cada bloque. Pasando el ratón por una fila del de Opta se ve su nombre en Opta, el puesto, los minutos y contra cuántos se compara" },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -1478,7 +1486,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "¿Qué hace mejor y peor que los de su puesto?", es: "Sus métricas más altas y más bajas en percentil contra los de su puesto de la liga con 90′ o más (Wyscout)" },
           { que: "¿Cómo le ve el cuerpo técnico?", es: "Mentalidad, hábitos, interpretación, física y técnica de la ficha de competencias, de 0 a 10", cuenta: "Diferencia frente a la media de los que tienen ficha; en gris si es menor de 1 punto" },
           { que: "¿Quién tiene mejor nota de partido?", es: "Nota media de Valoraciones con 3 partidos valorados o más; entre paréntesis, la de los cinco últimos" },
-          { que: "¿Quién rinde más para su puesto según Wyscout?", es: "Media de sus percentiles en las métricas de su puesto", cuenta: "50 = la media de la liga; verde desde 60, naranja por debajo de 45" },
+          { que: "¿Quién rinde más para su puesto según Wyscout?", es: "Media de sus percentiles en las métricas de su puesto; lleva el sello azul «Wyscout»", cuenta: "50 = la media de la liga; verde desde 60, naranja por debajo de 45" },
+          { que: "¿Quién rinde más para su puesto según Opta?", es: "Al lado del de Wyscout, con el sello oro «Opta»: la media de sus percentiles en las métricas de su puesto de la ficha de Opta, contra los de ese puesto en la categoría (los dos grupos de Primera RFEF, opta:jugadores) con 90′ o más; el puesto es el que le da Opta", cuenta: "La misma regla que el de Wyscout: 50 = la media; verde desde 60, naranja por debajo de 45. Por 90′ salvo los porcentajes; un porcentaje con menos de 15 intentos no cuenta" },
           PERCENTIL,
         ],
       },
@@ -1890,10 +1899,17 @@ export const AYUDAS: AyudaDePagina[] = [
   {
     ruta: "/comparativa-ligas",
     titulo: "Comparativa de ligas",
-    resumen: "Cómo se juega en LaLiga, Premier, Serie A, Bundesliga, Ligue 1, Segunda y los dos grupos de Primera RFEF, con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
-    origen: "Los «Team Stats» de Wyscout de cada equipo (las mismas definiciones en todas las ligas). El ordenador del club los baja (scripts/wyscout-liga.mjs --solo-equipos, a public/data/wys-ligas/<liga>; el Grupo 2 es la carpeta de DATA) y scripts/ligas-comparativa.cjs los compacta en public/data/ligas-comparativa.json: por equipo, la media por partido de la temporada en curso, sólo partidos de liga y sin amistosos. «En contra» es la fila del rival en el mismo partido. Las cuentas, en lib/ligas/comparativa.ts.",
-    revisada: "2026-11-26",
+    resumen: "Cómo se juega en LaLiga, Premier, Serie A, Bundesliga, Ligue 1, la Champions, Segunda y los dos grupos de Primera RFEF, con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
+    origen: "Los «Team Stats» de Wyscout de cada equipo (las mismas definiciones en todas las ligas). El ordenador del club los baja (scripts/wyscout-liga.mjs --solo-equipos, a public/data/wys-ligas/<liga>; el Grupo 2 es la carpeta de DATA) y scripts/ligas-comparativa.cjs los compacta en public/data/ligas-comparativa.json: por equipo, la media por partido de la temporada en curso, sólo partidos de liga y sin amistosos (en la Champions, sólo sus partidos de Champions). «En contra» es la fila del rival en el mismo partido. Las cuentas, en lib/ligas/comparativa.ts.",
+    revisada: "2026-11-29",
     bloques: [
+      {
+        titulo: "Lo nuevo (29/11/2026): la Champions, y la Serie A en la descarga",
+        filas: [
+          { que: "UEFA Champions League", es: "Una «liga» más, con sus 36 equipos, en todas las vistas (el Castilla en cada liga, mapa, perfil, una métrica a fondo y equipos parecidos). Sale cuando la descarga de los lunes la haya bajado (y, como todas, con 8 equipos o más)", cuenta: "El informe de Wyscout de cada club trae también su liga y su copa: aquí sólo cuentan sus partidos de Champions (pocos todavía: ocho en la fase de liga)" },
+          { que: "Serie A", es: "Ya estaba en la lista de la descarga de los lunes (abp-ligas-semanal.cmd); sale en cuanto baje" },
+        ],
+      },
       {
         titulo: "Lo que hay (rehecha el 23/11/2026: «el Castilla en todos los sitios»)",
         filas: [
@@ -3759,7 +3775,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Lo que hacen los mejores en balón parado, los análisis de fuera que llegan cada mañana (@HybridMarking, con sus vídeos), las mejores acciones de cada jornada, nuestras rutinas de la idea al partido, el Castilla frente a la categoría en Opta y una competición de retos para la plantilla.",
     origen:
       "Los referentes son artículos y análisis publicados, cada uno con su enlace. Las acciones de cada jornada salen de Wyscout cada mañana, con el resumen oficial de YouTube; la categoría, de Opta. Las rutinas y los retos se escriben aquí y viven en un documento propio de Supabase que sólo ve el administrador.",
-    revisada: "2026-11-26",
+    revisada: "2026-11-29",
     bloques: [
       {
         titulo: "Las pestañas",
@@ -3780,7 +3796,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "En la pizarra", es: "Las jugadas de la pizarra de ABP traídas con «Abrir en el laboratorio», con su estado (igual, cambiada allí, ya no está); vuelven con «Enviar a la pizarra»" },
           { que: "Taller", es: "La biblioteca de rutinas (recientes, nombre o xG; duplicar, variantes, comparar dos) y, arriba, las que mejor encajan contra la defensa del próximo rival" },
           { que: "Retos", es: "De precisión (la marca de cada uno) y de preguntas (se proyectan en el vestuario y se marca quién acierta)" },
-          { que: "ABP en datos (25/11/2026)", es: "Antes «Opta» y «Datos». Una pestaña con dos subpestañas, cada una con su fuente: Categoría · Opta (el Castilla frente a su grupo y a toda la Primera RFEF, y cada saque) y Ligas · Wyscout (Primera RFEF y Premier). Cabecera frente al próximo rival, mapa de calor del perfil, cuadrantes con escudos y barra de secciones pegada. Sólo el administrador (las direcciones /abp-datos y /laboratorio/abp/datos llevan aquí). Detalle en los bloques «ABP en datos ·» de abajo" },
+          { que: "ABP en datos (25/11/2026)", es: "Antes «Opta» y «Datos». Una pestaña con dos subpestañas, cada una con su fuente: Categoría · Opta (el Castilla frente a su grupo y a toda la Primera RFEF, y cada saque) y Ligas · Wyscout (Primera RFEF, Premier, Serie A y Champions). Cabecera frente al próximo rival, mapa de calor del perfil, cuadrantes con escudos y barra de secciones pegada. Sólo el administrador (las direcciones /abp-datos y /laboratorio/abp/datos llevan aquí). Detalle en los bloques «ABP en datos ·» de abajo" },
         ],
       },
       {
@@ -3834,7 +3850,7 @@ export const AYUDAS: AyudaDePagina[] = [
           },
           {
             que: "barra de navegación",
-            es: "Debajo de las pestañas, una barra que se queda pegada al bajar: Cabecera, Resumen, Córners, Faltas, Banda, Penaltis (cambian la sección del panel de Opta y llevan a él), Cada saque y La categoría en ese saque. Marca dónde se está. En Ligas · Wyscout: Cabecera, De un vistazo, Peligro, Escudo a escudo, Partido a partido y Frente a la Premier",
+            es: "Debajo de las pestañas, una barra que se queda pegada al bajar: Cabecera, Resumen, Córners, Faltas, Banda, Penaltis (cambian la sección del panel de Opta y llevan a él), Cada saque y La categoría en ese saque. Marca dónde se está. En Ligas · Wyscout: Cabecera, De un vistazo, Peligro, Escudo a escudo, Partido a partido y Frente a la élite",
           },
           {
             que: "el cuadrante de cada sección",
@@ -3860,7 +3876,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "ABP en datos · Mandos",
         filas: [
-          { que: "Liga", es: "Sólo las ligas que están bajadas. La nuestra abre con el Castilla; la Premier, con el Arsenal" },
+          { que: "Liga", es: "Sólo las ligas que están bajadas: los dos grupos de Primera RFEF, la Premier y, desde el 29/11/2026, la Serie A y la Champions League. La nuestra abre con el Castilla; la Premier y la Champions, con el Arsenal; la Serie A, con el Inter", cuenta: "En la Champions sólo cuentan sus partidos de Champions (el informe de cada club trae también su liga y su copa)" },
           { que: "Equipo", es: "El que se mira en toda la pantalla; también se elige pinchando una barra o un punto" },
           { que: "Métrica de la clasificación y la tendencia", es: "La que ordena la clasificación y dibuja la serie partido a partido" },
           { que: "En azul", es: "El próximo rival, sólo en su liga" },
@@ -3883,8 +3899,8 @@ export const AYUDAS: AyudaDePagina[] = [
             es: "Una tarjeta por equipo con su escudo, sus barras de ABP con remate a favor (oro) y en contra (coral) por partido y el balance en una pastilla verde o naranja; ordenadas por el balance. El Castilla con filo de oro, el próximo rival en azul y el que se mira con filo gris. Pulsar una tarjeta elige el equipo",
           },
           { que: "Partido a partido", es: "La métrica elegida en cada partido del equipo; la raya, su valor en la temporada", cuenta: "Debajo, la base: partidos o acciones sobre las que se calcula" },
-          { que: "Frente a la referencia", es: "El equipo contra un equipo de la Premier, escudo contra escudo, cada uno con su percentil en su liga: en cada pista, el punto es el equipo y la raya azul, el de la Premier" },
-          { que: "Su gemelo en la Premier", es: "El equipo de la Premier con el perfil de balón parado más parecido", cuenta: "Menor distancia media entre percentiles en las métricas que se juzgan (al menos 4 en común)" },
+          { que: "Frente a la élite", es: "El equipo contra un equipo de la competición de referencia (Premier, Serie A o Champions, a elegir desde el 29/11/2026), escudo contra escudo, cada uno con su percentil en su competición: en cada pista, el punto es el equipo y la raya azul, el de la referencia" },
+          { que: "Su gemelo en la élite", es: "El equipo de la competición de referencia con el perfil de balón parado más parecido", cuenta: "Menor distancia media entre percentiles en las métricas que se juzgan (al menos 4 en común)" },
         ],
       },
       {
@@ -3905,7 +3921,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "La puerta (sin sesión): la ventana «No tienes acceso» con «Volver» y «Soy yo: poner la contraseña», que lleva al único formulario de entrada. Detrás, una muestra de cada herramienta rotulada «Ejemplo» con su fuente: la rutina «Pared delante del portero» del Arsenal (web de la Premier League, datos de Opta) en la pizarra viva, con la leyenda de sus letras (L lanzador, P pared delante del portero, R rematador, S señuelo, 2ª segunda jugada, V vigilancia); esa misma rutina contra zona, mixta y hombre con el modelo de xG del laboratorio sin calibrar (estimación, no medición); y una pregunta del banco de retos (The Analyst, córners de la Premier 2022/23, toda la temporada). El «Próximo rival: … · su ABP» lleva el nombre del próximo rival, del calendario de BeSoccer, y abren su ABP. Nada de la plantilla ni de nuestras rutinas (16/11/2026).",
       "Un reto de preguntas cuenta como jugado para quien se marca al empezar, aunque no acierte ninguna.",
       "El interruptor «Marcar para abrir» sólo deja apuntado que se abrirá a la plantilla: hoy la pantalla sigue siendo del administrador.",
-      "La Premier y Primera RFEF se comparan por percentiles, nunca cifra contra cifra.",
+      "La Premier, la Serie A, la Champions y Primera RFEF se comparan por percentiles, nunca cifra contra cifra.",
       "Un gemelo es parecido de perfil, no de nivel.",
       "Los escudos son los de BeSoccer de Primera RFEF (rivals:informe y escudos:categoria), cruzados por nombre; los equipos sin escudo guardado, como los de la Premier, salen con su inicial.",
     ],

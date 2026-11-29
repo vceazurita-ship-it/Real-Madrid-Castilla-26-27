@@ -209,7 +209,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
   },
   {
     clave: "elite",
-    nombre: "Élite: Primera y Premier",
+    nombre: "Élite: Primera, Premier, Serie A y Champions",
     alimenta: "«Área de mejora» de las fichas individuales: cara a cara con la élite",
     fuente: "Wyscout",
     cuando: "Una vez al mes (con la descarga del martes)",
@@ -316,7 +316,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     enlace: "/laboratorio/abp?seccion=externos",
   },
   {
-    /* 23/11/2026: los Team Stats de LaLiga, Premier, Serie A, Bundesliga, Ligue 1, Segunda y 1.ª RFEF G1 (el G2 es el de DATA). */
+    /* 23/11/2026: los Team Stats de LaLiga, Premier, Serie A, Bundesliga, Ligue 1, Segunda y 1.ª RFEF G1 (el G2 es el de DATA); 29/11/2026: y la Champions (sólo sus partidos de Champions). */
     clave: "ligas-comparativa",
     nombre: "Comparativa de ligas",
     alimenta: "/comparativa-ligas: perfil de cada liga, métricas a fondo y equipos parecidos",
