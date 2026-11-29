@@ -70,6 +70,7 @@ import {
 } from "@/lib/portada/mis-tareas";
 import { confirmar } from "@/lib/avisos";
 import { ModoFoco, colaDelFoco, useAccionesFoco } from "@/components/portada/ModoFoco";
+import { MarcaAutomatica } from "@/components/portada/MarcaAutomatica";
 
 const COLOR_TIPO = {
   entreno: "border-emerald-400/40 text-emerald-300",
@@ -112,7 +113,7 @@ const colision: CollisionDetection = (args) => {
 
 export function MisTareas() {
   const { partidos } = useCalendario();
-  const { sesiones } = useSesionesDelMicro();
+  const { sesiones, rastros } = useSesionesDelMicro();
   const { hechas, doc, cambiaHechas, cambiaDoc, guardando, error } = useMisTareas();
 
   const [hoy, setHoy] = useState("");
@@ -143,13 +144,13 @@ export function MisTareas() {
   );
 
   const semana = useMemo(
-    () => (hoy && partidos.length ? semanaDelMicro({ partidos, hoy, hechas, doc, sesiones }) : null),
-    [partidos, hoy, hechas, doc, sesiones],
+    () => (hoy && partidos.length ? semanaDelMicro({ partidos, hoy, hechas, doc, sesiones, rastros }) : null),
+    [partidos, hoy, hechas, doc, sesiones, rastros],
   );
 
   const vencidas = useMemo(
-    () => (hoy && partidos.length ? pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones }) : []),
-    [partidos, hoy, hechas, doc, sesiones],
+    () => (hoy && partidos.length ? pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones, rastros }) : []),
+    [partidos, hoy, hechas, doc, sesiones, rastros],
   );
 
   const deshazPaso = useCallback(
@@ -219,7 +220,7 @@ export function MisTareas() {
   };
 
   const marca = (t: TareaDelDia, hecha: boolean) => {
-    if (t.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, t.clave, hecha));
+    if (t.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, t.clave, hecha, Boolean(t.prueba)));
     else cambiaDoc((d) => alternaHechaPropia(d, t.id, hecha));
   };
 
@@ -420,6 +421,7 @@ export function MisTareas() {
                 onClick={() => marca(t, !t.hecha)}
                 aria-pressed={t.hecha}
                 aria-label={t.hecha ? `Desmarcar ${t.texto}` : `Marcar ${t.texto} como hecha`}
+                title={t.automatica ? `Hecha sola: ${t.prueba}. Pulsa para desmarcarla.` : undefined}
                 className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border sm:h-5 sm:w-5 ${t.hecha ? "border-emerald-400 bg-emerald-500/80" : pasado ? "border-red-400/70" : "border-white/30"}`}
               >
                 {t.hecha && <Check className="h-3.5 w-3.5 text-white" />}
@@ -437,6 +439,7 @@ export function MisTareas() {
                   {t.prioridad !== "media" && <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${COLOR_PRIORIDAD[t.prioridad]}`}>{NOMBRE_PRIORIDAD[t.prioridad]}</span>}
                 </div>
                 {t.hecho && <p className="text-xs text-white/50">{t.hecho}</p>}
+                {t.automatica && t.prueba && <MarcaAutomatica prueba={t.prueba} />}
                 {!t.hecha && t.requiere && !hechaId(t.requiere) && <p className="text-xs text-amber-300">Antes: {nombreDe(t.requiere)}</p>}
                 {t.recortable && <p className="text-xs text-white/40">Recortable esta semana</p>}
                 {conPasarAHoy && <p className="text-xs text-red-300/80">Del {rotuloDia(t.fecha)}</p>}

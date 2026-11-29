@@ -223,7 +223,7 @@ export function colaDelFoco(deHoy: TareaDelDia[], atrasadas: TareaDelDia[]) {
 export function useAccionesFoco({ cambiaHechas, cambiaDoc, dias, hoy }: { cambiaHechas: Tareas["cambiaHechas"]; cambiaDoc: Tareas["cambiaDoc"]; dias: DiaVista[]; hoy: string }) {
   const marca = useCallback(
     (t: TareaDelDia, hecha: boolean) => {
-      if (t.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, t.clave, hecha));
+      if (t.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, t.clave, hecha, Boolean(t.prueba)));
       else cambiaDoc((d) => alternaHechaPropia(d, t.id, hecha));
     },
     [cambiaHechas, cambiaDoc],

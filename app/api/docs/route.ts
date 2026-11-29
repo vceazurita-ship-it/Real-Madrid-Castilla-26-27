@@ -64,7 +64,8 @@ const vetada = (key: string) =>
 */
 const DEL_ADMIN = /^opta:rm(:|$)/i;
 
-const SOLO_LECTURA = new Set(["quiniela", "apuestas-staff", "hudl:clips-rival"]);
+/* `informes:enviados` (29/11/2026) lo escribe sólo /api/informe/enviado, al salir un informe. */
+const SOLO_LECTURA = new Set(["quiniela", "apuestas-staff", "hudl:clips-rival", "informes:enviados"]);
 
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get("key") ?? "";

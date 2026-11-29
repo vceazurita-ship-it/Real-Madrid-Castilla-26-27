@@ -44,6 +44,7 @@ import { EVENTO_VER_ATRASADAS } from "@/components/portada/AvisoTareasPendientes
 import ModulesExplorer from "@/components/ui/ModulesExplorer";
 import { useCalendario } from "@/hooks/useCalendario";
 import { useMisTareas, useSesionesDelMicro } from "@/hooks/useMisTareas";
+import { MarcaAutomatica } from "@/components/portada/MarcaAutomatica";
 import { pantallaCompletaAlNavegar } from "@/hooks/usePantallaCompleta";
 import { MODULES } from "@/lib/modules";
 import { trackModuleVisit, useRutasRecientes } from "@/lib/module-usage";
@@ -109,7 +110,7 @@ export function PanelHoy({ admin }: { admin: boolean }) {
 
 function TuDia() {
   const { partidos } = useCalendario();
-  const { sesiones } = useSesionesDelMicro();
+  const { sesiones, rastros } = useSesionesDelMicro();
   const { hechas, doc, cambiaHechas, cambiaDoc, cargando, guardando } = useMisTareas();
 
   const [hoy, setHoy] = useState("");
@@ -121,13 +122,13 @@ function TuDia() {
   }, []);
 
   const semana = useMemo(
-    () => (hoy && partidos.length ? semanaDelMicro({ partidos, hoy, hechas, doc, sesiones }) : null),
-    [partidos, hoy, hechas, doc, sesiones],
+    () => (hoy && partidos.length ? semanaDelMicro({ partidos, hoy, hechas, doc, sesiones, rastros }) : null),
+    [partidos, hoy, hechas, doc, sesiones, rastros],
   );
 
   const vencidas = useMemo(
-    () => (hoy && partidos.length ? pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones }) : []),
-    [partidos, hoy, hechas, doc, sesiones],
+    () => (hoy && partidos.length ? pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones, rastros }) : []),
+    [partidos, hoy, hechas, doc, sesiones, rastros],
   );
 
   const abreTareas = () => window.dispatchEvent(new CustomEvent(EVENTO_ABRIR));
@@ -167,7 +168,7 @@ function TuDia() {
   }, []);
 
   const marca = (t: TareaDelDia, hecha: boolean) => {
-    if (t.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, t.clave, hecha));
+    if (t.tipo === "auto") cambiaHechas((h) => alternaHechaAuto(h, t.clave, hecha, Boolean(t.prueba)));
     else cambiaDoc((d) => alternaHechaPropia(d, t.id, hecha));
   };
 
@@ -275,6 +276,7 @@ function TuDia() {
                   <span className={`text-[14px] font-medium ${t.hecha ? "text-white/45 line-through" : "text-white/90"}`}>{t.texto}</span>
                 )}
                 {!t.hecha && t.hecho && <p className="mt-0.5 text-[12px] leading-snug text-white/50">{t.hecho}</p>}
+                {t.automatica && t.prueba && <MarcaAutomatica prueba={t.prueba} />}
               </div>
 
               {t.prioridad === "alta" && !t.hecha && (

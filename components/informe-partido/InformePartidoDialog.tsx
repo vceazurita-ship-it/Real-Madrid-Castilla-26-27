@@ -2006,7 +2006,14 @@ export function InformePartidoDialog({
     }
     };
 
-    trabajoEnvios.lanza({ clave: claveEnvio, rotulo: `Informe del partido · ${tituloPdf}`, href: "/microcycles", ejecuta: corre });
+    trabajoEnvios.lanza({
+      clave: claveEnvio,
+      rotulo: `Informe del partido · ${tituloPdf}`,
+      href: "/microcycles",
+      ejecuta: corre,
+      /* Para «Mis tareas» (29/11/2026): el post marca solo el análisis colectivo del partido. */
+      ...(informeVisto ? { rastro: { tipo: "partido" as const, modo: informeVisto.momento, titulo: tituloPdf } } : {}),
+    });
   };
 
   /* Lo que se ve mientras carga es lo pedido, no lo que había. */

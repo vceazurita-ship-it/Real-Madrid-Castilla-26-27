@@ -16,12 +16,18 @@
  *
  * Todo es puro: lo usan la portada, el aviso al entrar y el correo de las
  * 7:00 (`scripts/tareas-pendientes-correo.mjs`), y los tres cuentan igual.
+ *
+ * Desde el 29/11/2026 una automática también sale hecha sola si la plataforma
+ * tiene la prueba (`tareas-auto.ts`, con los `rastros` que se le pasen). Lo
+ * marcado a mano manda: `true` es hecha, `false` es «no está hecha aunque la
+ * regla diga que sí» (desmarcar una que salió sola).
  */
 
-import { alrededorDe, type PartidoCastilla } from "@/lib/castilla/calendario";
+import { alrededorDe, type PartidoCastilla, type PartidoNuestro } from "@/lib/castilla/calendario";
 import type { RegistroTarea } from "@/lib/abp/registro";
 
 import { agendaSemana, cierreQuinielaAntesDe, type DiaAgenda, type Prioridad, type TareaAgenda, type TipoDia } from "./agenda-semana";
+import { esDePartido, fechaDeHoja, pruebaDeTarea, type RastrosTareas } from "./tareas-auto";
 
 export const CLAVE_HECHAS = "agenda:responsabilidades";
 export const CLAVE_PROPIAS = "agenda:mis-tareas";
@@ -37,7 +43,8 @@ export const INICIO_AVISOS = "2026-10-31";
 /** Ni más de una semana hacia atrás: lo de hace un mes ya no se va a hacer. */
 export const DIAS_DE_AVISO = 7;
 
-export type Hechas = Record<string, true>;
+/** Lo marcado a mano: `true` hecha; `false` desmarcada aunque la regla la diera por hecha. */
+export type Hechas = Record<string, boolean>;
 
 export type TareaPropia = {
   id: string;
@@ -97,19 +104,6 @@ export function normalizaPropias(valor: unknown): DocPropias {
 
 export const claveAuto = (partido: string, fecha: string, id: string) => `${partido.slice(0, 10)}|${fecha}|${id}`;
 
-/** «2026-10-31» de lo que escriba la hoja: «31/10/2026», «2026-10-31…». */
-function fechaDeHoja(texto: string) {
-  const t = String(texto ?? "").trim();
-
-  const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
-
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-
-  const barras = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-
-  return barras ? `${barras[3]}-${barras[2].padStart(2, "0")}-${barras[1].padStart(2, "0")}` : "";
-}
-
 /** Los días con sesión en la hoja de registro de tareas (el partido no cuenta). */
 export function sesionesDeRegistro(tareas: RegistroTarea[]): Set<string> {
   const dias = new Set<string>();
@@ -119,7 +113,7 @@ export function sesionesDeRegistro(tareas: RegistroTarea[]): Set<string> {
 
     if (!fecha) continue;
 
-    if (/COMP/i.test(t.tarea) || /^MD$/i.test(t.md.trim()) || /COMPETICI/i.test(t.tipoTarea)) continue;
+    if (esDePartido(t)) continue;
 
     dias.add(fecha);
   }
@@ -145,12 +139,24 @@ export type TareaDelDia = {
   hecha: boolean;
   requiere?: string;
   recortable?: boolean;
+  /** De dónde sabe la plataforma que está hecha (29/11/2026), si lo sabe. */
+  prueba?: string;
+  /** Hecha por la regla, sin que nadie la marcara: «hecha · automático». */
+  automatica?: boolean;
 };
 
 export type DiaVista = { fecha: string; md: string; tipo: TipoDia; tareas: TareaDelDia[] };
 
-const deLaPlantilla = (partido: string, dia: DiaAgenda, t: TareaAgenda, hechas: Hechas): TareaDelDia => {
-  const clave = claveAuto(partido, dia.fecha, t.id);
+/** El microciclo de una tarea: el partido al que lleva y el anterior. */
+type Micro = { proximo: PartidoNuestro; anterior: PartidoNuestro | null };
+
+const deLaPlantilla = (micro: Micro, dia: DiaAgenda, t: TareaAgenda, hechas: Hechas, rastros?: RastrosTareas | null): TareaDelDia => {
+  const clave = claveAuto(micro.proximo.cuando, dia.fecha, t.id);
+
+  const prueba = pruebaDeTarea(rastros, { id: t.id, fecha: dia.fecha, proximo: micro.proximo, anterior: micro.anterior }) ?? undefined;
+
+  /* Lo marcado a mano manda; si no hay nada marcado, la prueba. */
+  const aMano = hechas[clave];
 
   return {
     clave,
@@ -161,9 +167,11 @@ const deLaPlantilla = (partido: string, dia: DiaAgenda, t: TareaAgenda, hechas: 
     hecho: t.hecho,
     href: t.href,
     prioridad: t.prioridad ?? "media",
-    hecha: Boolean(hechas[clave]),
+    hecha: typeof aMano === "boolean" ? aMano : Boolean(prueba),
     requiere: t.requiere,
     recortable: t.recortable,
+    ...(prueba ? { prueba } : {}),
+    ...(prueba && typeof aMano !== "boolean" ? { automatica: true } : {}),
   };
 };
 
@@ -192,6 +200,8 @@ type Entrada = {
   doc: DocPropias;
   /** Días con sesión según la hoja; `null` mientras no llega (se supone la semana de siempre). */
   sesiones: Set<string> | null;
+  /** Las pruebas de lo hecho (29/11/2026); sin ellas, sólo cuenta lo marcado a mano. */
+  rastros?: RastrosTareas | null;
 };
 
 /**
@@ -199,7 +209,7 @@ type Entrada = {
  * el próximo, éste incluido), día a día, con lo quitado fuera y lo propio
  * dentro.
  */
-export function semanaDelMicro({ partidos, hoy, hechas, doc, sesiones }: Entrada) {
+export function semanaDelMicro({ partidos, hoy, hechas, doc, sesiones, rastros }: Entrada) {
   const alrededor = alrededorDe(partidos, Date.parse(`${hoy}T12:00:00`));
 
   const proximo = alrededor.proximo;
@@ -210,7 +220,7 @@ export function semanaDelMicro({ partidos, hoy, hechas, doc, sesiones }: Entrada
     fecha: d.fecha,
     md: d.md,
     tipo: d.tipo,
-    tareas: d.tareas.map((t) => deLaPlantilla(proximo.cuando, d, t, hechas)).filter((t) => !doc.quitadas[t.clave]),
+    tareas: d.tareas.map((t) => deLaPlantilla({ proximo, anterior: alrededor.anterior }, d, t, hechas, rastros)).filter((t) => !doc.quitadas[t.clave]),
   }));
 
   for (const t of doc.propias) dias.find((d) => d.fecha === t.fecha)?.tareas.push(dePropia(t));
@@ -242,7 +252,7 @@ function aMano(tareas: TareaDelDia[], orden: string[] | undefined) {
  * tocan la última semana (sin pasar de `INICIO_AVISOS`) y cualquier tarea
  * propia vencida. Es lo que enseña el aviso al entrar y lo que manda el correo.
  */
-export function pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones }: Entrada): TareaDelDia[] {
+export function pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones, rastros }: Entrada): TareaDelDia[] {
   const ayer = isoMas(hoy, -1);
 
   const desde = [INICIO_AVISOS, isoMas(hoy, -DIAS_DE_AVISO)].sort()[1];
@@ -257,7 +267,8 @@ export function pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones }: E
   const huella = (t: TareaDelDia) => `${t.texto.trim().toLowerCase()}|${t.fecha}`;
 
   todos.forEach((p, i) => {
-    const anterior = todos[i - 1]?.cuando ?? null;
+    const previo = todos[i - 1] ?? null;
+    const anterior = previo?.cuando ?? null;
 
     const fin = p.cuando.slice(0, 10);
 
@@ -269,7 +280,7 @@ export function pendientesAnteriores({ partidos, hoy, hechas, doc, sesiones }: E
       if (d.fecha < desde || d.fecha > ayer) continue;
 
       for (const t of d.tareas) {
-        const una = deLaPlantilla(p.cuando, d, t, hechas);
+        const una = deLaPlantilla({ proximo: p, anterior: previo }, d, t, hechas, rastros);
 
         if (una.hecha || doc.quitadas[una.clave]) resueltas.add(huella(una));
         else fuera.push(una);
@@ -303,11 +314,16 @@ export function nuevoId() {
   return `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** Marcar o desmarcar una automática (va al documento de lo marcado). */
-export function alternaHechaAuto(hechas: Hechas, clave: string, hecha: boolean): Hechas {
+/**
+ * Marcar o desmarcar una automática (va al documento de lo marcado). Con
+ * `conPrueba` (la regla la da por hecha), desmarcar se apunta como `false`
+ * para que lo de la mano mande; sin prueba, se borra como siempre.
+ */
+export function alternaHechaAuto(hechas: Hechas, clave: string, hecha: boolean, conPrueba = false): Hechas {
   const nuevo = { ...hechas };
 
   if (hecha) nuevo[clave] = true;
+  else if (conPrueba) nuevo[clave] = false;
   else delete nuevo[clave];
 
   return nuevo;

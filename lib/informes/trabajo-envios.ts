@@ -24,6 +24,7 @@
 
 import { avisaHecho } from "@/lib/aviso-hecho";
 import { enlaceWhatsapp, type MensajeWhatsapp } from "@/lib/correo/whatsapp";
+import type { RastroEnvio } from "@/lib/informes/envios";
 
 export type ParaWhatsapp = { mensajes: MensajeWhatsapp[]; telefonos: string[]; archivo?: File | null };
 
@@ -59,7 +60,24 @@ type Pedido = {
   href?: string;
   /** El envío entero. Se vuelve a llamar al reintentar: lo ya hecho lo guarda él. */
   ejecuta: (paso: (texto: string) => void) => Promise<ResultadoEnvio>;
+  /**
+   * Qué informe es (29/11/2026): al salir se apunta en `informes:enviados`
+   * y «Mis tareas» da por hecha sola la tarea de enviarlo.
+   */
+  rastro?: RastroEnvio;
 };
+
+/** Apunta el envío; si no llega, no pasa nada (la tarea se marca a mano). */
+function apuntaEnvio(rastro: RastroEnvio | undefined, canal: "correo" | "whatsapp") {
+  if (!rastro) return;
+
+  void fetch("/api/informe/enviado", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...rastro, canal }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
 
 type Interno = TrabajoEnvio & { pedidoOriginal: Pedido };
 
@@ -98,6 +116,8 @@ function corre(trabajo: Interno) {
 
   void pedido.ejecuta(paso).then(
     (resultado) => {
+      apuntaEnvio(pedido.rastro, resultado.whatsapp?.mensajes.length ? "whatsapp" : "correo");
+
       if (resultado.whatsapp?.mensajes.length) {
         trabajo.estado = "whatsapp";
         trabajo.whatsapp = resultado.whatsapp;
