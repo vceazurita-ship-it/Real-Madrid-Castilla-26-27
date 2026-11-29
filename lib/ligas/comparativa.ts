@@ -134,8 +134,8 @@ export type Liga = {
   slug: string;
   nombre: string;
   corto: string;
-  /** 1 = primera división, 2 = segunda, 3 = tercera. */
-  nivel: 1 | 2 | 3;
+  /** 0 = competición europea (Champions), 1 = primera división, 2 = segunda, 3 = tercera. */
+  nivel: 0 | 1 | 2 | 3;
   pais: string;
   competicion: string;
   temporada: string;
@@ -153,13 +153,21 @@ export type EquipoLiga = {
 
 export type ComparativaLigas = { version: 1; generado: string; metricas: string[]; ligas: Liga[] };
 
-/** Las ligas, en el orden de la pantalla, y dónde deja cada una sus .xlsx `wyscout-liga.mjs`. */
+/**
+ * Las ligas, en el orden de la pantalla, y dónde deja cada una sus .xlsx `wyscout-liga.mjs`.
+ *
+ * `filtro` (29/11/2026, la Champions): qué competición del fichero es la de
+ * esa «liga». Sin él, la que más partidos tiene en la temporada; con la
+ * Champions eso daría la liga de cada club (el informe de un equipo trae todos
+ * sus partidos), así que se dice cuál: sólo los partidos de Champions.
+ */
 export const CATALOGO_LIGAS = [
   { slug: "laliga", nombre: "LaLiga", corto: "LaLiga", nivel: 1, pais: "España", carpeta: "public/data/wys-ligas/laliga" },
   { slug: "premier-league", nombre: "Premier League", corto: "Premier", nivel: 1, pais: "Inglaterra", carpeta: "public/data/wys-ligas/premier-league" },
   { slug: "serie-a", nombre: "Serie A", corto: "Serie A", nivel: 1, pais: "Italia", carpeta: "public/data/wys-ligas/serie-a" },
   { slug: "bundesliga", nombre: "Bundesliga", corto: "Bundesliga", nivel: 1, pais: "Alemania", carpeta: "public/data/wys-ligas/bundesliga" },
   { slug: "ligue-1", nombre: "Ligue 1", corto: "Ligue 1", nivel: 1, pais: "Francia", carpeta: "public/data/wys-ligas/ligue-1" },
+  { slug: "champions", nombre: "UEFA Champions League", corto: "Champions", nivel: 0, pais: "Europa", carpeta: "public/data/wys-ligas/champions", filtro: "Champions League" },
   { slug: "segunda", nombre: "Segunda División", corto: "Segunda", nivel: 2, pais: "España", carpeta: "public/data/wys-ligas/segunda" },
   { slug: "primera-rfef-g1", nombre: "Primera RFEF · Grupo 1", corto: "1.ª RFEF G1", nivel: 3, pais: "España", carpeta: "public/data/wys-ligas/primera-rfef-g1" },
   { slug: "primera-rfef-g2", nombre: "Primera RFEF · Grupo 2", corto: "1.ª RFEF G2", nivel: 3, pais: "España", carpeta: "public/data/wys" },

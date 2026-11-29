@@ -41,13 +41,13 @@ const NAV: Record<Tab, ItemNav[]> = {
     { id: "lig-peligro", label: "Peligro" },
     { id: "lig-escudos", label: "Escudo a escudo" },
     { id: "lig-tendencia", label: "Partido a partido" },
-    { id: "lig-premier", label: "Frente a la Premier" },
+    { id: "lig-premier", label: "Frente a la élite" },
   ],
 };
 
 const TABS: { key: Tab; label: string; lema: string }[] = [
   { key: "categoria", label: "Categoría · Opta", lema: "El Castilla frente a su grupo y a toda la Primera RFEF, y cada saque acción a acción." },
-  { key: "ligas", label: "Ligas · Wyscout", lema: "Todos los equipos de los dos grupos de Primera RFEF y de la Premier: cuánto se saca y cuánto acaba en remate, a favor y en contra." },
+  { key: "ligas", label: "Ligas · Wyscout", lema: "Todos los equipos de los dos grupos de Primera RFEF, de la Premier, de la Serie A y de la Champions: cuánto se saca y cuánto acaba en remate, a favor y en contra." },
 ];
 
 function ponEnDireccion(tab: Tab) {

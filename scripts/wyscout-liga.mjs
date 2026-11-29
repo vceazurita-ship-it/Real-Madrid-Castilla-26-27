@@ -1148,8 +1148,22 @@ async function vaAlGrupoUnaVez(nav) {
     throw new Error("No carga la lista de países.");
   }
 
-  if (!(await nav.clicHasta(PAIS, COMPETICION))) {
-    throw new Error(`No se abre ${PAIS} o no aparece ${COMPETICION}.`);
+  /*
+  | 29/11/2026 (la Champions): `--pais` admite varias formas separadas por «|»
+  | —«Europa|Europe»— y se prueban en orden. La Champions no cuelga de un país
+  | sino de la zona «Europa», y no se ha visto todavía cómo la rotula la
+  | cuenta. Con una sola forma, lo de siempre.
+  */
+  const paises = PAIS.split("|").map((p) => p.trim()).filter(Boolean);
+  let abierto = false;
+
+  for (const [i, pais] of paises.entries()) {
+    abierto = await nav.clicHasta(pais, COMPETICION, i < paises.length - 1 ? { intentos: 1, segundos: 8 } : undefined);
+    if (abierto) break;
+  }
+
+  if (!abierto) {
+    throw new Error(`No se abre ${paises.join(" ni ")} o no aparece ${COMPETICION}.`);
   }
 
   if (!(await nav.clicHasta(COMPETICION, GRUPO ? "EQUIPOS|" + GRUPO : "EQUIPOS"))) {

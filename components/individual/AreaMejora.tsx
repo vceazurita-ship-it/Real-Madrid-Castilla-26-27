@@ -10,9 +10,10 @@
 |   su puesto contra dos grupos — toda la categoría del puesto y los de su
 |   edad ±3 años —, agrupado por momento del juego.
 | - Valoraciones: la nota partido a partido y su tendencia.
-| - Élite (Primera y Premier, ±3 años, mismo puesto): `public/data/wys-elite/
-|   resumen.json` cuando exista la descarga mensual. Sin el fichero, el bloque
-|   no se pinta (lo que no tiene dato no se nombra).
+| - Élite (Primera, Premier, Serie A y Champions —esta desde el 29/11/2026—,
+|   ±3 años, mismo puesto): /api/data-elite, de la descarga mensual en
+|   `public/data/wys-elite/<liga>`. Una liga sin descarga no se pinta (lo que
+|   no tiene dato no se nombra).
 */
 
 import { useEffect, useMemo, useState } from "react";
@@ -54,7 +55,7 @@ const tareaDe = (nombre: string) => ENTRENAR.find((e) => e.patron.test(nombre)) 
 import { indiceDe, percentilesDe, type Percentil } from "@/lib/comparativa-u21";
 import type { RatingsSeason } from "@/lib/ratings/types";
 import { RadiografiaPercentiles } from "@/components/data/visual/RadiografiaPercentiles";
-import { ComparaElite, cunasDe, type JugadorElite } from "@/components/individual/ComparaElite";
+import { ComparaElite, cunasDe, idElite, type JugadorElite } from "@/components/individual/ComparaElite";
 import { OptaPuesto } from "@/components/individual/OptaPuesto";
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
 import { MarcoGrafico, usePesos, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
@@ -64,11 +65,16 @@ const ORO = "#D8B45A";
 const AZUL = "#4F8FE8";
 const ROJO = "#E5484D";
 const VERDE = "#1B9E77";
-/* Primera y Premier: colores que no se confunden con bueno (verde) y malo (rojo). */
-const COLOR_LIGA = ["#A78BFA", "#22D3EE"];
+/* Primera, Premier, Serie A y Champions: colores que no se confunden con bueno (verde) y malo (rojo), ni con la categoría (azul). */
+const COLOR_LIGA: Record<string, string> = { Primera: "#A78BFA", Premier: "#22D3EE", "Serie A": "#F472B6", Champions: "#94A3B8" };
+const colorLiga = (liga: string) => COLOR_LIGA[liga] ?? "#A78BFA";
 
-/** /api/data-elite: los «Search results» de Primera y Premier, menores de 28 con 450′. */
-type Elite = { actualizado: string | null; ligas: { liga: string; jugadores: FilaJugador[] }[]; todos?: { liga: string; jugadores: FilaJugador[] }[] };
+/** /api/data-elite: los «Search results» de Primera, Premier, Serie A y Champions, menores de 28 con 450′ (270′ en la Champions). */
+type Elite = {
+  actualizado: string | null;
+  ligas: { liga: string; minutos?: number; jugadores: FilaJugador[] }[];
+  todos?: { liga: string; jugadores: FilaJugador[] }[];
+};
 
 /*
 | «Se parece a»: el estilo, no el nivel. Cada métrica del puesto se pasa a
@@ -361,7 +367,7 @@ export function AreaMejora({
 
   const tendencia = notas.length >= 4 ? media(notas.slice(-3).map((n) => n.nota)) - media(notas.slice(0, -3).map((n) => n.nota)) : null;
 
-  /* Élite: percentil de su valor dentro de los de Primera / Premier de su puesto y edad. */
+  /* Élite: percentil de su valor dentro de los de cada liga (Primera, Premier, Serie A, Champions) de su puesto y edad. */
   const contraElite = useMemo(() => {
     if (!elite || !analisis) return [];
     return elite.ligas
@@ -629,8 +635,8 @@ export function AreaMejora({
             <p className="mb-3 text-[12px] text-white/55">
               Percentil medio por grupo de métricas (50 es la mitad): la barra, frente a los de su edad; las marcas, frente a otras muestras:{" "}
               <span style={{ color: AZUL }}>▮</span> toda la categoría ({analisis.nPuesto})
-              {contraElite.map((e, k) => (
-                <span key={e.liga}> · <span style={{ color: COLOR_LIGA[k % 2] }}>▮</span> {e.liga} ({e.n}{e.n < 25 ? ", pocos" : ""})</span>
+              {contraElite.map((e) => (
+                <span key={e.liga}> · <span style={{ color: colorLiga(e.liga) }}>▮</span> {e.liga} ({e.n}{e.n < 25 ? ", pocos" : ""})</span>
               ))}
             </p>
             <ul className="grid gap-x-8 gap-y-2.5 md:grid-cols-2">
@@ -638,7 +644,7 @@ export function AreaMejora({
                 const v = Math.round(media(g.edad.length ? g.edad : g.todos));
                 const marcas = [
                   { color: AZUL, valor: media(g.todos), nombre: "Categoría" },
-                  ...contraElite.map((e, k) => ({ color: COLOR_LIGA[k % 2], valor: e.grupos[GRUPOS_JUGADOR.indexOf(g.grupo)] || 0, nombre: e.liga === "Premier" ? "Premier" : "Primera" })),
+                  ...contraElite.map((e) => ({ color: colorLiga(e.liga), valor: e.grupos[GRUPOS_JUGADOR.indexOf(g.grupo)] || 0, nombre: e.liga })),
                 ].filter((m) => m.valor > 0);
                 return (
                   <li key={g.grupo} className="text-[13px]" title={marcas.map((m) => `${m.nombre}: ${Math.round(m.valor)}`).join(" · ")}>
@@ -665,7 +671,7 @@ export function AreaMejora({
             </ul>
           </div>
 
-          {/* Cara a cara con la élite (07/11/2026): elegir jugadores de Primera y Premier y verlos encima de su radiografía. */}
+          {/* Cara a cara con la élite (07/11/2026): elegir jugadores de Primera, Premier, Serie A o Champions y verlos encima de su radiografía. */}
           {eliteJugadores.length > 0 && (
             <ComparaElite
               fila={analisis.fila}
@@ -673,7 +679,7 @@ export function AreaMejora({
               nombreCorto={apodo || nombre}
               elite={eliteJugadores}
               todos={eliteTodos}
-              sugeridos={contraElite.flatMap((e) => e.parecidos.filter((x) => x.sim >= 0.4).slice(0, 1).map((x) => `${x.j.jugador}|${x.j.equipo}`))}
+              sugeridos={contraElite.flatMap((e) => e.parecidos.filter((x) => x.sim >= 0.4).slice(0, 1).map((x) => idElite({ ...x.j, liga: e.liga })))}
               actualizado={elite?.actualizado}
             />
           )}
@@ -682,13 +688,15 @@ export function AreaMejora({
             <div className="rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(27,158,119,.10),transparent_45%,rgba(229,72,77,.08))] p-4">
               <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Frente a la élite de su edad</h4>
               <p className="mb-3 text-[12px] text-white/55">
-                Mismo puesto y ±3 años, con 450′ o más esta temporada · Wyscout{elite?.actualizado ? ` · descarga del ${elite.actualizado.split("-").reverse().join("/")}` : ""}. «Se parece a»: la misma forma de jugar, no el mismo nivel.
+                Mismo puesto y ±3 años, con 450′ o más esta temporada en su liga
+                {contraElite.some((e) => e.liga === "Champions") ? " (en la Champions, 270′ o más en la Champions: sólo cuentan sus partidos de Champions)" : ""} · Wyscout
+                {elite?.actualizado ? ` · descarga del ${elite.actualizado.split("-").reverse().join("/")}` : ""}. «Se parece a»: la misma forma de jugar, no el mismo nivel.
               </p>
               <div className="grid gap-3 md:grid-cols-2">
-                {contraElite.map((e, k) => (
+                {contraElite.map((e) => (
                   <div key={e.liga} className="rounded-xl border border-white/10 bg-black/20 p-3">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-semibold" style={{ color: COLOR_LIGA[k % 2] }}>{e.liga}</span>
+                      <span className="text-sm font-semibold" style={{ color: colorLiga(e.liga) }}>{e.liga === "Champions" ? "Champions League" : e.liga}</span>
                       <span className="text-[12px] text-white/50">{e.n} jugadores{e.n < 25 ? " · pocos: tendencia" : ""}</span>
                     </div>
                     <p className="mt-1 text-2xl font-black tabular-nums text-white">

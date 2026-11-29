@@ -15,7 +15,7 @@
  *   cada una; vuelven con «Enviar a la pizarra» (`lib/abp-lab/puente-*.ts`).
  * - **Taller**: nuestras rutinas, de la idea al partido.
  * - **Retos**: la competición de la plantilla, con podio, rachas e insignias.
- * - **Datos**: el balón parado de Primera RFEF y la Premier en Wyscout
+ * - **Datos**: el balón parado de Primera RFEF, la Premier, la Serie A y la Champions en Wyscout
  *   (`/laboratorio/abp/datos`, su propia pantalla).
  *
  * El candado está en `layout.tsx` (servidor) y en el menú (`soloAdmin`).
@@ -73,7 +73,7 @@ const PESTANAS: { key: Pestana; label: string; corto: string; icon: typeof Troph
   { key: "retos", label: "Retos", corto: "Retos", icon: Swords, lema: "La competición" },
   /* 09/11/2026: el Castilla frente a su grupo y a la categoría, con los datos de Opta. */
   /* 25/11/2026: «ABP en datos» (Opta de la categoría + ligas de Wyscout), rediseñada; estuvo unas horas para el staff y volvió aquí. */
-  { key: "opta", label: "ABP en datos", corto: "Datos", icon: Database, lema: "Opta · la categoría, y Wyscout · Primera RFEF y Premier" },
+  { key: "opta", label: "ABP en datos", corto: "Datos", icon: Database, lema: "Opta · la categoría, y Wyscout · Primera RFEF, Premier, Serie A y Champions" },
 ];
 
 function esPestana(valor: string | null): valor is Pestana {

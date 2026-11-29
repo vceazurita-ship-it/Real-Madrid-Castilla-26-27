@@ -42,6 +42,9 @@ import { esPortero } from "@/lib/seguimiento";
 import { useCalendario } from "@/hooks/useCalendario";
 import { proximoPartido } from "@/lib/castilla/calendario";
 import { EnlacesJugador, NombreJugador, type DestinoJugador } from "@/components/individual/EnlacesJugador";
+import { DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
+import { NOMBRE_PUESTO } from "@/lib/opta-ficha";
+import { MINUTOS_RENDIMIENTO_OPTA, indicesOpta } from "@/lib/plantilla/rendimiento-opta";
 
 /*
 |--------------------------------------------------------------------------
@@ -55,7 +58,7 @@ import { EnlacesJugador, NombreJugador, type DestinoJugador } from "@/components
 |
 | Lo que queda es lo que se mueve cada semana: minutos y participación
 | (Wyscout y Valoraciones), avisos para el cuerpo técnico, edad y contratos
-| (Wyscout), rendimiento por puesto (Wyscout) y nota de partido
+| (Wyscout), rendimiento por puesto (Wyscout y, al lado, Opta) y nota de partido
 | (Valoraciones), y la asistencia a las sesiones registradas. El modelo vive
 | en `lib/plantilla/dashboard.ts`.
 */
@@ -717,9 +720,11 @@ export default function DashboardPlantilla() {
                   )}
 
                   {vista === "rendimiento" && (
+                    /* 29/11/2026: el de Opta, al lado del de Wyscout (petición del analista); la nota, debajo. */
                     <div className="grid min-w-0 gap-6 lg:grid-cols-2">
-                      <BloqueNotas jugadores={filtrados} onAbre={abreFicha} />
                       <BloqueIndice jugadores={filtrados} onAbre={abreFicha} wyEstado={wyEstado} />
+                      <BloqueIndiceOpta jugadores={filtrados} onAbre={abreFicha} />
+                      <BloqueNotas jugadores={filtrados} onAbre={abreFicha} />
                     </div>
                   )}
                 </>
@@ -739,21 +744,54 @@ export default function DashboardPlantilla() {
 */
 
 /** Un bloque: la pregunta que responde y de dónde sale lo que enseña. */
+/* 29/11/2026: qué fuente es cada bloque, con su color (los dos gemelos, Wyscout y Opta, van uno al lado del otro). */
+const FUENTES = {
+  wyscout: { nombre: "Wyscout", color: "#2E7BD6" },
+  opta: { nombre: "Opta", color: ORO },
+} as const;
+
+function SelloFuente({ fuente }: { fuente: keyof typeof FUENTES }) {
+  const f = FUENTES[fuente];
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em]"
+      style={{ borderColor: `color-mix(in srgb, ${f.color} 55%, transparent)`, color: f.color }}
+      title={`Datos de ${f.nombre}`}
+    >
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: f.color }} />
+      {f.nombre}
+    </span>
+  );
+}
+
 function Bloque({
   pregunta,
   base,
   leer,
+  fuente,
   children,
 }: {
   pregunta: string;
   base: React.ReactNode;
   /** 16/11/2026: el método largo, plegado en «Cómo se lee». */
   leer?: React.ReactNode;
+  /** El sello de la fuente junto a la pregunta, y una raya de su color arriba. */
+  fuente?: keyof typeof FUENTES;
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-4 md:p-5">
-      <h2 className="text-base font-semibold tracking-wide text-neutral-100 md:text-lg">{pregunta}</h2>
+    <section
+      className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-4 md:p-5"
+      style={fuente ? { borderTopWidth: 3, borderTopColor: FUENTES[fuente].color } : undefined}
+    >
+      {fuente ? (
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="min-w-0 text-base font-semibold tracking-wide text-neutral-100 md:text-lg">{pregunta}</h2>
+          <SelloFuente fuente={fuente} />
+        </div>
+      ) : (
+        <h2 className="text-base font-semibold tracking-wide text-neutral-100 md:text-lg">{pregunta}</h2>
+      )}
       <p className="mt-1 text-xs leading-snug text-white/55">{base}</p>
       {leer && (
         <details className="group mt-1.5 text-xs leading-snug text-white/55">
@@ -1829,6 +1867,7 @@ function BloqueIndice({ jugadores, onAbre, wyEstado }: { jugadores: Jugador[]; o
   return (
     <Bloque
       pregunta="¿Quién rinde más para su puesto según Wyscout?"
+      fuente="wyscout"
       base="Media de sus percentiles en las métricas de su puesto contra los de ese puesto en la liga (Wyscout, temporada, 90′ o más). 50 es la media de la liga; en verde desde 60, en naranja por debajo de 45."
     >
       {lista.length === 0 ? (
@@ -1853,6 +1892,96 @@ function BloqueIndice({ jugadores, onAbre, wyEstado }: { jugadores: Jugador[]; o
                   <span className="text-right text-sm tabular-nums">
                     <span className="font-semibold text-white">{v}</span>
                     <span className="ml-1 text-xs text-white/50">{PUESTOS.find((p) => p.key === j.puesto)?.corto}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Bloque>
+  );
+}
+
+/*
+| EL GEMELO CON OPTA (29/11/2026, petición del analista: «añade otro bloque
+| para Opta en lugar de para Wyscout»). La misma cuenta que el de Wyscout
+| —media de sus percentiles en las métricas de su puesto, contra los de ese
+| puesto en la categoría con 90′ o más— con `opta:jugadores` (los dos grupos
+| de Primera RFEF). Las cuentas, en lib/plantilla/rendimiento-opta.ts. El
+| documento se pide sólo al abrir esta pestaña.
+*/
+function BloqueIndiceOpta({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (id: string) => void }) {
+  const [tabla, setTabla] = useState<TablaOpta | null>(null);
+  const [estado, setEstado] = useState<"cargando" | "listo" | "falla">("cargando");
+
+  useEffect(() => {
+    let vivo = true;
+    void traeOpta(DOCS_OPTA.jugadores).then((t) => {
+      if (!vivo) return;
+      if (t?.filas?.length) {
+        setTabla(t);
+        setEstado("listo");
+      } else setEstado("falla");
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  const indices = useMemo(
+    () => indicesOpta(tabla, jugadores.map((j) => ({ id: j.ficha.id, nombre: j.ficha.nombre, apodo: j.ficha.apodo }))),
+    [tabla, jugadores],
+  );
+
+  const lista = jugadores
+    .flatMap((j) => {
+      const x = indices.get(j.ficha.id);
+      return x?.estado === "ok" ? [{ j, x }] : [];
+    })
+    .sort((a, b) => b.x.indice - a.x.indice);
+  const cortos = [...indices.values()].filter((x) => x.estado === "pocos-minutos").length;
+
+  return (
+    <Bloque
+      pregunta="¿Quién rinde más para su puesto según Opta?"
+      fuente="opta"
+      base={`Media de sus percentiles en las métricas de su puesto contra los de ese puesto en la categoría (Opta, los dos grupos de Primera RFEF, temporada, ${MINUTOS_RENDIMIENTO_OPTA}′ o más). 50 es la media de la categoría; en verde desde 60, en naranja por debajo de 45.${cortos ? ` ${cortos === 1 ? "Uno" : cortos} con menos de ${MINUTOS_RENDIMIENTO_OPTA}′ en Opta ${cortos === 1 ? "queda" : "quedan"} fuera.` : ""}`}
+      leer={
+        <>
+          <p>El puesto es el que le da Opta (donde más ha jugado), agrupado en los mismos seis que Wyscout: alguno puede salir en otro puesto que en el bloque de Wyscout.</p>
+          <p>Las métricas son las de su puesto en la ficha de Opta: por 90′ salvo los porcentajes, y un porcentaje con menos de 15 intentos detrás no cuenta.</p>
+          <p>Opta y Wyscout miden distinto (otras métricas y otra muestra): el mismo jugador no tiene por qué dar la misma cifra en los dos.</p>
+        </>
+      }
+    >
+      {lista.length === 0 ? (
+        <p className="text-sm text-white/60">
+          {estado === "cargando"
+            ? "Cargando Opta."
+            : estado === "falla"
+              ? "Opta no ha respondido: vuelve a abrir la pestaña en un momento."
+              : `Opta no tiene a ninguno de esta lista con ${MINUTOS_RENDIMIENTO_OPTA}′ o más.`}
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {lista.map(({ j, x }, i) => {
+            const v = x.indice;
+
+            return (
+              <li key={j.ficha.id}>
+                <button
+                  type="button"
+                  onClick={() => onAbre(j.ficha.id)}
+                  title={`${x.jugadorOpta} en Opta · ${NOMBRE_PUESTO[x.puesto].uno} · ${x.minutos}′ · ${x.metricas} métricas contra ${x.contra} ${x.contraQuien === "puesto" ? NOMBRE_PUESTO[x.puesto].varios : "jugadores de campo"}`}
+                  className="grid w-full min-w-0 grid-cols-[1.5rem_minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-1 py-1.5 text-left transition hover:bg-white/[0.04] sm:grid-cols-[1.5rem_minmax(0,10rem)_minmax(0,1fr)_auto]"
+                >
+                  <span className="text-right text-xs tabular-nums text-white/45">{i + 1}</span>
+                  <span className="min-w-0 truncate text-sm text-white/85">{nombreDe(j)}</span>
+                  <Barra pct={v} color={v >= 60 ? MEJOR : v < 45 ? PEOR : ORO} />
+                  <span className="text-right text-sm tabular-nums">
+                    <span className="font-semibold text-white">{v}</span>
+                    <span className="ml-1 text-xs text-white/50">{PUESTOS.find((p) => p.key === x.puesto)?.corto ?? x.puesto}</span>
                   </span>
                 </button>
               </li>

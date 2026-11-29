@@ -245,6 +245,25 @@ if defined MES if not exist ".cache\wyscout\elite-%MES%.txt" (
   if "!ELITE_OK!"=="1" echo %DATE% %TIME% > ".cache\wyscout\elite-%MES%.txt"
 )
 
+rem  29/11/2026 (el analista: "anade la Serie A y la Champions y sus equipos y
+rem  jugadores"): las dos con su PROPIA marca (elite-serie-a-champions-AAAA-MM)
+rem  para que entren ya este mes aunque Primera y Premier esten hechas.
+rem  Serie A: en el buscador hay varias (Brasil, Ecuador...), de ahi el
+rem  --competicion-buscador. Champions: cuelga de la zona Europa, no de un pais;
+rem  --pais prueba "Europa" y, si no sale, "Europe". Sin probar contra Wyscout
+rem  a 29/11: si el nombre no casa, el registro dice "No se abre ..." y basta
+rem  con corregir el argumento.
+if defined MES if not exist ".cache\wyscout\elite-serie-a-champions-%MES%.txt" (
+  echo. >> "%LOG%"
+  echo --- Elite del mes ^(Serie A y Champions^) --- >> "%LOG%"
+  set "ELITE2_OK=1"
+  call node scripts\wyscout-liga.mjs "--pais=Italia" "--competicion=Serie A" "--competicion-buscador=Italy. Serie A" "--carpeta=public/data/wys-elite/serie-a" --solo-jugadores --desatendido >> "%LOG%" 2>&1
+  if errorlevel 1 set "ELITE2_OK=0"
+  call node scripts\wyscout-liga.mjs "--pais=Europa|Europe" "--competicion=UEFA Champions League" "--competicion-buscador=Europe. UEFA Champions League" "--carpeta=public/data/wys-elite/champions" --solo-jugadores --desatendido >> "%LOG%" 2>&1
+  if errorlevel 1 set "ELITE2_OK=0"
+  if "!ELITE2_OK!"=="1" echo %DATE% %TIME% > ".cache\wyscout\elite-serie-a-champions-%MES%.txt"
+)
+
 git add "public/data/wys" "public/data/wys-elite" "public/data/analisis.json" >> "%LOG%" 2>&1
 
 rem  Habia algo que guardar? Se mira ANTES del commit (09/10/2026): si el

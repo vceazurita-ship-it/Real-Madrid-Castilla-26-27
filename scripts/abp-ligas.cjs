@@ -39,6 +39,10 @@ const LIGAS = [
   { slug: "primera-rfef-g2", nombre: "Primera RFEF · Grupo 2", corto: "1.ª RFEF G2", carpeta: "public/data/wys" },
   { slug: "primera-rfef-g1", nombre: "Primera RFEF · Grupo 1", corto: "1.ª RFEF G1", carpeta: "public/data/wys-ligas/primera-rfef-g1" },
   { slug: "premier-league", nombre: "Premier League", corto: "Premier", carpeta: "public/data/wys-ligas/premier-league" },
+  /* 29/11/2026: la Serie A y la Champions (las baja abp-ligas-semanal.cmd para /comparativa-ligas; la misma carpeta vale aquí).
+     En la Champions, `filtro`: el informe de cada club trae también su liga y su copa, y sólo cuentan los de Champions. */
+  { slug: "serie-a", nombre: "Serie A", corto: "Serie A", carpeta: "public/data/wys-ligas/serie-a" },
+  { slug: "champions", nombre: "UEFA Champions League", corto: "Champions", carpeta: "public/data/wys-ligas/champions", filtro: "Champions League" },
 ];
 
 /** Las columnas de Wyscout que se guardan, en este orden (el de `lib/abp-ligas/modelo.ts`). */
@@ -86,10 +90,21 @@ const temporadaDe = (fecha) => {
 
 const esAmistoso = (competicion) => /friendl|amistos/i.test(competicion);
 
-function ligaDe({ slug, nombre, corto, carpeta }, partidosDeXlsx) {
+/** Con `filtro`, sólo esa competición (sin la Youth League ni la femenina). */
+const deLaCompeticion = (filtro) => {
+  if (!filtro) return () => true;
+
+  const patron = new RegExp(filtro, "i");
+
+  return (competicion) => patron.test(competicion) && !/youth|women|femen|u19|u-19/i.test(competicion);
+};
+
+function ligaDe({ slug, nombre, corto, carpeta, filtro }, partidosDeXlsx) {
   const dir = path.join(RAIZ, carpeta);
 
   if (!fs.existsSync(dir)) return null;
+
+  const vale = deLaCompeticion(filtro);
 
   /* Una fila por equipo y partido; el mismo partido viene en el fichero de los dos equipos. */
   const porLlave = new Map();
@@ -106,7 +121,7 @@ function ligaDe({ slug, nombre, corto, carpeta }, partidosDeXlsx) {
     }
 
     for (const fila of filas) {
-      if (esAmistoso(fila.competicion)) continue;
+      if (esAmistoso(fila.competicion) || !vale(fila.competicion)) continue;
 
       const llave = `${fila.fecha}|${fila.equipo.toLowerCase()}|${fila.rival.toLowerCase()}`;
 
