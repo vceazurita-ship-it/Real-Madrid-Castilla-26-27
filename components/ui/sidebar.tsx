@@ -81,6 +81,8 @@ import {
   Swords,
   ListChecks,
   Film,
+  Telescope,
+  ScanSearch,
 } from "lucide-react"
 
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
@@ -187,6 +189,9 @@ export const SECCIONES: Seccion[] = [
       { href: "/scout-rival-individual", label: "Scout Individual", icon: UserSearch },
       { href: "/scout-rival-abp", label: "ABP del Rival", icon: Target },
       { href: "/scout-rival-area", label: "Área del Rival", icon: CircleDot },
+      /* 29/11/2026: «scout de la liga» con Wyscout y Opta, en dos secciones (jugadores y equipos). */
+      { href: "/scout-liga", label: "Scout de la liga · Jugadores", icon: Telescope },
+      { href: "/scout-liga-equipos", label: "Scout de la liga · Equipos", icon: ScanSearch },
       /* 24/11/2026: «en una sección que sólo vea yo» (layout con candado en el servidor).
          25/11/2026: «accesible desde el menú pero sólo para mi laboratorio scout»: Laboratorio Scout, sólo el administrador. */
       /* 26/11/2026: «todo en zona de laboratorio de clips rivales o laboratorio de clips individuales propios». */

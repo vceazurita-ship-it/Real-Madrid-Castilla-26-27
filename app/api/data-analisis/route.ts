@@ -32,6 +32,21 @@ import {
   destacadosDeJugadores,
   nubeDeAspecto,
 } from "@/lib/data-analisis/destacados";
+import { partidosDeLaTemporada } from "@/lib/scout-liga/equipos";
+
+/*
+| SCOUT DE LA LIGA (29/11/2026): sólo lo que usan /scout-liga y
+| /scout-liga-equipos —los jugadores de esta temporada de los dos grupos y
+| los Team Stats de esta temporada en la competición principal—, no el
+| dataset entero con seis temporadas de partidos.
+*/
+function scoutDe(datos: Dataset) {
+  return {
+    jugadores: datos.jugadores.filter((j) => j.temporada === "actual"),
+    partidos: partidosDeLaTemporada(datos.partidos),
+    leidoEn: datos.fuentes?.leidoEn ?? "",
+  };
+}
 
 /**
  * La carpeta `public/data`, servida ya en limpio.
@@ -1410,6 +1425,10 @@ async function contesta(peticion: Request) {
   const ahora = Date.now();
 
   if (!fresco && guardado && ahora - guardado.en < VIDA) {
+    if (parametros.has("scout")) {
+      return NextResponse.json({ ok: true, ...scoutDe(guardado.datos) });
+    }
+
     if (equipoAbp) {
       return NextResponse.json({ ok: true, ...abpRivalDe(guardado.datos, equipoAbp, ambitoAbp) });
     }
@@ -1477,6 +1496,10 @@ async function contesta(peticion: Request) {
     }
 
     guardado = { datos, en: ahora };
+
+    if (parametros.has("scout")) {
+      return NextResponse.json({ ok: true, origen, ...scoutDe(datos) });
+    }
 
     if (equipoAbp) {
       return NextResponse.json({ ok: true, origen, ...abpRivalDe(datos, equipoAbp, ambitoAbp) });

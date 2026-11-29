@@ -1915,6 +1915,83 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
   },
   {
+    ruta: "/scout-liga",
+    titulo: "Scout de la liga · Jugadores",
+    resumen: "Avisos de los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos; el mapa de cada puesto, la clasificación y la ficha de cada jugador con su radar. Su pareja, «Equipos», está en /scout-liga-equipos.",
+    origen: "Wyscout: los «Search results» de jugadores de toda la categoría (public/data/analisis.json, por /api/data-analisis?scout=1), ya por 90′. Opta: los documentos opta:jugadores (totales de la temporada), opta:equipos y opta:partidos (Supabase, los baja scripts/opta-liga.mjs cada lunes). Sólo lectura. Las cuentas en lib/scout-liga/ (fuentes.ts, jugadores.ts) y se prueban con node scripts/scout-liga-prueba.cjs.",
+    revisada: "2026-11-29",
+    bloques: [
+      {
+        titulo: "Lo que hay",
+        filas: [
+          { que: "Filtros", es: "Grupo (los dos, el del Castilla, el otro), puesto, perfil, edad y minutos mínimos, y un buscador. Eligen a quién se enseña, no contra quién se le mide" },
+          { que: "Cifras de arriba", es: "Jugadores con 270′ o más, cuántos tienen Wyscout y Opta a la vez, avisos con los filtros de ahora y hasta qué día llega cada fuente" },
+          { que: "Quién destaca", es: "Tarjetas de aviso con el jugador, su equipo, edad, minutos, perfil, su índice en el anillo y las tres razones: métrica, valor, percentil y sello de la fuente (WY u Opta). Borde dorado si es del Castilla" },
+          { que: "Puesto", es: "Los tres de índice más alto de cada puesto, con 60 o más" },
+          { que: "Perfil", es: "Los dos de índice más alto entre los que juegan cada perfil, con 60 o más; las razones prefieren las métricas de su perfil" },
+          { que: "Edad", es: "El mejor sub-21 y el mejor sub-23 de cada puesto (55 o más). Sale con «Todas las edades»; con un filtro de edad, los de puesto y perfil ya son de esa edad" },
+          { que: "Pico", es: "Quien tiene una métrica en P97 o más con un índice de 50 o más; uno por jugador, los doce más altos" },
+          { que: "El mapa del puesto", es: "Enjambre: un punto por jugador en su índice; un carril por puesto o, con un puesto elegido, por perfil. Oro = Castilla, azul = está en los avisos, tamaño = minutos. Pulsar abre la ficha" },
+          { que: "La clasificación", es: "Todos los filtrados por índice, con edad, minutos, perfil y qué fuentes tiene" },
+          { que: "Ficha", es: "Índice (y el de cada fuente), perfil y si va a caballo entre dos, radar de la firma de los perfiles de su puesto, nota de cada perfil, lo que más destaca y dónde queda por debajo (P40 o menos). Enlaces: a Plantillas rivales (los del grupo del Castilla), a Análisis de datos (los nuestros) y a cómo juega su equipo" },
+        ],
+      },
+      {
+        titulo: "Cómo se calcula",
+        filas: [
+          { que: "La vara", es: "Cada percentil es contra los de su puesto de los dos grupos con 270′ o más en esa fuente; no se mueve con los filtros", cuenta: "P = parte de la muestra por debajo + la mitad de los empates; orientado: en pérdidas o goles encajados, menos es mejor" },
+          { que: "Puesto", es: "La primera sigla de Wyscout (puestoDe de DATA: POR, CEN, LAT, MED, BAN = bandas y mediapuntas, DEL); sin Wyscout, el puesto de Opta" },
+          { que: "Índice", es: "Media de sus percentiles en las métricas de rendimiento de su puesto (las que tienen «mejor», sin disciplina): una media por fuente y el índice es la media de las dos", cuenta: "índice = (media Wyscout + media Opta) ÷ 2; con una sola fuente, ésa" },
+          { que: "Muestra corta", es: "Un porcentaje de pocos intentos no se juzga (los mínimos de DATA en Wyscout y de /opta en Opta)" },
+          { que: "Perfil", es: "Cada perfil tiene una firma de métricas de volumen (más = más de eso). Nota de perfil = media de los percentiles de su firma, por fuente y luego entre fuentes; su perfil es el de nota más alta. «A caballo» si el segundo queda a menos de 5", cuenta: "Porteros: de paradas / de juego. Centrales: de salida / de duelo. Laterales: ofensivo / defensivo. Mediocentros: organizador / recuperador / de llegada. Bandas: desequilibrante / creador / finalizador. Delanteros: de área / de apoyo / de ruptura" },
+          { que: "Edad", es: "La columna «Edad» de los Search results de Wyscout; sin ella, «Age» de Opta. Sub-21 = 21 o menos; sub-23 = 23 o menos; el resto, 24 o más (como la Comparativa con la categoría)" },
+          { que: "Grupos", es: "Opta trae los dos grupos juntos: los equipos que se han enfrentado están en el mismo grupo; el del Castilla es el suyo" },
+          { que: "Cruce Wyscout–Opta", es: "Equipo por su nombre (casaEquipo); jugador dentro de su equipo y uno a uno: nombre igual, luego apellido con la misma inicial, luego una palabra larga en común. Si dos reclaman la misma ficha o las edades se separan más de un año, no se cruzan. Las equivalencias de nombres (Lamini…) valen aquí" },
+        ],
+      },
+    ],
+    ojo: [
+      "Los minutos son de la temporada: en noviembre, 270′ son tres partidos; mira los minutos antes de fiarte de un P95.",
+      "Wyscout y Opta no miden igual: el sello dice de cuál sale cada razón.",
+      "El índice es para ordenar, no una nota: dos con el mismo 70 pueden serlo por cosas muy distintas (la ficha lo dice).",
+    ],
+  },
+  {
+    ruta: "/scout-liga-equipos",
+    titulo: "Scout de la liga · Equipos",
+    resumen: "Los comportamientos colectivos que destacan en los dos grupos de Primera RFEF —presión, posesión, juego directo, progresión, centros, transiciones, llegada, solidez, balón parado a favor y en contra, duelos— con Wyscout y Opta, el percentil frente a su grupo, la huella de cada equipo, el mapa de estilos y la ficha con su radar. Su pareja, «Jugadores», está en /scout-liga.",
+    origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
+    revisada: "2026-11-29",
+    bloques: [
+      {
+        titulo: "Lo que hay",
+        filas: [
+          { que: "Filtros", es: "Grupo (el nuestro por defecto, el otro o los dos) y un comportamiento (filtra los avisos y ordena la huella)" },
+          { que: "Líder", es: "El primero de su grupo en un comportamiento, con nota 75 o más; con su puesto y las tres métricas que más lo sostienen" },
+          { que: "Extremo", es: "Una métrica en P95 o más de su grupo en algo que no lidera; una por equipo" },
+          { que: "Huella colectiva", es: "Equipo × comportamiento con la nota en cada celda; más intenso, más alto. Pulsar una columna ordena; un equipo abre su ficha. El Castilla, en oro" },
+          { que: "Mapa de estilos", es: "Dos comportamientos en los ejes (posesión y presión al entrar); 50 = la media de su grupo. Con los dos grupos, punto relleno = el nuestro y aro = el otro" },
+          { que: "Ficha", es: "Lo que le define (sus comportamientos de 70 o más), radar de los once, y cada comportamiento con su puesto en el grupo y sus métricas (valor, percentil y fuente). Enlaces a DATA (?area=equipo), a Plantillas rivales (los del grupo del Castilla), a la sala de partido (?equipo=) y al scout de jugadores" },
+        ],
+      },
+      {
+        titulo: "Cómo se calcula",
+        filas: [
+          { que: "Wyscout", es: "Media por partido con las cuentas de DATA (valorEnGrupo; un cociente se recalcula sumando los dos lados), con 3 partidos o más" },
+          { que: "Opta", es: "Un recuento ÷ partidos jugados (GM); una tasa (posesión, PPDA, % de acierto, verticalidad, pases por posesión) tal cual" },
+          { que: "Percentil", es: "Contra los equipos de su grupo con dato en esa métrica (8 o más), orientado al comportamiento", cuenta: "En PPDA, xG en contra, remates en contra y lo concedido a balón parado, menos es más: P90 en presión = presiona más que el 90 % de su grupo" },
+          { que: "Nota del comportamiento", es: "Media de los percentiles de sus métricas en cada fuente y luego media de las dos fuentes", cuenta: "Presión: PPDA, recuperaciones altas (WY); PPDA, robos altos, recuperaciones en el último tercio (Opta). Posesión: posesión, pases por posesión; posesión, pases por posesión, secuencias de 9+ pases. Directo: pases largos, longitud del pase; % de balón largo, verticalidad. Progresión: progresivos, pases al último tercio; progresivos, secuencias al último tercio. Por fuera: centros; centros y completados. Transiciones: contras y con remate; contraataques, con remate, robos altos a remate. Llegada: xG, toques en el área, remates (las dos). Solidez: xG y remates en contra (las dos). ABP a favor: jugadas a balón parado con remate y córners con remate; xG, ocasiones y goles a balón parado. ABP en contra (sólo Opta): ocasiones y goles concedidos a balón parado y córners concedidos. Duelos: % duelos y aéreos (las dos)" },
+          { que: "Grupos", es: "Los equipos que se han enfrentado en Opta están en el mismo grupo; el del Castilla es el suyo" },
+        ],
+      },
+    ],
+    ojo: [
+      "En el otro grupo no hay Team Stats de Wyscout: allí cada comportamiento sale sólo con Opta.",
+      "Es estilo y rasgo, no nivel: liderar el juego directo no es bueno ni malo, es cómo juega.",
+      "Opta va con la temporada entera hasta su último partido bajado; Wyscout, con los informes que hay en la carpeta.",
+    ],
+  },
+  {
     ruta: "/analisis-goles",
     titulo: "Análisis de goles",
     resumen: "Lo primero, los goles del equipo elegido (el próximo rival por defecto) en el campo y en vídeo; debajo, sus goles y los de toda la liga por tramos de minutos, en casa y fuera, con remates y xG al lado, quién marca primero, cómo llega cada gol y la ficha técnica de los nuestros.",
