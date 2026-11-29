@@ -1,0 +1,565 @@
+"use client";
+
+/*
+|--------------------------------------------------------------------------
+| SCOUT DE LA LIGA · JUGADORES (/scout-liga, 29/11/2026)
+|--------------------------------------------------------------------------
+|
+| Encargo del analista: «que alerte de los mejores rendimientos de nuestro
+| grupo y del otro grupo de primera rfef por posiciones y perfiles de
+| jugadores dentro de esas posiciones por edades también», con Wyscout y Opta.
+|
+|   1. Filtros: grupo, puesto, perfil, edad, minutos y buscador.
+|   2. Alertas: los mejores de cada puesto, de cada perfil, los jóvenes que
+|      destacan y los que se salen en algo; cada una con sus tres razones
+|      (métrica, valor, percentil y fuente).
+|   3. El mapa del puesto: un enjambre por perfil (o por puesto) con el índice
+|      de cada uno; el Castilla en oro y los de las alertas en azul.
+|   4. La clasificación, y la ficha de cada uno con su radar.
+|
+| Las cuentas, en lib/scout-liga/*. La vara es fija (los dos grupos, 270′):
+| los filtros eligen a quién se enseña, no contra quién se mide.
+*/
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BellRing, ExternalLink, Microscope, Search, Sparkles, Trophy, UserSearch } from "lucide-react";
+
+import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
+import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
+import { COMPARADO, LeyendaPercentil, ORO, tinta } from "@/components/data/graficas";
+import { PUESTOS, type Puesto } from "@/lib/data-analisis/individual";
+import { CORTO_GRUPO, FILTROS_EDAD, type FiltroEdad, type FiltroGrupo } from "@/lib/scout-liga/fuentes";
+import {
+  FILTROS_POR_DEFECTO,
+  MINUTOS_OPCIONES,
+  MINUTOS_REFERENCIA,
+  ORDEN_PUESTOS,
+  PERFILES,
+  PUESTO_SINGULAR,
+  TIPOS_ALERTA,
+  alertasJugadores,
+  ejesRadar,
+  filtra,
+  perfilesDe,
+  type AlertaJugador,
+  type FichaJugador,
+  type FiltrosJugadores,
+  type Lectura,
+  type Poblacion,
+  type TipoAlerta,
+} from "@/lib/scout-liga/jugadores";
+import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
+
+import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, NavScout, Radar, SelloFuente, fechaCorta, useScout } from "./comun";
+
+const ETIQUETA_TIPO: Record<TipoAlerta, string> = { puesto: "Puesto", perfil: "Perfil", edad: "Edad", pico: "Pico" };
+const ICONO_TIPO = { puesto: Trophy, perfil: UserSearch, edad: Sparkles, pico: BellRing } as const;
+
+function useAncho<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [ancho, setAncho] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, ancho] as const;
+}
+
+const apellido = (n: string) => {
+  const p = n.trim().split(/\s+/);
+  return p.length > 1 ? p.slice(1).join(" ") : n;
+};
+
+export function ScoutJugadores() {
+  const { scout, fallo, reintenta } = useScout();
+  const [filtros, setFiltros] = useState<FiltrosJugadores>(FILTROS_POR_DEFECTO);
+  const [tipo, setTipo] = useState<TipoAlerta | "todas">("todas");
+  const [verTodas, setVerTodas] = useState(false);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
+
+  const alertas = useMemo(() => (scout ? alertasJugadores(scout.fichas, filtros) : []), [scout, filtros]);
+  const visibles = useMemo(() => (scout ? filtra(scout.fichas, filtros) : []), [scout, filtros]);
+
+  if (fallo)
+    return (
+      <Marco>
+        <EstadoError titulo="No se ha podido cargar el scout de la liga" onReintentar={reintenta} />
+      </Marco>
+    );
+  if (!scout)
+    return (
+      <Marco>
+        <EsqueletoPantalla titulo="el scout de la liga" />
+      </Marco>
+    );
+
+  const cambia = (parte: Partial<FiltrosJugadores>) => {
+    setFiltros((f) => {
+      const n = { ...f, ...parte };
+      if (parte.puesto && n.perfil !== "todos" && PERFILES.find((p) => p.clave === n.perfil)?.puesto !== parte.puesto) n.perfil = "todos";
+      return n;
+    });
+    setVerTodas(false);
+  };
+
+  const enAlertas = new Set(alertas.map((a) => a.ficha.id));
+  const deTipo = tipo === "todas" ? alertas : alertas.filter((a) => a.tipo === tipo);
+  const mostradas = verTodas ? deTipo : deTipo.slice(0, 12);
+  const ficha = abierto ? (scout.fichas.find((f) => f.id === abierto) ?? null) : null;
+  const ambasFuentes = scout.fichas.filter((f) => f.indiceWy != null && f.indiceOp != null).length;
+
+  const opcionesPerfil = [
+    { value: "todos", label: "Todos los perfiles" },
+    ...(filtros.puesto === "todos" ? PERFILES : perfilesDe(filtros.puesto)).map((p) => ({ value: p.clave, label: filtros.puesto === "todos" ? `${p.nombre} (${p.puesto})` : p.nombre })),
+  ];
+
+  const encontrados = busca.trim().length >= 3 ? scout.fichas.filter((f) => f.nombre.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").includes(busca.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, ""))).slice(0, 8) : [];
+
+  return (
+    <Marco>
+      <AbpHeader
+        area="SCOUT · PRIMERA RFEF"
+        title="Scout de la liga · Jugadores"
+        lead="Los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos. Cada aviso dice por qué destaca: la métrica, el valor, el percentil y la fuente."
+        aside={<NavScout actual="jugadores" />}
+      />
+
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Cifra valor={scout.fichas.length} texto={`jugadores con ${MINUTOS_REFERENCIA}′ o más en los dos grupos`} />
+        <Cifra valor={ambasFuentes} texto="con Wyscout y Opta a la vez" />
+        <Cifra valor={alertas.length} texto="avisos con los filtros de ahora" />
+        <Cifra
+          valor={<span className="text-base sm:text-lg">{[scout.hayOpta && scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.hayWyscout && scout.wyHasta && `WY ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</span>}
+          texto="hasta dónde llega cada fuente"
+        />
+      </div>
+
+      {(!scout.hayOpta || !scout.hayWyscout) && (
+        <div className="mt-4">
+          <Notice tone="warn" title={scout.hayOpta ? "Sin Wyscout ahora mismo" : "Sin Opta ahora mismo"}>
+            Sale todo con {scout.hayOpta ? "Opta" : "Wyscout"}; el índice y los perfiles se calculan con la fuente que hay.
+          </Notice>
+        </div>
+      )}
+
+      {/* FILTROS */}
+      <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Filtros">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0">
+            <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">Grupo</span>
+            <Segmented<FiltroGrupo>
+              ariaLabel="Grupo"
+              value={filtros.grupo}
+              onChange={(g) => cambia({ grupo: g })}
+              options={[
+                { key: "ambos", label: "Los dos" },
+                { key: "nuestro", label: CORTO_GRUPO[0] },
+                { key: "otro", label: CORTO_GRUPO[1] },
+              ]}
+            />
+          </div>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+            <Select label="Puesto" value={filtros.puesto} onChange={(v) => cambia({ puesto: v as Puesto | "todos" })} options={[{ value: "todos", label: "Todos los puestos" }, ...PUESTOS.map((p) => ({ value: p.key, label: p.label }))]} />
+            <Select label="Perfil" value={filtros.perfil} onChange={(v) => cambia({ perfil: v })} options={opcionesPerfil} />
+            <Select label="Edad" value={filtros.edad} onChange={(v) => cambia({ edad: v as FiltroEdad })} options={FILTROS_EDAD.map((e) => ({ value: e.key, label: e.label }))} />
+            <Select label="Minutos mínimos" value={String(filtros.minutos)} onChange={(v) => cambia({ minutos: Number(v) })} options={MINUTOS_OPCIONES.map((m) => ({ value: String(m), label: `${m}′ o más` }))} />
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 sm:max-w-sm">
+            <Search size={14} className="shrink-0 text-white/40" aria-hidden />
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar un jugador de la categoría" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35" aria-label="Buscar jugador" />
+          </label>
+          {encontrados.map((f) => (
+            <button key={f.id} type="button" onClick={() => setAbierto(f.id)} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[12px] text-white/75 transition hover:bg-white/[0.06] hover:text-white">
+              <Escudo equipo={f.equipo.nombre} tam={14} />
+              {f.nombre}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ALERTAS */}
+      <section className="mt-6" aria-labelledby="titulo-alertas">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="titulo-alertas" className="flex items-center gap-2 text-lg font-semibold text-white">
+            <BellRing size={17} className="text-[#C8A96B]" aria-hidden /> Quién destaca
+          </h2>
+          <Segmented<TipoAlerta | "todas">
+            ariaLabel="Clase de aviso"
+            value={tipo}
+            onChange={(t) => {
+              setTipo(t);
+              setVerTodas(false);
+            }}
+            options={[{ key: "todas", label: `Todos (${alertas.length})` }, ...TIPOS_ALERTA.filter((t) => alertas.some((a) => a.tipo === t.key)).map((t) => ({ key: t.key, label: `${ETIQUETA_TIPO[t.key]} (${alertas.filter((a) => a.tipo === t.key).length})` }))]}
+          />
+        </div>
+        <p className="mt-1 text-[12px] text-white/50">{tipo === "todas" ? "Puesto: los tres mejores de cada uno. Perfil: los dos mejores de cada perfil. Edad: el mejor sub-21 y sub-23 de cada puesto. Pico: una métrica en P97 o más." : TIPOS_ALERTA.find((t) => t.key === tipo)?.explica}</p>
+        {mostradas.length > 0 ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {mostradas.map((a) => (
+              <TarjetaAlerta key={a.id} alerta={a} onAbre={() => setAbierto(a.ficha.id)} />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55">Con estos filtros nadie llega al listón de un aviso. Baja los minutos o abre el grupo.</p>
+        )}
+        {deTipo.length > mostradas.length && (
+          <button type="button" onClick={() => setVerTodas(true)} className="mt-3 rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:bg-white/[0.06] hover:text-white">
+            Ver los {deTipo.length} avisos
+          </button>
+        )}
+      </section>
+
+      {/* MAPA */}
+      <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5" aria-labelledby="titulo-mapa">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">{filtros.puesto === "todos" ? "¿Dónde cae cada uno en su puesto?" : `¿Cómo rinden los ${PUESTO_SINGULAR[filtros.puesto].varios} de cada perfil?`}</p>
+            <h2 id="titulo-mapa" className="mt-0.5 text-base font-bold text-white sm:text-lg">
+              {filtros.puesto === "todos" ? "El índice de todos, puesto a puesto" : `${PUESTOS.find((p) => p.key === filtros.puesto)?.label}: un carril por perfil`}
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/55">
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: ORO }} />Castilla</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: COMPARADO }} />En los avisos</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: tinta(0.35) }} />El resto</span>
+            <span>Tamaño = minutos</span>
+          </div>
+        </header>
+        {visibles.length ? <Enjambre fichas={visibles} puesto={filtros.puesto} destacados={enAlertas} onAbre={setAbierto} /> : <p className="mt-4 text-sm text-white/55">Nadie con estos filtros.</p>}
+        <p className="mt-2 text-[11px] text-white/45">Índice = media de sus percentiles en las métricas de rendimiento de su puesto (una media por fuente y luego la de las dos), contra los de su puesto de los dos grupos con {MINUTOS_REFERENCIA}′ o más. 50 es la media.</p>
+      </section>
+
+      {/* CLASIFICACIÓN */}
+      <Clasificacion fichas={visibles} onAbre={setAbierto} />
+
+      <div className="mt-6">
+        <LeyendaPercentil poblacion="los de su puesto de los dos grupos" />
+      </div>
+
+      {ficha && <FichaDialogo ficha={ficha} poblacion={scout.poblacion} onClose={() => setAbierto(null)} />}
+    </Marco>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  TARJETA DE AVISO                                                   */
+/* ------------------------------------------------------------------ */
+
+function Motivo({ m }: { m: Lectura }) {
+  return (
+    <li className="flex min-w-0 items-center gap-2 text-[12px]">
+      <span className="min-w-0 flex-1 truncate text-white/75" title={m.nombre}>
+        {m.nombre}
+      </span>
+      <span className="shrink-0 tabular-nums text-white/55">{m.texto}</span>
+      <ChipP p={m.percentil} />
+      <SelloFuente fuente={m.fuente} />
+    </li>
+  );
+}
+
+function TarjetaAlerta({ alerta, onAbre }: { alerta: AlertaJugador; onAbre: () => void }) {
+  const f = alerta.ficha;
+  const Icono = ICONO_TIPO[alerta.tipo];
+  return (
+    <article className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]" style={f.equipo.esCastilla ? { boxShadow: `inset 3px 0 0 ${ORO}` } : undefined}>
+      <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
+        <Icono size={12} className="text-[#C8A96B]" aria-hidden />
+        {ETIQUETA_TIPO[alerta.tipo]}
+        {f.franja && <span className="rounded-full border border-white/10 px-1.5 py-px normal-case tracking-normal text-white/65">{f.franja}</span>}
+        <span className="ml-auto normal-case tracking-normal">{CORTO_GRUPO[f.equipo.grupo]}</span>
+      </div>
+      <h3 className="mt-1.5 text-sm font-semibold leading-snug text-white">{alerta.titulo}</h3>
+      <div className="mt-3 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <button type="button" onClick={onAbre} className="block max-w-full truncate text-left text-base font-bold text-white underline-offset-2 hover:underline">
+            {f.nombre}
+          </button>
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-white/55">
+            <Escudo equipo={f.equipo.nombre} tam={14} />
+            <span className="truncate">
+              {[f.equipo.nombre, f.edad != null ? `${f.edad} años` : "", `${f.minutos}′`].filter(Boolean).join(" · ")}
+            </span>
+          </p>
+          {f.perfil && <p className="mt-1 truncate text-[11px] font-medium text-[#C8A96B]">{f.perfil.nombre}</p>}
+        </div>
+        <Anillo valor={f.indice ?? 0} rotulo="Índice de su puesto" />
+      </div>
+      <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
+        {alerta.motivos.map((m) => (
+          <Motivo key={m.clave} m={m} />
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  ENJAMBRE                                                           */
+/* ------------------------------------------------------------------ */
+
+function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador[]; puesto: Puesto | "todos"; destacados: Set<string>; onAbre: (id: string) => void }) {
+  const [ref, ancho] = useAncho<HTMLDivElement>();
+  const carriles =
+    puesto === "todos"
+      ? ORDEN_PUESTOS.map((p) => ({ clave: p, rotulo: PUESTOS.find((x) => x.key === p)?.label ?? p, de: fichas.filter((f) => f.puesto === p) }))
+      : perfilesDe(puesto).map((pf) => ({ clave: pf.clave, rotulo: pf.nombre, de: fichas.filter((f) => f.perfil?.clave === pf.clave) }));
+  const conGente = carriles.filter((c) => c.de.length);
+  const indices = fichas.map((f) => f.indice ?? 0);
+  const lo = Math.max(0, Math.floor((Math.min(...indices) - 2) / 10) * 10);
+  const hi = Math.min(100, Math.ceil((Math.max(...indices) + 2) / 10) * 10);
+  const izq = ancho < 520 ? 8 : 150;
+  const der = 14;
+  const util = Math.max(40, ancho - izq - der);
+  const x = (v: number) => izq + ((v - lo) / Math.max(1, hi - lo)) * util;
+  const alto = ancho < 520 ? 92 : 84;
+  const maxMin = Math.max(...fichas.map((f) => f.minutos), 1);
+  const radio = (f: FichaJugador) => 3 + 4 * Math.sqrt(f.minutos / maxMin);
+  const marcas: number[] = [];
+  for (let v = lo; v <= hi; v += 10) marcas.push(v);
+  const altoTotal = conGente.length * alto + 26;
+
+  return (
+    <div ref={ref} className="mt-4 min-w-0">
+      {ancho > 0 && (
+        <svg width={ancho} height={altoTotal} role="img" aria-label="Índice de cada jugador por carril" className="block">
+          {marcas.map((v) => (
+            <g key={v}>
+              <line x1={x(v)} x2={x(v)} y1={0} y2={altoTotal - 22} strokeWidth={v === 50 ? 1.2 : 0.6} strokeDasharray={v === 50 ? "4 3" : undefined} style={{ stroke: tinta(v === 50 ? 0.3 : 0.1) }} />
+              <text x={x(v)} y={altoTotal - 6} textAnchor="middle" fontSize={10} style={{ fill: tinta(0.5) }}>
+                {v}
+              </text>
+            </g>
+          ))}
+          {conGente.map((c, i) => {
+            const y0 = i * alto + alto / 2 + (ancho < 520 ? 8 : 0);
+            const puntos = c.de.map((f) => ({ id: f.id, x: x(f.indice ?? 0), r: radio(f), prioridad: f.equipo.esCastilla ? 3 : destacados.has(f.id) ? 2 : 0 }));
+            const dy = colocaEnjambre(puntos, alto - 22);
+            const rotulados = new Set([...c.de].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0)).slice(0, 2).map((f) => f.id));
+            return (
+              <g key={c.clave}>
+                {i > 0 && <line x1={0} x2={ancho} y1={i * alto} y2={i * alto} strokeWidth={0.6} style={{ stroke: tinta(0.08) }} />}
+                <text x={ancho < 520 ? 4 : 0} y={ancho < 520 ? i * alto + 12 : y0} dominantBaseline="middle" fontSize={11} fontWeight={600} style={{ fill: tinta(0.7) }}>
+                  {c.rotulo} · {c.de.length}
+                </text>
+                {[...c.de]
+                  .sort((a, b) => Number(destacados.has(a.id) || a.equipo.esCastilla) - Number(destacados.has(b.id) || b.equipo.esCastilla))
+                  .map((f) => {
+                    const cx = x(f.indice ?? 0);
+                    const cy = y0 + (dy.get(f.id) ?? 0);
+                    const color = f.equipo.esCastilla ? ORO : destacados.has(f.id) ? COMPARADO : tinta(0.3);
+                    return (
+                      <g key={f.id}>
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={radio(f)}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`${f.nombre}, ${f.equipo.nombre}: índice ${f.indice}`}
+                          onClick={() => onAbre(f.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") onAbre(f.id);
+                          }}
+                          className="cursor-pointer outline-none"
+                          strokeWidth={1}
+                          style={{ fill: color, stroke: "var(--rmcf-surface, #11161C)" }}
+                        >
+                          <title>{`${f.nombre} · ${f.equipo.nombre} · ${f.edad ?? "?"} años · índice ${f.indice}`}</title>
+                        </circle>
+                        {rotulados.has(f.id) && (
+                          <text x={cx} y={cy - radio(f) - 4} textAnchor="middle" fontSize={10} fontWeight={600} style={{ fill: tinta(0.8), pointerEvents: "none" }}>
+                            {apellido(f.nombre)}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+              </g>
+            );
+          })}
+        </svg>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  CLASIFICACIÓN                                                      */
+/* ------------------------------------------------------------------ */
+
+function Clasificacion({ fichas, onAbre }: { fichas: FichaJugador[]; onAbre: (id: string) => void }) {
+  const [cuantos, setCuantos] = useState(25);
+  const orden = [...fichas].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0));
+  if (!orden.length) return null;
+  return (
+    <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]" aria-labelledby="titulo-clasif">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
+        <h2 id="titulo-clasif" className="flex items-center gap-2 text-sm font-semibold text-white">
+          <Microscope size={15} className="text-[#C8A96B]" aria-hidden /> La clasificación ({orden.length})
+        </h2>
+        <p className="text-[11px] text-white/45">Por índice; pulsa un nombre para abrir su ficha.</p>
+      </header>
+      <div className="min-w-0 overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-[12px]">
+          <thead className="text-[10px] uppercase tracking-[0.14em] text-white/40">
+            <tr>
+              <th className="px-4 py-2 font-semibold">#</th>
+              <th className="px-2 py-2 font-semibold">Jugador</th>
+              <th className="px-2 py-2 font-semibold">Puesto · perfil</th>
+              <th className="px-2 py-2 text-right font-semibold">Edad</th>
+              <th className="px-2 py-2 text-right font-semibold">Min</th>
+              <th className="w-[30%] px-2 py-2 font-semibold">Índice</th>
+              <th className="px-4 py-2 font-semibold">Fuentes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orden.slice(0, cuantos).map((f, i) => (
+              <tr key={f.id} className="border-t border-white/[0.06]" style={f.equipo.esCastilla ? { background: "color-mix(in srgb, var(--rmcf-gold-ink) 8%, transparent)" } : undefined}>
+                <td className="px-4 py-2 tabular-nums text-white/45">{i + 1}</td>
+                <td className="px-2 py-2">
+                  <button type="button" onClick={() => onAbre(f.id)} className="text-left font-semibold text-white underline-offset-2 hover:underline">
+                    {f.nombre}
+                  </button>
+                  <span className="flex items-center gap-1 text-[11px] text-white/50">
+                    <Escudo equipo={f.equipo.nombre} tam={12} />
+                    {f.equipo.nombre}
+                  </span>
+                </td>
+                <td className="px-2 py-2 text-white/70">
+                  {PUESTOS.find((p) => p.key === f.puesto)?.corto}
+                  {f.perfil && <span className="block text-[11px] text-white/50">{f.perfil.nombre}</span>}
+                </td>
+                <td className="px-2 py-2 text-right tabular-nums text-white/70">{f.edad ?? ""}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-white/70">{f.minutos}</td>
+                <td className="px-2 py-2">
+                  <BarraNota valor={f.indice ?? 0} />
+                </td>
+                <td className="px-4 py-2">
+                  <span className="flex gap-1">
+                    {f.indiceWy != null && <SelloFuente fuente="wyscout" />}
+                    {f.indiceOp != null && <SelloFuente fuente="opta" />}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {orden.length > cuantos && (
+        <div className="border-t border-white/10 px-4 py-3">
+          <button type="button" onClick={() => setCuantos((n) => n + 50)} className="rounded-xl border border-white/10 px-3 py-1.5 text-[12px] text-white/70 transition hover:bg-white/[0.06] hover:text-white">
+            Ver 50 más
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  FICHA                                                              */
+/* ------------------------------------------------------------------ */
+
+function FichaDialogo({ ficha: f, poblacion, onClose }: { ficha: FichaJugador; poblacion: Poblacion; onClose: () => void }) {
+  const ejes = ejesRadar(f, poblacion).map((e) => ({ nombre: e.nombre, valor: e.percentil, fuente: e.fuente }));
+  const fuertes = f.lecturas.slice(0, 8);
+  const flojos = [...f.lecturas].reverse().filter((l) => l.percentil <= 40).slice(0, 4);
+  const enlaces: { href: string; texto: string }[] = [];
+  if (f.equipo.esCastilla && f.wy) enlaces.push({ href: `/data-analisis?area=individual&jugador=${encodeURIComponent(f.wy.jugador)}`, texto: "Su ficha en Análisis de datos" });
+  else if (f.equipo.grupo === 0) enlaces.push({ href: `/rivals?${new URLSearchParams({ equipo: f.equipo.nombre, jugador: f.wy?.jugador ?? f.nombre }).toString()}`, texto: `Su ficha en Plantillas rivales` });
+  enlaces.push({ href: `/scout-liga-equipos?equipo=${encodeURIComponent(f.equipo.clave)}`, texto: `Cómo juega ${f.equipo.nombre}` });
+
+  return (
+    <Dialog
+      title={f.nombre}
+      subtitle={[f.equipo.nombre, CORTO_GRUPO[f.equipo.grupo], f.edad != null ? `${f.edad} años` : "", f.posicion, `${f.minutos}′`].filter(Boolean).join(" · ")}
+      onClose={onClose}
+      footer={
+        <>
+          {enlaces.map((e) => (
+            <Link key={e.href} href={e.href} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-[12px] text-white/75 transition hover:bg-white/[0.06] hover:text-white">
+              <ExternalLink size={12} aria-hidden /> {e.texto}
+            </Link>
+          ))}
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <Anillo valor={f.indice ?? 0} tam={64} rotulo="Índice de su puesto" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] uppercase tracking-[0.14em] text-white/45">Índice de {PUESTO_SINGULAR[f.puesto].uno}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-white/65">
+            {f.indiceWy != null && (
+              <span className="inline-flex items-center gap-1">
+                <SelloFuente fuente="wyscout" /> {f.indiceWy}
+              </span>
+            )}
+            {f.indiceOp != null && (
+              <span className="inline-flex items-center gap-1">
+                <SelloFuente fuente="opta" /> {f.indiceOp}
+              </span>
+            )}
+            {f.franja && <span className="rounded-full border border-white/10 px-2 py-px text-[11px] text-white/70">{f.franja}</span>}
+          </p>
+          {f.perfil && (
+            <p className="mt-1.5 text-sm font-semibold text-[#C8A96B]">
+              {f.perfil.nombre}
+              {f.casiPerfil && <span className="font-normal text-white/55"> · a caballo con {f.casiPerfil.nombre.toLowerCase()}</span>}
+            </p>
+          )}
+          {f.perfil && <p className="text-[12px] text-white/55">{f.perfil.que}</p>}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-5 md:grid-cols-2">
+        <div className="min-w-0">
+          {ejes.length >= 3 && (
+            <>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Su firma frente a los de su puesto</p>
+              <Radar ejes={ejes} />
+            </>
+          )}
+          {f.perfiles.length > 1 && (
+            <div className="mt-3 space-y-1.5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Nota de cada perfil</p>
+              {f.perfiles.map((n) => (
+                <div key={n.perfil.clave} className="flex items-center gap-2 text-[12px]">
+                  <span className="w-40 shrink-0 truncate text-white/70">{n.perfil.nombre}</span>
+                  <BarraNota valor={n.nota} color={n.perfil.clave === f.perfil?.clave ? ORO : tinta(0.35)} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Lo que más destaca</p>
+          <ul className="mt-2 space-y-1.5">
+            {fuertes.map((m) => (
+              <Motivo key={m.clave} m={m} />
+            ))}
+          </ul>
+          {flojos.length > 0 && (
+            <>
+              <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Dónde queda por debajo</p>
+              <ul className="mt-2 space-y-1.5">
+                {flojos.map((m) => (
+                  <Motivo key={m.clave} m={m} />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+      <p className="mt-4 text-[11px] text-white/45">Percentiles contra los {PUESTO_SINGULAR[f.puesto].varios} de los dos grupos con {MINUTOS_REFERENCIA}′ o más en esa fuente. Un porcentaje de pocos intentos no se juzga.</p>
+    </Dialog>
+  );
+}

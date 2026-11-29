@@ -17,6 +17,7 @@ import {
   Magnet,
   Medal,
   Swords,
+  Telescope,
   UsersRound,
   Flag,
   Globe2,
@@ -30,6 +31,7 @@ import {
   PenTool,
   Scale,
   Scissors,
+  ScanSearch,
   Search,
   Shield,
   ShieldHalf,
@@ -439,6 +441,25 @@ export const MODULES: AppModule[] = [
     icon: CircleDot,
     rank: 83,
     alias: ["area rival", "centros rival", "centros laterales", "remates rival"],
+  },
+  {
+    /* 29/11/2026: los mejores de los dos grupos de 1.ª RFEF, con Wyscout y Opta. */
+    href: "/scout-liga",
+    area: "RIVAL",
+    title: "Scout de la liga · Jugadores",
+    desc: "Avisos de los mejores de los dos grupos de 1.ª RFEF por puesto, perfil y edad, con Wyscout y Opta",
+    icon: Telescope,
+    rank: 82,
+    alias: ["scout liga", "scouting", "mejores jugadores", "jugadores de la liga", "otro grupo", "grupo 1", "sub-21", "sub-23", "jovenes", "jóvenes", "perfiles", "fichajes", "talento", "wyscout", "opta"],
+  },
+  {
+    href: "/scout-liga-equipos",
+    area: "RIVAL",
+    title: "Scout de la liga · Equipos",
+    desc: "Comportamientos colectivos que destacan en los dos grupos: presión, salida, juego directo, centros, transiciones y balón parado",
+    icon: ScanSearch,
+    rank: 81,
+    alias: ["scout equipos", "comportamientos colectivos", "estilos de juego", "presion alta", "presión alta", "juego directo", "transiciones", "equipos de la liga", "otro grupo", "huella colectiva"],
   },
 
   /*
