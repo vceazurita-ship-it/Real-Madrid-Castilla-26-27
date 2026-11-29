@@ -53,7 +53,10 @@ export type SesionYoutube = {
    (lib/x-ideas.ts), una idea por pasada. */
 /* `hudl-clips` (17/11/2026): bajar a B2 los clips de las listas «RIVAL - JUGADOR»
    de Hudl (scripts/hudl-clips-rival.mjs, documento hudl:clips-rival). */
-export const TAREAS = ["quiniela", "rivales", "wyscout", "carpeta", "partido", "entreno", "opta", "x", "x-idea", "hudl-clips"] as const;
+/* `clips-video` (29/11/2026): volver a montar los vídeos editados a mano en el
+   Laboratorio (jugadores rivales y clips de los nuestros): scripts/clips-montaje.mjs,
+   documentos opta:clips-jugador-edicion y opta:clips-castilla-edicion (lib/clips-edicion.ts). */
+export const TAREAS = ["quiniela", "rivales", "wyscout", "carpeta", "partido", "entreno", "opta", "x", "x-idea", "hudl-clips", "clips-video"] as const;
 
 export type Tarea = (typeof TAREAS)[number];
 
@@ -183,6 +186,8 @@ export const LIMITE_MIN: Record<Tarea, number> = {
   "x-idea": 3 * 60,
   /* Unos 10 s por clip (bajar de Hudl, recodificar y subir a B2); cientos la primera vez. */
   "hudl-clips": 90,
+  /* Unos 10-15 s por clip que hay que volver a pedir a Opta; un vídeo de rival, 2-4 min. */
+  "clips-video": 90,
 };
 
 export function esTarea(valor: unknown): valor is Tarea {

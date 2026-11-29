@@ -175,4 +175,51 @@ async function pinta({ dir, entrada, salida, json, nombre, kit, ffmpeg, salidaFf
   return r ?? { marcado: false, motivo: "sin respuesta" };
 }
 
-module.exports = { hayVision, desfases, relojDeClips, ventana, analiza, kitDe, pinta, DESFASE_POR_DEFECTO };
+/*
+| LA MARCA DEL ANALISTA (29/11/2026). «Las lupas no señalan al jugador
+| correcto, fallan muchísimo; si en algún vídeo no eres capaz, prefiero que no
+| lo hagas y me pidas que yo te lo indique». La automática (analiza → kitDe →
+| pinta) queda APAGADA por defecto en los dos montajes (--lupa-auto para
+| encenderla). Ésta pinta donde el analista tocó la imagen del clip:
+| `punto` = { x, y } en fracciones de la imagen; `segundo` = el instante dentro
+| del clip. Sin el entorno de visión, el clip sale sin marca.
+*/
+async function marcaManual({ dir, entrada, salida, punto, segundo, nombre, ffmpeg, salidaFfmpeg }) {
+  const destino = path.join(dir, salida);
+  if (!hayVision()) {
+    fs.copyFileSync(path.join(dir, entrada), destino);
+    return { marcado: false, motivo: "sin el entorno de visión en este ordenador" };
+  }
+  const [r] = await python([MARCA, "manual", entrada, salida, String(punto.x), String(punto.y), String(Math.max(0, segundo)), nombre, ffmpeg, ...salidaFfmpeg], dir);
+  if (!fs.existsSync(destino)) fs.copyFileSync(path.join(dir, entrada), destino);
+  return r ?? { marcado: false, motivo: "sin respuesta" };
+}
+
+/**
+ * MEDIR LA AUTOMÁTICA (29/11/2026): lo que habría marcado (sin pintar nada),
+ * para compararlo con la marca del analista. Devuelve { t, caja, ancho, alto }
+ * o null si no habría marcado.
+ */
+async function decideAuto({ dir, json, kit }) {
+  if (!hayVision() || !kit || !fs.existsSync(path.join(dir, json))) return null;
+  const [r] = await python([MARCA, "decide", json, ...kit.map(String)], dir);
+  return r && r.caja ? r : null;
+}
+
+/**
+ * ¿Acierta la automática? Sí si el punto del analista cae dentro de su caja
+ * (con un margen de un cuarto de ancho y un sexto de alto) en un instante a
+ * menos de 0,6 s del que tocó. `auto` viene de decideAuto (caja en píxeles).
+ */
+function aciertaAuto(auto, punto, tAnalista, ancho, alto) {
+  if (!auto?.caja) return null;
+  const [x1, y1, x2, y2] = auto.caja;
+  const w = x2 - x1;
+  const h = y2 - y1;
+  const px = punto.x * ancho;
+  const py = punto.y * alto;
+  const dentro = px >= x1 - w * 0.25 && px <= x2 + w * 0.25 && py >= y1 - h / 6 && py <= y2 + h / 6;
+  return dentro && Math.abs((auto.t ?? 0) - tAnalista) <= 0.6;
+}
+
+module.exports = { hayVision, desfases, relojDeClips, ventana, analiza, kitDe, pinta, marcaManual, decideAuto, aciertaAuto, DESFASE_POR_DEFECTO };

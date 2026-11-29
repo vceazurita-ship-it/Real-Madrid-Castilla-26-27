@@ -552,6 +552,25 @@ export async function abreSubida(opciones: {
   return destino;
 }
 
+/**
+ * La lista con ese nombre, y si no existe se crea (29/11/2026: el vídeo de un
+ * jugador rival va a la lista «<EQUIPO> INDIVIDUAL» de su equipo). Se busca
+ * por nombre exacto, sin mayúsculas ni espacios de más; se crea con la
+ * privacidad de los ajustes del canal.
+ */
+export async function aseguraLista(acceso: string, nombre: string, privacidad: PrivacidadYoutube) {
+  const limpio = limpiaTexto(nombre).slice(0, 150);
+  if (!limpio) throw new Error("La lista no tiene nombre.");
+  const igual = (a: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === limpio.trim().toLowerCase().replace(/\s+/g, " ");
+  const ya = (await dameListas(acceso)).find((l) => igual(l.nombre));
+  if (ya) return { id: ya.id, nombre: ya.nombre, creada: false };
+  const creada = await llamaApi<{ id: string; snippet?: { title?: string } }>(acceso, "playlists?part=snippet,status", {
+    method: "POST",
+    body: JSON.stringify({ snippet: { title: limpio }, status: { privacyStatus: privacidad } }),
+  });
+  return { id: creada.id, nombre: creada.snippet?.title ?? limpio, creada: true };
+}
+
 /** Mete el vídeo ya subido en la lista de reproducción elegida. */
 export async function meteEnLista(acceso: string, listaId: string, videoId: string) {
   await llamaApi(acceso, "playlistItems?part=snippet", {

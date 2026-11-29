@@ -119,6 +119,7 @@ const NOMBRE: Record<Tarea, string> = {
   x: "Ideas desde X",
   "x-idea": "Idea de X en la app",
   "hudl-clips": "Clips de Hudl de los rivales",
+  "clips-video": "Vídeos editados del Laboratorio",
 };
 
 const TARDA: Record<Tarea, string> = {
@@ -132,6 +133,7 @@ const TARDA: Record<Tarea, string> = {
   x: "unos minutos",
   "x-idea": "entre diez minutos y una hora: programar, comprobar y publicar",
   "hudl-clips": "unos diez segundos por clip nuevo",
+  "clips-video": "unos minutos por vídeo",
 };
 
 /** Lo que dice el pie de cada panel. */
@@ -678,6 +680,7 @@ export default function AjustesPage() {
     x: deTarea("x"),
     "x-idea": deTarea("x-idea"),
     "hudl-clips": deTarea("hudl-clips"),
+    "clips-video": deTarea("clips-video"),
   } satisfies Record<Tarea, EstadoEncargo>;
 
   const ocupada = (tarea: Tarea) =>

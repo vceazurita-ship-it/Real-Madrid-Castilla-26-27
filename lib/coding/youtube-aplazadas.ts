@@ -93,7 +93,7 @@ export async function resumenAplazadas() {
 }
 
 /** Paso 1: abre la copia. */
-export async function empiezaAplazada(o: { bytes: number; tipo: string; titulo: string; descripcion: string }) {
+export async function empiezaAplazada(o: { bytes: number; tipo: string; titulo: string; descripcion: string; listaId?: string; listaNombre?: string }) {
   const ajustes = await leeAjustes();
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const extension = /webm/i.test(o.tipo) ? "webm" : /quicktime/i.test(o.tipo) ? "mov" : "mp4";
@@ -112,8 +112,9 @@ export async function empiezaAplazada(o: { bytes: number; tipo: string; titulo: 
     titulo: o.titulo,
     descripcion: o.descripcion,
     privacidad: ajustes.privacidad,
-    listaId: ajustes.listaId,
-    listaNombre: ajustes.listaNombre,
+    /* 29/11/2026: la lista del rival si quien sube la dice; si no, la de los ajustes. */
+    listaId: o.listaId || ajustes.listaId,
+    listaNombre: o.listaId ? (o.listaNombre ?? "") : ajustes.listaNombre,
     estado: "subiendo",
     creado: new Date().toISOString(),
     intentos: 0,

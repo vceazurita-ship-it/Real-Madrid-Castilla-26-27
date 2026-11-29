@@ -258,6 +258,18 @@ export const ACTUALIZACIONES: Actualizacion[] = [
 
   /* ---------- Cuando se pide ---------- */
   {
+    /* 29/11/2026: scripts/clips-montaje.mjs (encargo `clips-video`). Sólo el administrador. */
+    clave: "clips-video",
+    nombre: "Vídeos editados del Laboratorio (Opta)",
+    alimenta: "Jugadores rivales en vídeo y Clips de los nuestros: el vídeo montado con los clips, los segundos y el jugador marcado por el analista",
+    fuente: "Opta ProVision (sólo los clips que hay que volver a pedir) y lo que ya está en el almacén de vídeo",
+    cuando: "Al pulsar «Volver a montar» en el editor de clips",
+    grupo: "mano",
+    docs: ["opta:clips-jugador-edicion", "opta:clips-castilla-edicion"],
+    encargo: "clips-video",
+    enlace: "/laboratorio/jugadores-rival",
+  },
+  {
     clave: "carpeta",
     nombre: "Análisis visual del rival",
     alimenta: "Las láminas por jornada de ABP y Área del rival",

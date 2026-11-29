@@ -16,19 +16,31 @@
  * - la lista con casillas: descargar los elegidos, todos, el vídeo completo
  *   (carátula + todos) o la carátula.
  *
- * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-castilla)
- * y en /api/video (la carpeta `privado/` sólo para el administrador). Lo nuevo
- * aparece sin publicar nada: la página lee el documento en cada visita.
+ * EDITAR EL VÍDEO COMPLETO (29/11/2026, el analista: «lo mismo para los clips
+ * de nuestros propios jugadores tras partido», sin YouTube): «Editar clips»
+ * abre el editor (components/laboratorio/EditorClips.tsx): quitar, poner,
+ * reordenar, segundos antes y después, marcar al jugador en el fotograma de
+ * cada clip (la lupa automática está apagada) y «Pedir más clips» (balones que
+ * le llegan en el último tercio). «Volver a montar» rehace el completo en el
+ * ordenador del club (encargo `clips-video`); los clips quitados siguen en la
+ * lista para descargarlos.
+ *
+ * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-castilla
+ * y /api/opta/clips-edicion) y en /api/video (la carpeta `privado/` sólo para
+ * el administrador). Lo nuevo aparece sin publicar nada: la página lee el
+ * documento en cada visita.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Film, ListChecks, Repeat, SquareCheck, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, Download, Film, ListChecks, Repeat, Scissors, SquareCheck, Square } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { AbpHeader } from "@/components/abp/ui";
 import { useEscudos } from "@/components/data/graficas";
-import { enApp, minutoClip, type CategoriaClip, type ClipPropio, type DocClipsCastilla } from "@/lib/opta-clips-castilla";
+import { EditorClips } from "@/components/laboratorio/EditorClips";
+import { claveCastilla, faltaMarcar, listaDeTrabajo, montajePendiente, normalizaDocEdicion, type DocEdicionClips, type EdicionClips } from "@/lib/clips-edicion";
+import { cortesBaseCastilla, enApp, minutoClip, type CategoriaClip, type ClipPropio, type DocClipsCastilla } from "@/lib/opta-clips-castilla";
 
 const FILTROS: { key: "todos" | CategoriaClip | "conBalon"; label: string }[] = [
   { key: "todos", label: "Todos" },
@@ -67,6 +79,10 @@ export default function ClipsPropiosPage() {
   const [elegidos, setElegidos] = useState<Set<number>>(new Set());
   const video = useRef<HTMLVideoElement>(null);
   const escudoDe = useEscudos();
+  /* Lo editado a mano (29/11/2026), el editor abierto y el testigo para volver a leer tras un montaje. */
+  const [ediciones, setEdiciones] = useState<DocEdicionClips>({ jugadores: {} });
+  const [editando, setEditando] = useState(false);
+  const [testigo, setTestigo] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -78,13 +94,24 @@ export default function ClipsPropiosPage() {
         else setError(j?.error ?? "No se ha podido leer.");
       })
       .catch(() => vivo && setError("No se ha podido leer."));
+    fetch("/api/opta/clips-edicion?seccion=castilla", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => vivo && j?.ok && setEdiciones(normalizaDocEdicion(j.doc, "castilla")))
+      .catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [testigo]);
 
   const partido = doc?.partidos.find((p) => p.partido === partidoId) ?? doc?.partidos[0];
   const jugador = partido?.jugadores.find((j) => j.playerId === jugadorId) ?? partido?.jugadores[0];
+  const claveEd = partido && jugador ? claveCastilla(partido.partido, jugador.playerId) : "";
+  const edicion = claveEd ? (ediciones.jugadores[claveEd] ?? null) : null;
+  const baseEditor = useMemo(() => (partido && jugador ? cortesBaseCastilla(partido, jugador) : []), [partido, jugador]);
+  const sinMarcar = useMemo(() => faltaMarcar(listaDeTrabajo(baseEditor, edicion)).length, [baseEditor, edicion]);
+  const montando = montajePendiente(edicion, jugador?.montaje);
+  const guardaEdicion = useCallback((clave: string, e: EdicionClips) => setEdiciones((d) => ({ jugadores: { ...d.jugadores, [clave]: e } })), []);
+  const recarga = useCallback(() => setTestigo((n) => n + 1), []);
   const visibles = useMemo(() => (jugador?.clips ?? []).filter((c) => pasa(c, filtro)), [jugador, filtro]);
   const clip = visibles[Math.min(actual, Math.max(visibles.length - 1, 0))];
 
@@ -227,8 +254,22 @@ export default function ClipsPropiosPage() {
                       </div>
                       <p className="mt-1 text-[11px] text-white/40"><span className="max-md:hidden">Flechas ← → del teclado para pasar de clip. </span>Con «Seguidos», al acabar uno empieza el siguiente.</p>
 
+                      {/* Editar el vídeo completo por clips (29/11/2026). */}
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <button type="button" onClick={() => setEditando(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3.5 text-sm font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
+                          <Scissors className="h-4 w-4" /> Editar clips del completo
+                        </button>
+                        {montando ? (
+                          <span className="text-[12px] text-white/55">Montaje pedido al ordenador del club</span>
+                        ) : sinMarcar ? (
+                          <button type="button" onClick={() => setEditando(true)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-amber-200 hover:underline">
+                            <Crosshair className="h-3.5 w-3.5" /> Te falta indicar al jugador en {sinMarcar === 1 ? "1 clip" : `${sinMarcar} clips`}
+                          </button>
+                        ) : null}
+                      </div>
+
                       {/* Descargas. */}
-                      <div className="mt-4 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         <button
                           type="button"
                           disabled={!elegidos.size}
@@ -322,6 +363,7 @@ export default function ClipsPropiosPage() {
                                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_CAT[c.cat] }} />
                                   <span className="w-9 shrink-0 tabular-nums text-white/50">{minutoClip(c.segundo)}</span>
                                   <span className="min-w-0 truncate text-white/85">{c.que}</span>
+                                  {c.fuera ? <span className="shrink-0 text-[10.5px] text-white/40">fuera del completo</span> : null}
                                   <span className="ml-auto shrink-0 tabular-nums text-white/35">{Math.round(c.dura)}s</span>
                                 </button>
                               </div>
@@ -331,6 +373,25 @@ export default function ClipsPropiosPage() {
                       </ol>
                     </aside>
                   </div>
+                )}
+
+                {editando && jugador && claveEd && (
+                  <EditorClips
+                    key={claveEd}
+                    seccion="castilla"
+                    clave={claveEd}
+                    nombre={jugador.nombre}
+                    subtitulo={`vs ${partido.rival} · ${fechaCorta(partido.fecha)} · ${jugador.rol} · vídeo completo con la carátula`}
+                    base={baseEditor}
+                    fotos={jugador.fotos ?? {}}
+                    candidatos={jugador.candidatos ?? []}
+                    edicion={edicion}
+                    montaje={jugador.montaje}
+                    vista={{ clips: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, `${enApp(c.ruta)}?v=${encodeURIComponent(jugador.en ?? "")}`])) }}
+                    onGuardado={(e) => guardaEdicion(claveEd, e)}
+                    onMontado={recarga}
+                    onCerrar={() => setEditando(false)}
+                  />
                 )}
               </>
             )}

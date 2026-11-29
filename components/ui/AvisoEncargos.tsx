@@ -30,6 +30,7 @@ const NOMBRE: Record<Tarea, string> = {
   x: "Ideas desde X",
   "x-idea": "Idea de X en la app",
   "hudl-clips": "Clips de Hudl de los rivales",
+  "clips-video": "Vídeos editados del Laboratorio",
 };
 
 export function AvisoEncargos() {
@@ -72,7 +73,8 @@ export function AvisoEncargos() {
                   texto: encargo.resultado?.replace(/^RESUMEN:\s*/i, "").slice(0, 160),
                   ok: encargo.ok !== false,
                   /* 22/11/2026: una idea de X que ha salido lleva a verla (la pantalla, su pestaña y el elemento resaltado). */
-                  href: tarea === "x-idea" && encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
+                  /* 29/11/2026: y un vídeo editado del Laboratorio, a su sección. */
+                  href: (tarea === "x-idea" || tarea === "clips-video") && encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
                   clave: `${tarea}:${encargo.hechoEn}`,
                 });
               }

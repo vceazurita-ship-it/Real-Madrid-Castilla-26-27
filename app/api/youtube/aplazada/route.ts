@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
           tipo: String(cuerpo.tipo ?? "video/mp4"),
           titulo: String(cuerpo.titulo ?? "Vídeo del coding"),
           descripcion: String(cuerpo.descripcion ?? ""),
+          ...(cuerpo.listaId ? { listaId: String(cuerpo.listaId), listaNombre: String(cuerpo.listaNombre ?? "") } : {}),
         })),
       });
     }

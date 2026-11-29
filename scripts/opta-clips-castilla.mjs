@@ -33,18 +33,26 @@
  *    se lee por /api/opta/clips-castilla). Se quedan los últimos
  *    PARTIDOS_GUARDADOS partidos: los de antes se borran de B2 y del documento.
  *
+ * 6. EDITADO A MANO (29/11/2026). Cada clip deja su fotograma JPG en B2 (la
+ *    imagen en la que el analista toca al jugador) y cada jugador, sus
+ *    `candidatos` (balones que le llegan en el último tercio y no están en
+ *    ningún clip) para «Pedir más clips». Un jugador con el vídeo editado a
+ *    mano (`opta:clips-castilla-edicion`) NO se vuelve a cortar aquí: lo monta
+ *    scripts/opta-clips-castilla-edicion.mjs con SU lista. La lupa automática,
+ *    apagada por defecto («las lupas no señalan al jugador correcto»):
+ *    --lupa-auto la enciende y --mide-lupa la compara con las marcas del analista.
+ *
  * Termina con «RESUMEN: …». Códigos: 0 bien · 8 falta el Chrome de Opta o su
  * sesión · 1 fallo.
  */
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { baseConfigurada, guardaDoc, leeDocs } from "./docs-base.mjs";
 import { abreChromeOpta, conectaOpta } from "./opta-ssql.mjs";
 import { grupoDe } from "./opta-rasgos-jugador.mjs";
+import { duracion, ESCALA, ffmpeg, fotograma, hayVision, INTERMEDIO, marcaYComprime, pideBrutos, rutaFoto, SALIDA, saltos } from "./clips-comun.mjs";
 
 const require = createRequire(import.meta.url);
 require("./cargador-ts.cjs");
@@ -52,12 +60,10 @@ const { entorno } = require("./supabase-local.cjs");
 for (const [k, v] of Object.entries(entorno() ?? {})) if (!process.env[k]) process.env[k] = v;
 
 const { PUESTO_OPTA } = require("../lib/opta.ts");
+const E = require("../lib/clips-edicion.ts");
 const b2 = require("./b2.cjs");
 const { caratulaJpeg, fotoDeCasa } = require("./caratula-node.cjs");
-const { hayVision, relojDeClips, analiza, kitDe, pinta, DESFASE_POR_DEFECTO } = require("./vision/marca.cjs");
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const FFMPEG = path.join(RAIZ, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 const CLAVE = "opta:clips-castilla";
 const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
 /* Los fijos, por el nombre de Opta (sin tildes, en minúsculas). */
@@ -74,7 +80,11 @@ const TOPE_CLIP = 16;
 | el desfase de Opta se lee en el reloj del marcador de CADA clip (c4: varía de clip a
 | clip, de 3 a 10 s) y sólo se marca a quien lleva su camiseta.
 */
-const VERSION = "c4";
+/* c5 (29/11/2026): sin lupa automática, con fotograma por clip y candidatos. */
+const VERSION = "c5";
+const LUPA_AUTO = process.argv.includes("--lupa-auto");
+const MIDE_LUPA = process.argv.includes("--mide-lupa");
+const MAX_CANDIDATOS = 10;
 
 const arg = (n) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -104,7 +114,8 @@ if (!VER && !b2.configurado()) await fin(1, "falta la llave de B2");
 /*  EL PARTIDO Y SUS NÚMEROS                                           */
 /* ------------------------------------------------------------------ */
 
-const docs = await leeDocs([CLAVE, "opta:partidos", "opta:jugadores", "opta:castilla-partidos"]);
+const docs = await leeDocs([CLAVE, E.CLAVE_EDICION_CASTILLA, "opta:partidos", "opta:jugadores", "opta:castilla-partidos"]);
+const ediciones = E.normalizaDocEdicion(docs[E.CLAVE_EDICION_CASTILLA], "castilla").jugadores;
 const tabla = (t) => (t?.cols ? t.filas.map((f) => Object.fromEntries(t.cols.map((c, i) => [c, f[i]]))) : []);
 const jugadoresOpta = tabla(docs["opta:jugadores"]);
 
@@ -166,7 +177,7 @@ let eventos;
 try {
   S ??= { sseas: [await opta.temporada()] };
   const t = await opta.consulta(
-    `SELECT game.gameId as partido, event.period as parte, event.gameClock as segundo, event.gameEventIndex AS idx, event.playType as tipo, event.primaryPlayerId AS jugadorId, [EventX|EVENT],[PassEndX|EVENT],[PsCompleted|EVENT],[Chance|EVENT],[Position|EVENT], event.q1 AS largo, event.q2 AS centro, event.q5 AS falta, event.q6 AS corner FROM team BY event WHERE game.gameId IN ('${partido.partido.replace(/[^a-z0-9]/gi, "")}') AND event.playType IN (${TIPOS.map((x) => `'${x}'`).join(",")}) ORDER BY event.gameEventIndex DEFAULT LIMIT 9000`,
+    `SELECT game.gameId as partido, event.period as parte, event.gameClock as segundo, event.gameEventIndex AS idx, event.playType as tipo, event.primaryPlayerId AS jugadorId, event.receiverPlayerId AS receptorId, [EventX|EVENT],[PassEndX|EVENT],[PassEndY|EVENT],[PsCompleted|EVENT],[Chance|EVENT],[xPVAdded|EVENT],[Position|EVENT], event.q1 AS largo, event.q2 AS centro, event.q5 AS falta, event.q6 AS corner FROM team BY event WHERE game.gameId IN ('${partido.partido.replace(/[^a-z0-9]/gi, "")}') AND event.playType IN (${TIPOS.map((x) => `'${x}'`).join(",")}) ORDER BY event.gameEventIndex DEFAULT LIMIT 9000`,
     S,
     "team t",
   );
@@ -176,6 +187,8 @@ try {
     const e = {
       parte: Number(f.parte), segundo: Number(f.segundo), idx: Number(f.idx) || 0, tipo: String(f.tipo), jugadorId: String(f.jugadorId),
       x: Number(f["EventX|EVENT"]) || 0, finX: f["PassEndX|EVENT"] == null ? null : Number(f["PassEndX|EVENT"]),
+      finY: f["PassEndY|EVENT"] == null ? null : Number(f["PassEndY|EVENT"]),
+      receptorId: f.receptorId ? String(f.receptorId) : null, xPV: typeof f["xPVAdded|EVENT"] === "number" ? f["xPVAdded|EVENT"] : 0,
       ok: f["PsCompleted|EVENT"] === "Yes", ocasion: f["Chance|EVENT"] === "Yes", posicion: f["Position|EVENT"] ? String(f["Position|EVENT"]) : "",
       largo: f.largo === true, centro: f.centro === true, falta: f.falta === true, corner: f.corner === true,
     };
@@ -315,50 +328,43 @@ function clipsDe(id) {
   });
 }
 
+/*
+| «PEDIR MÁS CLIPS» (29/11/2026). Todas sus acciones ya tienen clip; lo que
+| falta son los balones que le LLEGAN: pases de un compañero que recibe en el
+| último tercio (desmarques y apoyos) y que no salen en ninguno de sus clips.
+| Lo más valioso primero (el xPV del pase), sin dos en los mismos 8 segundos.
+*/
+function candidatosDe(id, clips) {
+  const enClip = (e) => clips.some((c) => c.parte === e.parte && e.segundo >= c.segundo - c.antes && e.segundo <= c.segundo + c.despues);
+  const elegidos = [];
+  const recibe = eventos
+    .filter((e) => e.tipo === "Pass" && e.ok && e.receptorId === id && e.jugadorId !== id && (e.finX ?? 0) >= 66 && !enClip(e))
+    .sort((a, b) => (b.xPV ?? 0) - (a.xPV ?? 0) || (b.finX ?? 0) - (a.finX ?? 0));
+  for (const e of recibe) {
+    if (elegidos.length >= MAX_CANDIDATOS) break;
+    if (elegidos.some((c) => c.parte === e.parte && Math.abs(c.segundo - e.segundo) < 8)) continue;
+    const area = (e.finX ?? 0) >= 83 && (e.finY ?? 50) >= 21 && (e.finY ?? 50) <= 79;
+    const quien = delCastilla.get(e.jugadorId)?.jugador ?? "un compañero";
+    elegidos.push({
+      clave: `${partido.partido}|${e.parte}|${e.segundo}`, partido: partido.partido, parte: e.parte, segundo: e.segundo, tipo: "Pass",
+      que: area ? "Recibe en el área" : "Recibe en el último tercio", antes: 3, despues: 5, fecha: partido.fecha, rival: partido.rival,
+      xPV: e.xPV ? Math.round(e.xPV * 1000) / 1000 : null,
+      porque: [`le da el balón ${quien}`, area ? "dentro o al borde del área" : "en el último tercio", e.xPV ? `xPV del pase ${e.xPV.toFixed(3).replace(".", ",")}` : ""].filter(Boolean).join(" · "),
+    });
+  }
+  return elegidos.sort((a, b) => a.parte - b.parte || a.segundo - b.segundo);
+}
+
 /* ------------------------------------------------------------------ */
 /*  EL VÍDEO                                                           */
 /* ------------------------------------------------------------------ */
 
 const FUENTE = ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf"].find((f) => fs.existsSync(f));
-const ESCALA = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,fps=25,setsar=1";
-/*
-| CALIDAD (27/11/2026, el analista: «los vídeos no pueden perder tanta calidad»):
-| antes cada corte se comprimía DOS veces a ~400-450 kb/s (al cortar y al
-| pintar la marca), y en 720p eso es papilla. Ahora se corta a un intermedio
-| casi sin pérdida (INTERMEDIO) y se comprime UNA sola vez al final, a CRF 20
-| con techo de 2,5 Mb/s (≈ 18 MB por minuto como mucho; en la práctica bastante
-| menos, el césped comprime bien). Vigilar el hueco de B2 con --ver.
-*/
-const SALIDA = ["-an", "-c:v", "libx264", "-preset", "medium", "-tune", "film", "-crf", "20", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
-const INTERMEDIO = ["-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
+/* ESCALA, SALIDA, INTERMEDIO, ffmpeg y duracion viven en scripts/clips-comun.mjs (29/11/2026), comunes con el vídeo de los rivales. */
 const corta = (t, n) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const texto = (fichero, x, y, tam, color, borde = 12) =>
   `drawtext=expansion=none:fontfile=fuente.ttf:textfile=${fichero}:x=${x}:y=${y}:fontsize=${tam}:fontcolor=${color}:box=1:boxcolor=0x0B0F14@0.72:boxborderw=${borde}`;
 const minutoDe = (s) => `${Math.floor(s / 60) + 1}'`;
-
-function ffmpeg(args, cwd, tope = 180_000) {
-  return new Promise((ok) => {
-    const p = spawn(FFMPEG, ["-y", "-loglevel", "error", ...args], { cwd, windowsHide: true });
-    let err = "";
-    p.stderr.on("data", (d) => (err += d));
-    const reloj = setTimeout(() => p.kill(), tope);
-    p.on("close", (c) => {
-      clearTimeout(reloj);
-      ok(c === 0 ? null : err.slice(0, 300) || `ffmpeg ${c}`);
-    });
-  });
-}
-function duracion(dir, fichero) {
-  return new Promise((ok) => {
-    const p = spawn(FFMPEG, ["-hide_banner", "-i", fichero], { cwd: dir, windowsHide: true });
-    let err = "";
-    p.stderr.on("data", (d) => (err += d));
-    p.on("close", () => {
-      const m = err.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
-      ok(m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null);
-    });
-  });
-}
 
 /* Los números del partido para la carátula (hasta 6; el portero, los suyos). */
 function metricasDe(id, portero) {
@@ -405,6 +411,11 @@ for (const j of elegidos) {
   const ya = ficha.jugadores.find((x) => x.playerId === j.id);
   if (ya && ya.version === VERSION && !REHACER) {
     console.log(`  · ${j.nombre}: ya está (${ya.clips.length} clips)`);
+    continue;
+  }
+  /* Editado a mano (29/11/2026): se queda como lo dejó el analista; lo monta opta-clips-castilla-edicion.mjs. */
+  if (ya && ediciones[E.claveCastilla(partido.partido, j.id)]?.cortes.length) {
+    console.log(`  · ${j.nombre}: editado a mano en el Laboratorio; no se vuelve a cortar`);
     continue;
   }
   const posicion = puestoDe(j.id);
@@ -459,78 +470,58 @@ for (const j of elegidos) {
   | El momento exacto de cada clip (26/11/2026, segunda vuelta): Opta corta por
   | trozos y cada clip llega adelantado una cantidad distinta (de 3 a 10 s el
   | 20/11). Se pide de sobra, se lee el reloj del marcador dentro del propio
-  | clip (scripts/vision/reloj.py) y se corta de antes a después de verdad.
+  | clip y se corta de antes a después de verdad (scripts/clips-comun.mjs).
   */
-  const SOBRA = 12;
-  const brutos = [];
-  for (const [n, c] of clips.entries()) {
-    const v = await opta.video({ partido: partido.partido, fecha: partido.fecha, parte: c.parte, segundo: c.segundo, tipo: c.tipo }, c.antes, c.despues + SOBRA);
-    if (v.sesion) {
-      await guarda();
-      opta.cierra();
-      await fin(8, `la sesión de Opta ha caducado tras ${hechos} jugadores: entra en ProVision en el Chrome de Opta del club`);
-    }
-    if (!v.url) {
-      console.log(`      ${minutoDe(c.segundo)} ${c.que}: Opta no da el vídeo (${v.error ?? "sin enlace"})`);
-      continue;
-    }
-    const k = String(n + 1).padStart(3, "0");
-    const error = await ffmpeg(["-i", v.url, "-t", String(c.antes + c.despues + SOBRA), "-an", "-c", "copy", `r${k}.mp4`], TMP);
-    if (error) {
-      console.log(`      ${minutoDe(c.segundo)} ${c.que}: ${error.split(/\r?\n/)[0]}`);
-      continue;
-    }
-    brutos.push({ c, k, bruto: `r${k}.mp4`, inicioPedido: c.segundo - c.antes });
+  let brutos;
+  try {
+    brutos = await pideBrutos({ dir: TMP, cortes: clips, pide: (c, a, d) => opta.video({ partido: partido.partido, fecha: partido.fecha, parte: c.parte, segundo: c.segundo, tipo: c.tipo }, a, d) });
+  } catch (e) {
+    if (!e.sesion) throw e;
+    await guarda();
+    opta.cierra();
+    await fin(8, `la sesión de Opta ha caducado tras ${hechos} jugadores: entra en ProVision en el Chrome de Opta del club`);
   }
-  const relojes = await relojDeClips({ dir: TMP, lista: brutos, ffmpeg: FFMPEG });
-  /* Lo que se adelanta cada clip; sin reloj leído, la mediana de los de su parte. */
-  const adelanto = brutos.map((b, i) => (relojes[i] == null ? null : b.inicioPedido - relojes[i]));
-  const medianaParte = (parte) => {
-    const v = adelanto.filter((x, i) => x != null && brutos[i].c.parte === parte).sort((a, b) => a - b);
-    return v.length ? v[Math.floor(v.length / 2)] : DESFASE_POR_DEFECTO;
-  };
-  const leidos = adelanto.filter((x) => x != null).length;
-  console.log(`      reloj leído en ${leidos} de ${brutos.length} clips · adelanto de Opta: ${[1, 2].map((p) => `${p}.ª parte ${medianaParte(p)} s`).join(" · ")}`);
+  const salta = await saltos({ dir: TMP, brutos });
 
+  const fotos = { ...(ya?.fotos ?? {}) };
   const cortados = [];
-  for (const [i, { c, k, bruto }] of brutos.entries()) {
-    const salta = Math.max(0, adelanto[i] ?? medianaParte(c.parte));
+  for (const [i, b] of brutos.entries()) {
+    const { c, n, bruto } = b;
+    const k = String(n + 1).padStart(3, "0");
+    /* El fotograma del instante de la acción (29/11/2026): la imagen en la que el analista toca al jugador. */
+    const clave = `${partido.partido}|${c.parte}|${c.segundo}`;
+    if (!fotos[clave]) {
+      const jpg = await fotograma({ dir: TMP, bruto, en: salta[i] + c.antes, salida: `f${k}.jpg` });
+      if (jpg) {
+        const ruta = rutaFoto(carpeta, clave);
+        try {
+          await b2.sube(ruta, jpg, "image/jpeg");
+          fotos[clave] = ruta;
+        } catch (e) {
+          console.log(`      fotograma sin subir (${e?.message || e})`);
+        }
+      }
+    }
     fs.writeFileSync(path.join(TMP, `a${k}.txt`), corta(c.que, 46));
     fs.writeFileSync(path.join(TMP, `b${k}.txt`), corta(`${j.nombre} · vs ${partido.rival} · ${fechaCorta} · ${minutoDe(c.segundo)}`, 80));
     const vf = [ESCALA, texto(`a${k}.txt`, 36, "h-132", 36, "0xC8A96B", 14), texto(`b${k}.txt`, 36, "h-72", 24, "0xD7DEE6", 10)].join(",");
-    const error = await ffmpeg(["-ss", String(salta), "-i", bruto, "-t", String(c.antes + c.despues), "-vf", vf, ...INTERMEDIO, `k${k}.mp4`], TMP);
+    const error = await ffmpeg(["-ss", String(salta[i]), "-i", bruto, "-t", String(c.antes + c.despues), "-vf", vf, ...INTERMEDIO, `k${k}.mp4`], TMP);
     fs.rmSync(path.join(TMP, bruto), { force: true });
     if (error) {
       console.log(`      ${minutoDe(c.segundo)} ${c.que}: ${error.split(/\r?\n/)[0]}`);
       continue;
     }
-    /* Primera pasada de la marca: quién está en el balón y con qué camiseta. */
-    const an = await analiza({ dir: TMP, entrada: `k${k}.mp4`, segundo: c.antes, json: `a${k}.json` });
-    cortados.push({ c, k, cabeza: an?.cabeza ?? null, reloj: adelanto[i] != null });
+    cortados.push({ c: { ...c, partido: partido.partido }, k: `k${k}.mp4`, m: `m${k}.mp4` });
   }
 
-  /*
-  | La camiseta de ESTE jugador en este partido: la de quien lleva el balón en
-  | sus clips con balón y sin pérdida (pase, control, conducción: el balón es
-  | suyo seguro). Sólo se marca a quien la lleva; sin camiseta clara, nada.
-  */
-  const kit = kitDe(cortados.filter((x) => x.c.cat === "balon").map((x) => x.cabeza));
-  if (hayVision()) {
-    const conBalon = cortados.filter((x) => x.c.cat === "balon");
-    /* Para ver por qué no sale: cuántos clips con balón dieron color y cuáles. */
-    console.log(`      clips con balón: ${conBalon.length} · con color: ${conBalon.filter((x) => x.cabeza).length} · ${conBalon.map((x) => (x.cabeza ? x.cabeza.map((v) => Math.round(v)).join("/") : "—")).join("  ")}`);
-    console.log(kit ? `      camiseta: Lab ${kit.map((x) => Math.round(x)).join(" ")}` : "      camiseta: no está clara, sin marca");
-  }
+  /* La marca: la automática sólo con --lupa-auto (29/11/2026: «fallan muchísimo»); la del analista, en el editor. */
+  await marcaYComprime({ dir: TMP, cortados, nombre: j.nombre, lupaAuto: LUPA_AUTO, mideLupa: MIDE_LUPA, conBalon: (c) => c.cat === "balon", grupo: () => "partido", salidaExtra: ["-movflags", "+faststart"] });
+  if (hayVision() && LUPA_AUTO) console.log(`      lupa automática: ${cortados.filter((x) => x.marca?.marcado).length} de ${cortados.length} clips marcados`);
   const buenos = [];
-  for (const { c, k } of cortados) {
-    const m = await pinta({ dir: TMP, entrada: `k${k}.mp4`, salida: `m${k}.mp4`, json: `a${k}.json`, nombre: j.nombre, kit, ffmpeg: FFMPEG, salidaFfmpeg: [...SALIDA, "-movflags", "+faststart"] });
-    /* Sin marca, pinta deja una copia del intermedio: se comprime aquí (la única vez). */
-    if (!m.marcado) await ffmpeg(["-i", `k${k}.mp4`, ...SALIDA, "-movflags", "+faststart", `m${k}.mp4`], TMP);
-    fs.rmSync(path.join(TMP, `k${k}.mp4`), { force: true });
-    const fichero = `m${k}.mp4`;
-    const real = await duracion(TMP, fichero);
+  for (const x of cortados) {
+    const real = await duracion(TMP, x.m);
     if (real != null && real < 1) continue;
-    buenos.push({ ...c, fichero, marcado: Boolean(m.marcado), dura: real != null ? Math.round(real * 100) / 100 : c.antes + c.despues });
+    buenos.push({ ...x.c, fichero: x.m, marcado: x.marca?.marcado ? (x.marca.quien ?? "auto") : null, dura: real != null ? Math.round(real * 100) / 100 : x.c.antes + x.c.despues });
   }
   if (!buenos.length) {
     console.log("      sin vídeo en Opta");
@@ -571,7 +562,11 @@ for (const j of elegidos) {
       const url = await b2.sube(ruta, datos, "video/mp4");
       await b2.borraVersiones(ruta).catch(() => {});
       bytes += datos.length;
-      subidos.push({ n: i + 1, url, ruta, parte: c.parte, segundo: c.segundo, que: c.que, acciones: c.acciones, cat: c.cat, dura: c.dura, ...(c.marcado ? { marcado: true } : {}) });
+      /* Desde el 29/11/2026 cada clip dice su tipo de Opta y sus segundos de verdad (el editor los necesita). */
+      subidos.push({
+        n: i + 1, url, ruta, parte: c.parte, segundo: c.segundo, tipo: c.tipo, antes: c.antes, despues: c.despues, que: c.que, acciones: c.acciones, cat: c.cat, dura: c.dura,
+        ...(c.marcado ? { marcado: c.marcado } : {}),
+      });
     }
     if (jpeg) {
       const ruta = `${carpeta}/caratula.jpg`;
@@ -598,13 +593,15 @@ for (const j of elegidos) {
 
   const entrada = {
     playerId: j.id, nombre: j.nombre, rol, diez: j.diez || undefined, minutos: min, version: VERSION, en: new Date().toISOString(),
-    metricas: metricasDe(j.id, portero), caratula, completo, clips: subidos, bytes,
+    metricas: metricasDe(j.id, portero), caratula, completo, clips: subidos, bytes, fotos,
+    /* «Pedir más clips» (29/11/2026): balones que le llegan en el último tercio y no salen en ningún clip. */
+    candidatos: candidatosDe(j.id, clips),
   };
   ficha.jugadores = [...ficha.jugadores.filter((x) => x.playerId !== j.id), entrada];
   hechos++;
   clipsTotal += subidos.length;
   bytesTotal += bytes;
-  console.log(`      ${subidos.length} clips (${subidos.filter((c) => c.marcado).length} con el jugador marcado) · ${(bytes / 1e6).toFixed(1)} MB${completo ? ` · completo ${completo.segundos} s` : ""}`);
+  console.log(`      ${subidos.length} clips (${subidos.filter((c) => c.marcado).length} con el jugador marcado) · ${(bytes / 1e6).toFixed(1)} MB${completo ? ` · completo ${completo.segundos} s` : ""} · ${entrada.candidatos.length} candidatos`);
   await guarda();
 }
 opta.cierra();
@@ -612,14 +609,14 @@ opta.cierra();
 /* Los fijos primero, el 10 al final; dentro, por minutos. */
 ficha.jugadores.sort((a, b) => Number(Boolean(a.diez)) - Number(Boolean(b.diez)) || b.minutos - a.minutos);
 
-/* Sólo los últimos PARTIDOS_GUARDADOS partidos: lo de antes, fuera de B2 y del documento. */
+/* Sólo los últimos PARTIDOS_GUARDADOS partidos: lo de antes, fuera de B2 y del documento (fotogramas incluidos). */
 let borrados = 0;
 const quedan = Object.values(doc.partidos).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, PARTIDOS_GUARDADOS).map((p) => p.partido);
 if (!VER) {
   for (const [id, p] of Object.entries(doc.partidos)) {
     if (quedan.includes(id)) continue;
     for (const j of p.jugadores ?? []) {
-      for (const r of [...(j.clips ?? []).map((c) => c.ruta), j.caratula?.ruta, j.completo?.ruta].filter(Boolean)) {
+      for (const r of [...(j.clips ?? []).map((c) => c.ruta), ...Object.values(j.fotos ?? {}), j.caratula?.ruta, j.completo?.ruta].filter(Boolean)) {
         await b2.borraVersiones(r, { todas: true }).catch(() => {});
         borrados++;
       }

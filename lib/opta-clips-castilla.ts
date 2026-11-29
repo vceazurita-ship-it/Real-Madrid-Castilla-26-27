@@ -11,6 +11,8 @@
  * Sin datos aquí (el repo es público): sólo tipos y una limpieza.
  */
 
+import type { CandidatoClip, CorteEditado, MontajeHecho } from "@/lib/clips-edicion";
+
 export const CLAVE_CLIPS_CASTILLA = "opta:clips-castilla";
 
 /** Con balón · sin balón · con balón y sin balón · pérdida (para filtrar). */
@@ -28,6 +30,14 @@ export type ClipPropio = {
   acciones: number;
   cat: CategoriaClip;
   dura: number;
+  /* Desde el 29/11/2026 (c5): el tipo de Opta y los segundos de verdad alrededor de la acción. */
+  tipo?: string;
+  antes?: number;
+  despues?: number;
+  /** Quitado del vídeo completo en el editor (sigue para descargar). */
+  fuera?: boolean;
+  /** Quién marcó al jugador en el clip. */
+  marcado?: "analista" | "auto" | boolean;
 };
 
 export type MetricaPartido = { label: string; valor: string };
@@ -45,6 +55,12 @@ export type JugadorClipsPropios = {
   clips: ClipPropio[];
   bytes?: number;
   en?: string;
+  /** El fotograma de cada clip en B2, por su clave `partido|parte|segundo` (29/11/2026). */
+  fotos?: Record<string, string>;
+  /** Balones que le llegan en el último tercio y no salen en ningún clip: «Pedir más clips». */
+  candidatos?: CandidatoClip[];
+  /** Cómo fue el último «Volver a montar». */
+  montaje?: MontajeHecho;
 };
 
 export type PartidoClipsPropios = { partido: string; fecha: string; rival: string; marcador: string; jugadores: JugadorClipsPropios[] };
@@ -64,6 +80,31 @@ export function normalizaClipsCastilla(crudo: unknown): DocClipsCastilla {
     }))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   return { actualizado: typeof d.actualizado === "string" ? d.actualizado : undefined, partidos };
+}
+
+/**
+ * Los clips de un jugador en la forma del editor (lib/clips-edicion.ts). Los
+ * cortados antes del 29/11/2026 no guardaban sus segundos: 4 s antes de la
+ * primera acción (lo de siempre) y el resto después; sin tipo, como pase.
+ */
+export function cortesBaseCastilla(p: Pick<PartidoClipsPropios, "partido" | "fecha" | "rival">, j: JugadorClipsPropios): CorteEditado[] {
+  return j.clips.map((c) => {
+    const antes = c.antes ?? 4;
+    return {
+      clave: `${p.partido}|${c.parte}|${c.segundo}`,
+      partido: p.partido,
+      parte: c.parte,
+      segundo: c.segundo,
+      tipo: c.tipo ?? "Pass",
+      fortaleza: c.cat,
+      que: c.que,
+      antes,
+      despues: c.despues ?? Math.max(1, Math.round((c.dura - antes) * 2) / 2),
+      fecha: p.fecha,
+      rival: p.rival,
+      ...(c.fuera ? { fuera: true } : {}),
+    };
+  });
 }
 
 /** El minuto que se ve en el marcador. */
