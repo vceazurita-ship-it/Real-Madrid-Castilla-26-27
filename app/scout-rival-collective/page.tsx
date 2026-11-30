@@ -97,6 +97,7 @@ import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
 import { LineaDefensa } from "@/components/rivals/LineaDefensa";
+import { EsquemaAdversario } from "@/components/rivals/EsquemaAdversario";
 import { RepliegueParte } from "@/components/rivals/RepliegueParte";
 import { TerciosRival } from "@/components/rivals/TerciosRival";
 import { SociedadesRival } from "@/components/rivals/SociedadesRival";
@@ -2227,6 +2228,9 @@ export default function ScoutRivalCollective() {
 
           {/* Línea de 5 o línea de 4 (21/11/2026, idea de X): sus partidos partidos por el sistema de Wyscout, y el de sus últimos 3 por defecto. */}
           {!modoEdicion && rivalActivo?.EQUIPO && <LineaDefensa equipo={rivalActivo.EQUIPO} />}
+
+          {/* ¿Cambia su sistema según el rival? (30/11/2026, idea de X): su esquema de inicio frente al del adversario, partido a partido, y los partidos contra un dibujo como el nuestro (Wyscout y pizarra táctica). */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <EsquemaAdversario equipo={rivalActivo.EQUIPO} />}
 
           {/* Primera parte contra segunda (22/11/2026, idea de X): altura del bloque, territorio y duelos por parte contra la liga (Opta). */}
           {!modoEdicion && rivalActivo?.EQUIPO && <RepliegueParte equipo={rivalActivo.EQUIPO} />}
