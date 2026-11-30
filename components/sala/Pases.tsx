@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
-import { Lineas, Panel, Pastilla, S, type EnlaceJugador } from "@/components/sala/piezas";
+import { Lineas, NombreEquipo, Panel, Pastilla, S, type EnlaceJugador } from "@/components/sala/piezas";
 import { alMinuto, type Habitual } from "@/lib/sala/historial";
 import { nombreEquipoCorto, reloj, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuenciasUltimoCuarto, type Pase, type Secuencia, type TramoPase } from "@/lib/sala/pases";
@@ -197,10 +197,10 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                 setFoco(null);
                 setPlay(false);
               }}
-              className="min-h-[30px] rounded-full px-3 py-1 text-[13px] font-bold"
+              className="inline-flex min-h-[32px] items-center rounded-full px-3 py-1 text-[13px] font-bold"
               style={{ background: lado === l ? mezcla(l === "L" ? p.local.color : p.visitante.color, 30) : "transparent", color: lado === l ? S.texto : S.suave }}
             >
-              {corto(l)}
+              <NombreEquipo p={p} l={l} lado={16} />
             </button>
           ))}
         </div>
@@ -510,6 +510,15 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         </div>
         <p className="mt-1 text-[13px]" style={{ color: S.tenue }}>
           Una cadena de pases sin que el rival toque el balón, que empieza antes de la raya y la cruza con un pase completado. Por tramos, los dos equipos:
+        </p>
+        {/* 30/11/2026: la clave de color de cada barra, con su escudo (y «L-V» debajo, en ese orden). */}
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: S.suave }} aria-label="Leyenda">
+          {(["L", "V"] as Lado[]).map((l) => (
+            <span key={l} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="inline-block h-3 w-2 rounded-sm" style={{ background: l === "L" ? p.local.color : p.visitante.color }} />
+              <NombreEquipo p={p} l={l} lado={14} />
+            </span>
+          ))}
         </p>
         {/* Por tramos de 15′, los dos equipos (arriba el local). */}
         <div className="mt-2 grid grid-cols-6 gap-1.5">

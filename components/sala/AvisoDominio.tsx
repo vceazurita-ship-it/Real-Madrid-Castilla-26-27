@@ -104,10 +104,9 @@ export function AvisoDominio({ dxg, dg, nuestro, lista, sinPartidos }: { dxg: nu
           </p>
         </div>
       </div>
-      <div className="min-w-0 basis-full text-[13px] leading-snug sm:basis-auto sm:max-w-[26rem]" style={{ color: S.suave }}>
-        {sinPartidos ? (
-          <span>Aún no hay partidos de la temporada para comparar.</span>
-        ) : lista == null ? (
+      {/* 30/11/2026 (regla de los informes): sin partidos con que comparar, no se nombra la carencia. */}
+      {!sinPartidos && <div className="min-w-0 basis-full text-[13px] leading-snug sm:basis-auto sm:max-w-[26rem]" style={{ color: S.suave }}>
+        {lista == null ? (
           <span>Mirando la temporada…</span>
         ) : !asi.length ? (
           <span>
@@ -137,7 +136,7 @@ export function AvisoDominio({ dxg, dg, nuestro, lista, sinPartidos }: { dxg: nu
             </span>
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

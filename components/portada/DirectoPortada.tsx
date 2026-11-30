@@ -60,8 +60,9 @@ export function DirectoPortada() {
         type="button"
         onClick={() => void d.abre()}
         disabled={d.lanzando}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
-        style={{ background: ROJO }}
+        /* 30/11/2026: el blanco, en `style` (con `text-white`, el modo día lo pasaba a tinta oscura sobre el rojo). */
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-bold shadow-sm transition hover:brightness-110 disabled:opacity-60"
+        style={{ background: ROJO, color: "#fff" }}
       >
         <Radio className="h-4 w-4" aria-hidden />
         {d.lanzando ? "Lanzando…" : d.enMarcha ? "Ver el directo" : "Empezar directo"}

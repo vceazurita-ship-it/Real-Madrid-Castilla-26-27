@@ -11,10 +11,15 @@
  *
  * Sale de los índices del día (opta:directo y, para el administrador,
  * opta:rm): unos pocos KB, que se releen cada 2 minutos.
+ *
+ * 30/11/2026: cada equipo con su escudo y/o nombre, según la preferencia de
+ * toda la web. El escudo, sólo en Primera RFEF (`escudoDe`, el buscador de la
+ * categoría); en el primer equipo y Como/PSG/Arsenal, el nombre.
  */
 
 import { Radio } from "lucide-react";
 
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { S } from "@/components/sala/piezas";
 import { CASTILLA_EN_OPTA, nombreLista } from "@/lib/sala/liga";
 
@@ -25,10 +30,15 @@ const nombre = (e: string) => (e === CASTILLA_EN_OPTA ? "Castilla" : nombreLista
 const marcador = (g: (number | null)[]) => (g.length === 2 && g.every((x) => x != null) ? `${g[0]}-${g[1]}` : "–");
 const etiqueta = (v: Vivo) => (v.fuente === "rm" ? "Primer equipo" : v.fuente === "elite" ? "Como · PSG · Arsenal" : v.grupo === 0 ? "Grupo del Castilla" : v.grupo === 1 ? "El otro grupo" : "Primera RFEF");
 
-export function EnDirecto({ lista, actual, grande, onElige, onCastilla }: { lista: Vivo[]; actual: string; grande: boolean; onElige: (v: Vivo) => void; onCastilla?: () => void }) {
+export function EnDirecto({ lista, actual, grande, onElige, onCastilla, escudoDe }: { lista: Vivo[]; actual: string; grande: boolean; onElige: (v: Vivo) => void; onCastilla?: () => void; escudoDe?: (nombre: string) => string | null }) {
   if (!lista.length) return null;
   /* El primer equipo y el grupo del Castilla, primero. */
   const orden = [...lista].sort((a, b) => Number(b.fuente === "rm") - Number(a.fuente === "rm") || (a.grupo ?? 9) - (b.grupo ?? 9));
+  const equipo = (v: Vivo, i: 0 | 1, lado: number) => {
+    const e = v.equipos[i] ?? "";
+    const escudo = v.fuente === "castilla" && escudoDe ? escudoDe(e === CASTILLA_EN_OPTA ? "Real Madrid Castilla" : e) : null;
+    return <EtiquetaEquipo nombre={nombre(e)} escudo={escudo} lado={lado} className={i === 0 ? "flex-row-reverse" : ""} />;
+  };
   if (grande) {
     return (
       <section aria-label="Partidos en directo" className="mt-4 rounded-2xl p-4 sm:p-5" style={{ background: S.panel, border: `1px solid ${S.borde}` }}>
@@ -49,17 +59,19 @@ export function EnDirecto({ lista, actual, grande, onElige, onCastilla }: { list
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: S.tenue }}>{etiqueta(v)}</span>
-                  <span className="block truncate text-[16px] font-bold" style={{ color: S.texto }}>
-                    {nombre(v.equipos[0] ?? "")} – {nombre(v.equipos[1] ?? "")}
+                  {/* 30/11/2026: local y visitante con el marcador en medio, como en la tira (antes el marcador iba aparte, a la derecha). */}
+                  <span className="mt-0.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-[16px] font-bold" style={{ color: S.texto }}>
+                    <span className="flex min-w-0 justify-end">{equipo(v, 0, 22)}</span>
+                    <span className="font-mono text-[22px] tabular-nums">{marcador(v.goles)}</span>
+                    <span className="flex min-w-0">{equipo(v, 1, 22)}</span>
                   </span>
                 </span>
-                <span className="font-mono text-[22px] font-bold tabular-nums" style={{ color: S.texto }}>{marcador(v.goles)}</span>
               </button>
             </li>
           ))}
         </ul>
         {onCastilla && (
-          <button type="button" onClick={onCastilla} className="mt-3 text-[13px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+          <button type="button" onClick={onCastilla} className="mt-3 min-h-[32px] text-[13px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
             O ver el último partido del Castilla
           </button>
         )}
@@ -79,11 +91,11 @@ export function EnDirecto({ lista, actual, grande, onElige, onCastilla }: { list
             type="button"
             onClick={() => onElige(v)}
             aria-pressed={es}
-            className="inline-flex min-h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold"
+            className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold"
             style={{ background: es ? "rgba(255,77,109,0.22)" : "rgba(255,255,255,0.03)", color: es ? S.texto : S.suave, border: `1px solid ${es ? "rgba(255,90,120,0.7)" : S.borde}` }}
-            title={etiqueta(v)}
+            title={`${etiqueta(v)} · ${nombre(v.equipos[0] ?? "")} – ${nombre(v.equipos[1] ?? "")}`}
           >
-            {nombre(v.equipos[0] ?? "")} <b className="font-mono tabular-nums">{marcador(v.goles)}</b> {nombre(v.equipos[1] ?? "")}
+            {equipo(v, 0, 16)} <b className="font-mono tabular-nums">{marcador(v.goles)}</b> {equipo(v, 1, 16)}
           </button>
         );
       })}
