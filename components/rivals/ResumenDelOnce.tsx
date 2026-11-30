@@ -100,7 +100,7 @@ function rotulosDelOnce(fichas: FichaResumen[]): Map<string, string> {
 
 function Ficha({ ficha, rotulo, activa, onClick }: { ficha: FichaResumen; rotulo: string; activa: boolean; onClick: () => void }) {
   const anillo =
-    ficha.veredicto?.tipo === "peligro" ? "border-red-400" : ficha.veredicto?.tipo === "explotable" ? "border-emerald-400" : "border-white/25";
+    ficha.veredicto?.tipo === "peligro" ? (ficha.muestraCorta ? "border-amber-300" : "border-red-400") : ficha.veredicto?.tipo === "explotable" ? "border-emerald-400" : "border-white/25";
 
   return (
     <button
@@ -273,7 +273,7 @@ export function ResumenDelOnce({
               fuera de su sitio
             </span>
           )}
-          {cortos.length > 0 && <span>{ancho ? "Muestra corta" : "* muestra corta"}: menos de 450′ en Wyscout ({cortos.map((f) => `${f.nombre}, ${f.muestraCorta}`).join("; ")})</span>}
+          {cortos.length > 0 && <span>{ancho ? "Muestra corta" : "* muestra corta"}: menos de 450′ en Wyscout ({cortos.map((f) => `${f.nombre}, ${f.muestraCorta}`).join("; ")}); su «peligro» se lee «a vigilar (tendencia)»</span>}
         </p>
         {/* El criterio, en la leyenda (18/11/2026, ronda 23). */}
         <p className="mt-0.5 text-[12px] leading-snug text-white/60">{capital(LEYENDA_JERARQUIA)}.</p>
@@ -296,8 +296,14 @@ export function ResumenDelOnce({
             )}
             {activa.veredicto && (
               <p className="mt-1">
-                <span className={`font-semibold ${activa.veredicto.tipo === "peligro" ? "text-red-300" : "text-emerald-300"}`}>
-                  {activa.veredicto.tipo === "peligro" ? "▲ Peligro: " : "▼ Explotable: "}
+                <span className={`font-semibold ${activa.veredicto.tipo === "peligro" ? (activa.muestraCorta ? "text-amber-300" : "text-red-300") : "text-emerald-300"}`}>
+                  {activa.veredicto.tipo === "peligro"
+                    ? activa.muestraCorta
+                      ? "▲ A vigilar (tendencia): "
+                      : "▲ Peligro: "
+                    : activa.muestraCorta
+                      ? "▼ Explotable (tendencia): "
+                      : "▼ Explotable: "}
                 </span>
                 {activa.veredicto.porque}
                 {activa.veredicto.base && <span className="text-white/50"> · {activa.veredicto.base}</span>}
@@ -327,6 +333,8 @@ export function ResumenDelOnce({
           <ul className="space-y-1" aria-label={[peligros.length ? `Peligro: ${lista(peligros)}.` : "", explotables.length ? `Explotable: ${lista(explotables)}.` : ""].join(" ").trim()}>
             {[...fichas.filter((f) => f.veredicto?.tipo === "peligro"), ...fichas.filter((f) => f.veredicto?.tipo === "explotable")].map((f) => {
               const peligro = f.veredicto?.tipo === "peligro";
+              /* Con menos de 450′ no es «peligro» en rojo, es «a vigilar (tendencia)» (30/11/2026, jueces de análisis). */
+              const corta = Boolean(f.muestraCorta);
 
               return (
                 <li key={f.clave} className="min-w-0">
@@ -336,9 +344,9 @@ export function ResumenDelOnce({
                     className="flex w-full min-w-0 items-baseline gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/[0.05]"
                   >
                     <span
-                      className={`shrink-0 rounded-full border px-1.5 py-px text-[12px] font-bold ${peligro ? "border-red-400/60 text-red-300" : "border-emerald-400/60 text-emerald-300"}`}
+                      className={`shrink-0 rounded-full border px-1.5 py-px text-[12px] font-bold ${peligro ? (corta ? "border-amber-300/60 text-amber-300" : "border-red-400/60 text-red-300") : "border-emerald-400/60 text-emerald-300"}`}
                     >
-                      {peligro ? "▲ peligro" : "▼ explotable"}
+                      {peligro ? (corta ? "▲ a vigilar (tendencia)" : "▲ peligro") : corta ? "▼ explotable (tendencia)" : "▼ explotable"}
                     </span>
                     <span className="min-w-0">
                       <b className="font-semibold text-white">
@@ -347,7 +355,7 @@ export function ResumenDelOnce({
                       </b>
                       {/* Corta, «métrica · valor · percentil» (20/11/2026, ronda 5, marketing): se partía en 4-5 líneas; el porqué entero, al tocarla. */}
                       <span className="text-white/65"> · {f.veredicto?.corto || f.veredicto?.porque}</span>
-                      {f.muestraCorta && <span className="text-amber-300"> · muestra corta</span>}
+                      {corta && <span className="text-amber-300"> · muestra corta</span>}
                     </span>
                   </button>
                 </li>

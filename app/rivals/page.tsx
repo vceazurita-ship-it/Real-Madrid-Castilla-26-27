@@ -119,6 +119,7 @@ import { conTildes } from "@/lib/rivals/tildes";
 import { fraseDeDano, nombrePropio, ordenDelDuelo } from "@/lib/rivals/dano";
 import { dueloQueDecide, seDecideEnContra } from "@/lib/duelos";
 import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
+import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
 import { useDuelosClaveConEstado } from "@/hooks/useDuelosClave";
@@ -276,6 +277,9 @@ const CICLO_AMARILLAS = 5;
 
 /** «Dónde hacerles daño» sólo nombra a quien ha jugado al menos esto (cinco partidos enteros). */
 const MINUTOS_MINIMOS_DANO = 450;
+
+/** Un once entero: con menos titulares marcados, las vistas completan con el once sugerido (30/11/2026). */
+const ONCE_COMPLETO = 11;
 
 /*
 |--------------------------------------------------------------------------
@@ -1735,8 +1739,17 @@ export default function RivalPlayersPage() {
   | las líneas, el reparto por hueco y «El once de un vistazo» leen de aquí. Al
   | tocar a alguien se deja puesto y se cambia como siempre.
   */
+  /*
+  | EL ONCE A MEDIAS (30/11/2026, jueces de fútbol): con 4 titulares marcados de
+  | 11, el campograma decía «4 titulares de 25», tres líneas «Ninguno en el once
+  | marcado» y «El once de un vistazo» salía de 4 defensas. Mientras falten
+  | titulares, las vistas leen el once probable sugerido con los marcados
+  | dentro (`fijos`) y lo dicen arriba; el documento del once no se toca.
+  */
+  const onceAMedias = onceResumen.titulares > 0 && onceResumen.titulares < ONCE_COMPLETO;
+
   const onceSugeridoVivo = useMemo(() => {
-    if (!pitchTeam || pitchTeam !== selectedTeam || onceResumen.titulares > 0) return null;
+    if (!pitchTeam || pitchTeam !== selectedTeam || onceResumen.titulares >= ONCE_COMPLETO) return null;
 
     const informe = findInforme(informeDoc, pitchTeam);
 
@@ -1745,16 +1758,20 @@ export default function RivalPlayersPage() {
     return sugiereOnce(informe, jugadoresPlantilla, {
       dibujo: dibujoDelEquipo,
       sitios: lecturaTemporada.porJugador,
+      fijos: onceResumen.titulares > 0 ? once.doc.titulares : [],
     });
-  }, [pitchTeam, selectedTeam, onceResumen.titulares, informeDoc, jugadoresPlantilla, dibujoDelEquipo, lecturaTemporada.porJugador]);
+  }, [pitchTeam, selectedTeam, onceResumen.titulares, once.doc.titulares, informeDoc, jugadoresPlantilla, dibujoDelEquipo, lecturaTemporada.porJugador]);
 
   /* Mientras llegan el once guardado o el informe del rival: esqueleto, no avisos. */
   const onceSugeridoCargando =
     onceResumen.titulares === 0 && !onceSugeridoVivo && (once.status === "loading" || (!informeDoc && !informeFalta));
 
   const titularesVistos = useMemo(
-    () => (onceResumen.titulares > 0 ? once.doc.titulares : (onceSugeridoVivo?.titulares ?? [])),
-    [onceResumen.titulares, once.doc.titulares, onceSugeridoVivo],
+    () =>
+      onceSugeridoVivo
+        ? [...onceSugeridoVivo.titulares, ...(onceAMedias ? once.doc.titulares.filter((clave) => !onceSugeridoVivo.titulares.includes(clave)) : [])]
+        : once.doc.titulares,
+    [once.doc.titulares, onceSugeridoVivo, onceAMedias],
   );
 
   const titularesVistosSet = useMemo(() => new Set(titularesVistos), [titularesVistos]);
@@ -1768,14 +1785,15 @@ export default function RivalPlayersPage() {
     (player: RivalPlayer) =>
       player.NOMBRE_EQUIPO === pitchTeam
         ? () => {
-            if (onceSugeridoVivo) {
+            /* Con un once a medias no se propone nada: lo marcado a mano se queda como está y sólo cambia este. */
+            if (onceSugeridoVivo && !onceAMedias) {
               once.proponer(onceSugeridoVivo.titulares, onceSugeridoVivo.campo, { dibujo: onceSugeridoVivo.dibujo });
             }
 
             once.ciclar(playerKey(player));
           }
         : undefined,
-    [once, pitchTeam, onceSugeridoVivo],
+    [once, pitchTeam, onceSugeridoVivo, onceAMedias],
   );
 
   /* El estado que se pinta: el marcado y, si no hay ninguno, el sugerido como titular. */
@@ -1801,7 +1819,12 @@ export default function RivalPlayersPage() {
 
     if (onceSugeridoVivo) {
       const n = onceSugeridoVivo.alineaciones;
-      partes.push(`${n === 1 ? "su último once" : `sus últimos ${n} onces`}${onceSugeridoVivo.conAmistosos ? " (con pretemporada)" : ""}`);
+      const deSusOnces = `${n === 1 ? "su último once" : `sus últimos ${n} onces`}${onceSugeridoVivo.conAmistosos ? " (con pretemporada)" : ""}`;
+      partes.push(
+        onceResumen.titulares > 0
+          ? `${onceResumen.titulares} de 11 marcados a mano; el resto, propuesto con ${deSusOnces}`
+          : deSusOnces,
+      );
     } else if (onceResumen.titulares > 0) {
       partes.push("marcado a mano");
     }
@@ -1906,7 +1929,7 @@ export default function RivalPlayersPage() {
     const bloques = dibujoDeCampo(dibujoDelEquipo);
     /* Con el once sugerido (nadie ha marcado), el suyo y en los huecos que le da el motor. */
     const titulares = titularesVistosSet;
-    const fijadoDe = (clave: string) => once.doc.puestos?.[clave] ?? (onceResumen.titulares > 0 ? undefined : onceSugeridoVivo?.puestos[clave]);
+    const fijadoDe = (clave: string) => once.doc.puestos?.[clave] ?? onceSugeridoVivo?.puestos[clave];
     const suyos = plantillaCampo.filter((player) => titulares.has(playerKey(player)));
 
     if (suyos.length === 0) return { asignados: {} as Record<string, string>, vacios: [] as string[], sobran: [] as string[], fuera: [] as { clave: string; nombre: string; hueco: string }[] };
@@ -1945,7 +1968,7 @@ export default function RivalPlayersPage() {
       .map((player) => conTildes(String(player["NOMBRE DEPORTIVO"] || player.JUGADOR || "").trim()));
 
     return { asignados, vacios, sobran, fuera };
-  }, [dibujoDelEquipo, titularesVistosSet, once.doc.puestos, onceResumen.titulares, onceSugeridoVivo, plantillaCampo, lecturaTemporada.porJugador]);
+  }, [dibujoDelEquipo, titularesVistosSet, once.doc.puestos, onceSugeridoVivo, plantillaCampo, lecturaTemporada.porJugador]);
 
 
 
@@ -3401,7 +3424,9 @@ export default function RivalPlayersPage() {
     */
     const decide = dueloQueDecide(duelosDelRival?.grupos);
     const suyoQueDecide = decide && seDecideEnContra(decide) ? (decide.suyos[0] ?? "").split(" (")[0].trim() : "";
-    const fichaQueDecide = suyoQueDecide ? todos.find((uno) => uno.nombre && mismoNombreRival(uno.nombre, suyoQueDecide)) : undefined;
+    /* El idéntico primero y, si no, sólo si casa uno («Moha» no es «Moha Keita», 30/11/2026). */
+    const casanQueDecide = suyoQueDecide ? todos.filter((uno) => uno.nombre && mismoNombreRival(uno.nombre, suyoQueDecide)) : [];
+    const fichaQueDecide = casanQueDecide.find((uno) => uno.nombre.toLowerCase() === suyoQueDecide.toLowerCase()) ?? (casanQueDecide.length === 1 ? casanQueDecide[0] : undefined);
     const primero = fichaQueDecide
       ? [{ nombre: fichaQueDecide.nombre, puesto: fichaQueDecide.puesto, rasgos: [] as string[], accion: "", cifra: "", base: fichaQueDecide.base, minutos: fichaQueDecide.minutos, contraste: "" }]
       : [];
@@ -3539,7 +3564,7 @@ export default function RivalPlayersPage() {
     : "";
 
   /* El resumen ya no repite la base del dibujo: la dice una vez el campograma (27/11/2026, ronda 11, análisis). */
-  const dibujoDelResumen = `Once probable en ${dibujoConNombre}`;
+  const dibujoDelResumen = `Once probable en ${dibujoConNombre}${onceAMedias && onceSugeridoVivo ? ` · ${onceResumen.titulares} marcados a mano y el resto propuesto` : ""}`;
 
   /* Del resumen a la ficha: la clave del once → su fila de la plantilla. */
   const abreDelOnce = useCallback(
@@ -3625,12 +3650,48 @@ export default function RivalPlayersPage() {
   |   no trae de qué partido es ni cuánto le cayó.
   | Sin nada de eso la casilla no sale.
   */
+  /*
+  | LOS NOMBRES DE SU PLANTILLA, CON EL COMPLETO (30/11/2026, jueces de
+  | marketing): para que «M. Sanhaji» (Wyscout) o «Mouhamadou Keita» (Opta)
+  | salgan como en su ficha, «Moha» y «Moha Keita». Ver lib/rivals/nombre-jugador.
+  */
+  const fichasNombreRival = useMemo(
+    () =>
+      players
+        .filter((p) => p.NOMBRE_EQUIPO === selectedTeam)
+        .map((p) => ({ nombre: String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || "").trim(), completo: String(p.JUGADOR ?? "").trim() }))
+        .filter((f) => f.nombre),
+    [players, selectedTeam],
+  );
+
+  /*
+  | La ficha de un nombre de otra fuente (BeSoccer, Wyscout, Opta). Antes era la
+  | PRIMERA que casaba con `mismoNombreRival`, y «Moha Keita» abría y se
+  | escribía como «Moha» (otro jugador, el 21): «MOHA» está contenido en «MOHA
+  | KEITA». Ahora manda el nombre idéntico o el cruce de `nombreDeRival`, y si
+  | casan dos fichas, ninguna (30/11/2026).
+  */
+  const fichaRivalDe = useCallback(
+    (nombre: string): RivalPlayer | null => {
+      const suyos = players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam);
+      const deportivo = nombreDeRival(nombre, fichasNombreRival);
+      const directa = suyos.filter((p) => String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || "").trim() === deportivo);
+
+      if (directa.length === 1) return directa[0];
+
+      const parecidas = suyos.filter((p) => mismoNombreRival(String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || ""), nombre));
+
+      return parecidas.length === 1 ? parecidas[0] : null;
+    },
+    [players, selectedTeam, fichasNombreRival],
+  );
+
   const avisosRival = useMemo(() => {
     const suyos = players.filter((player) => player.NOMBRE_EQUIPO === selectedTeam);
     const nombre = (player: RivalPlayer) => conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR || "");
 
     const fuera: { nombre: string; estado: string }[] = [];
-    const apercibidos: { nombre: string; amarillas: number }[] = [];
+    const apercibidos: { nombre: string; amarillas: number; dorsal: string }[] = [];
     const rojas: { nombre: string; rojas: number }[] = [];
 
     for (const player of suyos) {
@@ -3651,19 +3712,39 @@ export default function RivalPlayersPage() {
         ? (findStats(statsDoc, player)?.temporadas ?? []).find((t) => t.temporada === statsDoc.temporada)
         : undefined;
 
-      if (!temporada) continue;
+      /* Quien ya se fue tampoco está «a una amarilla» (30/11/2026). */
+      if (!temporada || estado === "NO EN PLANTILLA") continue;
 
       if (temporada.amarillas % CICLO_AMARILLAS === CICLO_AMARILLAS - 1) {
-        apercibidos.push({ nombre: nombre(player), amarillas: temporada.amarillas });
+        apercibidos.push({ nombre: nombre(player), amarillas: temporada.amarillas, dorsal: textoUtil(player.DORSAL) });
       }
 
       /* Una roja pasada no es una baja ni un apercibimiento: no se pinta (experto de fútbol, 29/10/2026). */
     }
 
+    /*
+    | EL MISMO JUGADOR DOS VECES, O DOS QUE SE LLAMAN PARECIDO (30/11/2026,
+    | jueces): en el Jaén «MOHA» y «MOHA KEITA» salían seguidos y parecían uno
+    | repetido. Son dos (Mohamed Sanhaji, 21, y Mouhamadou Keita, 19, con 4
+    | amarillas cada uno en BeSoccer). Con el mismo dorsal y un nombre dentro
+    | del otro, es una fila repetida de la hoja: sale una vez. Si el dorsal es
+    | distinto, cada uno con su dorsal, para que se vea que son dos.
+    */
+    const conDorsal = <T extends { nombre: string; dorsal?: string }>(lista: T[]): T[] => {
+      const quedan = lista.filter(
+        (uno, i) => !lista.some((otro, j) => j < i && otro.dorsal && otro.dorsal === uno.dorsal && mismoNombreRival(otro.nombre, uno.nombre)),
+      );
+
+      return quedan.map((uno) =>
+        uno.dorsal && quedan.some((otro) => otro !== uno && mismoNombreRival(otro.nombre, uno.nombre)) ? { ...uno, nombre: `${uno.nombre} (${uno.dorsal})` } : uno,
+      );
+    };
+    const apercibidosVistos = conDorsal(apercibidos).map(({ nombre, amarillas }) => ({ nombre, amarillas }));
+
     /* Primero los que no juegan seguro; los tocados (duda), después. */
     fuera.sort((a, b) => Number(/tocado/.test(a.estado)) - Number(/tocado/.test(b.estado)));
 
-    return fuera.length || apercibidos.length || rojas.length ? { fuera, apercibidos, rojas } : null;
+    return fuera.length || apercibidosVistos.length || rojas.length ? { fuera, apercibidos: apercibidosVistos, rojas } : null;
   }, [players, selectedTeam, statsDoc]);
 
   /*
@@ -4494,8 +4575,9 @@ export default function RivalPlayersPage() {
                       }}
                       className="hidden h-9 shrink-0 rounded-full border border-[#C8A96B]/60 bg-[#C8A96B]/10 px-3 text-[13px] font-semibold text-[#C8A96B] outline-none transition hover:bg-[#C8A96B]/20 sm:block"
                     >
-                      <option value="">{`Ir a rival… (${teams.length})`}</option>
-                      <optgroup label="Por jugar (su próximo partido)">
+                      {/* El contador, el de lo que hay en la lista (30/11/2026, jueces de marketing): decía «(19)» con 19 por jugar y 14 jugados debajo. */}
+                      <option value="">{anteriores.length > 0 ? `Ir a rival… (próximos ${teams.length} · jugados ${anteriores.length})` : `Ir a rival… (${teams.length})`}</option>
+                      <optgroup label={`Por jugar (su próximo partido) · ${teams.length}`}>
                         {teams.map((team) => (
                           <option key={team.name} value={team.name}>
                             {team.name}
@@ -4504,7 +4586,7 @@ export default function RivalPlayersPage() {
                         ))}
                       </optgroup>
                       {anteriores.length > 0 && (
-                        <optgroup label="Ya jugados (del más reciente)">
+                        <optgroup label={`Ya jugados (del más reciente) · ${anteriores.length}`}>
                           {anteriores.map(({ team, jornada }) => (
                             <option key={`ya-${team.name}`} value={team.name}>
                               {team.name} · J{jornada} jugada
@@ -4612,7 +4694,7 @@ export default function RivalPlayersPage() {
               {selectedTeam && !loading && (
                 <AvisoContraNosotros
                   equipo={selectedTeam}
-                  nombres={players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam).map((p) => String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || "").trim())}
+                  nombres={fichasNombreRival}
                 />
               )}
 
@@ -4650,7 +4732,8 @@ export default function RivalPlayersPage() {
                       <SearchInput
                         value={search}
                         onChange={setSearch}
-                        placeholder="Buscar jugador, dorsal o puesto (LD, MP…)"
+                        placeholder="Buscar jugador"
+                        titulo="Busca por nombre, dorsal o puesto (LD, MP…)"
                       />
                     </div>
 
@@ -5252,7 +5335,13 @@ export default function RivalPlayersPage() {
                             <span aria-label="Cargando el once probable" className="block h-6 w-28 animate-pulse rounded-full bg-white/10 sm:h-5" />
                           ) : (
                           <span
-                            title={onceSugeridoVivo ? `Once probable propuesto con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a cualquiera para dejarlo puesto y cambiarlo` : "Titulares marcados en el once probable"}
+                            title={
+                              onceSugeridoVivo && onceAMedias
+                                ? `${onceResumen.titulares} titulares marcados a mano; los que faltan hasta 11, propuestos con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a uno para marcarlo`
+                                : onceSugeridoVivo
+                                  ? `Once probable propuesto con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a cualquiera para dejarlo puesto y cambiarlo`
+                                  : "Titulares marcados en el once probable"
+                            }
                             className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold sm:px-2 sm:py-0.5"
                             style={{
                               borderColor: `${ONCE_COLOR.titular}55`,
@@ -5263,7 +5352,7 @@ export default function RivalPlayersPage() {
                             {/* «11 titulares de 28» (30/10/2026): «11/11» sobre un campo con 28 fichas no decía cuáles. */}
                             {/* Sin nadie marcado, los del once sugerido (20/11/2026): «11 titulares probables». */}
                             {onceSugeridoVivo
-                              ? `${onceSugeridoVivo.titulares.length} ${onceSugeridoVivo.titulares.length === 1 ? "titular probable" : "titulares probables"}`
+                              ? `${titularesVistos.length} ${titularesVistos.length === 1 ? "titular probable" : "titulares probables"}${onceAMedias ? ` · ${onceResumen.titulares} a mano` : ""}`
                               : `${onceResumen.titulares} ${onceResumen.titulares === 1 ? "titular" : "titulares"} de ${plantillaCampo.length}`}
                           </span>
                           )}
@@ -5731,12 +5820,12 @@ export default function RivalPlayersPage() {
                   dano={danoDelRival}
                   enlaces={[]}
                   abreJugador={(nombre) => {
-                    const ficha = players.find((p) => p.NOMBRE_EQUIPO === selectedTeam && mismoNombreRival(String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || ""), nombre));
+                    const ficha = fichaRivalDe(nombre);
                     return ficha ? () => openPlayer(ficha) : null;
                   }}
                   /* «Manín» de BeSoccer con el nombre de su ficha, «Manin» (27/11/2026, ronda 10, fútbol). */
                   nombreDe={(nombre) => {
-                    const ficha = players.find((p) => p.NOMBRE_EQUIPO === selectedTeam && mismoNombreRival(String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || ""), nombre));
+                    const ficha = fichaRivalDe(nombre);
                     const suyo = ficha ? String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim() : "";
                     return suyo ? conTildes(nombrePropio(suyo)) : nombre;
                   }}
@@ -5750,7 +5839,7 @@ export default function RivalPlayersPage() {
               {selectedTeam && !loading && (
                 <AmenazaXT
                   equipo={selectedTeam}
-                  nombres={players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam).map((p) => String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || "").trim())}
+                  nombres={fichasNombreRival}
                 />
               )}
 
@@ -6903,10 +6992,13 @@ function SearchInput({
   value,
   onChange,
   placeholder,
+  titulo,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  /** La pista entera, al pasar el ratón: el texto de dentro, corto para que quepa en el móvil (30/11/2026). */
+  titulo?: string;
 }) {
   return (
     <div className="relative min-w-0">
@@ -6919,6 +7011,8 @@ function SearchInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        title={titulo}
+        aria-label={titulo ?? placeholder}
         className="w-full min-w-0 rounded-xl border border-white/10 bg-[#11161D] py-3 pl-11 pr-11 outline-none transition focus:border-[#C8A96B]"
       />
 

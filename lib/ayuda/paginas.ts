@@ -2718,6 +2718,19 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-11-30",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): repaso de bugs con los expertos",
+        filas: [
+          { que: "Once marcado a medias", es: "Con menos de 11 titulares marcados a mano, el contador, las cuatro líneas de la lista, el campograma y «El once de un vistazo» completan el once con el sugerido (sus últimos onces de BeSoccer), con los marcados dentro. Arriba lo dice: «N de 11 marcados a mano; el resto, propuesto con sus últimos M onces», y el contador «11 titulares probables · N a mano». El once guardado no se toca: tocar a un jugador sólo cambia a ese", cuenta: "sugiereOnce (lib/rivals/once-sugerido.ts) con `fijos`: los marcados entran primero en su hueco más cercano y el motor reparte el resto por lo que han jugado" },
+          { que: "Los nombres, los de su ficha", es: "Lo que llega de Wyscout u Opta («M. Sanhaji», «Mouhamadou Keita», «Marco Siverio») sale con el nombre deportivo de su ficha («Moha», «Moha Keita», «M. Siverio») en «Dónde nos hacen daño», «Quién crea la amenaza» y «Contra nosotros»", cuenta: "lib/rivals/nombre-jugador.ts: primero el nombre idéntico; luego el deportivo de la hoja dentro del de fuera; si no, el nombre completo de la hoja (columna JUGADOR) con iniciales. Sólo si casa una ficha; si casan dos, se queda como venía" },
+          { que: "Le hacen los goles y fichas que se abren", es: "Un nombre de BeSoccer abre y se escribe con la ficha idéntica: «Moha Keita» ya no sale como «Moha» (otro jugador, el 21), aunque «Moha» esté dentro de «Moha Keita»" },
+          { que: "Bajas y apercibidos", es: "Quien ya no está en la plantilla no sale como apercibido. Si dos jugadores se llaman parecido (Moha, 21, y Moha Keita, 19), cada uno con su dorsal; una fila repetida de la hoja (mismo dorsal y un nombre dentro del otro) sale una vez" },
+          { que: "«Peligro» con poca muestra", es: "En «El once de un vistazo», con menos de 450′ en Wyscout el chip rojo «peligro» pasa a «a vigilar (tendencia)» en ámbar (y «explotable (tendencia)»)" },
+          { que: "El duelo, en palabras", es: "«con nuestro balón, el duelo es suyo · con el suyo, duelo parejo» en lugar de «ventaja Real Jaén (−25)». «Claramente» con 25 puntos de percentil o más; la cifra, al pasar el ratón" },
+          { que: "Ir a rival…", es: "El contador dice lo que hay: «(próximos 19 · jugados 14)», y cada grupo con su número" },
+          { que: "Buscador", es: "Dice «Buscar jugador» para que quepa en el móvil; busca igual por nombre, dorsal o puesto (LD, MP…), que se lee al pasar el ratón" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [
           { que: "Dónde está", es: "Bajo los chips de rival, junto a «J = nuestra jornada»: los chips (el próximo, los siguientes y «Ya jugados») con escudo, nombre o los dos; el escudo de la ficha se quita en «Nombre»." },
@@ -4014,6 +4027,16 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los referentes son artículos y análisis publicados, cada uno con su enlace. Las acciones de cada jornada salen de Wyscout cada mañana, con el resumen oficial de YouTube; la categoría, de Opta. Las rutinas y los retos se escriben aquí y viven en un documento propio de Supabase que sólo ve el administrador.",
     revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): «Esta semana, contra…»",
+        filas: [
+          { que: "La cifra del rival", es: "«A Real Jaén, 4,5 de cada 10 córners en contra le acaban en remate» (antes «45,0 por cada 100»), con la mediana del grupo en la misma unidad, su puesto, sus partidos y la temporada de Wyscout", cuenta: "Wyscout, tabla de la liga del Castilla: córners del rival con remate ÷ córners × 10. En «Frente al rival» de ABP Ofensivo la cifra es de Opta y cuenta remates por cada 10 córners: un córner puede dar dos remates, por eso allí sale algo más alta" },
+          { que: "Éxito si", es: "Ya no es «3 de 5 saques»: es nuestro dato. Si estamos por debajo de la mediana del grupo en córners con remate, llegar a ella; si estamos por encima, mantener lo que llevamos. Sin el dato, no hay línea", cuenta: "Wyscout, la misma tabla: nuestros córners con remate ÷ córners × 10 frente a la mediana de los equipos del grupo" },
+          { que: "Contra qué defensa", es: "Si su scouting de ABP dice cómo defiende el córner (zona, hombre o mixta), se dice y la rutina sale de ahí. Si no, la rutina sale del dato de remates y la tarea no habla de «en zona» ni de «al hombre»" },
+          { que: "A un toque", es: "Su ABP (ABP del Rival con el rival elegido), Pizarra ABP (con su ID de la hoja RIVALES, si el calendario lo tiene) y Microciclo ABP" },
+          { que: "Letra", es: "Las fuentes y las firmas de las rutinas, a 11 px" },
+        ],
+      },
       {
         titulo: "Las pestañas",
         filas: [

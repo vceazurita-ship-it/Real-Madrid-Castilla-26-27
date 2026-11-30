@@ -34,7 +34,7 @@ import {
   type JugadorContra,
   type MetricaContra,
 } from "@/lib/rivals/contra-nosotros";
-import { nombreDePlantilla } from "@/lib/rivals/nombre-jugador";
+import { nombreDePlantilla, type FichaNombre } from "@/lib/rivals/nombre-jugador";
 
 type PartidoArchivo = { partido?: string; fecha?: string; equipos?: string[] };
 type Archivo = { partidos?: PartidoArchivo[] };
@@ -131,10 +131,10 @@ function Chapa({ m }: { m: MetricaContra }) {
   );
 }
 
-const nombreDe = (j: JugadorContra, nombres: string[]) => nombreDePlantilla(j.jugador, nombres) || j.jugador;
+const nombreDe = (j: JugadorContra, nombres: FichaNombre[]) => nombreDePlantilla(j.jugador, nombres) || j.jugador;
 
 /** Encima de la plantilla: los dos o tres que más destacaron contra nosotros. */
-export function AvisoContraNosotros({ equipo, nombres = [] }: { equipo: string; nombres?: string[] }) {
+export function AvisoContraNosotros({ equipo, nombres = [] }: { equipo: string; nombres?: FichaNombre[] }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>();
   return (
     <div ref={caja} className="min-w-0">

@@ -318,6 +318,8 @@ export function sugiereOnce(
   opciones: {
     dibujo?: string | null;
     sitios?: Map<string, { slot: string; lado: -1 | 0 | 1 }>;
+    /** Claves ya marcadas a mano como titulares (once a medias, 30/11/2026): entran seguro y el motor completa el resto. */
+    fijos?: string[];
   } = {},
 ): OnceSugerido | null {
   if (plantilla.length === 0) return null;
@@ -346,12 +348,19 @@ export function sugiereOnce(
 
   /* Toda la plantilla es candidata: quien ha jugado pesa lo que ha jugado y
      el resto sólo entra si su puesto se queda sin nadie. */
-  const asignados = asignaTitulares(
-    plantilla,
-    (jugador) => sitios.get(jugador.clave) ?? { slot: jugador.slot, lado: jugador.lado ?? 0 },
-    bloques,
-    { peso: (jugador) => (puntos.get(jugador.clave) ?? 0) / maximo },
-  );
+  const lee = (jugador: JugadorDeLaHoja) => sitios.get(jugador.clave) ?? { slot: jugador.slot, lado: jugador.lado ?? 0 };
+  /* Los marcados a mano (once a medias), primero y en su hueco más cercano (`rellena`): nunca se quedan fuera. */
+  const fijos = new Set(opciones.fijos ?? []);
+  const huecoFijo = new Map<string, string>();
+  if (fijos.size > 0) {
+    asignaTitulares(plantilla.filter((jugador) => fijos.has(jugador.clave)), lee, bloques, { rellena: true }).forEach((clave, jugador) =>
+      huecoFijo.set(jugador.clave, clave),
+    );
+  }
+  const asignados = asignaTitulares(plantilla, lee, bloques, {
+    peso: (jugador) => (puntos.get(jugador.clave) ?? 0) / maximo,
+    fijado: (jugador) => huecoFijo.get(jugador.clave),
+  });
 
   const titulares: string[] = [];
   const campo: Record<string, OncePos> = {};
