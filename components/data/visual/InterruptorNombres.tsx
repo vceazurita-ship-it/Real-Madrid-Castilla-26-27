@@ -19,6 +19,8 @@
 import { useSyncExternalStore } from "react";
 import { Shield, Tags } from "lucide-react";
 
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+
 const CLAVE = "graficos:escudos";
 const EVENTO = "graficos-escudos";
 
@@ -79,6 +81,7 @@ export function InterruptorNombres({
   cuantos,
   escudos,
   onEscudos,
+  equipos,
 }: {
   todos?: boolean;
   onCambia?: (v: boolean) => void;
@@ -86,9 +89,12 @@ export function InterruptorNombres({
   /** Si se pasan, sale también «Escudos: Sí · No». */
   escudos?: boolean;
   onEscudos?: (v: boolean) => void;
+  /** Mapa de equipos: sale también «Escudo · Nombre · Ambos» (30/11/2026). */
+  equipos?: boolean;
 }) {
   return (
     <div className="flex flex-wrap justify-end gap-2" data-export-hide>
+      {equipos && <SelectorModoEquipo />}
       {onEscudos && escudos != null && (
         <Grupo
           etiqueta="Qué escudos se ven"

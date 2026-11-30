@@ -15,6 +15,8 @@
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LayoutGrid, RotateCcw, Save, SlidersHorizontal, X } from "lucide-react";
 
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+
 /* Lo guardado en el aparato, leído sin setState en un efecto (regla del linter):
    useSyncExternalStore con el evento «storage» y uno propio para esta pestaña. */
 const EVENTO = "rmcf:grafico-guardado";
@@ -81,8 +83,11 @@ export function MarcoGrafico({
   items,
   pesos,
   onPesos,
+  equipos,
   children,
 }: {
+  /** El gráfico nombra equipos: sale el mando «Escudo · Nombre · Ambos» (30/11/2026). */
+  equipos?: boolean;
   tipos?: { clave: string; nombre: string }[];
   tipo?: string;
   onTipo?: (t: string) => void;
@@ -107,6 +112,7 @@ export function MarcoGrafico({
     <div className="relative">
       <div className="mb-2 flex flex-wrap items-center justify-end gap-1.5">
         {propia && <span className="mr-auto rounded-full bg-[#C8A96B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#C8A96B]">Ponderación propia</span>}
+        {equipos && <SelectorModoEquipo />}
         {tipos && tipos.length > 1 && (
           <label className="inline-flex items-center gap-1 rounded-lg border border-[rgb(var(--rmcf-ink-rgb)/0.10)] bg-white/[0.04] px-2 py-1 text-[12px] text-[rgb(var(--rmcf-ink-rgb)/0.75)]" title="Ver el mismo dato en otra visualización">
             <LayoutGrid size={13} aria-hidden />
