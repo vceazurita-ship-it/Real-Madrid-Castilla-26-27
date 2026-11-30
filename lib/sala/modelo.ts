@@ -50,8 +50,17 @@ export type Equipo = {
 export type Ev = {
   lado: Lado;
   parte: number;
-  /** Minuto con decimales (el reloj de Opta va en segundos desde el inicio). */
+  /**
+   * TIEMPO DE JUEGO continuo, en minutos con decimales (30/11/2026): el de la
+   * 1.ª parte es el reloj; el de la 2.ª, el reloj más el añadido de la 1.ª. El
+   * reloj de Opta vuelve a 45′ al empezar la 2.ª parte, así que con el reloj el
+   * 45+3′ de la 1.ª caía después del 46′ de la 2.ª. Todo lo que compara con el
+   * minuto que se ve (la repetición, las ventanas, los «15 s después») va con
+   * este; lo que se enseña (45+2′) y los tramos de Opta, con `reloj`.
+   */
   min: number;
+  /** El minuto del reloj de Opta (segundos desde el inicio de la parte / 60; la 2.ª arranca en 45). */
+  reloj: number;
   tipo: string;
   jugador: string;
   receptor: string;
@@ -61,6 +70,14 @@ export type Ev = {
   fy: number | null;
   ok: boolean;
   xG: number | null;
+  /**
+   * Lo que este remate suma al xG del equipo (30/11/2026, «una sola cifra de
+   * xG»): Opta junta los remates de una misma jugada (el rechace tras la
+   * parada) como 1 − (1 − xG₁)(1 − xG₂): el Rayo-Castilla del 29/11 daba 1,06
+   * sumando remate a remate y 1,02 en Opta, con el 68′ de 0,157 y 0,237 a 4 s.
+   * Es la cifra que suman el marcador, las frases y las curvas.
+   */
+  xgSuma: number;
   xPV: number;
   saque: string;
   /** Remate bloqueado (q82). null si el documento es anterior a esa columna. */
@@ -70,7 +87,7 @@ export type Ev = {
 };
 
 /** Cambios y tarjetas (desde el 26/11/2026; los documentos viejos no los traen). */
-export type Marca = { lado: Lado; parte: number; min: number; tipo: "cambio" | "amarilla" | "roja"; jugador: string; entra?: string };
+export type Marca = { lado: Lado; parte: number; /** Tiempo de juego continuo (como `Ev.min`). */ min: number; /** El minuto del reloj. */ reloj: number; tipo: "cambio" | "amarilla" | "roja"; jugador: string; entra?: string };
 
 export type Jugador = { id: string; nombre: string; corto: string; lado: Lado; dorsal: string; puesto: string; minutos: number; titular: boolean };
 
@@ -91,8 +108,10 @@ export type Partido = {
   ultimo: number;
   /** El equipo «nuestro» (Castilla o Real Madrid) si juega. */
   nuestro: Lado | null;
-  /** Las cifras oficiales de Opta cada 5 minutos (tramo k = minutos 5k a 5k+5 del reloj del partido). */
-  tramos: { lado: Lado; parte: number; desde: number; m: Record<string, number | null> }[];
+  /** Las cifras oficiales de Opta cada 5 minutos (tramo k = minutos 5k a 5k+5 del reloj del partido; `desde` va en tiempo de juego, `reloj` en el del reloj). */
+  tramos: { lado: Lado; parte: number; desde: number; reloj: number; m: Record<string, number | null> }[];
+  /** Lo que se suma al reloj de cada parte para tener el tiempo de juego (1.ª: 0; 2.ª: el añadido de la 1.ª…). */
+  desfase: Record<number, number>;
 };
 
 /*
@@ -138,6 +157,27 @@ export function nombreCorto(n: string) {
   if (partes.length <= 1) return n;
   if (partes.length >= 4) return partes[0];
   return partes.slice(1).join(" ");
+}
+
+/**
+ * EL NOMBRE DE UN JUGADOR EN LA SALA, SIN AMBIGÜEDAD (30/11/2026, jueces: «Aguado»
+ * era nuestro lateral y también un pivote del Rayo). El apellido; si se repite en
+ * su equipo, con la inicial («J. Martínez»); si el otro equipo tiene el mismo,
+ * con el dorsal («Aguado (3)»). La misma regla en la matriz de pases y en los duelos.
+ */
+export function rotuloJugador(p: Partido, id: string) {
+  const j = p.jugadores.get(id);
+  if (!j) return "";
+  const base = (x: Jugador) => {
+    let propio = 0;
+    for (const o of p.jugadores.values()) if (o.lado === x.lado && o.corto === x.corto) propio++;
+    if (propio <= 1) return x.corto;
+    const pila = x.nombre.trim().split(/\s+/)[0] ?? "";
+    return pila && pila !== x.corto ? `${pila[0]}. ${x.corto}` : x.dorsal ? `${x.corto} (${x.dorsal})` : x.corto;
+  };
+  const mio = base(j);
+  const choca = [...p.jugadores.values()].some((o) => o.lado !== j.lado && base(o) === mio);
+  return choca && j.dorsal && !mio.includes(`(${j.dorsal})`) ? `${mio} (${j.dorsal})` : mio;
 }
 
 /** Dos colores que se distingan sobre el fondo oscuro: si los de Opta se parecen, el visitante cambia. */
@@ -202,6 +242,9 @@ export function partidoDe(doc: DocPartido): Partido | null {
     }
   }
 
+  const desfase = desfaseDe(doc);
+  const continuo = (parte: number, reloj: number) => reloj + (desfase[parte] ?? 0);
+
   const eventos: Ev[] = [];
   const et = doc.eventos;
   if (et?.filas) {
@@ -216,10 +259,13 @@ export function partidoDe(doc: DocPartido): Partido | null {
       /* La propia puerta, del que se beneficia y vista desde su ataque. */
       const lado: Lado = propia ? (ladoOpta === "L" ? "V" : "L") : ladoOpta;
       const x = propia ? 100 - xo : xo, y = propia ? 100 - yo : yo;
+      const parte = num(f[e("parte")]) ?? 1;
+      const minReloj = (num(f[e("segundo")]) ?? 0) / 60;
       eventos.push({
         lado,
-        parte: num(f[e("parte")]) ?? 1,
-        min: (num(f[e("segundo")]) ?? 0) / 60,
+        parte,
+        min: continuo(parte, minReloj),
+        reloj: minReloj,
         tipo: propia ? "GolPropia" : bruto === "PenaltyGoal" ? "Goal" : (PENALTI_FALLADO[bruto] ?? bruto),
         jugador: String(f[e("jugadorId")] ?? ""),
         receptor: String(f[e("receptorId")] ?? ""),
@@ -229,14 +275,17 @@ export function partidoDe(doc: DocPartido): Partido | null {
         fy: num(f[e("finY")]),
         ok: num(f[e("ok")]) === 1,
         xG: num(f[e("xG")]),
+        xgSuma: 0,
         xPV: num(f[e("xPV")]) ?? 0,
         saque: String(f[e("saque")] ?? ""),
         bloqueado: e("bloqueado") < 0 ? null : num(f[e("bloqueado")]) === 1,
         jugada: penalti ? "penalti" : e("jugada") < 0 ? "" : String(f[e("jugada")] ?? ""),
-        ...(propia ? { xG: null, xPV: 0 } : {}),
+        ...(propia ? { xG: null, xgSuma: 0, xPV: 0 } : {}),
       });
     }
-    eventos.sort((a, b) => a.min - b.min);
+    /* Por tiempo de juego y, a igualdad, por parte (el 45+3′ de la 1.ª antes que el 45′ de la 2.ª). */
+    eventos.sort((a, b) => a.min - b.min || a.parte - b.parte);
+    xgPorJugada(eventos);
   }
 
   const marcas: Marca[] = [];
@@ -247,9 +296,11 @@ export function partidoDe(doc: DocPartido): Partido | null {
       const lado = ladoDe(f[m("teamId")]);
       const tipo = String(f[m("tipo")] ?? "");
       if (!lado || !["cambio", "amarilla", "roja"].includes(tipo)) continue;
-      marcas.push({ lado, parte: num(f[m("parte")]) ?? 1, min: (num(f[m("segundo")]) ?? 0) / 60, tipo: tipo as Marca["tipo"], jugador: String(f[m("jugadorId")] ?? ""), entra: f[m("entraId")] ? String(f[m("entraId")]) : undefined });
+      const parte = num(f[m("parte")]) ?? 1;
+      const minReloj = (num(f[m("segundo")]) ?? 0) / 60;
+      marcas.push({ lado, parte, min: continuo(parte, minReloj), reloj: minReloj, tipo: tipo as Marca["tipo"], jugador: String(f[m("jugadorId")] ?? ""), entra: f[m("entraId")] ? String(f[m("entraId")]) : undefined });
     }
-    marcas.sort((a, b) => a.min - b.min);
+    marcas.sort((a, b) => a.min - b.min || a.parte - b.parte);
   }
 
   const tramos: Partido["tramos"] = [];
@@ -263,7 +314,7 @@ export function partidoDe(doc: DocPartido): Partido | null {
       if (!lado || !parte || k == null) continue;
       const m: Record<string, number | null> = {};
       for (const col of tt.cols) if (!["partido", "teamId", "equipo", "parte", "tramo"].includes(col)) m[col] = num(f[q(col)]);
-      tramos.push({ lado, parte, desde: k * 5, m });
+      tramos.push({ lado, parte, desde: continuo(parte, k * 5), reloj: k * 5, m });
     }
   }
 
@@ -285,8 +336,86 @@ export function partidoDe(doc: DocPartido): Partido | null {
     ultimo: eventos.length ? Math.ceil(eventos[eventos.length - 1].min) : 0,
     nuestro,
     tramos,
+    desfase,
   };
 }
+
+/**
+ * El rechace (cotejado con el ExpG oficial de 14 partidos del Castilla, 30/11/2026):
+ * Opta junta un remate con el anterior del mismo equipo sólo si el anterior lo
+ * paró el portero (a puerta y no bloqueado) o dio en el palo, y el segundo llega
+ * en 5 s o menos. Tras un remate fuera o bloqueado, cada uno cuenta entero.
+ */
+const RECHACE = 5 / 60;
+const dejaRechace = (e: Ev) => e.tipo === "Post" || (e.tipo === "AttemptSaved" && e.bloqueado !== true);
+
+/** Rellena `xgSuma`: el primer remate de la jugada suma su xG; el rechace, lo que añade a la probabilidad de la jugada. */
+function xgPorJugada(eventos: Ev[]) {
+  let previo: { e: Ev; noGol: number } | null = null;
+  for (const e of eventos) {
+    if (!TIROS.has(e.tipo)) continue;
+    const x = Math.min(0.99, Math.max(0, e.xG ?? 0));
+    if (previo && previo.e.lado === e.lado && previo.e.parte === e.parte && e.min - previo.e.min <= RECHACE && dejaRechace(previo.e)) {
+      e.xgSuma = previo.noGol * x;
+      previo = { e, noGol: previo.noGol * (1 - x) };
+    } else {
+      e.xgSuma = x;
+      previo = { e, noGol: 1 - x };
+    }
+  }
+}
+
+/** Dónde acaba cada parte según el reglamento (reloj de Opta): 45, 90 y la prórroga 105 y 120. */
+const FIN_PARTE: Record<number, number> = { 1: 45, 2: 90, 3: 105, 4: 120 };
+
+/**
+ * EL AÑADIDO DE CADA PARTE (30/11/2026, «el añadido de la 1.ª parte»): el
+ * último segundo con algo (evento o marca) de cada parte, menos su final de
+ * reglamento, se suma a las partes siguientes. La 2.ª parte de un partido con
+ * 5′ de añadido en la 1.ª arranca en el tiempo de juego 50, no en 45.
+ */
+export function desfaseDe(doc: DocPartido): Record<number, number> {
+  const fin = new Map<number, number>();
+  for (const t of [doc.eventos, doc.marcas]) {
+    if (!t?.filas || !t.cols) continue;
+    const ip = t.cols.indexOf("parte"), is = t.cols.indexOf("segundo");
+    if (ip < 0 || is < 0) continue;
+    for (const f of t.filas) {
+      const parte = num(f[ip]) ?? 1;
+      const seg = num(f[is]);
+      if (seg == null) continue;
+      fin.set(parte, Math.max(fin.get(parte) ?? 0, seg / 60));
+    }
+  }
+  const out: Record<number, number> = { 1: 0 };
+  const partes = [...fin.keys()].sort((a, b) => a - b);
+  let acumulado = 0;
+  for (const parte of partes) {
+    out[parte] = acumulado;
+    const reglamento = FIN_PARTE[parte];
+    if (reglamento != null) acumulado += Math.max(0, (fin.get(parte) ?? reglamento) - reglamento);
+  }
+  return out;
+}
+
+/** El tiempo de juego del arranque de una parte (la 2.ª: 45 más el añadido de la 1.ª). */
+export const inicioParte = (p: Partido, parte: number) => (parte <= 1 ? 0 : (FIN_PARTE[parte - 1] ?? 0) + (p.desfase[parte] ?? 0));
+
+/** El reloj (y la parte) de un tiempo de juego t: lo que se ve en la repetición. */
+export function relojDeT(p: Partido, t: number): { reloj: number; parte: number } {
+  let parte = 1;
+  for (const k of Object.keys(p.desfase).map(Number).sort((a, b) => a - b)) if (k > 1 && t >= inicioParte(p, k) - 1e-9 && p.eventos.some((e) => e.parte === k)) parte = k;
+  return { reloj: t - (p.desfase[parte] ?? 0), parte };
+}
+
+/** Dónde cae en tiempo de juego una raya del reloj (15′, 45′, 90′) para los ejes: del 45′ en adelante, ya en la 2.ª parte. */
+export const enJuego = (p: Partido, minReloj: number) => (minReloj < 45 ? minReloj : minReloj + (p.desfase[2] ?? 0));
+
+/** «45+2′» o «67′» de un tiempo de juego (el de la barra de la repetición, una ventana…). */
+export const relojEn = (p: Partido, t: number) => {
+  const r = relojDeT(p, t);
+  return reloj(r.reloj, r.parte);
+};
 
 /* ------------------------------------------------------------------ */
 /*  EL PARTIDO EN EL MINUTO t                                          */
@@ -319,7 +448,7 @@ export type Cifras = {
   bloqueados: number;
 };
 
-export type Tiro = { lado: Lado; parte: number; min: number; x: number; y: number; xG: number; gol: boolean; aPuerta: boolean; bloqueado: boolean; jugador: string; tipo: string; jugada: string };
+export type Tiro = { lado: Lado; parte: number; min: number; reloj: number; x: number; y: number; xG: number; /** Lo que suma al xG del equipo (ver `Ev.xgSuma`). */ xgSuma: number; gol: boolean; aPuerta: boolean; bloqueado: boolean; jugador: string; tipo: string; jugada: string };
 
 const vacias = (): Cifras => ({ goles: 0, xg: 0, tiros: 0, aPuerta: 0, pases: 0, pasesOk: 0, toquesArea: 0, recAltas: 0, perdidas: 0, centros: 0, corners: 0, defensivas: 0, pasesRivalSuCampo: 0, amenaza: 0, entradasArea: 0, pasesTercio: 0, tirosAbp: 0, xgAbp: 0, bloqueados: 0 });
 
@@ -368,13 +497,13 @@ export function cifrasEntre(p: Partido, desde: number, hasta: number, parte?: nu
       if (aPuerta) yo.aPuerta++;
       if (bloqueado) yo.bloqueados++;
       if (e.tipo === "Goal") yo.goles++;
-      yo.xg += e.xG ?? 0;
-      yo.amenaza += e.xG ?? 0;
+      yo.xg += e.xgSuma;
+      yo.amenaza += e.xgSuma;
       if (esAbp(jugada)) {
         yo.tirosAbp++;
-        yo.xgAbp += e.xG ?? 0;
+        yo.xgAbp += e.xgSuma;
       }
-      tiros.push({ lado: e.lado, parte: e.parte, min: e.min, x: e.x, y: e.y, xG: e.xG ?? 0.03, gol: e.tipo === "Goal", aPuerta, bloqueado, jugador: e.jugador, tipo: e.tipo, jugada });
+      tiros.push({ lado: e.lado, parte: e.parte, min: e.min, reloj: e.reloj, x: e.x, y: e.y, xG: e.xG ?? 0.03, xgSuma: e.xgSuma, gol: e.tipo === "Goal", aPuerta, bloqueado, jugador: e.jugador, tipo: e.tipo, jugada });
     } else if (e.tipo === "GolPropia") yo.goles++;
     else if (e.xPV > 0) yo.amenaza += e.xPV;
     if (e.tipo === "Pass" && !e.saque) {
@@ -451,7 +580,7 @@ export function pulso(p: Partido, t: number, ancho = 3): TramoPulso[] {
     if (e.min > t) break;
     const k = Math.min(tramos.length - 1, Math.floor(e.min / ancho));
     /* Remate: su xG; el resto, su xPV positivo (el xPV del remate ya va en su xG: no se cuenta dos veces). */
-    const v = TIROS.has(e.tipo) ? (e.xG ?? 0) : e.xPV > 0 ? e.xPV : 0;
+    const v = TIROS.has(e.tipo) ? e.xgSuma : e.xPV > 0 ? e.xPV : 0;
     tramos[k][e.lado] += v;
   }
   /* Suavizado sólo hacia atrás (26/11/2026): en la repetición, el tramo siguiente es el futuro. El último, a medias, se escala a tramo entero. */
@@ -469,10 +598,10 @@ export function curvaXg(p: Partido, t: number) {
   let L = 0, V = 0;
   for (const e of p.eventos) {
     if (e.min > t) break;
-    if (!TIROS.has(e.tipo) || !e.xG) continue;
+    if (!TIROS.has(e.tipo) || !e.xgSuma) continue;
     puntos.push({ min: e.min, L, V });
-    if (e.lado === "L") L += e.xG;
-    else V += e.xG;
+    if (e.lado === "L") L += e.xgSuma;
+    else V += e.xgSuma;
     puntos.push({ min: e.min, L, V });
   }
   puntos.push({ min: t, L, V });
@@ -529,8 +658,8 @@ export function curvaProbabilidad(p: Partido, t: number, paso = 1) {
     while (i < p.eventos.length && p.eventos[i].min <= m) {
       const e = p.eventos[i++];
       if (TIROS.has(e.tipo)) {
-        if (e.lado === "L") xL += e.xG ?? 0;
-        else xV += e.xG ?? 0;
+        if (e.lado === "L") xL += e.xgSuma;
+        else xV += e.xgSuma;
         if (e.tipo === "Goal" && e.lado === "L") gL++;
         else if (e.tipo === "Goal") gV++;
       } else if (e.tipo === "GolPropia") {
@@ -558,7 +687,8 @@ export function resultadoJusto(tiros: Tiro[]) {
     let d = [1];
     for (const s of tiros) {
       if (s.lado !== lado) continue;
-      const q = Math.min(0.99, Math.max(0, s.xG));
+      /* Lo que suma cada remate a su jugada: el rechace no cuenta como otra ocasión entera. */
+      const q = Math.min(0.99, Math.max(0, s.xgSuma));
       const n = new Array(d.length + 1).fill(0);
       d.forEach((v, k) => {
         n[k] += v * (1 - q);
@@ -619,7 +749,7 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
     const yo = l === "L" ? tramo.L : tramo.V;
     if (parte >= 0.68) {
       const verbo = va(l) < 0 ? "aprieta para remontar" : va(l) > 0 ? "gana y sigue mandando" : "manda";
-      out.push({ clave: `manda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} ${verbo}`, texto: `${Math.round(parte * 100)} % de la amenaza · ${yo.tiros} ${yo.tiros === 1 ? "remate" : "remates"} y ${fmt(yo.xg, 2)} de xG`, min: t, ventana: `${reloj(desde)}-${reloj(t)}`, fuerza: parte * 3 });
+      out.push({ clave: `manda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} ${verbo}`, texto: `${Math.round(parte * 100)} % de la amenaza · ${yo.tiros} ${yo.tiros === 1 ? "remate" : "remates"} y ${fmt(yo.xg, 2)} de xG`, min: t, ventana: `${relojEn(p, desde)}-${relojEn(p, t)}`, fuerza: parte * 3 });
     }
   }
 
@@ -653,8 +783,8 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
   for (let i = ultimos.length - 1; i >= 0 && ultimos[i].lado === ultimos[ultimos.length - 1]?.lado; i--) racha++;
   if (racha >= 4) {
     const l = ultimos[ultimos.length - 1].lado;
-    const xg = ultimos.slice(-racha).reduce((s, x) => s + x.xG, 0);
-    out.push({ clave: `racha-${l}`, lado: l, tono: tono(l, true), titulo: `${racha} remates seguidos de ${nombre(l)}`, texto: `${fmt(xg, 2)} de xG sin respuesta del rival`, min: t, ventana: `desde el ${reloj(ultimos[ultimos.length - racha].min)}`, fuerza: racha * 0.5 });
+    const xg = ultimos.slice(-racha).reduce((s, x) => s + x.xgSuma, 0);
+    out.push({ clave: `racha-${l}`, lado: l, tono: tono(l, true), titulo: `${racha} remates seguidos de ${nombre(l)}`, texto: `${fmt(xg, 2)} de xG sin respuesta del rival`, min: t, ventana: `desde el ${reloj(ultimos[ultimos.length - racha].reloj, ultimos[ultimos.length - racha].parte)}`, fuerza: racha * 0.5 });
   }
 
   /* 4. Contra lo que suele hacer (la previa), por 90 minutos. */
@@ -682,8 +812,8 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
       const mio = ppda(yo, l === "L" ? k.ppda.L : k.ppda.V);
       const suPpda = eq.previa.medias.PPDA;
       if (mio != null && suPpda && yo.defensivas >= 8) {
-        if (mio <= suPpda * 0.7) out.push({ clave: `ppda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} presiona más arriba que nunca`, texto: `PPDA ${fmt(mio)} frente a su ${fmt(suPpda)} habitual (${base}): deja tocar menos`, min: t, ventana: "todo el partido", fuerza: suPpda / mio });
-        if (mio >= suPpda * 1.45) out.push({ clave: `ppda-baja-${l}`, lado: l, tono: tono(l, false), titulo: `${nombre(l)} presiona menos de lo normal`, texto: `PPDA ${fmt(mio)} frente a su ${fmt(suPpda)} habitual (${base}): deja tocar más`, min: t, ventana: "todo el partido", fuerza: mio / suPpda });
+        if (mio <= suPpda * 0.7) out.push({ clave: `ppda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} presiona más arriba que nunca`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; menos = más presión) frente a ${fmt(suPpda)} de ${base}`, min: t, ventana: "todo el partido", fuerza: suPpda / mio });
+        if (mio >= suPpda * 1.45) out.push({ clave: `ppda-baja-${l}`, lado: l, tono: tono(l, false), titulo: `${nombre(l)} presiona menos de lo normal`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; más alto = menos presión) frente a ${fmt(suPpda)} de ${base}`, min: t, ventana: "todo el partido", fuerza: mio / suPpda });
       }
     }
   }
@@ -701,7 +831,7 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
     if (ca.total < 8) continue;
     const m = ca.lista.reduce((a, b) => (b.n > a.n ? b : a));
     if (m.n / ca.total >= 0.5) {
-      out.push({ clave: `carril-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} llega por ${m.suyo}`, texto: `${Math.round((m.n / ca.total) * 100)} % de sus entradas al último tercio (${m.n} de ${ca.total}${ca.total < 30 ? ", tendencia" : ""})${p.nuestro && l !== p.nuestro ? `: por nuestra ${m.nuestro}` : ""}`, min: t, ventana: "todo el partido", fuerza: 1.4 + m.n / ca.total });
+      out.push({ clave: `carril-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} llega por ${m.suyo}`, texto: `${Math.round((m.n / ca.total) * 100)} % de sus entradas al último tercio (${m.n} de ${ca.total} pases que cruzan la raya desde fuera${ca.total < 30 ? ", tendencia" : ""})${p.nuestro && l !== p.nuestro ? `: por nuestra ${m.nuestro}` : ""}`, min: t, ventana: "todo el partido", fuerza: 1.4 + m.n / ca.total });
     }
   }
 
@@ -794,22 +924,22 @@ export function territorio(p: Partido, lado: Lado, t: number, desde = 0, parte?:
 /*  LA CRONOLOGÍA                                                      */
 /* ------------------------------------------------------------------ */
 
-export type Hito = { lado: Lado; parte: number; min: number; tipo: "gol" | "tiro" | "parada" | "corner" | "cambio" | "amarilla" | "roja"; jugador: string; xG: number | null; entra?: string };
+export type Hito = { lado: Lado; parte: number; min: number; reloj: number; tipo: "gol" | "tiro" | "parada" | "corner" | "cambio" | "amarilla" | "roja"; jugador: string; xG: number | null; entra?: string };
 
 export function hitos(p: Partido, t: number): Hito[] {
   const out: Hito[] = [];
   for (const e of p.eventos) {
     if (e.min > t) break;
     const quien = p.jugadores.get(e.jugador)?.corto ?? "";
-    if (e.tipo === "Goal") out.push({ lado: e.lado, parte: e.parte, min: e.min, tipo: "gol", jugador: quien, xG: e.xG });
-    else if (e.tipo === "GolPropia") out.push({ lado: e.lado, parte: e.parte, min: e.min, tipo: "gol", jugador: `${quien} (p. p.)`, xG: null });
-    else if (TIROS.has(e.tipo)) out.push({ lado: e.lado, parte: e.parte, min: e.min, tipo: A_PUERTA.has(e.tipo) ? "parada" : "tiro", jugador: quien, xG: e.xG });
-    else if (e.tipo === "Corner" && e.x >= 50) out.push({ lado: e.lado, parte: e.parte, min: e.min, tipo: "corner", jugador: quien, xG: null });
+    if (e.tipo === "Goal") out.push({ lado: e.lado, parte: e.parte, min: e.min, reloj: e.reloj, tipo: "gol", jugador: quien, xG: e.xG });
+    else if (e.tipo === "GolPropia") out.push({ lado: e.lado, parte: e.parte, min: e.min, reloj: e.reloj, tipo: "gol", jugador: `${quien} (p. p.)`, xG: null });
+    else if (TIROS.has(e.tipo)) out.push({ lado: e.lado, parte: e.parte, min: e.min, reloj: e.reloj, tipo: A_PUERTA.has(e.tipo) ? "parada" : "tiro", jugador: quien, xG: e.xG });
+    else if (e.tipo === "Corner" && e.x >= 50) out.push({ lado: e.lado, parte: e.parte, min: e.min, reloj: e.reloj, tipo: "corner", jugador: quien, xG: null });
   }
   /* Cambios y tarjetas (documentos desde el 26/11/2026). */
   for (const m of p.marcas) {
     if (m.min > t) break;
-    out.push({ lado: m.lado, parte: m.parte, min: m.min, tipo: m.tipo, jugador: p.jugadores.get(m.jugador)?.corto ?? "", xG: null, entra: m.entra ? p.jugadores.get(m.entra)?.corto : undefined });
+    out.push({ lado: m.lado, parte: m.parte, min: m.min, reloj: m.reloj, tipo: m.tipo, jugador: p.jugadores.get(m.jugador)?.corto ?? "", xG: null, entra: m.entra ? p.jugadores.get(m.entra)?.corto : undefined });
   }
   return out.sort((a, b) => a.min - b.min);
 }
@@ -895,7 +1025,7 @@ export function carriles(p: Partido, lado: Lado, desde: number, hasta: number, p
   return { total, lista };
 }
 
-export type Transicion = { lado: Lado; min: number; parte: number; x: number; y: number; xG: number; gol: boolean; jugador: string; tirador: string };
+export type Transicion = { lado: Lado; min: number; reloj: number; parte: number; x: number; y: number; xG: number; gol: boolean; jugador: string; tirador: string };
 
 /**
  * TRANSICIONES (experto de fútbol): pérdidas de un equipo que acaban en remate
@@ -928,7 +1058,7 @@ export function transiciones(p: Partido, desde: number, hasta: number, parte?: n
       if (e.min > hasta || e.min < desde || (parte && e.parte !== parte)) break;
       if (!usados.has(i)) {
         usados.add(i);
-        perdidas.push({ lado: e.lado, min: e.min, parte: e.parte, x: e.x, y: e.y, xG: s.xG ?? 0, gol: s.tipo === "Goal", jugador: e.jugador, tirador: s.jugador });
+        perdidas.push({ lado: e.lado, min: e.min, reloj: e.reloj, parte: e.parte, x: e.x, y: e.y, xG: s.xG ?? 0, gol: s.tipo === "Goal", jugador: e.jugador, tirador: s.jugador });
       }
       break;
     }
@@ -946,12 +1076,13 @@ export function tramos15(p: Partido, t: number): Tramo15[] {
   const cajas = etiquetas.map((etiqueta) => ({ etiqueta, L: { xg: 0, tiros: 0, goles: 0, tercio: 0 }, V: { xg: 0, tiros: 0, goles: 0, tercio: 0 }, hay: false }));
   for (const e of p.eventos) {
     if (e.min > t) break;
-    const i = e.parte === 1 ? Math.min(2, Math.floor(e.min / 15)) : 3 + Math.min(2, Math.max(0, Math.floor((e.min - 45) / 15)));
+    /* Por el reloj (como los tramos de Opta): el 45+3′ de la 1.ª va con el 30-45′. */
+    const i = e.parte === 1 ? Math.min(2, Math.floor(e.reloj / 15)) : 3 + Math.min(2, Math.max(0, Math.floor((e.reloj - 45) / 15)));
     const k = cajas[i][e.lado];
     cajas[i].hay = true;
     if (TIROS.has(e.tipo)) {
       k.tiros++;
-      k.xg += e.xG ?? 0;
+      k.xg += e.xgSuma;
       if (esGol(e)) k.goles++;
     }
     if (e.tipo === "Pass" && !e.saque && e.x >= 66.7) k.tercio++;
@@ -967,19 +1098,28 @@ export function tramos15(p: Partido, t: number): Tramo15[] {
 /** Los tramos que se pueden elegir para mirar el campo y el cara a cara. */
 export type TramoClave = "todo" | "p1" | "p2" | "u15" | "cambio";
 
-/** El inicio de la 2.ª parte, en minutos del reloj de Opta. */
+/** El inicio de la 2.ª parte, en tiempo de juego (45 más el añadido de la 1.ª). */
 export const inicioSegunda = (p: Partido) => p.eventos.find((e) => e.parte === 2)?.min ?? 45;
 
 export type Ventana = { desde: number; hasta: number; nombre: string; parte?: number };
 
+/** Los minutos jugados de una ventana (en tiempo de juego; con parte, sólo los de esa parte). */
+export function minutosDeVentana(p: Partido, desde: number, hasta: number, parte?: number) {
+  /* Sin 2.ª parte todavía, la 1.ª llega hasta donde se mira (su añadido incluido). */
+  const i2 = p.eventos.find((e) => e.parte === 2)?.min ?? Infinity;
+  if (parte === 1) return Math.max(1, Math.min(hasta, i2) - desde);
+  if (parte === 2) return Math.max(1, hasta - Math.max(desde, i2));
+  return Math.max(1, hasta - desde);
+}
+
 export function tramoDe(p: Partido, clave: TramoClave, t: number): Ventana | null {
   if (clave === "todo") return { desde: 0, hasta: t, nombre: "todo el partido" };
-  /* Por parte, con el evento (el descuento de la 1.ª va en minutos > 45, igual que el arranque de la 2.ª). */
+  /* Por parte, con el evento (desde el 30/11/2026 el descuento de la 1.ª va antes del arranque de la 2.ª en tiempo de juego). */
   if (clave === "p1") return { desde: 0, hasta: t, nombre: "1.ª parte", parte: 1 };
   if (clave === "p2") return t >= inicioSegunda(p) ? { desde: 0, hasta: t, nombre: "2.ª parte", parte: 2 } : null;
   if (clave === "u15") return { desde: Math.max(0, t - 15), hasta: t, nombre: "últimos 15′" };
   const ultimo = [...p.marcas].reverse().find((m) => m.tipo === "cambio" && m.min <= t);
-  return ultimo ? { desde: ultimo.min, hasta: t, nombre: `desde el cambio del ${reloj(ultimo.min, ultimo.parte)}` } : null;
+  return ultimo ? { desde: ultimo.min, hasta: t, nombre: `desde el cambio del ${reloj(ultimo.reloj, ultimo.parte)}` } : null;
 }
 
 /**
@@ -1001,10 +1141,10 @@ export function lecturaTramo(p: Partido, desde: number, hasta: number, parte?: n
       const v = l === "L" ? x.L.amenaza : x.V.amenaza;
       if (v > mejor.v) mejor = { d, v };
     }
-    frases.push(`${nombre(l)} tuvo el ${Math.round(((l === "L" ? c.L.amenaza : c.V.amenaza) / total) * 100)} % de la amenaza; su mejor momento por amenaza, del ${reloj(mejor.d)} al ${reloj(Math.min(hasta, mejor.d + 5))}.`);
+    frases.push(`${nombre(l)} tuvo el ${Math.round(((l === "L" ? c.L.amenaza : c.V.amenaza) / total) * 100)} % de la amenaza; su mejor momento por amenaza, del ${relojEn(p, mejor.d)} al ${relojEn(p, Math.min(hasta, mejor.d + 5))}.`);
   }
   /* 2. La cifra que más se sale de lo normal (por 90′, frente a su media). */
-  const minutos = Math.max(1, parte === 1 ? Math.min(hasta, 46) - desde : parte === 2 ? hasta - Math.max(desde, 45) : hasta - desde);
+  const minutos = minutosDeVentana(p, desde, hasta, parte);
   let fuera: { texto: string; veces: number } | null = null;
   for (const l of ["L", "V"] as Lado[]) {
     const eq = l === "L" ? p.local : p.visitante;
@@ -1031,7 +1171,7 @@ export function lecturaTramo(p: Partido, desde: number, hasta: number, parte?: n
   const ca = carriles(p, rival, desde, hasta, parte);
   if (ca.total >= 5 && !omitir.has(`carril-${rival}`)) {
     const m = ca.lista.reduce((a, b) => (b.n > a.n ? b : a));
-    frases.push(`${nombre(rival)} entró al último tercio sobre todo por ${m.suyo} (${m.n} de ${ca.total})${p.nuestro ? `: nuestra ${m.nuestro}` : ""}.`);
+    frases.push(`${nombre(rival)} entró al último tercio sobre todo por ${m.suyo} (${m.n} de ${ca.total} pases que cruzan la raya desde fuera)${p.nuestro ? `: nuestra ${m.nuestro}` : ""}.`);
   }
   /* 4. Transiciones que hicieron daño. */
   const tr = transiciones(p, desde, hasta, parte);
@@ -1087,14 +1227,14 @@ export function jugadoresDe(p: Partido, lado: Lado, desde: number, hasta: number
 export function golesHasta(p: Partido, t: number) {
   return p.eventos
     .filter((e) => esGol(e) && e.min <= t)
-    .map((e) => ({ lado: e.lado, min: e.min, parte: e.parte, jugador: `${p.jugadores.get(e.jugador)?.corto ?? ""}${e.tipo === "GolPropia" ? " (p. p.)" : ""}`, xG: e.xG ?? null }));
+    .map((e) => ({ lado: e.lado, min: e.min, reloj: e.reloj, parte: e.parte, jugador: `${p.jugadores.get(e.jugador)?.corto ?? ""}${e.tipo === "GolPropia" ? " (p. p.)" : ""}`, xG: e.xG ?? null }));
 }
 
 /* ------------------------------------------------------------------ */
 /*  SEGUNDA RONDA DE LOS EXPERTOS (26/11/2026)                         */
 /* ------------------------------------------------------------------ */
 
-export type FichaGol = { lado: Lado; min: number; parte: number; marcador: string; goleador: string; asistente: string; origen: string; pases: number; segundos: number; zona: string; xG: number | null; jugada: string; /** El id de Opta del goleador (28/11/2026: su nombre enlaza a su ficha). */ goleadorId?: string };
+export type FichaGol = { lado: Lado; min: number; reloj: number; parte: number; marcador: string; goleador: string; asistente: string; origen: string; pases: number; segundos: number; zona: string; xG: number | null; jugada: string; /** El id de Opta del goleador (28/11/2026: su nombre enlaza a su ficha). */ goleadorId?: string };
 
 const zonaRemate = (x: number, y: number) => (x >= 94.2 && y >= 36.8 && y <= 63.2 ? "en el área pequeña" : enArea(x, y) ? "en el área" : "desde fuera del área");
 const carrilDe = (y: number) => (y < 33.3 ? "derecha" : y < 66.7 ? "centro" : "izquierda");
@@ -1118,7 +1258,7 @@ export function fichasDeGol(p: Partido, t: number): FichaGol[] {
     if (g.lado === "L") gL++;
     else gV++;
     if (g.tipo === "GolPropia") {
-      out.push({ lado: g.lado, min: g.min, parte: g.parte, marcador: `${gL}-${gV}`, goleador: `${nombre(g.jugador)} (p. p.)`, asistente: "", origen: "en propia puerta", pases: 0, segundos: 0, zona: "", xG: null, jugada: "" });
+      out.push({ lado: g.lado, min: g.min, reloj: g.reloj, parte: g.parte, marcador: `${gL}-${gV}`, goleador: `${nombre(g.jugador)} (p. p.)`, asistente: "", origen: "en propia puerta", pases: 0, segundos: 0, zona: "", xG: null, jugada: "" });
       continue;
     }
     let inicio = i;
@@ -1164,6 +1304,7 @@ export function fichasDeGol(p: Partido, t: number): FichaGol[] {
     out.push({
       lado: g.lado,
       min: g.min,
+      reloj: g.reloj,
       parte: g.parte,
       marcador: `${gL}-${gV}`,
       goleador: nombre(g.jugador),
@@ -1258,8 +1399,8 @@ export function queTocar(p: Partido, desde: number, hasta: number, parte?: numbe
         clave: `carril-${el}`,
         texto:
           m.clave === "cen"
-            ? `Nos entran por dentro (${m.n} de ${ca.total} entradas al último tercio${corta(ca.total)}): cerrar el pasillo central, pivotes más juntos.`
-            : `Nos entran por nuestra ${m.nuestro} (${m.n} de ${ca.total}${corta(ca.total)}): ayuda del interior a nuestro lateral ${m.nuestro === "izquierda" ? "izquierdo" : "derecho"} y vigilancia por ese lado.`,
+            ? `Nos entran por dentro (${m.n} de ${ca.total} pases que entran a nuestro último tercio${corta(ca.total)}): cerrar el pasillo central, pivotes más juntos.`
+            : `Nos entran por nuestra ${m.nuestro} (${m.n} de ${ca.total} pases que entran a nuestro último tercio${corta(ca.total)}): ayuda del interior a nuestro lateral ${m.nuestro === "izquierda" ? "izquierdo" : "derecho"} y vigilancia por ese lado.`,
       });
     }
   }
@@ -1269,7 +1410,7 @@ export function queTocar(p: Partido, desde: number, hasta: number, parte?: numbe
   const mio = ppda(yo === "L" ? c.L : c.V, yo === "L" ? k.ppda.L : k.ppda.V);
   const media = (yo === "L" ? p.local : p.visitante).previa?.medias.PPDA;
   const uno = (v: number) => v.toFixed(1).replace(".", ",");
-  if (mio != null && media && mio >= media * 1.35) out.push({ clave: `ppda-baja-${yo}`, texto: `Presionamos menos que de costumbre (PPDA ${uno(mio)} frente a nuestro ${uno(media)}): adelantar la primera línea y juntar el bloque.` });
+  if (mio != null && media && mio >= media * 1.35) out.push({ clave: `ppda-baja-${yo}`, texto: `Presionamos menos que de costumbre: dejamos dar ${uno(mio)} pases en su campo antes de cada acción defensiva (PPDA) frente a ${uno(media)} de media${(yo === "L" ? p.local : p.visitante).previa?.pj ? ` en ${(yo === "L" ? p.local : p.visitante).previa?.pj} partidos` : ""}: adelantar la primera línea y juntar el bloque.` });
   const abpEl = detalleAbp(p, el, desde, hasta, parte);
   if (abpEl.corners >= 2 && abpEl.cornerContacto / abpEl.corners >= 0.5) out.push({ clave: "tocar-corner", texto: `Ganan el primer contacto en ${abpEl.cornerContacto} de sus ${abpEl.corners} córners: revisar quién ataca el primer palo y las marcas.` });
   const nos = yo === "L" ? c.L : c.V;
@@ -1309,7 +1450,7 @@ export function oficialEntre(p: Partido, desde: number, hasta: number, parte?: n
   const porTramo = new Map<string, Partial<Record<Lado, Record<string, number | null>>>>();
   for (const r of p.tramos) {
     if (parte && r.parte !== parte) continue;
-    /* Un tramo entra si su mitad cae en la ventana (los últimos 15′ empiezan a mitad de uno). La 2.ª parte arranca su reloj en 45′ y el descuento de la 1.ª va con la 1.ª. */
+    /* Un tramo entra si su mitad cae en la ventana (los últimos 15′ empiezan a mitad de uno). `desde` va en tiempo de juego: el descuento de la 1.ª, antes de la 2.ª. */
     if (r.desde + 2.5 < desde || r.desde >= hasta) continue;
     if (!vivo && r.desde + 5 > hasta + 0.01) continue;
     const clave = `${r.parte}:${r.desde}`;

@@ -44,6 +44,8 @@ import {
   curvaProbabilidad,
   curvaXg,
   enArea,
+  enJuego,
+  minutosDeVentana,
   esAbp,
   jugadoresDe,
   lecturaTramo,
@@ -54,6 +56,7 @@ import {
   pulso,
   red,
   reloj,
+  relojEn,
   tramos15,
   transiciones,
   type Alerta,
@@ -91,6 +94,17 @@ export const S = {
 const fmt = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const colorDe = (p: Partido, l: Lado) => (l === "L" ? p.local.color : p.visitante.color);
 const cortoDe = (p: Partido, l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
+/**
+ * El nombre del marcador en el móvil (30/11/2026, jueces a 390 px: «RAYO MAJADAHONDA» pisaba
+ * el 0 y «CASTILL» salía cortado): el corto y, si aún tiene dos palabras largas, la que
+ * distingue (la última: Majadahonda, Torremolinos, Ferrol). Va con clamp a dos líneas.
+ */
+const cortoMovil = (p: Partido, l: Lado) => {
+  const c = cortoDe(p, l);
+  const partes = c.split(/\s+/);
+  const ultima = partes[partes.length - 1] ?? c;
+  return partes.length > 1 && c.length > 10 && ultima.length >= 5 ? ultima : c;
+};
 const otro = (l: Lado): Lado => (l === "L" ? "V" : "L");
 
 /*
@@ -203,7 +217,7 @@ export function Marcador({
   t,
   c,
   modo,
-  parte,
+  parte: _parte,
   prob,
   justo,
   titular,
@@ -266,15 +280,16 @@ export function Marcador({
     const conNombre = modoEquipo !== "escudo" || !conEscudo;
     return (
       <div className={`flex min-w-0 flex-col ${derecha ? "items-end text-right" : "items-start text-left"}`}>
-        <span className={`flex max-w-full min-w-0 items-center gap-2 sm:gap-3 ${derecha ? "flex-row-reverse" : ""}`} title={e.nombre}>
+        {/* En el móvil, escudo encima del nombre (todo el ancho para el nombre); en pantalla grande, al lado. */}
+        <span className={`flex max-w-full min-w-0 flex-col gap-1 sm:items-center sm:gap-3 ${derecha ? "items-end sm:flex-row-reverse" : "items-start sm:flex-row"}`} title={e.nombre}>
           {conEscudo && url && (
             /* eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy del mismo origen */
             <img src={url} alt={conNombre ? "" : e.nombre} width={44} height={44} loading="lazy" onError={() => setEscudoRoto((r) => ({ ...r, [l]: true }))} className={`shrink-0 object-contain ${conNombre ? "h-8 w-8 sm:h-11 sm:w-11" : "h-12 w-12 sm:h-16 sm:w-16"}`} style={{ filter: `drop-shadow(0 0 10px ${color}55)` }} />
           )}
           {/* En el móvil, el nombre corto (CASTILLA / MURCIA); en pantalla grande, el entero. */}
           {conNombre ? (
-            <span className="fuente-club min-w-0 max-w-full text-[clamp(20px,2.8vw,38px)] uppercase leading-[1.02] tracking-[0.04em]" style={{ color: S.texto, textShadow: `0 0 24px ${color}66` }}>
-              <span className="sm:hidden">{cortoDe(p, l)}</span>
+            <span className="fuente-club min-w-0 max-w-full text-[17px] uppercase leading-[1.02] tracking-[0.03em] sm:text-[clamp(20px,2.8vw,38px)] sm:tracking-[0.04em]" style={{ color: S.texto, textShadow: `0 0 24px ${color}66` }}>
+              <span className="line-clamp-2 break-words sm:hidden">{cortoMovil(p, l)}</span>
               <span className="hidden sm:block">
                 <span className="line-clamp-2 break-words">{e.nombre}</span>
               </span>
@@ -299,7 +314,7 @@ export function Marcador({
               <li key={i} className="flex max-w-full items-center gap-1 truncate sm:gap-1.5">
                 {h.tipo === "gol" ? <span aria-label="Gol">⚽</span> : h.tipo === "amarilla" ? <span aria-label="Amarilla" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#F5D547" }} /> : h.tipo === "roja" ? <span aria-label="Roja" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#FF3B4E" }} /> : <ArrowLeftRight size={12} aria-label="Cambio" />}
                 <span className="shrink-0 font-mono text-[12px] tabular-nums sm:text-[15px]" style={{ color: S.texto }}>
-                  {reloj(h.min, h.parte)}
+                  {reloj(h.reloj, h.parte)}
                 </span>
                 {/* En el móvil sólo el apellido («Ciria», no «Ciria po…»). */}
                 <span className="min-w-0 truncate sm:hidden">{h.tipo === "cambio" ? ultimoNombre(h.entra ?? "?") : ultimoNombre(h.jugador)}</span>
@@ -310,10 +325,10 @@ export function Marcador({
               </li>
             ))}
             {juntas && (
-              <li className="flex max-w-full items-center gap-1 truncate sm:gap-1.5" title={amarillas.map((h) => `${reloj(h.min, h.parte)} ${h.jugador}`).join(" · ")}>
+              <li className="flex max-w-full items-center gap-1 truncate sm:gap-1.5" title={amarillas.map((h) => `${reloj(h.reloj, h.parte)} ${h.jugador}`).join(" · ")}>
                 <span aria-label="Amarillas" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#F5D547" }} />
-                <span className="min-w-0 truncate font-mono text-[11px] tabular-nums sm:text-[13px]" style={{ color: S.texto }}>
-                  {amarillas.length} amarillas<span className="hidden sm:inline"> · {amarillas.map((h) => reloj(h.min, h.parte)).join(" ")}</span>
+                <span className="min-w-0 truncate font-mono text-[12px] tabular-nums sm:text-[13px]" style={{ color: S.texto }}>
+                  {amarillas.length} amarillas<span className="hidden sm:inline"> · {amarillas.map((h) => reloj(h.reloj, h.parte)).join(" ")}</span>
                 </span>
               </li>
             )}
@@ -336,11 +351,11 @@ export function Marcador({
         {equipo("L")}
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2 sm:gap-5">
-            <span key={`L${c.L.goles}`} className="fuente-club text-[clamp(56px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.local.color}` }}>
+            <span key={`L${c.L.goles}`} className="fuente-club text-[clamp(44px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.local.color}` }}>
               {c.L.goles}
             </span>
             <div className="relative grid place-items-center">
-              <svg width="78" height="78" viewBox="0 0 84 84" aria-hidden>
+              <svg width="78" height="78" viewBox="0 0 84 84" aria-hidden className="h-[64px] w-[64px] sm:h-[78px] sm:w-[78px]">
                 <circle cx="42" cy="42" r={R} fill="none" stroke={S.linea} strokeWidth="4" />
                 <circle cx="42" cy="42" r={R} fill="none" stroke={final ? S.oro : "url(#sala-anillo)"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circ * avance} ${circ}`} transform="rotate(-90 42 42)" style={{ transition: "stroke-dasharray .6s ease" }} />
                 <defs>
@@ -350,12 +365,12 @@ export function Marcador({
                   </linearGradient>
                 </defs>
               </svg>
-              <span className="absolute font-mono text-[17px] font-bold tabular-nums" style={{ color: final ? S.oro : S.texto }}>
+              <span className="absolute font-mono text-[15px] font-bold tabular-nums sm:text-[17px]" style={{ color: final ? S.oro : S.texto }}>
                 {/* 28/11/2026 (análisis): un solo indicador de estado; el anillo da el minuto y la pastilla dice «Final». */}
-                {reloj(final ? Math.max(0, t - 0.01) : t, parte)}
+                {relojEn(p, final ? Math.max(0, t - 0.01) : t)}
               </span>
             </div>
-            <span key={`V${c.V.goles}`} className="fuente-club text-[clamp(56px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.visitante.color}` }}>
+            <span key={`V${c.V.goles}`} className="fuente-club text-[clamp(44px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.visitante.color}` }}>
               {c.V.goles}
             </span>
           </div>
@@ -397,7 +412,7 @@ export function Marcador({
           {fichas.map((g, i) => (
             <li key={i} className="rounded-lg px-3 py-1.5 text-[13px] leading-snug sm:text-[14px]" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${colorDe(p, g.lado)}`, color: S.suave }}>
               <span className="font-mono font-bold tabular-nums" style={{ color: S.texto }}>
-                ⚽ {reloj(g.min, g.parte)} · {g.marcador}
+                ⚽ {reloj(g.reloj, g.parte)} · {g.marcador}
               </span>{" "}
               <b style={{ color: colorDe(p, g.lado) }}>
                 <NombreJugador lado={g.lado} nombre={(g.goleadorId && p.jugadores.get(g.goleadorId)?.nombre) || ""} texto={g.goleador} enlace={g.goleadorId ? enlace : undefined} color={colorDe(p, g.lado)} />
@@ -407,7 +422,7 @@ export function Marcador({
               {/* 28/11/2026 (fútbol): el gol en vídeo, el corte de Opta ya en B2; si no está, no sale. */}
               {conVideo && p.fecha && (
                 <span className="ml-2 inline-block align-middle">
-                  <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: g.parte, segundo: Math.round(g.min * 60) }} tipo="shots" etiqueta="▶ Ver gol" soloCorte descripcion={`Gol de ${g.goleador}, ${reloj(g.min, g.parte)}`} />
+                  <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: g.parte, segundo: Math.round(g.reloj * 60) }} tipo="shots" etiqueta="▶ Ver gol" soloCorte descripcion={`Gol de ${g.goleador}, ${reloj(g.reloj, g.parte)}`} />
                 </span>
               )}
             </li>
@@ -498,8 +513,8 @@ export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito
       <svg viewBox={`0 0 ${W} ${H}`} className={clase} role="img" aria-label="Escalera del xG acumulado de cada equipo, con los goles">
         {[0, 45, 90].map((m) => (
           <g key={m}>
-            <line x1={X(m)} x2={X(m)} y1={6} y2={H - letra - 7} stroke={S.linea} strokeDasharray={m === 45 ? "4 4" : undefined} />
-            <text x={X(m)} y={H - 4} textAnchor="middle" fontSize={letra} style={{ fill: S.tenue }}>
+            <line x1={X(enJuego(p, m))} x2={X(enJuego(p, m))} y1={6} y2={H - letra - 7} stroke={S.linea} strokeDasharray={m === 45 ? "4 4" : undefined} />
+            <text x={X(enJuego(p, m))} y={H - 4} textAnchor="middle" fontSize={letra} style={{ fill: S.tenue }}>
               {m}′
             </text>
           </g>
@@ -511,7 +526,7 @@ export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito
         {goles.map((g, i) => (
           <text key={i} x={X(g.min)} y={Y(valorEn(g.lado, g.min)) - 6} textAnchor="middle" fontSize={letra + 5}>
             ⚽
-            <title>{`${reloj(g.min, g.parte)} · ${g.jugador}`}</title>
+            <title>{`${reloj(g.reloj, g.parte)} · ${g.jugador}`}</title>
           </text>
         ))}
       </svg>
@@ -748,8 +763,8 @@ export function Pulso({ p, t, hitos }: { p: Partido; t: number; hitos: Hito[] })
         </defs>
         {[15, 30, 45, 60, 75, 90].map((m) => (
           <g key={m}>
-            <line x1={X(m)} x2={X(m)} y1={8} y2={H - 16} stroke={m === 45 ? "rgba(170,200,255,0.4)" : S.linea} strokeDasharray={m === 45 ? "4 4" : undefined} />
-            <text x={X(m)} y={H - 2} textAnchor="middle" fontSize="13" fill={S.tenue}>
+            <line x1={X(enJuego(p, m))} x2={X(enJuego(p, m))} y1={8} y2={H - 16} stroke={m === 45 ? "rgba(170,200,255,0.4)" : S.linea} strokeDasharray={m === 45 ? "4 4" : undefined} />
+            <text x={X(enJuego(p, m))} y={H - 2} textAnchor="middle" fontSize="13" fill={S.tenue}>
               {m}′
             </text>
           </g>
@@ -768,7 +783,7 @@ export function Pulso({ p, t, hitos }: { p: Partido; t: number; hitos: Hito[] })
           <g key={i}>
             <circle cx={X(g.min)} cy={mitad} r="8" fill={colorDe(p, g.lado)} stroke="#fff" strokeWidth="2" className="sala-pop" />
             <text x={X(g.min)} y={g.lado === "L" ? 20 + dy : H - 22 - dy} textAnchor="middle" fontSize="14" fontWeight="700" fill={S.texto} paintOrder="stroke" stroke="#030812" strokeWidth="4">
-              ⚽ {reloj(g.min, g.parte)} {g.jugador}
+              ⚽ {reloj(g.reloj, g.parte)} {g.jugador}
             </text>
           </g>
           );
@@ -906,13 +921,13 @@ export function Probabilidad({ p, t, hitos }: { p: Partido; t: number; hitos: Hi
           </text>
         ))}
         {[45, 90].map((m) => (
-          <line key={m} x1={X(m)} x2={X(m)} y1={8} y2={H - 26} stroke="rgba(255,255,255,0.25)" strokeDasharray="3 4" />
+          <line key={m} x1={X(enJuego(p, m))} x2={X(enJuego(p, m))} y1={8} y2={H - 26} stroke="rgba(255,255,255,0.25)" strokeDasharray="3 4" />
         ))}
         {goles.map((g, i) => (
           <g key={i}>
             <line x1={X(g.min)} x2={X(g.min)} y1={10} y2={H - 26} stroke="#fff" strokeOpacity="0.55" />
             <text x={X(g.min)} y={H - 14} fontSize="12" textAnchor="middle" fill={S.texto}>
-              ⚽ {reloj(g.min, g.parte)}
+              ⚽ {reloj(g.reloj, g.parte)}
             </text>
           </g>
         ))}
@@ -943,10 +958,10 @@ export function Probabilidad({ p, t, hitos }: { p: Partido; t: number; hitos: Hi
         <text x={X(0)} y={H - 2} fontSize="12" fill={S.tenue}>
           0′
         </text>
-        <text x={X(45)} y={H - 2} fontSize="12" textAnchor="middle" fill={S.tenue}>
+        <text x={X(enJuego(p, 45))} y={H - 2} fontSize="12" textAnchor="middle" fill={S.tenue}>
           45′
         </text>
-        <text x={X(90)} y={H - 2} fontSize="12" textAnchor="middle" fill={S.tenue}>
+        <text x={X(enJuego(p, 90))} y={H - 2} fontSize="12" textAnchor="middle" fill={S.tenue}>
           90′
         </text>
       </svg>
@@ -1237,7 +1252,7 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
                   )}
                   {s === tiroElegido && <circle cx={X} cy={Y} r={r + 5} fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="6 5" />}
                   <circle cx={X} cy={Y} r={Math.max(r, 22)} fill="transparent">
-                    <title>{`${reloj(s.min, s.parte)} · ${p.jugadores.get(s.jugador)?.corto ?? ""} · xG ${fmt(s.xG, 2)}${s.gol ? " · GOL" : s.aPuerta ? " · a puerta" : ""}`}</title>
+                    <title>{`${reloj(s.reloj, s.parte)} · ${p.jugadores.get(s.jugador)?.corto ?? ""} · xG ${fmt(s.xG, 2)}${s.gol ? " · GOL" : s.aPuerta ? " · a puerta" : ""}`}</title>
                   </circle>
                 </g>
               );
@@ -1277,7 +1292,7 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
         const s = (tiroElegido ?? ultimo) as Tiro;
         return (
           <p className="mt-2 rounded-lg px-3 py-2 text-center text-[14px]" style={{ background: "rgba(255,255,255,0.04)", color: S.suave, border: `1px solid ${S.borde}` }}>
-            {tiroElegido ? "Remate elegido" : "Último remate"}: <b style={{ color: colorDe(p, s.lado) }}>{p.jugadores.get(s.jugador)?.corto ?? "—"}</b> · <span className="font-mono tabular-nums">{reloj(s.min, s.parte)}</span> · xG {fmt(s.xG, 2)}
+            {tiroElegido ? "Remate elegido" : "Último remate"}: <b style={{ color: colorDe(p, s.lado) }}>{p.jugadores.get(s.jugador)?.corto ?? "—"}</b> · <span className="font-mono tabular-nums">{reloj(s.reloj, s.parte)}</span> · xG {fmt(s.xG, 2)}
             {s.gol ? " · GOL" : s.bloqueado ? " · bloqueado" : s.aPuerta ? " · a puerta" : " · fuera"} · {enArea(s.x, s.y) ? "desde el área" : "desde fuera"}
             {esAbp(s.jugada) ? (s.jugada === "penalti" ? " · de penalti" : ` · tras ${s.jugada === "corner" ? "córner" : s.jugada === "falta" ? "falta" : "balón parado"}`) : ""}
           </p>
@@ -1322,7 +1337,7 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
               const ca = vias[l];
               if (!ca.total) return `${cortoDe(p, l)}: sin entradas al último tercio`;
               const m = ca.lista.reduce((a, b) => (b.n > a.n ? b : a));
-              return `${cortoDe(p, l)}: ${ca.total} entradas, sobre todo por ${m.suyo} (${Math.round((m.n / ca.total) * 100)} %)`;
+              return `${cortoDe(p, l)}: ${ca.total} pases que entran al último tercio, sobre todo por ${m.suyo} (${Math.round((m.n / ca.total) * 100)} %)`;
             })
             .join(" · ")}
         </p>
@@ -1339,7 +1354,7 @@ type FilaDuelo = { nombre: string; L: number | null; V: number | null; d: number
 
 export function Duelo({ p, v, k }: { p: Partido; v: Ventana; k: Calibracion }) {
   const c = useMemo(() => cifrasEntre(p, v.desde, v.hasta, v.parte), [p, v.desde, v.hasta, v.parte]);
-  const minutos = Math.max(1, v.parte === 1 ? Math.min(v.hasta, 46) : v.parte === 2 ? v.hasta - 45 : v.hasta - v.desde);
+  const minutos = minutosDeVentana(p, v.desde, v.hasta, v.parte);
   /*
    * TODO DE OPTA (27/11/2026, el analista: «debe salir todo de Opta porque será
    * en directo, y tengo que ver la media»). Con el partido hasta lo último leído,
@@ -1556,7 +1571,7 @@ export function AbpTransiciones({ p, v, enlace }: { p: Partido; v: Ventana; enla
                     return (
                       <span key={i}>
                         {i > 0 && " · "}
-                        {reloj(x.min, x.parte)} <NombreJugador lado={l} nombre={j?.nombre ?? ""} texto={j?.corto ?? ""} enlace={j ? enlace : undefined} />
+                        {reloj(x.reloj, x.parte)} <NombreJugador lado={l} nombre={j?.nombre ?? ""} texto={j?.corto ?? ""} enlace={j ? enlace : undefined} />
                         {x.x < 40 ? " (en salida)" : ""}
                         {x.gol ? " → gol" : ""}
                       </span>
@@ -1667,7 +1682,7 @@ export function Linea({ p, t, max, hitos, final, onCambia }: { p: Partido; t: nu
           </span>
         ) : null,
       )}
-      <input type="range" min={0} max={max} step={0.25} value={t} onChange={(e) => onCambia(Number(e.target.value))} aria-label="Minuto del partido" aria-valuetext={reloj(t)} className="absolute inset-0 w-full cursor-pointer opacity-0" />
+      <input type="range" min={0} max={max} step={0.25} value={t} onChange={(e) => onCambia(Number(e.target.value))} aria-label="Minuto del partido" aria-valuetext={relojEn(p, t)} className="absolute inset-0 w-full cursor-pointer opacity-0" />
       <span aria-hidden className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${(t / max) * 100}%`, background: "#fff", boxShadow: "0 0 14px rgba(160,210,255,0.9)" }} />
     </div>
   );

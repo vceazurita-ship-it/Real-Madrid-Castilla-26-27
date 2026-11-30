@@ -23,7 +23,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, Maximize2, Minimize2, Pause, Play, Radio, SkipForward } from "lucide-react";
 
 import { useAdmin } from "@/hooks/useAdmin";
-import { alDia, alertas, calibracion, cifrasHasta, esAcabado, fichasDeGol, queTocar, hitos as hitosDe, inicioSegunda, nombreEquipoCorto, parteEn, partidoDe, probabilidad, reloj, resultadoJusto, titular, tramoDe, type DocPartido, type Partido, type TramoClave } from "@/lib/sala/modelo";
+import { alertas, calibracion, cifrasHasta, esAcabado, fichasDeGol, queTocar, hitos as hitosDe, inicioSegunda, nombreEquipoCorto, parteEn, partidoDe, probabilidad, relojEn, resultadoJusto, titular, tramoDe, type DocPartido, type Partido, type TramoClave } from "@/lib/sala/modelo";
 import { traeJson } from "@/lib/hojaCsv";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { urlPostDelPartido } from "@/lib/post-partido";
@@ -467,10 +467,14 @@ export function SalaPartido() {
 
   const calculo = useMemo(() => {
     if (!partido || !k) return null;
-    const bruto = cifrasHasta(partido, tVista);
-    /* El xG del marcador, el oficial de Opta con lo último leído (Opta junta los remates de una misma jugada: el penalti parado y su rechace no suman 1,0). */
-    const xL = partido.local.opta.ExpG, xV = partido.visitante.opta.ExpG;
-    const c = alDia(partido, tVista) && xL != null && xV != null ? { ...bruto, L: { ...bruto.L, xg: xL }, V: { ...bruto.V, xg: xV } } : bruto;
+    /*
+     * UNA SOLA CIFRA DE xG (30/11/2026): antes el marcador ponía el ExpG oficial
+     * de Opta con lo último leído (1,02 en Rayo-Castilla) y las frases sumaban
+     * remate a remate (1,06): Opta junta el rechace con el remate que lo deja.
+     * Ahora el evento a evento lo junta igual (`xgSuma` en lib/sala/modelo.ts,
+     * cuadra con Opta en 27 de 28 equipos) y todo lee esta misma suma.
+     */
+    const c = cifrasHasta(partido, tVista);
     return {
       c,
       prob: probabilidad(partido, tVista, c.L.goles, c.V.goles, c.L.xg, c.V.xg),
@@ -615,7 +619,7 @@ export function SalaPartido() {
     const p1 = tramoDe(partido, "p1", tVista);
     if (enDescanso && p1) return { v: p1, titulo: "Para el descanso" };
     if (tVista >= inicioSegunda(partido) + 1 && tVista < inicioSegunda(partido) + 15 && p1) return { v: p1, titulo: "Lo que dejó la 1.ª parte" };
-    return tVista >= 15 ? { v: ventana, titulo: `Lectura hasta el ${reloj(tVista)}` } : null;
+    return tVista >= 15 ? { v: ventana, titulo: `Lectura hasta el ${relojEn(partido, tVista)}` } : null;
   }, [partido, ventana, tramo, modo, tVista, disponibles]);
 
   /*
@@ -881,7 +885,8 @@ export function SalaPartido() {
               setPartido(null);
               setElegido(e.target.value);
             }}
-            className="min-h-[32px] min-w-0 max-w-full flex-1 rounded-full px-3 py-1.5 text-[12px] font-semibold sm:max-w-[26rem] sm:flex-none"
+            /* 30/11/2026 (jueces a 390 px: «29 nov · Rayo Maj…» cortado): en el móvil, su propia fila a todo el ancho. */
+            className="min-h-[32px] min-w-0 max-w-full flex-1 basis-full rounded-full px-3 py-1.5 text-[13px] font-semibold sm:max-w-[26rem] sm:flex-none sm:basis-auto"
             style={{ background: "#0A1730", color: S.texto, border: `1px solid ${S.borde}` }}
           >
             {(() => {
@@ -939,6 +944,10 @@ export function SalaPartido() {
                   <ArrowUpRight size={13} aria-hidden style={{ color: S.oro }} /> {x.texto}
                 </Link>
               ))}
+              {/* 30/11/2026 (jueces): la pista de que la fila sigue, además del difuminado. */}
+              <span aria-hidden className="pointer-events-none sticky right-0 ml-auto grid h-8 w-6 shrink-0 place-items-center text-[16px] font-bold sm:hidden" style={{ color: S.oro, background: "linear-gradient(to right, transparent, #050c1a 60%)" }}>
+                ›
+              </span>
             </nav>
           );
         })()}
@@ -1010,7 +1019,7 @@ export function SalaPartido() {
                 <NombreEquipo p={partido} l="L" lado={18} className="flex-row-reverse font-sans" /> {calculo.c.L.goles}-{calculo.c.V.goles} <NombreEquipo p={partido} l="V" lado={18} className="font-sans" />
               </span>
               {/* El mismo reloj que el marcador («45+2′», «90+3′»). */}
-              <span className="ml-auto w-16 text-right font-mono text-[14px] font-bold tabular-nums sm:ml-0">{reloj(Math.min(t, partido.ultimo - 0.01), calculo.parte)}</span>
+              <span className="ml-auto w-16 text-right font-mono text-[14px] font-bold tabular-nums sm:ml-0">{relojEn(partido, Math.min(t, partido.ultimo - 0.01))}</span>
               {enDirecto && !siguiendo && (
                 <button
                   type="button"
@@ -1044,6 +1053,9 @@ export function SalaPartido() {
                     </a>
                   );
                 })}
+                <span aria-hidden className="pointer-events-none sticky right-0 ml-auto grid h-8 w-6 shrink-0 place-items-center text-[16px] font-bold lg:hidden" style={{ color: S.oro, background: "linear-gradient(to right, transparent, #050c1a 60%)" }}>
+                  ›
+                </span>
               </nav>
             )}
           </div>

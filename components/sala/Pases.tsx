@@ -17,7 +17,7 @@ import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Lineas, NombreEquipo, Panel, Pastilla, S, type EnlaceJugador } from "@/components/sala/piezas";
 import { alMinuto, type Habitual } from "@/lib/sala/historial";
-import { nombreEquipoCorto, reloj, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
+import { nombreEquipoCorto, reloj, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuenciasUltimoCuarto, type Pase, type Secuencia, type TramoPase } from "@/lib/sala/pases";
 
 type Estado = "todos" | "ok" | "fallo";
@@ -37,6 +37,8 @@ const px = (x: number) => x * 10.5;
 const py = (y: number) => (100 - y) * 6.8;
 const mezcla = (c: string, pct: number) => `color-mix(in srgb, ${c} ${Math.round(pct)}%, transparent)`;
 const pc = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : "—");
+/** Con menos pases que estos, el acierto de un jugador en la matriz es tendencia (30/11/2026, jueces: Fettal 2, Mestre 1). */
+const MUESTRA_PASES = 15;
 const FINAL: Record<Secuencia["final"], { t: string; c: string }> = {
   gol: { t: "gol", c: S.oro },
   remate: { t: "remate", c: S.favor },
@@ -66,36 +68,26 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   const [play, setPlay] = useState(false);
   const [vel, setVel] = useState(700);
 
-  /* Dos del mismo apellido (Martínez, 5 y 16): con el dorsal delante, si no, no se sabe quién es. */
-  const repetidos = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const j of p.jugadores.values()) n.set(`${j.lado}|${j.corto}`, (n.get(`${j.lado}|${j.corto}`) ?? 0) + 1);
-    return n;
-  }, [p]);
-  const nombre = (id: string) => {
-    const j = p.jugadores.get(id);
-    if (!j) return "?";
-    if ((repetidos.get(`${j.lado}|${j.corto}`) ?? 0) <= 1) return j.corto;
-    const pila = j.nombre.trim().split(/\s+/)[0] ?? "";
-    return pila && pila !== j.corto ? `${pila[0]}. ${j.corto}` : j.dorsal ? `${j.corto} (${j.dorsal})` : j.corto;
-  };
+  /* Dos del mismo apellido (Martínez, 5 y 16) o el mismo en los dos equipos (Aguado de cada lado): la regla de `rotuloJugador`. */
+  const nombre = (id: string) => (p.jugadores.has(id) ? rotuloJugador(p, id) : "?");
   const dorsal = (id: string) => p.jugadores.get(id)?.dorsal ?? "";
   const color = lado === "L" ? p.local.color : p.visitante.color;
   const rojo = esRojizo(color) ? S.aviso : ROJO;
   const corto = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
 
-  const enTramo = useMemo(() => {
+  const enTramo = useMemo<(parte: number, min: number, reloj: number) => boolean>(() => {
+    /* La ventana de arriba va en tiempo de juego (`min`); los bloques de 15′, por el reloj (`reloj`), como Opta. */
     if (tramo === "arriba") return (parte: number, min: number) => min >= v.desde && min <= v.hasta && (!v.parte || parte === v.parte);
     const n = Number(tramo.slice(1));
-    return (parte: number, min: number) => bloqueDe(parte, min) === n;
+    return (parte: number, _min: number, reloj: number) => bloqueDe(parte, reloj) === n;
   }, [tramo, v.desde, v.hasta, v.parte]);
 
   const todos = useMemo(() => pasesHasta(p, t), [p, t]);
-  const delTramo = useMemo(() => todos.filter((x) => x.lado === lado && enTramo(x.parte, x.min) && (conAbp || !x.saque)), [todos, lado, enTramo, conAbp]);
+  const delTramo = useMemo(() => todos.filter((x) => x.lado === lado && enTramo(x.parte, x.min, x.reloj) && (conAbp || !x.saque)), [todos, lado, enTramo, conAbp]);
   const m = useMemo(() => matriz(p, delTramo), [p, delTramo]);
 
   const secuencias = useMemo(() => secuenciasUltimoCuarto(p, t), [p, t]);
-  const susSecuencias = useMemo(() => secuencias.filter((s) => s.lado === lado && enTramo(s.parte, s.desde) && s.completados >= minPases), [secuencias, lado, enTramo, minPases]);
+  const susSecuencias = useMemo(() => secuencias.filter((s) => s.lado === lado && enTramo(s.parte, s.desde, s.relojDesde) && s.completados >= minPases), [secuencias, lado, enTramo, minPases]);
   const secFoco = foco?.k === "secuencia" ? (susSecuencias[foco.n] ?? null) : null;
 
   const visibles = useMemo(() => {
@@ -143,19 +135,29 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   }, [delTramo]);
   const porBloque = useMemo(() => {
     const n = BLOQUES.map(() => ({ L: 0, V: 0 }));
-    for (const s of secuencias) if (s.completados >= minPases) n[bloqueDe(s.parte, s.desde)][s.lado]++;
+    for (const s of secuencias) if (s.completados >= minPases) n[bloqueDe(s.parte, s.relojDesde)][s.lado]++;
     return n;
   }, [secuencias, minPases]);
   const hayBloque = useMemo(() => {
     const h = BLOQUES.map(() => false);
-    for (const x of todos) h[bloqueDe(x.parte, x.min)] = true;
+    for (const x of todos) h[bloqueDe(x.parte, x.reloj)] = true;
     return h;
   }, [todos]);
   const maxBloque = Math.max(1, ...porBloque.map((b) => Math.max(b.L, b.V)));
   /* Lo que suele a este minuto (sus 5 últimos partidos): sólo con el partido entero hasta aquí y sin saques, que es como se cuenta lo habitual. */
   const hab = habituales?.[lado] ?? null;
   const conSuele = !!hab && tramo === "arriba" && v.desde === 0 && !v.parte && !conAbp && minPases === 3;
-  const suele = (f: (h: Habitual["hace"]) => number) => (conSuele && hab ? ` · suele ${alMinuto(f(hab.hace), hab.hace, t).toLocaleString("es-ES", { maximumFractionDigits: 1 })}` : "");
+  /*
+   * 30/11/2026 (jueces: «En una mirada» decía 21 y 46 y este bloque 16 y 57): eran
+   * equipos distintos (allí el rival, aquí el elegido) y otra base (allí la media
+   * de «suele» y «le conceden»). Ahora las dos piezas dan, del mismo equipo, el
+   * mismo «suele» y el mismo «le conceden» (huella de lib/sala/historial.ts, sin
+   * saques, partido entero hasta el minuto que se ve), y cada una dice de quién es.
+   */
+  const otroHab = habituales?.[lado === "L" ? "V" : "L"] ?? null;
+  const fmt1 = (x: number) => x.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+  const suele = (f: (h: Habitual["hace"]) => number) =>
+    conSuele && hab ? ` · suele ${fmt1(alMinuto(f(hab.hace), hab.hace, t))}${otroHab ? ` · ${corto(lado === "L" ? "V" : "L")} concede ${fmt1(alMinuto(f(otroHab.concede), otroHab.concede, t))}` : ""}` : "";
   const remates = susSecuencias.filter((s) => s.final === "remate" || s.final === "gol").length;
 
   const textoFoco = !foco
@@ -167,7 +169,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         : foco.k === "recibe"
           ? `pases a ${nombre(foco.id)}`
           : secFoco
-            ? `secuencia del ${reloj(secFoco.desde, secFoco.parte)}`
+            ? `secuencia del ${reloj(secFoco.relojDesde, secFoco.parte)}`
             : "";
   const nombreTramo = tramo === "arriba" ? v.nombre : `${BLOQUES.find((b) => b.k === tramo)?.t}`;
 
@@ -208,7 +210,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
     >
       {/* MANDOS: tramo, completado o no, balón parado. */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.tenue }}>Tramo</span>
+        <span className="mr-1 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.tenue }}>Tramo</span>
         <Pastilla activa={tramo === "arriba"} onClick={() => setTramo("arriba")} titulo="El mismo tramo que «Mirar», arriba">
           Como arriba
         </Pastilla>
@@ -233,11 +235,11 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
       </div>
 
       {/* CIFRAS DEL TRAMO */}
-      {conSuele && hab && (
-        <p className="mt-3 text-[13px]" style={{ color: S.tenue }}>
-          «suele» = media de sus {hab.n} últimos partidos de Opta, llevada a este minuto.
-        </p>
-      )}
+      <p className="mt-3 text-[13px]" style={{ color: S.tenue }}>
+        <b style={{ color: S.suave }}>{corto(lado)}</b> · {nombreTramo}
+        {conAbp ? " · con saques" : " · sin saques"}
+        {conSuele && hab ? ` · «suele» = media de sus ${hab.n} últimos partidos de Opta${otroHab ? `; «concede», la del rival en los suyos (${otroHab.n})` : ""}, llevadas a este minuto.` : "."}
+      </p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
           { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: `${pc(resumen.ok, resumen.intentos)}${conSuele && hab && hab.hace.intentos ? ` · suele ${Math.round((100 * hab.hace.ok) / hab.hace.intentos)} %` : ""}` },
@@ -246,9 +248,9 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
           { t: `Secuencias ${minPases}+ al último cuarto`, v: String(susSecuencias.length), d: `${remates} con remate${suele((h) => h.sec3)}` },
         ].map((k) => (
           <div key={k.t} className="rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: S.tenue }}>{k.t}</p>
+            <p className="text-[12px] font-bold uppercase tracking-[0.12em]" style={{ color: S.tenue }}>{k.t}</p>
             <p className="font-mono text-[30px] font-bold leading-tight tabular-nums" style={{ color: S.texto }}>{k.v}</p>
-            <p className="text-[11px]" style={{ color: S.tenue }}>{k.d}</p>
+            <p className="text-[13px] leading-snug" style={{ color: S.tenue }}>{k.d}</p>
           </div>
         ))}
       </div>
@@ -293,7 +295,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                     strokeLinecap="round"
                   />
                   <circle cx={px(x.x)} cy={py(x.y)} r={esActual ? 7 : 3} fill={c} fillOpacity={op} />
-                  <title>{`${reloj(x.min, x.parte)} · ${nombre(x.jugador)}${x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`} · ${Math.round(metros(x))} m`}</title>
+                  <title>{`${reloj(x.reloj, x.parte)} · ${nombre(x.jugador)}${x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`} · ${Math.round(metros(x))} m`}</title>
                 </g>
               );
             })}
@@ -359,7 +361,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
             </div>
             {actual && (
               <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
-                <span className="font-mono font-bold tabular-nums" style={{ color: S.oro }}>{reloj(actual.min, actual.parte)}</span>
+                <span className="font-mono font-bold tabular-nums" style={{ color: S.oro }}>{reloj(actual.reloj, actual.parte)}</span>
                 <span style={{ color: S.texto }}>
                   <b>{dorsal(actual.jugador) ? `${dorsal(actual.jugador)} · ` : ""}{nombre(actual.jugador)}</b>
                   {actual.ok ? <> → <b>{nombre(actual.receptor)}</b></> : null}
@@ -370,7 +372,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                 <span className="text-[13px]" style={{ color: S.tenue }}>
                   {Math.round(metros(actual))} m{actual.progresivo ? " · progresivo" : ""}{actual.fx >= ULTIMO_CUARTO && actual.ok ? " · al último cuarto" : ""}{actual.saque ? ` · saque de ${actual.saque === "corner" ? "esquina" : actual.saque}` : ""}
                 </span>
-                {p.fecha && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: actual.parte, segundo: Math.round(actual.min * 60) }} tipo="passes" etiqueta="▶ Ver en Opta" descripcion={`Pase de ${nombre(actual.jugador)}, ${reloj(actual.min, actual.parte)}`} />}
+                {p.fecha && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: actual.parte, segundo: Math.round(actual.reloj * 60) }} tipo="passes" etiqueta="▶ Ver en Opta" descripcion={`Pase de ${nombre(actual.jugador)}, ${reloj(actual.reloj, actual.parte)}`} />}
               </div>
             )}
           </div>
@@ -404,13 +406,13 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                   className="flex w-full items-center gap-2 px-3 py-1 text-left text-[14px]"
                   style={{ background: activo ? "rgba(233,196,106,0.14)" : k % 2 ? "rgba(255,255,255,0.02)" : "transparent", color: S.suave }}
                 >
-                  <span className="w-12 shrink-0 font-mono tabular-nums" style={{ color: activo ? S.oro : S.tenue }}>{reloj(x.min, x.parte)}</span>
+                  <span className="w-12 shrink-0 font-mono tabular-nums" style={{ color: activo ? S.oro : S.tenue }}>{reloj(x.reloj, x.parte)}</span>
                   <span className="inline-block h-0.5 w-4 shrink-0" style={{ background: x.ok ? color : rojo }} aria-hidden />
                   <span className="min-w-0 truncate">
                     {nombre(x.jugador)}
                     {x.ok ? ` → ${nombre(x.receptor)}` : ` · fallado${x.motivo ? ` (${x.motivo})` : ""}`}
                   </span>
-                  <span className="ml-auto shrink-0 text-[11px]" style={{ color: S.tenue }}>{Math.round(metros(x))} m</span>
+                  <span className="ml-auto shrink-0 text-[12px]" style={{ color: S.tenue }}>{Math.round(metros(x))} m</span>
                 </button>
               );
             })}
@@ -421,7 +423,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         {/* MATRIZ */}
         <div className="min-w-0">
           <p className="mb-1 text-[13px]" style={{ color: S.tenue }}>
-            Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe.
+            Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe. Con menos de {MUESTRA_PASES} pases, su acierto es <i>tendencia</i>, no regla.
             {m.pareja ? (
               <>
                 {" "}La que más se asocia: <b style={{ color: S.texto }}>{nombre(m.pareja.a)} → {nombre(m.pareja.b)}</b> ({m.pareja.n}).
@@ -462,7 +464,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                         {(() => {
                           /* 29/11/2026 (fútbol): los nuestros, a su ficha. */
                           const ficha = enlace?.(lado, p.jugadores.get(a.id)?.nombre ?? "")?.ficha;
-                          return ficha ? <a href={ficha} className="block px-1 text-[11px] font-normal underline decoration-dotted" style={{ color: S.tenue }} aria-label={`Ficha de ${a.corto}`}>ficha ↗</a> : null;
+                          return ficha ? <a href={ficha} className="block px-1 text-[12px] font-normal underline decoration-dotted" style={{ color: S.tenue }} aria-label={`Ficha de ${a.corto}`}>ficha ↗</a> : null;
                         })()}
                       </th>
                       {m.jugadores.map((b) => {
@@ -488,7 +490,10 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                         );
                       })}
                       <td className="px-2 text-right font-mono tabular-nums" style={{ color: rojo }}>{a.intentos - a.completados || ""}</td>
-                      <td className="px-2 text-right font-mono tabular-nums" style={{ color: S.tenue }}>{a.intentos ? pc(a.completados, a.intentos) : ""}</td>
+                      <td className="whitespace-nowrap px-2 text-right font-mono tabular-nums" style={{ color: S.tenue }} title={a.intentos && a.intentos < MUESTRA_PASES ? `Sólo ${a.intentos} ${a.intentos === 1 ? "pase" : "pases"}: tendencia, no regla` : undefined}>
+                        {a.intentos ? pc(a.completados, a.intentos) : ""}
+                        {a.intentos > 0 && a.intentos < MUESTRA_PASES && <span className="ml-1 font-sans text-[12px] italic" style={{ color: S.tenue }}>tendencia</span>}
+                      </td>
                     </tr>
                   );
                 })}
@@ -530,7 +535,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                 ))}
               </div>
               <p className="mt-0.5 font-mono text-[13px] tabular-nums" style={{ color: S.texto }}>{porBloque[i].L}-{porBloque[i].V}</p>
-              <p className="text-[10px]" style={{ color: S.tenue }}>{b.t}</p>
+              <p className="text-[12px]" style={{ color: S.tenue }}>{b.t}</p>
             </button>
           ))}
         </div>
@@ -556,12 +561,12 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
                   className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-[14px] sm:flex-nowrap"
                   title="Verla en el mapa, pase a pase"
                 >
-                  <span className="w-12 shrink-0 font-mono font-bold tabular-nums" style={{ color: on ? S.oro : S.texto }}>{reloj(s.desde, s.parte)}</span>
+                  <span className="w-12 shrink-0 font-mono font-bold tabular-nums" style={{ color: on ? S.oro : S.texto }}>{reloj(s.relojDesde, s.parte)}</span>
                   <span className="shrink-0 font-mono tabular-nums" style={{ color: S.tenue }}>{s.completados} p</span>
                   <span className="w-full min-w-0 sm:w-auto sm:truncate" style={{ color: S.suave }}>{corta.join(" › ")}</span>
                 </button>
-                <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ color: f.c, border: `1px solid ${f.c}` }}>{f.t}</span>
-                {p.fecha && s.pases[0] && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: s.parte, segundo: Math.round(s.pases[0].min * 60) }} tipo="passes" etiqueta="▶ Opta" descripcion={`Secuencia de ${corto(lado)}, ${reloj(s.desde, s.parte)}`} />}
+                <span className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ color: f.c, border: `1px solid ${f.c}` }}>{f.t}</span>
+                {p.fecha && s.pases[0] && <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: s.parte, segundo: Math.round(s.pases[0].reloj * 60) }} tipo="passes" etiqueta="▶ Opta" descripcion={`Secuencia de ${corto(lado)}, ${reloj(s.relojDesde, s.parte)}`} />}
               </div>
             );
           })}
@@ -573,7 +578,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         )}
       </div>
 
-      <p className="mt-3 text-[11px]" style={{ color: S.tenue }}>
+      <p className="mt-3 text-[12px]" style={{ color: S.tenue }}>
         Opta, evento a evento hasta el minuto que se ve. Pase = Pass, BlockedPass y OffsidePass (los dos últimos, fallados). Último cuarto = x ≥ 75 de 100. «▶ Ver en Opta» abre ProVision en ese segundo con su vídeo (hace falta la sesión de Opta).
       </p>
     </Panel>
