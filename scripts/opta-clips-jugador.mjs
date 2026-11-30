@@ -84,7 +84,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { baseConfigurada, guardaDoc, leeDocs } from "./docs-base.mjs";
 import { abreChromeOpta, conectaOpta } from "./opta-ssql.mjs";
-import { contexto, NOMBRE_GRUPO, rasgosDe } from "./opta-rasgos-jugador.mjs";
+import { contexto, esCentro, NOMBRE_GRUPO, queEs, rasgosDe } from "./opta-rasgos-jugador.mjs";
 import { claveCorte, DESFASE_POR_DEFECTO, duracion, ESCALA, ffmpeg, fotograma, INTERMEDIO, marcaYComprime, pideBrutos, rutaFoto, SALIDA, saltos } from "./clips-comun.mjs";
 
 const require = createRequire(import.meta.url);
@@ -114,10 +114,21 @@ const PARTIDOS = 5;
 | el jugador marcado sólo si lleva su camiseta (el analista vio marcas en el rival).
 */
 /* v9 (29/11/2026): sin lupa automática, con fotograma por clip y candidatos. */
-const VERSION = "v9-edicion";
+/*
+| v10 (30/11/2026, el analista: «hay cosas que no están bien (algún jugador
+| remata en el segundo palo y se pone que amenaza a la profundidad)… que sean
+| perfectos todos y faltan jugadores que no hay clips»): cada clip con el rótulo
+| de SU acción (queEs de opta-rasgos-jugador.mjs), cada capítulo sólo con clips
+| que enseñan su título, y todos los jugadores con 90' o más.
+*/
+const VERSION = "v10-rotulos";
 const MAX_CAPITULOS = 6;
 const MAX_POR_CAPITULO = 4;
+/* La vara de las fortalezas: los de la categoría con 360' o más. */
 const MIN_MINUTOS = 360;
+/* Quién tiene vídeo: todo el que haya jugado 90' o más (30/11/2026: «faltan jugadores»). Con menos de 270', sin fortalezas de temporada (el percentil con tan pocos minutos no dice nada): sólo los rasgos y lo mejor que ha hecho. */
+const MIN_MINUTOS_VIDEO = 90;
+const MIN_MINUTOS_FORTALEZA = 270;
 const PERCENTIL_FORTALEZA = 70;
 
 const arg = (n) => {
@@ -167,8 +178,7 @@ const ES_REMATE = new Set(["Goal", "AttemptSaved", "Miss", "Post"]);
 const FORTALEZAS = [
   {
     clave: "remate", nombre: "Remate", metricas: ["ExpG", "ShtIncBl"], lineas: ["DEF", "MED", "DEL"], antes: 6, despues: 3,
-    elige: (e) => ES_REMATE.has(e.tipo), valor: (e) => (e.tipo === "Goal" ? 10 : 0) + (e.xG ?? 0),
-    rotulo: (e) => (e.tipo === "Goal" ? "Gol" : e.tipo === "Post" ? "Al palo" : e.tipo === "AttemptSaved" ? "Remate a puerta" : "Remate"),
+    elige: (e) => ES_REMATE.has(e.tipo) && e.estilo !== "Penalty", valor: (e) => (e.tipo === "Goal" ? 10 : 0) + (e.xG ?? 0),
   },
   {
     clave: "regate", nombre: "Regate y 1 contra 1", metricas: ["TakeOn", "xPVTakeOns"], lineas: ["DEF", "MED", "DEL"], antes: 3, despues: 4,
@@ -176,15 +186,15 @@ const FORTALEZAS = [
   },
   {
     clave: "ultimoPase", nombre: "Último pase", metricas: ["Chance", "xA"], lineas: ["DEF", "MED", "DEL"], antes: 5, despues: 3,
-    elige: (e) => e.tipo === "Pass" && e.ocasion, valor: (e) => e.xPV * 10 + (e.finX ?? 0) / 100,
+    elige: (e) => e.tipo === "Pass" && e.ocasion && !e.corner && !e.falta, valor: (e) => e.xPV * 10 + (e.finX ?? 0) / 100,
   },
   {
     clave: "centro", nombre: "Centro", metricas: ["CrossCmp"], lineas: ["DEF", "MED", "DEL"], antes: 4, despues: 3,
-    elige: (e) => e.tipo === "Pass" && e.ok && e.centro, valor: (e) => (e.ocasion ? 5 : 0) + e.xPV * 10,
+    elige: (e) => e.tipo === "Pass" && e.ok && esCentro(e) && !e.falta, valor: (e) => (e.ocasion ? 5 : 0) + e.xPV * 10,
   },
   {
     clave: "progresion", nombre: "Pase que rompe líneas", metricas: ["ProgPass", "PsIntoA3rd"], lineas: ["DEF", "MED", "DEL"], antes: 4, despues: 3,
-    elige: (e) => e.tipo === "Pass" && e.ok && !e.ocasion && !e.centro && (e.finX ?? 0) - e.x >= 15 && (e.finX ?? 0) >= 60, valor: (e) => e.xPV,
+    elige: (e) => e.tipo === "Pass" && e.ok && !e.ocasion && !esCentro(e) && !e.corner && !e.falta && !e.saquePuerta && (e.finX ?? 0) - e.x >= 15 && (e.finX ?? 0) >= 60, valor: (e) => e.xPV,
   },
   {
     clave: "aereo", nombre: "Juego aéreo", metricas: ["AerialWon"], lineas: ["DEF", "MED", "DEL"], antes: 3, despues: 3,
@@ -341,7 +351,7 @@ for (const f of temporada) {
 function fortalezasDe(playerId) {
   const f = temporadaDe.get(playerId);
   const info = infoJugador.get(playerId);
-  if (!f || !info) return [];
+  if (!f || !info || (Number(f.Min) || 0) < MIN_MINUTOS_FORTALEZA) return [];
   const linea = lineaDe(String(info.puesto ?? ""));
   const muestra = muestras.get(linea);
   if (!muestra) return [];
@@ -410,7 +420,7 @@ async function eventosDe(partidos) {
 | Los cortes, por turnos entre capítulos (lo mejor primero) hasta 120 s con la
 | portada: antes menos cortes por capítulo que pasarse.
 */
-function cortesDe(fortalezas, rasgos, eventos, partidos) {
+function cortesDe(fortalezas, rasgos, eventos, partidos, ctx) {
   const reciente = new Map(partidos.map((p, i) => [p.partido, i]));
   const conCortes = rasgos.filter((r) => r.cortes.length);
   const temas = new Set(conCortes.map((r) => r.tema).filter(Boolean));
@@ -422,11 +432,29 @@ function cortesDe(fortalezas, rasgos, eventos, partidos) {
       cola: eventos
         .filter((e) => F.elige(e))
         .sort((a, b) => F.valor(b) - F.valor(a) || (reciente.get(a.partido) ?? 9) - (reciente.get(b.partido) ?? 9))
-        .map((e) => ({ e, que: F.rotulo?.(e) ?? "", antes: F.antes, despues: F.despues })),
+        .map((e) => ({ e, que: queEs(e, ctx), antes: F.antes, despues: F.despues })),
     }))
     .filter((c) => c.cola.length >= 2)
     .slice(0, 3);
   const deRasgo = conCortes.map((r) => ({ clave: r.clave, titulo: r.titulo, peso: Math.max(r.peso, pesoTema.get(r.tema) ?? 0), cola: r.cortes, tema: r.tema }));
+  /*
+  | LO MEJOR QUE HA HECHO (30/11/2026, «faltan jugadores que no hay clips»): el
+  | que juega poco no llega a la muestra de ningún rasgo ni tiene fortaleza de
+  | temporada. Si con lo de arriba no salen 4 clips, un capítulo con sus
+  | acciones de más valor (goles y remates, pases de ocasión, regates, robos y
+  | duelos ganados), cada una con su rótulo.
+  */
+  const enCola = [...deFortaleza, ...deRasgo].reduce((s, c) => s + Math.min(MAX_POR_CAPITULO, c.cola.length), 0);
+  if (enCola < 4) {
+    const valor = (e) =>
+      (e.tipo === "Goal" ? 20 : 0) + (ES_REMATE.has(e.tipo) ? 5 + (e.xG ?? 0) * 10 : 0) + (e.tipo === "Pass" && e.ocasion ? 6 : 0) + (e.tipo === "TakeOn" && e.ok ? 3 : 0) +
+      (["Tackle", "Interception"].includes(e.tipo) || (e.tipo === "Aerial" && e.ok) ? 2 : 0) + (e.tipo === "Pass" && e.ok ? e.xPV * 40 : 0);
+    const cola = eventos
+      .filter((e) => !e.corner && !e.falta && valor(e) >= 2)
+      .sort((a, b) => valor(b) - valor(a))
+      .map((e) => ({ e, que: queEs(e, ctx), antes: ES_REMATE.has(e.tipo) ? 6 : 4, despues: 3 }));
+    if (cola.length) deRasgo.push({ clave: "loMejor", titulo: "Lo mejor de sus últimos partidos", peso: 1, cola });
+  }
   const minRasgos = Math.min(2, deRasgo.length);
   const capitulos = [];
   for (const c of [...deFortaleza, ...deRasgo].sort((a, b) => b.peso - a.peso)) {
@@ -445,7 +473,8 @@ function cortesDe(fortalezas, rasgos, eventos, partidos) {
     for (const cap of capitulos) {
       const x = cap.cola.find((y) => !usados.has(y) && !pisa(y.e));
       if (!x) continue;
-      const dura = x.antes + x.despues;
+      /* Lo que dura DE VERDAD en el vídeo (con el desfase de Opta), lo mismo que cuenta el editor contra los 2 minutos. */
+      const dura = x.antes + DESFASE_POR_DEFECTO + Math.max(1.5, x.despues - DESFASE_POR_DEFECTO);
       if (total + dura > TOPE_SEGUNDOS) continue;
       usados.add(x);
       /* Los segundos DE VERDAD alrededor del momento de Opta (las ventanas buenas del 25/11: antes + 3, después − 3). */
@@ -828,18 +857,18 @@ for (const r of rivales) {
     continue;
   }
 
-  /* Sus jugadores: de su equipo en Opta, con 360' o más y alguna acción en esos partidos. Por minutos. */
+  /* Sus jugadores: de su equipo en Opta, con 90' o más y alguna acción en esos partidos. Por minutos. */
   const conAcciones = new Set(eventos.map((e) => e.jugadorId));
   const delEquipo = new Set(jugadoresOpta.filter((f) => String(f.teamId) === r.teamId).map((f) => String(f.playerId)));
   const suyos = jugadoresOpta
-    .filter((f) => String(f.teamId) === r.teamId && conAcciones.has(String(f.playerId)) && (Number(temporadaDe.get(String(f.playerId))?.Min) || 0) >= MIN_MINUTOS)
+    .filter((f) => String(f.teamId) === r.teamId && conAcciones.has(String(f.playerId)) && (Number(temporadaDe.get(String(f.playerId))?.Min) || 0) >= MIN_MINUTOS_VIDEO)
     .sort((a, b) => (Number(temporadaDe.get(String(b.playerId))?.Min) || 0) - (Number(temporadaDe.get(String(a.playerId))?.Min) || 0));
   const ctx = contexto(eventos, delEquipo);
 
   /* completo: false hasta pasar por todos; si el tope corta, la noche siguiente sigue con él (--lunes). */
   doc.equipos[r.teamId] = { nombre: r.equipo, partidos: r.partidos, revisado: new Date().toISOString(), jugadores: suyos.map((f) => String(f.playerId)), completo: false };
   let cortado = false;
-  console.log(`  ${eventos.length} acciones; ${suyos.length} jugadores con ${MIN_MINUTOS}' o más`);
+  console.log(`  ${eventos.length} acciones; ${suyos.length} jugadores con ${MIN_MINUTOS_VIDEO}' o más`);
 
   for (const f of suyos) {
     if (hechos >= MAX_JUGADORES) {
@@ -871,7 +900,7 @@ for (const r of rivales) {
       x.cortes = [];
       x.texto += `. Ojo: en la temporada «${fz.F.nombre}» es una de sus fortalezas (mejor que el ${fz.percentil} % de su línea por 90'); en estos 5 partidos le va peor`;
     }
-    const { cortes: automaticos, capitulos, candidatos } = cortesDe(fortalezas, rasgos, eventos.filter((e) => e.jugadorId === id), r.partidos);
+    const { cortes: automaticos, capitulos, candidatos } = cortesDe(fortalezas, rasgos, eventos.filter((e) => e.jugadorId === id), r.partidos, ctx);
     /* Con edición del analista, manda su lista (29/11/2026); los candidatos siguen saliendo de Opta. */
     const ed = ediciones[id]?.cortes.length ? ediciones[id] : null;
     const titulos = new Map([...fortalezas.map((x) => [x.F.clave, x.F.nombre]), ...rasgos.map((x) => [x.clave, x.titulo])]);
@@ -891,7 +920,7 @@ for (const r of rivales) {
       candidatos: candidatos.filter((c) => !enLista.has(c.clave)),
     };
 
-    if (!ed && cortes.length < 3) {
+    if (!ed && cortes.length < 2) {
       sinFortaleza++;
       const { cortes: _c, url: _u, ...resto } = doc.jugadores[id] ?? {};
       void _c;
@@ -925,6 +954,7 @@ for (const r of rivales) {
     if (VER) {
       console.log(`      fortalezas: ${fortalezas.slice(0, 5).map((x) => `${x.F.nombre} p${x.percentil}`).join(", ") || "ninguna"}`);
       for (const x of rasgos) console.log(`      - ${x.reciente ? "(forma reciente) " : ""}${x.titulo}: ${x.texto}`);
+      for (const c of cortes) console.log(`      · [${c.titulo}] ${c.que} — ${r.partidos.find((p) => p.partido === c.partido)?.rival ?? ""} ${Math.floor(c.segundo / 60) + 1}'`);
       console.log(`      candidatos para «Pedir más clips»: ${ficha.candidatos.length}`);
       continue;
     }
@@ -934,7 +964,7 @@ for (const r of rivales) {
     const fuertes = fortalezas.slice(0, 3).map((x) => ({ nombre: x.F.nombre, percentil: x.percentil }));
     await montaYApunta(
       {
-        id, nombre, teamId: r.teamId, equipo: r.equipo, partidos: r.partidos, ficha: { ...ficha, ...(previo?.montaje ? { montaje: previo.montaje } : {}) }, cortes, firma, minimo: ed ? 1 : 3,
+        id, nombre, teamId: r.teamId, equipo: r.equipo, partidos: r.partidos, ficha: { ...ficha, ...(previo?.montaje ? { montaje: previo.montaje } : {}) }, cortes, firma, minimo: ed ? 1 : 2,
         portadaDe: { fuertes, lineas: lineasDe(rasgos, (x) => enVideo.has(x.clave)), relativa: fortalezas.length > 0 && fortalezas.every((x) => x.relativa), rol: ficha.rol || ficha.puesto },
         edad: infoJugador.get(id)?.Age, quedanFotos: ed ? ed.cortes.map((c) => c.clave) : [],
       },

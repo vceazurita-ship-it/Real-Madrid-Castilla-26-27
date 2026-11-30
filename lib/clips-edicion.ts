@@ -265,11 +265,12 @@ export const candidatosLibres = (candidatos: CandidatoClip[] | undefined, lista:
 
 /**
  * La firma de lo que se va a montar: si no cambia, no se vuelve a montar. Va
- * todo lo que cambia el vídeo (orden, segundos, marca), nada de lo demás.
+ * todo lo que cambia el vídeo (orden, segundos, marca y, desde el 30/11/2026,
+ * el capítulo y el rótulo que se pintan en cada clip), nada de lo demás.
  */
 export function firmaEdicion(lista: CorteEditado[]) {
   return enVideo(lista)
-    .map((c) => `${c.clave}:${c.antes}:${c.despues}:${c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}` : c.sinJugador ? "no" : "-"}`)
+    .map((c) => `${c.clave}:${c.antes}:${c.despues}:${c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}` : c.sinJugador ? "no" : "-"}:${c.titulo ?? ""}:${c.que}`)
     .join(";");
 }
 

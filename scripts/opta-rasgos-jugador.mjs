@@ -61,7 +61,7 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 export const esPerdida = (e) =>
   (e.tipo === "Pass" && !e.ok && !e.corner && !e.falta) || e.tipo === "Dispossessed" || (e.tipo === "TakeOn" && !e.ok) || (e.tipo === "BallTouch" && !e.ok);
 const esAccionConBalon = (e) => e.tipo === "Pass" || e.tipo === "TakeOn" || e.tipo === "BallTouch" || e.tipo === "Dispossessed";
-const esPaseQueAvanza = (e) => e.tipo === "Pass" && e.ok && !e.centro && !e.corner && !e.falta && e.finX != null && (e.finX - e.x >= 15 || (e.finX >= 83 && e.finX - e.x >= 8));
+const esPaseQueAvanza = (e) => e.tipo === "Pass" && e.ok && !esCentro(e) && !e.corner && !e.falta && e.finX != null && (e.finX - e.x >= 15 || (e.finX >= 83 && e.finX - e.x >= 8));
 const conduccion = (e) => (e.cx != null && e.x - e.cx >= 10 ? e.x - e.cx : 0);
 
 /* ---------- El contexto de un partido ---------- */
@@ -104,6 +104,122 @@ function siguienteSuya(ctx, e, tope = 8) {
   return null;
 }
 
+/** Las acciones del partido en los `tope` segundos antes (atrás = true) o después de `e`, en orden de cercanía. */
+function alrededor(ctx, e, tope, atras = false) {
+  const l = ctx?.porPartido.get(e.partido) ?? [];
+  const i = l.indexOf(e);
+  const fuera = [];
+  if (i < 0) return fuera;
+  for (let k = atras ? i - 1 : i + 1; k >= 0 && k < l.length; k += atras ? -1 : 1) {
+    const s = l[k];
+    if (s.parte !== e.parte || Math.abs(s.segundo - e.segundo) > tope) break;
+    fuera.push(s);
+  }
+  return fuera;
+}
+
+/*
+| EL RÓTULO DE CADA CLIP (30/11/2026). El analista: «algún jugador remata en el
+| segundo palo y se pone que en ese clip amenaza a la profundidad… que sean
+| perfectos todos». Cada clip dice lo que pasa en ESA acción, sacado de la
+| acción misma y de las de alrededor (quién recibe, si acaba en remate o en
+| gol, de dónde venía el balón), no del capítulo en el que va.
+*/
+const lugar = (e) => {
+  if (enArea(e.x, e.y)) return "en el área rival";
+  if (e.x < 17 && e.y >= 21.1 && e.y <= 78.9) return "en su área";
+  return e.x >= 67 ? "en el último tercio" : e.x >= 50 ? "en campo rival" : "en su campo";
+};
+/** Un centro de verdad: lo marca Opta, o sale de banda y cae en el área (los balones colgados que Opta no marca). */
+export const esCentro = (e) => e.tipo === "Pass" && !e.corner && (e.centro || (Math.abs(e.y - 50) >= 25 && e.x >= 60 && (e.finX ?? 0) >= 83 && Math.abs((e.finY ?? 50) - 50) <= 29));
+const zonaCentro = (e) => (e.x >= 92 ? "línea de fondo" : e.x < 83 ? "tres cuartos" : "el pico del área");
+
+/** El pase que le llega justo antes de rematar (5 s), si lo hay. */
+function paseAntes(ctx, e) {
+  return alrededor(ctx, e, 5, true).find((s) => s.tipo === "Pass" && s.receptorId === e.jugadorId) ?? null;
+}
+
+export function queRemate(e, ctx) {
+  const que = e.tipo === "Goal" ? "Gol" : e.tipo === "AttemptSaved" ? "Remate a puerta" : e.tipo === "Post" ? "Remate al palo" : "Remate fuera";
+  const cuerpo = e.cabeza ? " de cabeza" : e.izq ? " con la izquierda" : e.der ? " con la derecha" : "";
+  const p = paseAntes(ctx, e);
+  /* El palo sólo tras centro (se sabe de qué banda viene); si no, la zona del área. */
+  const lejos = p && esCentro(p) && e.x >= 86 && ((p.y < 50 && e.y >= 55) || (p.y >= 50 && e.y <= 45));
+  const cerca = p && esCentro(p) && e.x >= 86 && ((p.y < 50 && e.y < 45) || (p.y >= 50 && e.y > 55));
+  let donde;
+  if (!enArea(e.x, e.y)) donde = " desde fuera del área";
+  else if (lejos) donde = enAreaPequena(e.x, e.y) ? " en el área pequeña, al segundo palo" : " al segundo palo";
+  else if (cerca) donde = enAreaPequena(e.x, e.y) ? " en el área pequeña, al primer palo" : " al primer palo";
+  else if (enAreaPequena(e.x, e.y)) donde = " en el área pequeña";
+  else if (Math.abs(e.y - 50) <= 12 && e.x >= 86) donde = " en el punto de penalti";
+  else donde = " dentro del área";
+  const origen = e.estilo === "Penalty" ? " de penalti" : p?.corner ? " tras córner" : p && esCentro(p) ? " tras centro" : p?.hueco ? " tras pase al hueco" : e.contra ? " al contragolpe" : "";
+  return `${que}${cuerpo}${donde}${origen}${e.primerToque && !e.cabeza ? " al primer toque" : ""}`;
+}
+
+/** Lo que pasa con el pase después: gol o remate de quien lo recibe. */
+function finDelPase(ctx, e) {
+  if (!e.receptorId) return "";
+  const r = alrededor(ctx, e, 6).find((s) => s.jugadorId === e.receptorId && ES_REMATE.has(s.tipo));
+  return r ? (r.tipo === "Goal" ? " · asistencia de gol" : " · acaba en remate") : "";
+}
+
+export function quePase(e, ctx) {
+  let base;
+  if (e.corner) base = "Córner";
+  else if (e.falta) base = esCentro(e) || e.finX >= 83 ? "Falta colgada al área" : "Falta";
+  else if (esCentro(e)) base = `Centro desde ${zonaCentro(e)} · banda ${banda(e.y)}`;
+  else if (e.hueco) base = "Pase al hueco";
+  else if (e.cambio) base = "Cambio de orientación";
+  else if (e.largo) base = "Balón largo";
+  else if (conduccion(e) >= 10) base = `Conduce ${Math.round(conduccion(e) * 1.05)} m y da el pase`;
+  else if (e.finX != null && e.finX >= 83 && e.x < 83) base = "Pase al área";
+  else if (e.finX != null && e.finX - e.x >= 15) base = "Pase que avanza";
+  else base = "Pase";
+  return `${base}${finDelPase(ctx, e)}${e.ok ? "" : " (no llega)"}`;
+}
+
+/** El rótulo de cualquier acción: qué hace y dónde. */
+export function queEs(e, ctx) {
+  switch (e.tipo) {
+    case "Goal":
+    case "AttemptSaved":
+    case "Miss":
+    case "Post":
+      return queRemate(e, ctx);
+    case "Pass":
+      return quePase(e, ctx);
+    case "TakeOn":
+      return `${e.ok ? "Regate ganado" : "Regate perdido"} ${lugar(e)}`;
+    case "Aerial":
+      return `Duelo aéreo ${e.ok ? "ganado" : "perdido"} ${lugar(e)}`;
+    case "Tackle":
+      return `Entrada ganada ${lugar(e)}`;
+    case "Interception":
+      return `Intercepción ${lugar(e)}`;
+    case "BallRecovery":
+      return `Recupera el balón ${lugar(e)}`;
+    case "Clearance":
+      return `Despeje ${e.cabeza ? "de cabeza" : "con el pie"} ${lugar(e)}`;
+    case "Challenge":
+      return `Le regatean ${lugar(e)}`;
+    case "Dispossessed":
+      return `Le roban el balón ${lugar(e)}`;
+    case "BallTouch":
+      return `Control perdido ${lugar(e)}`;
+    case "Save":
+      return `Parada${e.estirada ? " en estirada" : ""}`;
+    case "Claim":
+      return "Blocaje por alto";
+    case "Punch":
+      return "Despeje de puños";
+    case "Sweeper":
+      return "Sale lejos de la portería";
+    default:
+      return "";
+  }
+}
+
 /** La tasa de una cuenta en los de su grupo de puesto de esos partidos (con un mínimo de acciones). */
 function medianaDelPuesto(ctx, grupo, cuenta, minimo) {
   const por = new Map();
@@ -136,8 +252,10 @@ function medianaDelPuesto(ctx, grupo, cuenta, minimo) {
 
 /** Primero los cortes que enseñan lo que dice el título; dentro, el orden que ya traían. */
 const primeroLosQueEncajan = (lista, encaja) => [...lista.filter((c) => encaja(c.e)), ...lista.filter((c) => !encaja(c.e))];
+/** Sólo los que enseñan el título (30/11/2026: un capítulo no puede llevar clips que digan otra cosa); si hay menos de `minimo`, primero esos. */
+const soloLosQueEncajan = (lista, encaja, minimo = 2) => (lista.filter((c) => encaja(c.e)).length >= minimo ? lista.filter((c) => encaja(c.e)) : primeroLosQueEncajan(lista, encaja));
 
-function finalizacion(j) {
+function finalizacion(j, ctx) {
   const r = j.suyos.filter((e) => ES_REMATE.has(e.tipo) && e.estilo !== "Penalty");
   if (r.length < 4) return null;
   const der = r.filter((e) => e.der).length;
@@ -153,15 +271,18 @@ function finalizacion(j) {
   const cuerpo =
     cab / r.length >= 0.4 ? "de cabeza" : pies && Math.min(der, izq) / pies >= 0.3 ? "con las dos piernas" : der >= izq ? "con la derecha" : "con la izquierda";
   const zona = fuera / r.length >= 0.5 ? "desde fuera" : peq / r.length >= 0.3 ? "en el área pequeña" : primer / r.length >= 0.5 ? "al primer toque" : "dentro del área";
-  const parte = (e) => (e.cabeza ? "de cabeza" : e.izq ? "con la izquierda" : e.der ? "con la derecha" : "");
   const encajaCuerpo = (e) => (cuerpo === "de cabeza" ? e.cabeza : cuerpo === "con las dos piernas" ? e.der || e.izq : cuerpo === "con la derecha" ? e.der : e.izq);
   const encajaZona = (e) => (zona === "desde fuera" ? !enArea(e.x, e.y) : zona === "en el área pequeña" ? enAreaPequena(e.x, e.y) : zona === "al primer toque" ? e.primerToque : enArea(e.x, e.y));
   return {
     clave: "finalizacion", tema: "remate", titulo: `Remate · ${cuerpo}, ${zona}`, peso: 60 + Math.min(30, r.length * 2),
     texto: `${plural(r.length, "remate", "remates")}${goles ? ` (${plural(goles, "gol", "goles")})` : ""}: ${der} con la derecha · ${izq} con la izquierda · ${cab} de cabeza; ${dentro} dentro del área (${peq} en el área pequeña) y ${fuera} fuera; ${primer} al primer toque${contra ? ` · ${contra} al contragolpe` : ""}`,
-    cortes: r
-      .sort((a, b) => encajaCuerpo(b) + encajaZona(b) - encajaCuerpo(a) - encajaZona(a) || (b.tipo === "Goal") - (a.tipo === "Goal") || (b.xG ?? 0) - (a.xG ?? 0))
-      .map((e) => corte(e, `${e.tipo === "Goal" ? "Gol" : e.tipo === "AttemptSaved" ? "A puerta" : e.tipo === "Post" ? "Al palo" : "Remate"} ${parte(e)}${enArea(e.x, e.y) ? "" : " desde fuera"}${e.primerToque ? " al primer toque" : ""}`, 6, 3)),
+    /* Primero los que encajan con el cuerpo Y la zona del título; los que no encajan con ninguna de las dos, fuera (30/11/2026). */
+    cortes: soloLosQueEncajan(
+      r
+        .sort((a, b) => encajaCuerpo(b) + encajaZona(b) - encajaCuerpo(a) - encajaZona(a) || (b.tipo === "Goal") - (a.tipo === "Goal") || (b.xG ?? 0) - (a.xG ?? 0))
+        .map((e) => corte(e, queRemate(e, ctx), 6, 3)),
+      (e) => encajaCuerpo(e) || encajaZona(e),
+    ),
   };
 }
 
@@ -198,12 +319,23 @@ function regateDireccion(j, ctx) {
     texto = `Regatea por los dos perfiles (${dentro} hacia dentro · ${fuera} hacia fuera${linea ? ` · ${linea} en línea` : ""})`;
   }
   texto += `; le salen ${buenos} de ${tk.length}${j.pie ? `. Pie bueno: ${j.pie}` : ""}`;
-  const orden = { [mayor]: 0, linea: 2 };
+  /*
+  | 30/11/2026: «sobre todo hacia dentro» enseña sólo regates hacia dentro; «por
+  | los dos perfiles», uno hacia dentro y otro hacia fuera, por turnos. Primero
+  | los que le salen.
+  */
+  const rotulo = (v) => `Regate hacia ${v.hacia === "linea" ? "delante" : v.hacia} ${lugar(v.e)}${v.e.ok ? "" : " · se la quitan"}`;
+  const porLado = (h) => vistos.filter((v) => v.hacia === h).sort((a, b) => b.e.ok - a.e.ok || b.e.x - a.e.x);
+  let orden;
+  if (cuota >= 0.6) orden = porLado(mayor);
+  else {
+    const [d, f] = [porLado("dentro"), porLado("fuera")];
+    orden = [];
+    for (let i = 0; i < Math.max(d.length, f.length); i++) orden.push(...[d[i], f[i]].filter(Boolean));
+  }
   return {
     clave: "regateDireccion", tema: "regate", titulo, texto, peso: 55 + Math.round(cuota * 35),
-    cortes: vistos
-      .sort((a, b) => (cuota >= 0.6 ? (orden[a.hacia] ?? 1) - (orden[b.hacia] ?? 1) : 0) || b.e.ok - a.e.ok || (orden[a.hacia] ?? 1) - (orden[b.hacia] ?? 1) || b.e.x - a.e.x)
-      .map((v) => corte(v.e, `${v.hacia === "linea" ? "En línea" : `Hacia ${v.hacia}`}${v.e.ok ? "" : " · se la quitan"}`, 3, 4)),
+    cortes: orden.map((v) => corte(v.e, rotulo(v), 3, 4)),
   };
 }
 
@@ -223,7 +355,7 @@ function piernaCambiada(j) {
   };
 }
 
-function centros(j) {
+function centros(j, ctx) {
   const c = j.suyos.filter((e) => e.tipo === "Pass" && e.centro && !e.corner && !e.falta);
   if (c.length < 4) return null;
   const fondo = c.filter((e) => e.x >= 92).length;
@@ -238,14 +370,14 @@ function centros(j) {
   return {
     clave: "centros", tema: "centro", titulo: `Centro · ${zonas[0][0]}`, peso: 50 + Math.min(35, c.length * 2),
     texto: `${plural(c.length, "centro", "centros")} (${plural(buenos, "bueno", "buenos")}) ${lados}: ${fondo} desde línea de fondo · ${pico} desde el pico del área · ${tres} desde tres cuartos; ${der} por la derecha y ${izq} por la izquierda${j.pie ? `. Pie bueno: ${j.pie} (Opta no dice con qué pierna centra)` : ""}`,
-    cortes: primeroLosQueEncajan(
-      c.sort((a, b) => b.ok - a.ok || b.ocasion - a.ocasion || b.xPV - a.xPV).map((e) => corte(e, `Desde ${zonaDe(e)} · banda ${banda(e.y)}${e.ocasion ? " · ocasión" : ""}`, 3, 4)),
+    cortes: soloLosQueEncajan(
+      c.sort((a, b) => b.ok - a.ok || b.ocasion - a.ocasion || b.xPV - a.xPV).map((e) => corte(e, quePase(e, ctx), 3, 4)),
       (e) => `desde ${zonaDe(e) === "pico del área" ? "el pico del área" : zonaDe(e)}` === zonas[0][0],
     ),
   };
 }
 
-function progresion(j) {
+function progresion(j, ctx) {
   const pases = j.suyos.filter(esPaseQueAvanza);
   const cond = j.suyos.filter((e) => conduccion(e) && e.tipo !== "TakeOn");
   const reg = j.suyos.filter((e) => e.tipo === "TakeOn" && e.ok);
@@ -254,15 +386,17 @@ function progresion(j) {
   const vias = [["con el pase", pases.length], ["con la conducción", cond.length], ["con el regate", reg.length]].sort((a, b) => b[1] - a[1]);
   const titulo = vias[0][1] / total >= 0.55 ? `Progresa · ${vias[0][0]}` : `Progresa · ${vias[0][0].replace("con el ", "").replace("con la ", "")} y ${vias[1][0].replace("con el ", "").replace("con la ", "")}`;
   const lista = [
-    ...pases.sort((a, b) => b.xPV - a.xPV).map((e) => corte(e, e.cambio ? "Cambio de orientación" : e.hueco ? "Pase al hueco" : "Pase que avanza", 4, 3)),
-    ...cond.sort((a, b) => conduccion(b) - conduccion(a)).map((e) => corte(e, `Conducción de ${Math.round(conduccion(e) * 1.05)} m`, 6, 2)),
-    ...reg.sort((a, b) => b.x - a.x).map((e) => corte(e, "Regate", 3, 4)),
+    ...pases.sort((a, b) => b.xPV - a.xPV).map((e) => ({ ...corte(e, quePase(e, ctx), 4, 3), via: "con el pase" })),
+    ...cond.sort((a, b) => conduccion(b) - conduccion(a)).map((e) => ({ ...corte(e, `Conduce ${Math.round(conduccion(e) * 1.05)} m${e.tipo === "Pass" ? " y da el pase" : ""}`, 6, 2), via: "con la conducción" })),
+    ...reg.sort((a, b) => b.x - a.x).map((e) => ({ ...corte(e, `Regate ganado ${lugar(e)}`, 3, 4), via: "con el regate" })),
   ];
-  /* Los cortes por turnos según su peso: primero la vía que más usa. */
-  const por = new Map(vias.map(([v]) => [v, []]));
-  for (const c of lista) por.get(c.que === "Regate" ? "con el regate" : c.que.startsWith("Conducción") ? "con la conducción" : "con el pase").push(c);
+  /* Los cortes por turnos según su peso: primero la vía que más usa. Si el título dice una sola vía, sólo esa (30/11/2026). */
+  const enTitulo = vias[0][1] / total >= 0.55 ? vias.slice(0, 1) : vias.slice(0, 2);
+  const por = new Map(enTitulo.map(([v]) => [v, []]));
+  for (const c of lista) por.get(c.via)?.push(c);
+  const cuantos = [...por.values()].reduce((s, l) => s + l.length, 0);
   const cortes = [];
-  for (let i = 0; cortes.length < lista.length; i++) for (const [v] of vias) if (por.get(v)[i]) cortes.push(por.get(v)[i]);
+  for (let i = 0; cortes.length < cuantos; i++) for (const [v] of enTitulo) if (por.get(v)[i]) cortes.push(por.get(v)[i]);
   return {
     clave: "progresa", tema: "progresion", titulo, peso: 50 + Math.round((vias[0][1] / total) * 30),
     texto: `Cómo hace avanzar al equipo: ${plural(pases.length, "pase", "pases")} que avanzan (${plural(pases.filter((e) => e.cambio).length, "cambio de orientación", "cambios de orientación")}, ${pases.filter((e) => e.hueco).length} al hueco) · ${plural(cond.length, "conducción", "conducciones")} de 10 m o más · ${plural(reg.length, "regate", "regates")} ganados`,
@@ -299,10 +433,12 @@ function transicion(j, ctx) {
   return {
     clave: "transicion", titulo, peso: cuota >= 0.45 ? 55 + Math.round(cuota * 35) : 35,
     texto: `Tras recuperar su equipo, su primera acción en 10 s (${vistos.length} veces): ${plural(n("pase"), "pase", "pases")} hacia delante · ${plural(n("conducción"), "conducción", "conducciones")} · ${plural(n("regate"), "regate", "regates")} · asegura ${n("asegura")} (corto, de lado o atrás)${cuota >= 0.45 ? `: acelerador (${pct(acelera, vistos.length)} %)` : ""}`,
+    /* «Acelera con el pase» enseña primero sus pases tras robo; «pausa y asegura», cuando asegura (30/11/2026). */
+    /* «Pausa y asegura» va en la portada y la ficha sin clips: tres pases seguros no enseñan nada (30/11/2026). */
     cortes: vistos
-      .filter((v) => (cuota >= 0.45 ? v.como !== "asegura" : true))
-      .sort((a, b) => (b.s.xPV ?? 0) - (a.s.xPV ?? 0))
-      .map((v) => corte(v.s, `Tras robo · ${v.como}`, Math.max(4, Math.min(8, v.s.segundo - v.R.segundo + 3)), 3)),
+      .filter((v) => cuota >= 0.45 && v.como !== "asegura")
+      .sort((a, b) => (cuota >= 0.45 ? (a.como === vias[0][0] ? 0 : 1) - (b.como === vias[0][0] ? 0 : 1) : 0) || (b.s.xPV ?? 0) - (a.s.xPV ?? 0))
+      .map((v) => corte(v.s, `Tras robo · ${v.como === "asegura" ? "asegura el pase" : v.como === "pase" ? "pase hacia delante" : v.como === "conducción" ? "conduce hacia delante" : "regatea"}${v.como === "pase" ? finDelPase(ctx, v.s) : ""}`, Math.max(4, Math.min(8, v.s.segundo - v.R.segundo + 3)), 3)),
   };
 }
 
@@ -366,7 +502,7 @@ function salida(j, ctx) {
     cortes: p
       .filter((e) => (titulo.endsWith("en corto") ? esPaseQueAvanza(e) || !e.largo : e.largo || esPaseQueAvanza(e)))
       .sort((x, y) => y.ok - x.ok || y.xPV - x.xPV)
-      .map((e) => corte(e, e.largo ? (e.ok ? "Balón largo" : "Balón largo perdido") : e.cambio ? "Cambio de orientación" : "Pase que rompe", 3, 4)),
+      .map((e) => corte(e, quePase(e, ctx), 3, 4)),
   };
 }
 
@@ -381,7 +517,7 @@ function aereo(j) {
     clave: "duelosAereos", tema: p >= 55 ? "aereo" : undefined, contra: p < 50 ? "aereo" : undefined, titulo: p >= 60 ? `Por arriba · gana el ${p} %` : p <= 40 ? `Por arriba · pierde (${p} % ganados)` : `Por arriba · ${p} % ganados`,
     peso: p >= 65 ? 70 : p <= 35 ? 60 : 40,
     texto: `Gana ${ganados.length} de ${a.length} duelos aéreos (${p} %); ${enSuArea} en su área y ${arriba} en campo rival`,
-    cortes: (p <= 40 ? a.filter((e) => !e.ok) : ganados).sort((x, y) => (j.grupo === "DC" ? y.x - x.x : x.x - y.x)).map((e) => corte(e, e.ok ? "Duelo aéreo ganado" : "Duelo aéreo perdido", 3, 3)),
+    cortes: (p <= 40 ? a.filter((e) => !e.ok) : ganados).sort((x, y) => (j.grupo === "DC" ? y.x - x.x : x.x - y.x)).map((e) => corte(e, queEs(e), 3, 3)),
   };
 }
 
@@ -396,7 +532,7 @@ function anticipacion(j) {
     clave: "anticipacion", tema: "recuperacion", titulo: cuota >= 0.45 ? "Defiende · salta hacia delante" : "Defiende · espera atrás",
     peso: cuota >= 0.55 || cuota <= 0.2 ? 60 : 40,
     texto: `${plural(int, "intercepción", "intercepciones")} y ${plural(l.length - int, "entrada ganada", "entradas ganadas")}; ${delante.length} lejos de su área (${j.grupo === "CEN" ? "más allá de su tercio" : "en campo rival"})`,
-    cortes: l.sort((a, b) => (cuota >= 0.45 ? b.x - a.x : a.x - b.x)).map((e) => corte(e, e.tipo === "Interception" ? "Intercepción" : "Entrada ganada", 3, 3)),
+    cortes: l.sort((a, b) => (cuota >= 0.45 ? b.x - a.x : a.x - b.x)).map((e) => corte(e, queEs(e), 3, 3)),
   };
 }
 
@@ -408,8 +544,8 @@ function despejes(j) {
   return {
     clave: "despejes", tema: "despeje", titulo: cab / d.length >= 0.5 ? "Despeje · de cabeza" : "Despeje · con el pie", peso: 40,
     texto: `${d.length} despejes: ${cab} de cabeza y ${d.length - cab} con el pie; ${area} dentro de su área`,
-    cortes: primeroLosQueEncajan(
-      d.sort((a, b) => a.x - b.x).map((e) => corte(e, e.cabeza ? "Despeje de cabeza" : "Despeje con el pie", 3, 3)),
+    cortes: soloLosQueEncajan(
+      d.sort((a, b) => a.x - b.x).map((e) => corte(e, queEs(e), 3, 3)),
       (e) => (cab / d.length >= 0.5 ? e.cabeza : !e.cabeza),
     ),
   };
@@ -426,11 +562,12 @@ function unoContraUno(j) {
     clave: "unoContraUno", contra: p < 60 ? "entrada" : undefined, titulo: p >= 60 ? `Defendiendo en banda · gana ${gana} de ${l.length}` : `Defendiendo en banda · le superan ${pierde} de ${l.length}`,
     peso: p <= 50 ? 80 : p >= 75 ? 60 : 40,
     texto: `En banda gana ${gana} de ${l.length} duelos al regateador (${p} %); le superan ${pierde}`,
-    cortes: l.sort((a, b) => (p < 60 ? (a.tipo === "Challenge" ? -1 : 1) - (b.tipo === "Challenge" ? -1 : 1) : (a.tipo === "Tackle" ? -1 : 1) - (b.tipo === "Tackle" ? -1 : 1))).map((e) => corte(e, e.tipo === "Tackle" ? "Gana el duelo" : "Le regatean", 4, 3)),
+    /* «gana N de M» enseña los que gana; «le superan», los que pierde (30/11/2026). */
+    cortes: l.filter((e) => (p >= 60 ? e.tipo === "Tackle" : e.tipo === "Challenge")).map((e) => corte(e, e.tipo === "Tackle" ? `Gana el duelo en banda, ${lugar(e)}` : `Le regatean en banda, ${lugar(e)}`, 4, 3)),
   };
 }
 
-function llegadas(j) {
+function llegadas(j, ctx) {
   const ofensivas = j.suyos.filter((e) => ["Pass", "TakeOn", "BallTouch", "Goal", "AttemptSaved", "Miss", "Post"].includes(e.tipo));
   const area = ofensivas.filter((e) => enArea(e.x, e.y));
   const ultimo = ofensivas.filter((e) => e.x >= 67);
@@ -439,7 +576,7 @@ function llegadas(j) {
   return {
     clave: "llegadas", titulo: porPartido >= 1.5 ? "Llega al área rival" : "Llega poco al área rival", peso: porPartido >= 2 ? 60 : 35,
     texto: `${area.length} acciones con balón en el área rival y ${ultimo.length} en el último tercio en ${plural(j.partidos, "partido", "partidos")}`,
-    cortes: porPartido >= 1.5 ? area.sort((a, b) => b.xPV - a.xPV).map((e) => corte(e, "En el área rival", 5, 3)) : [],
+    cortes: porPartido >= 1.5 ? area.sort((a, b) => ES_REMATE.has(b.tipo) - ES_REMATE.has(a.tipo) || b.xPV - a.xPV).map((e) => corte(e, queEs(e, ctx), 5, 3)) : [],
   };
 }
 
@@ -451,19 +588,39 @@ function apoyos(j) {
   return {
     clave: "apoyos", titulo: "De espaldas · apoya y descarga", peso: 45 + Math.min(30, desc.length + aer.length),
     texto: `${desc.length} descargas (pases atrás o de lado en tres cuartos) y ${aer.length} duelos aéreos ganados en campo rival`,
-    cortes: [...desc.map((e) => corte(e, "Descarga", 4, 3)), ...aer.map((e) => corte(e, "Gana arriba", 3, 3))].sort((a, b) => b.e.xPV - a.e.xPV),
+    cortes: [...desc.map((e) => corte(e, "De espaldas · descarga para un compañero", 4, 3)), ...aer.map((e) => corte(e, "De espaldas · gana el balón por arriba", 3, 3))].sort((a, b) => b.e.xPV - a.e.xPV),
   };
 }
 
 /** Desmarque al espacio: los pases al hueco o largos hacia él. */
+/*
+| 30/11/2026, el analista: «algún jugador remata en el segundo palo y se pone
+| que en ese clip amenaza a la profundidad». Antes entraba cualquier balón largo
+| hacia él que cayera en el último tercio, y muchos eran centros colgados al
+| área (o córners y faltas) que él cabeceaba: eso es remate, no desmarque.
+| Ahora sólo cuenta el balón AL ESPACIO: pase al hueco, o balón largo que no
+| sea centro (ni sale de banda hacia el área, ni es córner ni falta) y que él
+| no disputa de cabeza al llegar. Si acaba rematando, el rótulo lo dice.
+*/
 function desmarque(j, ctx) {
-  const l = ctx.eventos.filter((e) => e.tipo === "Pass" && e.receptorId === j.id && (e.hueco || (e.largo && (e.finX ?? 0) >= 67)));
+  const suya = (e) => alrededor(ctx, e, 5).find((s) => s.jugadorId === j.id) ?? null;
+  const l = ctx.eventos.filter((e) => {
+    if (e.tipo !== "Pass" || e.receptorId !== j.id || e.corner || e.falta || esCentro(e)) return false;
+    if (!(e.hueco || (e.largo && (e.finX ?? 0) >= 67))) return false;
+    const s = suya(e);
+    return !(s && (s.tipo === "Aerial" || (ES_REMATE.has(s.tipo) && s.cabeza)));
+  });
   if (l.length < 3) return null;
   const hueco = l.filter((e) => e.hueco).length;
+  const rotulo = (e) => {
+    const s = suya(e);
+    const fin = s && ES_REMATE.has(s.tipo) ? (s.tipo === "Goal" ? " y marca" : " y remata") : e.ok ? " y la recibe" : " (no le llega)";
+    return `Desmarque al espacio${e.hueco ? " · pase al hueco" : " · balón largo"}${fin}`;
+  };
   return {
     clave: "desmarque", titulo: "Desmarque · al espacio", peso: 45 + Math.min(35, l.length * 4),
-    texto: `Le llegan al espacio ${l.length} balones (${hueco} pases al hueco y ${l.length - hueco} balones largos al último tercio)`,
-    cortes: l.sort((a, b) => b.ok - a.ok || (b.finX ?? 0) - (a.finX ?? 0)).map((e) => corte(e, e.hueco ? "Pase al hueco para él" : "Balón largo para él", 2, 6)),
+    texto: `Le llegan al espacio ${l.length} balones (${hueco} pases al hueco y ${l.length - hueco} balones largos a la espalda, sin contar centros, córners ni faltas)`,
+    cortes: l.sort((a, b) => b.ok - a.ok || (b.finX ?? 0) - (a.finX ?? 0)).map((e) => corte(e, rotulo(e), 2, 6)),
   };
 }
 

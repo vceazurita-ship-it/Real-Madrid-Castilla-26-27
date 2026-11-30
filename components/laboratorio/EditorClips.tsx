@@ -13,6 +13,8 @@
  * - La lista de clips en orden: miniatura (el fotograma del instante de la
  *   acción), rótulo, «Ver» (en el vídeo montado), subir/bajar, quitar o volver
  *   a poner y los segundos antes y después de la acción.
+ * - El capítulo y el rótulo de cada clip, editables con el lápiz (30/11/2026);
+ *   «Por defecto» vuelve a los del montaje.
  * - «Marcar al jugador»: la imagen grande; se toca al jugador y se guardan el
  *   punto y el instante. «No se le ve» lo saca de los pendientes sin marca.
  * - «Pedir más clips»: candidatos de Opta que no entraron, para elegir.
@@ -23,7 +25,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Crosshair, EyeOff, ImageOff, Loader2, Minus, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Crosshair, EyeOff, ImageOff, Loader2, Minus, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 import { aviso, enPalabras } from "@/lib/avisos";
 import { enApp } from "@/lib/opta-clips-castilla";
@@ -232,6 +234,16 @@ export function EditorClips({
 
   const corteMarcando = lista.find((c) => c.clave === marcando) ?? null;
 
+  /*
+  | LAS ETIQUETAS DE CADA CLIP (30/11/2026, el analista: «las etiquetas que pones
+  | en cada clip que también sean editables si quiero, aunque por defecto ya lo
+  | tengan»). El capítulo (arriba, en dorado) y el rótulo (qué hace) se cambian
+  | aquí; «Por defecto» vuelve a lo que puso el montaje. Salen en el vídeo al
+  | volver a montarlo (la firma de lib/clips-edicion.ts cuenta los textos).
+  */
+  const [editandoTexto, setEditandoTexto] = useState<string | null>(null);
+  const porDefecto = useMemo(() => new Map(base.map((c) => [c.clave, c])), [base]);
+
   return (
     <div className="modal-veil fixed inset-0 z-[80] flex items-stretch justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Editar el vídeo de ${nombre}`}>
       <div className="flex max-h-full w-full max-w-5xl flex-col overflow-hidden border border-white/10 bg-[#0B0F14] text-white shadow-2xl sm:max-h-[94vh] sm:rounded-2xl">
@@ -339,11 +351,59 @@ export function EditorClips({
                       )}
                     </button>
                     <div className="min-w-0 flex-1 basis-40">
-                      <p className="truncate text-[13px] font-semibold text-white">
-                        <span className="mr-1 tabular-nums text-white/40">{i + 1}.</span>
-                        {c.titulo ? `${c.titulo} · ` : ""}
-                        {c.que}
-                      </p>
+                      {editandoTexto === c.clave ? (
+                        <div className="space-y-1">
+                          <label className="flex items-center gap-1.5 text-[11px] text-white/45">
+                            <span className="w-14 shrink-0">Capítulo</span>
+                            <input
+                              value={c.titulo ?? ""}
+                              maxLength={80}
+                              onChange={(e) => cambia(cambiaCorte(lista, c.clave, { titulo: e.target.value }, seccion))}
+                              placeholder="Remate · de cabeza"
+                              className="h-8 min-w-0 flex-1 rounded-md border border-[#C8A96B]/40 bg-black/40 px-2 text-[13px] font-semibold text-[#E2CB94] outline-none focus:border-[#C8A96B]"
+                            />
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] text-white/45">
+                            <span className="w-14 shrink-0">Rótulo</span>
+                            <input
+                              value={c.que}
+                              maxLength={120}
+                              onChange={(e) => cambia(cambiaCorte(lista, c.clave, { que: e.target.value }, seccion))}
+                              onKeyDown={(e) => e.key === "Enter" && setEditandoTexto(null)}
+                              placeholder="Gol de cabeza al segundo palo tras centro"
+                              className="h-8 min-w-0 flex-1 rounded-md border border-white/20 bg-black/40 px-2 text-[13px] text-white outline-none focus:border-white/50"
+                            />
+                          </label>
+                          <div className="flex gap-1.5 pl-[3.875rem]">
+                            <button type="button" onClick={() => setEditandoTexto(null)} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 px-2 text-[11.5px] text-white/80 hover:text-white">
+                              <Check className="h-3 w-3" /> Hecho
+                            </button>
+                            {porDefecto.has(c.clave) && (porDefecto.get(c.clave)!.titulo !== c.titulo || porDefecto.get(c.clave)!.que !== c.que) && (
+                              <button
+                                type="button"
+                                onClick={() => cambia(cambiaCorte(lista, c.clave, { titulo: porDefecto.get(c.clave)!.titulo, que: porDefecto.get(c.clave)!.que }, seccion))}
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 px-2 text-[11.5px] text-white/70 hover:text-white"
+                              >
+                                <RotateCcw className="h-3 w-3" /> Por defecto
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setEditandoTexto(c.clave)}
+                          title="Cambiar el capítulo y el rótulo de este clip"
+                          className="group flex w-full min-w-0 items-center gap-1 text-left text-[13px] font-semibold text-white"
+                        >
+                          <span className="mr-0.5 tabular-nums text-white/40">{i + 1}.</span>
+                          <span className="truncate">
+                            {c.titulo ? <span className="text-[#E2CB94]">{c.titulo} · </span> : null}
+                            {c.que || <span className="font-normal italic text-white/45">sin rótulo</span>}
+                          </span>
+                          <Pencil className="h-3 w-3 shrink-0 text-white/35 group-hover:text-white/80" />
+                        </button>
+                      )}
                       <p className="truncate text-[11.5px] text-white/55">
                         {[c.rival ? `vs ${c.rival}` : "", fechaCorta(c.fecha), `${minuto(c.segundo)}`].filter(Boolean).join(" · ")}
                         {c.nuevo && !enMontaje(c) ? <span className="ml-1.5 rounded-full border border-sky-300/40 px-1.5 text-[10px] text-sky-200">nuevo: se corta al montar</span> : null}
