@@ -37,7 +37,7 @@ import { filaDelPlan, planEnElCampo, rumbo, type FilaPlan } from "@/lib/sala/rum
 import { AvisoDominio, useTemporadaDescanso } from "./AvisoDominio";
 import { dominioSinPremio } from "@/lib/sala/dominio";
 import { CASTILLA_EN_OPTA, estructuraLiga, nombreLista, type EntradaLiga, type Liga } from "@/lib/sala/liga";
-import { AbpTransiciones, Alertas, Campo, Duelo, EscudosSala, HaciaDonde, NombreEquipo, PlanEnCampo, Jugadores, Lectura, Linea, Marcador, Probabilidad, Pulso, QueTocamos, S, SelectorTramo, Tramos, type Capa, type EnlaceJugador } from "./piezas";
+import { AbpTransiciones, Alertas, Campo, Duelo, EscudosSala, HaciaDonde, NombreEquipo, PlanEnCampo, Jugadores, Lectura, Linea, Marcador, Probabilidad, Pulso, QueTocamos, S, SelectorTramo, SinAcciones, Tramos, type Capa, type EnlaceJugador } from "./piezas";
 import { SelectorModoEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 
 /* 29/11/2026: «elite» = el Como, el PSG y el Arsenal (el analista: «sólo para mi usuario»; la API sólo se lo da al administrador). */
@@ -113,6 +113,20 @@ export function SalaPartido() {
   const [equipoSel, setEquipoSel] = useState("");
   const [vivos, setVivos] = useState<Set<string>>(new Set());
   const [elegido, setElegido] = useState("");
+  /*
+   * PARTIDOS SIN ACCIONES (30/11/2026, jueces): los que, al abrirlos, no traen el
+   * evento a evento. El archivo no lo dice (y bajar cada documento para saberlo
+   * gastaría la cuota de Supabase), así que se aprende al abrirlos: se marcan en
+   * el desplegable y, si lo abrió la sala sola, se salta al siguiente.
+   */
+  const [sinAcciones, setSinAcciones] = useState<Set<string>>(new Set());
+  /** ¿El partido abierto lo eligió la sala (al entrar, al cambiar de lista)? Entonces, si viene vacío, se salta. */
+  const autoSalta = useRef(true);
+  const saltos = useRef(0);
+  const eligeSolo = () => {
+    autoSalta.current = true;
+    saltos.current = 0;
+  };
   const [partido, setPartido] = useState<Partido | null>(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
@@ -157,8 +171,10 @@ export function SalaPartido() {
     setEquipoSel(equipo);
     const nueva = filtraLista(todas, fuente, modo, liga, jornada, equipo);
     if (!nueva.some((x) => x.partido === elegido)) {
+      autoSalta.current = true;
+      saltos.current = 0;
       setPartido(null);
-      setElegido(nueva[0]?.partido ?? "");
+      setElegido((nueva.find((x) => !sinAcciones.has(x.partido)) ?? nueva[0])?.partido ?? "");
     }
   };
   /* ¿Es del grupo del Castilla? (su plantilla está en /rivals). Con el nombre de Opta. */
@@ -230,6 +246,9 @@ export function SalaPartido() {
       setJornadaSel(jornada);
       setEquipoSel(equipo);
       const entradas = filtraLista(lasTodas, fuente, modo, L, jornada, equipo);
+      /* Lo pedido en el enlace se abre aunque venga vacío; lo que elige la sala, no. */
+      autoSalta.current = !entradaPedida;
+      saltos.current = 0;
       setElegido((antes) => (entradaPedida ? entradaPedida.partido : antes && entradas.some((x) => x.partido === antes) ? antes : (entradas.find((x) => enJuego.has(x.partido)) ?? entradas[0])?.partido ?? ""));
       setCargando(false);
     })();
@@ -298,6 +317,46 @@ export function SalaPartido() {
       window.clearTimeout(reloj);
     };
   }, [elegido, fuente]);
+
+  /*
+   * Un partido sin acciones (30/11/2026): se apunta como tal y, si lo eligió la
+   * sala (no el usuario ni el enlace) y no se está jugando, se pasa al siguiente
+   * de la lista que no se sepa vacío. Como mucho 6 saltos: cada uno es un
+   * documento que se baja.
+   */
+  const vacioVisto = useRef("");
+  useEffect(() => {
+    if (!partido) return;
+    /* Le han llegado las acciones (se relee en directo): deja de estar marcado. */
+    if (partido.eventos.length) {
+      const id = partido.id;
+      if (sinAcciones.has(id)) void Promise.resolve().then(() => setSinAcciones((s) => { const n = new Set(s); n.delete(id); return n; }));
+      return;
+    }
+    if (vacioVisto.current === partido.id) return;
+    const id = partido.id;
+    vacioVisto.current = id;
+    const vacios = new Set(sinAcciones).add(id);
+    let siguiente = "";
+    if (autoSalta.current && !vivosRef.current.has(id) && saltos.current < 6) {
+      const i = lista.findIndex((x) => x.partido === id);
+      const orden = i < 0 ? lista : [...lista.slice(i + 1), ...lista.slice(0, i)];
+      siguiente = orden.find((x) => !vacios.has(x.partido))?.partido ?? "";
+      if (siguiente) saltos.current++;
+    }
+    void Promise.resolve().then(() => {
+      setSinAcciones((s) => (s.has(id) ? s : new Set(s).add(id)));
+      if (siguiente) {
+        setPartido(null);
+        setElegido(siguiente);
+      }
+    });
+  }, [partido, lista, sinAcciones]);
+  /* «Ver el último partido con acciones»: el más reciente de la lista que no se sepa vacío (si también lo está, sigue saltando). */
+  const ultimoConAcciones = useMemo(() => {
+    if (!partido) return "";
+    return [...lista].sort(porFecha).find((x) => x.partido !== partido.id && !sinAcciones.has(x.partido))?.partido ?? "";
+  }, [lista, partido, sinAcciones]);
 
   /* Siguiendo el directo: el minuto va con lo último que ha llegado. */
   useEffect(() => {
@@ -421,6 +480,7 @@ export function SalaPartido() {
   }, [cargando, vivosLeidos, vivosTodos]);
   const eligeVivo = (v: Vivo) => {
     setEligiendo(false);
+    autoSalta.current = false;
     if (v.fuente !== fuente) {
       inicial.current.partido = v.partido;
       setError("");
@@ -463,6 +523,8 @@ export function SalaPartido() {
   const tVista = useDeferredValue(reproduce ? Math.floor(t) : t);
 
   const enDirecto = !!partido && !partido.acabado && vivos.has(partido.id);
+  /** Sin evento a evento (aún no ha empezado o Opta no lo ha publicado): ni reloj, ni barra, ni bloques. */
+  const sinEventos = !!partido && partido.eventos.length === 0;
   const modo: "vivo" | "repeticion" | "final" = enDirecto && siguiendo ? "vivo" : partido?.acabado && t >= partido.ultimo - 0.01 && !reproduce ? "final" : "repeticion";
 
   const calculo = useMemo(() => {
@@ -882,6 +944,8 @@ export function SalaPartido() {
             id="sala-partido"
             value={elegido}
             onChange={(e) => {
+              /* Lo elegido a mano se abre aunque no tenga acciones. */
+              autoSalta.current = false;
               setPartido(null);
               setElegido(e.target.value);
             }}
@@ -890,11 +954,13 @@ export function SalaPartido() {
             style={{ background: "#0A1730", color: S.texto, border: `1px solid ${S.borde}` }}
           >
             {(() => {
+              /* 30/11/2026: los que ya se sabe que no traen acciones, atenuados y con «· sin acciones». */
               const opcion = (x: EntradaArchivo) => (
-                <option key={x.partido} value={x.partido}>
+                <option key={x.partido} value={x.partido} style={sinAcciones.has(x.partido) ? { color: "rgba(214,228,255,0.5)" } : undefined}>
                   {vivos.has(x.partido) ? "● EN DIRECTO · " : ""}
                   {fechaCorta(x.fecha)} · {(x.equipos ?? []).map(nombreLista).join(" – ")}
                   {x.goles?.length === 2 && x.goles.every((g) => g != null) ? `  ${x.goles.join("-")}` : ""}
+                  {sinAcciones.has(x.partido) ? " · sin acciones" : ""}
                 </option>
               );
               if (fuente !== "castilla" || modoLista !== "jornada" || !liga.dosGrupos) return lista.map(opcion);
@@ -973,12 +1039,31 @@ export function SalaPartido() {
         />
 
         {/* El marcador, antes que la barra de la repetición (28/11/2026, marketing: en el móvil se veía tras cinco filas de mandos). */}
-        {!eligiendo && paneles?.cabeza && <div className="mt-3">{paneles.cabeza}</div>}
+        {/* 30/11/2026 (jueces): sin acciones, sólo el marcador oficial y una tarjeta clara; nada de reloj, xG ni barras a cero. */}
+        {!eligiendo && sinEventos && partido && (
+          <div className="mt-3">
+            <SinAcciones
+              p={partido}
+              enJuego={enDirecto}
+              analisisHref={fuente === "castilla" && partido.nuestro && partido.fecha ? urlPostDelPartido(partido.fecha, partido.nuestro === "L" ? partido.visitante.nombre : partido.local.nombre) : undefined}
+              onUltimo={
+                ultimoConAcciones
+                  ? () => {
+                      eligeSolo();
+                      setPartido(null);
+                      setElegido(ultimoConAcciones);
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        )}
+        {!eligiendo && !sinEventos && paneles?.cabeza && <div className="mt-3">{paneles.cabeza}</div>}
 
         {/* LA BARRA DE LA REPETICIÓN (28/11/2026, jueces de estilo): antes iba fija al pie de la ventana y tapaba
             la parte alta del campo (escritorio) y el rótulo del resultado justo (móvil). Ahora tiene su hueco en el
             flujo, bajo el marcador, y se queda pegada arriba al bajar: no se monta sobre nada. */}
-        {!eligiendo && partido && calculo && (
+        {!eligiendo && partido && calculo && !sinEventos && (
           <div className="sala-barra sticky top-0 z-30 -mx-3 mt-3 sm:-mx-6" style={{ background: "linear-gradient(180deg, #030812 78%, rgba(3,8,18,0.92))", borderBottom: "1px solid rgba(120,170,255,0.14)" }}>
             {/* En el móvil, dos filas: la línea del tiempo a todo el ancho arriba y los mandos debajo. */}
             <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-0.5 px-3 pb-2 pt-1 sm:flex-nowrap sm:gap-y-0 sm:px-6 sm:py-2">
@@ -1036,7 +1121,8 @@ export function SalaPartido() {
             </div>
             {/* 29/11/2026 (los tres jueces): «Ir a» pegada con la barra, deslizable en el móvil y con el bloque que se ve resaltado. */}
             {paneles && (
-              <nav aria-label="Ir a" className="sala-desliza mx-auto flex max-w-[1600px] min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-2 sm:px-6">
+              /* 30/11/2026 (jueces a 390 px): el «⋮» flotante (abajo a la derecha) tapaba el último bloque; en el móvil la fila deja su hueco a la derecha. */
+              <nav aria-label="Ir a" className="sala-desliza mx-auto flex max-w-[1600px] min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-2 pl-3 pr-14 sm:px-6">
                 {irA.map(([id, texto]) => {
                   const activo = bloqueVisto === id;
                   return (
@@ -1053,7 +1139,7 @@ export function SalaPartido() {
                     </a>
                   );
                 })}
-                <span aria-hidden className="pointer-events-none sticky right-0 ml-auto grid h-8 w-6 shrink-0 place-items-center text-[16px] font-bold lg:hidden" style={{ color: S.oro, background: "linear-gradient(to right, transparent, #050c1a 60%)" }}>
+                <span aria-hidden className="pointer-events-none sticky right-12 ml-auto grid h-8 w-6 shrink-0 place-items-center text-[16px] font-bold sm:right-0 lg:hidden" style={{ color: S.oro, background: "linear-gradient(to right, transparent, #050c1a 60%)" }}>
                   ›
                 </span>
               </nav>
@@ -1070,14 +1156,8 @@ export function SalaPartido() {
         )}
         {!cargando && lista.length > 0 && !partido && <p className="py-24 text-center text-[14px]" style={{ color: S.tenue }}>{error || "Cargando el partido…"}</p>}
 
-        {/* 30/11/2026: un partido sin ningún evento todavía (recién empezado o sin publicar) no enseña paneles vacíos. */}
-        {!eligiendo && partido && !partido.eventos.length ? (
-          <p className="py-16 text-center text-[15px]" style={{ color: S.suave }}>
-            {enDirecto ? "Opta aún no ha dado ninguna acción de este partido. La sala se llena sola en cuanto llegue (se mira cada 30 s)." : "Opta no ha dado las acciones de este partido."}
-          </p>
-        ) : (
-          !eligiendo && paneles?.cuerpo
-        )}
+        {/* 30/11/2026: un partido sin ningún evento todavía (recién empezado o sin publicar) no enseña paneles vacíos: lo dice la tarjeta de arriba. */}
+        {!eligiendo && !sinEventos && paneles?.cuerpo}
       </div>
 
     </div>

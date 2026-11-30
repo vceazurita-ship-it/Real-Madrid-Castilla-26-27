@@ -303,9 +303,11 @@ export function Marcador({
           <b className="rounded-md px-1.5 py-0.5 text-[14px] sm:text-[16px]" style={{ background: `${color}22`, color: S.texto, border: `1px solid ${color}55` }}>
             <abbr title="xG, goles esperados: la probabilidad de gol de cada remate, sumada (0,30 = una ocasión de gol de cada tres)" className="no-underline">xG</abbr> {fmt(yo.xg, 2)}
           </b>
-          {/* Dos trozos que no se parten por dentro (en el móvil salía «3 a / puerta»). */}
+          {/* Dos trozos que no se parten por dentro (en el móvil salía «3 a / puerta»). 30/11/2026 (jueces a 390 px):
+              el «·» va suelto y sólo en pantalla grande; en el móvil, al partir, colgaba al principio de la segunda línea. */}
           <span className="whitespace-nowrap">{yo.tiros} rem.</span>
-          <span className="whitespace-nowrap">· {aPuertaDe(yo, l === "L" ? k.aPuerta?.L : k.aPuerta?.V)} a puerta</span>
+          <span aria-hidden className="hidden sm:inline">·</span>
+          <span className="whitespace-nowrap">{aPuertaDe(yo, l === "L" ? k.aPuerta?.L : k.aPuerta?.V)} a puerta</span>
         </span>
         {/* Goles, tarjetas y cambios (estos dos, en los documentos desde el 26/11/2026). */}
         {(suyas.length > 0 || juntas) && (
@@ -470,6 +472,108 @@ export function Marcador({
         <p className="mt-1 text-center font-mono text-[12px] tabular-nums" style={{ color: S.suave }}>
           Empate {porcentaje(barra.X)}
         </p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  PARTIDO SIN ACCIONES (30/11/2026)                                  */
+/* ------------------------------------------------------------------ */
+
+/*
+| Los jueces abrieron un partido acabado cuyo documento no traía el evento a
+| evento: la sala pintaba «FINAL» con el reloj en 1′, «Arranca el partido»,
+| xG 0,00, «0 rem.» y «Empate 100 %». Ahora, sin acciones, sólo se enseña lo
+| que sí hay: el marcador y las cifras oficiales de Opta (`equipos`, que
+| llegan aunque falte el evento a evento) y, si está acabado, una tarjeta que
+| dice qué pasa y a dónde ir. Lo que no tiene dato no se nombra.
+*/
+export function SinAcciones({ p, enJuego, onUltimo, analisisHref }: { p: Partido; enJuego: boolean; onUltimo?: () => void; analisisHref?: string }) {
+  const gL = p.local.opta.Goal;
+  const gV = p.visitante.opta.Goal;
+  const conGoles = gL != null && gV != null;
+  const final = p.acabado;
+  const titular = final ? `Final: ${p.local.nombre}${conGoles ? ` ${gL}-${gV} ` : " – "}${p.visitante.nombre}` : "Arranca el partido";
+  const cifras = (l: Lado) => {
+    const o = (l === "L" ? p.local : p.visitante).opta;
+    const trozos: string[] = [];
+    if (o.ExpG != null) trozos.push(`xG ${fmt(o.ExpG, 2)}`);
+    if (o.ShtIncBl != null) trozos.push(`${o.ShtIncBl} rem.`);
+    if (o.SOG != null) trozos.push(`${o.SOG} a puerta`);
+    if (o["Poss%"] != null) trozos.push(`${fmt(o["Poss%"], 0)} % posesión`);
+    return trozos;
+  };
+  /* Antes de empezar Opta da las cifras a 0: sólo se enseñan con el partido acabado o en juego. */
+  const conCifras = (final || enJuego) && (cifras("L").length > 0 || cifras("V").length > 0);
+  const lado = (l: Lado) => (
+    <div className={`flex min-w-0 flex-col gap-2 ${l === "L" ? "items-end text-right" : "items-start text-left"}`}>
+      <NombreEquipo p={p} l={l} lado={40} className={`fuente-club text-[17px] uppercase sm:text-[clamp(20px,2.6vw,34px)] ${l === "L" ? "flex-row-reverse" : ""}`} textoClassName="line-clamp-2 break-words" />
+      {conCifras && (
+        <span className={`flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[12px] tabular-nums sm:text-[13px] ${l === "L" ? "justify-end" : ""}`} style={{ color: S.suave }}>
+          {cifras(l).map((x) => (
+            <span key={x} className="whitespace-nowrap">
+              {x}
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+  const estado = final ? "Final" : enJuego ? "En directo" : "Por empezar";
+  const colorEstado = final ? S.oro : enJuego ? "#FF6B86" : S.info;
+  return (
+    <section className="relative overflow-hidden rounded-3xl px-3 py-5 sm:px-8 sm:py-6 sala-entra" style={{ background: "radial-gradient(120% 140% at 50% 0%, rgba(40,80,160,0.38), rgba(5,12,26,0.65) 60%)", border: `1px solid ${S.borde}` }}>
+      <div className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-8">
+        {lado("L")}
+        <div className="flex flex-col items-center">
+          {/* Acabado: el resultado oficial y «Final», sin reloj. Sin empezar o recién empezado: 0′ y el estado. */}
+          {final ? (
+            conGoles && (
+              <span className="fuente-club text-[clamp(44px,9vw,110px)] leading-none tabular-nums" style={{ color: S.texto }}>
+                {gL}-{gV}
+              </span>
+            )
+          ) : (
+            <span className="font-mono text-[22px] font-bold tabular-nums sm:text-[28px]" style={{ color: S.texto }}>
+              0′
+            </span>
+          )}
+          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: colorEstado, border: `1px solid ${colorEstado}66`, background: `${colorEstado}1f` }}>
+            {enJuego && !final && <span className="h-1.5 w-1.5 rounded-full sala-latido" style={{ background: "#FF4D6D" }} />}
+            {estado}
+          </span>
+        </div>
+        {lado("V")}
+      </div>
+      <p className="relative mx-auto mt-5 max-w-[46rem] text-center fuente-club text-[clamp(20px,2.6vw,32px)] leading-tight tracking-[0.02em]" style={{ color: S.texto }}>
+        {titular}
+      </p>
+      {conCifras && (
+        <p className="relative mt-1 text-center text-[12px]" style={{ color: S.tenue }}>
+          Cifras oficiales de Opta del partido
+        </p>
+      )}
+      <div className="relative mx-auto mt-5 max-w-[40rem] rounded-2xl px-4 py-4 text-center" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid ${S.borde}` }}>
+        <p className="text-[15px] leading-snug" style={{ color: S.suave }}>
+          {final
+            ? "Opta todavía no ha publicado las acciones de este partido; en cuanto lleguen se verán aquí."
+            : "Opta aún no ha dado ninguna acción de este partido; la sala se llena sola en cuanto llegue la primera (se mira cada 30 s)."}
+        </p>
+        {final && (onUltimo || analisisHref) && (
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {onUltimo && (
+              <button type="button" onClick={onUltimo} className="inline-flex min-h-[36px] items-center rounded-full px-4 py-1.5 text-[13px] font-semibold" style={{ background: "rgba(120,190,255,0.18)", color: S.texto, border: "1px solid rgba(120,190,255,0.55)" }}>
+                Ver el último partido con acciones
+              </button>
+            )}
+            {analisisHref && (
+              <Link href={analisisHref} className="inline-flex min-h-[36px] items-center rounded-full px-4 py-1.5 text-[13px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave }}>
+                Análisis del partido
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
