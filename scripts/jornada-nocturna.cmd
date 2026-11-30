@@ -217,6 +217,10 @@ if defined SOLO if not defined HACER_2 (
 )
 echo. >> "%LOG%"
 echo --- Estadisticas de rivales --- >> "%LOG%"
+rem 30/11/2026: antes, el historial de La Preferente (plantillas de hoy y fichas nuevas);
+rem rivals-stats lo mezcla al montar el documento. Si falla, se sigue con lo de ayer.
+call node scripts\rivals-historial.mjs --rapido >> "%LOG%" 2>&1
+if errorlevel 1 echo AVISO: rivals-historial no ha terminado bien ^(se sigue^) >> "%LOG%"
 call node scripts\rivals-stats.mjs --refrescar >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo FALLO en rivals-stats ^(codigo !errorlevel!^) >> "%LOG%"

@@ -49,6 +49,13 @@ export type RivalSeasonStats = {
   /* Porteros. */
   encajados?: number;
   penaltisParados?: number;
+  /**
+   * La competición de cada club de `equipos`, en el mismo orden
+   * («Segunda Federación Grupo 4»). La da La Preferente (30/11/2026).
+   */
+  competiciones?: string[];
+  /** De dónde sale la fila: BeSoccer, La Preferente o las dos (BeSoccer pone asistencias, La Preferente minutos y rojas). */
+  fuente?: "besoccer" | "lapreferente" | "besoccer+lapreferente";
 };
 
 export type RivalPlayerStats = {
@@ -58,6 +65,11 @@ export type RivalPlayerStats = {
   url: string;
   /** De la más reciente a la más antigua. */
   temporadas: RivalSeasonStats[];
+  /**
+   * Su ficha en La Preferente (30/11/2026): de ahí sale el historial desde
+   * que BeSoccer bloquea las fichas de jugador. Ver scripts/rivals-historial.mjs.
+   */
+  lapreferente?: string;
 };
 
 /**

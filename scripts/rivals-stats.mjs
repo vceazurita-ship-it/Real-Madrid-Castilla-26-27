@@ -41,6 +41,9 @@ import { execFileSync } from "node:child_process";
 import { createRequire as crearRequireDatos } from "node:module";
 const { createClient } = crearRequireDatos(import.meta.url)("../lib/datos/cliente.cjs"); /* con reserva: lib/datos/cliente.cjs */
 
+/* El historial de La Preferente (30/11/2026): ver scripts/rivals-historial-comun.mjs. */
+import { HISTORIAL_FILE, aplicaHistorial } from "./rivals-historial-comun.mjs";
+
 const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbxCaJ90F28CYdcLVNnI4RZjyQL5IJlXVunEAobWY-Qr6lUL8No9H1B3RdASk83Z_NUd/exec";
 
@@ -820,6 +823,18 @@ function buildDoc(targets, cache, squads, previo = {}) {
     )}`;
 
     porNombre[key] = row.id;
+  }
+
+  /*
+  | 30/11/2026: el historial de temporadas anteriores, y los minutos y las
+  | rojas de esta, de La Preferente (caché de scripts/rivals-historial.mjs).
+  | Sin esto, cada noche la temporada en curso volvía a quedarse sin minutos.
+  */
+  if (fs.existsSync(HISTORIAL_FILE)) {
+    const historial = JSON.parse(fs.readFileSync(HISTORIAL_FILE, "utf8")).jugadores ?? {};
+    for (const [id, lp] of Object.entries(historial)) {
+      if (porId[id]) porId[id] = aplicaHistorial(porId[id], lp, TEMPORADA);
+    }
   }
 
   return {

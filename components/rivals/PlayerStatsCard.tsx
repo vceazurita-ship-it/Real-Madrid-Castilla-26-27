@@ -51,9 +51,12 @@ import { Explicativo } from "@/components/ui/textos-analisis";
 function ClubDelHistorial({
   nombre,
   escudo,
+  competicion,
 }: {
   nombre: string;
   escudo?: string;
+  /** «Segunda Federación Grupo 4»: dice de qué nivel viene (La Preferente, 30/11/2026). */
+  competicion?: string;
 }) {
   const [roto, setRoto] = useState(false);
 
@@ -77,8 +80,9 @@ function ClubDelHistorial({
         )}
       </span>
 
-      <span className="min-w-0 truncate text-[11px] font-medium text-white/60">
-        {nombre}
+      <span className="min-w-0 text-[11px] font-medium leading-tight text-white/60">
+        <span className="block truncate">{nombre}</span>
+        {competicion && <span className="block truncate text-[10px] font-normal text-white/35">{competicion}</span>}
       </span>
     </span>
   );
@@ -111,9 +115,12 @@ export function PlayerStatsCard({
    */
   temporadaActual?: string;
 }) {
+  /* Toda la trayectoria con un clic (30/11/2026, el analista: «sobre todo su historial»). */
+  const [entera, setEntera] = useState(false);
+  const total = stats?.temporadas?.length ?? 0;
   const temporadas = useMemo(
-    () => (stats?.temporadas ?? []).slice(0, TEMPORADAS_VISIBLES),
-    [stats],
+    () => (stats?.temporadas ?? []).slice(0, entera ? undefined : TEMPORADAS_VISIBLES),
+    [stats, entera],
   );
 
   const portero = Boolean(stats?.portero);
@@ -133,7 +140,20 @@ export function PlayerStatsCard({
         </h3>
 
         {stats?.url && (
-          <Explicativo><span className="text-xs text-white/25">BeSoccer</span></Explicativo>
+          <Explicativo>
+            <span className="text-xs text-white/25">
+              {stats.lapreferente ? (
+                <>
+                  BeSoccer y{" "}
+                  <a href={stats.lapreferente} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white/60">
+                    La Preferente
+                  </a>
+                </>
+              ) : (
+                "BeSoccer"
+              )}
+            </span>
+          </Explicativo>
         )}
       </header>
 
@@ -224,6 +244,7 @@ export function PlayerStatsCard({
                                   key={`${equipo}-${index}`}
                                   nombre={equipo}
                                   escudo={season.escudos?.[index]}
+                                  competicion={season.competiciones?.[index]}
                                 />
                               ))}
                             </span>
@@ -280,6 +301,15 @@ export function PlayerStatsCard({
                   })}
                 </tbody>
               </table>
+              {total > TEMPORADAS_VISIBLES && (
+                <button
+                  type="button"
+                  onClick={() => setEntera((v) => !v)}
+                  className="mt-2 text-xs font-semibold text-[#C8A96B] underline underline-offset-2"
+                >
+                  {entera ? `Sólo las ${TEMPORADAS_VISIBLES} últimas` : `Ver toda su trayectoria (${total} temporadas)`}
+                </button>
+              )}
             </div>
           ) : missing ? (
             <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-dashed border-white/10 px-4 text-center text-xs text-white/35">
