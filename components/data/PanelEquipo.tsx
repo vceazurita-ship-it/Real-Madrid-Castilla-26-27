@@ -43,6 +43,7 @@ import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGraf
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { chipInk } from "@/lib/theme";
 import { Explicativo } from "@/components/ui/textos-analisis";
+import { ProfundidadAereo } from "@/components/data/ProfundidadAereo";
 
 const NOSOTROS = "Real Madrid Castilla";
 
@@ -521,6 +522,9 @@ export function PanelEquipo({
           </Tarjeta>
         );
       })()}
+
+      {/* ---------------- la espalda o el balón aéreo (30/11/2026, idea de X) ---------------- */}
+      <ProfundidadAereo id={fijo ? undefined : "x-idea-2127162374033666301-1"} liga={liga} equipo={equipo} />
 
       {/* ---------------- la síntesis y las fases ---------------- */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
