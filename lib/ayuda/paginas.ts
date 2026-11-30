@@ -545,8 +545,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP Ofensivo",
     resumen: "Córners y faltas a favor, acción por acción: qué se lanza, dónde cae, quién remata y cuánto peligro deja.",
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En el selector de rivales (cajón de filtros) y en «¿Y frente al rival?»: los equipos con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -667,8 +674,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP Defensivo",
     resumen: "Córners y faltas en contra, acción por acción: dónde nos atacan, quién nos hace daño y cuánto conceden.",
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En el selector de rivales (cajón de filtros) y en «¿Y frente al rival?»: los equipos con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -760,8 +774,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Saque de Banda Ofensivo",
     resumen: "Cada saque de banda a favor: dónde se saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda ofensivo, una fila por saque. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En el selector «Rival · por jornada» del cajón y en «¿Y frente al rival?»: los equipos con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -850,8 +871,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Saque de Banda Defensivo",
     resumen: "Cada saque de banda del rival: dónde saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda defensivo, una fila por saque del rival. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En el selector «Rival · por jornada» del cajón y en «¿Y frente al rival?»: los equipos con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -1578,8 +1606,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Comparativa con la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "Junto a «Los mejores del puesto en la categoría»: con «Nombre» no sale ningún escudo y el equipo va escrito junto a cada jugador; con «Escudo», sólo el escudo; con «Ambos», el escudo y, en la lista entera, también el nombre." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -1661,8 +1696,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once de BeSoccer; si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales).",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "El escudo junto al selector de rival se quita en «Nombre»." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/11/2026): a qué central atacar",
         filas: [
@@ -2150,8 +2192,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Histórico Competición",
     resumen: "Cómo va el Castilla en la liga: puesto, puntos, balance y goles, la curva de puntos frente a la media de la liga y la tabla jornada a jornada.",
     origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer). La media de la liga y el puesto de cada jornada: todos los partidos de liga de BeSoccer («goles:analisis»). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En «Jornada a jornada»: la clasificación (los de alrededor y la barra de los 20) y la columna Rival de la tabla llevan el escudo, el nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -2245,8 +2294,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plan de Partido",
     resumen: "La preparación de cada jornada: contexto, proyección del juego, plan con y sin balón, duelos, análisis del rival y recursos de vídeo.",
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "El escudo de la cabecera y de la lista de partidos se quita en «Nombre» (la lista sigue escribiendo el nombre: es para elegir)." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -2562,8 +2618,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plantillas Rivales",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "Bajo los chips de rival, junto a «J = nuestra jornada»: los chips (el próximo, los siguientes y «Ya jugados») con escudo, nombre o los dos; el escudo de la ficha se quita en «Nombre»." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/11/2026): quién nos hizo daño en el partido anterior",
         filas: [
@@ -2827,8 +2890,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Scout Colectivo",
     resumen: "Cómo juega el rival como equipo, según el analista y los datos de la categoría.",
     origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En «Partido a partido» (tira de resultados), en «Según el marcador» y en «Cómo progresa»: el rival de cada casilla y cada equipo de la nube con su escudo, su nombre o un punto. En «Línea de 5 o de 4», el escudo del rival bajo cada partido (salvo en «Nombre»)." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/11/2026): velocidad de progresión del rival, metros hacia portería por segundo",
         filas: [
@@ -3071,8 +3141,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
       "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-11-29",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En el selector de rivales, junto al buscador: los chips con escudo, nombre o los dos (y el escudo de la cabecera, salvo en «Nombre»)." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (29/11/2026): volumen o acierto en el córner",
         filas: [
@@ -3214,8 +3291,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En el selector de rivales, junto al buscador: los chips con escudo, nombre o los dos (y el escudo de la cabecera, salvo en «Nombre»)." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -3644,8 +3728,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los nueve partidos de la jornada —la liga sin el Castilla—, el 1-X-2 de cada uno y el ranking de acierto del cuerpo técnico.",
     origen:
       "El calendario de Primera RFEF grupo 2 viaja con la aplicación —38 jornadas que no cambian—. Los pronósticos los escribe cada uno aquí y viven en el documento «quiniela» de Supabase. Los resultados los baja de BeSoccer el trabajo nocturno o los pone alguien a mano; no salen de ninguna hoja.",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "Encima de «Los partidos»: cada equipo de la jornada con su escudo, su nombre o los dos. Con «Escudo», el escudo es el enlace a su ficha." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/11/2026): repaso de los expertos",
         filas: [
@@ -4096,8 +4187,15 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario y la clasificación de BeSoccer (se ponen al día cada noche), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-11-29",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En «Próximo partido», bajo cada uno de los últimos resultados, el escudo del rival (si la preferencia es Escudo o Ambos)." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/11/2026): repaso de los expertos",
         filas: [
@@ -4847,6 +4945,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Partidos: calendario de BeSoccer. Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En la franja de arriba: la casilla de cada partido enseña los dos escudos, el nombre corto del rival o los dos. Con «Escudo», el nombre queda al pasar por encima de la casilla." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (27/11/2026): repaso de los expertos",
         filas: [
           { que: "Sesiones y documentos", es: "La sesión solo dice «Sesión · minutos», con «Ver la sesión» y «Contenidos» (el contenido y la fase están en /micro_calendar). «2 PDF» o «1 img.» = documentos subidos ese día. El partido fuera pendiente lleva a su Desplazamiento." },
@@ -4900,7 +5005,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una fuente no llega en 15 s se ofrece reintentar; lo que sí llegó se pinta igual.",
       "Entrenos y partidos se cuentan igual que en /micro_calendar: la fila de competición no es sesión.",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
   /* ==================== CALENDARIO CONDICIONAL (12/11/2026) ==================== */
   {
@@ -5296,6 +5401,13 @@ export const AYUDAS: AyudaDePagina[] = [
       "Etiquetado propio, viendo el partido falta a falta (scripts/abp-clips-preparar.mjs y scripts/faltas-datos.mjs escriben lib/faltas/datos.ts). El jugador, del timeline de Hudl por jugador. Al lado, Opta. Respaldo de Opta (17/11/2026): el partido que aún no está etiquetado en Hudl sale de las faltas del evento a evento de Opta (opta:directo, por /api/opta/respaldo; el que la recibe y el que la hace), con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto se etiqueta, manda Hudl. Zona y carril, del punto de la falta hacia la portería que ataca quien la saca; distancia: frontal ≤ 25 m y centrada, media ≤ 40 m, lejana; los defensores entre la falta y la portería no salen de Opta. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo).",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En «¿Y frente al rival?»: la lista de equipos y el marcador con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
           { que: "¿Y frente al rival?", es: "Las barras con puntos son la vista principal; el radar de percentiles, que dice lo mismo, va plegado en «Ver en radar de percentiles»." },
@@ -5373,7 +5485,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los partidos mirados a ojo desde los clips, sin timeline de Hudl, no tienen jugador y no entran en «Por jugador».",
       "El etiquetado no apunta en qué acaba cada falta: el peligro se lee por el sitio.",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
 
   /* ==================== ROBOS Y TRANSICIONES (12/11/2026) ==================== */
@@ -5385,6 +5497,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen:
       "El timeline de Hudl de cada partido (scripts/partido/robos.cjs, recogido en lib/transiciones/datos.ts por scripts/transiciones-datos.mjs). J2 y J3 se miraron imagen a imagen. Al lado, Opta. Respaldo de Opta (17/11/2026): el partido que aún no está etiquetado en Hudl (no hay ninguno con esa fecha ±1 día y filas de este modo) sale del evento a evento de Opta (opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto se etiqueta, manda Hudl. Robo = recuperación, intercepción o entrada ganada; pérdida = pase fallado, regate perdido o robado en conducción, sin los saques de balón parado; dos a menos de 4 s son una; transición = 15 s; tercio y carril desde el Castilla; el minuto, del reloj de Opta. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo).",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En «¿Y frente al rival?»: la lista de equipos y el marcador con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -5454,7 +5573,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "La transición son los 15 s tras el robo: lo que llega después cuenta como posesión.",
       "La «recuperación» de Opta no es la misma cuenta que el robo de aquí: se enseñan aparte.",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
 
   /* ==================== PÉRDIDAS Y TRANSICIONES DEFENSIVAS (12/11/2026) ==================== */
@@ -5466,6 +5585,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen:
       "El timeline de Hudl de cada partido (scripts/partido/perdidas.cjs, recogido en lib/transiciones/datos.ts). Salen solas con «Actualizar análisis del partido» de Ajustes. J2 y J3 no tienen pérdidas. Al lado, Opta. Respaldo de Opta (17/11/2026): el partido que aún no está etiquetado en Hudl (no hay ninguno con esa fecha ±1 día y filas de este modo) sale del evento a evento de Opta (opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto se etiqueta, manda Hudl. Robo = recuperación, intercepción o entrada ganada; pérdida = pase fallado, regate perdido o robado en conducción, sin los saques de balón parado; dos a menos de 4 s son una; transición = 15 s; tercio y carril desde el Castilla; el minuto, del reloj de Opta. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo).",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "En «¿Y frente al rival?»: la lista de equipos y el marcador con escudo, nombre o los dos." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -5534,7 +5660,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Pérdida es un balón nuestro que pasa al rival en juego: pase que no llega, conducción cortada, control o duelo perdido. Remates, despejes y faltas pitadas no cuentan.",
       "La «pérdida» de Opta no es la misma cuenta que la de aquí: se enseñan aparte.",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
 
   /* ==================== CREAR O EDITAR EL MICROCICLO (12/11/2026) ==================== */
@@ -5772,6 +5898,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "El canal de YouTube del club, con una lista por rival, y los clips de Hudl de cada jugador (hudl:clips-rival). La plantilla, el puesto y las etiquetas (campo IMPACTO) salen de la hoja de plantillas rivales; partidos y minutos, de BeSoccer; las cifras contra su puesto, de Wyscout; el once probable, de Plantillas rivales (Supabase) o, sin marcar, su último once de BeSoccer.",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Dónde está", es: "El escudo junto al selector de rival se quita en «Nombre» (la preferencia se elige en cualquier gráfico con el mando Escudo · Nombre · Ambos)." },
+          { que: "Cómo funciona", es: "Una sola preferencia para toda la web (se recuerda en este aparato) y cambia a la vez en todos los gráficos abiertos. «Escudo»: el nombre queda al pasar el ratón y para el lector de pantalla; si un equipo no tiene escudo, sale su nombre." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
           { que: "Cortes repetidos", es: "Un vídeo que está dos veces en la lista de YouTube (mismo id, o mismo título y misma duración) sale una sola vez." },
@@ -5883,7 +6016,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Un dorsal repetido dentro del mismo rival en la hoja no se pinta en ninguno de los dos hasta corregirlo.",
       "/visionados lleva a esta pantalla, en la pestaña «Visionados».",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
 
   /* ==================== IDENTIDAD POSICIONAL (12/11/2026) ==================== */

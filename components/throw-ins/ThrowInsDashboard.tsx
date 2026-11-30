@@ -64,6 +64,7 @@ import { comparaCronologico, type ClaveMetrica, type Etiquetas } from "@/lib/abp
 import { lecturaRapida } from "@/lib/abp/lectura-rapida";
 import { LecturaRapida } from "@/components/abp/LecturaRapida";
 import { ThrowInField } from "@/components/throw-ins/ThrowInField";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import ThrowInZoneMap from "@/components/throw-ins/ThrowInZoneMap";
 import ThrowInFlow from "@/components/throw-ins/ThrowInFlow";
 import {
@@ -2457,7 +2458,10 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                 {exporting && comparativa?.rival ? (
                   <div className="mb-4">
                     <p className="text-sm text-white/55">Rival · {comparativa.elegida.etiqueta}</p>
-                    <p className="mt-1 text-lg font-semibold uppercase tracking-[0.04em] text-white/90">{comparativa.rival}</p>
+                    <p className="mt-1 text-lg font-semibold uppercase tracking-[0.04em] text-white/90">
+                      {/* 30/11/2026: con su escudo, según Escudo · Nombre · Ambos. */}
+                      <EtiquetaEquipo nombre={comparativa.rival} lado={24} />
+                    </p>
                   </div>
                 ) : null}
 

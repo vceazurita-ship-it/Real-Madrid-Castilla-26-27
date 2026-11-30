@@ -39,7 +39,8 @@ import { useRivalOnce } from "@/hooks/useRivalOnce";
 import { useAdmin } from "@/hooks/useAdmin";
 import type { AlineacionJugador } from "@/lib/rivals/alineacion-ppt";
 import { findStats, findTeam, highlightSeason, type RivalSeasonStats } from "@/lib/rivals/stats";
-import EscudoEquipo from "@/components/rivals/EscudoEquipo";
+import EscudoEquipo, { EquipoConEscudo } from "@/components/rivals/EscudoEquipo";
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { ChapaJornada } from "@/components/rivals/ChapaJornada";
 import { EligeVideoDeLista } from "@/components/rivals/EligeVideoDeLista";
 import {
@@ -4399,7 +4400,7 @@ export default function RivalPlayersPage() {
                 className="mt-8 flex w-full items-center justify-between gap-3 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3.5 py-2.5 text-left sm:hidden"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <EscudoEquipo nombre={selectedTeam} escudo={escudoDe(selectedTeam)} lado={22} />
+                  <EscudoEquipo nombre={selectedTeam} escudo={escudoDe(selectedTeam)} lado={22} segunModo />
                   <span className="truncate text-sm font-semibold text-white">{selectedTeam}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-[12px] text-[#C8A96B]">
@@ -4430,7 +4431,7 @@ export default function RivalPlayersPage() {
                       setCambiandoEquipo(false);
                       setSearch("");
                     }}
-                    className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border transition ${
+                    className={`flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border transition ${
                       fijo ? "px-3 py-1.5 text-[13px]" : "px-2.5 py-1 text-[12px]"
                     } ${
                       selectedTeam === team.name
@@ -4438,14 +4439,8 @@ export default function RivalPlayersPage() {
                         : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/30"
                     }`}
                   >
-                    {/* El escudo se reconoce antes que el nombre escrito. */}
-                    <EscudoEquipo
-                      nombre={team.name}
-                      escudo={escudoDe(team.name)}
-                      lado={fijo ? 22 : 18}
-                    />
-
-                    {team.name}
+                    {/* El escudo se reconoce antes que el nombre escrito; 30/11/2026: según Escudo · Nombre · Ambos. */}
+                    <EquipoConEscudo nombre={team.name} escudo={escudoDe(team.name)} lado={fijo ? 22 : 18} />
 
                     {/* Y en qué jornada toca: así se entiende el orden de la fila. */}
                     <ChapaJornada
@@ -4547,14 +4542,13 @@ export default function RivalPlayersPage() {
                       setCambiandoEquipo(false);
                       setSearch("");
                     }}
-                    className={`${i >= 6 ? "hidden sm:flex" : "flex"} shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] transition ${
+                    className={`${i >= 6 ? "hidden sm:flex" : "flex"} min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] transition ${
                       selectedTeam === team.name
                         ? "border-[#C8A96B] bg-[#C8A96B]/10 text-[#C8A96B]"
                         : "border-white/10 bg-white/[0.02] text-white/60 hover:border-white/30"
                     }`}
                   >
-                    <EscudoEquipo nombre={team.name} escudo={escudoDe(team.name)} lado={16} />
-                    {team.name}
+                    <EquipoConEscudo nombre={team.name} escudo={escudoDe(team.name)} lado={16} />
                     <span className="rounded-full border border-white/15 px-1.5 text-[11px] tabular-nums text-white/55">J{jornada}</span>
                   </button>
                 ))}
@@ -4562,9 +4556,11 @@ export default function RivalPlayersPage() {
             )}
 
             {/* Una sola convención de jornada (16/11/2026, jueces de análisis): la J de cada chapa es la nuestra. */}
-            <p className={`mt-1 text-[12px] text-white/55 ${selectedTeam && !cambiandoEquipo ? "hidden sm:block" : ""}`}>
-              J = nuestra jornada contra ese rival.
-            </p>
+            <div className={`mt-1 flex flex-wrap items-center justify-between gap-2 ${selectedTeam && !cambiandoEquipo ? "hidden sm:flex" : "flex"}`}>
+              <p className="text-[12px] text-white/55">J = nuestra jornada contra ese rival.</p>
+              {/* 30/11/2026: el mando Escudo · Nombre · Ambos de los chips y los gráficos. */}
+              <SelectorModoEquipo />
+            </div>
 
             {/*
               EL RIVAL EN UNA FRASE (17/11/2026, jueces de marketing): lo que es
@@ -5947,6 +5943,7 @@ export default function RivalPlayersPage() {
                     nombre={editForm.NOMBRE_EQUIPO || ""}
                     escudo={escudoDe(editForm)}
                     lado={40}
+                    segunModo
                     className="hidden sm:flex"
                   />
                 )}

@@ -22,6 +22,7 @@ import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { SelloDeFechas } from "@/components/data/SelloJornada";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { ProyeccionTabla } from "@/components/data/ProyeccionTabla";
+import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 
 const coma1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -87,7 +88,17 @@ type TablaJornada = { jornada: number; filas: { puesto: number; nombre: string; 
 */
 const AZUL_RIVAL = "#4F8EF7";
 
+/* 30/11/2026 (Escudo · Nombre · Ambos): el Castilla se escribe «RM Castilla», pero su escudo se busca por el nombre entero. */
+const NOMBRE_CASTILLA = "Real Madrid Castilla";
+
 function BarraClasificacion({ tabla, proximoRival }: { tabla: TablaJornada; proximoRival: string }) {
+  const escudoDe = useEscudoDe();
+  const club = (f: { nombre: string; nuestro: boolean }, color?: string, textoClassName = "") =>
+    f.nuestro ? (
+      <EtiquetaEquipo nombre="RM Castilla" escudo={escudoDe(NOMBRE_CASTILLA)} lado={14} color={color} textoClassName={textoClassName} />
+    ) : (
+      <EtiquetaEquipo nombre={f.nombre} lado={14} color={color} textoClassName={textoClassName} />
+    );
   const max = Math.max(1, ...tabla.filas.map((f) => f.puntos));
   /*
   | 20/11/2026 (ronda 4, análisis y marketing): antes de los 20, los cinco de
@@ -135,8 +146,8 @@ function BarraClasificacion({ tabla, proximoRival }: { tabla: TablaJornada; prox
               return (
                 <tr key={f.puesto} className={`border-b border-white/5 ${f.nuestro ? "font-semibold" : ""}`}>
                   <td className="w-8 py-1 text-right text-white/60">{f.puesto}º</td>
-                  <td className="px-2 py-1" style={f.nuestro ? { color: "var(--rmcf-gold-ink)" } : rival ? { color: AZUL_RIVAL } : undefined}>
-                    {f.nuestro ? "RM Castilla" : f.nombre}
+                  <td className="max-w-0 px-2 py-1">
+                    {club(f, f.nuestro ? "var(--rmcf-gold-ink)" : rival ? AZUL_RIVAL : undefined)}
                   </td>
                   <td className="w-12 py-1 text-right text-white/85">{f.puntos}</td>
                   <td className="w-20 py-1 text-right text-white/60">{f.nuestro ? "" : d === 0 ? "igual" : `${d > 0 ? "+" : "−"}${Math.abs(d)} pts`}</td>
@@ -157,8 +168,8 @@ function BarraClasificacion({ tabla, proximoRival }: { tabla: TablaJornada; prox
             {hueco ? <span aria-hidden className="pl-8 text-[12px] leading-none text-white/40">⋯</span> : null}
             <span className="grid min-w-0 grid-cols-[1.6rem_minmax(0,9.5rem)_minmax(0,1fr)_1.8rem] items-center gap-2 text-[12px] leading-tight">
               <span className="text-right tabular-nums text-white/60">{f.puesto}º</span>
-              <span className={`min-w-0 break-words ${f.nuestro ? "font-semibold" : rival ? "font-semibold" : "text-white/75"}`} style={f.nuestro ? { color: "var(--rmcf-gold-ink)" } : rival ? { color: AZUL_RIVAL } : undefined}>
-                {f.nuestro ? "RM Castilla" : f.nombre}
+              <span className={`flex min-w-0 ${f.nuestro || rival ? "font-semibold" : "text-white/75"}`}>
+                {club(f, f.nuestro ? "var(--rmcf-gold-ink)" : rival ? AZUL_RIVAL : undefined)}
               </span>
               <span className="relative block h-2.5 rounded-full bg-white/[0.05]">
                 <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(f.puntos / max) * 100}%`, background: color }} />
@@ -864,9 +875,11 @@ useEffect(() => {
                   Nuestra temporada
                 </p>
 
-                <h2 className="mt-3 mb-4 text-2xl sm:text-3xl font-semibold tracking-tight">
-                  Jornada a jornada
-                </h2>
+                <div className="mt-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">Jornada a jornada</h2>
+                  {/* 30/11/2026: el mando Escudo · Nombre · Ambos, una vez para la tabla y las láminas. */}
+                  <SelectorModoEquipo />
+                </div>
 
                 {/*
                 | 30/10/2026: a 390 px sólo se veían Jornada, Rival y Resultado, y
@@ -982,8 +995,8 @@ useEffect(() => {
                           </td>
                           <td className="min-w-0 px-3 py-2.5 sm:px-4">
                             <span className="block">
-                              <Link href={`/rivals?equipo=${encodeURIComponent(uno.rival)}`} className="hover:underline">
-                                {nombreEquipo(uno.rival)}
+                              <Link href={`/rivals?equipo=${encodeURIComponent(uno.rival)}`} className="inline-flex max-w-full align-middle hover:underline">
+                                <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} lado={16} />
                               </Link>
                               {/* 16/11/2026 (análisis): contra quién se sumó, con su puesto del momento. */}
                               {conPuestoRival ? (

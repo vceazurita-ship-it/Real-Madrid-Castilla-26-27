@@ -27,6 +27,7 @@ import { Explicativo } from "@/components/ui/textos-analisis";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { MEJOR, ORO, PEOR, tinta, useEscudos } from "@/components/data/graficas";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { usePlayers } from "@/hooks/usePlayers";
 import { useOrdenRivales } from "@/hooks/useOrdenRivales";
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
@@ -274,6 +275,8 @@ function seSabraAlLlegar(avisa: () => void) {
 export default function DuelosPage() {
   const { players } = usePlayers();
   const escudoDe = useEscudos();
+  /* 30/11/2026 (Escudo · Nombre · Ambos): en «Nombre», el selector de rival va sin escudo. */
+  const [modoEquipo] = useModoEquipo();
 
   const [jugadores, setJugadores] = useState<FilaJugador[] | null>(null);
   /* Los partidos de Wyscout: de ahí sale la posesión media de cada equipo (robador oculto, 13/11/2026). */
@@ -684,7 +687,7 @@ export default function DuelosPage() {
     anclaCarril: d === dueloConCarril ? "x-idea-2122961967682064398-1" : undefined,
     anclaRegate: d === dueloConRegate ? "x-idea-2122420358632669660-1" : undefined,
   });
-  const escudo = equipoVisto ? escudoDe(equipoVisto) : null;
+  const escudo = equipoVisto && modoEquipo !== "nombre" ? escudoDe(equipoVisto) : null;
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">

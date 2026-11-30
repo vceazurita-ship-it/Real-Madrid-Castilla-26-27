@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
 import { CALENDARIO_CASTILLA_KEY, type PartidoBesoccer } from "@/lib/viaje/calendario";
 import { alrededorDe } from "@/lib/castilla/calendario";
+import { SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { viajeVacio, type ViajeStore } from "@/lib/viaje/modelo";
 
 type EventType =
@@ -487,6 +488,8 @@ export default function CalendarGeneralPage() {
   }, []);
 
   const escudoDe = useMemo(() => buscadorDeEscudos(listaEscudos), [listaEscudos]);
+  /* 30/11/2026 (Escudo · Nombre · Ambos): en la casilla del partido, los escudos, el nombre corto o los dos. */
+  const [modoEquipo] = useModoEquipo();
 
   /* El tramo con sesiones apuntadas: dentro, el día sin sesión ni partido es libre. */
   const tramoSesiones = useMemo(() => {
@@ -1142,6 +1145,8 @@ export default function CalendarGeneralPage() {
             <span className="h-3 w-20 animate-pulse rounded-full bg-white/[0.07]" />
           </div>
         ) : null}
+        {/* 30/11/2026: el mando Escudo · Nombre · Ambos de las casillas de partido. */}
+        <SelectorModoEquipo className="sm:ml-auto" />
         {resumenMes && (
           /* 16/11/2026: cada cifra del resumen filtra el mes; otra vez, lo quita. */
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-white/70">
@@ -1415,16 +1420,24 @@ export default function CalendarGeneralPage() {
                       className="rounded-md border border-l-4 border-[#C8A96B]/20 border-l-[#C8A96B] bg-[#C8A96B]/10 px-1.5 py-1"
                       title={auto.titulo}
                     >
+                      {modoEquipo !== "nombre" && (
                       <div className="flex items-center gap-1">
                         <EscudoMini url={escudoDe(auto.enCasa ? NOSOTROS : auto.rival)} nombre={auto.enCasa ? "RM Castilla" : auto.rival} />
                         <span className="shrink-0 text-[10px] font-semibold text-[#C8A96B]">vs</span>
                         <EscudoMini url={escudoDe(auto.enCasa ? auto.rival : NOSOTROS)} nombre={auto.enCasa ? auto.rival : "RM Castilla"} />
                       </div>
-                      {/* 07/11/2026: nombre corto del club en la casilla (el completo, al tocar); resultado si ya se jugó. */}
+                      )}
+                      {/* 07/11/2026: nombre corto del club en la casilla (el completo, al tocar); resultado si ya se jugó.
+                          30/11/2026: en «Escudo», sin el nombre si el rival tiene escudo (va en el title de la casilla). */}
                       <p className="mt-0.5 truncate text-[10px] font-semibold md:text-[11px]">
-                        {auto.jornada ? `J${String(auto.jornada).padStart(2, "0")} · ` : ""}
-                        {auto.enCasa ? "vs " : "en "}
-                        {nombreCorto(auto.rival)}
+                        {auto.jornada ? `J${String(auto.jornada).padStart(2, "0")}` : ""}
+                        {modoEquipo === "escudo" && escudoDe(auto.rival) ? null : (
+                          <>
+                            {auto.jornada ? " · " : ""}
+                            {auto.enCasa ? "vs " : "en "}
+                            {nombreCorto(auto.rival)}
+                          </>
+                        )}
                       </p>
                       <p className="text-[10px] text-white/60 md:text-[10px]">
                         {/* 16/11/2026: el resultado con su sentido («ganado 1-0», el Castilla primero); sin jugar, la hora. */}

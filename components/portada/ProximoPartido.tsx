@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, History, Trophy, Users } from "lucide-react";
 
-import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
+import { EscudoDeTira, EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { CuentaAtras } from "@/components/portada/CuentaAtras";
 import { DiaRapido } from "@/components/portada/DiaRapido";
 import { VideosDelRival } from "@/components/portada/VideosDelRival";
@@ -977,6 +977,8 @@ function Racha({ ultimos, cargando, ultimo }: { ultimos: PartidoNuestro[]; carga
                   <span className="text-[11px] font-semibold text-white/55" aria-hidden>
                     {partido.lado === "casa" ? "C" : "F"}
                   </span>
+                  {/* 30/11/2026: contra quién, con su escudo (si la preferencia es Escudo o Ambos). */}
+                  <EscudoDeTira nombre={partido.rival} lado={14} className="mt-0.5" />
                 </>
               );
 

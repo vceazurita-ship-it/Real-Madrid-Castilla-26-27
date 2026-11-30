@@ -23,7 +23,8 @@ import { useMemo, useState } from "react";
 
 import { COMPARADO, ORO, tinta, useEscudos } from "@/components/data/graficas";
 import { CifraRueda } from "@/components/ui/CifraRueda";
-import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { EquipoConEscudo, EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { useAsoma } from "@/hooks/useAsoma";
@@ -203,7 +204,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
   const filaEnfocada = filas.find((f) => f.m.clave === enfocada) ?? null;
 
   const chip = (activo: boolean) =>
-    `rounded-full border px-3 py-1 text-[12px] font-semibold transition ${
+    `min-h-[32px] rounded-full border px-3 py-1 text-[12px] font-semibold transition ${
       activo ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 text-white" : "border-white/15 bg-white/[0.03] text-white/65 hover:border-white/30"
     }`;
   const nombreCorto = (id: string | null) => (id ? base.nombre.get(id) ?? "" : "");
@@ -257,12 +258,14 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
               key={String(p)}
               type="button"
               onClick={() => setPeriodo(p)}
-              className={`px-3 py-1 text-[12px] font-semibold transition ${periodo === p ? "bg-[#C8A96B]/20 text-white" : "text-white/60 hover:text-white/85"}`}
+              className={`min-h-[30px] px-3 py-1 text-[12px] font-semibold transition ${periodo === p ? "bg-[#C8A96B]/20 text-white" : "text-white/60 hover:text-white/85"}`}
             >
               {p === "temporada" ? "Temporada" : `Últimos ${p}`}
             </button>
           ))}
         </div>
+        {/* 30/11/2026: el mando Escudo · Nombre · Ambos, una vez en la lámina. */}
+        <SelectorModoEquipo className="sm:ml-auto" />
       </div>
 
       {abiertaLista && (
@@ -275,12 +278,11 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
                 type="button"
                 onClick={() => alterna(e.teamId)}
                 aria-pressed={dentro}
-                className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[12px] transition ${
+                className={`flex min-h-[36px] min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[12px] transition ${
                   dentro ? "border-[#4F8FE8]/70 bg-[#4F8FE8]/15 text-white" : "border-white/10 text-white/65 hover:border-white/25"
                 }`}
               >
-                <EscudoEquipo nombre={e.equipo} escudo={escudoDe(e.equipo) ?? undefined} lado={20} />
-                <span className="truncate">{e.equipo}</span>
+                <EquipoConEscudo nombre={e.equipo} escudo={escudoDe(e.equipo)} lado={20} />
               </button>
             );
           })}
@@ -382,7 +384,7 @@ function Marcador({
     <div className="borde-vivo mt-4 rounded-2xl border border-white/10 bg-gradient-to-r from-[#C8A96B]/[0.10] via-transparent to-[#4F8FE8]/[0.10] px-3 py-3 sm:px-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <span className="hidden sm:block"><EscudoEquipo nombre="Real Madrid Castilla" escudo={escudoDe("Real Madrid Castilla") ?? undefined} lado={40} /></span>
+          <span className="hidden sm:block"><EscudoEquipo nombre="Real Madrid Castilla" escudo={escudoDe("Real Madrid Castilla") ?? undefined} lado={40} segunModo /></span>
           <div className="min-w-0">
             <p className="line-clamp-2 text-[13px] font-bold leading-tight text-white sm:text-base">Castilla</p>
             <p className="hidden text-[11px] text-white/50 sm:block">mejor en</p>
@@ -401,11 +403,11 @@ function Marcador({
             <p className="hidden text-[11px] text-white/50 sm:block">mejor en</p>
           </div>
           {rivales.length === 1 ? (
-            <span className="hidden sm:block"><EscudoEquipo nombre={rivales[0].nombre} escudo={escudoDe(rivales[0].nombre) ?? undefined} lado={40} /></span>
+            <span className="hidden sm:block"><EscudoEquipo nombre={rivales[0].nombre} escudo={escudoDe(rivales[0].nombre) ?? undefined} lado={40} segunModo /></span>
           ) : (
             <div className="flex -space-x-3">
               {rivales.slice(0, 4).map((r) => (
-                <EscudoEquipo key={r.id} nombre={r.nombre} escudo={escudoDe(r.nombre) ?? undefined} lado={32} className="ring-2 ring-[var(--rmcf-bg,#08111F)]" />
+                <EscudoEquipo key={r.id} nombre={r.nombre} escudo={escudoDe(r.nombre) ?? undefined} lado={32} className="ring-2 ring-[var(--rmcf-bg,#08111F)]" segunModo />
               ))}
               {rivales.length > 4 && (
                 <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-[11px] font-bold text-white/70">+{rivales.length - 4}</span>
@@ -571,7 +573,7 @@ function FilaMariposa({
         </span>
         <span className="min-w-0 truncate text-center text-[12px] font-semibold text-white/80">
           {f.m.nombre}
-          {f.m.mejorAlto == null && <span className="ml-1 font-normal text-white/40">· estilo</span>}
+          {f.m.mejorAlto == null && <span className="ml-1 font-normal text-white/55">· estilo</span>}
           {sentido && f.m.mejorAlto === false && <span className="ml-1 font-normal text-white/55" title="Menos es mejor">▼</span>}
           {sentido && f.m.mejorAlto === true && <span className="ml-1 font-normal text-white/55" title="Más es mejor">▲</span>}
         </span>
@@ -690,7 +692,7 @@ function Evolucion({
             {textoFrente(f.m, f.media)}
           </p>
         </div>
-        <button type="button" onClick={onCierra} className="shrink-0 rounded-lg border border-white/15 px-2 py-0.5 text-[12px] text-white/60 hover:text-white">
+        <button type="button" onClick={onCierra} className="min-h-[32px] shrink-0 rounded-lg border border-white/15 px-3 py-1 text-[12px] text-white/70 hover:text-white">
           Cerrar
         </button>
       </div>

@@ -40,6 +40,7 @@ import {
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { COMPARADO, MEJOR, ORO, PEOR, tinta, useEscudos } from "@/components/data/graficas";
+import { SelectorModoEquipo, useModoEquipo, type ModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { usePlayers } from "@/hooks/usePlayers";
 import { useOrdenRivales } from "@/hooks/useOrdenRivales";
 import { ChapaJornada } from "@/components/rivals/ChapaJornada";
@@ -477,7 +478,10 @@ const AJENAS_AL_PUESTO: Partial<Record<Puesto, RegExp>> = {
 export default function ComparativaCategoria() {
   const { players } = usePlayers();
   const { season } = useRatingsSeason();
-  const escudoDe = useEscudos();
+  /* 30/11/2026 (Escudo · Nombre · Ambos): en «Nombre» no sale ningún escudo en la pantalla. */
+  const escudoBase = useEscudos();
+  const [modoEquipo] = useModoEquipo();
+  const escudoDe = useMemo(() => (equipo: string) => (modoEquipo === "nombre" ? null : escudoBase(equipo)), [escudoBase, modoEquipo]);
   /* Los equipos por calendario y con su jornada: los de nuestro grupo
      delante, en el orden en que tocan; los del otro grupo detrás, por nombre. */
   const { ordena, jornadaDe } = useOrdenRivales();
@@ -1454,6 +1458,12 @@ const etiquetaDe = (columna: string) => {
  * Son más de cincuenta (Wyscout trae los dos grupos), así que se busca por
  * nombre y los elegidos quedan arriba como chapas que se quitan de un toque.
  */
+/** Si en la lista de los mejores se escribe el equipo junto al jugador. */
+function conEquipoEscrito(modo: ModoEquipo, listaEntera: boolean, conEscudo: boolean) {
+  if (modo === "nombre" || !conEscudo) return true;
+  return modo === "ambos" && listaEntera;
+}
+
 function SelectorEquipos({
   equipos,
   sel,
@@ -2023,6 +2033,7 @@ function Detalle({
   /* Todo el ranking del puesto; se enseñan los ocho primeros y «Ver todos» despliega el resto, con los nuestros marcados. */
   const ranking = useMemo(() => mejoresDe(jugadores, fila.puesto, refe, Infinity), [jugadores, fila.puesto, refe]);
   const [verTodos, setVerTodos] = useState(false);
+  const [modoEquipo] = useModoEquipo();
   const mejores = verTodos ? ranking : ranking.slice(0, 8);
   const nuestrosFuera = ranking.slice(8).filter((m) => esNuestro(m.jugador)).length;
   const nube = useMemo(() => nubeDe(jugadores, fila.puesto), [jugadores, fila.puesto]);
@@ -2154,7 +2165,11 @@ function Detalle({
 
       {/* ---- los mejores de su edad y la nube ---- */}
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-        <p className="text-sm font-semibold">Los mejores {refe === "todos" ? "" : refe === "u21" ? "sub-21 " : "sub-23 "}del puesto en la categoría</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">Los mejores {refe === "todos" ? "" : refe === "u21" ? "sub-21 " : "sub-23 "}del puesto en la categoría</p>
+          {/* 30/11/2026: el mando Escudo · Nombre · Ambos (vale para toda la pantalla). */}
+          <SelectorModoEquipo />
+        </div>
         <ol className={`mt-3 space-y-1.5 ${verTodos ? "max-h-[440px] overflow-y-auto pr-1" : ""}`}>
           {mejores.map((m, i) => {
             const suyo = m.jugador === j;
@@ -2168,19 +2183,20 @@ function Detalle({
                   suyo ? "border-[#C8A96B] bg-[#C8A96B]/20" : nuestro ? "border-[#C8A96B]/70 bg-[#C8A96B]/[0.08]" : "border-transparent"
                 }`}
               >
-                <span className={`w-6 tabular-nums ${nuestro ? "font-semibold text-[#C8A96B]" : "text-white/35"}`}>{i + 1}</span>
+                <span className={`w-6 tabular-nums ${nuestro ? "font-semibold text-[#C8A96B]" : "text-white/55"}`}>{i + 1}</span>
                 {escudo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
                   <img src={escudo} alt="" className="h-4 w-4 shrink-0 object-contain" />
-                ) : (
-                  <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/10 text-[8px] text-white/60">{m.jugador.equipo.slice(0, 1)}</span>
+                ) : modoEquipo === "nombre" ? null : (
+                  <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/10 text-[10px] text-white/60">{m.jugador.equipo.slice(0, 1)}</span>
                 )}
                 <span className={`min-w-0 flex-1 truncate ${nuestro ? "font-semibold text-[#C8A96B]" : "text-white/80"}`}>
                   {m.jugador.jugador}
-                  {verTodos && !nuestro ? <span className="ml-1.5 text-[11px] font-normal text-white/35">{m.jugador.equipo}</span> : null}
+                  {/* 30/11/2026: el equipo escrito en «Nombre» (siempre), en «Ambos» con la lista entera y, sin escudo, también en «Escudo». */}
+                  {!nuestro && conEquipoEscrito(modoEquipo, verTodos, Boolean(escudo)) ? <span className="ml-1.5 text-[11px] font-normal text-white/55">{m.jugador.equipo}</span> : null}
                 </span>
-                {nuestro ? <span className="rounded bg-[#C8A96B]/20 px-1 text-[9px] font-semibold tracking-wider text-[#C8A96B]">RMC</span> : null}
-                <span className="text-white/40">{m.jugador.edad}</span>
+                {nuestro ? <span className="rounded bg-[#C8A96B]/20 px-1 text-[10px] font-semibold tracking-wider text-[#C8A96B]">RMC</span> : null}
+                <span className="text-white/55">{m.jugador.edad}</span>
                 <span className="w-7 text-right font-semibold tabular-nums" style={{ color: colorIndice(m.indice) }}>
                   {m.indice}
                 </span>

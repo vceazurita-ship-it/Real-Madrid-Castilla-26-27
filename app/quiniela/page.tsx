@@ -73,6 +73,7 @@ import { Topbar } from "@/components/ui/topbar";
 import { useAhora, useQuinielaDoc } from "@/hooks/useQuinielaDoc";
 import { useQuinielaSesion } from "@/hooks/useQuinielaSesion";
 import { nombreOficial } from "@/lib/equipos/nombres";
+import { SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { cuandoCierra, estadoDe, estadoPara, instanteDeCierre } from "@/lib/quiniela/cierre";
 import {
   JORNADAS,
@@ -1619,6 +1620,11 @@ function Quiniela() {
                 {/* El calendario no trae la hora: la fecha va una vez arriba, entera, y no en cada fila (11/11/2026, marketing). */}
                 {/* La fecha ya la dice la franja de estado («Se juega desde el…»): aquí no se repite. */}
 
+                {/* 30/11/2026: los equipos con escudo, nombre o los dos (la misma preferencia que los gráficos). */}
+                <div className="mb-2 flex justify-end">
+                  <SelectorModoEquipo />
+                </div>
+
                 <ul className="space-y-2.5 sm:hidden">
                   {partidos.map((partido, indice) => {
                     const resultado = laJornada.resultados[indice] ?? null;
@@ -2555,7 +2561,10 @@ function BarraVed({ texto }: { texto?: string }) {
 
 function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
   const liga = useContext(EscudosLiga).get(nombreOficial(nombre));
-  const escudo = liga?.escudo;
+  /* 30/11/2026 (Escudo · Nombre · Ambos): en «Nombre», sin escudo; en «Escudo», el escudo es el enlace y el nombre queda para el lector y al pasar. */
+  const [modo] = useModoEquipo();
+  const escudo = modo === "nombre" ? undefined : liga?.escudo;
+  const soloEscudo = modo === "escudo" && Boolean(escudo);
   /* 20/11/2026 (ronda 5, marketing): su plan de partido, con el rival ya elegido (?rival=ID de la hoja RIVALES). */
   const jornadasRivales = useJornadasRivales();
   const fila = filaDelEquipo(jornadasRivales, nombre, hoy);
@@ -2564,16 +2573,28 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        {escudo ? (
+        {escudo && !soloEscudo ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={escudo} alt="" width={28} height={28} loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
         ) : null}
         <Link
           href={conRivalEnUrl("/rivals", llaves)}
           title={`Ficha de ${nombre}: forma, plantilla y goles en vídeo`}
-          className="min-w-0 break-words text-[14px] font-semibold text-white/90 underline decoration-white/20 underline-offset-2 hover:text-white hover:decoration-[#C8A96B]"
+          className={
+            soloEscudo
+              ? "inline-flex shrink-0 rounded-md p-0.5 transition hover:bg-white/[0.06]"
+              : "min-w-0 break-words text-[14px] font-semibold text-white/90 underline decoration-white/20 underline-offset-2 hover:text-white hover:decoration-[#C8A96B]"
+          }
         >
-          {nombre}
+          {soloEscudo ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={escudo} alt="" width={28} height={28} loading="lazy" className="h-7 w-7 object-contain" />
+              <span className="sr-only">{nombre}</span>
+            </>
+          ) : (
+            nombre
+          )}
         </Link>
         {liga?.puesto ? (
           <span
