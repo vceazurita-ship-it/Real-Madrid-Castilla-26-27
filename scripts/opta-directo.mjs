@@ -480,7 +480,30 @@ async function vuelta(S) {
     }
     const cTeam = cifras.cols.indexOf("teamId");
     if (filas.length && !previas.has(partido)) previas.set(partido, await previaDe(S, partido, filas.map((f) => f[cTeam])));
-    if (filas.length) await guarda(`${CLAVE}:${partido}`, { partido, fecha, estado, actualizado: ahora, liga: LIGA, previa: previas.get(partido) ?? null, equipos: { cols: cifras.cols, filas }, anterior: anteriores.get(partido) ?? null, tramos: { cols: tramos.cols, filas: suyos }, eventos: { cols: eventos.cols, filas: eventos.filas.filter((f) => f[0] === partido) }, marcas: eventos.marcas ? { cols: eventos.marcas.cols, filas: eventos.marcas.filas.filter((f) => f[0] === partido) } : undefined, jugadores: { cols: jugadores.cols, filas: jugadores.filas.filter((f) => f[0] === partido) } });
+    if (filas.length) {
+      let tramosDe = { cols: tramos.cols, filas: suyos };
+      let eventosDe = { cols: eventos.cols, filas: eventos.filas.filter((f) => f[0] === partido) };
+      let marcasDe = eventos.marcas ? { cols: eventos.marcas.cols, filas: eventos.marcas.filas.filter((f) => f[0] === partido) } : undefined;
+      let jugadoresDe = { cols: jugadores.cols, filas: jugadores.filas.filter((f) => f[0] === partido) };
+      /*
+      | 30/11/2026 (bug): si Opta no daba el evento a evento en esta vuelta, se
+      | guardaba vacío y el partido (Rayo Majadahonda-Castilla del 29/11) perdía
+      | todas sus acciones. Ahora lo que no llega se queda como estaba.
+      */
+      if (!eventosDe.filas.length || !jugadoresDe.filas.length || !tramosDe.filas.length) {
+        const viejo = A_FICHERO ? null : (await sb.from("app_documents").select("data").eq("key", `${CLAVE}:${partido}`).maybeSingle()).data?.data;
+        if (viejo) {
+          if (!eventosDe.filas.length && viejo.eventos?.filas?.length) {
+            eventosDe = viejo.eventos;
+            marcasDe = viejo.marcas;
+            console.log(`  ${partido}: sin evento a evento en esta vuelta; se conserva el anterior (${viejo.eventos.filas.length}).`);
+          }
+          if (!jugadoresDe.filas.length && viejo.jugadores?.filas?.length) jugadoresDe = viejo.jugadores;
+          if (!tramosDe.filas.length && viejo.tramos?.filas?.length) tramosDe = viejo.tramos;
+        }
+      }
+      await guarda(`${CLAVE}:${partido}`, { partido, fecha, estado, actualizado: ahora, liga: LIGA, previa: previas.get(partido) ?? null, equipos: { cols: cifras.cols, filas }, anterior: anteriores.get(partido) ?? null, tramos: tramosDe, eventos: eventosDe, marcas: marcasDe, jugadores: jugadoresDe });
+    }
   }
   /* SIN_INDICE (carga de la temporada): no se pisa el índice del directo del día. */
   if (!process.env.SIN_INDICE) await guarda(INDICE, { liga: LIGA, dia: delDia[0] ? String(delDia[0][1]).slice(0, 10) : dia, actualizado: ahora, hasta: new Date(fin).toISOString(), partidos: indice });
