@@ -18,6 +18,7 @@
 import { useMemo } from "react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
+import { EtiquetaEquipoSvg, SelectorModoEquipo, useEscudoDe, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
@@ -158,12 +159,17 @@ function Bloque({ rivalId, nombreRival, miembros, ids, fechas }: { rivalId: stri
       </p>
       <p className="mt-1 text-sm font-semibold leading-6 text-white/85">{QUE_HACER[cAhora ?? c]}</p>
 
+      {/* 30/11/2026: cada equipo con su escudo, su nombre o un punto, a elegir. */}
+      <div className="mt-3 flex justify-end">
+        <SelectorModoEquipo />
+      </div>
+
       <Grafica puntos={puntos} rivalId={rivalId} ahora={ahora} medX={medX} medY={medY} />
 
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
         <span className="inline-flex items-center gap-1.5">
           <svg width="10" height="10" aria-hidden className="shrink-0"><circle cx="5" cy="5" r="3.5" style={{ fill: tinta(0.4) }} /></svg>
-          Cada equipo de la liga
+          Cada equipo de la liga (con su escudo si se ha elegido)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <svg width="12" height="12" aria-hidden className="shrink-0"><circle cx="6" cy="6" r="5" style={{ fill: ORO }} /></svg>
@@ -219,6 +225,11 @@ function Grafica({
   const rival = puntos.find((p) => p.teamId === rivalId)!;
   const castilla = puntos.find((p) => p.teamId === CASTILLA_OPTA);
   const rotulo = { fill: tinta(0.45), fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" } as const;
+  /* 30/11/2026 (Escudo · Nombre · Ambos): en «Escudo» y «Ambos», cada equipo es su escudo; en «Nombre», el punto y el nombre al pasar. */
+  const [modo] = useModoEquipo();
+  const escudoDe = useEscudoDe();
+  const LADO = 18;
+  const anclaRival = xDe(rival.x) > W - 120 ? "end" : xDe(rival.x) < M.izq + 80 ? "start" : "middle";
 
   return (
     <figure className="portada-celda m-0 mt-3 min-w-0 p-3">
@@ -253,15 +264,22 @@ function Grafica({
 
         {puntos
           .filter((p) => p.teamId !== rivalId)
-          .map((p) => (
-            <circle key={p.teamId} cx={xDe(p.x)} cy={yDe(p.y)} r={4.5} style={{ fill: tinta(0.4), stroke: "var(--portada-sup)", strokeWidth: 1.25 }}>
-              <title>{`${p.nombre}: ${pct(p.x)} de pases largos, ${pct(p.y)} de progresivos por dentro (${p.partidos} partidos)`}</title>
-            </circle>
-          ))}
+          .map((p) => {
+            const titulo = `${p.nombre}: ${pct(p.x)} de pases largos, ${pct(p.y)} de progresivos por dentro (${p.partidos} partidos)`;
+            const url = modo !== "nombre" && p.teamId !== CASTILLA_OPTA ? escudoDe(p.nombre) : null;
+            return url ? (
+              <g key={p.teamId}>
+                <title>{titulo}</title>
+                <image href={url} x={xDe(p.x) - LADO / 2} y={yDe(p.y) - LADO / 2} width={LADO} height={LADO} preserveAspectRatio="xMidYMid meet" opacity={0.9} />
+              </g>
+            ) : (
+              <circle key={p.teamId} cx={xDe(p.x)} cy={yDe(p.y)} r={4.5} style={{ fill: tinta(0.4), stroke: "var(--portada-sup)", strokeWidth: 1.25 }}>
+                <title>{titulo}</title>
+              </circle>
+            );
+          })}
         {castilla && (
-          <text x={xDe(castilla.x)} y={yDe(castilla.y) - 8} textAnchor="middle" style={{ fill: tinta(0.7), fontSize: 11, fontWeight: 600 }}>
-            Castilla
-          </text>
+          <EtiquetaEquipoSvg x={xDe(castilla.x)} y={yDe(castilla.y) - (modo === "ambos" ? 22 : 14)} nombre="Castilla" escudo={escudoDe(NOMBRE_CASTILLA)} anchor="middle" lado={16} fontSize={11} fontWeight={600} color={tinta(0.75)} />
         )}
 
         {ahora && (
@@ -275,14 +293,16 @@ function Grafica({
         <circle cx={xDe(rival.x)} cy={yDe(rival.y)} r={7} style={{ fill: ORO, stroke: "var(--portada-sup)", strokeWidth: 1.5 }}>
           <title>{`${rival.nombre}: ${pct(rival.x)} de pases largos, ${pct(rival.y)} de progresivos por dentro (${rival.partidos} partidos)`}</title>
         </circle>
-        <text
+        <EtiquetaEquipoSvg
           x={xDe(rival.x)}
-          y={yDe(rival.y) + (ahora && ahora.y < rival.y ? -12 : 20)}
-          textAnchor={xDe(rival.x) > W - 120 ? "end" : xDe(rival.x) < M.izq + 80 ? "start" : "middle"}
-          style={{ fill: ORO, fontSize: 12, fontWeight: 700 }}
-        >
-          {rival.nombre}
-        </text>
+          y={yDe(rival.y) + (ahora && ahora.y < rival.y ? -1 : 1) * (modo === "ambos" && anclaRival === "middle" ? 27 : 18)}
+          nombre={rival.nombre}
+          anchor={anclaRival}
+          lado={18}
+          fontSize={12}
+          fontWeight={700}
+          color={ORO}
+        />
       </svg>
     </figure>
   );

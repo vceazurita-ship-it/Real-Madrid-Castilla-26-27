@@ -1529,6 +1529,7 @@ export default function ScoutRivalCollective() {
                     nombre={rivalActivo.EQUIPO}
                     escudo={escudoDe(rivalActivo.EQUIPO)}
                     lado={48}
+                    segunModo
                   />
                 )}
 

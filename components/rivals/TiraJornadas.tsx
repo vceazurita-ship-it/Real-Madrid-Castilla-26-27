@@ -31,6 +31,7 @@ import { deSuLiga, filaPropia, findInforme, jugados } from "@/lib/rivals/informe
 import { medianaLiga } from "@/lib/rivals/puesto-liga";
 import { chipInk } from "@/lib/theme";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
 const COLOR = { G: "#34D399", E: "#C8A96B", P: "#F87171" } as const;
 const LETRA = { G: "V", E: "E", P: "D" } as const;
@@ -204,10 +205,14 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
         </p>
       </div>
 
-      <p className="mb-1.5 text-[13px] font-semibold text-white/75">
-        Partido a partido
-        <span className="font-normal text-white/60"> · del más antiguo al más reciente, con su fecha</span>
-      </p>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] font-semibold text-white/75">
+          Partido a partido
+          <span className="font-normal text-white/60"> · del más antiguo al más reciente, con su fecha</span>
+        </p>
+        {/* 30/11/2026: el rival de cada casilla con su escudo, su nombre o los dos. */}
+        <SelectorModoEquipo />
+      </div>
       {/* Rejilla que pasa de fila (16/11/2026): en una tira con scroll la última se cortaba («Alcorcó»). */}
       {/*
         28/11/2026 (jueces de fútbol): con 13 partidos, en el escritorio cabían
@@ -228,7 +233,9 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
                 {j.enCasa ? <House size={11} aria-hidden /> : <Plane size={11} aria-hidden />}
                 {j.fecha} · {j.enCasa ? "casa" : "fuera"}
               </span>
-              <span className="line-clamp-2 w-full text-center text-[12px] font-semibold leading-tight" title={nombreEquipo(j.rival)}>{nombreEquipo(j.rival)}</span>
+              <span className="flex min-h-[18px] w-full min-w-0 justify-center text-center text-[12px] font-semibold leading-tight">
+                <EtiquetaEquipo nombre={nombreEquipo(j.rival)} lado={18} className="max-w-full justify-center" textoClassName="!whitespace-normal line-clamp-2 break-words" />
+              </span>
               <span className="inline-flex items-center gap-1 tabular-nums">
                 {LETRA[j.resultado]} {j.marcador}
                 {resumen && <Play size={10} className="fill-current" aria-hidden />}

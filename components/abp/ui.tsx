@@ -30,7 +30,8 @@ import {
   useState,
 } from "react";
 
-import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { EquipoConEscudo } from "@/components/rivals/EscudoEquipo";
 import { confirmar } from "@/lib/avisos";
 import { corrigeErratas } from "@/lib/textos/erratas";
 
@@ -603,16 +604,25 @@ export function TeamPicker({
             )}
           </div>
 
-          <span className="text-[11px] tabular-nums text-white/35">
+          <span className="text-[11px] tabular-nums text-white/55">
             {query
               ? `${matches.length} de ${teams.length} equipos`
               : `${teams.length} equipos`}
           </span>
+
+          {/* 30/11/2026: el mando Escudo · Nombre · Ambos, una vez, junto a los rivales. */}
+          {escudoDe && <SelectorModoEquipo className="sm:ml-auto" />}
+        </div>
+      )}
+
+      {!searchable && escudoDe && teams.length > 1 && (
+        <div className="flex justify-end">
+          <SelectorModoEquipo />
         </div>
       )}
 
       {query && matches.length === 0 && (
-        <p className="text-[11px] text-white/40">
+        <p className="text-[11px] text-white/55">
           Ningún equipo coincide con «{query}».
         </p>
       )}
@@ -647,22 +657,19 @@ export function TeamPicker({
               type="button"
               onClick={() => onChange(team)}
               aria-pressed={active}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+              className={`flex min-h-[32px] shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                 active
                   ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]"
                   : "border-white/10 text-white/55 hover:border-white/25 hover:text-white"
               }`}
             >
-              {escudoDe && (
-                <EscudoEquipo nombre={team} escudo={escudoDe(team)} lado={18} />
-              )}
-
-              {team}
+              {/* 30/11/2026: escudo, nombre o los dos, según la preferencia de toda la web. */}
+              {escudoDe ? <EquipoConEscudo nombre={team} escudo={escudoDe(team)} lado={18} /> : team}
 
               {jornadaDe && <ChapaJornada jornada={jornadaDe(team)} activo={active} />}
 
               {proximo && team === proximo && (
-                <span className="rounded-full bg-[#C8A96B] px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="rounded-full bg-[#C8A96B] px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-black">
                   Próximo
                 </span>
               )}

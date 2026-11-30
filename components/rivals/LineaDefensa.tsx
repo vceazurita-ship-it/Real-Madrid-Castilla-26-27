@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
+import { EscudoDeTira } from "@/components/rivals/EscudoEquipo";
 import { useAsoma } from "@/hooks/useAsoma";
 import { competicionPrincipal } from "@/lib/data-analisis/equipo";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
@@ -227,6 +228,8 @@ function Bloque({ equipo }: { equipo: string }) {
               } ${esCambio ? "ring-2 ring-[#C8A96B]" : ""}`}
             >
               <span className="block font-bold">{p.orden}.º</span>
+              {/* 30/11/2026: contra quién, con su escudo (si se eligen escudos). */}
+              <EscudoDeTira nombre={p.rival} lado={14} className="my-0.5 block" />
               <span className="block">{p.sistema}</span>
               {esCambio && <span className="block text-[10px] font-bold uppercase text-[#C8A96B]">cambio</span>}
             </li>

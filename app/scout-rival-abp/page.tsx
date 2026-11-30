@@ -826,6 +826,7 @@ export default function ScoutRivalAbpPage() {
                   nombre={equipo}
                   escudo={escudoDe(equipo)}
                   lado={40}
+                  segunModo
                 />
               ) : undefined
             }

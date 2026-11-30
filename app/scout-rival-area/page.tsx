@@ -134,7 +134,7 @@ export default function AreaRivalPage() {
           <AbpHeader
             area="RMCF Castilla · Rival"
             title={equipo ? `Área · ${equipo}` : "Área del Rival"}
-            crest={equipo ? <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={40} /> : undefined}
+            crest={equipo ? <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={40} segunModo /> : undefined}
             /* 07/11/2026 (jueces): la entrada prometía perfil, trayectoria y caída de los remates, que no siempre hay; dice lo que se ve. */
             lead="Cuánto centran y con qué acierto, cuántos centros reciben y qué hacemos en cada caso, según Wyscout."
           />
@@ -167,7 +167,7 @@ export default function AreaRivalPage() {
                   className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3.5 py-2.5 text-left sm:max-w-md"
                 >
                   <span className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold text-white">
-                    <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={18} />
+                    <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={18} segunModo />
                     <span className="truncate">{equipo}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-[12px] text-[#C8A96B]">

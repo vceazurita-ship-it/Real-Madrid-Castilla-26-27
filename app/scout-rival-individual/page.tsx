@@ -631,7 +631,7 @@ export default function ScoutRivalIndividual() {
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 {/* 18/11/2026 (ronda 23, móvil): el rival en su propia línea, a todo el ancho (salía «Re»); jornada y PRÓXIMO debajo. */}
                 <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:max-w-md sm:flex-1">
-                {equipo && <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={28} />}
+                {equipo && <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={28} segunModo />}
                 <label className="flex min-w-0 flex-1 items-center gap-2">
                   <span className="sr-only">Rival</span>
                   <select

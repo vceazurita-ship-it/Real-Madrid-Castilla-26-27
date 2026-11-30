@@ -1123,6 +1123,7 @@ function RivalPicker({
             nombre={activo.EQUIPO}
             escudo={escudoDe(activo.EQUIPO)}
             lado={26}
+            segunModo
           />
         )}
 
@@ -1207,13 +1208,14 @@ function RivalPicker({
                     nombre={r.EQUIPO ?? ""}
                     escudo={escudoDe(r.EQUIPO ?? "")}
                     lado={22}
+                    segunModo
                   />
 
                   <span className="min-w-0 flex-1 truncate text-sm text-white">
                     {r.EQUIPO}
                   </span>
 
-                  <span className="shrink-0 text-[11px] text-white/35">
+                  <span className="shrink-0 text-[11px] text-white/55">
                     {fechaCorta(fechaDe(r))}
                   </span>
                 </button>
@@ -3014,6 +3016,7 @@ export default function MatchPreparation() {
                               nombre={rivalActivo.EQUIPO}
                               escudo={escudoDeRival(rivalActivo.EQUIPO)}
                               lado={44}
+                              segunModo
                             />
                           )}
 

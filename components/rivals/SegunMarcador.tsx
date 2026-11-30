@@ -40,6 +40,7 @@ import {
   type SegunMarcador as SegunMarcadorDatos,
 } from "@/lib/rivals/segun-marcador";
 import { VistaVisualDetalle } from "@/components/ui/VistaVisual";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { chipInk } from "@/lib/theme";
 
 const COLOR_ESTADO: Record<Estado, string> = { ganando: MEJOR, empatando: tinta(0.22), perdiendo: PEOR };
@@ -282,7 +283,11 @@ function Bloque({ equipo }: { equipo: string }) {
       </div>
 
 
-      <p className="mt-4 text-[12px] font-semibold text-white">Partido a partido: cuándo cambió el marcador</p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[12px] font-semibold text-white">Partido a partido: cuándo cambió el marcador</p>
+        {/* 30/11/2026: el rival de cada partido con su escudo, su nombre o los dos. */}
+        <SelectorModoEquipo />
+      </div>
       <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
         {ESTADOS.map((e) => (
           <span key={e} className="inline-flex items-center gap-1.5">
@@ -296,8 +301,10 @@ function Bloque({ equipo }: { equipo: string }) {
         {lineas.map((l) => (
           <li key={l.partido} className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 text-[11px]">
-              <span className="min-w-0 truncate text-white/85">
-                <span className="text-white/50">{fechaCorta(l.fecha)}</span> · {l.rival} <strong className="text-white">{resultado(l)}</strong>
+              <span className="flex min-w-0 items-center gap-1 text-white/85">
+                <span className="shrink-0 text-white/55">{fechaCorta(l.fecha)} ·</span>
+                <EtiquetaEquipo nombre={l.rival} lado={14} />
+                <strong className="shrink-0 text-white">{resultado(l)}</strong>
               </span>
               <span className="shrink-0 text-white/50">
                 {l.goles.length ? l.goles.map((g) => `${g.minuto} ${g.marcador}`).join(" · ") : "sin goles"}
@@ -349,12 +356,12 @@ function Bloque({ equipo }: { equipo: string }) {
         ))}
       </ol>
       {s.lineas.length > 8 && (
-        <button type="button" onClick={() => setVerTodos((v) => !v)} className="mt-1 text-[11px] font-semibold text-white/60 underline underline-offset-2 hover:text-white">
+        <button type="button" onClick={() => setVerTodos((v) => !v)} className="mt-1 min-h-[32px] text-[12px] font-semibold text-white/70 underline underline-offset-2 hover:text-white">
           {verTodos ? "Ver sólo los 8 últimos" : `Ver los ${s.lineas.length} partidos`}
         </button>
       )}
 
-      <p className="mt-3 text-[11px] leading-5 text-white/45">
+      <p className="mt-3 text-[11px] leading-5 text-white/55">
         Cada cifra va por 90 minutos jugados en ese estado; la posesión, en %. En rojo, lo que se aparta más de un {Math.round(UMBRAL * 100)} % de su media
         (sólo con {MINUTOS_MINIMOS}′ o más en ese estado). Remates y xG, de cada remate según el marcador en ese momento; posesión, toques en el último
         tercio y balones ganados arriba, de los tramos de 5′, repartidos por el tiempo en cada estado. Opta no trae, para todos los equipos, el pase a pase
