@@ -20,7 +20,7 @@
 */
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { BellRing, ExternalLink, Grid3x3, Map as MapaIcono, Shield, Zap } from "lucide-react";
 
 import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
@@ -39,20 +39,13 @@ import {
 
 import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
-import { BarraNota, ChipP, Cifra, Escudo, Marco, NavScout, Radar, SelloFuente, fechaCorta, useScout } from "./comun";
+import { useProximoRival } from "@/hooks/useAbpLigas";
+import { mismoEquipo } from "@/lib/data-analisis/nombres";
 
-function useAncho<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [ancho, setAncho] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, ancho] as const;
-}
+import { BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, NavScout, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
+
+/** ¿Es el próximo rival del Castilla? (calendario de BeSoccer; nombre cruzado palabra a palabra). */
+const esProximo = (f: FichaEquipo, proximo: string) => Boolean(proximo) && !f.equipo.esCastilla && [f.equipo.nombre, f.equipo.nombreWy, f.equipo.nombreOpta].some((n) => n && mismoEquipo(n, proximo));
 
 const pedidoEnUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("equipo"));
 
@@ -70,6 +63,7 @@ export function ScoutEquipos() {
   const [ejeY, setEjeY] = useState("presion");
   const [abierto, setAbierto] = useState<string | null>(pedidoEnUrl);
   const [verTodas, setVerTodas] = useState(false);
+  const proximo = useProximoRival();
 
   if (fallo)
     return (
@@ -134,7 +128,8 @@ export function ScoutEquipos() {
             ]}
           />
         </div>
-        <div className="min-w-0 flex-1 sm:max-w-xs">
+        {/* 30/11/2026: en el móvil, el selector en su propia fila (con flex-1 se encogía a nada y se cortaba «COMPORT…»). */}
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1 sm:max-w-xs">
           <Select
             label="Comportamiento"
             value={solo}
@@ -170,9 +165,9 @@ export function ScoutEquipos() {
         )}
       </section>
 
-      <Huella fichas={visibles} orden={orden} onOrden={setOrden} onAbre={setAbierto} />
+      <Huella fichas={visibles} orden={orden} onOrden={setOrden} onAbre={setAbierto} proximo={proximo} />
 
-      <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} />
+      <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} proximo={proximo} />
 
       {ficha && <FichaEquipoDialogo ficha={ficha} onClose={() => setAbierto(null)} />}
     </Marco>
@@ -189,10 +184,47 @@ function MotivoEq({ m }: { m: LecturaColectiva }) {
       <span className="min-w-0 flex-1 truncate text-white/75" title={m.nombre}>
         {m.nombre}
       </span>
+      {m.metrica.inv && <MenosEsMejor />}
       <span className="shrink-0 tabular-nums text-white/55">{m.texto}</span>
       <ChipP p={m.percentil} />
       <SelloFuente fuente={m.metrica.fuente} />
     </li>
+  );
+}
+
+/**
+ * La misma métrica con las dos fuentes, en una sola línea (30/11/2026):
+ * «Posesión» salía dos veces (Wyscout 60,0 % y Opta 59,7 %).
+ */
+function MotivosEq({ motivos }: { motivos: LecturaColectiva[] }) {
+  const grupos: LecturaColectiva[][] = [];
+  for (const m of motivos) {
+    const ya = grupos.find((g) => g[0].nombre.toLowerCase() === m.nombre.toLowerCase());
+    if (ya) ya.push(m);
+    else grupos.push([m]);
+  }
+  return (
+    <>
+      {grupos.map((g) =>
+        g.length === 1 ? (
+          <MotivoEq key={`${g[0].metrica.fuente}:${g[0].metrica.clave}`} m={g[0]} />
+        ) : (
+          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+            <span className="min-w-0 flex-1 truncate text-white/75" title={g[0].nombre}>
+              {g[0].nombre}
+            </span>
+            {g[0].metrica.inv && <MenosEsMejor />}
+            {g.map((m) => (
+              <span key={m.metrica.fuente} className="inline-flex shrink-0 items-center gap-1.5">
+                <span className="tabular-nums text-white/55">{m.texto}</span>
+                <ChipP p={m.percentil} />
+                <SelloFuente fuente={m.metrica.fuente} />
+              </span>
+            ))}
+          </li>
+        ),
+      )}
+    </>
   );
 }
 
@@ -226,9 +258,7 @@ function TarjetaEquipo({ alerta, onAbre }: { alerta: AlertaEquipo; onAbre: () =>
         )}
       </div>
       <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
-        {alerta.motivos.map((m) => (
-          <MotivoEq key={`${m.metrica.fuente}:${m.metrica.clave}`} m={m} />
-        ))}
+        <MotivosEq motivos={alerta.motivos} />
       </ul>
     </article>
   );
@@ -238,7 +268,7 @@ function TarjetaEquipo({ alerta, onAbre }: { alerta: AlertaEquipo; onAbre: () =>
 /*  HUELLA COLECTIVA (equipo × comportamiento)                         */
 /* ------------------------------------------------------------------ */
 
-function Huella({ fichas, orden, onOrden, onAbre }: { fichas: FichaEquipo[]; orden: string; onOrden: (c: string) => void; onAbre: (clave: string) => void }) {
+function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEquipo[]; orden: string; onOrden: (c: string) => void; onAbre: (clave: string) => void; proximo: string }) {
   if (!fichas.length) return null;
   const filas = [...fichas].sort((a, b) => (notaDe(b, orden)?.nota ?? -1) - (notaDe(a, orden)?.nota ?? -1));
   const ordenado = COMPORTAMIENTOS.find((c) => c.clave === orden);
@@ -256,6 +286,23 @@ function Huella({ fichas, orden, onOrden, onAbre }: { fichas: FichaEquipo[]; ord
           <SelectorModoEquipo />
         </div>
       </header>
+      {/* Leyenda junto a la tabla (30/11/2026), no sólo al pie. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-white/10 px-4 py-2 text-[11px] text-white/55 sm:px-5">
+        <span className="inline-flex items-center gap-1.5">
+          <span>0</span>
+          <span aria-hidden className="h-2.5 w-24 rounded-sm" style={{ background: `linear-gradient(90deg, ${mezcla(COMPARADO, 6)}, ${mezcla(COMPARADO, 61)})` }} />
+          <span>100</span>
+          <span className="text-white/45">· 50 = la media de su grupo</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: ORO }} /> Castilla
+        </span>
+        {fichas.some((f) => esProximo(f, proximo)) && (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="h-2.5 w-2.5 rounded-sm border-2" style={{ borderColor: COMPARADO }} /> Próximo rival
+          </span>
+        )}
+      </div>
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[12px]">
           <thead>
@@ -277,11 +324,14 @@ function Huella({ fichas, orden, onOrden, onAbre }: { fichas: FichaEquipo[]; ord
             </tr>
           </thead>
           <tbody>
-            {filas.map((f) => (
-              <tr key={f.equipo.clave}>
-                <th scope="row" className="sticky left-0 z-10 bg-[#0B0F14] px-3 py-1 text-left font-normal">
-                  <button type="button" onClick={() => onAbre(f.equipo.clave)} className={`flex max-w-[190px] items-center gap-1.5 truncate text-left underline-offset-2 hover:underline ${f.equipo.esCastilla ? "font-bold text-[#C8A96B]" : "text-white/80"}`}>
-                    <EtiquetaEquipo nombre={f.equipo.nombre} lado={16} />
+            {filas.map((f) => {
+              const prox = esProximo(f, proximo);
+              return (
+              <tr key={f.equipo.clave} style={f.equipo.esCastilla ? { background: mezcla(ORO, 10) } : prox ? { background: mezcla(COMPARADO, 8) } : undefined}>
+                <th scope="row" className="sticky left-0 z-10 bg-[#0B0F14] px-2 py-1 text-left font-normal shadow-[4px_0_6px_-4px_rgba(0,0,0,0.35)] sm:px-3" style={f.equipo.esCastilla ? { boxShadow: `inset 3px 0 0 ${ORO}` } : prox ? { boxShadow: `inset 3px 0 0 ${COMPARADO}` } : undefined}>
+                  <button type="button" onClick={() => onAbre(f.equipo.clave)} className={`flex min-h-8 max-w-[150px] items-center gap-1.5 truncate text-left underline-offset-2 hover:underline sm:max-w-[190px] ${f.equipo.esCastilla ? "font-bold text-[#C8A96B]" : prox ? "font-semibold text-white" : "text-white/80"}`}>
+                    <EtiquetaEquipo nombre={f.equipo.nombre} lado={20} />
+                    {prox && <span className="shrink-0 rounded-full border border-white/15 px-1.5 text-[10px] font-semibold text-white/70">próximo</span>}
                   </button>
                 </th>
                 {COMPORTAMIENTOS.map((c) => {
@@ -301,11 +351,12 @@ function Huella({ fichas, orden, onOrden, onAbre }: { fichas: FichaEquipo[]; ord
                   );
                 })}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <p className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45">Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. Más intenso, más alto.</p>
+      <p className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45">Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. Más intenso, más alto. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); en las tarjetas, «WY» es Wyscout. En el móvil, la tabla se desliza de lado con el equipo fijo.</p>
     </section>
   );
 }
@@ -322,6 +373,7 @@ function MapaEstilos({
   onY,
   onAbre,
   dosGrupos,
+  proximo,
 }: {
   fichas: FichaEquipo[];
   ejeX: string;
@@ -330,8 +382,14 @@ function MapaEstilos({
   onY: (c: string) => void;
   onAbre: (clave: string) => void;
   dosGrupos: boolean;
+  proximo: string;
 }) {
-  const [ref, ancho] = useAncho<HTMLDivElement>();
+  /* 30/11/2026: salía vacío (sólo cabecera y selectores). El ancho llegaba sólo
+     por un ResizeObserver montado en un efecto y, sin aviso, se quedaba en 0 y no
+     se dibujaba nada. Ahora se mide al montar y, si aún no hay medida, se dibuja
+     a 560 y se encoge con el contenedor. */
+  const [ref, medido] = useAncho();
+  const ancho = medido > 0 ? medido : 560;
   const [modoEquipo] = useModoEquipo();
   const escudoDe = useEscudoDe();
   const cx = COMPORTAMIENTOS.find((c) => c.clave === ejeX)!;
@@ -360,9 +418,11 @@ function MapaEstilos({
         </div>
         <SelectorModoEquipo />
       </header>
-      <div ref={ref} className="mt-4 flex min-w-0 justify-center">
-        {lado > 0 && (
-          <svg width={lado} height={lado} role="img" aria-label={`${cx.nombre} frente a ${cy.nombre}`} className="block">
+      <div ref={ref} className="mt-4 min-w-0">
+        {puntos.length === 0 ? (
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55">Ningún equipo tiene nota en {cx.nombre.toLowerCase()} y en {cy.nombre.toLowerCase()} a la vez. Elige otro eje.</p>
+        ) : (
+          <svg width={lado} height={lado} viewBox={`0 0 ${lado} ${lado}`} role="img" aria-label={`${cx.nombre} frente a ${cy.nombre}`} className="mx-auto block h-auto max-w-full">
             <rect x={px(50)} y={py(100)} width={px(100) - px(50)} height={py(50) - py(100)} style={{ fill: mezcla(COMPARADO, 6) }} />
             {[0, 25, 50, 75, 100].map((v) => (
               <g key={v}>
@@ -379,9 +439,10 @@ function MapaEstilos({
             {puntos.map(({ f, x, y }) => {
               const color = f.equipo.esCastilla ? ORO : COMPARADO;
               const hueco = dosGrupos && f.equipo.grupo === 1;
+              const prox = esProximo(f, proximo);
               /* «Nombre»: punto y nombre; «Escudo»: el escudo es el punto y sólo el Castilla lleva rótulo; «Ambos»: escudo y nombre. Sin escudo, punto. */
               const url = modoEquipo === "nombre" ? null : escudoDe(f.equipo.nombre);
-              const conRotulo = !url || modoEquipo === "ambos" || f.equipo.esCastilla;
+              const conRotulo = !url || modoEquipo === "ambos" || f.equipo.esCastilla || prox;
               const abre = () => onAbre(f.equipo.clave);
               if (url) {
                 const t = f.equipo.esCastilla ? 22 : 18;
@@ -401,7 +462,7 @@ function MapaEstilos({
                     className="cursor-pointer outline-none"
                   >
                     <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
-                    {(f.equipo.esCastilla || hueco) && <circle cx={px(x)} cy={py(y)} r={t / 2 + 3} fill="none" strokeWidth={f.equipo.esCastilla ? 2 : 1.5} style={{ stroke: color }} />}
+                    {(f.equipo.esCastilla || hueco || prox) && <circle cx={px(x)} cy={py(y)} r={t / 2 + 3} fill="none" strokeWidth={f.equipo.esCastilla || prox ? 2 : 1.5} style={{ stroke: color }} />}
                     <image href={url} x={px(x) - t / 2} y={py(y) - t / 2} width={t} height={t} preserveAspectRatio="xMidYMid meet" />
                     {conRotulo && (
                       <text x={px(x)} y={py(y) - t / 2 - 6} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 500} style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.7), pointerEvents: "none" }}>
@@ -416,7 +477,7 @@ function MapaEstilos({
                   <circle
                     cx={px(x)}
                     cy={py(y)}
-                    r={f.equipo.esCastilla ? 8 : 6}
+                    r={f.equipo.esCastilla || prox ? 8 : 6}
                     role="button"
                     tabIndex={0}
                     aria-label={`${f.equipo.nombre}: ${cx.nombre} ${x}, ${cy.nombre} ${y}`}
@@ -445,7 +506,7 @@ function MapaEstilos({
         )}
       </div>
       <p className="mt-2 text-[11px] text-white/45">
-        Cada eje es la nota del comportamiento frente a su grupo (50 = la media del grupo). Arriba a la derecha, los que hacen mucho de las dos cosas.
+        Cada eje es la nota del comportamiento frente a su grupo (50 = la media del grupo). Arriba a la derecha, los que hacen mucho de las dos cosas. Con nombre siempre: el Castilla (oro) y el próximo rival (con aro).
         {dosGrupos ? " Punto relleno (o escudo suelto): nuestro grupo; aro: el otro." : ""}
       </p>
     </section>
@@ -511,9 +572,7 @@ function FichaEquipoDialogo({ ficha: f, onClose }: { ficha: FichaEquipo; onClose
                   </span>
                 </summary>
                 <ul className="mt-2 space-y-1.5">
-                  {n.lecturas.map((l) => (
-                    <MotivoEq key={`${l.metrica.fuente}:${l.metrica.clave}`} m={l} />
-                  ))}
+                  <MotivosEq motivos={n.lecturas} />
                 </ul>
               </details>
             ))}

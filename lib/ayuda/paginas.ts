@@ -548,6 +548,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-11-30",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): repaso de los expertos",
+        filas: [
+          { que: "«¿Y frente al rival?»", es: "La unidad se decide por fila: si el Castilla o el rival no llega a uno por partido en una cifra, los dos van en total («1 en 14» frente a «13 en 14»); antes salía «1,0» frente a «13 en 14» en la misma fila." },
+          { que: "«¿Dónde cae?»", es: "La base del titular son «las que caen en las cuatro zonas» (las tres del área y la frontal), no «en el área»: la frontal no es área." },
+          { que: "Ocupación frente a goles esperados, por zona", es: "Antes «Ocupación vs. peligro». La base dice de qué es cada barra: ocupación, de las acciones con ocupación apuntada (de todas las filtradas); goles esperados, de los remates con zona. No es la base del titular del campo, que cuenta dónde cae el envío." },
+          { que: "Gol u ocasión, partido a partido", es: "En el móvil, con más de 8 partidos, sólo se rotulan el primero, cada cinco, el último y el marcado (los demás, al pasar por la columna): J01–J14 se pisaban." },
+          { que: "Desenlace «peligro sin llegar a rematar»", es: "Antes «ocasión sin remate», que se contradecía: es la acción que la hoja apunta como ocasión pero no acaba en remate." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [
           { que: "Dónde está", es: "En el selector de rivales (cajón de filtros) y en «¿Y frente al rival?»: los equipos con escudo, nombre o los dos." },
@@ -1609,6 +1619,13 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-11-30",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): repaso de los expertos",
+        filas: [
+          { que: "Un solo umbral de minutos", es: "90′ (MINUTOS_PARA_INDICE en lib/comparativa-u21.ts): sin ellos no hay índice ni franja. La franja corta de «Por minutos jugados» pasa de 60-270′ a 90-270′, así que quien tiene 87′ ya no sale en ella y se nombra debajo («Con menos de 90′ no tienen índice ni franja»)." },
+          { que: "El asterisco de tendencia", es: "En cada fila sólo el «*»; cuántos comparables tiene cada puesto se dice una vez, en la leyenda («LAT 24 · MED 22»)." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [
           { que: "Dónde está", es: "Junto a «Los mejores del puesto en la categoría»: con «Nombre» no sale ningún escudo y el equipo va escrito junto a cada jugador; con «Escudo», sólo el escudo; con «Ambos», el escudo y, en la lista entera, también el nombre." },
@@ -2001,6 +2018,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-11-30",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): repaso de los expertos",
+        filas: [
+          { que: "Una tarjeta por jugador", es: "En «Quién destaca» el mismo jugador salía hasta tres veces (puesto, perfil, edad). Ahora una tarjeta con todas sus etiquetas arriba («PUESTO · PERFIL · EDAD») y sus avisos debajo del primero; las cifras de los botones cuentan jugadores con aviso." },
+          { que: "732 frente a 584", es: "Arriba, los jugadores con 270′ o más de los dos grupos: la vara de todos los percentiles. La clasificación cuenta los que pasan los filtros de ahora (por defecto, 450′ o más) y lo dice debajo del título." },
+          { que: "Menos es mejor", es: "Las métricas en que menos es mejor (pérdidas, goles encajados…) llevan «(menos es mejor)»: su percentil ya va invertido (P94 en pérdidas = de los que menos pierden)." },
+          { que: "Rótulos del índice por puesto", es: "Sin pisarse: primero los del Castilla (en oro, siempre con su nombre), luego los dos mejores de cada carril; si no caben encima del punto van debajo y, si tampoco, sólo al pasar el ratón. El gráfico se dibuja aunque el navegador tarde en dar el ancho." },
+          { que: "Móvil", es: "La clasificación deja jugador, minutos e índice; puesto, edad y fuentes, desde 640 px." },
+        ],
+      },
+      {
         titulo: "Lo que hay",
         filas: [
           { que: "Escudo · Nombre · Ambos (30/11/2026)", es: "En la cabecera de la clasificación: cómo se ve el equipo de cada jugador (escudo, nombre o los dos) en la clasificación, las tarjetas y el buscador. Se recuerda en este aparato y vale para toda la web" },
@@ -2043,6 +2070,15 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
     revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): repaso de los expertos",
+        filas: [
+          { que: "Mapa de estilos", es: "Salía vacío (sólo cabecera y selectores): el ancho llegaba sólo por un ResizeObserver y, sin aviso, se quedaba en 0. Ahora se mide al montar y, si aún no hay medida, se dibuja a 560 y se encoge con la pantalla. Si ningún equipo tiene nota en los dos ejes, lo dice." },
+          { que: "Castilla y próximo rival", es: "En la huella, la fila del Castilla en oro y la del próximo rival (calendario de BeSoccer) con raya azul y «próximo»; en el mapa, los dos con aro y nombre siempre." },
+          { que: "Tarjetas «Líder»", es: "La misma métrica de las dos fuentes va en una línea («Posesión 60,0 % WY · 59,7 % Opta»), no dos veces. Las métricas de menos es mejor lo dicen." },
+          { que: "Leyenda y móvil", es: "La leyenda 0–100 (50 = la media del grupo) va encima de la tabla; la columna del equipo queda fija al deslizar; las pastillas WY/Opta, más grandes; el selector de comportamiento, en su propia fila en el móvil." },
+        ],
+      },
       {
         titulo: "Lo que hay",
         filas: [
@@ -2194,6 +2230,14 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer). La media de la liga y el puesto de cada jornada: todos los partidos de liga de BeSoccer («goles:analisis»). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
     revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): repaso de los expertos",
+        filas: [
+          { que: "Titular", es: "Por partido con dos decimales y la diferencia en puntos con un equipo medio («1,43 por partido frente a 1,36 … 1,0 más que un equipo medio, 19,0»): «1,4 frente a 1,4» se leía como empate." },
+          { que: "¿Cómo va la racha?", es: "Cada casilla lleva el rival con el mando Escudo · Nombre · Ambos, y la tira abre con el último partido a la vista en el móvil." },
+          { que: "Balance", es: "En el móvil ocupa la fila entera y los rótulos (ganados, empatados, perdidos) ya no se montan." },
+        ],
+      },
       {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [
@@ -4944,6 +4988,13 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El mes del equipo en un sitio: partidos, viajes, sesiones, eventos del staff y documentos del Área General.",
     origen: "Partidos: calendario de BeSoccer. Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): repaso de los expertos",
+        filas: [
+          { que: "Sesiones", es: "El mismo formato en todas («Sesión · 90 min» o «Sesión · 4 tareas»). Lo del plan que se quedó fuera se dice «Tarea prevista que no se hizo: Partido Condicionado» (antes «… · no se hizo», que parecía la sesión entera). Un solo enlace por sesión: «Ver la sesión» si está su día en Microciclos; si no, «Contenidos». Textos a 11 px." },
+          { que: "Partidos", es: "El marcador en verde, ámbar o rojo (ganado, empate, perdido), como la racha del Histórico." },
+        ],
+      },
       {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [

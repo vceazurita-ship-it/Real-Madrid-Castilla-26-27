@@ -33,6 +33,11 @@ const coma1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 
 | partido a partido (con el puesto debajo, si está en todas). «Detalle» es la
 | tabla de siempre.
 */
+/** Desliza la tira hasta el final al montar (una sola vez: la función es estable). */
+const alFinal = (el: HTMLDivElement | null) => {
+  if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = el.scrollWidth;
+};
+
 function RachaPartidos({
   jugados,
   puestos,
@@ -41,8 +46,13 @@ function RachaPartidos({
   puestos: Map<number, number> | null;
 }) {
   return (
-    <div className="min-w-0 overflow-x-auto">
-      <ol className="flex gap-1.5" style={{ minWidth: jugados.length * 44 }}>
+    <div className="min-w-0">
+      {/* 30/11/2026 (jueces): en el móvil la tira se cortaba en J7; abre con el último partido a la vista (se desliza hasta el final al montar). */}
+      <div
+        className="min-w-0 overflow-x-auto"
+        ref={alFinal}
+      >
+      <ol className="flex gap-1.5" style={{ minWidth: jugados.length * 52 }}>
         {jugados.map((uno) => (
           <li key={uno.jornada} className="min-w-0 flex-1">
             {/* 17/11/2026 (ronda 19): cada jornada abre su post en Análisis de datos. */}
@@ -61,6 +71,8 @@ function RachaPartidos({
               <span>{uno.puntos === 3 ? "G" : uno.puntos === 1 ? "E" : "P"}</span>
               <span className="text-[11px] font-semibold">{uno.gf}-{uno.gc}</span>
             </span>
+            {/* 30/11/2026 (jueces): el rival de cada casilla, según el mando Escudo · Nombre · Ambos. */}
+            <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} corto lado={16} className="max-w-full flex-col" textoClassName="max-w-[52px] text-[10px] leading-tight text-white/65" />
             {puestos?.has(uno.jornada) ? (
               <span className="text-[11px] font-semibold tabular-nums" style={{ color: "var(--rmcf-gold-ink)" }}>
                 {puestos.get(uno.jornada)}º
@@ -70,7 +82,8 @@ function RachaPartidos({
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-[11px] text-white/60">G, E, P: ganado, empatado, perdido, con el marcador{puestos ? "; debajo, nuestro puesto tras esa jornada" : ""}. Toca una jornada (subrayada) para abrir su post.</p>
+      </div>
+      <p className="mt-2 text-[11px] text-white/60">G, E, P: ganado, empatado, perdido, con el marcador y el rival{puestos ? "; debajo, nuestro puesto tras esa jornada" : ""}. Toca una jornada (subrayada) para abrir su post.</p>
     </div>
   );
 }
@@ -802,7 +815,14 @@ useEffect(() => {
                   {corte && tabla.deCalendario ? ` (${corte})` : ""}
                   {liga.mediaPuntos !== null
                     ? /* 27/11/2026 (ronda 9, análisis): por partido y, al lado, el total frente a un equipo medio, como en Vídeo Análisis. */
-                      `: ${(tabla.puntos / tabla.jugados).toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} por partido frente a ${liga.mediaPuntos.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} de media en la liga (${(liga.mediaPuntos * tabla.jugados).toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} puntos un equipo medio).`
+                      /* 30/11/2026 (jueces): «1,4 frente a 1,4» se leía como empate; con dos decimales y la diferencia en puntos. */
+                      (() => {
+                        const medio = liga.mediaPuntos * tabla.jugados;
+                        const dif = tabla.puntos - medio;
+                        const d2 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        const d1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+                        return `: ${d2(tabla.puntos / tabla.jugados)} por partido frente a ${d2(liga.mediaPuntos)} de media en la liga (${Math.abs(dif) < 0.05 ? `los mismos que un equipo medio, ${d1(medio)}` : `${d1(Math.abs(dif))} ${dif > 0 ? "más" : "menos"} que un equipo medio, ${d1(medio)}`}).`;
+                      })()
                     : "."}
                 </p>
               ) : null}
@@ -1129,7 +1149,7 @@ useEffect(() => {
                           ].map(([n, rotulo, color]) => (
                             <span key={String(rotulo)} className="flex min-w-0 flex-col items-center">
                               <span className="tabular-nums" style={color ? { color: String(color) } : undefined}>{n}</span>
-                              <span className="mt-1 text-[10px] font-normal uppercase tracking-[0.08em] text-white/60">{rotulo}</span>
+                              <span className="mt-1 max-w-full truncate text-[11px] font-normal text-white/60">{rotulo}</span>
                             </span>
                           ))}
                         </span>
@@ -1148,7 +1168,7 @@ useEffect(() => {
                 })().map(({ etiqueta, valor, largo, referencia }) => (
                   <div
                     key={etiqueta}
-                    className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3"
+                    className={`flex min-w-0 flex-col rounded-2xl ${etiqueta === "Balance" ? "col-span-2 sm:col-span-1" : ""} border border-white/10 bg-white/[0.04] px-4 py-3`}
                   >
                     <p className="text-[11px] uppercase tracking-[0.25em] text-[#C8A96B]">
                       {etiqueta}

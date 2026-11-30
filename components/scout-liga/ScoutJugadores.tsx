@@ -22,7 +22,7 @@
 */
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { BellRing, ExternalLink, Microscope, Search, Sparkles, Trophy, UserSearch } from "lucide-react";
 
 import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
@@ -38,11 +38,12 @@ import {
   PERFILES,
   PUESTO_SINGULAR,
   TIPOS_ALERTA,
+  agrupaPorJugador,
   alertasJugadores,
   ejesRadar,
   filtra,
   perfilesDe,
-  type AlertaJugador,
+  type AvisoJugador,
   type FichaJugador,
   type FiltrosJugadores,
   type Lectura,
@@ -53,23 +54,10 @@ import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
 
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
-import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, NavScout, Radar, SelloFuente, fechaCorta, useScout } from "./comun";
+import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, NavScout, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
 const ETIQUETA_TIPO: Record<TipoAlerta, string> = { puesto: "Puesto", perfil: "Perfil", edad: "Edad", pico: "Pico" };
 const ICONO_TIPO = { puesto: Trophy, perfil: UserSearch, edad: Sparkles, pico: BellRing } as const;
-
-function useAncho<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [ancho, setAncho] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, ancho] as const;
-}
 
 const apellido = (n: string) => {
   const p = n.trim().split(/\s+/);
@@ -110,7 +98,10 @@ export function ScoutJugadores() {
   };
 
   const enAlertas = new Set(alertas.map((a) => a.ficha.id));
-  const deTipo = tipo === "todas" ? alertas : alertas.filter((a) => a.tipo === tipo);
+  /* Una tarjeta por jugador (30/11/2026): Embadje salía tres veces (puesto, perfil y edad). */
+  const deTipo = agrupaPorJugador(tipo === "todas" ? alertas : alertas.filter((a) => a.tipo === tipo));
+  const cuantosDe = (t: TipoAlerta) => new Set(alertas.filter((a) => a.tipo === t).map((a) => a.ficha.id)).size;
+  const jugadoresConAviso = enAlertas.size;
   const mostradas = verTodas ? deTipo : deTipo.slice(0, 12);
   const ficha = abierto ? (scout.fichas.find((f) => f.id === abierto) ?? null) : null;
   const ambasFuentes = scout.fichas.filter((f) => f.indiceWy != null && f.indiceOp != null).length;
@@ -132,9 +123,9 @@ export function ScoutJugadores() {
       />
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Cifra valor={scout.fichas.length} texto={`jugadores con ${MINUTOS_REFERENCIA}′ o más en los dos grupos`} />
+        <Cifra valor={scout.fichas.length} texto={`jugadores con ${MINUTOS_REFERENCIA}′ o más en los dos grupos: la vara de todos los percentiles`} />
         <Cifra valor={ambasFuentes} texto="con Wyscout y Opta a la vez" />
-        <Cifra valor={alertas.length} texto="avisos con los filtros de ahora" />
+        <Cifra valor={jugadoresConAviso} texto={`jugadores con aviso (${alertas.length} avisos) con los filtros de ahora`} />
         <Cifra
           valor={<span className="text-base sm:text-lg">{[scout.hayOpta && scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.hayWyscout && scout.wyHasta && `WY ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</span>}
           texto="hasta dónde llega cada fuente"
@@ -199,14 +190,16 @@ export function ScoutJugadores() {
               setTipo(t);
               setVerTodas(false);
             }}
-            options={[{ key: "todas", label: `Todos (${alertas.length})` }, ...TIPOS_ALERTA.filter((t) => alertas.some((a) => a.tipo === t.key)).map((t) => ({ key: t.key, label: `${ETIQUETA_TIPO[t.key]} (${alertas.filter((a) => a.tipo === t.key).length})` }))]}
+            options={[{ key: "todas", label: `Todos (${jugadoresConAviso})` }, ...TIPOS_ALERTA.filter((t) => alertas.some((a) => a.tipo === t.key)).map((t) => ({ key: t.key, label: `${ETIQUETA_TIPO[t.key]} (${cuantosDe(t.key)})` }))]}
           />
         </div>
-        <p className="mt-1 text-[12px] text-white/50">{tipo === "todas" ? "Puesto: los tres mejores de cada uno. Perfil: los dos mejores de cada perfil. Edad: el mejor sub-21 y sub-23 de cada puesto. Pico: una métrica en P97 o más." : TIPOS_ALERTA.find((t) => t.key === tipo)?.explica}</p>
+        <p className="mt-1 text-[12px] text-white/50">
+          {tipo === "todas" ? "Puesto: los tres mejores de cada uno. Perfil: los dos mejores de cada perfil. Edad: el mejor sub-21 y sub-23 de cada puesto. Pico: una métrica en P97 o más." : TIPOS_ALERTA.find((t) => t.key === tipo)?.explica} Una tarjeta por jugador, con todas sus etiquetas; el índice es contra los de su puesto de los dos grupos con {MINUTOS_REFERENCIA}′ o más.
+        </p>
         {mostradas.length > 0 ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {mostradas.map((a) => (
-              <TarjetaAlerta key={a.id} alerta={a} onAbre={() => setAbierto(a.ficha.id)} />
+              <TarjetaAviso key={a.id} aviso={a} onAbre={() => setAbierto(a.ficha.id)} />
             ))}
           </div>
         ) : (
@@ -214,7 +207,7 @@ export function ScoutJugadores() {
         )}
         {deTipo.length > mostradas.length && (
           <button type="button" onClick={() => setVerTodas(true)} className="mt-3 rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:bg-white/[0.06] hover:text-white">
-            Ver los {deTipo.length} avisos
+            Ver los {deTipo.length} jugadores con aviso
           </button>
         )}
       </section>
@@ -240,7 +233,7 @@ export function ScoutJugadores() {
       </section>
 
       {/* CLASIFICACIÓN */}
-      <Clasificacion fichas={visibles} onAbre={setAbierto} />
+      <Clasificacion fichas={visibles} minutos={filtros.minutos} total={scout.fichas.length} onAbre={setAbierto} />
 
       <div className="mt-6">
         <LeyendaPercentil poblacion="los de su puesto de los dos grupos" />
@@ -258,9 +251,10 @@ export function ScoutJugadores() {
 function Motivo({ m }: { m: Lectura }) {
   return (
     <li className="flex min-w-0 items-center gap-2 text-[12px]">
-      <span className="min-w-0 flex-1 truncate text-white/75" title={m.nombre}>
+      <span className="min-w-0 flex-1 truncate text-white/75" title={m.inverso ? `${m.nombre} (menos es mejor)` : m.nombre}>
         {m.nombre}
       </span>
+      {m.inverso && <MenosEsMejor />}
       <span className="shrink-0 tabular-nums text-white/55">{m.texto}</span>
       <ChipP p={m.percentil} />
       <SelloFuente fuente={m.fuente} />
@@ -268,18 +262,27 @@ function Motivo({ m }: { m: Lectura }) {
   );
 }
 
-function TarjetaAlerta({ alerta, onAbre }: { alerta: AlertaJugador; onAbre: () => void }) {
-  const f = alerta.ficha;
+function TarjetaAviso({ aviso, onAbre }: { aviso: AvisoJugador; onAbre: () => void }) {
+  const f = aviso.ficha;
+  const alerta = aviso.alertas[0];
+  const tipos = [...new Set(aviso.alertas.map((a) => a.tipo))];
   const Icono = ICONO_TIPO[alerta.tipo];
   return (
     <article className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]" style={f.equipo.esCastilla ? { boxShadow: `inset 3px 0 0 ${ORO}` } : undefined}>
       <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
         <Icono size={12} className="text-[#C8A96B]" aria-hidden />
-        {ETIQUETA_TIPO[alerta.tipo]}
+        {tipos.map((t) => ETIQUETA_TIPO[t]).join(" · ")}
         {f.franja && <span className="rounded-full border border-white/10 px-1.5 py-px normal-case tracking-normal text-white/65">{f.franja}</span>}
         <span className="ml-auto normal-case tracking-normal">{CORTO_GRUPO[f.equipo.grupo]}</span>
       </div>
       <h3 className="mt-1.5 text-sm font-semibold leading-snug text-white">{alerta.titulo}</h3>
+      {aviso.alertas.length > 1 && (
+        <ul className="mt-0.5 space-y-0.5 text-[11px] leading-snug text-white/55">
+          {aviso.alertas.slice(1).map((a) => (
+            <li key={a.id}>{a.titulo}</li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <button type="button" onClick={onAbre} className="block max-w-full truncate text-left text-base font-bold text-white underline-offset-2 hover:underline">
@@ -309,7 +312,9 @@ function TarjetaAlerta({ alerta, onAbre }: { alerta: AlertaJugador; onAbre: () =
 /* ------------------------------------------------------------------ */
 
 function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador[]; puesto: Puesto | "todos"; destacados: Set<string>; onAbre: (id: string) => void }) {
-  const [ref, ancho] = useAncho<HTMLDivElement>();
+  const [ref, medido] = useAncho();
+  /* Sin medida aún, un ancho de reserva: el SVG se encoge con el contenedor (max-width) y nunca queda en blanco. */
+  const ancho = medido > 0 ? medido : 900;
   const carriles =
     puesto === "todos"
       ? ORDEN_PUESTOS.map((p) => ({ clave: p, rotulo: PUESTOS.find((x) => x.key === p)?.label ?? p, de: fichas.filter((f) => f.puesto === p) }))
@@ -331,8 +336,7 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
 
   return (
     <div ref={ref} className="mt-4 min-w-0">
-      {ancho > 0 && (
-        <svg width={ancho} height={altoTotal} role="img" aria-label="Índice de cada jugador por carril" className="block">
+        <svg width={ancho} height={altoTotal} viewBox={`0 0 ${ancho} ${altoTotal}`} role="img" aria-label="Índice de cada jugador por carril" className="block h-auto max-w-full">
           {marcas.map((v) => (
             <g key={v}>
               <line x1={x(v)} x2={x(v)} y1={0} y2={altoTotal - 22} strokeWidth={v === 50 ? 1.2 : 0.6} strokeDasharray={v === 50 ? "4 3" : undefined} style={{ stroke: tinta(v === 50 ? 0.3 : 0.1) }} />
@@ -345,7 +349,23 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
             const y0 = i * alto + alto / 2 + (ancho < 520 ? 8 : 0);
             const puntos = c.de.map((f) => ({ id: f.id, x: x(f.indice ?? 0), r: radio(f), prioridad: f.equipo.esCastilla ? 3 : destacados.has(f.id) ? 2 : 0 }));
             const dy = colocaEnjambre(puntos, alto - 22);
-            const rotulados = new Set([...c.de].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0)).slice(0, 2).map((f) => f.id));
+            /* Rótulos sin pisarse (30/11/2026): primero los del Castilla, luego los dos mejores; arriba del punto o, si choca, debajo; si tampoco cabe, sólo al pasar el ratón. */
+            const candidatos = [...c.de.filter((f) => f.equipo.esCastilla), ...[...c.de].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0)).slice(0, 2)];
+            const cajas: { x0: number; x1: number; y0: number; y1: number }[] = [];
+            const rotulados = new Map<string, number>();
+            for (const f of candidatos) {
+              if (rotulados.has(f.id)) continue;
+              const cx = x(f.indice ?? 0);
+              const cy = y0 + (dy.get(f.id) ?? 0);
+              const w = apellido(f.nombre).length * 5.8 + 6;
+              for (const ty of [cy - radio(f) - 4, cy + radio(f) + 11]) {
+                const caja = { x0: cx - w / 2, x1: cx + w / 2, y0: ty - 10, y1: ty + 2 };
+                if (cajas.some((b) => caja.x0 < b.x1 && caja.x1 > b.x0 && caja.y0 < b.y1 && caja.y1 > b.y0)) continue;
+                cajas.push(caja);
+                rotulados.set(f.id, ty);
+                break;
+              }
+            }
             return (
               <g key={c.clave}>
                 {i > 0 && <line x1={0} x2={ancho} y1={i * alto} y2={i * alto} strokeWidth={0.6} style={{ stroke: tinta(0.08) }} />}
@@ -378,7 +398,7 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
                           <title>{`${f.nombre} · ${f.equipo.nombre} · ${f.edad ?? "?"} años · índice ${f.indice}`}</title>
                         </circle>
                         {rotulados.has(f.id) && (
-                          <text x={cx} y={cy - radio(f) - 4} textAnchor="middle" fontSize={10} fontWeight={600} style={{ fill: tinta(0.8), pointerEvents: "none" }}>
+                          <text x={cx} y={rotulados.get(f.id)} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 600} style={{ fill: f.equipo.esCastilla ? "var(--rmcf-gold-ink, #C8A96B)" : tinta(0.8), pointerEvents: "none" }}>
                             {apellido(f.nombre)}
                           </text>
                         )}
@@ -389,7 +409,6 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
             );
           })}
         </svg>
-      )}
     </div>
   );
 }
@@ -398,32 +417,39 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
 /*  CLASIFICACIÓN                                                      */
 /* ------------------------------------------------------------------ */
 
-function Clasificacion({ fichas, onAbre }: { fichas: FichaJugador[]; onAbre: (id: string) => void }) {
+function Clasificacion({ fichas, minutos, total, onAbre }: { fichas: FichaJugador[]; minutos: number; total: number; onAbre: (id: string) => void }) {
   const [cuantos, setCuantos] = useState(25);
   const orden = [...fichas].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0));
   if (!orden.length) return null;
   return (
     <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]" aria-labelledby="titulo-clasif">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
-        <h2 id="titulo-clasif" className="flex items-center gap-2 text-sm font-semibold text-white">
-          <Microscope size={15} className="text-[#C8A96B]" aria-hidden /> La clasificación ({orden.length})
-        </h2>
+        <div className="min-w-0">
+          <h2 id="titulo-clasif" className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Microscope size={15} className="text-[#C8A96B]" aria-hidden /> La clasificación ({orden.length})
+          </h2>
+          {orden.length < total && (
+            <p className="mt-0.5 text-[11px] text-white/45">
+              {orden.length} de los {total} de la vara: los que pasan los filtros de ahora ({minutos}′ o más y el resto de filtros). El índice sigue siendo contra los {total}.
+            </p>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[11px] text-white/45">Por índice; pulsa un nombre para abrir su ficha.</p>
           <SelectorModoEquipo />
         </div>
       </header>
       <div className="min-w-0 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-[12px]">
+        <table className="w-full sm:min-w-[640px] text-left text-[12px]">
           <thead className="text-[10px] uppercase tracking-[0.14em] text-white/40">
             <tr>
               <th className="px-4 py-2 font-semibold">#</th>
               <th className="px-2 py-2 font-semibold">Jugador</th>
-              <th className="px-2 py-2 font-semibold">Puesto · perfil</th>
-              <th className="px-2 py-2 text-right font-semibold">Edad</th>
+              <th className="hidden px-2 py-2 font-semibold sm:table-cell">Puesto · perfil</th>
+              <th className="hidden px-2 py-2 text-right font-semibold sm:table-cell">Edad</th>
               <th className="px-2 py-2 text-right font-semibold">Min</th>
               <th className="w-[30%] px-2 py-2 font-semibold">Índice</th>
-              <th className="px-4 py-2 font-semibold">Fuentes</th>
+              <th className="hidden px-4 py-2 font-semibold sm:table-cell">Fuentes</th>
             </tr>
           </thead>
           <tbody>
@@ -438,16 +464,16 @@ function Clasificacion({ fichas, onAbre }: { fichas: FichaJugador[]; onAbre: (id
                     <EtiquetaEquipo nombre={f.equipo.nombre} lado={12} />
                   </span>
                 </td>
-                <td className="px-2 py-2 text-white/70">
+                <td className="hidden px-2 py-2 text-white/70 sm:table-cell">
                   {PUESTOS.find((p) => p.key === f.puesto)?.corto}
                   {f.perfil && <span className="block text-[11px] text-white/50">{f.perfil.nombre}</span>}
                 </td>
-                <td className="px-2 py-2 text-right tabular-nums text-white/70">{f.edad ?? ""}</td>
+                <td className="hidden px-2 py-2 text-right tabular-nums text-white/70 sm:table-cell">{f.edad ?? ""}</td>
                 <td className="px-2 py-2 text-right tabular-nums text-white/70">{f.minutos}</td>
                 <td className="px-2 py-2">
                   <BarraNota valor={f.indice ?? 0} />
                 </td>
-                <td className="px-4 py-2">
+                <td className="hidden px-4 py-2 sm:table-cell">
                   <span className="flex gap-1">
                     {f.indiceWy != null && <SelloFuente fuente="wyscout" />}
                     {f.indiceOp != null && <SelloFuente fuente="opta" />}

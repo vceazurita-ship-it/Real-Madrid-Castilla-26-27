@@ -777,7 +777,7 @@ export default function ABPZoneMap({
         /* Balance ocupación vs. peligro concedido */
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <p className="text-xs uppercase tracking-wide text-zinc-400">
-            {def ? "Ocupación vs. peligro concedido" : "Ocupación vs. peligro"}
+            {def ? "Ocupación frente a goles esperados concedidos, por zona" : "Ocupación frente a goles esperados, por zona"}
           </p>
 
           <p className="mt-1 text-[12px] leading-snug text-zinc-500">
@@ -791,13 +791,19 @@ export default function ABPZoneMap({
             /* 20/11/2026 (jueces, ronda 5): la base en una línea; el detalle, desplegable. */
             <details className="group mt-1 text-[12px] leading-snug text-white/60">
               <summary className="cursor-pointer list-none">
-                Base: {[conOcupacion > 0 ? `${conOcupacion} ${conOcupacion === 1 ? "acción" : "acciones"}` : "", rematesConZona > 0 ? `${rematesConZona} ${rematesConZona === 1 ? "remate" : "remates"}` : ""].filter(Boolean).join(" · ")}
-                {rows.length > conOcupacion ? ` de ${rows.length}` : ""}{" "}
+                {/* 30/11/2026 (jueces): «91 acciones · 29 remates de 107» no cuadraba con el campo; cada base dice de qué es. */}
+                Base:{" "}
+                {[
+                  conOcupacion > 0 ? `ocupación, ${conOcupacion}${rows.length > conOcupacion ? ` de ${rows.length}` : ""} ${rows.length === 1 ? "acción" : "acciones"} (las que la tienen apuntada)` : "",
+                  rematesConZona > 0 ? `goles esperados, ${rematesConZona} ${rematesConZona === 1 ? "remate" : "remates"} con zona` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}{" "}
                 <span aria-hidden className="text-white/40 group-open:hidden">ⓘ</span>
               </summary>
               <p className="mt-1 text-white/50">
                 {conOcupacion > 0 ? `${conOcupacion} ${conOcupacion === 1 ? "acción" : "acciones"} con ocupación apuntada. ` : ""}
-                Sólo las cuatro zonas del área; lo de fuera, bajo el campo.
+                Las cuatro zonas son las tres del área (primer palo, 6 m / penalti, segundo palo) y la frontal; lo de fuera, bajo el campo. No es la misma base que el titular del campo, que cuenta dónde cae el envío.
                 {/* 20/11/2026 (jueces, ronda 4): «28 acciones con remate» y «29 remates» no son un error. */}
                 {/* 27/11/2026 (ronda 10): el código cuenta UN remate por fila (la zona de remate apuntada); la frase del rechace no cuadraba. */}
                 {rematesConZona > 0 ? " Remates: uno por acción, el de la zona de remate apuntada en la hoja; si la hoja apunta zona de remate en una acción cuyo desenlace no es remate (o al revés), esta base y la de las acciones con remate no coinciden." : ""}

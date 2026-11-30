@@ -163,7 +163,7 @@ function EscalaIndices({
   /* 27/11/2026 (fútbol, ronda 10): «por encima» es más de 50; quien está en 50 justo, en la media. */
   const arriba = firmes.filter((f) => f.indice > 50).length;
   const enMedia = firmes.filter((f) => f.indice === 50).length;
-  const pocosComparables = filas.some((f) => !f.corta && f.comparables !== undefined && f.comparables > 0 && f.comparables < COMPARABLES_FIRMES);
+  const pocosComparables = filas.some((f) => f.comparables !== undefined && f.comparables > 0 && f.comparables < COMPARABLES_FIRMES);
   const mejor = firmes[0];
   /* 16/11/2026 (jueces): «suben» con el MISMO criterio que la cifra
      «Mejoran respecto a 25/26» (450′ o más el año pasado, más de 3 puntos);
@@ -220,8 +220,8 @@ function EscalaIndices({
                       punto con anillo discontinuo. */}
                   {f.comparables !== undefined && f.comparables > 0 && f.comparables < COMPARABLES_FIRMES && (
                     <span className="ml-1 font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]" title={`Tendencia: su puesto tiene ${f.comparables} comparables (menos de ${COMPARABLES_FIRMES})`}>
-                      {/* 28/11/2026 (análisis y marketing, estilo): la palabra, no sólo el símbolo. */}
-                      * tendencia · {f.comparables} comparables
+                      {/* 30/11/2026 (jueces): «* tendencia · 24 comparables» se repetía en 16 de 19 filas; en la fila, sólo el asterisco; la cuenta, una vez por puesto en la leyenda. */}
+                      *
                     </span>
                   )}
                 </span>
@@ -279,7 +279,10 @@ function EscalaIndices({
         {pocosComparables && (
           <span className="inline-flex items-center gap-1.5">
             <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: ORO, outline: `2px dashed ${ORO}`, outlineOffset: "2px" }} />
-            * tendencia: su puesto tiene menos de {COMPARABLES_FIRMES} comparables (jugadores de su posición y edad en la categoría contra los que se mide)
+            * tendencia: su puesto tiene menos de {COMPARABLES_FIRMES} comparables (jugadores de su posición y edad en la categoría contra los que se mide):{" "}
+            {[...new Map(filas.filter((f) => f.comparables !== undefined && f.comparables > 0 && f.comparables < COMPARABLES_FIRMES).map((f) => [f.puesto, f.comparables!])).entries()]
+              .map(([p, n]) => `${p} ${n}`)
+              .join(" · ")}
           </span>
         )}
         <span>Raya: 50, la media de su puesto; más es mejor · al lado de cada uno, su ficha, su seguimiento y sus notas · la tabla entera, en «Detalle»</span>

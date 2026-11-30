@@ -4,7 +4,7 @@
 | RENDIMIENTO POR FRANJA DE MINUTOS (21/11/2026, idea de X)
 |
 | Cada jugador del Castilla contra los de su puesto de la categoría (la edad
-| del grupo elegido) que han jugado lo mismo que él: 60-270′, 270-900′ o más
+| del grupo elegido) que han jugado lo mismo que él: 90-270′, 270-900′ o más
 | de 900′. Así el suplente se mide con suplentes y el titular con titulares.
 |
 | Al lado del percentil va uno «ajustado», que lo acerca a 50 (la media del
@@ -25,12 +25,13 @@ import { useMemo, useState } from "react";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
 import { esNuestro, puestoDe, PUESTOS, type Puesto } from "@/lib/data-analisis/individual";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
-import { indiceDe, percentilesDe, REFERENCIAS, type Referencia } from "@/lib/comparativa-u21";
+import { indiceDe, MINUTOS_PARA_INDICE, percentilesDe, REFERENCIAS, type Referencia } from "@/lib/comparativa-u21";
 
 type Franja = "corta" | "media" | "larga";
 
+/* 30/11/2026: la franja corta empieza en el mismo umbral que el índice (antes, 60′ aquí y 90′ arriba). */
 export const FRANJAS: { key: Franja; label: string; min: number; max: number }[] = [
-  { key: "corta", label: "60-270′", min: 60, max: 270 },
+  { key: "corta", label: `${MINUTOS_PARA_INDICE}-270′`, min: MINUTOS_PARA_INDICE, max: 270 },
   { key: "media", label: "270-900′", min: 270, max: 900 },
   { key: "larga", label: "Más de 900′", min: 900, max: Infinity },
 ];
@@ -269,7 +270,7 @@ export function PorMinutos({
       <p className="mt-3 text-[11px] text-white/45">
         Hueco: su percentil en la franja · lleno: el ajustado · raya: 50. «Muestra corta»: {BRUTO_ALTO} o más de percentil
         que, con sus minutos, se queda por debajo de {DESTACA} ajustado. «Tendencia»: menos de {FRANJA_CORTA} en su franja.
-        {sinFranja.length > 0 && ` Con menos de 60′ no entran: ${sinFranja.join(", ")}.`}
+        {sinFranja.length > 0 && ` Con menos de ${MINUTOS_PARA_INDICE}′ no tienen índice ni franja: ${sinFranja.join(", ")}.`}
         {sinComparables.length > 0 &&
           ` Sin comparables de su puesto en su franja (o sin métricas de su puesto en ella), no salen: ${sinComparables.join(", ")}.`}
       </p>

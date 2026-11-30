@@ -153,6 +153,15 @@ const resultadoConSentido = (marcador: string) => {
   return `${a > b ? "ganado" : a < b ? "perdido" : "empate"} ${marcador}`;
 };
 
+/** 30/11/2026 (jueces): el marcador con el color de G/E/P, como la racha del Histórico. */
+const claseResultado = (marcador: string) => {
+  const [a, b] = marcador.split("-").map(Number);
+
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return "";
+
+  return a > b ? "font-semibold text-emerald-600" : a < b ? "font-semibold text-red-600" : "font-semibold text-amber-600";
+};
+
 /** «16:15» de los minutos de una cita (pueden pasar de 1440: la vuelta de madrugada). */
 const horaDeMinutos = (m: number) => {
   const d = ((Math.round(m) % 1440) + 1440) % 1440;
@@ -1361,25 +1370,27 @@ export default function CalendarGeneralPage() {
                     title={sesionDia.principal ? `${sesionDia.principal} (el contenido, en el calendario de contenidos)` : "Sesión"}
                   >
                     {/* 27/11/2026 (jueces): sin la fase ni el nombre de la tarea, que ya están en /micro_calendar; aquí, sesión y minutos. */}
-                    <p className="text-[10px] font-semibold text-white/85 md:text-[11px]">
+                    <p className="text-[11px] font-semibold text-white/85">
                       {/* 20/11/2026 (fútbol, ronda 5): sin minutos, cuántas tareas, para que la fila mida lo mismo. */}
+                      {/* 30/11/2026 (jueces): el mismo formato en todas («Sesión · …»); antes unas decían «Sesión hecha» y otras no. */}
                       {sesionDia.planificado
                         ? "Planificada"
                         : sesionDia.minutos > 0
                           ? `Sesión · ${formatMinutes(sesionDia.minutos)}`
                           : sesionDia.tareas
-                            ? `Sesión hecha · ${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}`
-                            : "Sesión hecha"}
+                            ? `Sesión · ${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}`
+                            : "Sesión"}
                     </p>
                     {sesionDia.noHechas?.length ? (
-                      <p className="text-[10px] leading-tight text-white/50 md:text-[11px]" title="Estaba en el plan y no se hizo (según los equipos de Jugadores sesión)">
-                        <span className="line-through decoration-white/40">{sesionDia.noHechas.join(", ")}</span> · no se hizo
+                      /* 30/11/2026 (jueces): «Partido Condicionado · no se hizo» se leía como que la sesión no se hizo; es una tarea prevista que se quedó fuera. */
+                      <p className="text-[11px] leading-tight text-white/50" title="Estaba en el plan y no se hizo (según los equipos de Jugadores sesión); la sesión sí se hizo">
+                        {sesionDia.noHechas.length === 1 ? "Tarea prevista que no se hizo" : "Tareas previstas que no se hicieron"}: {sesionDia.noHechas.join(", ")}
                       </p>
                     ) : null}
                     {/* 17/11/2026 (r20, jueces): la carga del entreno hecho, con su base al pasar por encima. */}
                     {!sesionDia.planificado && sesionDia.ua ? (
                       <p
-                        className="text-[10px] font-semibold tabular-nums text-white/75 md:text-[11px]"
+                        className="text-[11px] font-semibold tabular-nums text-white/75"
                         title={`UA = minutos × intensidad (1-10) · ${sesionDia.conCarga} de ${sesionDia.tareas} tareas con tiempo e intensidad`}
                       >
                         {Math.round(sesionDia.ua)} UA
@@ -1397,18 +1408,20 @@ export default function CalendarGeneralPage() {
                           return md ? `&md=${encodeURIComponent(md)}` : "";
                         })()}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="block text-[10px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline md:text-[11px]"
+                        className="block min-h-8 text-[11px] font-semibold leading-8 text-[#C8A96B] underline-offset-2 hover:underline"
                       >
                         Ver la sesión →
                       </Link>
-                    ) : null}
-                    <Link
-                      href="/micro_calendar"
-                      onClick={(e) => e.stopPropagation()}
-                      className="block text-[10px] font-semibold text-sky-300 underline-offset-2 hover:underline md:text-[11px]"
-                    >
-                      Contenidos →
-                    </Link>
+                    ) : (
+                      /* 30/11/2026 (jueces): un solo enlace por sesión; sin su día en Microciclos, el calendario de contenidos. */
+                      <Link
+                        href="/micro_calendar"
+                        onClick={(e) => e.stopPropagation()}
+                        className="block min-h-8 text-[11px] font-semibold leading-8 text-sky-300 underline-offset-2 hover:underline"
+                      >
+                        Contenidos →
+                      </Link>
+                    )}
                   </div>
                 )}
                 {autoVisible.map((auto) =>
@@ -1423,13 +1436,13 @@ export default function CalendarGeneralPage() {
                       {modoEquipo !== "nombre" && (
                       <div className="flex items-center gap-1">
                         <EscudoMini url={escudoDe(auto.enCasa ? NOSOTROS : auto.rival)} nombre={auto.enCasa ? "RM Castilla" : auto.rival} />
-                        <span className="shrink-0 text-[10px] font-semibold text-[#C8A96B]">vs</span>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#C8A96B]">vs</span>
                         <EscudoMini url={escudoDe(auto.enCasa ? auto.rival : NOSOTROS)} nombre={auto.enCasa ? auto.rival : "RM Castilla"} />
                       </div>
                       )}
                       {/* 07/11/2026: nombre corto del club en la casilla (el completo, al tocar); resultado si ya se jugó.
                           30/11/2026: en «Escudo», sin el nombre si el rival tiene escudo (va en el title de la casilla). */}
-                      <p className="mt-0.5 truncate text-[10px] font-semibold md:text-[11px]">
+                      <p className="mt-0.5 truncate text-[11px] font-semibold">
                         {auto.jornada ? `J${String(auto.jornada).padStart(2, "0")}` : ""}
                         {modoEquipo === "escudo" && escudoDe(auto.rival) ? null : (
                           <>
@@ -1439,9 +1452,17 @@ export default function CalendarGeneralPage() {
                           </>
                         )}
                       </p>
-                      <p className="text-[10px] text-white/60 md:text-[10px]">
+                      <p className="text-[11px] text-white/60">
                         {/* 16/11/2026: el resultado con su sentido («ganado 1-0», el Castilla primero); sin jugar, la hora. */}
-                        {[auto.enCasa ? "En casa" : "Fuera", auto.marcador ? resultadoConSentido(auto.marcador) : auto.hora].filter(Boolean).join(" · ")}
+                        {auto.enCasa ? "En casa" : "Fuera"}
+                        {auto.marcador ? (
+                          <>
+                            {" · "}
+                            <span className={claseResultado(auto.marcador)}>{resultadoConSentido(auto.marcador)}</span>
+                          </>
+                        ) : auto.hora ? (
+                          ` · ${auto.hora}`
+                        ) : null}
                       </p>
                       {/* 16/11/2026 (jueces): el partido lleva a lo suyo desde la propia casilla, sin abrir el día. */}
                       <Link
@@ -1453,7 +1474,7 @@ export default function CalendarGeneralPage() {
                             : (enlacesDelRival(jornadasRivales, auto.rival, auto.fecha)[0]?.href ?? "/match-preparation")
                         }
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-0.5 block text-[10px] font-semibold text-sky-300 underline-offset-2 hover:underline md:text-[11px]"
+                        className="mt-0.5 block text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
                       >
                         {auto.marcador ? "Informe →" : "Plan de partido →"}
                       </Link>
@@ -1464,7 +1485,7 @@ export default function CalendarGeneralPage() {
                           <Link
                             href={`/desplazamiento?jornada=${auto.jornada}`}
                             onClick={(ev) => ev.stopPropagation()}
-                            className="text-[10px] font-semibold text-sky-300 underline-offset-2 hover:underline md:text-[11px]"
+                            className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
                           >
                             Desplazamiento
                           </Link>
@@ -1478,7 +1499,7 @@ export default function CalendarGeneralPage() {
                                 key={e.texto}
                                 {...e.golesEnVideo}
                                 title={e.title}
-                                className="text-left text-[10px] font-semibold text-sky-300 underline-offset-2 hover:underline md:text-[11px]"
+                                className="text-left text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
                               >
                                 ▶ Sus goles
                               </BotonGolesEnVideo>
@@ -1488,7 +1509,7 @@ export default function CalendarGeneralPage() {
                                 href={e.href}
                                 title={e.title}
                                 onClick={(ev) => ev.stopPropagation()}
-                                className="text-[10px] font-semibold text-sky-300 underline-offset-2 hover:underline md:text-[11px]"
+                                className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
                               >
                                 {e.texto}
                               </Link>
@@ -1503,7 +1524,7 @@ export default function CalendarGeneralPage() {
                   <p
                     key={auto.id}
                     title={[auto.titulo, auto.detalle, auto.hora].filter(Boolean).join(" · ")}
-                    className="flex min-w-0 items-start gap-1 rounded-md border border-purple-400/30 bg-purple-400/10 px-1 py-0.5 text-[10px] leading-tight text-white/80 md:text-[11px]"
+                    className="flex min-w-0 items-start gap-1 rounded-md border border-purple-400/30 bg-purple-400/10 px-1 py-0.5 text-[11px] leading-tight text-white/80"
                   >
                     <span aria-hidden className={cn("mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full", AUTO_THEMES[auto.clase].dot)} />
                     {/* 16/11/2026 (jueces): el viaje abre su desplazamiento desde la casilla. */}
@@ -1531,24 +1552,24 @@ export default function CalendarGeneralPage() {
                   >
                     <p
                       title={event.titulo}
-                      className="line-clamp-2 break-words text-[10px] font-semibold md:text-[11px]"
+                      className="line-clamp-2 break-words text-[11px] font-semibold"
                     >
                       {event.titulo}
                     </p>
 
-                    <p className="text-[10px] text-white/60 md:text-[10px]">
+                    <p className="text-[11px] text-white/60">
                       {TYPE_THEMES[event.tipo]?.label ?? event.tipo}
                       {event.hora ? ` · ${event.hora}` : ""}
                     </p>
 
-                    <p className="truncate text-[10px] text-white/40 md:text-[10px]">
+                    <p className="truncate text-[11px] text-white/40">
                       {event.responsable}
                     </p>
                   </div>
                 ))}
 
                 {hidden > 0 && (
-                  <p className="pt-0.5 text-center text-[10px] font-medium text-[#C8A96B]/80">
+                  <p className="pt-0.5 text-center text-[11px] font-medium text-[#C8A96B]/80">
                     +{hidden} más
                   </p>
                 )}
