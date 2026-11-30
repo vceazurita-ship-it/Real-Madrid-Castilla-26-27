@@ -129,6 +129,16 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): pases en profundidad y duelo aéreo",
+        filas: [
+          {
+            que: "Pases en profundidad y duelo aéreo",
+            es: "Rival y categoría → De un vistazo (?area=equipo), debajo de «Progresar y pisar área»: plano con todos los equipos de su competición, pases en profundidad completados por partido (horizontal) frente a % de duelos aéreos ganados (vertical), con las dos medias de la liga en raya; el rival en azul y el Castilla en oro; el tamaño del punto, cuántos duelos aéreos juega por partido. Al lado, la frase de su vía (por abajo, por arriba con segunda jugada, las dos o ninguna), sus cifras con el puesto en la liga, una tabla con la misma pareja en la temporada, en sus últimos 5 partidos (con la diferencia) y la del Castilla, si ha cambiado últimamente y qué hacemos con la última línea y el central",
+            cuenta: "Wyscout, informes de equipo (columnas «Pases en profundidad completados», «Duelos aéreos» y «Duelos aéreos · ganados»), partidos de la competición con los filtros de arriba; equipos con 2 partidos o más. Profundidad y duelos: media por partido; % aéreo: ganados sumados ÷ disputados sumados × 100. Medias de la liga: media de los equipos. «Por abajo»: 10 % o más por encima de la media de profundidad; «por arriba»: 2 puntos o más por encima de la media aérea. Cambio en los últimos 5: ±15 % (al menos 0,5) en profundidad o ±3 puntos en aéreos. Wyscout no da los pases en profundidad intentados: el acierto no se puede calcular y no se pinta (components/data/ProfundidadAereo.tsx)",
+          },
+        ],
+      },
+      {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
           { que: "Post del partido: carga y goles", es: "Si Opta no contesta en 8 s, el post se pinta con lo que haya y lo de Opta entra al llegar. Si Wyscout no llega, se vuelve a pedir solo (hasta dos veces, a los 20 s) y el estado se ve en la cabecera, junto a «Actualizar datos», no en el cuerpo. Mientras llega el vídeo de los goles, cada gol dice su minuto, su goleador y desde dónde fue el tiro (dentro o fuera del área, a cuántos metros, de cabeza, situación; coordenadas de Opta sobre un campo de 105 × 68); si el vídeo no llega en 12 s, «Verlos en Análisis de goles» y «Volver a pedir el vídeo»." },
@@ -421,7 +431,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -2797,8 +2807,8 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/scout-rival-collective",
     titulo: "Scout Colectivo",
     resumen: "Cómo juega el rival como equipo, según el analista y los datos de la categoría.",
-    origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga.",
-    revisada: "2026-11-28",
+    origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Pases en profundidad y duelo aéreo» (dentro de «Datos del rival»): Wyscout, informes de equipo, igual que en Análisis de datos.",
+    revisada: "2026-11-30",
     bloques: [
       {
         titulo: "Lo nuevo (27/11/2026): velocidad de progresión del rival, metros hacia portería por segundo",
