@@ -33,6 +33,8 @@ const LIGAS = [
   { carpeta: "premier", liga: "Premier", minutos: 450 },
   { carpeta: "serie-a", liga: "Serie A", minutos: 450 },
   { carpeta: "champions", liga: "Champions", minutos: 270 },
+  /* 30/11/2026 (el analista: «y la liga francesa»): entra en cuanto la baje la descarga mensual. */
+  { carpeta: "ligue-1", liga: "Ligue 1", minutos: 450 },
 ];
 
 const EDAD_MAXIMA = 28;

@@ -26,6 +26,24 @@ import { GRUPOS_JUGADOR, MINUTOS_MINIMOS, PUESTOS, puestoDe, volumenDelPorcentaj
 
 /** Los minutos con los que se compara en toda la pestaña. */
 const MINUTOS_COMPARA = 450;
+
+/*
+| LA FASE DEL JUEGO EN LA RADIOGRAFÍA DE WYSCOUT (30/11/2026, el analista: «una
+| comparativa general y otras más específicas por fases del juego que con un
+| clic se puedan cambiar»). Cada fase, los grupos de métricas de Wyscout que la
+| cuentan; «Balón parado» y «Disciplina» sólo en la general.
+*/
+type FaseW = "general" | "finalizar" | "crear" | "construir" | "defender" | "presion" | "porteria";
+const FASES_W: { clave: FaseW; nombre: string; grupos: string[]; titulo: string }[] = [
+  { clave: "general", nombre: "General", grupos: [], titulo: "Todas las métricas de su puesto" },
+  { clave: "finalizar", nombre: "Finalizar", grupos: ["Valor gol", "Ocupación del área"], titulo: "Goles, xG, remates y toques en el área" },
+  { clave: "crear", nombre: "Crear", grupos: ["Creación"], titulo: "Asistencias, xA, pases clave, centros y regates" },
+  { clave: "construir", nombre: "Progresar y circular", grupos: ["Progresión", "Circulación"], titulo: "Pases, pases progresivos, conducciones y pases al último tercio" },
+  { clave: "defender", nombre: "Defender y duelos", grupos: ["Defensa", "Duelos"], titulo: "Duelos, aéreos, intercepciones y entradas" },
+  { clave: "presion", nombre: "Presión y transición", grupos: ["Presión y transición"], titulo: "Recuperaciones altas, contraataques y pérdidas" },
+  { clave: "porteria", nombre: "Portería", grupos: ["Portería"], titulo: "Paradas, goles evitados y salidas" },
+];
+const enFaseW = (fase: FaseW, grupo: string) => fase === "general" || FASES_W.find((f) => f.clave === fase)!.grupos.includes(grupo);
 /** Acciones mínimas para dar una carencia por firme: un solo corte en el filtro, en «A vigilar» y en el rótulo «tendencia». */
 const MUESTRA_MIN = 15;
 /** Por debajo de este percentil es carencia real; de ahí a p65 es «en la media» y no lleva tarea. */
@@ -57,6 +75,7 @@ import type { RatingsSeason } from "@/lib/ratings/types";
 import { RadiografiaPercentiles } from "@/components/data/visual/RadiografiaPercentiles";
 import { ComparaElite, cunasDe, idElite, type JugadorElite } from "@/components/individual/ComparaElite";
 import { OptaPuesto } from "@/components/individual/OptaPuesto";
+import { ComoComparamos, Pastillas, percentilEnPalabras } from "@/components/individual/CompararCon";
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
 import { MarcoGrafico, usePesos, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import type { Puesto } from "@/lib/data-analisis/individual";
@@ -66,7 +85,7 @@ const AZUL = "#4F8FE8";
 const ROJO = "#E5484D";
 const VERDE = "#1B9E77";
 /* Primera, Premier, Serie A y Champions: colores que no se confunden con bueno (verde) y malo (rojo), ni con la categoría (azul). */
-const COLOR_LIGA: Record<string, string> = { Primera: "#A78BFA", Premier: "#22D3EE", "Serie A": "#F472B6", Champions: "#94A3B8" };
+const COLOR_LIGA: Record<string, string> = { Primera: "#A78BFA", Premier: "#22D3EE", "Serie A": "#F472B6", Champions: "#94A3B8", "Ligue 1": "#34D399" };
 const colorLiga = (liga: string) => COLOR_LIGA[liga] ?? "#A78BFA";
 
 /** /api/data-elite: los «Search results» de Primera, Premier, Serie A y Champions, menores de 28 con 450′ (270′ en la Champions). */
@@ -332,6 +351,8 @@ export function AreaMejora({
 
     return {
       mapa,
+      delPuesto,
+      deSuEdad,
       cunas: cunasDe(contraTodos),
       fila,
       puesto,
@@ -390,6 +411,50 @@ export function AreaMejora({
   /* El buscador libre del cara a cara: cualquier edad y puesto de las dos ligas (18/11/2026). */
   const eliteTodos = useMemo<JugadorElite[]>(() => (elite?.todos ? elite.todos.flatMap((l) => l.jugadores.map((j) => ({ ...j, liga: l.liga }))) : []), [elite]);
 
+  /*
+  | LA RADIOGRAFÍA CON VARA Y FASE (30/11/2026). «Comparar con»: toda la
+  | categoría de su puesto, los de su edad (±3) o una liga de élite de Wyscout
+  | (todas las edades de su puesto, 450′; la Champions, 270′). Sus cifras son
+  | siempre las de Primera RFEF. «Fase del juego»: sólo las métricas de esa fase.
+  */
+  const [varaW, setVaraW] = useState<string>("categoria");
+  const [faseW, setFaseW] = useState<FaseW>("general");
+  const radiografia = useMemo(() => {
+    if (!analisis) return null;
+    const { fila, puesto } = analisis;
+    const puestoTxt = (PUESTOS.find((p) => p.key === puesto)?.label ?? String(puesto)).toLowerCase();
+    let pares: FilaJugador[];
+    let quienes: string;
+    let minimo = analisis.minimo;
+    if (varaW === "categoria") {
+      pares = analisis.delPuesto;
+      quienes = `${puestoTxt} de la categoría (los dos grupos de Primera RFEF)`;
+    } else if (varaW === "edad") {
+      pares = analisis.deSuEdad;
+      quienes = `${puestoTxt} de la categoría de ${Math.max(15, fila.edad - 3)} a ${fila.edad + 3} años`;
+    } else {
+      const liga = elite?.todos?.find((l) => l.liga === varaW);
+      minimo = varaW === "Champions" ? 270 : MINUTOS_COMPARA;
+      pares = (liga?.jugadores ?? []).filter((j) => j.minutos >= minimo && puestoDe(j.posicion) === puesto);
+      quienes = `${puestoTxt} de ${varaW === "Champions" ? "la Champions League" : varaW === "Primera" ? "LaLiga" : varaW === "Premier" ? "la Premier League" : `la ${varaW}`}`;
+    }
+    const todas = percentilesDe(fila, pares, puesto).filter((p) => !/penalti/i.test(p.metrica.nombre));
+    const ps = todas.filter((p) => enFaseW(faseW, p.metrica.grupo));
+    const fasesConDatos = new Set(FASES_W.filter((f) => todas.some((p) => enFaseW(f.clave, p.metrica.grupo) && p.valor !== 0)).map((f) => f.clave));
+    const ordenados = [...ps].filter((p) => p.valor !== 0).sort((a, b) => b.percentil - a.percentil);
+    return {
+      n: pares.length,
+      minimo,
+      quienes,
+      cunas: cunasDe(ps),
+      ps,
+      indice: indiceDe(ps),
+      fasesConDatos,
+      arriba: ordenados.filter((p) => p.percentil >= 60).slice(0, 3),
+      abajo: [...ordenados].reverse().filter((p) => p.percentil < 40).slice(0, 3),
+    };
+  }, [analisis, elite, varaW, faseW]);
+
   if (jugadores === null) {
     return (
       <div className="space-y-3" role="status" aria-live="polite">
@@ -427,9 +492,20 @@ export function AreaMejora({
       {analisis ? (
         <>
           {/* Con qué se compara: una sola línea fija para toda la pestaña */}
-          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] text-white/65">
-            <b className="text-white/85">Cómo leerlo:</b> {etiquetaPuesto} con {analisis.minimo}′ o más esta temporada, valores por 90′ (Wyscout). <b className="text-white/85">p98</b> = mejor que el 98 % de con quien se compara; cada bloque dice con quién.
-          </p>
+          <details className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12.5px] leading-relaxed text-white/70" open>
+            <summary className="cursor-pointer font-semibold text-white/90">Cómo comparamos (Wyscout) · con quién se mide cada parte</summary>
+            <p className="mt-1.5">
+              Sus cifras de esta temporada en Primera RFEF ({analisis.fila.minutos}′), <b className="text-white/85">por 90′</b> (sus acciones entre sus minutos, por 90: así se compara igual a quien juega mucho y a quien juega poco). El <b className="text-white/85">percentil</b> dice cuántos de cada 100 tienen una cifra peor que la suya: p50 es justo la mitad, p90 que sólo 10 de cada 100 están por encima.
+            </p>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+              <li><b className="text-white/85">Lo que le distingue y Qué trabajar</b>: frente a los {analisis.nEdad} {etiquetaPuesto.toLowerCase()} de su edad (±3 años) en la categoría con {analisis.minimo}′ o más.</li>
+              <li><b className="text-white/85">Radiografía</b>: tú eliges con quién (la categoría, su edad o una liga de élite) y qué fase del juego.</li>
+              <li><b className="text-white/85">Mapa de su puesto</b>: frente a los {analisis.nPuesto} de la categoría en su puesto (con el filtro de edad que elijas).</li>
+              <li><b className="text-white/85">Momentos del juego</b>: la barra, frente a los de su edad; las marcas de color, frente a la categoría entera y a cada liga de élite (sólo los de su edad ±3 de esas ligas).</li>
+              <li><b className="text-white/85">Frente a la élite y Cara a cara</b>: los de su puesto y edad (±3) en LaLiga, Premier, Serie A y Champions.</li>
+            </ul>
+            <p className="mt-1.5 text-white/55">Con una liga de élite, sus números siguen siendo de Primera RFEF: dicen dónde caerían allí, no que fuera a hacer lo mismo contra rivales de ese nivel. Abajo, el bloque de Opta hace lo mismo con los datos de Opta (y además con la Ligue 1).</p>
+          </details>
 
           {/* En tres líneas, lo que importa (05/11/2026): estaba al final, tras tres pantallas. */}
           {analisis.fuertes[0] && analisis.mejora[0] && (
@@ -529,30 +605,80 @@ export function AreaMejora({
           </div>
 
           {/* Radiografía de percentiles: cada métrica, su valor por 90 y su percentil */}
-          {analisis.cunas.length >= 6 && (
+          {radiografia && (
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white sm:p-5">
-              <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: "#EC4899" }}>Radiografía de percentiles <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a los {analisis.nPuesto} de la categoría</span></h4>
-              <p className="text-[12px] text-white/60">
-                {analisis.fila.edad} años · {analisis.fila.minutos}′ · {analisis.fila.partidos} partidos · percentil frente a los {analisis.nPuesto} de su puesto; alto siempre es mejor.
-              </p>
-              <details className="text-[12px] text-white/50">
-                <summary className="cursor-pointer text-white/65">Cómo leerlo</summary>
-                <p className="mt-1">La cuña rosa llega hasta su percentil (la discontinua es P50); a la derecha con balón, a la izquierda sin balón. En las marcadas con ↓ (menos es mejor) ya está dado la vuelta.</p>
-              </details>
+              <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: "#EC4899" }}>Radiografía de percentiles <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· Wyscout</span></h4>
+              <div className="mb-3 mt-2 space-y-2">
+                <Pastillas
+                  rotulo="Comparar con"
+                  acento="#EC4899"
+                  valor={varaW}
+                  onCambio={setVaraW}
+                  opciones={[
+                    { clave: "categoria", nombre: "Toda la categoría", titulo: "Los de su puesto en los dos grupos de Primera RFEF" },
+                    { clave: "edad", nombre: "Su edad (±3)", titulo: "Los de su puesto y su edad, ±3 años, en la categoría" },
+                    ...(elite?.todos ?? []).map((l) => ({ clave: l.liga, nombre: l.liga === "Primera" ? "LaLiga" : l.liga, titulo: `Los de su puesto en ${l.liga === "Primera" ? "LaLiga" : l.liga}, todas las edades, con ${l.liga === "Champions" ? 270 : MINUTOS_COMPARA}′ o más` })),
+                  ]}
+                />
+                <Pastillas
+                  rotulo="Fase del juego"
+                  acento="#22D3EE"
+                  valor={faseW}
+                  onCambio={setFaseW}
+                  opciones={FASES_W.filter((f) => f.clave !== "porteria" || analisis.puesto === "POR").map((f) => ({ clave: f.clave, nombre: f.nombre, titulo: f.titulo, apagada: !radiografia.fasesConDatos.has(f.clave) }))}
+                />
+              </div>
+              <ComoComparamos
+                ahora={
+                  <>
+                    sus cifras ({analisis.fila.edad} años, {analisis.fila.minutos}′, {analisis.fila.partidos} partidos) frente a los <b className="text-white">{radiografia.n} {radiografia.quienes}</b> con {radiografia.minimo}′ o más
+                    {faseW !== "general" ? <>, sólo en <b className="text-white">{FASES_W.find((f) => f.clave === faseW)!.nombre.toLowerCase()}</b></> : ", en todas las métricas de su puesto"}. Percentil medio:{" "}
+                    <b className="tabular-nums">{radiografia.indice ?? "—"}</b> (50 = la mitad).
+                  </>
+                }
+                ejemplo={
+                  radiografia.arriba[0] || radiografia.abajo[0] ? (
+                    (() => {
+                      const p = (radiografia.arriba[0] ?? radiografia.abajo[0])!;
+                      return (
+                        <>
+                          «{p.metrica.nombre.replace(/ %$/, "")}» <b style={{ color: "#EC4899" }}>p{Math.round(p.percentil)}</b>: {percentilEnPalabras(p.percentil, radiografia.quienes, p.metrica.mejorAlto === false)}. En el gráfico, la cuña llega hasta su percentil (la discontinua es el 50); a la derecha con balón, a la izquierda sin balón; las de ↓ (menos es mejor) ya van dadas la vuelta.
+                        </>
+                      );
+                    })()
+                  ) : undefined
+                }
+              />
+              {(radiografia.arriba.length > 0 || radiografia.abajo.length > 0) && (
+                <div className={`mt-3 grid gap-2 text-[12.5px] ${radiografia.arriba.length && radiografia.abajo.length ? "sm:grid-cols-2" : ""}`}>
+                  {radiografia.arriba.length > 0 && (
+                    <p><b style={{ color: VERDE }}>Por encima:</b> {radiografia.arriba.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
+                  )}
+                  {radiografia.abajo.length > 0 && (
+                    <p><b style={{ color: ROJO }}>Por debajo:</b> {radiografia.abajo.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
+                  )}
+                </div>
+              )}
+              {radiografia.n < 10 ? (
+                <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-[13px] text-white/65">Con esa comparación sólo hay {radiografia.n} {radiografia.quienes} con {radiografia.minimo}′: pocos para ordenar. Elige otra.</p>
+              ) : radiografia.cunas.length < 3 ? (
+                <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-[13px] text-white/65">En esta fase no hay métricas suyas con dato que pintar.</p>
+              ) : (
+              <div className="mt-3">
               <MarcoGrafico tipos={[{ clave: "pizza", nombre: "Radiografía" }, { clave: "barras", nombre: "Barras" }]} tipo={tipoRadiografia} onTipo={(t) => setTipoRadiografia(t as "pizza" | "barras")}>
               {/* La radiografía también en el móvil y la tablet (18/11/2026): por debajo de 620 px se dibuja la compacta. */}
-              {tipoRadiografia === "pizza" && <RadiografiaPercentiles cunas={analisis.cunas} />}
+              {tipoRadiografia === "pizza" && <RadiografiaPercentiles cunas={radiografia.cunas} />}
               {tipoRadiografia === "barras" && (
               <ul className="mt-3 space-y-2 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0">
                 {(["con", "sin"] as const).map((lado) => (
                   <li key={lado}>
                     <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">{lado === "con" ? "Con balón" : "Sin balón"}</p>
                     <ul className="space-y-1.5">
-                      {analisis.cunas.filter((c) => c.lado === lado).map((c) => (
+                      {radiografia.cunas.filter((c) => c.lado === lado).map((c) => (
                         <li key={c.nombre} className="text-[13px]">
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="min-w-0 truncate text-white/80">{c.nombre}</span>
-                            <span className="shrink-0 tabular-nums"><b className="text-white">{c.valor}</b> <span style={{ color: "#EC4899" }}>P{Math.round(c.percentil)}</span> <span className="text-[11px] text-white/45">de {analisis.nPuesto}</span></span>
+                            <span className="shrink-0 tabular-nums"><b className="text-white">{c.valor}</b> <span style={{ color: "#EC4899" }}>P{Math.round(c.percentil)}</span> <span className="text-[11px] text-white/45">de {radiografia.n}</span></span>
                           </div>
                           <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.percentil}%`, background: "#EC4899" }} /></span>
                         </li>
@@ -563,6 +689,8 @@ export function AreaMejora({
               </ul>
               )}
               </MarcoGrafico>
+              </div>
+              )}
             </div>
           )}
 

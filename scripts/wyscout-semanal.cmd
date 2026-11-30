@@ -261,6 +261,9 @@ if defined MES if not exist ".cache\wyscout\elite-serie-a-champions-%MES%.txt" (
   if errorlevel 1 set "ELITE2_OK=0"
   call node scripts\wyscout-liga.mjs "--pais=Europa|Europe" "--competicion=UEFA Champions League" "--competicion-buscador=Europe. UEFA Champions League" "--carpeta=public/data/wys-elite/champions" --solo-jugadores --desatendido >> "%LOG%" 2>&1
   if errorlevel 1 set "ELITE2_OK=0"
+  rem 30/11/2026: tambien la Ligue 1 ("y la liga francesa").
+  call node scripts\wyscout-liga.mjs "--pais=Francia" "--competicion=Ligue 1" "--competicion-buscador=France. Ligue 1" "--carpeta=public/data/wys-elite/ligue-1" --solo-jugadores --desatendido >> "%LOG%" 2>&1
+  if errorlevel 1 set "ELITE2_OK=0"
   if "!ELITE2_OK!"=="1" echo %DATE% %TIME% > ".cache\wyscout\elite-serie-a-champions-%MES%.txt"
 )
 
