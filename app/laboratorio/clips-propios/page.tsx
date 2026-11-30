@@ -103,7 +103,8 @@ export default function ClipsPropiosPage() {
     };
   }, [testigo]);
 
-  const partido = doc?.partidos.find((p) => p.partido === partidoId) ?? doc?.partidos[0];
+  /* 30/11/2026: sin elegir, el último partido CON clips (el del Rayo, sin vídeo en Opta todavía, dejaba la pantalla en blanco). */
+  const partido = doc?.partidos.find((p) => p.partido === partidoId) ?? doc?.partidos.find((p) => p.jugadores.length > 0) ?? doc?.partidos[0];
   const jugador = partido?.jugadores.find((j) => j.playerId === jugadorId) ?? partido?.jugadores[0];
   const claveEd = partido && jugador ? claveCastilla(partido.partido, jugador.playerId) : "";
   const edicion = claveEd ? (ediciones.jugadores[claveEd] ?? null) : null;
@@ -184,6 +185,7 @@ export default function ClipsPropiosPage() {
                         {escudo ? <img src={escudo} alt="" className="h-5 w-5 object-contain" /> : <Film className="h-4 w-4" />}
                         vs {p.rival} · {fechaCorta(p.fecha)}
                         <span className="tabular-nums text-white/50">{p.marcador}</span>
+                        {!p.jugadores.length && <span className="text-[11px] font-normal text-amber-200/80">· vídeo pendiente</span>}
                       </button>
                     );
                   })}
@@ -210,6 +212,12 @@ export default function ClipsPropiosPage() {
                     );
                   })}
                 </div>
+
+                {!partido.jugadores.length && (
+                  <p className="mt-4 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] p-4 text-sm text-amber-100">
+                    Opta todavía no ha publicado el vídeo de este partido, así que aún no hay clips. Se vuelve a intentar solo la noche del partido y cada día a las 6:00; en cuanto Opta lo suba, aparecerán aquí.
+                  </p>
+                )}
 
                 {jugador && (
                   <div className="mt-5 grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">

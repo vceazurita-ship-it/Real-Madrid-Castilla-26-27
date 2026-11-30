@@ -75,6 +75,7 @@ const INTERVALO_S = numero(process.env.INTERVALO_S, 60, 30, 600);
 /* Tantas vueltas seguidas fallando y se para: mejor eso que cinco horas de error. */
 const FALLOS_SEGUIDOS_MAX = 10;
 const SOLO = (process.env.PARTIDO || "").trim();
+const DESDE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.DESDE ?? "") ? process.env.DESDE : "";
 const POR_CHROME = process.argv.includes("--chrome");
 const PUERTO_CHROME = Number(process.env.OPTA_PUERTO ?? 9335);
 
@@ -364,9 +365,9 @@ async function vuelta(S) {
   /* DIA=AAAA-MM-DD (24/11/2026): los partidos de ese día; el repaso de la mañana (opta-directo-vigia.cjs) recoge así los de ayer. */
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(process.env.DIA ?? "") ? process.env.DIA : hoy();
   const juegos = await consulta(
-    `SELECT game.gameId, game.gameDate, game.status FROM game 'g' ${SOLO ? `WHERE game.gameId = '${SOLO.replace(/[^a-z0-9]/gi, "")}' ` : ""}ORDER BY game.gameDate DESC LIMIT 60`, S, "game g");
+    `SELECT game.gameId, game.gameDate, game.status FROM game 'g' ${SOLO ? `WHERE game.gameId = '${SOLO.replace(/[^a-z0-9]/gi, "")}' ` : ""}ORDER BY game.gameDate DESC LIMIT ${DESDE ? 400 : 60}`, S, "game g");
   /* Con PARTIDO, el que sea (también uno ya jugado); si no, los de hoy. */
-  let delDia = juegos.filas.filter((g) => (SOLO ? g[0] === SOLO : String(g[1]).startsWith(dia)));
+  let delDia = juegos.filas.filter((g) => (SOLO ? g[0] === SOLO : DESDE ? String(g[1]) >= DESDE && String(g[1]).slice(0, 10) < hoy() && /played|full/i.test(String(g[2])) : String(g[1]).startsWith(dia)));
   /*
   | 21/11/2026: de 0:00 a 6:00 (Madrid), si hoy no hay partidos, los de AYER.
   | El de las 21:15 del 20/11 se quedó sin directo (GitHub no lanzó las
@@ -382,7 +383,7 @@ async function vuelta(S) {
   let cifras = { cols: [], filas: [] };
   if (ids.length) {
     cifras = await consulta(
-      `SELECT game.gameId as partido, teamId, fullName as equipo, newest(team.game.teamColor) as color, newest(team.game.homeAway) as campo, ${METRICAS.map((m) => `[${m}]`).join(",")} FROM team 't' BY game ${SOLO ? `WHERE game.gameId = '${SOLO.replace(/[^a-z0-9]/gi, "")}' ` : ""}ORDER BY game.gameDate DESC LIMIT 60`,
+      `SELECT game.gameId as partido, teamId, fullName as equipo, newest(team.game.teamColor) as color, newest(team.game.homeAway) as campo, ${METRICAS.map((m) => `[${m}]`).join(",")} FROM team 't' BY game ${SOLO ? `WHERE game.gameId = '${SOLO.replace(/[^a-z0-9]/gi, "")}' ` : DESDE ? `WHERE game.gameId IN (${ids.map((i) => `'${String(i).replace(/[^a-z0-9]/gi, "")}'`).join(",")}) ` : ""}ORDER BY game.gameDate DESC LIMIT ${DESDE ? ids.length * 2 + 10 : 60}`,
       /* El filtro por partido (smid) no lo coge el SSQL: se piden los últimos
          y se criban aquí. */
       S, "team t");
@@ -394,6 +395,13 @@ async function vuelta(S) {
     const suyos = new Set(cifras.filas.filter((f) => esDeEquipo(f[cE])).map((f) => f[0]));
     ids = ids.filter((i) => suyos.has(i));
     delDia = delDia.filter((g) => suyos.has(g[0]));
+  }
+
+  /* DESDE=AAAA-MM-DD (30/11/2026): sólo la lista de los partidos ya jugados de EQUIPO desde esa fecha, para cargarlos luego uno a uno con PARTIDO. */
+  if (DESDE) {
+    const cE = cifras.cols.indexOf("equipo");
+    for (const g of delDia) console.log(`LISTA	${g[0]}	${String(g[1]).slice(0, 10)}	${cifras.filas.filter((f) => f[0] === g[0]).map((f) => f[cE]).join("-")}`);
+    return [];
   }
 
   /* Los tramos de 5 minutos (para el «momento» y el minuto): la misma
@@ -418,7 +426,8 @@ async function vuelta(S) {
   if (ids.length) {
     try {
       jugadores = await consulta(
-        `SELECT game.gameId as partido, playerId, fullName as jugador, newest(team.game.teamId) as teamId, newest(player.game.jerseyNum) as dorsal, newest(player.game.position) as puesto, ${METRICAS_JUGADOR.map((m) => `[${m}]`).join(",")} FROM player 'p' BY game ${SOLO ? `WHERE game.gameId = '${SOLO.replace(/[^a-z0-9]/gi, "")}' ` : ""}ORDER BY game.gameDate DESC LIMIT ${Math.max(120, ids.length * 60)}`,
+        `SELECT game.gameId as partido, playerId, fullName as jugador, newest(team.game.teamId) as teamId, newest(player.game.jerseyNum) as dorsal, newest(player.game.position) as puesto, ${METRICAS_JUGADOR.map((m) => `[${m}]`).join(",")} FROM player 'p' BY game WHERE game.gameId IN (${ids.map((i) => `'${String(i).replace(/[^a-z0-9]/gi, "")}'`).join(",")}) ORDER BY game.gameDate DESC LIMIT ${Math.max(120, ids.length * 60)}`,
+        /* 30/11/2026: siempre por los partidos pedidos. Sin filtro, los 120 últimos de toda la liga dejaban fuera los de la Serie A, Ligue 1, Premier y Champions (sin jugadores: sin red de pases ni nombres en la sala). */
         S, "player p");
       jugadores = { cols: jugadores.cols, filas: jugadores.filas.filter((f) => ids.includes(f[0])) };
       const consultaEventos = (extra) =>
