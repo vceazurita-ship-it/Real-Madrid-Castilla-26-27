@@ -239,17 +239,30 @@ function ChipDuelo({ d, equipo, decide }: { d: NonNullable<Dano["duelo"]>; equip
             el que decide, como en el Plan
           </span>
         )}
-        <span className="rounded-full border border-white/15 px-2 py-px text-[12px] font-semibold tabular-nums text-white/80" title="El duelo de Duelos, en diferencia de percentil: + a favor del Castilla, − a favor del rival">
+        {/*
+          EN LENGUAJE DE CAMPO (30/11/2026, jueces de fútbol): «ventaja Real Jaén
+          (−25)» en puntos de percentil era jerga. Ahora «el duelo es suyo» o
+          «nuestro», «claramente» con 25 puntos o más; la cifra, al pasar el ratón.
+        */}
+        <span
+          className="rounded-full border border-white/15 px-2 py-px text-[12px] font-semibold text-white/80"
+          title={[
+            d.conBalon != null ? `Con nuestro balón: ${signoDuelo(d.conBalon)} puntos de percentil` : "",
+            d.sinBalon != null ? `con el suyo: ${signoDuelo(d.sinBalon)}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ") + " (+ a favor del Castilla, − a favor del rival)"}
+        >
           {[
-            d.conBalon != null ? `con nuestro balón: ${d.conBalon >= 10 ? "ventaja Castilla" : d.conBalon <= -10 ? `ventaja ${equipo}` : "parejo"} (${signoDuelo(d.conBalon)})` : "",
-            d.sinBalon != null ? `con el suyo: ${d.sinBalon >= 10 ? "ventaja Castilla" : d.sinBalon <= -10 ? `ventaja ${equipo}` : "parejo"} (${signoDuelo(d.sinBalon)})` : "",
+            d.conBalon != null ? `con nuestro balón, ${quienGanaDuelo(d.conBalon)}` : "",
+            d.sinBalon != null ? `con el suyo, ${quienGanaDuelo(d.sinBalon)}` : "",
           ]
             .filter(Boolean)
             .join(" · ")}
         </span>
       </p>
       <DosLineas className="mt-0.5 text-[13px] text-white/60">
-        Duelo «{d.titulo.toLowerCase()}»: los + y − son puntos de percentil de los nuestros del duelo frente a los suyos de {equipo}, cada uno contra su puesto en la categoría (Wyscout); + es ventaja nuestra.
+        Duelo «{d.titulo.toLowerCase()}»: quién lo gana sale de comparar a cada uno con los de su puesto en la categoría (Wyscout), los nuestros frente a los de {equipo}; «claramente», cuando uno está muy por encima del otro.
       </DosLineas>
     </>
   );
@@ -262,6 +275,10 @@ const mismoApellido = (a: string, b: string) => {
 };
 
 const signoDuelo = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`;
+
+/** Quién se lleva el duelo, dicho en el campo: los mismos cortes de antes (±10 parejo, ±25 claro). */
+const quienGanaDuelo = (v: number) =>
+  v >= 25 ? "el duelo es claramente nuestro" : v >= 10 ? "el duelo es nuestro" : v <= -25 ? "el duelo es claramente suyo" : v <= -10 ? "el duelo es suyo" : "duelo parejo";
 
 /*
 | A UN TOQUE DESDE CADA TARJETA (27/11/2026, ronda 11, marketing): su duelo

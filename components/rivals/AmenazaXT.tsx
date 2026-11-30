@@ -22,7 +22,7 @@ import { reintentaDocsOpta, useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, num, type TablaOpta } from "@/lib/opta";
 import { casaEquipo, pistaDe, rematesDe } from "@/lib/opta-eventos";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
-import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
+import { nombreDeRival, type FichaNombre } from "@/lib/rivals/nombre-jugador";
 import { nombrePropio } from "@/lib/rivals/dano";
 import { conTildes } from "@/lib/rivals/tildes";
 import {
@@ -47,12 +47,12 @@ const PLAZO_RENDIRSE_MS = 20_000;
 /* Las claves de Opta no llevan saltos de línea (como en useDocsOpta). */
 const SEPARA = "\n";
 
-export function AmenazaXT({ equipo, nombres = [] }: { equipo: string; nombres?: string[] }) {
+export function AmenazaXT({ equipo, nombres = [] }: { equipo: string; nombres?: FichaNombre[] }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>();
   return <div ref={caja} className="min-w-0">{abierto && equipo && <Indice equipo={equipo} nombres={nombres} />}</div>;
 }
 
-function Indice({ equipo, nombres }: { equipo: string; nombres: string[] }) {
+function Indice({ equipo, nombres }: { equipo: string; nombres: FichaNombre[] }) {
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta, Archivo]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos, "opta:directo:archivo");
   const [tEquipos, tPartidos, archivo] = docs;
 
@@ -103,7 +103,7 @@ function Bloque({
   conEventos: number;
   total: number;
   suyos: string[];
-  nombres: string[];
+  nombres: FichaNombre[];
 }) {
   const claves = [DOCS_OPTA.jugadoresPartidos, DOCS_OPTA.remates, ...ids.map(DOCS_OPTA.directo)];
   const firma = claves.join(SEPARA);

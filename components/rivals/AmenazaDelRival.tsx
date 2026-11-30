@@ -23,7 +23,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { traeJson } from "@/lib/hojaCsv";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
-import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
+import { nombreDeRival, type FichaNombre } from "@/lib/rivals/nombre-jugador";
 import type { PorDondeAtaca } from "@/lib/rivals/por-donde-ataca";
 import { repartoXg } from "@/lib/rivals/reparto-xg";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
@@ -47,7 +47,7 @@ export type PuntoAmenaza = {
 };
 
 /** Los dos puntos de su amenaza; vacío mientras carga o si no hay dato. */
-export function useAmenazaDelRival(equipo: string, nombres: string[] = []): PuntoAmenaza[] {
+export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []): PuntoAmenaza[] {
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.jugadoresPartidos);
   const [tEquipos, tJugPartidos] = docs;
   const [bandas, setBandas] = useState<{ equipo: string; datos: PorDondeAtaca | null }>({ equipo: "", datos: null });
@@ -97,7 +97,7 @@ export function useAmenazaDelRival(equipo: string, nombres: string[] = []): Punt
   }, [equipo]);
 
   /* Sin nombres de fuera (el Plan), los de su plantilla de la hoja: «Flakus», no «David Flakus Bosilj». */
-  const [deLaHoja, setDeLaHoja] = useState<{ equipo: string; nombres: string[] }>({ equipo: "", nombres: [] });
+  const [deLaHoja, setDeLaHoja] = useState<{ equipo: string; nombres: FichaNombre[] }>({ equipo: "", nombres: [] });
   const sinNombres = nombres.length === 0;
 
   useEffect(() => {
@@ -113,8 +113,12 @@ export function useAmenazaDelRival(equipo: string, nombres: string[] = []): Punt
           equipo,
           nombres: filas
             .filter((f) => mismoClub(String(f.NOMBRE_EQUIPO ?? ""), equipo))
-            .map((f) => conTildes(nombrePropio(String(f["NOMBRE DEPORTIVO"] ?? "").trim() || String(f.JUGADOR ?? "").trim())))
-            .filter(Boolean),
+            /* Con el nombre completo (JUGADOR), para casar «M. Sanhaji» de Wyscout con «Moha» (30/11/2026). */
+            .map((f) => ({
+              nombre: conTildes(nombrePropio(String(f["NOMBRE DEPORTIVO"] ?? "").trim() || String(f.JUGADOR ?? "").trim())),
+              completo: String(f.JUGADOR ?? "").trim(),
+            }))
+            .filter((f) => f.nombre),
         });
       })
       .catch(() => undefined);
@@ -124,11 +128,12 @@ export function useAmenazaDelRival(equipo: string, nombres: string[] = []): Punt
     };
   }, [equipo, sinNombres]);
 
-  const firmaNombres = (sinNombres ? (deLaHoja.equipo === equipo ? deLaHoja.nombres : []) : nombres).join("|");
+  const firmaNombres = JSON.stringify(sinNombres ? (deLaHoja.equipo === equipo ? deLaHoja.nombres : []) : nombres);
 
   return useMemo(() => {
     const puntos: PuntoAmenaza[] = [];
-    const conNombre = (j: string) => nombreDeRival(j, firmaNombres ? firmaNombres.split("|") : []);
+    const lista = JSON.parse(firmaNombres) as FichaNombre[];
+    const conNombre = (j: string) => nombreDeRival(j, lista);
 
     if (tEquipos && tJugPartidos) {
       const equipos = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));

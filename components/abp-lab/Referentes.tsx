@@ -13,6 +13,8 @@ import { cargaDatosMarcas } from "@/lib/abp/marcas-datos";
 import { useAbpLigas, useProximoRival } from "@/hooks/useAbpLigas";
 import { METRICA, equipoQueCasa, posicionEn, tablaDe } from "@/lib/abp-ligas/modelo";
 import { mismoClub } from "@/lib/rivals/mismoClub";
+import { cargaOrdenRivales, enfrentamientoDe } from "@/lib/rivals/orden-calendario";
+import { EnlacesDelRival } from "@/components/abp/EnlacesDelRival";
 import { ArrowUpRight, BookOpen, CalendarClock, Check, ChevronDown, FlaskConical, GraduationCap, Library, Route, Search, Shield, Sparkles, Users, X } from "lucide-react";
 
 import { Button, Panel } from "@/components/abp/ui";
@@ -136,15 +138,35 @@ const POR_QUE = {
 } as const;
 
 /** «Contra quién funciona» y «Se entrena así… Éxito si…»: lo que convierte la rutina en una tarea. */
-function TareaRutina({ r, plegable = false, porDato = false }: { r: RutinaReferente; plegable?: boolean; porDato?: boolean }) {
+function TareaRutina({
+  r,
+  plegable = false,
+  porDato = false,
+  exito,
+}: {
+  r: RutinaReferente;
+  plegable?: boolean;
+  porDato?: boolean;
+  /** El objetivo de la semana, sacado de un dato (30/11/2026); `null`, sin línea; sin pasarlo, el de la tarea de la biblioteca. */
+  exito?: string | null;
+}) {
+  /*
+  | 30/11/2026 (jueces de análisis): elegida por el dato, sin saber cómo defiende
+  | el rival, la tarea no dice «en zona» ni «al hombre»: sugería que el rival
+  | marca así, y eso no se sabe.
+  */
+  const textoTarea = porDato ? r.tarea.replace(/\s+(en zona|al hombre)(?=[:,.])/i, "") : r.tarea;
+  const textoExito = exito === undefined ? r.exito : exito;
   const tarea = (
     <>
       <p>
-        <span className="font-semibold text-white/85">Se entrena así:</span> {r.tarea}
+        <span className="font-semibold text-white/85">Se entrena así:</span> {textoTarea}
       </p>
-      <p>
-        <span className="font-semibold text-white/85">Éxito si:</span> {r.exito.charAt(0).toLowerCase() + r.exito.slice(1)}
-      </p>
+      {textoExito ? (
+        <p>
+          <span className="font-semibold text-white/85">Éxito si:</span> {textoExito.charAt(0).toLowerCase() + textoExito.slice(1)}
+        </p>
+      ) : null}
     </>
   );
 
@@ -234,6 +256,25 @@ function useNuestroRematador(rival: string): Rematador | null {
   return hallado && hallado.rival === rival ? hallado.quien : null;
 }
 
+/* El `ID` de su fila RIVALES (calendario), para abrir su pizarra de ABP ya elegida (30/11/2026). */
+function useIdDelRival(rival: string): string {
+  const [hallado, setHallado] = useState<{ rival: string; id: string } | null>(null);
+
+  useEffect(() => {
+    if (!rival) return;
+
+    const control = new AbortController();
+
+    void cargaOrdenRivales(control.signal).then((orden) => {
+      if (!control.signal.aborted) setHallado({ rival, id: enfrentamientoDe(orden, rival)?.id ?? "" });
+    });
+
+    return () => control.abort();
+  }, [rival]);
+
+  return hallado && hallado.rival === rival ? hallado.id : "";
+}
+
 function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, referente: string) => void }) {
   const { rival } = useContextoLab();
 
@@ -244,6 +285,8 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   const nombre = rival?.equipo || proximo || "";
 
   const rematador = useNuestroRematador(nombre);
+
+  const rivalId = useIdDelRival(nombre);
 
   const estructura = rival?.corner ?? null;
 
@@ -258,6 +301,21 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   const concede = equipo ? posicionEn(tabla, equipo, METRICA.corPctC) : null;
 
   const volumen = equipo ? posicionEn(tabla, equipo, METRICA.corC) : null;
+
+  /*
+  | EL ÉXITO, DE UN DATO (30/11/2026, jueces de análisis): «en 3 de 5 saques»
+  | no salía de ningún sitio. Ahora: nuestros córners con remate frente a la
+  | mediana del grupo (la misma tabla de Wyscout). Sin el dato, no hay línea.
+  */
+  const castilla = liga ? equipoQueCasa(liga, "Castilla") : "";
+  const nuestro = castilla ? posicionEn(tabla, castilla, METRICA.corPctF) : null;
+  const partidosRival = equipo ? (tabla.find((f) => f.equipo === equipo)?.partidos ?? 0) : 0;
+  const exitoSemana =
+    nuestro?.valor != null && nuestro.mediana != null && nuestro.puesto != null
+      ? nuestro.valor < nuestro.mediana
+        ? `en el partido, al menos ${coma(nuestro.mediana / 10)} de cada 10 córners nuestros acaban en remate, la mediana del grupo (hoy vamos en ${coma(nuestro.valor / 10)}, ${nuestro.puesto}.º de ${nuestro.de}; Wyscout)`
+        : `en el partido, al menos ${coma(nuestro.valor / 10)} de cada 10 córners nuestros acaban en remate, lo que llevamos (${nuestro.puesto}.º de ${nuestro.de}; mediana del grupo ${coma(nuestro.mediana / 10)}; Wyscout)`
+      : null;
 
   const defensa = estructura ? (estructura.tipo === "zonal" ? "zona" : estructura.tipo) : null;
 
@@ -286,10 +344,10 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
     concede?.mediana == null || concede.percentil == null
       ? ""
       : concede.percentil >= 67
-        ? `menos que la mediana (${coma(concede.mediana)})`
+        ? `menos que la mediana (${coma(concede.mediana / 10)})`
         : concede.percentil <= 33
-          ? `más que la mediana (${coma(concede.mediana)})`
-          : `en la línea de la mediana (${coma(concede.mediana)})`;
+          ? `más que la mediana (${coma(concede.mediana / 10)})`
+          : `en la línea de la mediana (${coma(concede.mediana / 10)})`;
 
   return (
     <section aria-label={`Esta semana, contra ${nombre}`} className="lab-aparece rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] p-4 sm:p-5">
@@ -300,18 +358,30 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
       {/* En líneas separadas (30/10/2026): el dato del rival con su fuente, y la rutina. */}
       {concede?.valor != null && concede.puesto != null && (
         <div className="mt-2">
+          {/*
+            LA MISMA UNIDAD QUE «ABP EN DATOS» (30/11/2026, jueces de análisis):
+            «45,0 por cada 100» aquí y «por cada 10» allí. Ahora por cada 10, y
+            dicho qué se cuenta: córners que acaban en remate (Wyscout); allí se
+            cuentan remates (Opta), y un córner puede dar dos.
+          */}
           <p className="text-[15px] font-semibold leading-snug text-white/90">
-            {nombre} concede {coma(concede.valor)} remates por cada 100 córners{frente ? `: ${frente}` : ""}.
+            A {nombre}, {coma(concede.valor / 10)} de cada 10 córners en contra le acaban en remate
+            {frente ? `: ${frente}` : ""}.
           </p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-white/65">
             {concede.puesto}.º de {concede.de} (el 1.º es el que menos concede)
             {volumen?.valor != null ? ` · ${coma(volumen.valor)} córners en contra por partido` : ""}
+            {partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}
             {liga?.nombre ? (
-              <span className="ml-1.5 inline-flex items-center gap-0.5 text-white/45">
+              <span className="ml-1.5 inline-flex items-center gap-0.5 text-white/55">
                 <ArrowUpRight size={11} aria-hidden />
                 Wyscout · {liga.nombre}
+                {liga.temporada ? ` · ${liga.temporada}` : ""}
               </span>
             ) : null}
+          </p>
+          <p className="mt-0.5 text-[12px] leading-snug text-white/55">
+            Aquí, córners que acaban en remate (Wyscout); en «Frente al rival» de ABP Ofensivo, remates por cada 10 córners (Opta). Un córner puede dar dos remates: por eso allí la cifra sale algo más alta.
           </p>
         </div>
       )}
@@ -339,7 +409,7 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
       ) : null}
       {x && r && (
         <>
-          <TareaRutina r={x} porDato={!porDefensa} />
+          <TareaRutina r={x} porDato={!porDefensa} exito={exitoSemana} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <Cita fuente={x.fuente} />
             <Button icon={FlaskConical} onClick={() => onAlTaller(x, r.id)}>
@@ -348,6 +418,8 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
           </div>
         </>
       )}
+      {/* A UN TOQUE (30/11/2026, jueces de análisis): su ABP, su pizarra y el microciclo, con el rival ya elegido. */}
+      <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "pizarra", "microciclo"]} className="mt-3" />
     </section>
   );
 }
@@ -358,7 +430,7 @@ function Cita({ fuente }: { fuente: Fuente }) {
       href={fuente.url}
       target="_blank"
       rel="noreferrer"
-      className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-[10.5px] text-white/40 underline-offset-2 hover:text-[#C8A96B] hover:underline"
+      className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-white/55 underline-offset-2 hover:text-[#C8A96B] hover:underline"
     >
       <ArrowUpRight size={11} className="shrink-0" />
       <span className="truncate">
@@ -448,7 +520,7 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
           <div className="grid gap-2 md:grid-cols-2">
             {resultados.slice(0, 12).map((x) => (
               <article key={x.clave} className="lab-aparece min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">{x.de}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">{x.de}</p>
                 <p className="mt-1 text-sm font-semibold text-white/90">{x.titulo}</p>
                 <p className="mt-0.5 line-clamp-3 text-[12.5px] leading-snug text-white/60">{x.texto}</p>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
@@ -524,7 +596,7 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
               <article key={x.id} className="lab-aparece flex w-[85%] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] sm:w-auto sm:min-w-0 sm:shrink">
                 {esquema && <MiniPizarra rutina={{ nombre: x.nombre, senal: "", tipo: x.tipo, lado: "ofensivo", contra: "cualquiera", roles: esquema.roles, balon: esquema.balon }} porId={SIN_JUGADORES} />}
                 <div className="flex flex-1 flex-col p-3.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
                     {firma(r)}
                   </p>
                   <p className="mt-1 text-[13.5px] font-semibold leading-snug text-white/90">{x.nombre}</p>
@@ -657,7 +729,7 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
                           </span>
                         </span>
                         <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             r.gratis ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-white/50"
                           }`}
                         >
