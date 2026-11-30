@@ -86,7 +86,16 @@ export function IndiceBloques({ clave, antes }: { clave: string; antes?: ReactNo
       /* 17/11/2026 (ronda 21): fondo liso, sin desenfoque (en Mac parpadeaba al hacer scroll sobre los campos). */
       className="sticky top-[80px] z-20 -mx-4 mt-3 border-b border-white/10 bg-[#0B0F14] px-4 py-2 sm:-mx-6 sm:px-6 md:top-[96px] lg:-mx-10 lg:px-10"
     >
-      <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-none">
+      {/* 30/11/2026: en el móvil las pestañas se cortaban («Construcci…») sin
+          decir que la fila se desliza. Degradado en el borde derecho y aire
+          al final para que la última se lea entera. */}
+      <div
+        className="flex min-w-0 items-center gap-1.5 overflow-x-auto pr-8 scrollbar-none"
+        style={{
+          WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 32px), transparent)",
+          maskImage: "linear-gradient(to right, #000 calc(100% - 32px), transparent)",
+        }}
+      >
         {antes}
         {antes && anclas.length >= 2 && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-white/10" />}
         {(anclas.length >= 2 ? anclas : []).map((a) => {
@@ -98,7 +107,7 @@ export function IndiceBloques({ clave, antes }: { clave: string; antes?: ReactNo
               type="button"
               aria-current={activo ? "true" : undefined}
               onClick={() => document.getElementById(a.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              className={`min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
                 activo ? "bg-[#C8A96B] text-black" : "border border-white/10 text-white/55 hover:border-white/25 hover:text-white"
               }`}
             >

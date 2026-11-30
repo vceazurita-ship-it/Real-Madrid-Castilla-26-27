@@ -119,7 +119,8 @@ export const METRICAS_OPTA: Record<string, DefMetrica> = {
   TchsM3: c("Toques en el tercio medio", null, { corto: "Toques medio" }),
   TchsD3: c("Toques en el propio tercio", null, { corto: "Toques propio" }),
   PossLost: c("Pérdidas", false, { corto: "Pérdidas" }),
-  PsLostD3: c("Pérdidas en campo propio", false, { corto: "Pérd. propio" }),
+  /* 30/11/2026: «todas» porque el post del partido cuenta sólo las que cambian la posesión en juego (16 frente a 31 en el mismo partido). */
+  PsLostD3: c("Pérdidas en el propio tercio (todas)", false, { corto: "Pérd. propio", que: "Todo balón perdido en nuestro primer tercio: pase fallado, regate perdido o robo (Opta). Las claves del post cuentan sólo las que cambian la posesión en juego" }),
   PsLostM3: c("Pérdidas en el tercio medio", false, { corto: "Pérd. medio" }),
   PsLostA3: c("Pérdidas en el último tercio", null, { corto: "Pérd. ú. tercio" }),
   Disposs: c("Balones perdidos en conducción", false, { corto: "Desposeído" }),

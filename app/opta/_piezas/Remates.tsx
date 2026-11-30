@@ -346,10 +346,12 @@ export function MapaRemates({
                     setElegido(marcado ? null : s);
                     if (!marcado && s.gol) alPincharGol?.(s);
                   }}
+                  /* 30/11/2026 (jueces): dentro del área los goles se tapaban; más transparentes y
+                     con borde claro, se ve dónde acaba uno y empieza el otro. */
                   style={{
                     fill: color,
-                    fillOpacity: s.gol ? 0.95 : 0.7,
-                    stroke: marcado ? "#FFFFFF" : color === "transparent" ? SOBRE_CESPED.fuera : "rgba(0,0,0,0.45)",
+                    fillOpacity: s.gol ? 0.7 : 0.55,
+                    stroke: marcado ? "#FFFFFF" : color === "transparent" ? SOBRE_CESPED.fuera : "rgba(255,255,255,0.75)",
                     strokeWidth: marcado ? 5 : 2.5,
                     cursor: "pointer",
                   }}
@@ -361,6 +363,11 @@ export function MapaRemates({
           }
         </CampoOpta>
       </div>
+      {orden.length >= 2 && (
+        <p className="mt-1.5 text-[12px] tabular-nums text-white/70">
+          {orden.filter((s) => s.x >= 83 && s.y >= 21.1 && s.y <= 78.9).length} de {orden.length} {soloGoles ? (orden.length === 1 ? "gol" : "goles") : "remates"} dentro del área
+        </p>
+      )}
       <Leyenda />
       {visto && (
         <div className="mt-1.5 space-y-1.5">

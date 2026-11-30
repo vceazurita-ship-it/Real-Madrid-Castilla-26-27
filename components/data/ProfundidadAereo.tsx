@@ -239,7 +239,7 @@ export function ProfundidadAereo({ id, liga, equipo }: { id?: string; liga: Fila
           <div className="overflow-x-auto rounded-xl border border-white/10">
             <table className="w-full text-[12.5px] tabular-nums">
               <thead>
-                <tr className="text-left text-[10.5px] uppercase tracking-[0.12em] text-white/45">
+                <tr className="text-left text-[11px] uppercase tracking-[0.12em] text-white/45">
                   <th className="px-2.5 py-1.5 font-semibold" />
                   <th className="px-2.5 py-1.5 text-right font-semibold">Profundidad</th>
                   <th className="px-2.5 py-1.5 text-right font-semibold">Aéreos ganados</th>

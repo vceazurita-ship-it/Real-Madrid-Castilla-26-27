@@ -30,6 +30,8 @@ import { cargaResumenesRfef, mismoEquipo, resumenDelPartido } from "@/lib/rivals
 import type { ResumenRfef } from "@/lib/rivals/resumenes-rfef";
 import { minutoTexto, SITUACION, type Remate } from "@/lib/opta-eventos";
 
+import { nombreEquipo } from "@/lib/equipos";
+
 import { nombreDe } from "./eventos";
 
 type GolMarcado = { segundo: number; equipo: string; descripcion: string };
@@ -139,7 +141,8 @@ export function tomasDeGoles(goles: Remate[], resumenes: ResumenRfef[], marcas: 
     const rival = nombreDe(g.rivalId, g.rival);
     const clip = clips[`${g.partido}|${g.parte}|${g.segundo}`];
     const titulo = `${g.tirador} · ${minutoTexto(g.minuto, g.parte)}`;
-    const cuando = `${fechaCorta(g.fecha)} · ${marca} contra ${rival}`;
+    /* 30/11/2026: el nombre de pantalla (lib/equipos), el mismo del selector de partido y del mapa. */
+    const cuando = `${fechaCorta(g.fecha)} · ${nombreEquipo(marca)} contra ${nombreEquipo(rival)}`;
     const situacion = SITUACION[g.situacion] ?? "";
 
     if (clip?.url) {

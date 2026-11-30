@@ -235,7 +235,7 @@ export function PanelCampograma({
 
         {!fijo && (
         <label className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+          <span className="text-[11px] uppercase tracking-[0.16em] text-white/40">
             Qué se mira
           </span>
 
@@ -314,7 +314,7 @@ export function PanelCampograma({
           icon={LayoutGrid}
         >
           {/* La leyenda del color, una vez y arriba. */}
-          <div className="mb-3 flex flex-wrap items-center gap-4 text-[10px] uppercase tracking-[0.16em]">
+          <div className="mb-3 flex flex-wrap items-center gap-4 text-[11px] uppercase tracking-[0.16em]">
             <span className="flex items-center gap-1.5" style={{ color: chipInk(MEJOR) }}>
               <span
                 className="inline-block h-2.5 w-2.5 rounded-[2px]"
@@ -470,7 +470,7 @@ export function PanelCampograma({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
-                <tr className="text-left text-[10px] uppercase tracking-[0.16em] text-white/40">
+                <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40">
                   <th className="pb-2 pr-3 font-medium">Métrica</th>
                   <th className="pb-2 pr-3 text-right font-medium">
                     {partido?.rival ?? "Nosotros"}
@@ -498,7 +498,7 @@ export function PanelCampograma({
                       {f.ficha.rotulo}
 
                       {f.ficha.contra && (
-                        <span className="ml-1.5 text-[10px] uppercase tracking-[0.14em] text-white/30">
+                        <span className="ml-1.5 text-[11px] uppercase tracking-[0.14em] text-white/30">
                           del rival
                         </span>
                       )}
@@ -547,7 +547,7 @@ const formateaCelda = (valor: number | null, unidad: Parameters<typeof formatea>
 function CaraWyscout({ fichas, referencia }: { fichas: ValorFicha[]; referencia: string }) {
   return (
     <div className="min-w-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4rem] items-end gap-x-2 border-b border-white/10 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/45">
+      <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4rem] items-end gap-x-2 border-b border-white/10 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
         <span>Cifra</span>
         <span className="text-right">Partido</span>
         <span className="text-right">{referencia.replace(/^Media de /, "Media ")}</span>

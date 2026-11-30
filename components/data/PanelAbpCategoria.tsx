@@ -205,7 +205,7 @@ function Cifra({ valor, rotulo, nota }: { valor: string; rotulo: string; nota?: 
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
       <p className="text-lg font-semibold tabular-nums text-white">{valor}</p>
       <p className="text-[11px] leading-snug text-white/50">{rotulo}</p>
-      {nota && <p className="mt-0.5 text-[10px] leading-snug text-white/35">{nota}</p>}
+      {nota && <p className="mt-0.5 text-[11px] leading-snug text-white/35">{nota}</p>}
     </div>
   );
 }
@@ -619,7 +619,7 @@ export function PanelAbpCategoria() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[22rem] text-[12px]">
             <thead>
-              <tr className="border-b border-white/10 text-left text-[10px] uppercase tracking-wider text-white/40">
+              <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider text-white/40">
                 <th className="px-4 py-2 font-medium">Tipo</th>
                 <th className="px-2 py-2 text-right font-medium">Remates</th>
                 <th className="px-2 py-2 text-right font-medium">Goles</th>
@@ -737,7 +737,7 @@ export function PanelAbpCategoria() {
           <div className="space-y-4">
             {zonas.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">Dónde cae en los goles</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/40">Dónde cae en los goles</p>
                 {zonas.map((z) => (
                   <Barra key={z.zona} etiqueta={z.texto} valor={z.n} max={Math.max(...zonas.map((x) => x.n))} detalle={pct(z.n, golesZona)} />
                 ))}
@@ -746,7 +746,7 @@ export function PanelAbpCategoria() {
 
             {cabeza.cabeza + cabeza.pie > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">Con qué se remata el gol</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/40">Con qué se remata el gol</p>
                 <Barra etiqueta="De cabeza" valor={cabeza.cabeza} max={Math.max(cabeza.cabeza, cabeza.pie)} detalle={pct(cabeza.cabeza, cabeza.cabeza + cabeza.pie)} />
                 <Barra etiqueta="Con el pie" valor={cabeza.pie} max={Math.max(cabeza.cabeza, cabeza.pie)} detalle={pct(cabeza.pie, cabeza.cabeza + cabeza.pie)} />
               </div>
@@ -754,7 +754,7 @@ export function PanelAbpCategoria() {
 
             {jugadas.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">A qué toque llega el remate (goles · conversión)</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/40">A qué toque llega el remate (goles · conversión)</p>
                 {jugadas.map((x) => (
                   <Barra key={x.j} etiqueta={JUGADA_TEXTO[x.j]} valor={x.goles} max={Math.max(...jugadas.map((y) => y.goles), 1)} detalle={`de ${x.n} · ${pct(x.goles, x.n)}`} />
                 ))}
@@ -798,7 +798,7 @@ export function PanelAbpCategoria() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[21rem] text-[12px]">
             <thead>
-              <tr className="border-b border-white/10 text-left text-[10px] uppercase tracking-wider text-white/40">
+              <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider text-white/40">
                 <th className="px-4 py-2 font-medium">#</th>
                 <th className="px-2 py-2 font-medium">Equipo</th>
                 <th className="px-2 py-2 text-right font-medium">A favor</th>
@@ -821,7 +821,7 @@ export function PanelAbpCategoria() {
                     <td className="max-w-[12rem] px-2 py-2 text-white/85">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <EtiquetaEquipo nombre={r.equipo} color={marca === "proximo" ? COMPARADO : undefined} textoClassName={marca === "nosotros" ? "font-semibold text-[#C8A96B]" : marca === "proximo" ? "font-semibold" : ""} />
-                        {marca === "proximo" && <span className="shrink-0 text-[10px] text-white/40">próximo rival</span>}
+                        {marca === "proximo" && <span className="shrink-0 text-[11px] text-white/40">próximo rival</span>}
                       </span>
                     </td>
                     <td className="px-2 py-2 text-right font-semibold tabular-nums text-white">{r.gf}</td>

@@ -48,6 +48,15 @@ export const NOMBRE_GRUPO: Record<GrupoMetrica, string> = {
   transicion: "Transición y balón parado",
 };
 
+/** 30/11/2026: el rótulo corto de cada grupo para las cabeceras de tabla («Con», «Ritmo,» salían partidos). */
+export const CORTO_GRUPO: Record<GrupoMetrica, string> = {
+  ataque: "Ataque",
+  balon: "Con balón",
+  presion: "Ritmo y duelos",
+  defensa: "Defensa",
+  transicion: "Transición y ABP",
+};
+
 const m = (id: string, nombre: string, col: string, grupo: GrupoMetrica, mejor: Metrica["mejor"], dec: number, que: string, extra: Partial<Metrica> = {}): Metrica => ({
   id,
   nombre,
@@ -65,7 +74,7 @@ export const METRICAS: readonly Metrica[] = [
   m("goles", "Goles", "Goles", "ataque", "alto", 2, "Goles marcados por partido"),
   m("xg", "xG", "xG", "ataque", "alto", 2, "Goles esperados a favor por partido"),
   m("tiros", "Tiros", "Tiros", "ataque", "alto", 1, "Remates por partido"),
-  m("tirosPct", "Tiros a puerta", "Tiros %", "ataque", "alto", 1, "Porcentaje de remates entre los tres palos", { unidad: "%" }),
+  m("tirosPct", "% de tiros a puerta", "Tiros %", "ataque", "alto", 1, "Porcentaje de remates entre los tres palos", { unidad: "%" }),
   m("xgTiro", "xG por tiro", "xG", "ataque", "alto", 3, "Calidad media de cada remate (xG ÷ tiros)", { divisor: "Tiros" }),
   m("toquesArea", "Toques en el área", "Toques en el área de penalti", "ataque", "alto", 1, "Toques de balón dentro del área rival"),
   m("entradasArea", "Llegadas al área", "Entradas al área de penalti", "ataque", "alto", 1, "Veces que se entra en el área rival con balón"),
@@ -85,7 +94,8 @@ export const METRICAS: readonly Metrica[] = [
   m("intensidad", "Intensidad de paso", "Intensidad de paso", "presion", null, 2, "Pases por minuto de posesión: ritmo de circulación"),
   m("ppda", "PPDA", "PPDA", "presion", "bajo", 2, "Pases que se le dejan dar al rival por acción defensiva: cuanto más bajo, más presión"),
   m("recAltas", "Recuperaciones altas", "Balones recuperados · altos", "presion", "alto", 1, "Balones recuperados en campo rival"),
-  m("recuperaciones", "Recuperaciones", "Balones recuperados", "presion", "alto", 1, "Balones recuperados en total"),
+  /* 30/11/2026: estilo y no rendimiento. Quien tiene el balón recupera menos: el Castilla sale P0-P5 en todas las ligas (también en la suya) por eso, no porque Wyscout cuente distinto. */
+  m("recuperaciones", "Recuperaciones", "Balones recuperados", "presion", null, 1, "Balones recuperados en total: depende de cuánto tiempo tiene el balón el rival"),
   m("duelos", "Duelos", "Duelos", "presion", null, 1, "Duelos disputados por partido"),
   m("duelosPct", "Duelos ganados", "Duelos %", "presion", "alto", 1, "Porcentaje de duelos ganados", { unidad: "%" }),
   m("aereos", "Duelos aéreos", "Duelos aéreos", "presion", null, 1, "Duelos por arriba por partido"),

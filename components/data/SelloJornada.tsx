@@ -88,7 +88,7 @@ export function SelloJornada({
               {a.fecha ? ` · ${fecha(a.fecha)}` : ""}
             </span>
             {!sin && !(sinCompleta && completa) && (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: chipInk(color), background: `${color}22` }}>
+              <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: chipInk(color), background: `${color}22` }}>
                 {completa ? "Jornada completa" : "Jornada incompleta"}
               </span>
             )}

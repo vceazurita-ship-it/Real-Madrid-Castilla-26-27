@@ -30,6 +30,25 @@ import type { DatosOpta } from "./useOpta";
 
 const NO_METRICA = new Set(["partido", "fecha", "teamId", "equipo"]);
 
+/*
+| EL SELECTOR DE «PARTIDO A PARTIDO», POR FASES (30/11/2026)
+|
+| Eran 50 opciones seguidas. Cada métrica va a la fase de las tarjetas de
+| arriba (FASES_EQUIPO); las que no están allí, por su nombre.
+*/
+const ORDEN_FASES = [...FASES_EQUIPO.map((f) => f.titulo), "Otras"];
+
+function faseDeMetrica(clave: string, nombre: string): string {
+  const fija = FASES_EQUIPO.find((f) => f.metricas.includes(clave));
+  if (fija) return fija.titulo;
+  if (/parad|porter[ií]a|atrapad/i.test(nombre)) return "Portería";
+  if (/c[oó]rner|bal[oó]n parado|falta directa|penalti/i.test(nombre)) return "Balón parado";
+  if (/en contra|encajad|PPDA|recuperaci|intercep|despej|duelo|entrada|faltas cometidas|amarilla|roja|robo|concedid/i.test(nombre)) return "Presión y defensa";
+  if (/gol|xG|remate|toques en el [aá]rea|ocasi|pases clave|asist|contraataque/i.test(nombre)) return "Ataque";
+  if (/pase|posesi|secuenc|centro|bal[oó]n(es)? largo|p[eé]rdida|verticalidad|conducci|hueco/i.test(nombre)) return "Construcción";
+  return "Otras";
+}
+
 export function Colectivo({ datos }: { datos: DatosOpta }) {
   const { equipos, partidos, grupos, catalogo } = datos;
   const [ambito, setAmbito] = useState<Ambito>("grupo");
@@ -116,14 +135,20 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
             detalle={[puestoTabla > 0 ? `${puestoTabla}º de ${delGrupo.length} en el grupo` : "", `${num(castilla.W) ?? 0}G ${num(castilla.D) ?? 0}E ${num(castilla.L) ?? 0}P`].filter(Boolean).join(" · ")}
           />
         )}
+        {/* 30/11/2026: cada número dice qué es («16 - 15» no decía cuál era el
+            a favor) y todas llevan la base y la fuente. */}
         {num(castilla.GF) != null && (
-          <Cifra rotulo="Goles" valor={`${num(castilla.GF)} - ${num(castilla.GA) ?? 0}`} detalle={gm ? `en ${gm} partidos` : undefined} />
+          <Cifra
+            rotulo="Goles a favor - en contra"
+            valor={`${num(castilla.GF)} - ${num(castilla.GA) ?? 0}`}
+            detalle={gm ? `en ${gm} partidos · Opta` : "Opta"}
+          />
         )}
         {xg != null && xgc != null && (
           <Cifra
-            rotulo="xG por partido"
+            rotulo="xG por partido, a favor - en contra"
             valor={`${fmt(xg, "decimal")} - ${fmt(xgc, "decimal")}`}
-            detalle={`Diferencia ${xg - xgc >= 0 ? "+" : ""}${fmt(xg - xgc, "decimal")}`}
+            detalle={`Diferencia ${xg - xgc >= 0 ? "+" : ""}${fmt(xg - xgc, "decimal")}${gm ? ` · media de ${gm} partidos` : ""} · Opta`}
             color={xg - xgc >= 0 ? MEJOR : PEOR}
           />
         )}
@@ -131,10 +156,18 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
           <Cifra
             rotulo="Posesión"
             valor={fmt(valorEquipo(castilla, "Poss%", "partido"), "porcentaje")}
-            detalle={valorEquipo(castilla, "PPDA", "partido") != null ? `PPDA ${fmt(valorEquipo(castilla, "PPDA", "partido"), "decimal")}` : undefined}
+            detalle={[
+              valorEquipo(castilla, "PPDA", "partido") != null ? `PPDA ${fmt(valorEquipo(castilla, "PPDA", "partido"), "decimal")}` : "",
+              gm ? `media de ${gm} partidos` : "",
+              "Opta",
+            ].filter(Boolean).join(" · ")}
           />
         )}
       </div>
+      {/* Por qué no cuadra con la Comparativa de ligas: allí la columna del Castilla es de Wyscout. */}
+      <p className="-mt-3 text-[11px] text-white/45">
+        Todas las cifras de esta área son de Opta{gm ? `, ${gm} partidos de liga` : ""}. La Comparativa de ligas usa Wyscout (otra cuenta de posesión y de PPDA y sus propios partidos): por eso sus cifras del Castilla no coinciden al decimal con éstas.
+      </p>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {FASES_EQUIPO.map((fase) => {
@@ -176,7 +209,9 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
               etiqueta="Métrica"
               valor={evo}
               alCambiar={setMetricaEvo}
-              opciones={columnasPartido.map((k) => ({ clave: k, nombre: nombreMetrica(k, catalogo) }))}
+              opciones={columnasPartido
+                .map((k) => ({ clave: k, nombre: nombreMetrica(k, catalogo), grupo: faseDeMetrica(k, nombreMetrica(k, catalogo)) }))
+                .sort((a, b) => ORDEN_FASES.indexOf(a.grupo) - ORDEN_FASES.indexOf(b.grupo))}
             />
           }
         >

@@ -253,12 +253,12 @@ export function BarraPercentil({
         >
           {fila.nombre}{" "}
           {fila.mejorAlto === false && (
-            <span className="ml-1 inline-block text-[10px] font-normal text-white/55" title="En esta métrica, menos es mejor">
+            <span className="ml-1 inline-block text-[11px] font-normal text-white/55" title="En esta métrica, menos es mejor">
               (menos es mejor)
             </span>
           )}
           {esEstilo && (
-            <span className="ml-1 inline-block text-[10px] font-normal text-white/55" title="Estilo de juego: no hay mejor ni peor">
+            <span className="ml-1 inline-block text-[11px] font-normal text-white/55" title="Estilo de juego: no hay mejor ni peor">
               (estilo)
             </span>
           )}
@@ -267,7 +267,7 @@ export function BarraPercentil({
         <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">
           {formatea(fila.valor, fila.unidad)}
           {fila.base ? (
-            <span className="ml-1.5 text-[10px] font-normal text-white/45">({fila.base})</span>
+            <span className="ml-1.5 text-[11px] font-normal text-white/45">({fila.base})</span>
           ) : null}
         </span>
 
@@ -330,7 +330,7 @@ export function BarraPercentil({
         </div>
 
         <span
-          className={`shrink-0 text-right text-[10px] tabular-nums ${pocos ? "whitespace-nowrap" : "w-9"}`}
+          className={`shrink-0 text-right text-[11px] tabular-nums ${pocos ? "whitespace-nowrap" : "w-9"}`}
           style={{ color: tinta(0.4) }}
           title={pocos ? `Con ${fila.casos} casos el percentil no se sostiene: es una tendencia` : quePercentil(pct, "el Castilla")}
         >
@@ -351,7 +351,7 @@ export function BarraPercentil({
             {otra.puesto ? `${otra.puesto}º/${otra.deCuantos}` : ""}
           </span>
           <span
-            className="w-9 shrink-0 text-right text-[10px]"
+            className="w-9 shrink-0 text-right text-[11px]"
             style={{ color: tinta(0.4) }}
             title={quePercentil(otra.percentil, nombreOtra ?? "el otro equipo")}
           >
@@ -452,7 +452,7 @@ function BarrasEquiposBase({
             onClick={() => alPulsar?.(fila.equipo)}
             className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left transition hover:bg-white/[0.04]"
           >
-            <span className="w-5 shrink-0 text-right text-[10px] tabular-nums text-white/25">
+            <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-white/25">
               {indice + 1}
             </span>
 

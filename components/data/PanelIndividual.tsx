@@ -174,7 +174,7 @@ export function PanelIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
       {/* A quién se mira y contra quién. */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 max-w-full items-center gap-2">
-          <span className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+          <span className="text-[11px] uppercase tracking-[0.16em] text-white/40">
             Jugador
           </span>
 
@@ -272,7 +272,7 @@ export function PanelIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
                 key={c.rotulo}
                 className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5"
               >
-                <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                   {c.rotulo}
                 </p>
 
@@ -302,7 +302,7 @@ export function PanelIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
               ].map((bloque) => (
                 <div key={bloque.titulo} className="min-w-0">
                   <p
-                    className="mb-2 text-[10px] uppercase tracking-[0.16em]"
+                    className="mb-2 text-[11px] uppercase tracking-[0.16em]"
                     style={{ color: bloque.color }}
                   >
                     {bloque.titulo}
@@ -377,7 +377,7 @@ export function PanelIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
               .filter((g) => suyas.some((m) => m.grupo === g))
               .map((g) => (
                 <div key={g} className="min-w-0">
-                  <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  <p className="mb-2 text-[11px] uppercase tracking-[0.16em] text-white/40">
                     {g}
                   </p>
 
@@ -460,10 +460,10 @@ function FilaMetrica({
           {metrica.nombre}
           {/* 19/10/2026: el sentido, escrito; la barra ya va dada la vuelta. */}
           {metrica.mejorAlto === false && (
-            <span className="ml-1.5 inline-block text-[10px] text-white/40">(menos es mejor)</span>
+            <span className="ml-1.5 inline-block text-[11px] text-white/40">(menos es mejor)</span>
           )}
           {metrica.mejorAlto === null && (
-            <span className="ml-1.5 inline-block text-[10px] text-white/40">(estilo)</span>
+            <span className="ml-1.5 inline-block text-[11px] text-white/40">(estilo)</span>
           )}
         </span>
 
@@ -749,7 +749,7 @@ function PanelEvolucion({
           ].map((bloque) => (
             <div key={bloque.titulo} className="min-w-0">
               <p
-                className="mb-2 text-[10px] uppercase tracking-[0.16em]"
+                className="mb-2 text-[11px] uppercase tracking-[0.16em]"
                 style={{ color: bloque.color }}
               >
                 {bloque.titulo}
@@ -826,7 +826,7 @@ function FilaEvolucion({ fila }: { fila: ReturnType<typeof evolucionDe>["filas"]
       </div>
 
       <div className="mt-1 flex items-center gap-2">
-        <span className="w-9 shrink-0 text-right text-[10px] tabular-nums text-white/30">
+        <span className="w-9 shrink-0 text-right text-[11px] tabular-nums text-white/30">
           P{fila.percentilAntes}
         </span>
 
@@ -847,7 +847,7 @@ function FilaEvolucion({ fila }: { fila: ReturnType<typeof evolucionDe>["filas"]
           />
         </span>
 
-        <span className="w-9 shrink-0 text-[10px] tabular-nums" style={{ color }}>
+        <span className="w-9 shrink-0 text-[11px] tabular-nums" style={{ color }}>
           P{fila.percentilAhora}
         </span>
 

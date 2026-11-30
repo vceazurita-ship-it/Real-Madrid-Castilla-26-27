@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useEscudos } from "@/hooks/useEscudos";
 import { SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { nombreCorto } from "@/lib/partido-frases";
 
 export type PuntoNube = { equipo: string; x: number; y: number };
 
@@ -31,6 +32,16 @@ const ORO = "#C8A96B";
 const AZUL = "#4F8FE8";
 
 const coma = (v: number) => v.toFixed(1).replace(".", ",");
+
+/** 3-5 marcas «redondas» dentro del rango del eje (pasos de 0,1 · 0,2 · 0,5 · 1…, que se escriben con un decimal). */
+function marcasEje(min: number, max: number): number[] {
+  const paso0 = (max - min) / 4 || 0.5;
+  const mag = Math.max(0.1, 10 ** Math.floor(Math.log10(paso0)));
+  const paso = [1, 2, 5, 10].map((k) => k * mag).find((p) => p >= paso0) ?? paso0;
+  const out: number[] = [];
+  for (let v = Math.ceil(min / paso) * paso; v <= max + 1e-9; v += paso) out.push(Math.round(v / paso) * paso);
+  return out;
+}
 
 export function NubeGoles({
   puntos,
@@ -122,19 +133,32 @@ export function NubeGoles({
         <line x1={px(mx)} x2={px(mx)} y1={M.arriba} y2={M.arriba + dentroH} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" />
         <line x1={M.izquierda} x2={M.izquierda + dentroW} y1={py(my)} y2={py(my)} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" />
 
-        {/* Ejes y sus marcas: el mínimo, la media y el máximo de la liga. */}
+        {/* Ejes con 4-5 marcas regulares y una cuadrícula tenue (30/11/2026: eran tres
+            marcas sueltas, mínimo, media y máximo); las medias van rotuladas en su raya. */}
         <line x1={M.izquierda} x2={M.izquierda + dentroW} y1={M.arriba + dentroH} y2={M.arriba + dentroH} stroke="currentColor" strokeOpacity={0.25} />
         <line x1={M.izquierda} x2={M.izquierda} y1={M.arriba} y2={M.arriba + dentroH} stroke="currentColor" strokeOpacity={0.25} />
-        {[Math.min(...xs), mx, Math.max(...xs)].map((v, i) => (
-          <text key={`x${i}`} x={px(v)} y={M.arriba + dentroH + 15} textAnchor="middle" fontSize={11} fontWeight={i === 1 ? 700 : 400} fill="currentColor" fillOpacity={i === 1 ? 0.75 : 0.6}>
-            {i === 1 ? `media ${coma(v)}` : coma(v)}
-          </text>
+        {marcasEje(rx.min, rx.max).map((v) => (
+          <g key={`x${v}`}>
+            <line x1={px(v)} x2={px(v)} y1={M.arriba} y2={M.arriba + dentroH} stroke="currentColor" strokeOpacity={0.06} />
+            <text x={px(v)} y={M.arriba + dentroH + 15} textAnchor="middle" fontSize={11} fill="currentColor" fillOpacity={0.6}>
+              {coma(v)}
+            </text>
+          </g>
         ))}
-        {[Math.min(...ys), my, Math.max(...ys)].map((v, i) => (
-          <text key={`y${i}`} x={M.izquierda - 5} y={py(v) + 4} textAnchor="end" fontSize={11} fontWeight={i === 1 ? 700 : 400} fill="currentColor" fillOpacity={i === 1 ? 0.75 : 0.6}>
-            {coma(v)}
-          </text>
+        {marcasEje(ry.min, ry.max).map((v) => (
+          <g key={`y${v}`}>
+            <line x1={M.izquierda} x2={M.izquierda + dentroW} y1={py(v)} y2={py(v)} stroke="currentColor" strokeOpacity={0.06} />
+            <text x={M.izquierda - 5} y={py(v) + 4} textAnchor="end" fontSize={11} fill="currentColor" fillOpacity={0.6}>
+              {coma(v)}
+            </text>
+          </g>
         ))}
+        <text x={px(mx) + 4} y={M.arriba + 26} fontSize={11} fontWeight={700} fill="currentColor" fillOpacity={0.7}>
+          media {coma(mx)}
+        </text>
+        <text x={M.izquierda + dentroW - 4} y={py(my) - 4} textAnchor="end" fontSize={11} fontWeight={700} fill="currentColor" fillOpacity={0.7}>
+          media {coma(my)}
+        </text>
         <text x={M.izquierda + dentroW / 2} y={H - 6} textAnchor="middle" fontSize={12} fill="currentColor" fillOpacity={0.7}>
           {estrecho ? "A favor por partido →" : "Goles a favor por partido →"}
         </text>
@@ -152,6 +176,8 @@ export function NubeGoles({
           /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie.
              30/11/2026: en modo «Escudo» los extremos no llevan nombre (lo dice su escudo). */
           const rotulo = estrecho ? esYo : esYo || esOtro || (extremos.has(p.equipo) && !(modo === "escudo" && escudo));
+          /* 30/11/2026 (jueces): con «Ambos» o «Nombre» y sitio, los 20 llevan su nombre corto debajo; en el móvil, al tocar. */
+          const rotuloCorto = !rotulo && !estrecho && modo !== "escudo";
           const ancla = cx < M.izquierda + 70 ? "start" : cx > W - M.derecha - 70 ? "end" : "middle";
           const fueraX = estrecho && esYo ? Math.max(M.izquierda + 4, Math.min(W - M.derecha - 4, cx + (cx < W / 2 ? 56 : -56))) : cx;
           const fueraY = estrecho && esYo ? Math.max(M.arriba + 14, cy - l / 2 - 44) : cy - l / 2 - 6;
@@ -200,6 +226,23 @@ export function NubeGoles({
                   pointerEvents="none"
                 >
                   {p.equipo}
+                </text>
+              ) : null}
+              {rotuloCorto ? (
+                <text
+                  x={cx}
+                  y={cy + l / 2 + 12}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill="currentColor"
+                  fillOpacity={0.6}
+                  stroke="var(--rmcf-surface, #11161C)"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                >
+                  {nombreCorto(p.equipo)}
                 </text>
               ) : null}
             </g>

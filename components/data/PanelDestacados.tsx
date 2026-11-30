@@ -450,7 +450,7 @@ function FilaEquipoDestacado({
         abierto ? "bg-white/[0.05]" : ""
       }`}
     >
-      <span className="w-5 shrink-0 text-right text-[10px] tabular-nums text-white/25">
+      <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-white/25">
         {indice + 1}
       </span>
 
@@ -463,7 +463,7 @@ function FilaEquipoDestacado({
         <span className="block truncate">{equipo}</span>
         {/* En el móvil la columna del aspecto no cabe y se escondía sin más:
             ahora va debajo del nombre (19/10/2026). */}
-        <span className="block truncate text-[10px] font-normal text-white/40 sm:hidden">
+        <span className="block truncate text-[11px] font-normal text-white/40 sm:hidden">
           {destacado.aspecto.label}
         </span>
       </span>
@@ -598,7 +598,7 @@ function FichaJugador({
           {destacado.jugador.jugador}
         </p>
 
-        <p className="shrink-0 text-[10px] uppercase tracking-[0.14em] text-white/35">
+        <p className="shrink-0 text-[11px] uppercase tracking-[0.14em] text-white/35">
           {PUESTOS.find((p) => p.key === destacado.puesto)?.corto} ·{" "}
           {Math.round(destacado.cuotaMinutos * 100)} % de los min.
         </p>

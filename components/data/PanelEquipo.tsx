@@ -260,7 +260,7 @@ export function PanelEquipo({
   const delCompartido = compartido && !fijo ? todos.find((e) => e === compartido || mismoClub(e, compartido)) ?? "" : "";
   const equipo = fijo && todos.includes(fijo) ? fijo : (elegido && todos.includes(elegido) ? elegido : "") || delCompartido || delProximo || (todos.includes(NOSOTROS) ? NOSOTROS : todos[0] ?? "");
   const esSegunda = (x: MetricaEquipo) => !!segundaLectura?.has(x.metrica.key);
-  const rotuloSegunda = <span className="ml-1 rounded border border-white/15 px-1 text-[9px] uppercase tracking-wider text-white/40">2.ª lectura</span>;
+  const rotuloSegunda = <span className="ml-1 rounded border border-white/15 px-1 text-[11px] uppercase tracking-wider text-white/40">2.ª lectura</span>;
 
   const resumen = useMemo(() => resumenDe(equipo, liga, liga), [equipo, liga]);
   const perfil = useMemo(() => perfilDe(equipo, liga), [equipo, liga]);
@@ -386,12 +386,12 @@ export function PanelEquipo({
             ].map((k) => (
               <div key={k.t} className="text-center" title={k.d}>
                 <p className="text-xl font-semibold tabular-nums">{k.v}</p>
-                <p className="text-[10px] uppercase tracking-wider text-white/40">{k.t}</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/40">{k.t}</p>
               </div>
             ))}
             <div>
               {/* V/E/D y el más reciente a la derecha, como en Plantillas (16/11/2026, jueces de fútbol). */}
-              <p className="mb-1 text-[10px] uppercase tracking-wider text-white/40">Últimos {resumen.forma.length} · el más reciente, a la derecha</p>
+              <p className="mb-1 text-[11px] uppercase tracking-wider text-white/40">Últimos {resumen.forma.length} · el más reciente, a la derecha</p>
               <div className="flex gap-1">
                 {[...resumen.forma].reverse().map((f) => (
                   <span
@@ -407,7 +407,7 @@ export function PanelEquipo({
             </div>
             <div>
               {/* Con la fuente y la base (16/11/2026): el dibujo de Plantillas es de BeSoccer y puede no coincidir. */}
-              <p className="mb-1 text-[10px] uppercase tracking-wider text-white/50">Sistemas · Wyscout, {resumen.partidos} partidos</p>
+              <p className="mb-1 text-[11px] uppercase tracking-wider text-white/50">Sistemas · Wyscout, {resumen.partidos} partidos</p>
               <div className="flex flex-wrap gap-1">
                 {resumen.sistemas.slice(0, 3).map((s, i) => (
                   <span key={s.sistema} className={`rounded-md px-2 py-1 text-xs ${i === 0 ? "bg-white/10 text-white" : "text-white/50"}`}>
@@ -641,7 +641,7 @@ export function PanelEquipo({
                     {j?.indice ?? "–"}
                   </span>
                   <span
-                    className="mt-1 max-w-full truncate rounded px-1.5 py-px text-[10px] font-semibold leading-tight"
+                    className="mt-1 max-w-full truncate rounded px-1.5 py-px text-[11px] font-semibold leading-tight"
                     style={{ color: "#fff", background: "rgba(0,0,0,.55)", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}
                     title={j?.fila.jugador}
                   >
@@ -660,7 +660,7 @@ export function PanelEquipo({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {lideres.map((l) => (
               <div key={l.t} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">{l.t}</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/40">{l.t}</p>
                 <p className="mt-1 truncate text-sm font-medium text-white/90">{nombreVisto(l.j.fila.jugador)}</p>
                 <p className="text-lg font-semibold tabular-nums text-[#C8A96B]">{l.v(l.j)}</p>
               </div>
@@ -674,7 +674,7 @@ export function PanelEquipo({
                 {/* 19/10/2026: `bg-[#10151b]` no está en la tabla del modo día y la
                     cabecera fija salía oscura con la tinta ya oscurecida encima. */}
                 <thead className="sticky top-0 bg-[#11161C]">
-                  <tr className="text-left text-[10px] uppercase tracking-wider text-white/40">
+                  <tr className="text-left text-[11px] uppercase tracking-wider text-white/40">
                     <th className="py-2 pr-2 font-medium">Jugador</th>
                     {/* La edad va en la línea del puesto, sólo cuando existe: sin celdas vacías (07/11/2026). */}
                     <th className="px-1 font-medium" title="Puesto y edad">Pos. · edad</th>
@@ -744,7 +744,7 @@ export function PanelEquipo({
                 if (!del.length) return null;
                 return (
                   <div key={g}>
-                    <p className="mb-2 text-[10px] uppercase tracking-wider text-white/40">{g}</p>
+                    <p className="mb-2 text-[11px] uppercase tracking-wider text-white/40">{g}</p>
                     <div className="space-y-2">{del.map(filaMetrica)}</div>
                   </div>
                 );

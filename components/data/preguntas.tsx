@@ -117,7 +117,7 @@ export function BateriaDePreguntas({
 
       {/* El par que está puesto, venga de donde venga. */}
       <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
-        <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+        <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
           {elegida ? "La contesta este cruce" : "Ejes elegidos a mano"}
         </p>
 

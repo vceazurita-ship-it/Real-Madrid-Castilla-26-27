@@ -229,7 +229,7 @@ function Cruce({
             <span className="flex min-w-0 flex-1">
               <EtiquetaEquipo nombre={f.equipo} escudo={escudo} lado={14} textoClassName={color ? "font-semibold text-white" : "text-white/80"} />
             </span>
-            {marca && <span className="shrink-0 text-[10px] tabular-nums">{marca}</span>}
+            {marca && <span className="shrink-0 text-[11px] tabular-nums">{marca}</span>}
             <span className="shrink-0 tabular-nums font-semibold text-white">{valor}</span>
           </li>
         );

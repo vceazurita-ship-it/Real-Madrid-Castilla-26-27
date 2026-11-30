@@ -383,7 +383,7 @@ export function PanelAbpPropio() {
                     key={c.rotulo}
                     className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5"
                   >
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                       {c.rotulo}
                     </p>
 
@@ -402,7 +402,7 @@ export function PanelAbpPropio() {
               {!esBanda && (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                       xG acumulado
                     </p>
 
@@ -423,7 +423,7 @@ export function PanelAbpPropio() {
                     revés.
                   */}
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                       Goles menos xG
                     </p>
 
@@ -667,7 +667,7 @@ function RutinasEnsayadas({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-[0.16em] text-white/40">
+              <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40">
                 <th className="pb-2 pr-3 font-medium">Rutina</th>
                 <th className="pb-2 pr-3 text-right font-medium">Veces</th>
                 <th className="pb-2 pr-3 text-right font-medium">Con peligro</th>

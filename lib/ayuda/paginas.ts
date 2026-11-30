@@ -129,6 +129,18 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): cifras por partido con decimales y rótulos que dicen qué cuentan",
+        filas: [
+          { que: "Decimales por partido", es: "Lo que va por partido ya no se redondea a entero: «Goles por partido 1,1 · liga 1,3» y «Goles a balón parado 0,14» (antes «1 · liga 1» y «0»). Un decimal; dos si la cifra es menor que 1. Vale en «Contra la liga», en «Partido a partido» y en todas las barras de percentil", cuenta: "lib/data-analisis/metricas.ts (formatea): una métrica de recuento que no es entera es una media y se escribe como decimal" },
+          { que: "Contra la liga · tarjetas de arriba", es: "«Goles a favor - en contra» y «xG por partido, a favor - en contra» dicen qué es cada número; las tres llevan cuántos partidos y la fuente (Opta). Debajo, una línea: la Comparativa de ligas usa Wyscout, por eso sus cifras del Castilla no cuadran al decimal con éstas", cuenta: "Opta (opta:equipos), la fila del Castilla: GF, GA, ExpG, ExpGAg, Poss% y PPDA; partidos = GM" },
+          { que: "Partido a partido · métrica", es: "El desplegable de 50 métricas va agrupado por fase (Ataque, Construcción, Presión y defensa, Balón parado, Portería y Otras)", cuenta: "La fase de cada métrica es la de las tarjetas de arriba; las que no están en ellas, por su nombre" },
+          { que: "Pérdidas: post y cara a cara", es: "En el post, «16 de 76 pérdidas en campo propio» cuenta sólo las que cambian la posesión en juego (la cuenta de Pérdidas y transiciones); el cara a cara da más (31) porque es «Pérdidas en el propio tercio (todas)»: todo balón perdido en el primer tercio según Opta, pase fallado o regate perdido incluidos. Las dos lo dicen", cuenta: "Post: lib/transiciones/partidos-laboratorio.ts. Cara a cara: Opta PsLostD3" },
+          { que: "Centros del rival en vídeo", es: "Si el texto dice 25 centros y el vídeo tiene menos, el botón lo dice: «En vídeo, 20 de sus 25 centros: los que salen de la banda y caen en el área»", cuenta: "Centros: Opta (Crosses). Vídeo: evento a evento de Opta, pases del rival desde la banda en nuestro último tercio que acaban en el área" },
+          { que: "Acción a acción · pases", es: "«33 pases progresivos de nuestros 582 pases · todos los del evento a evento, saques de banda incluidos»: por eso no coincide con los 549 «Pases» de Con balón, que es el recuento de Opta", cuenta: "Evento a evento de Opta, tipo Pass" },
+          { que: "Más legible", es: "La fila de bloques fija de arriba se desliza con un degradado a la derecha en el móvil (se veía cortada «Construcci…») y sus botones miden 32 px. Los textos pequeños de los paneles suben a 11 px como mínimo" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos en todos los gráficos",
         filas: [
           { que: "Escudo · Nombre · Ambos", es: "El mando «Escudo · Nombre · Ambos» (icono de escudo) decide cómo sale cada equipo en todos los gráficos a la vez y se recuerda en este aparato: «Ambos», escudo y nombre (por defecto); «Escudo», sólo el escudo (el nombre, al pasar el ratón; el que no tiene escudo sale con su nombre); «Nombre», sólo el texto y, en los mapas de puntos, puntos sin escudo con su nombre. En los mapas, en modo «Escudo» sólo llevan rótulo el Castilla y el comparado o próximo rival; «Todos los escudos / Sólo implicados» sale sólo si hay escudos y «Destacados / Todos» sigue igual. Va una vez por gráfico o por sección y no sale en las exportaciones. Está en las barras de la liga (y sus otras vistas: piruleta, desviación, franja, tabla), la nube de dos métricas (y mapa de élite, pesas y ranking), «Progresar y pisar área», Clasificación justa, Huella táctica de la liga, Ocasiones que concede, Altura y ocasiones, Goles a balón parado de la categoría, la tabla de ABP de la categoría y la red de equipos parecidos" },
@@ -1965,10 +1977,20 @@ export const AYUDAS: AyudaDePagina[] = [
   {
     ruta: "/comparativa-ligas",
     titulo: "Comparativa de ligas",
-    resumen: "Cómo se juega en LaLiga, Premier, Serie A, Bundesliga, Ligue 1, la Champions, Segunda y los dos grupos de Primera RFEF, con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
+    resumen: "Cómo se juega en las ligas descargadas (la cabecera y las pastillas de debajo dicen cuáles hay, con sus equipos y su fecha), con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
     origen: "Los «Team Stats» de Wyscout de cada equipo (las mismas definiciones en todas las ligas). El ordenador del club los baja (scripts/wyscout-liga.mjs --solo-equipos, a public/data/wys-ligas/<liga>; el Grupo 2 es la carpeta de DATA) y scripts/ligas-comparativa.cjs los compacta en public/data/ligas-comparativa.json: por equipo, la media por partido de la temporada en curso, sólo partidos de liga y sin amistosos (en la Champions, sólo sus partidos de Champions). «En contra» es la fila del rival en el mismo partido. Las cuentas, en lib/ligas/comparativa.ts.",
     revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): la cabecera dice lo que hay y la radiografía, su base",
+        filas: [
+          { que: "Cabecera", es: "La frase de arriba se arma con las ligas que trae el fichero (antes prometía las cinco grandes, la Champions y Segunda aunque no estuvieran). Debajo de «Se compara el estilo», una pastilla por liga: nombre, equipos y hasta qué fecha", cuenta: "public/data/ligas-comparativa.json, ligas con 8 equipos o más" },
+          { que: "Columna Castilla", es: "Lleva su base («13 part. · Wyscout») y, encima de la tabla, una línea: es la media por partido de sus partidos de liga en Wyscout y por eso no cuadra al decimal con Análisis de datos, que es de Opta (otro proveedor, otra cuenta de posesión, PPDA y xG, y sus propios partidos). La leyenda de colores va también encima" },
+          { que: "Recuperaciones, ahora estilo", es: "El Castilla salía P0-P5 en Recuperaciones en todas las ligas, también en la suya: no es que Wyscout cuente distinto, es que quien tiene el balón recupera menos. Pasa a estilo (gris, sin mejor ni peor), como Duelos y Duelos aéreos", cuenta: "lib/ligas/comparativa.ts, «recuperaciones» con mejor = ninguno" },
+          { que: "Contras con remate", es: "«0,00» era cierto (ningún remate en sus contraataques), pero con tan pocos casos el percentil no se sostiene: lleva la base («0 de 7») y, con menos de 15 contraataques, «tendencia» y percentiles en gris", cuenta: "Base = contras con remate por partido × partidos, de contraataques por partido × partidos" },
+          { que: "Rótulos", es: "«% de tiros a puerta» en vez de «Tiros a puerta» (es un porcentaje). Las cabeceras de «Si jugase en cada liga» ya no salen partidas («Con», «Ritmo,»): Ataque, Con balón, Ritmo y duelos, Defensa, Transición y ABP. Los textos pequeños, a 11 px" },
+        ],
+      },
       {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [
@@ -2089,6 +2111,14 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Goles, minutos y marcadores: BeSoccer, todos los partidos de liga. Remates, a puerta y xG por partido: Wyscout (sin minuto). Remates por minuto, tipología, corte de vídeo y enlace de cada gol: el timeline de Hudl de nuestros partidos. «En el campo»: los remates uno a uno de Opta (doc opta:remates). Lo cambiado a mano se guarda en Supabase («goles:tipologia-manual» y «goles:tecnico-manual»). Se rehace cada noche en el ordenador del club (scripts/goles-liga.mjs).",
     revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): goles que no se tapan, ejes con marcas y un nombre por equipo",
+        filas: [
+          { que: "Campo de goles y remates", es: "Los círculos son más transparentes y llevan borde claro, para que los goles del área no se tapen; debajo del campo, «N de M goles (o remates) dentro del área» de lo que se está viendo", cuenta: "Dentro del área = x ≥ 83 y y entre 21,1 y 78,9 en las coordenadas de Opta" },
+          { que: "¿Dónde está en la liga?", es: "Los ejes llevan 3-5 marcas regulares con una cuadrícula tenue, y las dos medias van rotuladas en su raya. Con «Ambos» o «Nombre», y en pantalla ancha, los 20 equipos llevan su nombre corto debajo; en el móvil, al tocarlo" },
+          { que: "Un nombre por equipo", es: "La lista de goles en vídeo, el selector de partido y el mapa usan el mismo nombre de pantalla: «Villarreal B» (Opta lo escribe «Villarreal II») y «Algeciras CF»", cuenta: "lib/equipos.ts (nombreEquipo)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
         filas: [

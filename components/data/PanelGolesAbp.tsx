@@ -280,7 +280,7 @@ export function PanelGolesAbp({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-[12px]">
                   <thead>
-                    <tr className="text-[10px] uppercase tracking-[0.16em]">
+                    <tr className="text-[11px] uppercase tracking-[0.16em]">
                       <th className="pb-1 pr-2 text-left font-medium text-white/40" colSpan={3} />
                       <th
                         className="border-b pb-1 text-center font-medium"
@@ -300,7 +300,7 @@ export function PanelGolesAbp({
                       </th>
                     </tr>
 
-                    <tr className="text-[10px] uppercase tracking-[0.12em] text-white/40">
+                    <tr className="text-[11px] uppercase tracking-[0.12em] text-white/40">
                       <th className="w-6 pb-2 pt-1.5 text-right font-medium">#</th>
                       <th className="pb-2 pl-2 pt-1.5 text-left font-medium">Equipo</th>
                       <th className="pb-2 pr-3 pt-1.5 text-right font-medium" title="Partidos jugados con informe">
@@ -333,7 +333,7 @@ export function PanelGolesAbp({
                             esNuestro ? "bg-[#C8A96B]/[0.07]" : esOtro ? "bg-[#4F8FE8]/[0.08]" : ""
                           }`}
                         >
-                          <td className="py-1.5 text-right text-[10px] tabular-nums text-white/25">
+                          <td className="py-1.5 text-right text-[11px] tabular-nums text-white/25">
                             {indice + 1}
                           </td>
 
@@ -414,7 +414,7 @@ export function PanelGolesAbp({
                   />
 
                   <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                       Por equipo
                     </p>
 
@@ -451,7 +451,7 @@ export function PanelGolesAbp({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[480px] text-[12px]">
               <thead>
-                <tr className="text-[10px] uppercase tracking-[0.16em]">
+                <tr className="text-[11px] uppercase tracking-[0.16em]">
                   <th colSpan={2} />
                   <th
                     className="border-b pb-1 text-center font-medium"
@@ -469,7 +469,7 @@ export function PanelGolesAbp({
                   </th>
                 </tr>
 
-                <tr className="text-right text-[10px] uppercase tracking-[0.12em] text-white/40">
+                <tr className="text-right text-[11px] uppercase tracking-[0.12em] text-white/40">
                   <th className="pb-2 pt-1.5 text-left font-medium">Temporada</th>
                   <th className="pb-2 pr-3 pt-1.5 font-medium" title="Partidos jugados con informe">
                     PJ
@@ -621,7 +621,7 @@ function CifraContraste({
       style={oro ? { borderColor: "rgb(var(--rmcf-gold-rgb, 200 169 107) / .35)" } : undefined}
     >
       <p
-        className="text-[10px] uppercase tracking-[0.16em]"
+        className="text-[11px] uppercase tracking-[0.16em]"
         style={{ color: oro ? ORO : tinta(0.4) }}
       >
         {rotulo} · {total} goles
@@ -635,7 +635,7 @@ function CifraContraste({
         ].map((c) => (
           <div key={c.que}>
             <p className="text-lg font-semibold tabular-nums text-white">{c.valor}</p>
-            <p className="text-[10px] uppercase tracking-[0.12em] text-white/40">{c.que}</p>
+            <p className="text-[11px] uppercase tracking-[0.12em] text-white/40">{c.que}</p>
           </div>
         ))}
       </div>

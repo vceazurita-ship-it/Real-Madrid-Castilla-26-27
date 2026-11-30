@@ -229,7 +229,7 @@ export function BarrasMedia({ serie, unidad, media }: { serie: Serie[]; unidad: 
           );
         })}
       </div>
-      <div className="mt-1 flex gap-1 text-[10px] text-white/45">{vals.map((s) => <span key={s.etiqueta} className="flex-1 truncate text-center">{s.etiqueta}</span>)}</div>
+      <div className="mt-1 flex gap-1 text-[11px] text-white/45">{vals.map((s) => <span key={s.etiqueta} className="flex-1 truncate text-center">{s.etiqueta}</span>)}</div>
     </div>
   );
 }

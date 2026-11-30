@@ -331,7 +331,7 @@ function TablaSerie({ serie, def, equipo }: { serie: PuntoEvo[]; def: DefMetrica
   ];
   return (
     <div className="max-w-full overflow-x-auto">
-      <table className="w-full text-[10.5px] tabular-nums">
+      <table className="w-full text-[11px] tabular-nums">
         <thead>
           <tr className="text-white/45">
             <th className="py-0.5 pr-2 text-left font-semibold" />

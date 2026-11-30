@@ -385,7 +385,7 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
             {actual && (
               <aside className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-live="polite">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                     {nombre} elegid{modo === "sesiones" ? "a" : "o"}
                   </p>
                   <p className="text-lg font-semibold text-white">{actual.etiqueta}</p>
@@ -405,7 +405,7 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Los que más se le parecen</p>
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">Los que más se le parecen</p>
                   {parecidos.map(({ s, j }) => (
                     <button key={red.elementos[j].id} type="button" onClick={() => elige(red.elementos[j].id)} className="block w-full rounded-md px-1 py-0.5 text-left hover:bg-white/[0.04]" title={red.elementos[j].detalle}>
                       <div className="flex items-baseline justify-between gap-2 text-sm">
@@ -424,7 +424,7 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
 
                 {red.familias.length > 1 && (
                   <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Su familia frente a las demás</p>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">Su familia frente a las demás</p>
                     {red.familias
                       .filter((f) => f.id !== actual.comunidad)
                       .map((f) => ({ f, s: red.simFamilias[actual.comunidad][f.id] }))

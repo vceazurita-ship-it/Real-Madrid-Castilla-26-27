@@ -49,24 +49,41 @@ export function Elegir<T extends string>({
   className = "",
 }: {
   valor: T;
-  opciones: { clave: T; nombre: string }[];
+  /** `grupo` (30/11/2026): con él, las opciones salen en <optgroup> por grupo, en el orden en que aparece cada uno. */
+  opciones: { clave: T; nombre: string; grupo?: string }[];
   alCambiar: (v: T) => void;
   etiqueta?: string;
   className?: string;
 }) {
+  const opcion = (o: { clave: T; nombre: string }) => (
+    <option key={o.clave} value={o.clave} className="bg-[#11161C]">
+      {o.nombre}
+    </option>
+  );
+  const grupos: { grupo: string; lista: typeof opciones }[] = [];
+  if (opciones.some((o) => o.grupo)) {
+    for (const o of opciones) {
+      const g = o.grupo ?? "Otras";
+      const hay = grupos.find((x) => x.grupo === g);
+      if (hay) hay.lista.push(o);
+      else grupos.push({ grupo: g, lista: [o] });
+    }
+  }
   return (
     <label className={`inline-flex min-w-0 items-center gap-2 text-xs text-white/55 ${className}`}>
       {etiqueta && <span className="shrink-0">{etiqueta}</span>}
       <select
         value={valor}
         onChange={(e) => alCambiar(e.target.value as T)}
-        className="min-w-0 max-w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-white"
+        className="min-h-8 min-w-0 max-w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-white"
       >
-        {opciones.map((o) => (
-          <option key={o.clave} value={o.clave} className="bg-[#11161C]">
-            {o.nombre}
-          </option>
-        ))}
+        {grupos.length
+          ? grupos.map((g) => (
+              <optgroup key={g.grupo} label={g.grupo} className="bg-[#11161C]">
+                {g.lista.map(opcion)}
+              </optgroup>
+            ))
+          : opciones.map(opcion)}
       </select>
     </label>
   );

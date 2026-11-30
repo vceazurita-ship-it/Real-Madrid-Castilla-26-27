@@ -520,8 +520,12 @@ function TareasMicro({ ordenes, datos, partido }: { ordenes: OrdenMicro[]; datos
             {suyos.length > 0 && (
               <details className="group mt-2">
                 <summary className="inline-flex min-h-[36px] cursor-pointer list-none items-center rounded-lg text-[12px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
+                  {/* 30/11/2026: el texto decía 25 centros y el botón «Los 20»: el vídeo
+                      sólo tiene los que salen de la banda y caen en el área. */}
                   {o.id === "centros"
-                    ? `▶ ${suyos.length === 1 ? "El centro" : `Los ${suyos.length} centros`} del rival en vídeo (Opta)`
+                    ? o.grafico && o.grafico.valor > suyos.length
+                      ? `▶ En vídeo, ${suyos.length} de sus ${o.grafico.valor} centros: los que salen de la banda y caen en el área (Opta)`
+                      : `▶ ${suyos.length === 1 ? "El centro" : `Los ${suyos.length} centros`} del rival en vídeo (Opta)`
                     : `▶ ${suyos.length === 1 ? "El duelo aéreo" : `Los ${suyos.length} duelos aéreos`} en vídeo (Opta)`}
                 </summary>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -581,7 +585,13 @@ function BloqueFases({
     const enClaves = !!lab.robos?.total && !!lab.perdidas?.total;
     const robos = lab.robos && !enClaves ? `${lab.robos.clave} de ${lab.robos.total} robos en campo rival (${pc(lab.robos.clave, lab.robos.total)})` : "";
     const perdidas = lab.perdidas && !enClaves ? `${lab.perdidas.clave} de ${lab.perdidas.total} pérdidas en campo propio (${pc(lab.perdidas.clave, lab.perdidas.total)})` : "";
-    return [pases ? `${prog} pases progresivos de ${pases} (${pc(prog, pases)})` : "", robos, perdidas].filter(Boolean);
+    /* 30/11/2026: «de 582» chocaba con los 549 pases de «Con balón»: aquí van todos
+       los pases del evento a evento, saques de banda incluidos; allí, el recuento de Opta. */
+    return [
+      pases ? `${prog} pases progresivos de nuestros ${pases} pases (${pc(prog, pases)}) · todos los del evento a evento, saques de banda incluidos` : "",
+      robos,
+      perdidas,
+    ].filter(Boolean);
   }, [delPartido, lab]);
   if (!cargando && !hay) return null;
   return (

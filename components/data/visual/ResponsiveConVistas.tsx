@@ -99,7 +99,7 @@ export function ResponsiveConVistas({ children, width = "100%", height = "100%",
             <div role="menu" className="absolute right-0 mt-1 w-44 overflow-hidden rounded-lg border border-[rgb(var(--rmcf-ink-rgb)/0.15)] bg-[var(--rmcf-surface,#0B0F14)] py-1 text-[12px] shadow-xl">
               {(["Clásicos", "Actuales"] as const).map((familia) => (
                 <div key={familia}>
-                  <p className="px-3 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[rgb(var(--rmcf-ink-rgb)/0.45)]">{familia}</p>
+                  <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[rgb(var(--rmcf-ink-rgb)/0.45)]">{familia}</p>
                   {disponibles.filter((t) => t.familia === familia).map((t) => (
                     <button
                       key={t.clave}

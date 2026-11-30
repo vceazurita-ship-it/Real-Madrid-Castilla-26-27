@@ -52,10 +52,10 @@ const CARRILES = ["Izquierda", "Centro", "Derecha"] as const;
 
 function Rotulo({ children, hudl }: { children: ReactNode; hudl?: boolean }) {
   return (
-    <p className="mb-1.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-white/40">
+    <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-white/40">
       {children}
       {hudl ? (
-        <span className="rounded border border-white/10 px-1 py-px text-[9px] font-semibold normal-case tracking-normal text-white/45" title="Sale del timeline de Hudl; si lo cambias, manda lo tuyo">
+        <span className="rounded border border-white/10 px-1 py-px text-[11px] font-semibold normal-case tracking-normal text-white/45" title="Sale del timeline de Hudl; si lo cambias, manda lo tuyo">
           Hudl
         </span>
       ) : null}

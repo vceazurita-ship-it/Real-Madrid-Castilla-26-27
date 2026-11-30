@@ -282,7 +282,12 @@ export function ClavesDelPartido({
       id: "perdidas",
       rotulo: p.deOpta ? "Pérdidas · desde Opta" : "Pérdidas · del vídeo",
       titular: `${p.clave} de ${p.total} pérdidas en campo propio (${pc(p.clave, p.total)})`,
-      detalle: baseMedia(p, "Pérdidas en campo propio"),
+      /* 30/11/2026: el cara a cara da 31 en el mismo partido porque cuenta todas
+         las de Opta (pase fallado, regate perdido…); aquí, sólo las que cambian
+         la posesión en juego. Se dice para que no parezcan dos datos que chocan. */
+      detalle: [baseMedia(p, "Pérdidas en campo propio"), "Sólo las que cambian la posesión en juego; el cara a cara cuenta todas las de Opta en el propio tercio."]
+        .filter(Boolean)
+        .join(" "),
       tono: p.media == null ? "neutro" : peor ? "mal" : p.clave < p.media ? "bien" : "neutro",
       dibujo: <BarraZonas z={p.zonas} destaca="propio" />,
       ir: { texto: "Pérdidas y transiciones", href: enlaceConPartido("/laboratorio/perdidas", visto) },

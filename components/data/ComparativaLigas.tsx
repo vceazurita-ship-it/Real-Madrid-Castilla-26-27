@@ -41,6 +41,7 @@ import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import {
   CASTILLA,
+  CORTO_GRUPO,
   GRUPOS,
   METRICAS,
   METRICAS_ESTILO,
@@ -92,6 +93,21 @@ const esNuestra = (l: Liga) => l.slug === NUESTRA_LIGA;
 /** Al calcular el puesto del Castilla en su propia liga, se le quita de ella. */
 const sinCastilla = (l: Liga) => (esNuestra(l) ? CASTILLA : undefined);
 const fondo = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+
+/** Las métricas «con remate» y de cuántos casos salen (contras con remate de cuántas contras). */
+const BASE_DE: Record<string, string> = { contraRemate: "contraataques" };
+
+/** «LaLiga, Premier League y los dos grupos de Primera RFEF»: sólo las que trae el fichero. */
+function listaLigas(ligas: Liga[]): string {
+  const rfef = ligas.filter((l) => l.slug.startsWith("primera-rfef"));
+  const partes = ligas
+    .filter((l) => !l.slug.startsWith("primera-rfef"))
+    .map((l) => (l.slug === "champions" ? "la Champions (sólo sus partidos de Champions)" : l.nombre));
+  if (rfef.length === 2) partes.push("los dos grupos de Primera RFEF");
+  else partes.push(...rfef.map((l) => l.nombre));
+  if (partes.length <= 1) return partes[0] ?? "las ligas descargadas";
+  return `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+}
 
 function Marco({ children }: { children: ReactNode }) {
   return (
@@ -210,13 +226,21 @@ export function ComparativaLigas() {
       <AbpHeader
         area="DATA"
         title="Comparativa de ligas"
-        lead="Cómo se juega en las cinco grandes, en la Champions (sólo sus partidos de Champions), en Segunda y en los dos grupos de Primera RFEF, con la misma vara (los informes de equipo de Wyscout, media por partido de esta temporada), y dónde cae el Castilla en cada una."
+        /* 30/11/2026: la frase sale de las ligas que hay en el fichero; prometía las cinco grandes, la Champions y Segunda y no estaban. */
+        lead={`Cómo se juega en ${listaLigas(ligas)}, con la misma vara (los informes de equipo de Wyscout, media por partido de esta temporada), y dónde cae el Castilla en cada una.`}
       />
 
       <div className="mt-4">
         <Notice title="Se compara el estilo, no el nivel">
-          Un 55 % de posesión no vale lo mismo en la Bundesliga que en Primera RFEF. Lo comparable es cómo se juega: volumen, ritmo, altura de la presión, juego directo o elaborado. El percentil del Castilla en otra liga dice dónde caerían sus números allí, no que fuera a sacarlos.{" "}
-          {ligas.map((l) => `${l.corto}: ${l.equipos.length} equipos, hasta el ${fechaCorta(l.ultimo)}`).join(" · ")}.
+          Un 55 % de posesión no vale lo mismo en LaLiga que en Primera RFEF. Lo comparable es cómo se juega: volumen, ritmo, altura de la presión, juego directo o elaborado. El percentil del Castilla en otra liga dice dónde caerían sus números allí, no que fuera a sacarlos.
+          <span className="mt-2 flex flex-wrap gap-1.5">
+            {ligas.map((l) => (
+              <span key={l.slug} className="inline-flex items-center rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/70">
+                {l.corto} · {l.equipos.length} equipos{l.ultimo ? ` · hasta el ${fechaCorta(l.ultimo)}` : ""}
+                {l.slug === "champions" ? " · sólo sus partidos de Champions, pocos" : ""}
+              </span>
+            ))}
+          </span>
         </Notice>
       </div>
 
@@ -279,6 +303,22 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
 
   const mejorEncaje = encaje[0];
   const propio = encaje.find((e) => esNuestra(e.liga));
+  const fechaNuestra = ligas.find(esNuestra)?.ultimo ?? "";
+
+  /*
+  | 30/11/2026: «Contras con remate 0,00» con P13-P20 parecía un dato roto. Es
+  | real (0 remates en sus 7 contraataques de la temporada), pero con tan pocos
+  | casos el percentil no se sostiene: va su base y, con menos de 15, tendencia.
+  */
+  const baseDe = (id: string, i: number) => {
+    const den = BASE_DE[id];
+    if (!den) return null;
+    const v = castilla.v[i];
+    const d = castilla.v[indiceDe(den)];
+    if (typeof v !== "number" || typeof d !== "number") return null;
+    const de = Math.round(d * castilla.pj);
+    return { n: Math.round(v * castilla.pj), de, pocos: de < 15 };
+  };
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -328,12 +368,12 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
           <div className="-mx-1 overflow-x-auto px-1">
             <table className="w-full min-w-[520px] border-separate border-spacing-y-1 text-[12px]">
               <thead>
-                <tr className="text-[10px] uppercase tracking-[0.1em] text-white/45">
+                <tr className="text-[11px] uppercase tracking-[0.1em] text-white/45">
                   <th scope="col" className="py-1 text-left font-semibold">Liga</th>
                   <th scope="col" className="py-1 text-left font-semibold">Total</th>
                   {GRUPOS.map((g) => (
-                    <th key={g} scope="col" className="px-1 py-1 text-center font-semibold" title={NOMBRE_GRUPO[g]}>
-                      {NOMBRE_GRUPO[g].split(" ")[0]}
+                    <th key={g} scope="col" className="whitespace-nowrap px-1 py-1 text-center font-semibold" title={NOMBRE_GRUPO[g]}>
+                      {CORTO_GRUPO[g]}
                     </th>
                   ))}
                 </tr>
@@ -373,12 +413,25 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
         >
           Dónde caería cada número del Castilla en cada liga
         </TituloConclusion>
-        <div className="-mx-1 overflow-x-auto px-1">
+        {/* 30/11/2026: la leyenda, encima de la tabla (al pie no se veía al leerla), y la base de la columna del Castilla. */}
+        <Leyenda>
+          <span className="inline-flex items-center gap-1.5"><Punto color={MEJOR} /> P60 o más</span>
+          <span className="inline-flex items-center gap-1.5"><Punto color={ORO} /> en la media</span>
+          <span className="inline-flex items-center gap-1.5"><Punto color={PEOR} /> P40 o menos</span>
+          <span className="inline-flex items-center gap-1.5"><Punto color={tinta(0.5)} /> estilo: no hay mejor ni peor, sólo más o menos</span>
+        </Leyenda>
+        <p className="mt-2 text-[11px] leading-snug text-white/55">
+          Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos.
+        </p>
+        <div className="-mx-1 mt-2 overflow-x-auto px-1">
           <table className="w-full min-w-[820px] border-separate border-spacing-[3px] text-[12px]">
             <thead>
-              <tr className="text-[10px] uppercase tracking-[0.1em] text-white/50">
+              <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">
                 <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-3 text-left font-semibold">Métrica</th>
-                <th scope="col" className="px-1 py-1 text-right font-semibold text-[color:var(--rmcf-gold-ink)]">Castilla</th>
+                <th scope="col" className="px-1 py-1 text-right font-semibold text-[color:var(--rmcf-gold-ink)]" title={`Media por partido, ${castilla.pj} partidos, Wyscout`}>
+                  Castilla
+                  <span className="block text-[11px] font-normal normal-case tracking-normal text-white/45">{castilla.pj} part. · Wyscout</span>
+                </th>
                 {ligas.map((l) => (
                   <th key={l.slug} scope="col" className={`px-1 py-1 text-center font-semibold ${esNuestra(l) ? "text-[color:var(--rmcf-gold-ink)]" : ""}`}>
                     {l.corto}
@@ -391,18 +444,28 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                 <FilasGrupo key={g} titulo={NOMBRE_GRUPO[g]} columnas={ligas.length + 2}>
                   {matriz
                     .filter((f) => f.met.grupo === g)
-                    .map(({ met, i, p }) => (
+                    .map(({ met, i, p }) => {
+                      const base = baseDe(met.id, i);
+                      return (
                       <tr key={met.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-[#0B0F14] py-0.5 pr-3 text-left font-normal">
                           <button type="button" onClick={() => onMetrica(met.id)} title={met.que} className="dedo-44 text-left text-white/85 hover:text-[color:var(--rmcf-gold-ink)] hover:underline">
                             {met.nombre}
-                            {!met.mejor && <span className="ml-1 text-[10px] text-white/35">estilo</span>}
+                            {!met.mejor && <span className="ml-1 text-[11px] text-white/45">estilo</span>}
+                            {base?.pocos && <span className="ml-1 text-[11px] text-white/45">tendencia</span>}
                           </button>
                         </th>
-                        <td className="px-1 text-right font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)]">{formatea(castilla.v[i], met.dec, met.unidad)}</td>
+                        <td className="whitespace-nowrap px-1 text-right font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)]">
+                          {formatea(castilla.v[i], met.dec, met.unidad)}
+                          {base && (
+                            <span className="ml-1 text-[11px] font-normal text-white/50" title={`${base.n} de sus ${base.de} contraataques de la temporada acabaron en remate`}>
+                              ({base.n} de {base.de})
+                            </span>
+                          )}
+                        </td>
                         {ligas.map((l, k) => {
                           const v = p[k];
-                          const color = v === null ? null : met.mejor ? colorPercentil(v) : tinta(0.5);
+                          const color = v === null ? null : met.mejor && !base?.pocos ? colorPercentil(v) : tinta(0.5);
                           return (
                             <td
                               key={l.slug}
@@ -415,18 +478,13 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                           );
                         })}
                       </tr>
-                    ))}
+                      );
+                    })}
                 </FilasGrupo>
               ))}
             </tbody>
           </table>
         </div>
-        <Leyenda>
-          <span className="inline-flex items-center gap-1.5"><Punto color={MEJOR} /> P60 o más</span>
-          <span className="inline-flex items-center gap-1.5"><Punto color={ORO} /> en la media</span>
-          <span className="inline-flex items-center gap-1.5"><Punto color={PEOR} /> P40 o menos</span>
-          <span className="inline-flex items-center gap-1.5"><Punto color={tinta(0.5)} /> estilo: cuanto más intenso, más hace</span>
-        </Leyenda>
       </Lamina>
     </div>
   );
@@ -436,7 +494,7 @@ function FilasGrupo({ titulo, columnas, children }: { titulo: string; columnas: 
   return (
     <>
       <tr>
-        <th scope="colgroup" colSpan={columnas} className="pt-3 pb-1 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+        <th scope="colgroup" colSpan={columnas} className="pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
           {titulo}
         </th>
       </tr>
@@ -862,7 +920,7 @@ function Reglas({ ligas, filas, castilla, onMetrica }: { ligas: Liga[]; filas: F
             </div>
             <span className="text-right text-[12px] tabular-nums">
               <span className="font-semibold text-[color:var(--rmcf-gold-ink)]">{formatea(vc, met.dec, met.unidad)}</span>
-              {g2 && <span className="block text-[10px] text-white/45">grupo {formatea(g2.v, met.dec, met.unidad)}</span>}
+              {g2 && <span className="block text-[11px] text-white/45">grupo {formatea(g2.v, met.dec, met.unidad)}</span>}
             </span>
           </FilaRegla>
         );
@@ -880,7 +938,7 @@ function TablaPerfil({ ligas, filas, castilla, onMetrica }: { ligas: Liga[]; fil
     <div className="-mx-1 overflow-x-auto px-1">
       <table className="w-full min-w-[760px] border-separate border-spacing-y-1 text-[12px]">
         <thead>
-          <tr className="text-[10px] uppercase tracking-[0.12em] text-white/50">
+          <tr className="text-[11px] uppercase tracking-[0.12em] text-white/50">
             <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-3 text-left font-semibold">Métrica</th>
             {castilla && <th scope="col" className="px-1 py-1 text-center font-semibold text-[color:var(--rmcf-gold-ink)]">Castilla</th>}
             {ligas.map((l) => (
@@ -936,7 +994,7 @@ function HuellaLigaMini({ liga, ligas, filas, escala, castilla }: { liga: Liga; 
           const buena = met.mejor === null ? null : met.mejor === "alto" ? z > 0 : z < 0;
           return (
             <li key={met.id} className="grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)] items-center gap-2" title={`${met.nombre}: ${formatea(medio[i], met.dec, met.unidad)} (todas: ${formatea(mu, met.dec, met.unidad)}${zc !== null ? ` · Castilla ${formatea(castilla!.v[i], met.dec, met.unidad)}` : ""})`}>
-              <span className="truncate text-[10px] text-white/55">{met.nombre}</span>
+              <span className="truncate text-[11px] text-white/55">{met.nombre}</span>
               <span className="relative h-3">
                 <span className="absolute inset-y-0 left-1/2 w-px bg-white/25" aria-hidden />
                 <span
@@ -1007,12 +1065,12 @@ function AFondo({ ligas, id, onCambia, castilla }: { ligas: Liga[]; id: string; 
         </TituloConclusion>
 
         <div className="grid min-w-0 grid-cols-[minmax(84px,auto)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
-          <span className="text-[10px] uppercase tracking-[0.12em] text-white/40">Liga</span>
-          <span className="flex justify-between text-[10px] tabular-nums text-white/40">
+          <span className="text-[11px] uppercase tracking-[0.12em] text-white/40">Liga</span>
+          <span className="flex justify-between text-[11px] tabular-nums text-white/40">
             <span>{formatea(min, met.dec, met.unidad)}</span>
             <span>{formatea(max, met.dec, met.unidad)}</span>
           </span>
-          <span className="text-right text-[10px] uppercase tracking-[0.12em] text-[color:var(--rmcf-gold-ink)]">Castilla allí</span>
+          <span className="text-right text-[11px] uppercase tracking-[0.12em] text-[color:var(--rmcf-gold-ink)]">Castilla allí</span>
           {filas.map(({ liga, media: mu }, n) => {
             const nuestra = esNuestra(liga);
             const q1 = cuantil(liga.equipos.map((e) => e.v[i]), 0.25);
@@ -1024,7 +1082,7 @@ function AFondo({ ligas, id, onCambia, castilla }: { ligas: Liga[]; id: string; 
               <FilaRegla key={liga.slug}>
                 <span className={`truncate text-[12px] ${nuestra ? "font-semibold text-[color:var(--rmcf-gold-ink)]" : "text-white/75"}`}>
                   {liga.corto}
-                  <span className="block text-[10px] font-normal tabular-nums text-white/45">media {formatea(mu, met.dec, met.unidad)}</span>
+                  <span className="block text-[11px] font-normal tabular-nums text-white/45">media {formatea(mu, met.dec, met.unidad)}</span>
                 </span>
                 <div ref={n === 0 ? caja : undefined} className="min-w-0">
                   <svg width="100%" height={alto} viewBox={`0 0 ${W} ${alto}`} role="img" aria-label={`${liga.nombre}: media ${formatea(mu, met.dec, met.unidad)}`} className="block overflow-visible">
@@ -1048,7 +1106,7 @@ function AFondo({ ligas, id, onCambia, castilla }: { ligas: Liga[]; id: string; 
                 <span className="flex items-center justify-end gap-2 text-right text-[12px] tabular-nums">
                   {puesto && (
                     <span className="text-white/85">
-                      {ordinal(puesto.puesto)} <span className="text-[10px] text-white/45">de {puesto.de}</span>
+                      {ordinal(puesto.puesto)} <span className="text-[11px] text-white/45">de {puesto.de}</span>
                     </span>
                   )}
                   <ChipPercentil p={pct} estilo={!met.mejor} />
@@ -1258,7 +1316,7 @@ function Huella({
     <div className="min-w-0">
       <div className="grid min-w-0 grid-cols-[minmax(96px,auto)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5">
         <span />
-        <span className="flex justify-between text-[10px] text-white/40">
+        <span className="flex justify-between text-[11px] text-white/40">
           <span>menos que la media</span>
           <span>más</span>
         </span>
@@ -1291,7 +1349,7 @@ function Huella({
                   )}
                 </svg>
               </div>
-              <span className="text-right text-[10px] tabular-nums text-white/60">
+              <span className="text-right text-[11px] tabular-nums text-white/60">
                 <span style={{ color: baseEsCastilla ? ORO : undefined }}>{formatea(base.v[indiceDe(id)], met.dec)}</span>
                 <span className="text-white/30"> · </span>
                 <span style={{ color: COMPARADO }}>{formatea(otro.v[indiceDe(id)], met.dec)}</span>

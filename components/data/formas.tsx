@@ -104,7 +104,7 @@ export function Composicion({
     return (
       <div className="min-w-0">
         <p
-          className="mb-1 text-[10px] uppercase tracking-[0.16em] text-white/35"
+          className="mb-1 text-[11px] uppercase tracking-[0.16em] text-white/35"
           style={esOtro ? { color: COMPARADO } : undefined}
         >
           {rotulo}
@@ -136,7 +136,7 @@ export function Composicion({
               >
                 {parte >= 8 && (
                   <span
-                    className="text-[10px] font-semibold tabular-nums"
+                    className="text-[11px] font-semibold tabular-nums"
                     style={{
                       color: esLiga || esOtro
                         ? tinta(0.8)
@@ -234,7 +234,7 @@ export function Enfrentado({
 }) {
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.16em]">
+      <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-[0.16em]">
         <span style={{ color: MEJOR }}>A favor</span>
         <span style={{ color: PEOR }}>En contra</span>
       </div>
@@ -403,7 +403,7 @@ export function Distribucion({
             />
 
             <span
-              className="absolute top-0 whitespace-nowrap text-[10px]"
+              className="absolute top-0 whitespace-nowrap text-[11px]"
               style={{ ...anclaRotulo(referencia), color: tinta(0.45) }}
             >
               {etiquetaReferencia}
@@ -420,7 +420,7 @@ export function Distribucion({
             />
 
             <span
-              className="absolute top-[44px] whitespace-nowrap text-[10px] font-semibold"
+              className="absolute top-[44px] whitespace-nowrap text-[11px] font-semibold"
               style={{ ...anclaRotulo(referenciaOtra), color: COMPARADO }}
             >
               {etiquetaOtra}
@@ -448,14 +448,14 @@ export function Distribucion({
         ))}
 
         <span
-          className="absolute bottom-0 left-0 text-[10px] tabular-nums"
+          className="absolute bottom-0 left-0 text-[11px] tabular-nums"
           style={{ color: tinta(0.4) }}
         >
           {formatea(izq, unidad)}
         </span>
 
         <span
-          className="absolute bottom-0 right-0 text-[10px] tabular-nums"
+          className="absolute bottom-0 right-0 text-[11px] tabular-nums"
           style={{ color: tinta(0.4) }}
         >
           {formatea(der, unidad)}

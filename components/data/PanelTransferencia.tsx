@@ -229,7 +229,7 @@ export function PanelTransferencia({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
-                <tr className="text-left text-[10px] uppercase tracking-[0.16em] text-white/40">
+                <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40">
                   <th className="pb-2 pr-3 font-medium">Semana</th>
                   <th className="pb-2 pr-3 text-right font-medium">Minutos</th>
 
@@ -329,7 +329,7 @@ function FilaAviso({ aviso }: { aviso: Aviso }) {
           </span>
 
           <span
-            className="rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.14em]"
+            className="rounded-full px-2 py-0.5 text-[11px] uppercase tracking-[0.14em]"
             style={{ background: `color-mix(in srgb, ${tono.color} 12%, transparent)`, color: tono.color }}
           >
             {tono.rotulo}
@@ -372,7 +372,7 @@ function CargasPorFase({ semanas }: { semanas: SemanaCruzada[] }) {
 
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-center gap-4 text-[10px] uppercase tracking-[0.16em]">
+      <div className="mb-2 flex items-center gap-4 text-[11px] uppercase tracking-[0.16em]">
         <span className="flex items-center gap-1.5" style={{ color: ORO }}>
           <span
             className="inline-block h-2.5 w-2.5 rounded-[2px]"
@@ -621,7 +621,7 @@ function TrabajoIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[660px] text-sm">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-[0.16em] text-white/40">
+              <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40">
                 <th className="pb-2 pr-3 font-medium">Jugador</th>
                 <th className="pb-2 pr-3 font-medium">Minutos</th>
                 <th className="pb-2 pr-3 text-right font-medium" title="Seguimientos individuales escritos en la hoja esta temporada">

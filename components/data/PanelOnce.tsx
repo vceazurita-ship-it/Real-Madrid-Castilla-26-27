@@ -843,7 +843,7 @@ export function PanelOnce({
 
               return (
                 <label key={hueco.clave} className="block">
-                  <span className="mb-1 block text-[10px] uppercase tracking-[0.16em] text-white/35">
+                  <span className="mb-1 block text-[11px] uppercase tracking-[0.16em] text-white/35">
                     {hueco.rotulo}
                   </span>
 
@@ -988,7 +988,7 @@ export function PanelOnce({
                 style={{ minWidth: `${260 + rejilla.columnas.length * 116}px` }}
               >
                 <thead>
-                  <tr className="text-[10px] uppercase tracking-[0.12em] text-white/40">
+                  <tr className="text-[11px] uppercase tracking-[0.12em] text-white/40">
                     <th className="pb-2 pt-1.5 text-left font-medium">&nbsp;</th>
 
                     {rejilla.columnas.map((columna) => (
@@ -1001,7 +1001,7 @@ export function PanelOnce({
                         <span className="block truncate">{columna.label}</span>
 
                         {columna.sub && (
-                          <span className="block text-[9px] font-normal normal-case tracking-normal text-white/25">
+                          <span className="block text-[11px] font-normal normal-case tracking-normal text-white/25">
                             {columna.sub}
                           </span>
                         )}
@@ -1042,7 +1042,7 @@ function BloqueFilas({
       <tr>
         <td
           colSpan={columnas.length + 1}
-          className="pb-1 pt-4 text-[10px] uppercase tracking-[0.16em] text-[#C8A96B]"
+          className="pb-1 pt-4 text-[11px] uppercase tracking-[0.16em] text-[#C8A96B]"
         >
           {bloque.grupo}
         </td>

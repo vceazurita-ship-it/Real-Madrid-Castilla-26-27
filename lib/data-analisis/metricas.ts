@@ -1149,7 +1149,12 @@ export function formatea(valor: number | null, unidad: Unidad) {
   const coma = (texto: string) => texto.replace(".", ",");
 
   if (unidad === "porcentaje") return `${coma(valor.toFixed(1))} %`;
-  if (unidad === "entero") return String(Math.round(valor));
+  /*
+  | 30/11/2026: un «entero» que no es entero es una media por partido (goles,
+  | remates de Opta divididos entre los partidos). Redondeado salía «Goles por
+  | partido 1 · liga 1» o «0,14 → 0»: ahora va como decimal (1 decimal; 2 si <1).
+  */
+  if (unidad === "entero" && Math.abs(valor - Math.round(valor)) < 1e-9) return String(Math.round(valor));
   if (unidad === "minutos") return `${coma(valor.toFixed(1))}′`;
 
   /* 29/10/2026: un decimal como mucho (488,56 -> 488,6); las razones por debajo de 1 (0,07) conservan dos. */
