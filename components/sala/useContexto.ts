@@ -8,7 +8,8 @@
  *
  * - Previos: los documentos opta:directo:<id> de los 5 últimos partidos
  *   acabados de cada equipo antes de este (~250 KB cada uno la primera vez;
- *   el resumen que se guarda son unos cientos de bytes por partido).
+ *   el resumen que se guarda son unos cientos de bytes por partido, con las
+ *   líneas de cada equipo desde el 30/11/2026).
  * - Duelos: el mismo cálculo que el informe del partido
  *   (lib/informe-partido/rival-datos.ts, duelosYVistazo): Wyscout
  *   (/api/data-analisis, 5 MB del propio servidor, no de la base), su once
@@ -25,6 +26,7 @@ import { findInforme, type InformeDoc } from "@/lib/rivals/informe";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { normalizarOnce, rivalOnceKey } from "@/lib/rivals/once";
 import { huella, type ResumenPartido } from "@/lib/sala/historial";
+import { resumenLineas } from "@/lib/sala/lineas";
 import { golesHasta, partidoDe, type DocPartido } from "@/lib/sala/modelo";
 
 type Fila = Record<string, unknown>;
@@ -60,14 +62,15 @@ async function doc<T>(clave: string): Promise<T | null> {
 
 async function resumenDe(prefijo: string, id: string): Promise<ResumenPartido | null> {
   const guardado = lee<ResumenPartido>(COPIA + prefijo + id);
-  if (guardado) return guardado;
+  /* 30/11/2026: los resúmenes de antes no traen las líneas; se bajan una sola vez más y se guardan con ellas. */
+  if (guardado?.lin) return guardado;
   /* Revisión 29/11: una lectura fallida se repite una vez (antes el habitual salía con menos partidos sin decirlo). */
   const d = (await doc<DocPartido>(prefijo + id)) ?? (await doc<DocPartido>(prefijo + id));
   const p = d ? partidoDe(d) : null;
-  /* Sin acabar: no se guarda (se mira la próxima vez). */
-  if (!p || !p.acabado) return null;
+  /* Sin acabar: no se guarda (se mira la próxima vez). Si no llega, vale el resumen viejo, sin líneas. */
+  if (!p || !p.acabado) return guardado ?? null;
   const g = golesHasta(p, p.ultimo);
-  const r: ResumenPartido = { id, fecha: p.fecha.slice(0, 10), L: d?.equipos?.filas?.length ? nombreOpta(d, "L") : p.local.nombre, V: d?.equipos?.filas?.length ? nombreOpta(d, "V") : p.visitante.nombre, goles: [g.filter((x) => x.lado === "L").length, g.filter((x) => x.lado === "V").length], hL: huella(p, "L"), hV: huella(p, "V") };
+  const r: ResumenPartido = { id, fecha: p.fecha.slice(0, 10), L: d?.equipos?.filas?.length ? nombreOpta(d, "L") : p.local.nombre, V: d?.equipos?.filas?.length ? nombreOpta(d, "V") : p.visitante.nombre, goles: [g.filter((x) => x.lado === "L").length, g.filter((x) => x.lado === "V").length], hL: huella(p, "L"), hV: huella(p, "V"), lin: { L: resumenLineas(p, "L"), V: resumenLineas(p, "V") } };
   guarda(COPIA + prefijo + id, r);
   return r;
 }

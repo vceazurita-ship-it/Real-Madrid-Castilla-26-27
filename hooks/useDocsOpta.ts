@@ -47,6 +47,12 @@ export function reintentaDocsOpta(claves: string[]) {
   if (alguna && typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_RECARGA));
 }
 
+/**
+ * Un documento con la misma caché de la pestaña (30/11/2026, «Sus líneas»):
+ * para quien sólo baja los que no tiene ya resumidos en el aparato.
+ */
+export const traeDocOpta = <T = unknown>(clave: string) => trae(clave) as Promise<T | null>;
+
 function trae(clave: string): Promise<unknown> {
   let p = enVuelo.get(clave);
   if (!p) {

@@ -23,6 +23,7 @@
  */
 
 import { mismoJugador } from "@/lib/informe-partido/modelo";
+import type { ResumenLineas } from "@/lib/sala/lineas";
 import { enArea, reloj, rotuloJugador, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, pasesHasta, secuenciasUltimoCuarto } from "@/lib/sala/pases";
 
@@ -105,7 +106,17 @@ export function huella(p: Partido, lado: Lado, t = Infinity): Huella {
 }
 
 /** Un partido ya jugado, resumido (lo que se guarda en el aparato: unos cientos de bytes). */
-export type ResumenPartido = { id: string; fecha: string; L: string; V: string; goles: [number, number]; hL: Huella; hV: Huella };
+export type ResumenPartido = {
+  id: string;
+  fecha: string;
+  L: string;
+  V: string;
+  goles: [number, number];
+  hL: Huella;
+  hV: Huella;
+  /** Las líneas de cada equipo (lib/sala/lineas.ts, desde el 30/11/2026; los resúmenes guardados antes no las traen). */
+  lin?: { L: ResumenLineas; V: ResumenLineas };
+};
 
 /** Lo habitual de un equipo: lo que hace y lo que concede, por partido, en sus últimos partidos. */
 export type Habitual = { equipo: string; n: number; partidos: { rival: string; fecha: string; marcador: string; casa: boolean }[]; hace: Huella; concede: Huella };

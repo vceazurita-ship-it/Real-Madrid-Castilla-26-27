@@ -31,7 +31,9 @@ import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { Pases } from "@/components/sala/Pases";
 import { DuelosVivo, EnUnaMirada, TendenciaPanel, conclusiones, duelosCruzados, tendencia } from "@/components/sala/Contexto";
 import { useDuelosPrevistos, usePrevios } from "@/components/sala/useContexto";
+import { LineasBloque } from "@/components/sala/LineasBloque";
 import { habitual } from "@/lib/sala/historial";
+import { sueleLineas } from "@/lib/sala/lineas";
 import { EnDirecto, type Vivo } from "@/components/sala/EnDirecto";
 import { filaDelPlan, planEnElCampo, rumbo, type FilaPlan } from "@/lib/sala/rumbo";
 import { AvisoDominio, useTemporadaDescanso } from "./AvisoDominio";
@@ -572,6 +574,14 @@ export function SalaPartido() {
   const habYo = useMemo(() => (previos.lista ? habitual(CASTILLA_EN_OPTA, previos.lista) : null), [previos.lista]);
   const habEl = useMemo(() => (previos.lista && rivalOpta ? habitual(rivalOpta, previos.lista) : null), [previos.lista, rivalOpta]);
   const habituales = useMemo(() => (partido?.nuestro ? (partido.nuestro === "L" ? { L: habYo, V: habEl } : { L: habEl, V: habYo }) : undefined), [partido, habYo, habEl]);
+  /* Las líneas que suele cada uno (los mismos resúmenes de sus 5 previos, guardados en el aparato). */
+  const sueleLin = useMemo(() => {
+    if (!partido?.nuestro || !previos.lista) return undefined;
+    const yo = sueleLineas(CASTILLA_EN_OPTA, previos.lista);
+    const el = rivalOpta ? sueleLineas(rivalOpta, previos.lista) : null;
+    return partido.nuestro === "L" ? { L: yo, V: el } : { L: el, V: yo };
+  }, [partido, previos.lista, rivalOpta]);
+  const hayAcciones = !!partido?.eventos.length;
   const previstos = useDuelosPrevistos(rivalOpta, partido?.fecha ?? "", conPlan && !!rivalOpta);
   const plan = useMemo(() => {
     if (!partido || !conPlan || !filasPlan.length) return null;
@@ -593,13 +603,14 @@ export function SalaPartido() {
       [
         ["sala-campo", "Campo"],
         ["sala-pases", "Pases"],
+        ...(hayAcciones ? [["sala-lineas", "Líneas"]] : []),
         ...(cruce ? [["sala-duelos", "Duelos"], ...(hayTend ? [["sala-tendencia", "Tendencia"]] : [])] : []),
         ...(hayPlan ? [["sala-plan", "Plan"]] : []),
         ["sala-cara", "Cara a cara"],
         ["sala-jugadores", "Jugadores"],
         ["sala-xg", "xG y probabilidad"],
       ] as [string, string][],
-    [cruce, hayTend, hayPlan],
+    [cruce, hayTend, hayPlan, hayAcciones],
   );
   const clavesIr = irA.map(([id]) => id).join("|");
   /*
@@ -753,6 +764,9 @@ export function SalaPartido() {
             {/* 28/11/2026 (David, analista): mapa y matriz de pases, reproductor y secuencias al último cuarto; con el Castilla, con lo que suele cada uno. */}
             <Pases p={partido} t={tVista} v={ventana} habituales={habituales} enlace={enlaceJugador} />
 
+            {/* 30/11/2026 (el analista: «¿tenemos las distancias de líneas?»): altura y metros entre líneas, aproximado desde el evento a evento. */}
+            <LineasBloque p={partido} t={tVista} v={ventana} suele={sueleLin} />
+
             {cruce && <DuelosVivo p={partido} lista={cruce.duelos} cargando={previstos.cargando} fallo={previstos.fallo} fuenteSuya={previstos.duelos?.fuenteSuya} href={`/duelos?equipo=${encodeURIComponent(rivalOpta)}`} cargandoPrevios={previos.lista == null} />}
             {cruce?.tend && <TendenciaPanel p={partido} t={tVista} tend={cruce.tend} yo={habYo} el={habEl} cargando={previos.lista == null} />}
 
@@ -792,7 +806,7 @@ export function SalaPartido() {
           </div>
         ),
       } : null,
-    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta],
+    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta, sueleLin],
   );
 
   const tv = pantalla || tvUrl;
