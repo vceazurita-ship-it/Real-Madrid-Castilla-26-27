@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { ORO, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { CASTILLA_OPTA, percentil } from "@/lib/opta";
 import { enAmbito, type Ambito } from "@/lib/opta-analisis";
 import { FRANJAS, momentumLiga, UMBRAL_DOMINIO, type FilaMomentum } from "@/lib/opta-estilos";
@@ -130,7 +131,12 @@ export function MomentumLiga({ datos }: { datos: DatosOpta }) {
     <Panel
       titulo="Quién aprieta y cuándo"
       subtitulo="Por equipo, la parte de los minutos de la temporada en que es él quien manda, por franjas de 15′, y sus goles según quién apretaba antes."
-      derecha={<ElegirAmbito valor={ambito} alCambiar={setAmbito} />}
+      derecha={
+        <>
+          <ElegirAmbito valor={ambito} alCambiar={setAmbito} />
+          <SelectorModoEquipo />
+        </>
+      }
     >
       {cargando ? (
         <div className="h-64 animate-pulse rounded-2xl bg-white/[0.05]" role="status" aria-label="Cargando el momentum de la liga" />
@@ -181,24 +187,15 @@ export function MomentumLiga({ datos }: { datos: DatosOpta }) {
                     <tr key={f.teamId} className="border-b border-white/[0.06]" style={nuestro ? { background: "rgba(200, 169, 107, 0.14)", outline: `1.5px solid ${ORO}`, outlineOffset: -1 } : undefined}>
                       <td className="py-1.5 pr-2 text-white/45">{i + 1}</td>
                       <td className="whitespace-nowrap py-1.5 pr-3">
-                        <span className="flex items-center gap-1.5">
-                          {escudo ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
-                            <img src={escudo} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" />
-                          ) : (
-                            <span className="h-4 w-4 shrink-0" aria-hidden />
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => alterna(f.teamId)}
-                            aria-pressed={nuestro}
-                            title={nuestro ? "Quitar el resaltado" : "Resaltar este equipo"}
-                            className={`text-left hover:underline ${nuestro ? "font-semibold" : "text-white/80"}`}
-                            style={nuestro ? { color: ORO } : undefined}
-                          >
-                            {f.equipo}
-                          </button>
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => alterna(f.teamId)}
+                          aria-pressed={nuestro}
+                          title={`${f.equipo} · ${nuestro ? "quitar el resaltado" : "resaltar este equipo"}`}
+                          className={`flex min-h-[28px] items-center text-left hover:underline ${nuestro ? "font-semibold" : "text-white/80"}`}
+                        >
+                          <EtiquetaEquipo nombre={f.equipo} escudo={escudo} color={nuestro ? ORO : undefined} />
+                        </button>
                       </td>
                       <td className="py-1.5 pr-2 text-right text-white/55">{f.partidos}</td>
                       {COLUMNAS.slice(0, 1 + FRANJAS.length).map(celda)}

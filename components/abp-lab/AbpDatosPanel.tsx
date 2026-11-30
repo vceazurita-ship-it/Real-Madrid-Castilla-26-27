@@ -15,6 +15,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Segmented } from "@/components/abp/ui";
 import { OptaBalonParado } from "@/components/abp-lab/OptaBalonParado";
 import { OptaAbpEventos } from "@/components/abp-lab/OptaAbpEventos";
@@ -77,15 +78,19 @@ export function AbpDatosPanel({ extra = 0 }: { extra?: number }) {
   return (
     <>
       <div className="flex min-w-0 flex-col gap-2">
-        <Segmented
-          ariaLabel="Fuente"
-          options={TABS.map((t) => ({ key: t.key, label: t.label }))}
-          value={tab}
-          onChange={(k) => {
-            setTab(k);
-            ponEnDireccion(k);
-          }}
-        />
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <Segmented
+            ariaLabel="Fuente"
+            options={TABS.map((t) => ({ key: t.key, label: t.label }))}
+            value={tab}
+            onChange={(k) => {
+              setTab(k);
+              ponEnDireccion(k);
+            }}
+          />
+          {/* 30/11/2026: cómo se ven los equipos en todos los gráficos de abajo (y del resto de la web). */}
+          <SelectorModoEquipo />
+        </div>
         <p className="text-[13px] text-white/60">{actual.lema}</p>
         <p className="text-[11.5px] text-white/40">
           Opta y Wyscout cuentan distinto un córner, una falta o una acción que acaba en tiro: las cifras de una pestaña no se comparan con las de la otra. Compara siempre dentro de la misma fuente.

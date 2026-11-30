@@ -16,6 +16,7 @@
  * Opta no dice quién jugaba en casa: el equipo elegido va a la izquierda.
  */
 
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useMemo, useState } from "react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
@@ -148,12 +149,8 @@ export function CaraACara({
         </p>
       )}
       <div className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold">
-        <span className="min-w-0 truncate" style={{ color: ORO }}>
-          {nombreEquipo(a)}
-        </span>
-        <span className="min-w-0 truncate text-right" style={{ color: COMPARADO }}>
-          {nombreEquipo(b)}
-        </span>
+        <EtiquetaEquipo nombre={nombreEquipo(a)} lado={18} color={ORO} />
+        <EtiquetaEquipo nombre={nombreEquipo(b)} lado={18} color={COMPARADO} className="justify-end text-right" />
       </div>
       {principales ? (
         <>

@@ -10,6 +10,7 @@
 import { useMemo, useState } from "react";
 
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { diferenciales, enAmbito, type Ambito } from "@/lib/opta-analisis";
 import { defMetrica, nombreMetrica } from "@/lib/opta-nombres";
@@ -42,6 +43,7 @@ const CANDIDATAS = [
 export function Diferenciales({ datos }: { datos: DatosOpta }) {
   const { partidos, grupos, catalogo } = datos;
   const [ambito, setAmbito] = useState<Ambito>("grupo");
+  const [modoEquipo] = useModoEquipo();
   const columnas = useMemo(() => new Set(Object.keys(partidos[0] ?? {})), [partidos]);
   const opciones = CANDIDATAS.filter((k) => columnas.has(k));
   const [metrica, setMetrica] = useState("ShtIncBl");
@@ -57,15 +59,18 @@ export function Diferenciales({ datos }: { datos: DatosOpta }) {
   const tope = Math.max(...filas.map((f) => Math.abs(f.dif)), 0.0001);
 
   if (!m) return null;
+  /* El título dice dónde queda el Castilla, si está. */
+  const puesto = filas.findIndex((f) => f.teamId === CASTILLA_OPTA);
 
   return (
     <Panel
-      titulo="Diferenciales"
+      titulo={puesto >= 0 ? `Diferenciales · el Castilla, ${puesto + 1}.º de ${filas.length}` : "Diferenciales"}
       subtitulo={`${def.nombre}: lo de cada equipo menos lo de su rival, de media por partido. A la derecha, a favor.`}
       derecha={
         <>
           <Elegir etiqueta="Métrica" valor={m} alCambiar={setMetrica} opciones={opciones.map((k) => ({ clave: k, nombre: nombreMetrica(k, catalogo) }))} />
           <ElegirAmbito valor={ambito} alCambiar={setAmbito} />
+          <SelectorModoEquipo />
         </>
       }
     >
@@ -83,8 +88,8 @@ export function Diferenciales({ datos }: { datos: DatosOpta }) {
               title={`${f.equipo}: ${fmt(f.propio / f.partidos, unidad)} por partido contra ${fmt(f.rival / f.partidos, unidad)} de sus rivales (${f.partidos} partidos)`}
             >
               <span className="w-5 shrink-0 text-right text-xs tabular-nums text-white/40">{i + 1}</span>
-              <span className={`w-36 shrink-0 truncate sm:w-44 ${nuestro ? "font-semibold" : "text-white/70"}`} style={nuestro ? { color: ORO } : undefined}>
-                {f.equipo}
+              <span className={`flex shrink-0 ${modoEquipo === "escudo" ? "w-10" : "w-36 sm:w-44"}`}>
+                <EtiquetaEquipo nombre={f.equipo} lado={14} textoClassName={nuestro ? "font-semibold" : "text-white/70"} color={nuestro ? ORO : undefined} />
               </span>
               <span className="relative h-3 min-w-0 flex-1">
                 <span className="absolute inset-y-[-2px] w-px" style={{ left: "50%", background: tinta(0.3) }} aria-hidden />

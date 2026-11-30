@@ -5,6 +5,7 @@
  * una métrica por 90, con el percentil de cada uno entre los de su puesto.
  */
 
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useMemo, useState } from "react";
 
 import { colorPercentil } from "@/components/data/graficas";
@@ -143,7 +144,7 @@ export function Buscador({ datos, minimo, setMinimo }: { datos: DatosOpta; minim
                       <td className="py-1.5 pr-2 text-white/45">{i + 1}</td>
                       <td className="py-1.5 pr-3 font-semibold text-white/85">{String(f.jugador ?? "")}</td>
                       <td className="py-1.5 pr-3 text-white/65">
-                        {nombreEquipo(f)}
+                        <EtiquetaEquipo nombre={nombreEquipo(f)} lado={14} />
                         {grupos.size > 0 && ambito === "todos" && grupos.get(String(f.teamId)) === 1 && (
                           <span className="ml-1.5 text-xs text-white/40">nuestro grupo</span>
                         )}

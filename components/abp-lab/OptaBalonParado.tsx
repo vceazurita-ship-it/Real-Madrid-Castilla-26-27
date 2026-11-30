@@ -24,6 +24,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Database, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 
 import { Panel, Segmented } from "@/components/abp/ui";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { COMPARADO, MEJOR, PEOR, tinta, useEscudos } from "@/components/data/graficas";
 import {
   CabeceraBloque,
@@ -459,7 +460,7 @@ export function OptaBalonParado() {
 
                 {suyo && (rG || rC) && (
                   <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] tabular-nums" style={{ color: COMPARADO }}>
-                    <Escudo src={escudoDe(nombreRival)} nombre={nombreRival} lado={14} />
+                    <Escudo src={escudoDe(nombreRival)} nombre={nombreRival} lado={14} segunModo />
                     <span className="min-w-0 truncate">
                       {nombreRival}: {textoAbp(l.m, suyo.v)}
                       {rG ? ` · ${rG.puesto}º/${rG.de} en el grupo` : ""}
@@ -479,9 +480,8 @@ export function OptaBalonParado() {
                         className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 ${t.nuestro ? "font-semibold" : "text-white/65"}`}
                         style={{ background: t.nuestro ? `${ORO_MARCA}2E` : t.id === idRival ? `${COMPARADO}26` : tinta(0.06) }}
                       >
-                        <Escudo src={escudoDe(t.equipo)} nombre={t.equipo} lado={16} />
-                        <span className="tabular-nums text-white/40">{i + 1}</span>
-                        <span className="min-w-0 truncate">{t.equipo}</span>
+                        <span className="pl-1 tabular-nums text-white/40">{i + 1}</span>
+                        <EtiquetaEquipo nombre={t.equipo} escudo={escudoDe(t.equipo)} lado={16} />
                         <span className="tabular-nums text-white/80">{textoAbp(l.m, t.valor)}</span>
                       </span>
                     ))}

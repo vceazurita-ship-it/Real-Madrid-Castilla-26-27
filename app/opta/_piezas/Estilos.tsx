@@ -18,6 +18,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { ORO, tinta, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { enAmbito, type Ambito } from "@/lib/opta-analisis";
 import { INDICES, indicesEstilo, nombreCorto, topDe, type IndicesEquipo } from "@/lib/opta-estilos";
@@ -38,6 +39,7 @@ const resumen = (x: IndicesEquipo) =>
 function VennEstilos({ datos, alElegir }: { datos: DatosOpta; alElegir: (teamId: string) => void }) {
   const { equipos, grupos, catalogo } = datos;
   const escudoDe = useEscudos();
+  const [modoEquipo] = useModoEquipo();
   const [ambito, setAmbito] = useState<Ambito>("todos");
   const [n, setN] = useState("15");
 
@@ -76,41 +78,40 @@ function VennEstilos({ datos, alElegir }: { datos: DatosOpta; alElegir: (teamId:
       type="button"
       onClick={() => alElegir(x.teamId)}
       title={resumen(x)}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition hover:text-white ${nuestro ? "font-semibold" : "border-white/10 bg-white/[0.04] text-white/80"}`}
+      className={`inline-flex min-h-[28px] items-center rounded-full border px-2 py-0.5 text-xs transition hover:text-white ${nuestro ? "font-semibold" : "border-white/10 bg-white/[0.04] text-white/80"}`}
       style={nuestro ? { color: ORO, borderColor: ORO } : undefined}
     >
-      {(() => {
-        const e = escudoDe(x.equipo);
-        return e ? (
-          // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
-          <img src={e} alt="" width={14} height={14} className="h-3.5 w-3.5 object-contain" />
-        ) : null;
-      })()}
-      {nombreCorto(x.equipo)}
+      <EtiquetaEquipo nombre={nombreCorto(x.equipo)} escudo={escudoDe(x.equipo)} lado={14} />
     </button>
   );
 
   return (
     <Panel
       titulo="Estilos: dominio, peligro y solidez"
-      subtitulo={`Cada círculo son los ${tope} mejores de un índice; cada equipo cae donde se cruzan los suyos. Pincha un escudo para ver su radiografía.`}
+      subtitulo={`Cada círculo son los ${tope} mejores de un índice; cada equipo cae donde se cruzan los suyos. Pincha un equipo para ver su radiografía.`}
       derecha={
         <>
           <ElegirAmbito valor={ambito} alCambiar={setAmbito} />
           <Elegir etiqueta="Cuántos" valor={n} alCambiar={setN} opciones={opcionesN} />
+          <SelectorModoEquipo />
         </>
       }
     >
       {castilla && (
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
-          {INDICES.map((i) => (
+          {INDICES.filter((i) => castilla[i.clave] != null).map((i) => (
             <Cifra
               key={i.clave}
               rotulo={`Castilla · ${i.nombre}`}
               valor={castilla[i.clave] != null ? String(Math.round(castilla[i.clave]!)) : ""}
-              detalle={`${top[i.clave].has(CASTILLA_OPTA) ? `Dentro del top ${tope}` : `Fuera del top ${tope}`} · ${
-                [...indices].filter((y) => (y[i.clave] ?? -1) > (castilla[i.clave] ?? -1)).length + 1
-              }.º de ${indices.length}`}
+              detalle={(() => {
+                /* Sin índice del Castilla no hay puesto que contar (antes salía «21.º de 20»). */
+                const v = castilla[i.clave];
+                if (v == null) return undefined;
+                const conDato = indices.filter((y) => y[i.clave] != null);
+                const puesto = conDato.filter((y) => y[i.clave]! > v).length + 1;
+                return `${top[i.clave].has(CASTILLA_OPTA) ? `Dentro del top ${tope}` : `Fuera del top ${tope}`} · ${puesto}.º de ${conDato.length}`;
+              })()}
             />
           ))}
         </div>
@@ -151,8 +152,21 @@ function VennEstilos({ datos, alElegir }: { datos: DatosOpta; alElegir: (teamId:
               >
                 <title>{`${x.equipo} · ${resumen(x)}`}</title>
                 <circle cx={pos[0]} cy={pos[1]} r={r} style={{ fill: tinta(0.08), stroke: nuestro ? ORO : tinta(0.25), strokeWidth: nuestro ? 2.5 : 1 }} />
-                {escudo ? (
-                  <image href={escudo} x={pos[0] - r + 3} y={pos[1] - r + 3} width={FICHA - 6} height={FICHA - 6} preserveAspectRatio="xMidYMid meet" />
+                {/* «Nombre»: las tres letras en la ficha; «Escudo» y «Ambos», el escudo (los nombres, en la lista de al lado; en «Ambos», el del Castilla también aquí). */}
+                {escudo && modoEquipo !== "nombre" ? (
+                  <>
+                    <image href={escudo} x={pos[0] - r + 3} y={pos[1] - r + 3} width={FICHA - 6} height={FICHA - 6} preserveAspectRatio="xMidYMid meet" />
+                    {nuestro && modoEquipo === "ambos" && (
+                      <text
+                        x={pos[0]}
+                        y={pos[1] + r + 10}
+                        textAnchor="middle"
+                        style={{ fill: ORO, fontSize: 10, fontWeight: 700, paintOrder: "stroke", stroke: "var(--rmcf-surface, #11161C)", strokeWidth: 3 }}
+                      >
+                        {nombreCorto(x.equipo)}
+                      </text>
+                    )}
+                  </>
                 ) : (
                   <text x={pos[0]} y={pos[1] + 3.5} textAnchor="middle" style={{ fill: nuestro ? ORO : tinta(0.85), fontSize: 9, fontWeight: 700 }}>
                     {nombreCorto(x.equipo).slice(0, 3).toUpperCase()}

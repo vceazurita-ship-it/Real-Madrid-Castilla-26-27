@@ -21,6 +21,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { InterruptorNombres, useEscudosVisibles } from "@/components/data/visual/InterruptorNombres";
 import { COMPARADO, MEJOR, ORO, PEOR, PERCENTIL_ALTO, PERCENTIL_BAJO, colorPercentil, tinta } from "@/components/data/graficas";
 
@@ -40,7 +41,14 @@ const mediana = (xs: number[]) => {
 /*  ESCUDO                                                             */
 /* ------------------------------------------------------------------ */
 
-export function Escudo({ src, nombre, lado = 20, anillo }: { src: string | null | undefined; nombre: string; lado?: number; anillo?: string }) {
+/**
+ * `segunModo` (30/11/2026): el escudo que acompaña a un texto en un gráfico o
+ * una lista respeta la preferencia Escudo · Nombre · Ambos y no sale en
+ * «Nombre». Los escudos grandes de cabecera no lo llevan: siempre se ven.
+ */
+export function Escudo({ src, nombre, lado = 20, anillo, segunModo = false }: { src: string | null | undefined; nombre: string; lado?: number; anillo?: string; segunModo?: boolean }) {
+  const [modo] = useModoEquipo();
+  if (segunModo && modo === "nombre") return null;
   const marco = anillo ? { boxShadow: `0 0 0 2px ${anillo}` } : undefined;
   if (src) {
     return (
@@ -137,6 +145,10 @@ export function Ranking({
   pie?: ReactNode;
 }) {
   const [todos, setTodos] = useState(false);
+  /* Escudo · Nombre · Ambos (30/11/2026): en «Escudo» la columna del nombre sólo queda si algún equipo no tiene escudo (Premier, Serie A…). */
+  const [modoEquipo] = useModoEquipo();
+  const conEscudo = modoEquipo !== "nombre";
+  const columnaNombre = modoEquipo !== "escudo" || filas.some((f) => !f.escudo);
 
   const orden = useMemo(() => [...filas].sort((a, b) => (mejorAlto === false ? a.valor - b.valor : b.valor - a.valor)), [filas, mejorAlto]);
   const n = orden.length;
@@ -161,8 +173,14 @@ export function Ranking({
           const fila = (
             <>
               <span className="w-5 shrink-0 text-right text-[10px] tabular-nums text-white/35">{i + 1}</span>
-              <Escudo src={f.escudo} nombre={f.equipo} lado={esNuestro || esRival ? 20 : 16} />
-              <span className={`w-24 shrink-0 truncate text-[12px] sm:w-40 ${esNuestro || esRival || esElegido ? "font-semibold text-white" : "text-white/65"}`}>{f.equipo}</span>
+              {conEscudo && <Escudo src={f.escudo} nombre={f.equipo} lado={esNuestro || esRival ? 20 : 16} />}
+              {columnaNombre ? (
+                <span className={`w-24 shrink-0 truncate text-[12px] sm:w-40 ${esNuestro || esRival || esElegido ? "font-semibold text-white" : "text-white/65"}`} title={f.equipo}>
+                  {modoEquipo === "escudo" && f.escudo ? <span className="sr-only">{f.equipo}</span> : f.equipo}
+                </span>
+              ) : (
+                <span className="sr-only">{f.equipo}</span>
+              )}
               <span className="relative h-3.5 min-w-0 flex-1">
                 <span className="absolute inset-y-0 left-0 rounded-[3px]" style={{ width: `${Math.max(2, (Math.abs(f.valor) / maximo) * 100)}%`, background: relleno, boxShadow: esNuestro ? `inset 0 0 0 1px ${ORO}` : undefined }} />
                 {med != null && <span aria-hidden className="absolute inset-y-[-2px] w-px" style={{ left: `${(Math.abs(med) / maximo) * 100}%`, background: tinta(0.45) }} />}
@@ -313,6 +331,15 @@ export function Cuadrante({
   const [todos, setTodos] = useState(false);
   /* Todos los escudos o sólo los implicados (26/11/2026): se recuerda y vale para todos los gráficos. */
   const [conEscudos, setConEscudos] = useEscudosVisibles();
+  /*
+  | Escudo · Nombre · Ambos (30/11/2026): «Nombre», puntos y el nombre de todos;
+  | «Escudo», escudos y sólo el nombre de los protagonistas (y de quien no
+  | tenga escudo); «Ambos», escudos con «Destacados / Todos».
+  */
+  const [modoEquipo] = useModoEquipo();
+  const hayEscudos = modoEquipo !== "nombre" && puntos.some((q) => q.escudo);
+  /* «Destacados / Todos» sólo tiene sentido donde el modo no decide ya los nombres. */
+  const conInterruptor = modoEquipo === "ambos" || (modoEquipo === "escudo" && !hayEscudos);
 
   /* Lo que no depende del ratón, una vez por datos y ancho. */
   const dibujo = useMemo(() => {
@@ -367,14 +394,18 @@ export function Cuadrante({
     const halo = { stroke: FONDO, strokeWidth: 3, strokeLinejoin: "round", paintOrder: "stroke" } as const;
 
     /* Los rótulos: arriba del escudo, o debajo si no cabe o si pisa a otro ya puesto. */
-    const rotulados = todos ? orden : orden.filter((p) => p.id === nuestro || p.id === rival || p.id === elegido || p.id === encima?.id);
+    const prota = (p: PuntoCuadrante) => p.id === nuestro || p.id === rival || p.id === elegido || p.id === encima?.id;
+    const rotulados =
+      modoEquipo === "nombre" ? orden : modoEquipo === "escudo" && hayEscudos ? orden.filter((p) => prota(p) || !p.escudo) : todos ? orden : orden.filter(prota);
+    /* Letra pequeña para los de fondo cuando salen muchos nombres. */
+    const pequeno = (p: PuntoCuadrante, rol: RolPlano) => rol === "fondo" && p.id !== encima?.id;
     const ocupados: { x: number; y: number; w: number }[] = [];
     const etiquetas = [...rotulados].reverse().map((p) => {
       const rol = p.id === nuestro ? "nuestro" : p.id === rival || p.id === elegido ? "comparado" : "fondo";
       const lado = ladoPlano(rol) + (rol === "fondo" ? 6 : 0);
       const cx = px(p.x);
       const cy = py(p.y);
-      const w = p.equipo.length * (todos && rol === "fondo" ? 5.1 : 6.2);
+      const w = p.equipo.length * (pequeno(p, rol) ? 5.1 : 6.2);
       const ancla: "start" | "middle" | "end" = cx - w / 2 < 4 ? "start" : cx + w / 2 > W - 4 ? "end" : "middle";
       const x0 = ancla === "start" ? cx - lado / 2 : ancla === "end" ? cx + lado / 2 - w : cx - w / 2;
       const arriba = cy - lado / 2 - 6;
@@ -382,12 +413,12 @@ export function Cuadrante({
       const pisa = (y: number) => ocupados.some((o) => Math.abs(o.y - y) < 13 && x0 < o.x + o.w && x0 + w > o.x);
       const y = arriba < 12 || pisa(arriba) ? (pisa(abajo) ? arriba : abajo) : arriba;
       ocupados.push({ x: x0, y, w });
-      return { p, x: ancla === "start" ? cx - lado / 2 : ancla === "end" ? cx + lado / 2 : cx, y, ancla, rol };
+      return { p, x: ancla === "start" ? cx - lado / 2 : ancla === "end" ? cx + lado / 2 : cx, y, ancla, rol: rol as RolPlano };
     });
 
     svg = (
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-labelledby={`${id}-t`}>
-        <title id={`${id}-t`}>{`${etiquetaY} frente a ${etiquetaX}, un escudo por equipo`}</title>
+        <title id={`${id}-t`}>{`${etiquetaY} frente a ${etiquetaX}, uno por equipo`}</title>
 
         {juzga && (
           <>
@@ -453,7 +484,7 @@ export function Cuadrante({
           const color = rol === "nuestro" ? ORO_MARCA : p.id === rival ? COMPARADO : rol === "comparado" ? tinta(0.7) : tinta(0.6);
           return (
             <g key={p.id}>
-              <EscudoPlano cx={cx} cy={cy} escudo={conEscudos || rol !== "fondo" ? p.escudo : null} rol={rol} color={color} encima={encima?.id === p.id} />
+              <EscudoPlano cx={cx} cy={cy} escudo={modoEquipo !== "nombre" && (conEscudos || rol !== "fondo") ? p.escudo : null} rol={rol} color={color} encima={encima?.id === p.id} />
               <circle
                 cx={cx}
                 cy={cy}
@@ -483,7 +514,7 @@ export function Cuadrante({
             style={{
               ...halo,
               fill: rol === "nuestro" ? ORO : p.id === rival ? COMPARADO : tinta(0.85),
-              fontSize: todos && rol === "fondo" ? 9 : 11,
+              fontSize: pequeno(p, rol) ? 9 : 11,
               fontWeight: rol === "fondo" ? 500 : 700,
             }}
           >
@@ -506,14 +537,18 @@ export function Cuadrante({
   return (
     <div className="min-w-0">
       <div className="mb-1 flex flex-wrap items-center justify-end gap-2">
-      <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} {...(puntos.some((q) => q.escudo) ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+      <InterruptorNombres
+        equipos
+        {...(conInterruptor ? { todos, onCambia: setTodos, cuantos: puntos.length } : {})}
+        {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})}
+      />
       <p className="flex justify-end">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10.5px] font-medium text-white/60">
           <span aria-hidden className="relative inline-flex h-2 w-2">
             <span className="absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:animate-none" style={{ background: ORO_MARCA }} />
             <span className="relative inline-block h-2 w-2 rounded-full" style={{ background: ORO_MARCA }} />
           </span>
-          {alPulsar ? "Pasa o toca un escudo: sus cifras; púlsalo para elegirlo" : "Pasa o toca un escudo para ver sus cifras"}
+          {alPulsar ? "Pasa o toca un equipo: sus cifras; púlsalo para elegirlo" : "Pasa o toca un equipo para ver sus cifras"}
         </span>
       </p>
       </div>
@@ -553,7 +588,7 @@ export function Cuadrante({
         {!juzga && yMejorAlto !== null && <span>{yMejorAlto ? "Más arriba, mejor" : "Más abajo, mejor"}</span>}
       </div>
       <p className="mt-1 min-h-4 text-[11px] tabular-nums text-white/50">
-        {`Cada escudo es un equipo; las rayas, la mediana de los ${puntos.length}.`}
+        {`Cada ${hayEscudos ? "escudo" : "punto"} es un equipo; las rayas, la mediana de los ${puntos.length}.`}
       </p>
     </div>
   );

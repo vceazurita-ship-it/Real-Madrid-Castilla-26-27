@@ -1935,11 +1935,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Scout de la liga · Jugadores",
     resumen: "Avisos de los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos; el mapa de cada puesto, la clasificación y la ficha de cada jugador con su radar. Su pareja, «Equipos», está en /scout-liga-equipos.",
     origen: "Wyscout: los «Search results» de jugadores de toda la categoría (public/data/analisis.json, por /api/data-analisis?scout=1), ya por 90′. Opta: los documentos opta:jugadores (totales de la temporada), opta:equipos y opta:partidos (Supabase, los baja scripts/opta-liga.mjs cada lunes). Sólo lectura. Las cuentas en lib/scout-liga/ (fuentes.ts, jugadores.ts) y se prueban con node scripts/scout-liga-prueba.cjs.",
-    revisada: "2026-11-29",
+    revisada: "2026-11-30",
     bloques: [
       {
         titulo: "Lo que hay",
         filas: [
+          { que: "Escudo · Nombre · Ambos (30/11/2026)", es: "En la cabecera de la clasificación: cómo se ve el equipo de cada jugador (escudo, nombre o los dos) en la clasificación, las tarjetas y el buscador. Se recuerda en este aparato y vale para toda la web" },
           { que: "Filtros", es: "Grupo (los dos, el del Castilla, el otro), puesto, perfil, edad y minutos mínimos, y un buscador. Eligen a quién se enseña, no contra quién se le mide" },
           { que: "Cifras de arriba", es: "Jugadores con 270′ o más, cuántos tienen Wyscout y Opta a la vez, avisos con los filtros de ahora y hasta qué día llega cada fuente" },
           { que: "Quién destaca", es: "Tarjetas de aviso con el jugador, su equipo, edad, minutos, perfil, su índice en el anillo y las tres razones: métrica, valor, percentil y sello de la fuente (WY u Opta). Borde dorado si es del Castilla" },
@@ -1977,11 +1978,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Scout de la liga · Equipos",
     resumen: "Los comportamientos colectivos que destacan en los dos grupos de Primera RFEF —presión, posesión, juego directo, progresión, centros, transiciones, llegada, solidez, balón parado a favor y en contra, duelos— con Wyscout y Opta, el percentil frente a su grupo, la huella de cada equipo, el mapa de estilos y la ficha con su radar. Su pareja, «Jugadores», está en /scout-liga.",
     origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
-    revisada: "2026-11-29",
+    revisada: "2026-11-30",
     bloques: [
       {
         titulo: "Lo que hay",
         filas: [
+          { que: "Escudo · Nombre · Ambos (30/11/2026)", es: "En la huella colectiva y en el mapa de estilos: «Ambos», escudo y nombre; «Escudo», el escudo hace de punto y sólo el Castilla lleva rótulo; «Nombre», punto y nombre como antes. Con los dos grupos, el aro sigue marcando al otro. Se recuerda en este aparato y vale para toda la web" },
           { que: "Filtros", es: "Grupo (el nuestro por defecto, el otro o los dos) y un comportamiento (filtra los avisos y ordena la huella)" },
           { que: "Líder", es: "El primero de su grupo en un comportamiento, con nota 75 o más; con su puesto y las tres métricas que más lo sostienen" },
           { que: "Extremo", es: "Una métrica en P95 o más de su grupo en algo que no lidera; una por equipo" },
@@ -3785,11 +3787,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Lo que hacen los mejores en balón parado, los análisis de fuera que llegan cada mañana (@HybridMarking, con sus vídeos), las mejores acciones de cada jornada, nuestras rutinas de la idea al partido, el Castilla frente a la categoría en Opta y una competición de retos para la plantilla.",
     origen:
       "Los referentes son artículos y análisis publicados, cada uno con su enlace. Las acciones de cada jornada salen de Wyscout cada mañana, con el resumen oficial de YouTube; la categoría, de Opta. Las rutinas y los retos se escriben aquí y viven en un documento propio de Supabase que sólo ve el administrador.",
-    revisada: "2026-11-29",
+    revisada: "2026-11-30",
     bloques: [
       {
         titulo: "Las pestañas",
         filas: [
+          { que: "Escudo · Nombre · Ambos (30/11/2026)", es: "En «ABP en datos», junto a Categoría · Opta / Ligas · Wyscout, y encima de cada cuadrante: cómo se ven los equipos en todos los gráficos (se recuerda en este aparato y cambia a la vez en toda la web). «Ambos», escudo y nombre (con «Destacados / Todos» en los cuadrantes); «Escudo», sólo el escudo y el nombre de los protagonistas; «Nombre», puntos con el nombre de todos. Vale en las clasificaciones, el cuadrante, «La liga, escudo a escudo» y los cinco mejores. Un equipo sin escudo (Premier, Serie A, Champions) sale siempre con su nombre. El próximo rival se marca en azul sólo en Primera RFEF (antes un nombre parecido lo marcaba también en la Champions)" },
           { que: "Nombres y escudos en los gráficos de puntos (26/11/2026)", es: "Encima de cada gráfico de puntos, dos pestañas. Nombres: «Destacados» deja los de siempre (los nuestros, el comparado y los que dicen algo) y «Todos» pone el de cada punto, con letra algo más pequeña (el que no cabe limpio va donde menos pisa). Escudos, en los de equipos: «Todos los escudos» o «Sólo implicados» (el nuestro y el comparado o rival con escudo; el resto, un punto). Los nombres abren siempre en «Destacados»; lo de los escudos se recuerda en este aparato y vale para todos los gráficos a la vez. Nada de esto sale en las exportaciones" },
           { que: "Referentes", es: "Principios, rutinas y formación de Jover, Cueva, Brentford, Georgson, Vio, Grønnemark y Coulston, con buscador y ruta de aprendizaje gratuita. «Al taller» la lleva ya dibujada si hay esquema" },
           {

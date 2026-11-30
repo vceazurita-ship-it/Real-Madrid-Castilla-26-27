@@ -34,6 +34,7 @@ import { Crosshair, GitCompareArrows, LayoutGrid, LineChart, ListOrdered, Scatte
 import { Panel, Segmented, Select } from "@/components/abp/ui";
 import { BarrasEquipos, COMPARADO, Evolucion, MEJOR, PEOR, tinta, useEscudos, type FilaPercentil } from "@/components/data/graficas";
 import { CORAL, Cuadrante, Escudo, HeroVersus, LeyendaPista, ORO_MARCA, PistaPercentil, type KpiVersus } from "@/components/abp-lab/visual";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Conclusiones, Explicativo } from "@/components/ui/textos-analisis";
 import { useAbpLigas, useProximoRival } from "@/hooks/useAbpLigas";
 import { formatea } from "@/lib/data-analisis/metricas";
@@ -208,8 +209,14 @@ export function AbpLigasWyscout() {
 
   const equipo = liga ? (elegido && liga.equipos.includes(elegido) ? elegido : equipoQueCasa(liga, ABRE_CON[liga.slug] ?? "") || elMasPeligroso || liga.equipos[0]) : "";
 
-  /* El próximo rival sólo se resalta en su liga. */
-  const delProximo = liga && proximo ? (liga.equipos.find((e) => mismoClub(e, proximo)) ?? "") : "";
+  /*
+  | El próximo rival sólo se resalta en su liga. 30/11/2026: y sólo en
+  | Primera RFEF. `mismoClub` acepta que un nombre contenga al otro, así que
+  | «Atlético Madrileño» casaba con el «Atlético Madrid» de la Champions y
+  | «Barcelona Atlètic» con el Barcelona: salía en azul como próximo rival.
+  */
+  const esNuestraCategoria = !!liga && liga.slug.startsWith("primera-rfef");
+  const delProximo = esNuestraCategoria && liga && proximo ? (liga.equipos.find((e) => mismoClub(e, proximo)) ?? "") : "";
 
   const comparado = delProximo && delProximo !== equipo ? delProximo : "";
 
@@ -272,7 +279,7 @@ export function AbpLigasWyscout() {
   const topeMosaico = Math.max(...mosaico.flatMap((x) => [x.favor, x.contra]), 0.01);
 
   /* Nosotros, sólo en nuestra liga. */
-  const castilla = liga ? equipoQueCasa(liga, "Castilla") : "";
+  const castilla = liga && esNuestraCategoria ? equipoQueCasa(liga, "Castilla") : "";
 
   const posF = posicionEn(tabla, equipo, METRICA.abpRemF);
   const posC = posicionEn(tabla, equipo, METRICA.abpRemC);
@@ -439,8 +446,13 @@ export function AbpLigasWyscout() {
                             >
                               <span className="flex min-w-0 items-center gap-2">
                                 <span className="w-5 shrink-0 text-right text-[10px] tabular-nums text-white/35">{i + 1}</span>
-                                <Escudo src={escudoDe(x.equipo)} nombre={x.equipo} lado={30} />
-                                <span className={`min-w-0 flex-1 truncate text-[12.5px] ${marco ? "font-semibold text-white" : "text-white/75"}`}>{x.equipo}</span>
+                                <EtiquetaEquipo
+                                  nombre={x.equipo}
+                                  escudo={escudoDe(x.equipo)}
+                                  lado={30}
+                                  className="flex-1 gap-2"
+                                  textoClassName={`text-[12.5px] ${marco ? "font-semibold text-white" : "text-white/75"}`}
+                                />
                                 <span
                                   className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums"
                                   title="Balance: a favor menos en contra, por partido"

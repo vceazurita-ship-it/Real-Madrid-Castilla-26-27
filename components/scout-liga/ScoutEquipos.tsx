@@ -37,6 +37,8 @@ import {
   type LecturaColectiva,
 } from "@/lib/scout-liga/equipos";
 
+import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+
 import { BarraNota, ChipP, Cifra, Escudo, Marco, NavScout, Radar, SelloFuente, fechaCorta, useScout } from "./comun";
 
 function useAncho<T extends HTMLElement>() {
@@ -249,7 +251,10 @@ function Huella({ fichas, orden, onOrden, onAbre }: { fichas: FichaEquipo[]; ord
             <Grid3x3 size={15} className="text-[#C8A96B]" aria-hidden /> Huella colectiva, ordenada por {ordenado?.nombre.toLowerCase()}
           </h2>
         </div>
-        <p className="text-[11px] text-white/45">Pulsa una columna para ordenar; un equipo, para su ficha.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[11px] text-white/45">Pulsa una columna para ordenar; un equipo, para su ficha.</p>
+          <SelectorModoEquipo />
+        </div>
       </header>
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[12px]">
@@ -276,8 +281,7 @@ function Huella({ fichas, orden, onOrden, onAbre }: { fichas: FichaEquipo[]; ord
               <tr key={f.equipo.clave}>
                 <th scope="row" className="sticky left-0 z-10 bg-[#0B0F14] px-3 py-1 text-left font-normal">
                   <button type="button" onClick={() => onAbre(f.equipo.clave)} className={`flex max-w-[190px] items-center gap-1.5 truncate text-left underline-offset-2 hover:underline ${f.equipo.esCastilla ? "font-bold text-[#C8A96B]" : "text-white/80"}`}>
-                    <Escudo equipo={f.equipo.nombre} tam={16} />
-                    <span className="truncate">{f.equipo.nombre}</span>
+                    <EtiquetaEquipo nombre={f.equipo.nombre} lado={16} />
                   </button>
                 </th>
                 {COMPORTAMIENTOS.map((c) => {
@@ -328,6 +332,8 @@ function MapaEstilos({
   dosGrupos: boolean;
 }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
+  const [modoEquipo] = useModoEquipo();
+  const escudoDe = useEscudoDe();
   const cx = COMPORTAMIENTOS.find((c) => c.clave === ejeX)!;
   const cy = COMPORTAMIENTOS.find((c) => c.clave === ejeY)!;
   const puntos = fichas
@@ -352,6 +358,7 @@ function MapaEstilos({
           <Select label="Eje horizontal" value={ejeX} onChange={onX} options={opciones} />
           <Select label="Eje vertical" value={ejeY} onChange={onY} options={opciones} />
         </div>
+        <SelectorModoEquipo />
       </header>
       <div ref={ref} className="mt-4 flex min-w-0 justify-center">
         {lado > 0 && (
@@ -372,6 +379,38 @@ function MapaEstilos({
             {puntos.map(({ f, x, y }) => {
               const color = f.equipo.esCastilla ? ORO : COMPARADO;
               const hueco = dosGrupos && f.equipo.grupo === 1;
+              /* «Nombre»: punto y nombre; «Escudo»: el escudo es el punto y sólo el Castilla lleva rótulo; «Ambos»: escudo y nombre. Sin escudo, punto. */
+              const url = modoEquipo === "nombre" ? null : escudoDe(f.equipo.nombre);
+              const conRotulo = !url || modoEquipo === "ambos" || f.equipo.esCastilla;
+              const abre = () => onAbre(f.equipo.clave);
+              if (url) {
+                const t = f.equipo.esCastilla ? 22 : 18;
+                return (
+                  <g
+                    key={f.equipo.clave}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${f.equipo.nombre}: ${cx.nombre} ${x}, ${cy.nombre} ${y}`}
+                    onClick={abre}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        abre();
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
+                  >
+                    <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
+                    {(f.equipo.esCastilla || hueco) && <circle cx={px(x)} cy={py(y)} r={t / 2 + 3} fill="none" strokeWidth={f.equipo.esCastilla ? 2 : 1.5} style={{ stroke: color }} />}
+                    <image href={url} x={px(x) - t / 2} y={py(y) - t / 2} width={t} height={t} preserveAspectRatio="xMidYMid meet" />
+                    {conRotulo && (
+                      <text x={px(x)} y={py(y) - t / 2 - 6} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 500} style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.7), pointerEvents: "none" }}>
+                        {corto(f.equipo.nombre)}
+                      </text>
+                    )}
+                  </g>
+                );
+              }
               return (
                 <g key={f.equipo.clave}>
                   <circle
@@ -381,9 +420,12 @@ function MapaEstilos({
                     role="button"
                     tabIndex={0}
                     aria-label={`${f.equipo.nombre}: ${cx.nombre} ${x}, ${cy.nombre} ${y}`}
-                    onClick={() => onAbre(f.equipo.clave)}
+                    onClick={abre}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") onAbre(f.equipo.clave);
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        abre();
+                      }
                     }}
                     className="cursor-pointer outline-none"
                     strokeWidth={hueco ? 2 : 1}
@@ -391,9 +433,11 @@ function MapaEstilos({
                   >
                     <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
                   </circle>
-                  <text x={px(x)} y={py(y) - 10} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 500} style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.7), pointerEvents: "none" }}>
-                    {corto(f.equipo.nombre)}
-                  </text>
+                  {conRotulo && (
+                    <text x={px(x)} y={py(y) - 10} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 500} style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.7), pointerEvents: "none" }}>
+                      {corto(f.equipo.nombre)}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -402,7 +446,7 @@ function MapaEstilos({
       </div>
       <p className="mt-2 text-[11px] text-white/45">
         Cada eje es la nota del comportamiento frente a su grupo (50 = la media del grupo). Arriba a la derecha, los que hacen mucho de las dos cosas.
-        {dosGrupos ? " Punto relleno: nuestro grupo; aro: el otro." : ""}
+        {dosGrupos ? " Punto relleno (o escudo suelto): nuestro grupo; aro: el otro." : ""}
       </p>
     </section>
   );

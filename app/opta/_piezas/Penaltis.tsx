@@ -16,6 +16,7 @@
  * del lanzador (la derecha del portero).
  */
 
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useMemo, useState } from "react";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 
@@ -498,7 +499,7 @@ function TablaPersonas({
             <tr key={f.nombre} onClick={() => alElegir(f.nombre)} className="cursor-pointer border-b border-white/[0.06] hover:bg-white/[0.04]">
               <td className="max-w-[200px] truncate py-1.5 pr-2 text-white/85">
                 {f.nombre}
-                <span className="ml-1 text-xs text-white/45">{f.equipo}</span>
+                {f.equipo && <EtiquetaEquipo nombre={f.equipo} lado={12} className="ml-1 align-middle text-xs text-white/45" />}
               </td>
               <td className="py-1.5 pr-2 text-right text-white/75">{f.n}</td>
               <td className="py-1.5 pr-2 text-right text-white/75">{f.goles}</td>

@@ -51,6 +51,8 @@ import {
 } from "@/lib/scout-liga/jugadores";
 import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
 
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+
 import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, NavScout, Radar, SelloFuente, fechaCorta, useScout } from "./comun";
 
 const ETIQUETA_TIPO: Record<TipoAlerta, string> = { puesto: "Puesto", perfil: "Perfil", edad: "Edad", pico: "Pico" };
@@ -406,7 +408,10 @@ function Clasificacion({ fichas, onAbre }: { fichas: FichaJugador[]; onAbre: (id
         <h2 id="titulo-clasif" className="flex items-center gap-2 text-sm font-semibold text-white">
           <Microscope size={15} className="text-[#C8A96B]" aria-hidden /> La clasificación ({orden.length})
         </h2>
-        <p className="text-[11px] text-white/45">Por índice; pulsa un nombre para abrir su ficha.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[11px] text-white/45">Por índice; pulsa un nombre para abrir su ficha.</p>
+          <SelectorModoEquipo />
+        </div>
       </header>
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[12px]">
@@ -429,9 +434,8 @@ function Clasificacion({ fichas, onAbre }: { fichas: FichaJugador[]; onAbre: (id
                   <button type="button" onClick={() => onAbre(f.id)} className="text-left font-semibold text-white underline-offset-2 hover:underline">
                     {f.nombre}
                   </button>
-                  <span className="flex items-center gap-1 text-[11px] text-white/50">
-                    <Escudo equipo={f.equipo.nombre} tam={12} />
-                    {f.equipo.nombre}
+                  <span className="flex text-[11px] text-white/50">
+                    <EtiquetaEquipo nombre={f.equipo.nombre} lado={12} />
                   </span>
                 </td>
                 <td className="px-2 py-2 text-white/70">

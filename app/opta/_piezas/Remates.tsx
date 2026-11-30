@@ -11,6 +11,7 @@
  * - `RematesJugador`: los de un jugador, para su ficha.
  */
 
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -706,7 +707,7 @@ export function RematesEquipo({
                   >
                     <td className="max-w-[160px] truncate py-1.5 pr-2 text-white/85" title={t.equipo || undefined}>
                       {t.nombre}
-                      {t.equipo && <span className="ml-1 text-xs text-white/45">{t.equipo}</span>}
+                      {t.equipo && <EtiquetaEquipo nombre={t.equipo} lado={12} className="ml-1 align-middle text-xs text-white/45" />}
                     </td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{t.remates}</td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{t.goles}</td>

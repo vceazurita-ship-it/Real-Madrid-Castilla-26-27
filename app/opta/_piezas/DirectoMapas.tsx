@@ -19,6 +19,7 @@
  * equipo de la izquierda (`a`) es el de las tarjetas del directo.
  */
 
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { CampoOpta, SOBRE_CESPED, type Proyecta } from "@/components/campo/CampoOpta";
@@ -843,8 +844,8 @@ export function DirectoMapas({
             const t = porTercios(l as EventoDirecto[]);
             return (
               <div key={e.teamId} className="min-w-0">
-                <p className="mb-1 text-sm font-semibold" style={{ color: color as string }}>
-                  {e.nombre}
+                <p className="mb-1 flex text-sm font-semibold">
+                  <EtiquetaEquipo nombre={e.nombre} lado={18} color={color as string} />
                 </p>
                 <Calor ev={l as EventoDirecto[]} rgb={rgb as string} etiqueta={`Mapa de calor de ${e.nombre}`} tope={topeCalor} />
                 <p className="mt-1 text-xs tabular-nums text-white/60">

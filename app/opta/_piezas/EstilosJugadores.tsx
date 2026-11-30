@@ -12,6 +12,7 @@
 import { useMemo, useState } from "react";
 
 import { ORO, tinta, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { CASTILLA_OPTA, num } from "@/lib/opta";
 import { enAmbito, type Ambito } from "@/lib/opta-analisis";
 import type { Indice } from "@/lib/opta-estilos";
@@ -48,6 +49,9 @@ const nombreRegion = (m: number) => REGIONES.find((r) => r.m === m)?.nombre ?? "
 export function EstilosJugadores({ datos }: { datos: DatosOpta }) {
   const { jugadores, grupos, catalogo } = datos;
   const escudoDe = useEscudos();
+  /* Aquí el nombre es del jugador: «Nombre» quita el escudo de su equipo; «Escudo» y «Ambos» lo dejan. */
+  const [modoEquipo] = useModoEquipo();
+  const conEscudo = modoEquipo !== "nombre";
   const [puesto, setPuesto] = useState<PuestoEstilo>("Mediocentros");
   const [ambito, setAmbito] = useState<Ambito>("todos");
   const [minimo, setMinimo] = useState("270");
@@ -116,7 +120,7 @@ export function EstilosJugadores({ datos }: { datos: DatosOpta }) {
         style={marcado ? { color: ORO, borderColor: ORO } : undefined}
       >
         {(() => {
-          const e = escudoDe(x.equipo);
+          const e = conEscudo ? escudoDe(x.equipo) : null;
           return e ? (
             // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
             <img src={e} alt="" width={12} height={12} className="h-3 w-3 object-contain" />
@@ -137,6 +141,7 @@ export function EstilosJugadores({ datos }: { datos: DatosOpta }) {
           <ElegirAmbito valor={ambito} alCambiar={setAmbito} />
           <Elegir etiqueta="Minutos" valor={minimo} alCambiar={setMinimo} opciones={OPCIONES_MINUTOS} />
           <Elegir etiqueta="Umbral" valor={umbral} alCambiar={setUmbral} opciones={OPCIONES_UMBRAL} />
+          <SelectorModoEquipo />
         </>
       }
     >
@@ -177,7 +182,7 @@ export function EstilosJugadores({ datos }: { datos: DatosOpta }) {
               })}
               {fichasOrden.map(({ x, pos }) => {
                 const marcado = marcados.has(x.playerId);
-                const escudo = escudoDe(x.equipo);
+                const escudo = conEscudo ? escudoDe(x.equipo) : null;
                 const r = FICHA / 2;
                 return (
                   <g
@@ -267,7 +272,9 @@ export function EstilosJugadores({ datos }: { datos: DatosOpta }) {
                             {x.jugador}
                           </button>
                         </td>
-                        <td className="whitespace-nowrap py-1.5 pr-2 text-white/70">{x.equipo}</td>
+                        <td className="whitespace-nowrap py-1.5 pr-2 text-white/70">
+                          <EtiquetaEquipo nombre={x.equipo} escudo={escudoDe(x.equipo)} lado={14} />
+                        </td>
                         <td className="py-1.5 pr-2 text-right text-white/55">{x.minutos}</td>
                         {CLAVES.map((k) => (
                           <td key={k} className={`py-1.5 pr-2 text-right ${(x[k] ?? -1) >= tope ? "font-semibold text-white" : "text-white/70"}`}>

@@ -20,6 +20,7 @@ import { Shield, UsersRound } from "lucide-react";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { ORO, colorPercentil, tinta, useEscudos } from "@/components/data/graficas";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
 import type { FilaJugador, FilaPartido } from "@/lib/data-analisis/leer";
 import { montaScout, type CrudoScout, type Scout } from "@/lib/scout-liga/monta";
@@ -186,11 +187,17 @@ export function BarraNota({ valor, color }: { valor: number; color?: string }) {
   );
 }
 
-/** El escudo de un equipo (o nada, si no hay). */
+/**
+ * El escudo de un equipo (o nada, si no hay). Respeta la preferencia
+ * Escudo · Nombre · Ambos (30/11/2026): en «Nombre» no se pinta. Donde va
+ * pegado al nombre del equipo, mejor `EtiquetaEquipo`, que además lo quita en
+ * «Escudo».
+ */
 export function Escudo({ equipo, tam = 18 }: { equipo: string; tam?: number }) {
   const escudoDe = useEscudos();
+  const [modo] = useModoEquipo();
   const url = escudoDe(equipo);
-  if (!url) return null;
+  if (!url || modo === "nombre") return null;
   /* eslint-disable-next-line @next/next/no-img-element -- escudos por el proxy del mismo origen, como en DATA */
   return <img src={url} alt="" width={tam} height={tam} className="shrink-0 object-contain" style={{ width: tam, height: tam }} />;
 }

@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 
 import { Dispersion, ORO, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { CASTILLA_OPTA, num } from "@/lib/opta";
 import { enAmbito, NOMBRE_CASTILLA, nombreEquipo, valorEquipo, type Ambito, type Modo } from "@/lib/opta-analisis";
 import { cortoMetrica, defMetrica, METRICAS_OPTA, nombreMetrica } from "@/lib/opta-nombres";
@@ -83,6 +84,8 @@ export function Liga({ datos }: { datos: DatosOpta }) {
   const puntos = filas
     .map((f) => ({ equipo: nombreEquipo(f), x: valorEquipo(f, ejeX, modo, catalogo), y: valorEquipo(f, ejeY, modo, catalogo) }))
     .filter((p): p is { equipo: string; x: number; y: number } => p.x != null && p.y != null);
+  /* Si al cambiar de ámbito el comparado ya no está entre los que se ven, se suelta (el desplegable no lo puede mostrar). */
+  const comparadoVisto = comparado && filas.some((f) => nombreEquipo(f) === comparado) ? comparado : "";
   const defX = defMetrica(ejeX, catalogo);
   const defY = defMetrica(ejeY, catalogo);
   const sufijo = (k: string) => (modo === "partido" && !defMetrica(k, catalogo).tasa ? " por partido" : "");
@@ -105,6 +108,7 @@ export function Liga({ datos }: { datos: DatosOpta }) {
       <Panel
         titulo="Todos los equipos"
         subtitulo="Pulsa una cabecera para ordenar por ella; la primera vez, del mejor al peor. Los porcentajes y los cocientes (PPDA, xG por remate) no se dividen por partido."
+        derecha={<SelectorModoEquipo />}
       >
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {columnas.map((k) => (
@@ -134,10 +138,10 @@ export function Liga({ datos }: { datos: DatosOpta }) {
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar en las 1.280 de Opta"
-              className="w-56 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-white placeholder:text-white/40"
+              className="w-56 max-w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-white placeholder:text-white/40"
             />
             {sugerencias.length > 0 && (
-              <ul className="absolute left-0 top-full z-20 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-white/10 bg-[#11161C] p-1 shadow-xl">
+              <ul className="absolute left-0 top-full z-20 mt-1 max-h-72 w-80 max-w-[85vw] overflow-y-auto rounded-xl border border-white/10 bg-[#11161C] p-1 shadow-xl">
                 {sugerencias.map((k) => (
                   <li key={k}>
                     <button
@@ -197,15 +201,12 @@ export function Liga({ datos }: { datos: DatosOpta }) {
                     <td className="py-1.5 pr-2 text-white/45">{i + 1}</td>
                     <td className="py-1.5 pr-3">
                       <span className="flex items-center gap-1.5">
-                        {escudo ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
-                          <img src={escudo} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" />
-                        ) : (
-                          <span className="h-4 w-4 shrink-0" aria-hidden />
-                        )}
-                        <span className={nuestro ? "font-semibold" : "text-white/80"} style={nuestro ? { color: ORO } : undefined}>
-                          {nombreEquipo(f)}
-                        </span>
+                        <EtiquetaEquipo
+                          nombre={nombreEquipo(f)}
+                          escudo={escudo}
+                          textoClassName={nuestro ? "font-semibold" : "text-white/80"}
+                          color={nuestro ? ORO : undefined}
+                        />
                         {ambito === "todos" && grupos.size > 0 && (
                           <span className="text-xs text-white/40">{grupos.get(String(f.teamId)) === 1 ? "nuestro grupo" : "otro grupo"}</span>
                         )}
@@ -244,7 +245,7 @@ export function Liga({ datos }: { datos: DatosOpta }) {
             />
             <Elegir
               etiqueta="Comparar con"
-              valor={comparado}
+              valor={comparadoVisto}
               alCambiar={setComparado}
               opciones={[
                 { clave: "", nombre: "Ninguno" },
@@ -266,7 +267,7 @@ export function Liga({ datos }: { datos: DatosOpta }) {
             unidadX={defX.unidad}
             unidadY={defY.unidad}
             destacado={NOMBRE_CASTILLA}
-            comparado={comparado || undefined}
+            comparado={comparadoVisto || undefined}
             medianasDe={ambito === "todos" ? "de la categoría" : "del grupo"}
           />
         )}

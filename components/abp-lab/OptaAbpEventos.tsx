@@ -29,6 +29,7 @@ import { Crosshair } from "lucide-react";
 
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
 import { Panel, Segmented } from "@/components/abp/ui";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { COMPARADO, tinta, useEscudos } from "@/components/data/graficas";
 import { CORAL, Cifra, Cuadrante, Escudo, LeyendaProtagonistas, ORO_MARCA, Ranking } from "@/components/abp-lab/visual";
 import { useProximoRival } from "@/hooks/useAbpLigas";
@@ -91,6 +92,7 @@ export function OptaAbpEventos() {
   );
   const [abpT, rematesT, jugadoresT, castillaT, equiposT] = docs;
   const escudoDe = useEscudos();
+  const [modoEquipo] = useModoEquipo();
 
   const saques = useMemo(() => {
     const pista = pistaDe(aObjetos(jugadoresT), aObjetos(castillaT));
@@ -452,10 +454,10 @@ export function OptaAbpEventos() {
                         className={`block w-full min-w-0 rounded-lg px-2 py-1.5 text-left transition hover:bg-white/[0.04] ${activo ? "bg-white/[0.06]" : ""}`}
                       >
                         <span className="flex min-w-0 items-center gap-2 text-[12px]">
-                          {suEquipo && <Escudo src={escudoDe(suEquipo)} nombre={suEquipo} lado={16} />}
-                          <span className="min-w-0 flex-1 truncate font-medium text-white/85">
+                          {suEquipo && modoEquipo !== "nombre" && <Escudo src={escudoDe(suEquipo)} nombre={suEquipo} lado={16} />}
+                          <span className="min-w-0 flex-1 truncate font-medium text-white/85" title={suEquipo || undefined}>
                             {l.lanzador}
-                            {suEquipo && <span className="ml-1 text-[10px] font-normal text-white/40">{suEquipo}</span>}
+                            {suEquipo && (modoEquipo !== "escudo" || !escudoDe(suEquipo)) && <span className="ml-1 text-[10px] font-normal text-white/40">{suEquipo}</span>}
                           </span>
                           <span className="shrink-0 font-semibold tabular-nums text-white">{l.n}</span>
                         </span>
