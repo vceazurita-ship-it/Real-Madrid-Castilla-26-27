@@ -14,7 +14,7 @@
 */
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Shield, UsersRound } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
@@ -128,14 +128,43 @@ export function NavScout({ actual }: { actual: "jugadores" | "equipos" }) {
 /*  PIEZAS                                                             */
 /* ------------------------------------------------------------------ */
 
+/**
+ * El ancho de un contenedor para los gráficos SVG (30/11/2026). Antes, sólo
+ * con ResizeObserver en un efecto: en las capturas (pestaña sin pintar) el
+ * observador no llegaba a avisar y el «Mapa de estilos» se quedaba en 0 de
+ * ancho, sin gráfico. Ahora se mide al montar (ref de función) y el
+ * observador sólo sigue los cambios; el gráfico, además, se dibuja con un
+ * ancho de reserva si aún no hay medida.
+ */
+export function useAncho() {
+  const [ancho, setAncho] = useState(0);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    setAncho(Math.round(el.getBoundingClientRect().width));
+    const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, ancho] as const;
+}
+
+/** «menos es mejor», junto a una métrica cuyo percentil va invertido. */
+export function MenosEsMejor() {
+  return (
+    <span className="shrink-0 text-[10px] text-white/45" title="Menos es mejor: el percentil ya está invertido (P90 = de los que menos)">
+      (menos es mejor)
+    </span>
+  );
+}
+
 const PUNTO_FUENTE: Record<Fuente, string> = { wyscout: "#8B7CF6", opta: "#14B8A6" };
 
-/** El sello pequeño de la fuente: «WY» u «OPTA». El punto ayuda; manda el texto. */
+/** El sello de la fuente: «WY» (Wyscout) u «Opta». El punto ayuda; manda el texto. */
 export function SelloFuente({ fuente }: { fuente: Fuente }) {
   return (
     <span
       title={fuente === "wyscout" ? "Dato de Wyscout" : "Dato de Opta"}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.12em] text-white/55"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white/70"
     >
       <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: PUNTO_FUENTE[fuente] }} />
       {fuente === "wyscout" ? "WY" : "Opta"}

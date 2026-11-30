@@ -104,10 +104,13 @@ export function PeligroPorJornada({
           })}
         </div>
         <div className="mt-1 flex gap-1 px-0.5" style={{ minWidth: partidos.length * 20 }} aria-hidden>
-          {partidos.map((p) => (
+          {partidos.map((p, i) => (
             <span
               key={p.jornada.clave}
-              className={`min-w-0 flex-1 text-center text-[10.5px] tabular-nums ${marca === p.jornada.clave ? "font-bold" : "text-white/55"}`}
+              /* 30/11/2026 (jueces): en el móvil J01–J14 se pisaban; ahí sólo la primera, cada cinco, la última y la marcada (en la columna, el título dice cuál es). */
+              className={`min-w-0 flex-1 whitespace-nowrap text-center text-[10.5px] tabular-nums ${marca === p.jornada.clave ? "font-bold" : "text-white/55"} ${
+                partidos.length > 8 && !(i === 0 || i === partidos.length - 1 || (i + 1) % 5 === 0 || marca === p.jornada.clave) ? "invisible sm:visible" : ""
+              }`}
               style={marca === p.jornada.clave ? { color: "var(--rmcf-gold-ink)" } : undefined}
             >
               {p.jornada.corto}

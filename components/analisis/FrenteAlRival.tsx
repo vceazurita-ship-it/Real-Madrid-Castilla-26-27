@@ -165,10 +165,14 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
   | robos y pérdidas siguen igual.
   */
   const enTotales = area === "abp-of" || area === "abp-def";
+  /* 30/11/2026 (jueces): la unidad se decidía valor a valor y en la misma fila
+     salía «1,0» (Castilla) frente a «13 en 14» (rival). Ahora se decide por
+     fila: si cualquiera de los dos no llega a uno por partido, los dos en total. */
+  const filaEnTotal = (f: FilaFrente) => enTotales && f.m.modo === "pp" && nNuestros > 0 && nSuyos > 0 && [f.nuestro, f.rival].some((v) => v != null && v < 1);
   const cifraDe = (f: FilaFrente, lado: "nuestro" | "rival") => {
     const v = lado === "nuestro" ? f.nuestro : f.rival;
     const n = lado === "nuestro" ? nNuestros : nSuyos;
-    return enTotales && f.m.modo === "pp" && v != null && v < 1 && n > 0 ? `${Math.round(v * n)} en ${n}` : textoFrente(f.m, v);
+    return filaEnTotal(f) && v != null ? `${Math.round(v * n)} en ${n}` : textoFrente(f.m, v);
   };
   /*
   | 27/11/2026 (jueces, ronda 11): Castilla y el rival con las mismas cifras
@@ -327,7 +331,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
               ))}
               <p className="pt-1 text-[11px] leading-snug text-white/45">
                 Barra llena: el que sale mejor en esa cifra; raya blanca: la media del grupo. En la tira, cada punto es un equipo del grupo y a la derecha está el mejor
-                (en lo que es estilo, el que más).{enTotales ? " ▲ más es mejor; ▼ menos es mejor. Lo que no llega a uno por partido va en total («2 en 13»: 2 en 13 partidos)." : ""} Pincha una cifra para ver su evolución partido a partido.
+                (en lo que es estilo, el que más).{enTotales ? " ▲ más es mejor; ▼ menos es mejor. Si en una cifra alguno no llega a uno por partido, esa fila va en total para los dos («2 en 13»: 2 en 13 partidos)." : ""} Pincha una cifra para ver su evolución partido a partido.
               </p>
             </div>
           </div>

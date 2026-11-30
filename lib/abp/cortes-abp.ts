@@ -369,7 +369,8 @@ export function desenlace(f: FilaAbpCorte) {
 
     return `remate${como}${quien}`;
   }
-  if (/ocasion/.test(final)) return "ocasión sin remate";
+  /* 30/11/2026 (jueces): «ocasión sin remate» se contradecía; la hoja llama «ocasión» al peligro que no llega a remate. */
+  if (/ocasion/.test(final)) return "peligro sin llegar a rematar";
   if (/transicion/.test(final)) return f.lado === "favor" ? "nos salen a la contra" : "salimos a la contra";
   if (/ganado/.test(segundo)) return f.lado === "favor" ? "sin remate, rechace nuestro" : "despejamos y el rechace es nuestro";
   if (/perdido/.test(segundo)) return f.lado === "favor" ? "sin remate, rechace suyo" : "despejamos, rechace suyo";

@@ -211,6 +211,8 @@ export type Lectura = {
   texto: string;
   /** Orientado: 100 = el mejor de su puesto. */
   percentil: number;
+  /** Menos es mejor (pérdidas, goles encajados…): el percentil ya va invertido. */
+  inverso?: boolean;
 };
 
 export type NotaPerfil = { perfil: PerfilJugador; nota: number };
@@ -256,7 +258,7 @@ export function fichaDe(j: JugadorLiga, pob: Poblacion): FichaJugador {
     if (muestra.length < 8) continue;
     const p = percentil(v, muestra, d.inverso);
     if (p == null) continue;
-    lecturas.push({ clave: d.clave, nombre: d.nombre, fuente: d.fuente, valor: v, texto: textoValor(d.clave, v), percentil: p });
+    lecturas.push({ clave: d.clave, nombre: d.nombre, fuente: d.fuente, valor: v, texto: textoValor(d.clave, v), percentil: p, inverso: d.inverso || undefined });
   }
   const indiceWy = redondea(media(lecturas.filter((l) => l.fuente === "wyscout").map((l) => l.percentil)));
   const indiceOp = redondea(media(lecturas.filter((l) => l.fuente === "opta").map((l) => l.percentil)));
@@ -423,6 +425,24 @@ export function alertasJugadores(fichas: FichaJugador[], f: FiltrosJugadores): A
     out.push({ id: `pico:${x.id}`, tipo: "pico", ficha: x, titulo: `Fuera de serie en ${l.nombre.toLowerCase()}`, motivos: [l, ...x.lecturas.filter((o) => o.clave !== l.clave).slice(0, 2)], fuerza: l.percentil });
 
   return out;
+}
+
+/** Los avisos de un mismo jugador, juntos (30/11/2026): una tarjeta por jugador con todas sus etiquetas. */
+export type AvisoJugador = {
+  id: string;
+  ficha: FichaJugador;
+  /** En el orden en que salen: el primero da el título y las razones. */
+  alertas: AlertaJugador[];
+};
+
+export function agrupaPorJugador(alertas: AlertaJugador[]): AvisoJugador[] {
+  const por = new Map<string, AvisoJugador>();
+  for (const a of alertas) {
+    const ya = por.get(a.ficha.id);
+    if (ya) ya.alertas.push(a);
+    else por.set(a.ficha.id, { id: a.ficha.id, ficha: a.ficha, alertas: [a] });
+  }
+  return [...por.values()];
 }
 
 /* ------------------------------------------------------------------ */

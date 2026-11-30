@@ -30,6 +30,13 @@ import {
   type Puesto,
 } from "@/lib/data-analisis/individual";
 
+/**
+ * El único umbral de minutos de la pantalla (30/11/2026, jueces: una nota
+ * decía 90′, otra 60′, y M. Rezola con 87′ salía en la franja por minutos).
+ * Con menos no hay índice ni franja; todos los textos lo leen de aquí.
+ */
+export const MINUTOS_PARA_INDICE = MINUTOS_MINIMOS;
+
 export type Referencia = "u21" | "u23" | "todos";
 
 /*

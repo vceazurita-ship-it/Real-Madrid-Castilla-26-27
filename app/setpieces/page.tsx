@@ -3475,7 +3475,8 @@ const categoriasVisual: CategoriaVisual[] = [
                 mapa={{
                   pregunta: "¿Dónde cae?",
                   porPeligro: true,
-                  ambito: { dentro: "caen en el área", fuera: "fuera de las cuatro zonas" },
+                  /* 30/11/2026 (jueces): la frontal no es área; la base son las cuatro zonas (las tres del área y la frontal). */
+                  ambito: { dentro: "caen en las cuatro zonas", fuera: "fuera de ellas" },
                   nodo: (
                     <ABPZoneMap
                       mode="offensive"
