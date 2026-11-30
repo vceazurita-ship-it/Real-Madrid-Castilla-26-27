@@ -19,6 +19,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
+import { EtiquetaEquipo, EtiquetaEquipoSvg } from "@/components/data/visual/EtiquetaEquipo";
 
 import { Conclusiones, Explicativo } from "@/components/ui/textos-analisis";
 import { loadRegistro, type RegistroTarea } from "@/lib/abp/registro";
@@ -295,13 +296,21 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
             )}
           </div>
 
-          <MarcoGrafico tipos={[{ clave: "red", nombre: "Red" }, { clave: "lista", nombre: "Parejas más parecidas" }]} tipo={tipoRed} onTipo={(t) => setTipoRed(t as "red" | "lista")}>
+          <MarcoGrafico equipos={modo === "equipos"} tipos={[{ clave: "red", nombre: "Red" }, { clave: "lista", nombre: "Parejas más parecidas" }]} tipo={tipoRed} onTipo={(t) => setTipoRed(t as "red" | "lista")}>
             {tipoRed === "lista" ? (
               <ol className="mb-3 max-h-[420px] space-y-1 overflow-auto text-[13px]">
                 {[...red.aristas].sort((x, y) => y.peso - x.peso).slice(0, 30).map(({ a, b, peso }, i) => (
                   <li key={`${a}-${b}`} className="flex items-center gap-2 border-b border-white/[0.06] pb-1 text-white/80">
                     <span className="w-6 shrink-0 tabular-nums text-white/45">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate">{red.elementos[a].etiqueta} ↔ {red.elementos[b].etiqueta}</span>
+                    {modo === "equipos" ? (
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <EtiquetaEquipo nombre={red.elementos[a].etiqueta} />
+                        <span aria-hidden className="shrink-0 text-white/45">↔</span>
+                        <EtiquetaEquipo nombre={red.elementos[b].etiqueta} />
+                      </span>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate">{red.elementos[a].etiqueta} ↔ {red.elementos[b].etiqueta}</span>
+                    )}
                     <span className="shrink-0 tabular-nums text-white/65">{Math.round(peso * 100)} %</span>
                   </li>
                 ))}
@@ -358,9 +367,14 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                       <circle className="anillo" cx={p.x * W} cy={p.y * H} r={14} fill="none" stroke="none" />
                       <circle cx={p.x * W} cy={p.y * H} r={sel ? 10 : 7} className={claseFamilia(e.comunidad)} strokeWidth={sel ? 3 : 0} stroke="var(--rmcf-surface, #11161C)" />
                       {e.id === "Real Madrid Castilla" && <circle cx={p.x * W} cy={p.y * H} r={15} fill="none" stroke="#C8A96B" strokeWidth={2.5} />}
-                      <text x={p.x * W + 11} y={p.y * H + 4} fontSize={modo === "sesiones" ? 12 : modo === "equipos" ? 13 : 15} fontWeight={sel ? 700 : 500} fill="currentColor" className={sel ? "text-white" : "text-white/80"}>
-                        {e.etiqueta}
-                      </text>
+                      {/* Equipos: escudo, nombre o los dos según el mando del marco (30/11/2026); el punto sigue siendo el color de su familia. */}
+                      {modo === "equipos" ? (
+                        <EtiquetaEquipoSvg x={p.x * W + 11} y={p.y * H} nombre={e.etiqueta} anchor="start" lado={sel ? 20 : 16} fontSize={13} fontWeight={sel ? 700 : 500} color={sel ? "rgb(var(--rmcf-ink-rgb))" : "rgb(var(--rmcf-ink-rgb) / 0.8)"} />
+                      ) : (
+                        <text x={p.x * W + 11} y={p.y * H + 4} fontSize={modo === "sesiones" ? 12 : 15} fontWeight={sel ? 700 : 500} fill="currentColor" className={sel ? "text-white" : "text-white/80"}>
+                          {e.etiqueta}
+                        </text>
+                      )}
                     </g>
                   );
                 })}
@@ -397,7 +411,7 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                       <div className="flex items-baseline justify-between gap-2 text-sm">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Punto familia={red.elementos[j].comunidad} />
-                          <span className="truncate text-white/85">{red.elementos[j].etiqueta}</span>
+                          {modo === "equipos" ? <EtiquetaEquipo nombre={red.elementos[j].etiqueta} textoClassName="text-white/85" /> : <span className="truncate text-white/85">{red.elementos[j].etiqueta}</span>}
                         </span>
                         <span className="shrink-0 tabular-nums text-white/55">{s < 0 ? `opuesto · ${Math.round(-s * 100)} %` : `${Math.round(s * 100)} %`}</span>
                       </div>

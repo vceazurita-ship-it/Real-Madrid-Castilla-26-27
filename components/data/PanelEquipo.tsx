@@ -40,6 +40,8 @@ import { comparaPorCalendario } from "@/lib/rivals/orden-calendario";
 import { useOrdenRivales } from "@/hooks/useOrdenRivales";
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { chipInk } from "@/lib/theme";
 import { Explicativo } from "@/components/ui/textos-analisis";
 
 const NOSOTROS = "Real Madrid Castilla";
@@ -379,7 +381,7 @@ export function PanelEquipo({
               { t: "PJ", d: "Partidos jugados con informe de Wyscout", v: resumen.partidos },
               { t: "V-E-D", d: "Victorias, empates y derrotas", v: `${resumen.g}-${resumen.e}-${resumen.p}` },
               { t: "Goles favor · contra", d: "A favor y en contra", v: `${resumen.gf} · ${resumen.gc}` },
-              { t: "Pts/partido", d: "Puntos por partido", v: resumen.partidos ? (resumen.puntos / resumen.partidos).toFixed(2).replace(".", ",") : "—" },
+              ...(resumen.partidos ? [{ t: "Pts/partido", d: "Puntos por partido", v: (resumen.puntos / resumen.partidos).toFixed(2).replace(".", ",") }] : []),
             ].map((k) => (
               <div key={k.t} className="text-center" title={k.d}>
                 <p className="text-xl font-semibold tabular-nums">{k.v}</p>
@@ -441,13 +443,15 @@ export function PanelEquipo({
               {equipo !== NOSOTROS && <> · <span style={{ color: "#4F8FE8" }}>●</span> {equipo}</>}
               {puntos.some((p) => p.partidos < Math.max(...puntos.map((q) => q.partidos))) && <> · ○ hueco = con menos partidos</>}.
             </p>
-            <MarcoGrafico tipos={[{ clave: "mapa", nombre: "Mapa" }, { clave: "ranking", nombre: "Ranking" }]} tipo={tipoProgresion} onTipo={(t) => setTipoProgresion(t as "mapa" | "ranking")}>
+            <MarcoGrafico equipos tipos={[{ clave: "mapa", nombre: "Mapa" }, { clave: "ranking", nombre: "Ranking" }]} tipo={tipoProgresion} onTipo={(t) => setTipoProgresion(t as "mapa" | "ranking")}>
             {tipoProgresion === "ranking" ? (
               <ol className="space-y-1 text-[13px]">
                 {[...puntos].sort((a, b) => b.ent - a.ent).map((p, i) => (
                   <li key={p.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${p.propio ? "bg-[#D8B45A]/15 font-semibold" : ""}`}>
                     <span className="w-7 tabular-nums text-white/50">{i + 1}º</span>
-                    <span className="min-w-0 flex-1 truncate text-white/85">{p.nombre}</span>
+                    <span className="flex min-w-0 flex-1">
+                      <EtiquetaEquipo nombre={p.nombre} escudo={escudoDe(p.id) ?? escudoDe(p.nombre)} color={p.color ? chipInk(p.color) : undefined} textoClassName={p.color ? "font-semibold" : "text-white/85"} />
+                    </span>
                     <span className="shrink-0 tabular-nums text-white/70">{p.ent.toFixed(1).replace(".", ",")} entradas · {p.prog.toFixed(1).replace(".", ",")} progresivos</span>
                   </li>
                 ))}
@@ -455,6 +459,7 @@ export function PanelEquipo({
             ) : (
             <MapaDosEjes
               detallePropios={false}
+              mandoEquipos={false}
               puntos={puntos.map((p) => ({ ...p, hueco: p.partidos < Math.max(...puntos.map((q) => q.partidos)) }))}
               ejeX="Pases progresivos precisos"
               ejeY="Entradas al área"

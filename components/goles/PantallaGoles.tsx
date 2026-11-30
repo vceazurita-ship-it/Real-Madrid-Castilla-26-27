@@ -32,6 +32,7 @@ import { Explicativo, useTextosExplicativos } from "@/components/ui/textos-anali
 import { GraficasTipologia, type GolConTipo } from "@/components/goles/GraficasTipologia";
 import { EnlacesRapidos } from "@/components/ui/EnlacesRapidos";
 import { NubeGoles } from "@/components/goles/NubeGoles";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { GolesCampoVideo } from "@/components/goles/GolesCampoVideo";
 import { useOpta } from "@/app/opta/_piezas/useOpta";
 import { fechaCorta as fechaCortaOpta } from "@/lib/opta-analisis";
@@ -983,8 +984,8 @@ export function PantallaGoles() {
                   .sort((a, b) => b.x - b.y - (a.x - a.y) || a.equipo.localeCompare(b.equipo, "es"))
                   .map((p) => (
                     <li key={p.equipo} className={p.equipo === equipo ? "font-semibold text-white" : ""}>
-                      <button type="button" onClick={() => setEquipo(p.equipo)} className="text-left hover:underline">
-                        {nombreEquipo(p.equipo)}
+                      <button type="button" onClick={() => setEquipo(p.equipo)} className="inline-flex max-w-full items-center align-middle text-left hover:underline">
+                        <EtiquetaEquipo nombre={nombreEquipo(p.equipo)} lado={14} />
                       </button>
                       : {fmt(p.x)} a favor y {fmt(p.y)} en contra por partido
                     </li>

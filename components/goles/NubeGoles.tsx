@@ -23,6 +23,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useEscudos } from "@/hooks/useEscudos";
+import { SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
 export type PuntoNube = { equipo: string; x: number; y: number };
 
@@ -46,7 +47,11 @@ export function NubeGoles({
   const [W, setW] = useState(640);
   const [encima, setEncima] = useState<PuntoNube | null>(null);
   const escudoDe = useEscudos();
+  /* Escudo · Nombre · Ambos (30/11/2026): el mando va encima del gráfico. */
+  const [modo] = useModoEquipo();
+  const hay = puntos.length >= 2;
 
+  /* Con menos de dos puntos no hay caja: el observador se engancha cuando aparece (antes se quedaba en 640). */
   useEffect(() => {
     const el = caja.current;
 
@@ -57,9 +62,9 @@ export function NubeGoles({
     ro.observe(el);
 
     return () => ro.disconnect();
-  }, []);
+  }, [hay]);
 
-  if (puntos.length < 2) return null;
+  if (!hay) return null;
 
   const estrecho = W < 480;
   const H = Math.round(Math.min(440, Math.max(300, W * 0.7)));
@@ -99,6 +104,9 @@ export function NubeGoles({
 
   return (
     <div ref={caja} className="min-w-0">
+      <div className="mb-2 flex justify-end">
+        <SelectorModoEquipo />
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block h-auto max-w-full" role="img" aria-label={`Goles en contra frente a goles a favor por partido, un punto por equipo; ${destacado}: ${coma(puntos.find((p) => p.equipo === destacado)?.x ?? 0)} a favor y ${coma(puntos.find((p) => p.equipo === destacado)?.y ?? 0)} en contra`}>
         {/* Las esquinas: qué quiere decir cada cuadrante. */}
         <rect x={px(mx)} y={py(my)} width={M.izquierda + dentroW - px(mx)} height={M.arriba + dentroH - py(my)} fill="var(--rmcf-dif-mejor, #2e7d32)" opacity={0.06} />
@@ -140,9 +148,10 @@ export function NubeGoles({
           const l = esYo || esOtro ? ladoGrande : lado;
           const cx = px(p.x);
           const cy = py(p.y);
-          const escudo = escudoDe(p.equipo);
-          /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie. */
-          const rotulo = estrecho ? esYo : esYo || esOtro || extremos.has(p.equipo);
+          const escudo = modo === "nombre" ? null : escudoDe(p.equipo);
+          /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie.
+             30/11/2026: en modo «Escudo» los extremos no llevan nombre (lo dice su escudo). */
+          const rotulo = estrecho ? esYo : esYo || esOtro || (extremos.has(p.equipo) && !(modo === "escudo" && escudo));
           const ancla = cx < M.izquierda + 70 ? "start" : cx > W - M.derecha - 70 ? "end" : "middle";
           const fueraX = estrecho && esYo ? Math.max(M.izquierda + 4, Math.min(W - M.derecha - 4, cx + (cx < W / 2 ? 56 : -56))) : cx;
           const fueraY = estrecho && esYo ? Math.max(M.arriba + 14, cy - l / 2 - 44) : cy - l / 2 - 6;
@@ -210,7 +219,7 @@ export function NubeGoles({
       <p className="mt-1 min-h-4 text-[12px] tabular-nums text-white/60">
         {encima
           ? `${encima.equipo}: ${coma(encima.x)} a favor y ${coma(encima.y)} en contra por partido`
-          : "Cada escudo es un equipo; las rayas, las medias de la liga. Tócalo para verlo."}
+          : `Cada ${modo === "nombre" ? "punto" : "escudo"} es un equipo; las rayas, las medias de la liga. Tócalo para verlo.`}
       </p>
     </div>
   );

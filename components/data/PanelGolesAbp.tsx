@@ -19,6 +19,7 @@ import { Database, Flag, History, Scale } from "lucide-react";
 
 import { Button, Notice, Panel } from "@/components/abp/ui";
 import { COMPARADO, MEJOR, ORO, PEOR, tinta, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Lectura } from "@/components/data/formas";
 import {
   equiposConMuestra,
@@ -99,6 +100,7 @@ export function PanelGolesAbp({
   });
 
   const escudoDe = useEscudos();
+  const [modoEquipo] = useModoEquipo();
 
   /* ------------------------------ LA LIGA ------------------------------ */
 
@@ -248,6 +250,8 @@ export function PanelGolesAbp({
               subtitle={`Todos los goles que hace y recibe cada equipo en ${temporada} y cuántos son de penalti, que es lo único de balón parado que se sabe de toda la liga. Pulsa una cabecera para ordenar.`}
               icon={Scale}
               action={
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                <SelectorModoEquipo />
                 <div className="flex flex-wrap items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
                   {(
                     [
@@ -270,6 +274,7 @@ export function PanelGolesAbp({
                     </button>
                   ))}
                 </div>
+                </div>
               }
             >
               <div className="overflow-x-auto">
@@ -284,15 +289,15 @@ export function PanelGolesAbp({
                       >
                         A favor
                       </th>
-                      <th className="w-3" />
+                      {/* 30/11/2026: sin la celda de hueco ni la del final, que no tenían columna
+                          debajo y corrían «En contra» un sitio a la derecha de sus cifras. */}
                       <th
-                        className="border-b pb-1 text-center font-medium"
+                        className="border-b border-l pb-1 text-center font-medium"
                         colSpan={CAMPOS.length}
-                        style={{ color: PEOR, borderColor: tinta(0.1) }}
+                        style={{ color: PEOR, borderBottomColor: tinta(0.1), borderLeftColor: tinta(0.08) }}
                       >
                         En contra
                       </th>
-                      <th />
                     </tr>
 
                     <tr className="text-[10px] uppercase tracking-[0.12em] text-white/40">
@@ -334,31 +339,14 @@ export function PanelGolesAbp({
 
                           <td className="py-1.5 pl-2">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              {escudoDe(fila.equipo) ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={escudoDe(fila.equipo)!}
-                                  alt=""
-                                  width={16}
-                                  height={16}
-                                  className="h-4 w-4 shrink-0 object-contain"
-                                />
-                              ) : (
-                                <span className="h-4 w-4 shrink-0" aria-hidden />
-                              )}
-
-                              <span
-                                className={`truncate ${esNuestro || esOtro ? "font-semibold" : "text-white/70"}`}
-                                style={
-                                  esNuestro
-                                    ? { color: ORO }
-                                    : esOtro
-                                      ? { color: COMPARADO }
-                                      : undefined
-                                }
-                              >
-                                {fila.equipo}
-                              </span>
+                              {/* Sin escudo, el hueco: que los nombres sigan alineados. */}
+                              {modoEquipo === "ambos" && !escudoDe(fila.equipo) && <span className="h-4 w-4 shrink-0" aria-hidden />}
+                              <EtiquetaEquipo
+                                nombre={fila.equipo}
+                                escudo={escudoDe(fila.equipo)}
+                                color={esNuestro ? ORO : esOtro ? COMPARADO : undefined}
+                                textoClassName={esNuestro || esOtro ? "font-semibold" : "text-white/70"}
+                              />
                             </span>
                           </td>
 

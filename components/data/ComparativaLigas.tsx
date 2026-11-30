@@ -38,6 +38,7 @@ import { AbpHeader, Notice, Segmented, Select } from "@/components/abp/ui";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
 import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import {
   CASTILLA,
   GRUPOS,
@@ -520,8 +521,8 @@ function VistaMapa({ ligas }: { ligas: Liga[] }) {
   const conclusion = !yo
     ? "Todos los equipos de todas las ligas"
     : centroCercano && !esNuestra(centroCercano.liga)
-      ? `En este mapa el Castilla cae más cerca del equipo medio de ${centroCercano.liga.corto} que del de su grupo; su vecino más próximo: ${vecinos[0]?.equipo.nombre} (${vecinos[0]?.liga.corto})`
-      : `En este mapa el Castilla cae junto al equipo medio de su grupo; su vecino más próximo: ${vecinos[0]?.equipo.nombre ?? "—"} (${vecinos[0]?.liga.corto ?? ""})`;
+      ? `En este mapa el Castilla cae más cerca del equipo medio de ${centroCercano.liga.corto} que del de su grupo${vecinos[0] ? `; su vecino más próximo: ${vecinos[0].equipo.nombre} (${vecinos[0].liga.corto})` : ""}`
+      : `En este mapa el Castilla cae junto al equipo medio de su grupo${vecinos[0] ? `; su vecino más próximo: ${vecinos[0].equipo.nombre} (${vecinos[0].liga.corto})` : ""}`;
 
   const opcionesMet = GRUPOS.flatMap((g) => METRICAS.filter((x) => x.grupo === g).map((x) => ({ value: x.id, label: `${NOMBRE_GRUPO[g]} · ${x.nombre}` })));
 
@@ -567,14 +568,15 @@ function VistaMapa({ ligas }: { ligas: Liga[] }) {
       {yo && (
         <Lamina>
           <TituloConclusion pregunta="Sus vecinos en este mapa" fuente="Los equipos más cerca del Castilla en estos dos ejes, de cualquier liga.">
-            {vecinos.length ? `${vecinos.filter((v) => !esNuestra(v.liga)).length} de sus 6 vecinos más cercanos son de otras ligas` : "Vecinos"}
+            {vecinos.length ? `${vecinos.filter((v) => !esNuestra(v.liga)).length} de sus ${vecinos.length} vecinos más cercanos son de otras ligas` : "Vecinos"}
           </TituloConclusion>
+          <div className="mb-2 flex justify-end"><SelectorModoEquipo /></div>
           <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {vecinos.map((v, n) => (
               <li key={`${v.liga.slug}-${v.equipo.nombre}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                 <span className="text-[12px] tabular-nums text-white/45">{n + 1}</span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-semibold">{v.equipo.nombre}</span>
+                  <span className="flex min-w-0 text-[13px] font-semibold"><EtiquetaEquipo nombre={v.equipo.nombre} /></span>
                   <span className="block text-[11px] text-white/55">
                     {v.liga.corto}
                     {ejes ? ` · ${formatea(v.x, ejes.x.dec, ejes.x.unidad)} · ${formatea(v.y, ejes.y.dec, ejes.y.unidad)}` : ""}
@@ -1070,6 +1072,7 @@ function AFondo({ ligas, id, onCambia, castilla }: { ligas: Liga[]; id: string; 
         >
           {posC >= 0 ? `El Castilla es ${ordinal(posC + 1)} de ${ranking.length} equipos de ${ligas.length} ligas` : "Ranking de todos los equipos"}
         </TituloConclusion>
+        <div className="mb-2 flex justify-end"><SelectorModoEquipo /></div>
         <ol className="grid gap-1">
           {visibles.map(({ t, n }, k) => {
             const yo = n === posC;
@@ -1080,9 +1083,9 @@ function AFondo({ ligas, id, onCambia, castilla }: { ligas: Liga[]; id: string; 
                 {salto && <span className="block py-0.5 pl-8 text-[11px] text-white/30">⋯</span>}
                 <span className={`grid min-w-0 grid-cols-[2rem_minmax(0,14rem)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-1 ${yo ? "bg-[color:var(--rmcf-gold-ink)]/[0.12] ring-1 ring-[color:var(--rmcf-gold-ink)]/50" : ""}`}>
                   <span className="text-right text-[12px] tabular-nums text-white/45">{n + 1}</span>
-                  <span className="min-w-0 truncate text-[12px]">
-                    <span className={yo ? "font-semibold text-[color:var(--rmcf-gold-ink)]" : "text-white/85"}>{t.equipo.nombre}</span>
-                    <span className="text-white/45"> · {t.liga.corto}</span>
+                  <span className="flex min-w-0 items-center gap-1 text-[12px]">
+                    <EtiquetaEquipo nombre={t.equipo.nombre} textoClassName={yo ? "font-semibold text-[color:var(--rmcf-gold-ink)]" : "text-white/85"} />
+                    <span className="shrink-0 text-white/45">· {t.liga.corto}</span>
                   </span>
                   <span className="h-2 min-w-0 overflow-hidden rounded-full bg-white/[0.05]">
                     <span className="block h-full rounded-full" style={{ width: `${max === min ? 100 : 8 + ((v - min) / (max - min)) * 92}%`, background: yo ? ORO : tinta(0.35) }} />
@@ -1170,6 +1173,7 @@ function Parecidos({ ligas }: { ligas: Liga[] }) {
           >
             {fuera[0] ? `El más parecido fuera de su liga: ${fuera[0].equipo.nombre} (${fuera[0].liga.corto}), ${fuera[0].parecido} %` : "Equipos parecidos"}
           </TituloConclusion>
+          <div className="mb-2 flex justify-end"><SelectorModoEquipo /></div>
 
           <ol className="grid gap-1.5">
             {lista.map((p, n) => {
@@ -1186,8 +1190,9 @@ function Parecidos({ ligas }: { ligas: Liga[] }) {
                   >
                     <span className="pt-0.5 text-[12px] tabular-nums text-white/45">{n + 1}</span>
                     <span className="min-w-0">
-                      <span className={`block truncate text-[13px] font-semibold ${esC ? "text-[color:var(--rmcf-gold-ink)]" : "text-white"}`}>
-                        {p.equipo.nombre} <span className="text-[11px] font-normal text-white/55">· {p.liga.corto}</span>
+                      <span className={`flex min-w-0 items-center gap-1 text-[13px] font-semibold ${esC ? "text-[color:var(--rmcf-gold-ink)]" : "text-white"}`}>
+                        <EtiquetaEquipo nombre={p.equipo.nombre} />
+                        <span className="shrink-0 text-[11px] font-normal text-white/55">· {p.liga.corto}</span>
                       </span>
                       <span className="block text-[11px] text-white/55">
                         Igual en {p.igual.map((x) => nombreMet(x).toLowerCase()).join(", ")}; les separa {p.distinto.map((x) => nombreMet(x).toLowerCase()).join(" y ")}.

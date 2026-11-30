@@ -31,6 +31,7 @@ import { curvaSuave } from "@/components/ui/GraficosVivos";
 import { usePathname } from "next/navigation";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import { MapaDosEjes } from "@/components/data/visual/MapaDosEjes";
+import { EtiquetaEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { BarrasMedia, Desviacion, Franja, MediaMovil, Pesas, Piruleta, TablaEquipos, TablaSerie, aPercentiles } from "@/components/data/visual/VistasData";
 import {
   buscadorDeEscudos,
@@ -398,6 +399,7 @@ function BarrasEquiposBase({
   alPulsar?: (equipo: string) => void;
 }) {
   const escudoDe = useEscudos();
+  const [modo] = useModoEquipo();
 
   const orden = useMemo(() => {
     const conValor = filas.filter((f) => f.valor !== null) as {
@@ -455,28 +457,17 @@ function BarrasEquiposBase({
             </span>
 
             {/* El escudo delante del nombre: se busca la fila por el escudo
-                mucho antes que leyendo veinte rótulos. */}
-            <span className="flex w-40 shrink-0 items-center gap-1.5">
-              {escudoDe(fila.equipo) ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={escudoDe(fila.equipo)!}
-                  alt=""
-                  width={16}
-                  height={16}
-                  className="h-4 w-4 shrink-0 object-contain"
-                />
-              ) : (
-                <span className="h-4 w-4 shrink-0" aria-hidden />
-              )}
-
-              <span
-                className={`min-w-0 truncate text-[12px] ${
-                  esNuestro || esOtro ? "font-semibold text-white" : "text-white/60"
-                }`}
-              >
-                {fila.equipo}
-              </span>
+                mucho antes que leyendo veinte rótulos. Escudo, nombre o los
+                dos, según el mando de la esquina (30/11/2026). */}
+            <span className={`flex shrink-0 items-center gap-1.5 ${modo === "escudo" ? "w-7 justify-center" : "w-40"}`}>
+              {/* Sin escudo, el hueco: que los nombres sigan alineados. */}
+              {modo === "ambos" && !escudoDe(fila.equipo) && <span className="h-4 w-4 shrink-0" aria-hidden />}
+              <EtiquetaEquipo
+                nombre={fila.equipo}
+                escudo={escudoDe(fila.equipo)}
+                textoClassName={`text-[12px] ${esNuestro || esOtro ? "font-semibold text-white" : "text-white/60"}`}
+                className={modo === "nombre" ? "" : "min-h-4"}
+              />
             </span>
 
             <span className="h-3 min-w-0 flex-1">
@@ -565,8 +556,13 @@ function DispersionBase({
   /* «Destacados / Todos» (26/11/2026, el analista): el nombre de cada punto si se quiere. */
   const [todos, setTodos] = useState(rotulaTodos);
   const [conEscudos, setConEscudos] = useEscudosVisibles();
+  /* Escudo · Nombre · Ambos (30/11/2026): el mando va en el marco del gráfico. */
+  const [modoPref] = useModoEquipo();
 
   const cadaUno = cadaPunto ?? "equipo";
+  /* Si cada punto es una temporada, los escudos serían todos el nuestro: siempre nombre. */
+  const sonEquipos = cadaUno === "equipo";
+  const modo = sonEquipos ? modoPref : "nombre";
   const deQuien = medianasDe ?? "de la liga";
 
   const escudoDe = useEscudos();
@@ -595,8 +591,15 @@ function DispersionBase({
   const px = (v: number) => M.izquierda + ((v - rx.min) / (rx.max - rx.min)) * dentroW;
   const py = (v: number) => M.arriba + dentroH - ((v - ry.min) / (ry.max - ry.min)) * dentroH;
 
-  const medX = [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
-  const medY = [...ys].sort((a, b) => a - b)[Math.floor(ys.length / 2)] ?? 0;
+  /* La mediana de verdad (30/11/2026): con un número par de equipos se cogía
+     el de arriba de los dos centrales y la raya no partía la liga en dos mitades. */
+  const mediana = (v: number[]) => {
+    const o = [...v].sort((a, b) => a - b);
+    const m = o.length >> 1;
+    return o.length ? (o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2) : 0;
+  };
+  const medX = mediana(xs);
+  const medY = mediana(ys);
 
   /* Los extremos de cada eje también llevan nombre (07/11/2026): sin pasar el
      ratón se sabe quién marca el techo y el suelo de la liga. */
@@ -610,7 +613,7 @@ function DispersionBase({
 
   return (
     <div className="min-w-0">
-      {puntos.length > 4 && <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} {...(puntos.some((q) => escudoDe(q.equipo)) ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />}
+      {puntos.length > 4 && <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} {...(modo !== "nombre" && puntos.some((q) => escudoDe(q.equipo)) ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />}
       <div className="overflow-x-auto">
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -721,9 +724,12 @@ function DispersionBase({
             const esOtro = !!comparado && punto.equipo === comparado;
 
             /* Todos los escudos o sólo los implicados (el nuestro y el comparado). */
-            const escudo = conEscudos || esNuestro || esOtro ? escudoDe(punto.equipo) : null;
+            const escudo = modo !== "nombre" && (conEscudos || esNuestro || esOtro) ? escudoDe(punto.equipo) : null;
 
-            const lado = ladoEscudo(esNuestro ? "nuestro" : esOtro ? "comparado" : "fondo");
+            /* Sin escudo, el rótulo pegado al punto (antes quedaba a la altura de un escudo que no estaba). */
+            const lado = escudo ? ladoEscudo(esNuestro ? "nuestro" : esOtro ? "comparado" : "fondo") : esNuestro || esOtro ? 15 : 9;
+            /* Modo «Escudo»: el escudo ya dice quién es; sólo se rotulan los protagonistas y el que no tiene escudo. */
+            const rotula = esNuestro || esOtro || ((todos || extremos.has(punto.equipo)) && !(modo === "escudo" && escudo));
 
             const cx = px(punto.x);
             const cy = py(punto.y);
@@ -751,7 +757,7 @@ function DispersionBase({
                   style={{ cursor: alPulsar ? "pointer" : "default" }}
                 />
 
-                {(esNuestro || esOtro || todos || extremos.has(punto.equipo)) && (
+                {rotula && (
                   <text
                     x={cx}
                     y={cy - lado / 2 - 5}
@@ -1005,12 +1011,12 @@ export function BarrasEquipos(props: Parameters<typeof BarrasEquiposBase>[0]) {
     .sort((a, b) => (props.mejorAlto === false ? a.valor - b.valor : b.valor - a.valor));
   const comun = { filas: orden, unidad: props.unidad, destacado: props.destacado, comparado: props.comparado };
   return (
-    <MarcoGrafico tipos={[...VISTAS_BARRAS]} tipo={tipo} onTipo={(t) => setTipo(t as typeof tipo)}>
+    <MarcoGrafico equipos tipos={[...VISTAS_BARRAS]} tipo={tipo} onTipo={(t) => setTipo(t as typeof tipo)}>
       {tipo === "barras" && <BarrasEquiposBase {...props} />}
       {tipo === "piruleta" && <Piruleta {...comun} />}
       {tipo === "desviacion" && <Desviacion {...comun} mejorAlto={props.mejorAlto} />}
       {tipo === "franja" && <Franja {...comun} />}
-      {tipo === "tabla" && <TablaEquipos {...comun} />}
+      {tipo === "tabla" && <TablaEquipos {...comun} mejorAlto={props.mejorAlto} />}
     </MarcoGrafico>
   );
 }
@@ -1025,8 +1031,10 @@ const VISTAS_DISPERSION = [
 export function Dispersion(props: Parameters<typeof DispersionBase>[0]) {
   const [tipo, setTipo] = useTipoGrafico(useIdGrafico("dispersion"), "dispersion", VISTAS_DISPERSION.map((v) => v.clave));
   const conP = aPercentiles(props.puntos);
+  /* Las temporadas del Castilla no llevan mando de escudos: son todas el nuestro. */
+  const sonEquipos = (props.cadaPunto ?? "equipo") === "equipo";
   return (
-    <MarcoGrafico tipos={[...VISTAS_DISPERSION]} tipo={tipo} onTipo={(t) => setTipo(t as typeof tipo)}>
+    <MarcoGrafico equipos={sonEquipos} tipos={[...VISTAS_DISPERSION]} tipo={tipo} onTipo={(t) => setTipo(t as typeof tipo)}>
       {tipo === "dispersion" && <DispersionBase {...props} />}
       {tipo === "elite" && (
         <MapaDosEjes
@@ -1042,17 +1050,25 @@ export function Dispersion(props: Parameters<typeof DispersionBase>[0]) {
           ejeX={props.etiquetaX}
           ejeY={props.etiquetaY}
           rotulos={{ ambos: "Altos en las dos", soloX: `Sólo ${props.etiquetaX.toLowerCase()}`, soloY: `Sólo ${props.etiquetaY.toLowerCase()}`, nada: "Bajos en las dos" }}
+          mandoEquipos={false}
+          sinEscudos={!sonEquipos}
         />
       )}
-      {tipo === "pesas" && <Pesas puntos={conP} etiquetaX={props.etiquetaX} etiquetaY={props.etiquetaY} destacado={props.destacado} comparado={props.comparado} />}
+      {tipo === "pesas" && <Pesas puntos={conP} etiquetaX={props.etiquetaX} etiquetaY={props.etiquetaY} destacado={props.destacado} comparado={props.comparado} equipos={sonEquipos} />}
       {tipo === "ranking" && (
         <ol className="space-y-1 text-[12px]">
           {[...conP].sort((a, b) => b.px + b.py - (a.px + a.py)).map((p, i) => (
             <li key={p.equipo} className="flex items-center gap-2 border-b border-white/10 py-1">
               <span className="w-6 tabular-nums text-white/45">{i + 1}</span>
-              <span className={`min-w-0 flex-1 truncate ${p.equipo === props.destacado || p.equipo === props.comparado ? "font-semibold" : "text-white/80"}`} style={{ color: p.equipo === props.destacado ? "#C8A96B" : p.equipo === props.comparado ? "#4F8FE8" : undefined }}>{p.equipo}</span>
+              {sonEquipos ? (
+                <span className="flex min-w-0 flex-1">
+                  <EtiquetaEquipo nombre={p.equipo} color={p.equipo === props.destacado ? "#C8A96B" : p.equipo === props.comparado ? "#4F8FE8" : undefined} textoClassName={p.equipo === props.destacado || p.equipo === props.comparado ? "font-semibold" : "text-white/80"} />
+                </span>
+              ) : (
+                <span className={`min-w-0 flex-1 truncate ${p.equipo === props.destacado || p.equipo === props.comparado ? "font-semibold" : "text-white/80"}`} style={{ color: p.equipo === props.destacado ? "#C8A96B" : p.equipo === props.comparado ? "#4F8FE8" : undefined }}>{p.equipo}</span>
+              )}
               <span className="tabular-nums text-white/65">{formatea(p.x, props.unidadX)} · {formatea(p.y, props.unidadY)}</span>
-              <span className="w-16 text-right tabular-nums text-white/50">P{Math.round(p.px)} · P{Math.round(p.py)}</span>
+              <span className="w-[5.5rem] shrink-0 text-right tabular-nums text-white/50">P{Math.round(p.px)} · P{Math.round(p.py)}</span>
             </li>
           ))}
         </ol>

@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { COMPARADO, EscudoPunto, ORO, ladoEscudo, tinta, useEscudos } from "@/components/data/graficas";
 import { InterruptorNombres, useEscudosVisibles } from "@/components/data/visual/InterruptorNombres";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { CampoOpta } from "@/components/campo/CampoOpta";
 import { equiposDe, nombreDe, useRemates } from "@/app/opta/_piezas/eventos";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
@@ -188,6 +189,9 @@ function Dispersion({ c, marcadoId, alElegir }: { c: Concesiones; marcadoId: str
   const escudoDe = useEscudos();
   /* Todos los escudos o sólo los implicados (26/11/2026): se recuerda y vale para todos los gráficos. */
   const [conEscudos, setConEscudos] = useEscudosVisibles();
+  /* Escudo · Nombre · Ambos (30/11/2026) y «Destacados / Todos» para el nombre de cada punto. */
+  const [modo] = useModoEquipo();
+  const [todos, setTodos] = useState(false);
   const orden = [...c.filas].sort((a, b) => Number(Boolean(colorDe(a))) - Number(Boolean(colorDe(b))));
 
   const rotulo = (texto: string, x: number, y: number, ancla: "start" | "end") => (
@@ -198,7 +202,7 @@ function Dispersion({ c, marcadoId, alElegir }: { c: Concesiones; marcadoId: str
 
   return (
     <div className="mt-3 min-w-0">
-      <InterruptorNombres escudos={conEscudos} onEscudos={setConEscudos} />
+      <InterruptorNombres equipos todos={todos} onCambia={setTodos} cuantos={c.filas.length} {...(modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
       <svg viewBox={`0 0 ${AN} ${AL}`} className="block h-auto w-full" style={{ maxHeight: "60vh" }} role="img" aria-label="Remates concedidos por partido contra xG medio de cada remate concedido, equipo a equipo">
         {/* Cuadrantes, apenas tintados: el de arriba a la derecha es el peor. */}
         <rect x={mx} y={M.arr} width={AN - M.der - mx} height={my - M.arr} style={{ fill: "rgb(217 95 2 / 0.07)" }} />
@@ -233,13 +237,17 @@ function Dispersion({ c, marcadoId, alElegir }: { c: Concesiones; marcadoId: str
           const cy = py(f.xgRemate);
           const derecha = cx > AN - 150;
           const rol = f.teamId === marcadoId ? "comparado" : f.teamId === CASTILLA_OPTA ? "nuestro" : "fondo";
-          const aparte = ladoEscudo(rol) / 2 + 8;
+          const escudo = modo !== "nombre" && (conEscudos || rol !== "fondo") ? escudoDe(f.equipo) : null;
+          /* Sin escudo, el nombre pegado al punto; con él, a un lado del escudo. */
+          const aparte = escudo ? ladoEscudo(rol) / 2 + 8 : rol === "fondo" ? 8 : 12;
+          /* Los protagonistas, siempre; el resto con «Todos», salvo que su escudo ya diga quién es (modo «Escudo»). */
+          const conRotulo = Boolean(color) || (todos && !(modo === "escudo" && escudo));
           return (
             <g key={f.teamId} onClick={() => alElegir(f.teamId)} style={{ cursor: f.teamId === CASTILLA_OPTA ? "default" : "pointer" }}>
               <circle cx={cx} cy={cy} r={Math.max(14, ladoEscudo(rol) / 2 + 2)} style={{ fill: "transparent" }} />
-              <EscudoPunto cx={cx} cy={cy} escudo={conEscudos || rol !== "fondo" ? escudoDe(f.equipo) : null} rol={rol} />
-              {color && (
-                <text x={cx + (derecha ? -aparte : aparte)} y={cy + 4} textAnchor={derecha ? "end" : "start"} style={{ fill: color, fontSize: 12.5, fontWeight: 700 }}>
+              <EscudoPunto cx={cx} cy={cy} escudo={escudo} rol={rol} />
+              {conRotulo && (
+                <text x={cx + (derecha ? -aparte : aparte)} y={cy + 4} textAnchor={derecha ? "end" : "start"} style={{ fill: color ?? tinta(0.62), fontSize: color ? 12.5 : 10.5, fontWeight: color ? 700 : 500 }}>
                   {f.equipo}
                 </text>
               )}

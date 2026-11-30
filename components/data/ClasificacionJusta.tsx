@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { COMPARADO, MEJOR, ORO, PEOR, tinta, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { cargaCalendario } from "@/hooks/useCalendario";
 import { proximoPartido } from "@/lib/castilla/calendario";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
@@ -128,6 +129,8 @@ function Bloque() {
             {menosSuerte.dif <= -UMBRAL && ` Más por debajo: ${menosSuerte.equipo} (${conSigno(menosSuerte.dif)}).`}
           </p>
         </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <SelectorModoEquipo />
         <label className="flex shrink-0 items-center gap-2 text-xs text-white/60">
           Hasta la jornada
           <select
@@ -142,6 +145,7 @@ function Bloque() {
             ))}
           </select>
         </label>
+        </div>
       </div>
 
       {/*
@@ -221,11 +225,10 @@ function Cruce({
             title={`${f.equipo} · ${f.puntos} puntos y ${coma(f.xPts)} xPts · ${f.puestoReal}.º en la real y ${f.puestoJusto}.º en la justa · xG ${coma(f.xgf)}-${coma(f.xgc)} en ${f.partidos} partidos`}
           >
             <span className="w-4 shrink-0 text-right tabular-nums text-white/45">{puesto}</span>
-            {escudo ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={escudo} alt="" width={14} height={14} className="h-3.5 w-3.5 shrink-0 object-contain max-sm:hidden" />
-            ) : null}
-            <span className={`min-w-0 flex-1 truncate ${color ? "font-semibold text-white" : "text-white/80"}`}>{f.equipo}</span>
+            {/* Escudo, nombre o los dos según el mando de la cabecera (30/11/2026). */}
+            <span className="flex min-w-0 flex-1">
+              <EtiquetaEquipo nombre={f.equipo} escudo={escudo} lado={14} textoClassName={color ? "font-semibold text-white" : "text-white/80"} />
+            </span>
             {marca && <span className="shrink-0 text-[10px] tabular-nums">{marca}</span>}
             <span className="shrink-0 tabular-nums font-semibold text-white">{valor}</span>
           </li>

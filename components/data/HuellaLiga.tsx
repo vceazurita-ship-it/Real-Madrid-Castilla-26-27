@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Botonera, Panel } from "@/app/opta/_piezas/comun";
 import { CampoOpta, type Proyecta } from "@/components/campo/CampoOpta";
 import { ORO, useEscudos } from "@/components/data/graficas";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { traeOpta } from "@/lib/opta";
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { mismoClub } from "@/lib/rivals/mismoClub";
@@ -212,6 +213,8 @@ export function HuellaLiga() {
       titulo={titular ?? "Huella táctica · dónde toca cada equipo más y menos balón que la media"}
       subtitulo={`${riv ? `Próximo rival, ${riv.nombre}: ${lista.indexOf(riv) + 1}.º, ${pct(riv.campoRival)} en campo rival (${puntos(riv.campoRival - calc.campoMedio)}), con recuadro blanco en la rejilla.${zonaRival} ` : ""}Frente al equipo medio del grupo · ordenados por % de toques en campo rival · ${doc.partidos} partidos de Opta · rojo = toca más ahí, no mejor`}
       derecha={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+        <SelectorModoEquipo />
         <Botonera
           etiqueta="Grupo"
           valor={grupo}
@@ -224,6 +227,7 @@ export function HuellaLiga() {
             setElegido("");
           }}
         />
+        </div>
       }
     >
       <div className="mb-4 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-white/65">
@@ -270,7 +274,7 @@ export function HuellaLiga() {
             return (
               <div key="media" className="min-w-0 text-center">
                 <p className="truncate text-sm font-bold" style={{ color: "#E8484D" }}>
-                  Media de la liga
+                  Media del grupo
                 </p>
                 <p className="text-xs text-white/65">Campo rival: {pct(calc.campoMedio)}</p>
                 <p className="text-xs text-white/45">La referencia (mapa normal)</p>
@@ -290,14 +294,11 @@ export function HuellaLiga() {
               onClick={() => setElegido(e.teamId === elegido ? "" : e.teamId)}
               aria-pressed={e.teamId === elegido}
               className="min-w-0 rounded-xl p-1 text-center transition hover:bg-white/[0.05]"
-              style={e.castilla ? { boxShadow: "inset 0 0 0 2px rgba(227,194,126,0.7)" } : e.teamId === riv?.teamId ? { boxShadow: "inset 0 0 0 2px var(--foreground)" } : e.teamId === elegido ? { boxShadow: "inset 0 0 0 2px rgba(255,255,255,0.4)" } : undefined}
+              style={e.castilla ? { boxShadow: "inset 0 0 0 2px rgba(227,194,126,0.7)" } : e.teamId === riv?.teamId ? { boxShadow: "inset 0 0 0 2px var(--foreground)" } : e.teamId === elegido ? { boxShadow: "inset 0 0 0 2px rgb(var(--rmcf-ink-rgb) / 0.4)" } : undefined}
             >
-              <p className="flex items-center justify-center gap-1.5 truncate text-sm font-bold" style={e.castilla ? { color: ORO } : undefined}>
-                {escudo && (
-                  // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
-                  <img src={escudo} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" />
-                )}
-                <span className="truncate">{e.castilla ? "Real Madrid Castilla" : e.nombre}</span>
+              {/* Escudo, nombre o los dos según el mando de la cabecera (30/11/2026). */}
+              <p className="flex min-h-5 items-center justify-center text-sm font-bold">
+                <EtiquetaEquipo nombre={e.castilla ? "Real Madrid Castilla" : e.nombre} escudo={escudo} color={e.castilla ? ORO : undefined} lado={e.castilla || e.teamId === riv?.teamId ? 20 : 16} />
               </p>
               <p className="text-xs tabular-nums text-white/65">
                 Campo rival: <b className="text-white/90">{pct(e.campoRival)}</b> <span style={{ color: d >= 0 ? "#E8484D" : "#4F8FE8" }}>({puntos(d)})</span>
