@@ -99,6 +99,7 @@ import { BalonEspalda } from "@/components/rivals/BalonEspalda";
 import { LineaDefensa } from "@/components/rivals/LineaDefensa";
 import { EsquemaAdversario } from "@/components/rivals/EsquemaAdversario";
 import { RepliegueParte } from "@/components/rivals/RepliegueParte";
+import { LineasRival } from "@/components/rivals/LineasRival";
 import { TerciosRival } from "@/components/rivals/TerciosRival";
 import { SociedadesRival } from "@/components/rivals/SociedadesRival";
 import { SalidaPivote } from "@/components/rivals/SalidaPivote";
@@ -2235,6 +2236,9 @@ export default function ScoutRivalCollective() {
 
           {/* Primera parte contra segunda (22/11/2026, idea de X): altura del bloque, territorio y duelos por parte contra la liga (Opta). */}
           {!modoEdicion && rivalActivo?.EQUIPO && <RepliegueParte equipo={rivalActivo.EQUIPO} />}
+
+          {/* Sus líneas (30/11/2026, el analista: «¿tenemos las distancias de líneas?»): altura de defensa, medio y delantera y metros entre ellas, sus 5 últimos frente al Castilla y la liga (Opta, aproximado). */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <LineasRival equipo={rivalActivo.EQUIPO} />}
 
           {/* Sus sociedades (23/11/2026, idea de X): red de pases del último tercio, el trío que más se asocia, su carril y sus remates en cadena (Opta). */}
           {!modoEdicion && rivalActivo?.EQUIPO && <SociedadesRival equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
