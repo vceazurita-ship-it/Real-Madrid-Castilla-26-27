@@ -10,10 +10,26 @@
 */
 
 import { formatea, type Unidad } from "@/lib/data-analisis/metricas";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { chipInk } from "@/lib/theme";
 
 const ORO = "#C8A96B";
 const AZUL = "#4F8FE8";
 const colorDe = (equipo: string, destacado: string, comparado?: string) => (equipo === destacado ? ORO : equipo === comparado ? AZUL : undefined);
+
+/*
+| El nombre de cada fila (30/11/2026): si las filas son equipos, con escudo,
+| nombre o los dos según el mando común (EtiquetaEquipo). Si son temporadas
+| u otra cosa (`equipos={false}`), el texto tal cual: con escudo, las seis
+| temporadas del Castilla serían seis escudos iguales.
+*/
+function Nombre({ equipo, color, equipos = true, className = "" }: { equipo: string; color?: string; equipos?: boolean; className?: string }) {
+  const clase = color ? "font-semibold" : "text-white/75";
+  /* El oro y el azul como texto, con chipInk: a pelo daban poco contraste en modo día. */
+  const tono = color ? chipInk(color) : undefined;
+  if (!equipos) return <span className={`truncate ${clase} ${className}`} style={tono ? { color: tono } : undefined}>{equipo}</span>;
+  return <EtiquetaEquipo nombre={equipo} color={tono} className={`max-w-full ${className}`} textoClassName={clase} />;
+}
 
 /* ============================ UNA MÉTRICA, TODOS LOS EQUIPOS ============================ */
 
@@ -25,7 +41,7 @@ const mediana = (v: number[]) => {
 };
 
 /** Piruleta: un palo fino y una bola, ordenados; menos tinta que la barra. */
-export function Piruleta({ filas, unidad, destacado, comparado }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string }) {
+export function Piruleta({ filas, unidad, destacado, comparado, equipos }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string; equipos?: boolean }) {
   const max = Math.max(...filas.map((f) => Math.abs(f.valor)), 1e-9);
   return (
     <ol className="space-y-1">
@@ -35,7 +51,7 @@ export function Piruleta({ filas, unidad, destacado, comparado }: { filas: Fila[
         return (
           <li key={f.equipo} className="flex items-center gap-2 text-[12px]">
             <span className="w-5 shrink-0 text-right tabular-nums text-white/45">{i + 1}</span>
-            <span className={`w-36 shrink-0 truncate ${c ? "font-semibold" : "text-white/75"}`} style={c ? { color: c } : undefined}>{f.equipo}</span>
+            <span className="flex w-36 min-w-0 shrink-0"><Nombre equipo={f.equipo} color={c} equipos={equipos} /></span>
             <span className="relative h-3 flex-1">
               <span className="absolute left-0 top-1/2 h-px -translate-y-1/2 bg-white/30" style={{ width: `${w}%` }} />
               <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${w}%`, background: c ?? "rgb(var(--rmcf-ink-rgb) / 0.45)" }} />
@@ -49,7 +65,7 @@ export function Piruleta({ filas, unidad, destacado, comparado }: { filas: Fila[
 }
 
 /** Desviación: cuánto se aleja cada uno de la mediana de la liga, a izquierda o derecha. */
-export function Desviacion({ filas, unidad, destacado, comparado, mejorAlto }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string; mejorAlto: boolean | null }) {
+export function Desviacion({ filas, unidad, destacado, comparado, mejorAlto, equipos }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string; mejorAlto: boolean | null; equipos?: boolean }) {
   const med = mediana(filas.map((f) => f.valor));
   const max = Math.max(...filas.map((f) => Math.abs(f.valor - med)), 1e-9);
   return (
@@ -62,7 +78,7 @@ export function Desviacion({ filas, unidad, destacado, comparado, mejorAlto }: {
           const bueno = mejorAlto === null ? null : mejorAlto ? d >= 0 : d <= 0;
           return (
             <li key={f.equipo} className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-2 text-[12px]">
-              <span className={`truncate ${c ? "font-semibold" : "text-white/75"}`} style={c ? { color: c } : undefined}>{f.equipo}</span>
+              <span className="flex min-w-0"><Nombre equipo={f.equipo} color={c} equipos={equipos} /></span>
               <span className="relative h-3">
                 <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
                 <span
@@ -84,7 +100,8 @@ export function Desviacion({ filas, unidad, destacado, comparado, mejorAlto }: {
 }
 
 /** Franja de puntos: los veinte en una sola línea, para ver los huecos y los grupos. */
-export function Franja({ filas, unidad, destacado, comparado }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string }) {
+export function Franja({ filas, unidad, destacado, comparado, equipos }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string; equipos?: boolean }) {
+  if (!filas.length) return null;
   const v = filas.map((f) => f.valor);
   const min = Math.min(...v);
   const max = Math.max(...v);
@@ -101,8 +118,9 @@ export function Franja({ filas, unidad, destacado, comparado }: { filas: Fila[];
           return <span key={f.equipo} title={`${f.equipo}: ${formatea(f.valor, unidad)}`} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${pos(f.valor)}%`, width: c ? 16 : 10, height: c ? 16 : 10, background: c ?? "rgb(var(--rmcf-ink-rgb) / 0.4)", outline: c ? "2px solid var(--background)" : undefined }} />;
         })}
         {marcados.map((f, i) => (
-          <span key={f.equipo} className="absolute -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold" style={{ left: `${pos(f.valor)}%`, top: i % 2 ? 40 : -26, color: colorDe(f.equipo, destacado, comparado) }}>
-            {f.equipo} · {formatea(f.valor, unidad)}
+          /* Pegado al borde no se sale (30/11/2026): a la izquierda empieza en el punto y a la derecha acaba en él. */
+          <span key={f.equipo} className={`absolute inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold ${pos(f.valor) < 15 ? "" : pos(f.valor) > 85 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${pos(f.valor)}%`, top: i % 2 ? 40 : -26, color: chipInk(colorDe(f.equipo, destacado, comparado) ?? ORO) }}>
+            <Nombre equipo={f.equipo} color={colorDe(f.equipo, destacado, comparado)} equipos={equipos} /> · {formatea(f.valor, unidad)}
           </span>
         ))}
       </div>
@@ -115,12 +133,12 @@ export function Franja({ filas, unidad, destacado, comparado }: { filas: Fila[];
   );
 }
 
-export function TablaEquipos({ filas, unidad, destacado, comparado }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string }) {
+export function TablaEquipos({ filas, unidad, destacado, comparado, equipos, mejorAlto }: { filas: Fila[]; unidad: Unidad; destacado: string; comparado?: string; equipos?: boolean; mejorAlto?: boolean | null }) {
   const n = filas.length;
   return (
     <table className="w-full text-[12px]">
       <thead className="text-left text-white/55">
-        <tr><th className="px-2 py-1 font-medium">#</th><th className="px-2 py-1 font-medium">Equipo</th><th className="px-2 py-1 text-right font-medium">Valor</th><th className="px-2 py-1 text-right font-medium">Percentil</th></tr>
+        <tr><th className="px-2 py-1 font-medium">#</th><th className="px-2 py-1 font-medium">Equipo</th><th className="px-2 py-1 text-right font-medium">Valor</th>{mejorAlto !== null && <th className="px-2 py-1 text-right font-medium">Percentil</th>}</tr>
       </thead>
       <tbody>
         {filas.map((f, i) => {
@@ -128,9 +146,9 @@ export function TablaEquipos({ filas, unidad, destacado, comparado }: { filas: F
           return (
             <tr key={f.equipo} className="border-t border-white/10">
               <td className="px-2 py-1 tabular-nums text-white/50">{i + 1}</td>
-              <td className={`px-2 py-1 ${c ? "font-semibold" : "text-white/85"}`} style={c ? { color: c } : undefined}>{f.equipo}</td>
+              <td className="max-w-0 px-2 py-1 sm:max-w-none"><span className="flex min-w-0"><Nombre equipo={f.equipo} color={c} equipos={equipos} /></span></td>
               <td className="px-2 py-1 text-right tabular-nums text-white/80">{formatea(f.valor, unidad)}</td>
-              <td className="px-2 py-1 text-right tabular-nums text-white/60">P{Math.round(n > 1 ? (100 * (n - 1 - i)) / (n - 1) : 50)}</td>
+              {mejorAlto !== null && <td className="px-2 py-1 text-right tabular-nums text-white/60">P{Math.round(n > 1 ? (100 * (n - 1 - i)) / (n - 1) : 50)}</td>}
             </tr>
           );
         })}
@@ -158,7 +176,7 @@ export function aPercentiles(puntos: Punto[], xMejorAlto = true, yMejorAlto = tr
 }
 
 /** Pesas: los dos percentiles de cada equipo en la misma fila; la barra, la distancia entre ellos. */
-export function Pesas({ puntos, etiquetaX, etiquetaY, destacado, comparado }: { puntos: (Punto & { px: number; py: number })[]; etiquetaX: string; etiquetaY: string; destacado: string; comparado?: string }) {
+export function Pesas({ puntos, etiquetaX, etiquetaY, destacado, comparado, equipos }: { puntos: (Punto & { px: number; py: number })[]; etiquetaX: string; etiquetaY: string; destacado: string; comparado?: string; equipos?: boolean }) {
   const orden = [...puntos].sort((a, b) => b.px + b.py - (a.px + a.py));
   return (
     <div>
@@ -172,7 +190,7 @@ export function Pesas({ puntos, etiquetaX, etiquetaY, destacado, comparado }: { 
           const c = colorDe(p.equipo, destacado, comparado);
           return (
             <li key={p.equipo} className="grid grid-cols-[9rem_1fr_4.5rem] items-center gap-2 text-[12px]" title={`${etiquetaX} P${Math.round(p.px)} · ${etiquetaY} P${Math.round(p.py)}`}>
-              <span className={`truncate ${c ? "font-semibold" : "text-white/75"}`} style={c ? { color: c } : undefined}>{p.equipo}</span>
+              <span className="flex min-w-0"><Nombre equipo={p.equipo} color={c} equipos={equipos} /></span>
               <span className="relative h-3">
                 <span className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-white/30" style={{ left: `${Math.min(p.px, p.py)}%`, width: `${Math.abs(p.px - p.py)}%` }} />
                 <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${p.px}%`, background: ORO }} />
@@ -223,6 +241,7 @@ export function MediaMovil({ serie, unidad }: { serie: Serie[]; unidad: Unidad }
     const t = vals.slice(Math.max(0, i - 2), i + 1);
     return t.reduce((a, s) => a + s.valor, 0) / t.length;
   });
+  if (!vals.length) return null;
   const todos = [...vals.map((s) => s.valor), ...movil];
   const min = Math.min(...todos);
   const max = Math.max(...todos);

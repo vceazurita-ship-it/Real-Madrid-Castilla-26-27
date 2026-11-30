@@ -22,8 +22,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { chipInk } from "@/lib/theme";
-import { EscudoPunto, useEscudos } from "@/components/data/graficas";
+import { EscudoPunto, ladoEscudo, useEscudos } from "@/components/data/graficas";
 import { InterruptorNombres, useEscudosVisibles } from "@/components/data/visual/InterruptorNombres";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
 export type PuntoMapa = {
   id: string;
@@ -50,6 +51,8 @@ export function MapaDosEjes({
   acento = "#D8B45A",
   umbral = 160,
   detallePropios = true,
+  mandoEquipos = true,
+  sinEscudos = false,
 }: {
   puntos: PuntoMapa[];
   ejeX: string;
@@ -60,6 +63,10 @@ export function MapaDosEjes({
   umbral?: number;
   /** Las cifras de lo nuestro en texto bajo el mapa (la ficha); el panel de equipo ya las da en su lectura. */
   detallePropios?: boolean;
+  /** El mando «Escudo · Nombre · Ambos» (si los puntos son equipos). Falso cuando ya lo pinta el marco de fuera. */
+  mandoEquipos?: boolean;
+  /** Los puntos no son equipos (temporadas): ni escudos ni mando. */
+  sinEscudos?: boolean;
 }) {
   const [encima, setEncima] = useState<string | null>(null);
   const [todos, setTodos] = useState(false);
@@ -67,19 +74,29 @@ export function MapaDosEjes({
   const escudoReal = useEscudos();
   /* Todos los escudos o sólo los implicados (26/11/2026, el analista): el resto, un punto. */
   const [conEscudos, setConEscudos] = useEscudosVisibles();
-  const escudoDe = (p: PuntoMapa) => (conEscudos || p.propio || p.color ? escudoReal(p.nombre) : null);
+  /* Escudo · Nombre · Ambos (30/11/2026): «Nombre» = puntos con nombre; «Escudo» = escudos sin rótulo salvo lo nuestro y el comparado. */
+  const [modoPref] = useModoEquipo();
+  const sonEquipos = !sinEscudos && puntos.some((p) => escudoReal(p.nombre));
+  const modo = sonEquipos ? modoPref : "nombre";
+  const escudoDe = (p: PuntoMapa) => (modo !== "nombre" && (conEscudos || p.propio || p.color) ? escudoReal(p.nombre) : null);
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(760);
+  const hayMapa = puntos.length >= 5;
 
+  /* Con menos de cinco puntos no se monta la caja: el observador se engancha cuando aparece (antes se quedaba en 760 para siempre). */
   useEffect(() => {
     const el = caja.current;
     if (!el) return;
     const ro = new ResizeObserver(([e]) => setAncho(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [hayMapa]);
 
-  if (puntos.length < 5) return null;
+  if (!hayMapa) return null;
+
+  /* Lo que ocupa cada punto: con escudo, el escudo entero (y su halo si es protagonista); sin él, el punto. */
+  const rolDe = (p: PuntoMapa) => (p.propio ? "nuestro" : p.color ? "comparado" : "fondo") as "nuestro" | "comparado" | "fondo";
+  const radioDe = (p: PuntoMapa) => (escudoDe(p) ? ladoEscudo(rolDe(p)) / 2 + (rolDe(p) === "fondo" ? 2 : 6) : 6);
 
   const estrecho = ancho < 560;
   const W = estrecho ? 430 : 760;
@@ -97,7 +114,15 @@ export function MapaDosEjes({
   /* «Puro»: el que más destaca en un eje sin el otro. */
   const mejorX = [...puntos].sort((a, b) => b.x - b.y - (a.x - a.y))[0];
   const mejorY = [...puntos].sort((a, b) => b.y - b.x - (a.y - a.x))[0];
-  const candidatos = new Set(todos ? puntos.map((p) => p.id) : [...(estrecho ? [] : elite.map((p) => p.id)), mejorX.id, mejorY.id, mejorAmbos.id, ...puntos.filter((p) => p.propio).map((p) => p.id)]);
+  const candidatosBase = todos ? puntos.map((p) => p.id) : [...(estrecho ? [] : elite.map((p) => p.id)), mejorX.id, mejorY.id, mejorAmbos.id];
+  /* En modo «Escudo», el escudo ya dice quién es: sin rótulo, salvo lo nuestro, el comparado y quien no tenga escudo. */
+  const candidatos = new Set([
+    ...candidatosBase.filter((id) => {
+      const p = puntos.find((q) => q.id === id);
+      return !(modo === "escudo" && p && escudoDe(p) && !p.propio && !p.color);
+    }),
+    ...puntos.filter((p) => p.propio || (modo === "escudo" && p.color)).map((p) => p.id),
+  ]);
   const letraOtros = todos ? letra - (estrecho ? 3 : 2) : letra;
 
   /* Los nombres de las esquinas, como cajas ocupadas desde el principio. */
@@ -111,7 +136,10 @@ export function MapaDosEjes({
     return { x0: e.fin ? e.x - w : e.x, x1: e.fin ? e.x : e.x + w, y0: e.y - e.t, y1: e.y + 3 };
   });
 
-  for (const p of puntos) ocupadas.push({ x0: px(p.x) - 6, x1: px(p.x) + 6, y0: py(p.y) - 6, y1: py(p.y) + 6 });
+  for (const p of puntos) {
+    const r = radioDe(p);
+    ocupadas.push({ x0: px(p.x) - r, x1: px(p.x) + r, y0: py(p.y) - r, y1: py(p.y) + r });
+  }
   /* La línea de la zona, a trozos: un rótulo encima no se lee. */
   for (let v = Math.max(0, umbral - 100); v <= 100; v += 4) ocupadas.push({ x0: px(v) - 2, x1: px(v) + 2, y0: py(umbral - v) - 2, y1: py(umbral - v) + 2 });
 
@@ -124,28 +152,30 @@ export function MapaDosEjes({
     const w = p.nombre.length * t * (p.propio ? 0.64 : 0.6);
     const cx = px(p.x);
     const cy = py(p.y);
+    /* Con escudo, los sitios se apartan lo que mide (30/11/2026): el rótulo caía encima del escudo de 34 px. */
+    const a = Math.max(0, radioDe(p) - 6);
     const sitios = [
-      { x: cx + 11, y: cy - 9, fin: false },
-      { x: cx - 11, y: cy - 9, fin: true },
-      { x: cx + 11, y: cy + t + 6, fin: false },
-      { x: cx - 11, y: cy + t + 6, fin: true },
-      { x: cx + 14, y: cy - 22, fin: false },
-      { x: cx - 14, y: cy - 22, fin: true },
-      { x: cx + 14, y: cy + t + 18, fin: false },
-      { x: cx - 14, y: cy + t + 18, fin: true },
-      { x: cx - 14, y: cy + t + 32, fin: true },
-      { x: cx + 14, y: cy + t + 32, fin: false },
+      { x: cx + 11 + a, y: cy - 9, fin: false },
+      { x: cx - 11 - a, y: cy - 9, fin: true },
+      { x: cx + 11 + a, y: cy + t + 6 + a, fin: false },
+      { x: cx - 11 - a, y: cy + t + 6 + a, fin: true },
+      { x: cx + 14, y: cy - 22 - a, fin: false },
+      { x: cx - 14, y: cy - 22 - a, fin: true },
+      { x: cx + 14, y: cy + t + 18 + a, fin: false },
+      { x: cx - 14, y: cy + t + 18 + a, fin: true },
+      { x: cx - 14, y: cy + t + 32 + a, fin: true },
+      { x: cx + 14, y: cy + t + 32 + a, fin: false },
       /* Más arriba (16/11/2026, ronda 18): un punto pegado a una esquina («Real Murcia» en «Mucho, sin acierto») pisaba su rótulo. */
-      { x: cx - 14, y: cy - 38, fin: true },
-      { x: cx + 14, y: cy - 38, fin: false },
-      { x: cx - 14, y: cy - 54, fin: true },
+      { x: cx - 14, y: cy - 38 - a, fin: true },
+      { x: cx + 14, y: cy - 38 - a, fin: false },
+      { x: cx - 14, y: cy - 54 - a, fin: true },
       /* Ni por debajo de los números del eje (pisaba el título «… · PERCENTIL») ni por encima del lienzo. */
     ].filter((s) => (s.fin ? s.x - w > 2 : s.x + w < W - 2) && s.y <= py(0) + 4 && s.y - t >= 2);
     let puesto = false;
     for (const s of sitios) {
       const c: Caja = { x0: s.fin ? s.x - w : s.x, x1: s.fin ? s.x : s.x + w, y0: s.y - t, y1: s.y + 3 };
       /* El propio punto no cuenta como obstáculo de su rótulo. */
-      const propioPunto = (o: Caja) => o.x0 === px(p.x) - 6 && o.y0 === py(p.y) - 6;
+      const propioPunto = (o: Caja) => o.x0 === px(p.x) - radioDe(p) && o.y0 === py(p.y) - radioDe(p);
       if (!choca(c, ocupadas.filter((o) => !propioPunto(o)))) {
         ocupadas.push(c);
         rotulo.set(p.id, s);
@@ -172,7 +202,7 @@ export function MapaDosEjes({
 
   return (
     <div ref={caja} className="space-y-2">
-      <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} {...(puntos.some((p) => escudoReal(p.nombre)) ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+      <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} equipos={sonEquipos && mandoEquipos} {...(sonEquipos && modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
       <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe-alto mx-auto h-auto w-full max-w-[860px]" role="img" aria-label={`${ejeY} frente a ${ejeX}`} onMouseLeave={() => setEncima(null)}>
         <polygon points={`${px(umbral - 100)},${py(100)} ${px(100)},${py(100)} ${px(100)},${py(umbral - 100)}`} fill={acento} fillOpacity={0.14} />
         <line {...diagonal(umbral)} stroke={acento} strokeWidth={2} />
@@ -209,13 +239,13 @@ export function MapaDosEjes({
                   <animate attributeName="opacity" values="0.9;0" dur="2.2s" repeatCount="indefinite" />
                 </circle>
               )}
-              {escudoDe(p) && <EscudoPunto cx={px(p.x)} cy={py(p.y)} escudo={escudoDe(p)} rol={propio ? "nuestro" : p.color ? "comparado" : "fondo"} color={propio || p.color ? color : undefined} />}
+              {escudoDe(p) && <EscudoPunto cx={px(p.x)} cy={py(p.y)} escudo={escudoDe(p)} rol={rolDe(p)} color={propio || p.color ? color : undefined} />}
               <circle cx={px(p.x)} cy={py(p.y)} r={propio ? 7.5 : estrecho ? 5 : 4.2} display={escudoDe(p) ? "none" : undefined} fill={p.hueco ? "none" : color} fillOpacity={propio ? 1 : r ? 0.85 : 0.35} stroke={propio ? "#fff" : p.hueco ? "currentColor" : "none"} strokeOpacity={p.hueco ? 0.6 : 1} strokeWidth={1.5}>
                 <title>{`${p.nombre}${p.detalle ? ` · ${p.detalle}` : ""} · ${ejeX} ${Math.round(p.x)} · ${ejeY} ${Math.round(p.y)}`}</title>
               </circle>
               {/* Zona de toque más grande que el punto, para el dedo. */}
               <circle cx={px(p.x)} cy={py(p.y)} r={12} fill="transparent" />
-              {r && (Math.abs(r.y - py(p.y)) > 16 || Math.abs(r.x - px(p.x)) > 13) && (
+              {r && (Math.abs(r.y - py(p.y)) > 16 + Math.max(0, radioDe(p) - 6) || Math.abs(r.x - px(p.x)) > 13 + Math.max(0, radioDe(p) - 6)) && (
                 <line x1={px(p.x)} y1={py(p.y)} x2={r.x} y2={r.y - 4} stroke="currentColor" strokeOpacity={0.35} />
               )}
               {r && (

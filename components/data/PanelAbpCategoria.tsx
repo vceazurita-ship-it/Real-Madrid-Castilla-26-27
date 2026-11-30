@@ -21,6 +21,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
+import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Clock, Crosshair, Flag, ListOrdered, Shield, Users } from "lucide-react";
 
 import { Button, Notice, Panel, Segmented } from "@/components/abp/ui";
@@ -770,16 +771,19 @@ export function PanelAbpCategoria() {
         icon={Users}
         bodyClassName="p-0"
         action={
-          <Segmented
-            ariaLabel="Ordenar por"
-            value={orden}
-            onChange={setOrden}
-            options={[
-              { key: "gf", label: "A favor" },
-              { key: "gc", label: "En contra" },
-              { key: "dif", label: "Diferencia" },
-            ]}
-          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <SelectorModoEquipo />
+            <Segmented
+              ariaLabel="Ordenar por"
+              value={orden}
+              onChange={setOrden}
+              options={[
+                { key: "gf", label: "A favor" },
+                { key: "gc", label: "En contra" },
+                { key: "dif", label: "Diferencia" },
+              ]}
+            />
+          </div>
         }
         analisis={
           nuestro ? (
@@ -814,15 +818,15 @@ export function PanelAbpCategoria() {
                     className={`cursor-pointer border-b border-white/[0.05] hover:bg-white/[0.04] ${elEquipo === r.equipo ? "bg-white/[0.06]" : marca === "nosotros" ? "bg-[#C8A96B]/10" : ""}`}
                   >
                     <td className="px-4 py-2 tabular-nums text-white/40">{i + 1}</td>
-                    <td className="max-w-[10rem] truncate px-2 py-2 text-white/85">
-                      <span className={marca === "nosotros" ? "font-semibold text-[#C8A96B]" : ""} style={marca === "proximo" ? { color: COMPARADO, fontWeight: 600 } : undefined}>
-                        {r.equipo}
+                    <td className="max-w-[12rem] px-2 py-2 text-white/85">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <EtiquetaEquipo nombre={r.equipo} color={marca === "proximo" ? COMPARADO : undefined} textoClassName={marca === "nosotros" ? "font-semibold text-[#C8A96B]" : marca === "proximo" ? "font-semibold" : ""} />
+                        {marca === "proximo" && <span className="shrink-0 text-[10px] text-white/40">próximo rival</span>}
                       </span>
-                      {marca === "proximo" && <span className="ml-1.5 text-[10px] text-white/40">próximo rival</span>}
                     </td>
                     <td className="px-2 py-2 text-right font-semibold tabular-nums text-white">{r.gf}</td>
                     <td className="px-2 py-2 text-right tabular-nums text-white/70">{r.gc}</td>
-                    <td className="px-2 py-2 text-right tabular-nums text-white/60">{r.gf - r.gc > 0 ? `+${r.gf - r.gc}` : r.gf - r.gc}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-white/60">{r.gf - r.gc > 0 ? `+${r.gf - r.gc}` : r.gf - r.gc < 0 ? `−${r.gc - r.gf}` : 0}</td>
                     <td className="px-4 py-2 text-right tabular-nums text-white/50">{r.rf}</td>
                   </tr>
                 );

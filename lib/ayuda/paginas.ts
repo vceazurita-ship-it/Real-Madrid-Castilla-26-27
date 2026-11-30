@@ -129,6 +129,13 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos en todos los gráficos",
+        filas: [
+          { que: "Escudo · Nombre · Ambos", es: "El mando «Escudo · Nombre · Ambos» (icono de escudo) decide cómo sale cada equipo en todos los gráficos a la vez y se recuerda en este aparato: «Ambos», escudo y nombre (por defecto); «Escudo», sólo el escudo (el nombre, al pasar el ratón; el que no tiene escudo sale con su nombre); «Nombre», sólo el texto y, en los mapas de puntos, puntos sin escudo con su nombre. En los mapas, en modo «Escudo» sólo llevan rótulo el Castilla y el comparado o próximo rival; «Todos los escudos / Sólo implicados» sale sólo si hay escudos y «Destacados / Todos» sigue igual. Va una vez por gráfico o por sección y no sale en las exportaciones. Está en las barras de la liga (y sus otras vistas: piruleta, desviación, franja, tabla), la nube de dos métricas (y mapa de élite, pesas y ranking), «Progresar y pisar área», Clasificación justa, Huella táctica de la liga, Ocasiones que concede, Altura y ocasiones, Goles a balón parado de la categoría, la tabla de ABP de la categoría y la red de equipos parecidos" },
+          { que: "Arreglos", es: "Las rayas de la nube de dos métricas son la mediana de verdad (con un número par de equipos cogía el de arriba de los dos centrales). En «Goles a balón parado», «En contra» estaba un sitio a la derecha de sus cifras. En la vista «Tabla», las métricas de estilo ya no llevan percentil (no hay mejor ni peor). En las vistas de lista, el oro y el azul del texto se leen en modo día. Sin escudo, el nombre va pegado al punto y no a la altura de un escudo que no está; con escudo, los rótulos del mapa de élite se apartan lo que mide. En Huella táctica, la casilla de en medio es «Media del grupo», como dice el resto" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
           { que: "Post del partido: carga y goles", es: "Si Opta no contesta en 8 s, el post se pinta con lo que haya y lo de Opta entra al llegar. Si Wyscout no llega, se vuelve a pedir solo (hasta dos veces, a los 20 s) y el estado se ve en la cabecera, junto a «Actualizar datos», no en el cuerpo. Mientras llega el vídeo de los goles, cada gol dice su minuto, su goleador y desde dónde fue el tiro (dentro o fuera del área, a cuántos metros, de cabeza, situación; coordenadas de Opta sobre un campo de 105 × 68); si el vídeo no llega en 12 s, «Verlos en Análisis de goles» y «Volver a pedir el vídeo»." },
@@ -421,7 +428,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -1908,8 +1915,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Comparativa de ligas",
     resumen: "Cómo se juega en LaLiga, Premier, Serie A, Bundesliga, Ligue 1, la Champions, Segunda y los dos grupos de Primera RFEF, con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
     origen: "Los «Team Stats» de Wyscout de cada equipo (las mismas definiciones en todas las ligas). El ordenador del club los baja (scripts/wyscout-liga.mjs --solo-equipos, a public/data/wys-ligas/<liga>; el Grupo 2 es la carpeta de DATA) y scripts/ligas-comparativa.cjs los compacta en public/data/ligas-comparativa.json: por equipo, la media por partido de la temporada en curso, sólo partidos de liga y sin amistosos (en la Champions, sólo sus partidos de Champions). «En contra» es la fila del rival en el mismo partido. Las cuentas, en lib/ligas/comparativa.ts.",
-    revisada: "2026-11-29",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Escudo · Nombre · Ambos", es: "En «Sus vecinos en este mapa», el ranking de «Una métrica a fondo» y «¿Quién juega como…?», un mando por sección. El mando «Escudo · Nombre · Ambos» (icono de escudo) decide cómo sale cada equipo en todos los gráficos a la vez y se recuerda en este aparato: «Ambos», escudo y nombre (por defecto); «Escudo», sólo el escudo (el nombre, al pasar el ratón; el que no tiene escudo sale con su nombre); «Nombre», sólo el texto y, en los mapas de puntos, puntos sin escudo con su nombre. En los mapas, en modo «Escudo» sólo llevan rótulo el Castilla y el comparado o próximo rival; «Todos los escudos / Sólo implicados» sale sólo si hay escudos y «Destacados / Todos» sigue igual. Va una vez por gráfico o por sección y no sale en las exportaciones. Los equipos de otras ligas sin escudo en la base salen con su nombre" },
+          { que: "Arreglos", es: "La conclusión del mapa ya no deja un guion suelto si el Castilla no tiene vecinos, y «N de sus 6 vecinos» cuenta los que hay de verdad" },
+        ],
+      },
       {
         titulo: "Lo nuevo (29/11/2026): la Champions, y la Serie A en la descarga",
         filas: [
@@ -2021,8 +2035,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Análisis de goles",
     resumen: "Lo primero, los goles del equipo elegido (el próximo rival por defecto) en el campo y en vídeo; debajo, sus goles y los de toda la liga por tramos de minutos, en casa y fuera, con remates y xG al lado, quién marca primero, cómo llega cada gol y la ficha técnica de los nuestros.",
     origen: "Goles, minutos y marcadores: BeSoccer, todos los partidos de liga. Remates, a puerta y xG por partido: Wyscout (sin minuto). Remates por minuto, tipología, corte de vídeo y enlace de cada gol: el timeline de Hudl de nuestros partidos. «En el campo»: los remates uno a uno de Opta (doc opta:remates). Lo cambiado a mano se guarda en Supabase («goles:tipologia-manual» y «goles:tecnico-manual»). Se rehace cada noche en el ordenador del club (scripts/goles-liga.mjs).",
-    revisada: "2026-11-28",
+    revisada: "2026-11-30",
     bloques: [
+      {
+        titulo: "Lo nuevo (30/11/2026): escudo, nombre o los dos",
+        filas: [
+          { que: "Escudo · Nombre · Ambos", es: "Encima de «¿Dónde está en la liga?», y vale también para «Los N equipos, uno a uno». El mando «Escudo · Nombre · Ambos» (icono de escudo) decide cómo sale cada equipo en todos los gráficos a la vez y se recuerda en este aparato: «Ambos», escudo y nombre (por defecto); «Escudo», sólo el escudo (el nombre, al pasar el ratón; el que no tiene escudo sale con su nombre); «Nombre», sólo el texto y, en los mapas de puntos, puntos sin escudo con su nombre. En los mapas, en modo «Escudo» sólo llevan rótulo el Castilla y el comparado o próximo rival; «Todos los escudos / Sólo implicados» sale sólo si hay escudos y «Destacados / Todos» sigue igual. Va una vez por gráfico o por sección y no sale en las exportaciones. En modo «Nombre», cada equipo es un punto; en modo «Escudo», los extremos de la nube no llevan nombre (lo dice su escudo) y el elegido y el comparado sí" },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
