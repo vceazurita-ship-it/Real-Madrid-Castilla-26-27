@@ -26,11 +26,12 @@
 | de equipo o de tramo, y «ataca…» se lee en el móvil.
 */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeftRight, Flame, Zap } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { EtiquetaEquipo, EtiquetaEquipoSvg, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
 import { MX, MY, densidad } from "@/lib/opta-directo-mapas";
 import { type Cruce, type Rumbo } from "@/lib/sala/rumbo";
@@ -91,6 +92,36 @@ const fmt = (v: number | null | undefined, d = 1) => (v == null || !Number.isFin
 const colorDe = (p: Partido, l: Lado) => (l === "L" ? p.local.color : p.visitante.color);
 const cortoDe = (p: Partido, l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
 const otro = (l: Lado): Lado => (l === "L" ? "V" : "L");
+
+/*
+| ESCUDO, NOMBRE O LOS DOS (30/11/2026, el analista: «poniendo los escudos o
+| con nombres a elegir según quiera uno»). La preferencia es la de toda la web
+| (components/data/visual/EtiquetaEquipo); el mando va una vez, en la cabecera
+| de la sala. El escudo de cada equipo lo da la sala por este contexto: sólo en
+| Primera RFEF (los escudos son los de BeSoccer de la categoría); en el primer
+| equipo y en Como/PSG/Arsenal no hay escudo fiable (el cruce de nombres daba
+| el del Castilla al Real Madrid) y sale el nombre.
+*/
+type BuscaEscudo = (nombre: string) => string | null;
+const EscudoSala = createContext<BuscaEscudo>(() => null);
+/** Lo pone la sala alrededor de todo: el buscador de escudos de la fuente que se ve. */
+export const EscudosSala = EscudoSala.Provider;
+/** El escudo de un equipo por su nombre (el de la sala, «Real Madrid Castilla»), o null. */
+export const useEscudoSala = () => useContext(EscudoSala);
+
+/** Un equipo del partido (escudo y/o nombre corto, según la preferencia). */
+export function NombreEquipo({ p, l, lado = 16, color, completo = false, className = "", textoClassName = "" }: { p: Partido; l: Lado; lado?: number; color?: string; completo?: boolean; className?: string; textoClassName?: string }) {
+  const escudoDe = useEscudoSala();
+  const n = l === "L" ? p.local.nombre : p.visitante.nombre;
+  return <EtiquetaEquipo nombre={completo ? n : nombreEquipoCorto(n)} escudo={escudoDe(n)} lado={lado} color={color} className={className} textoClassName={textoClassName} />;
+}
+
+/** Lo mismo dentro de un <svg>. */
+export function NombreEquipoSvg({ p, l, x, y, anchor = "start", lado = 16, fontSize = 14, color, fontWeight = 700 }: { p: Partido; l: Lado; x: number; y: number; anchor?: "start" | "middle" | "end"; lado?: number; fontSize?: number; color?: string; fontWeight?: number | string }) {
+  const escudoDe = useEscudoSala();
+  const n = l === "L" ? p.local.nombre : p.visitante.nombre;
+  return <EtiquetaEquipoSvg x={x} y={y} nombre={nombreEquipoCorto(n)} escudo={escudoDe(n)} anchor={anchor} lado={lado} fontSize={fontSize} color={color ?? colorDe(p, l)} fontWeight={fontWeight} />;
+}
 
 /**
  * A dónde lleva el nombre de un jugador (28/11/2026, los tres jueces): los del
@@ -207,6 +238,9 @@ export function Marcador({
     const limpio = n.replace(PP, "");
     return `${limpio.split(" ").slice(-1)[0] ?? limpio}${pp ? " (p.p.)" : ""}`;
   };
+  const [modoEquipo] = useModoEquipo();
+  const escudoDe = useEscudoSala();
+  const [escudoRoto, setEscudoRoto] = useState<Partial<Record<Lado, boolean>>>({});
   const avance = Math.min(1, t / DURACION);
   const R = 34;
   const circ = 2 * Math.PI * R;
@@ -226,14 +260,28 @@ export function Marcador({
     const juntas = amarillas.length >= 3;
     const suyas = delLado.filter((h) => !(juntas && h.tipo === "amarilla"));
     const derecha = l === "L";
+    /* 30/11/2026: el escudo junto al nombre (o en su lugar), según la preferencia de toda la web. */
+    const url = escudoDe(e.nombre);
+    const conEscudo = modoEquipo !== "nombre" && !!url && !escudoRoto[l];
+    const conNombre = modoEquipo !== "escudo" || !conEscudo;
     return (
       <div className={`flex min-w-0 flex-col ${derecha ? "items-end text-right" : "items-start text-left"}`}>
-        {/* En el móvil, el nombre corto (CASTILLA / MURCIA); en pantalla grande, el entero. */}
-        <span className="fuente-club max-w-full text-[clamp(20px,2.8vw,38px)] uppercase leading-[1.02] tracking-[0.04em]" style={{ color: S.texto, textShadow: `0 0 24px ${color}66` }}>
-          <span className="sm:hidden">{cortoDe(p, l)}</span>
-          <span className="hidden sm:block">
-            <span className="line-clamp-2 break-words">{e.nombre}</span>
-          </span>
+        <span className={`flex max-w-full min-w-0 items-center gap-2 sm:gap-3 ${derecha ? "flex-row-reverse" : ""}`} title={e.nombre}>
+          {conEscudo && url && (
+            /* eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy del mismo origen */
+            <img src={url} alt={conNombre ? "" : e.nombre} width={44} height={44} loading="lazy" onError={() => setEscudoRoto((r) => ({ ...r, [l]: true }))} className={`shrink-0 object-contain ${conNombre ? "h-8 w-8 sm:h-11 sm:w-11" : "h-12 w-12 sm:h-16 sm:w-16"}`} style={{ filter: `drop-shadow(0 0 10px ${color}55)` }} />
+          )}
+          {/* En el móvil, el nombre corto (CASTILLA / MURCIA); en pantalla grande, el entero. */}
+          {conNombre ? (
+            <span className="fuente-club min-w-0 max-w-full text-[clamp(20px,2.8vw,38px)] uppercase leading-[1.02] tracking-[0.04em]" style={{ color: S.texto, textShadow: `0 0 24px ${color}66` }}>
+              <span className="sm:hidden">{cortoDe(p, l)}</span>
+              <span className="hidden sm:block">
+                <span className="line-clamp-2 break-words">{e.nombre}</span>
+              </span>
+            </span>
+          ) : (
+            <span className="sr-only">{e.nombre}</span>
+          )}
         </span>
         <span className="mt-2 h-1 w-20 rounded-full sm:w-28" style={{ background: `linear-gradient(90deg, ${derecha ? "transparent" : color}, ${derecha ? color : "transparent"})`, boxShadow: `0 0 18px ${color}` }} />
         <span className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[12px] tabular-nums sm:text-[13px]" style={{ color: S.suave, justifyContent: derecha ? "flex-end" : "flex-start" }}>
@@ -377,8 +425,8 @@ export function Marcador({
             <span className="block font-mono text-[clamp(18px,2.2vw,28px)] font-bold tabular-nums leading-none" style={{ color: colorDe(p, "L") }}>
               {porcentaje(barra.L)}
             </span>
-            <span className="block text-[11px] uppercase tracking-[0.12em]" style={{ color: S.suave }}>
-              {cortoDe(p, "L")}
+            <span className="flex justify-end text-[11px] uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+              <NombreEquipo p={p} l="L" lado={14} />
             </span>
           </span>
           <div className="flex h-4 overflow-hidden rounded-full sm:h-5" style={{ border: `1px solid ${S.borde}`, background: "rgba(255,255,255,0.03)" }}>
@@ -399,8 +447,8 @@ export function Marcador({
             <span className="block font-mono text-[clamp(18px,2.2vw,28px)] font-bold tabular-nums leading-none" style={{ color: colorDe(p, "V") }}>
               {porcentaje(barra.V)}
             </span>
-            <span className="block text-[11px] uppercase tracking-[0.12em]" style={{ color: S.suave }}>
-              {cortoDe(p, "V")}
+            <span className="flex text-[11px] uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+              <NombreEquipo p={p} l="V" lado={14} />
             </span>
           </span>
         </div>
@@ -477,7 +525,7 @@ export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito
         {(["L", "V"] as Lado[]).map((k) => (
           <span key={k} className="inline-flex items-center gap-1 normal-case tracking-normal">
             <span className="inline-block h-[3px] w-4 rounded-full" style={{ background: colorDe(p, k) }} />
-            {cortoDe(p, k)}
+            <NombreEquipo p={p} l={k} lado={15} />
           </span>
         ))}
         <span className="whitespace-nowrap normal-case tracking-normal">⚽ gol</span>
@@ -726,12 +774,14 @@ export function Pulso({ p, t, hitos }: { p: Partido; t: number; hitos: Hito[] })
           );
         })}
         <line x1={X(t)} x2={X(t)} y1={4} y2={H - 16} stroke="#fff" strokeOpacity="0.8" strokeWidth="1.5" filter="url(#sala-brillo)" />
-        <text x={44} y={24} fontSize="14" fontWeight="700" fill={p.local.color}>
-          ▲ {cortoDe(p, "L")}
+        <text x={44} y={24} fontSize="14" fontWeight="700" fill={p.local.color} dominantBaseline="middle">
+          ▲
         </text>
-        <text x={44} y={H - 26} fontSize="14" fontWeight="700" fill={p.visitante.color}>
-          ▼ {cortoDe(p, "V")}
+        <NombreEquipoSvg p={p} l="L" x={62} y={24} lado={18} />
+        <text x={44} y={H - 26} fontSize="14" fontWeight="700" fill={p.visitante.color} dominantBaseline="middle">
+          ▼
         </text>
+        <NombreEquipoSvg p={p} l="V" x={62} y={H - 26} lado={18} />
       </svg>
       <svg viewBox={`0 0 ${W} ${XH}`} className="mt-2 block h-auto w-full" role="img" aria-label="Carrera de goles esperados">
         {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4].filter((v) => v <= maxXg).map((v) => (
@@ -773,11 +823,11 @@ export function Tramos({ p, t }: { p: Partido; t: number }) {
       <div className="grid gap-1.5">
         <div className="grid grid-cols-[3.6rem_minmax(0,1fr)_minmax(0,1fr)_minmax(5.5rem,0.7fr)] items-center gap-2 text-[11px] uppercase tracking-[0.12em]" style={{ color: S.tenue }}>
           <span>Tramo</span>
-          <span className="truncate text-right" style={{ color: p.local.color }}>
-            {cortoDe(p, "L")}
+          <span className="flex min-w-0 justify-end normal-case tracking-normal">
+            <NombreEquipo p={p} l="L" lado={16} color={p.local.color} textoClassName="font-semibold" />
           </span>
-          <span className="truncate" style={{ color: p.visitante.color }}>
-            {cortoDe(p, "V")}
+          <span className="flex min-w-0 normal-case tracking-normal">
+            <NombreEquipo p={p} l="V" lado={16} color={p.visitante.color} textoClassName="font-semibold" />
           </span>
           <span className="text-center">Dominio</span>
         </div>
@@ -870,19 +920,24 @@ export function Probabilidad({ p, t, hitos }: { p: Partido; t: number; hitos: Hi
         {/* 28/11/2026 (marketing): cada franja rotulada con su equipo, en el tramo donde más ancha es. */}
         {(
           [
-            ["L", (q: (typeof serie)[number]) => [0, q.L] as const, cortoDe(p, "L")],
-            ["X", (q: (typeof serie)[number]) => [q.L, q.L + q.X] as const, "Empate"],
-            ["V", (q: (typeof serie)[number]) => [q.L + q.X, 1] as const, cortoDe(p, "V")],
+            ["L", (q: (typeof serie)[number]) => [0, q.L] as const],
+            ["X", (q: (typeof serie)[number]) => [q.L, q.L + q.X] as const],
+            ["V", (q: (typeof serie)[number]) => [q.L + q.X, 1] as const],
           ] as const
-        ).map(([k, tramo, nombre]) => {
+        ).map(([k, tramo]) => {
           const mejor = serie.reduce((a, q) => (tramo(q)[1] - tramo(q)[0] > tramo(a)[1] - tramo(a)[0] ? q : a), serie[0]);
           const [de, a] = tramo(mejor);
           if (a - de < 0.12) return null;
           const xm = Math.min(Math.max(X(mejor.min), 80), W - 70);
-          return (
+          /* 30/11/2026: cada franja con su escudo y/o nombre; el contorno oscuro (heredado del grupo) la deja leer sobre el color. */
+          return k === "X" ? (
             <text key={k} x={xm} y={Y((de + a) / 2) + 5} textAnchor="middle" fontSize="14" fontWeight="800" fill="#fff" paintOrder="stroke" stroke="#030812" strokeWidth="4">
-              {nombre}
+              Empate
             </text>
+          ) : (
+            <g key={k} stroke="#030812" strokeWidth={4} paintOrder="stroke">
+              <NombreEquipoSvg p={p} l={k} x={xm} y={Y((de + a) / 2)} anchor="middle" lado={18} color="#fff" fontWeight={800} />
+            </g>
           );
         })}
         <text x={X(0)} y={H - 2} fontSize="12" fill={S.tenue}>
@@ -901,8 +956,8 @@ export function Probabilidad({ p, t, hitos }: { p: Partido; t: number; hitos: Hi
             <div className="font-mono text-[22px] font-bold tabular-nums" style={{ color: q === "X" ? S.texto : colorDe(p, q) }}>
               {porcentaje(u[q])}
             </div>
-            <div className="truncate px-1 text-[12px] uppercase tracking-[0.12em]" style={{ color: S.suave }}>
-              {q === "X" ? "Empate" : cortoDe(p, q)}
+            <div className="flex min-w-0 justify-center truncate px-1 text-[12px] uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+              {q === "X" ? "Empate" : <NombreEquipo p={p} l={q} lado={14} />}
             </div>
           </div>
         ))}
@@ -1046,12 +1101,12 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
   const redes = useMemo(() => (capa === "redL" || capa === "redV" ? red(p, capa === "redL" ? "L" : "V", t) : null), [p, t, capa]);
   const vias = useMemo(() => (capa === "pordonde" ? { L: carriles(p, "L", v.desde, v.hasta, v.parte), V: carriles(p, "V", v.desde, v.hasta, v.parte) } : null), [p, v.desde, v.hasta, v.parte, capa]);
 
-  const opciones: { k: Capa; t: string }[] = [
+  const opciones: { k: Capa; t: ReactNode }[] = [
     { k: "remates", t: "Remates" },
     { k: "pordonde", t: "Por dónde llega" },
     { k: "calor", t: "Mapa de calor" },
-    { k: "redL", t: `Red · ${cortoDe(p, "L")}` },
-    { k: "redV", t: `Red · ${cortoDe(p, "V")}` },
+    { k: "redL", t: <span className="inline-flex items-center gap-1">Red · <NombreEquipo p={p} l="L" lado={14} /></span> },
+    { k: "redV", t: <span className="inline-flex items-center gap-1">Red · <NombreEquipo p={p} l="V" lado={14} /></span> },
   ];
 
   const detalle =
@@ -1066,8 +1121,8 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
           : "Posición media de los titulares (todo el partido) y los pases entre ellos (3 o más).";
 
   return (
+    /* Sin id: el ancla «sala-campo» la lleva su envoltorio en la sala (antes, dos elementos con el mismo id). */
     <Panel
-      id="sala-campo"
       titulo={`El campo · ${v.nombre}`}
       detalle={detalle}
       derecha={
@@ -1087,7 +1142,7 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
           </Pastilla>
           {(["L", "V"] as Lado[]).map((l) => (
             <Pastilla key={l} activa={quien === l} onClick={() => { setQuien(l); if (tiroElegido && tiroElegido.lado !== l) setElegido(null); }}>
-              <span style={{ color: colorDe(p, l) }}>●</span> {cortoDe(p, l)}
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden style={{ color: colorDe(p, l) }}>●</span><NombreEquipo p={p} l={l} lado={14} /></span>
             </Pastilla>
           ))}
         </div>
@@ -1103,8 +1158,8 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
         </p>
       )}
       <div className="mb-1 flex items-center justify-between gap-2 px-[2%] text-[12px] font-bold sm:text-[14px]">
-        <span style={{ color: p.visitante.color }}>← ataca {cortoDe(p, "V")}</span>
-        <span style={{ color: p.local.color }}>ataca {cortoDe(p, "L")} →</span>
+        <span className="inline-flex min-w-0 items-center gap-1.5" style={{ color: p.visitante.color }}>← ataca <NombreEquipo p={p} l="V" lado={16} /></span>
+        <span className="inline-flex min-w-0 items-center gap-1.5" style={{ color: p.local.color }}>ataca <NombreEquipo p={p} l="L" lado={16} /> →</span>
       </div>
       <div className="relative w-full">
         <svg viewBox="-24 -16 1098 712" className="block h-auto w-full" role="img" aria-label="Campo con los remates, por dónde llega, el territorio o la red de pases">
@@ -1246,9 +1301,9 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
                   .join(" · ")}
               </p>
               <p className="inline-flex items-center justify-center gap-2 text-[12px]" aria-label="Escala de color">
-                <span>más {cortoDe(p, "V")}</span>
+                <span className="inline-flex items-center gap-1">más <NombreEquipo p={p} l="V" lado={14} /></span>
                 <span className="h-2.5 w-28 rounded-full" style={{ background: `linear-gradient(90deg, ${p.visitante.color}, transparent 50%, ${p.local.color})` }} />
-                <span>más {cortoDe(p, "L")}</span>
+                <span className="inline-flex items-center gap-1">más <NombreEquipo p={p} l="L" lado={14} /></span>
               </p>
             </>
           ) : (
@@ -1365,6 +1420,11 @@ export function Duelo({ p, v, k }: { p: Partido; v: Ventana; k: Calibracion }) {
         <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-[3px] rounded" style={{ background: "#fff" }} /> su media</span>
         <span>«tendencia»: cifra pequeña, sin %</span>
       </p>
+      {/* 30/11/2026 (comunicación): de quién es cada columna, con su escudo; antes sólo lo decía el color. */}
+      <div className="mb-2 grid grid-cols-2 items-center gap-3 text-[13px] font-bold uppercase tracking-[0.12em]">
+        <span className="flex min-w-0 justify-end"><NombreEquipo p={p} l="L" lado={18} color={p.local.color} /></span>
+        <span className="flex min-w-0"><NombreEquipo p={p} l="V" lado={18} color={p.visitante.color} /></span>
+      </div>
       <ul className="grid gap-3">
         {filas.map((f) => {
           const a = f.L ?? 0, b = f.V ?? 0;
@@ -1461,7 +1521,7 @@ export function AbpTransiciones({ p, v, enlace }: { p: Partido; v: Ventana; enla
           return (
             <div key={l}>
               <p className="mb-1.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.14em]" style={{ color: colorDe(p, l) }}>
-                <span className="h-2 w-2 rounded-full" style={{ background: colorDe(p, l) }} /> {cortoDe(p, l)}
+                <span className="h-2 w-2 rounded-full" style={{ background: colorDe(p, l) }} /> <NombreEquipo p={p} l={l} lado={18} />
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {celda(yo.corners, "córners a favor")}
@@ -1525,9 +1585,16 @@ export function Jugadores({ p, v, enlace }: { p: Partido; v: Ventana; enlace?: E
     const max = Math.max(0.01, ...lista.map((d) => d.amenaza));
     return (
       <div className="min-w-0">
-        <p className="mb-2 text-[13px] font-bold uppercase tracking-[0.14em]" style={{ color }}>
-          {titulo}
+        <p className="mb-2 flex min-w-0 items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.14em]" style={{ color }}>
+          {titulo && <span className="shrink-0">{titulo} ·</span>}
+          <NombreEquipo p={p} l={l} lado={18} />
         </p>
+        {/* Lo que no tiene dato no se nombra; pero un bloque vacío sin explicación parece roto. */}
+        {!lista.length && (
+          <p className="text-[13px]" style={{ color: S.tenue }}>
+            Aún sin acciones en este tramo.
+          </p>
+        )}
         <ol className="grid gap-1.5">
           {lista.map((d, i) => (
             <li key={d.jugador.id} className="grid grid-cols-[2.2rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-xl px-2.5 py-2 sala-entra sm:grid-cols-[2.2rem_minmax(0,1fr)_auto]" style={{ background: i === 0 ? `linear-gradient(90deg, ${color}26, transparent)` : "rgba(255,255,255,0.02)", border: `1px solid ${i === 0 ? `${color}66` : S.borde}` }}>
@@ -1566,8 +1633,8 @@ export function Jugadores({ p, v, enlace }: { p: Partido; v: Ventana; enlace?: E
       }
     >
       <div className="grid gap-5 md:grid-cols-2">
-        {bloque(nuestro, p.nuestro ? `Los nuestros · ${cortoDe(p, nuestro)}` : cortoDe(p, nuestro), listas.n, !p.nuestro)}
-        {bloque(rival, p.nuestro ? `Su peligro · ${cortoDe(p, rival)}` : cortoDe(p, rival), listas.r, true)}
+        {bloque(nuestro, p.nuestro ? "Los nuestros" : "", listas.n, !p.nuestro)}
+        {bloque(rival, p.nuestro ? "Su peligro" : "", listas.r, true)}
       </div>
     </Panel>
   );
@@ -1600,7 +1667,7 @@ export function Linea({ p, t, max, hitos, final, onCambia }: { p: Partido; t: nu
           </span>
         ) : null,
       )}
-      <input type="range" min={0} max={max} step={0.25} value={t} onChange={(e) => onCambia(Number(e.target.value))} aria-label="Minuto del partido" className="absolute inset-0 w-full cursor-pointer opacity-0" />
+      <input type="range" min={0} max={max} step={0.25} value={t} onChange={(e) => onCambia(Number(e.target.value))} aria-label="Minuto del partido" aria-valuetext={reloj(t)} className="absolute inset-0 w-full cursor-pointer opacity-0" />
       <span aria-hidden className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${(t / max) * 100}%`, background: "#fff", boxShadow: "0 0 14px rgba(160,210,255,0.9)" }} />
     </div>
   );
@@ -1639,7 +1706,7 @@ export function HaciaDonde({ p, r, final }: { p: Partido; r: Rumbo; final: boole
             </p>
             {(["L", "V"] as Lado[]).map((l) => (
               <p key={l} className="mt-1 text-[14px]">
-                <b style={{ color: colorDe(p, l) }}>{cortoDe(p, l)}</b>: unos {fmt(r.proyeccion![l].xg, 2)} de xG más · {pct(r.proyeccion![l].marca)} de marcar al menos uno
+                <b className="inline-flex align-middle" style={{ color: colorDe(p, l) }}><NombreEquipo p={p} l={l} lado={16} /></b>: unos {fmt(r.proyeccion![l].xg, 2)} de xG más · {pct(r.proyeccion![l].marca)} de marcar al menos uno
               </p>
             ))}
           </div>
@@ -1678,7 +1745,7 @@ export function PlanEnCampo({ cruces, jornada }: { cruces: Cruce[]; jornada: str
       </ul>
       {sin.length > 0 && (
         <div className="mt-2">
-          <button type="button" onClick={() => setTodas((x) => !x)} className="text-[12px] font-semibold underline" style={{ color: S.suave }}>
+          <button type="button" onClick={() => setTodas((x) => !x)} className="min-h-[32px] text-[12px] font-semibold underline" style={{ color: S.suave }}>
             {todas ? "Ocultar" : "Ver"} las {sin.length} líneas del plan sin cifra de Opta
           </button>
           {todas && (

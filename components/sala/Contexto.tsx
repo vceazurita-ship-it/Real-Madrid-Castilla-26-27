@@ -16,7 +16,8 @@
  * Las cuentas, en lib/sala/historial.ts; la carga, en ./useContexto.ts.
  */
 
-import { Panel, S } from "@/components/sala/piezas";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { NombreEquipo, Panel, S, useEscudoSala } from "@/components/sala/piezas";
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
 import { alMinuto, duelosEnVivo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
@@ -55,10 +56,12 @@ export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: H
   {
     if (!p.nuestro) return [];
     const vivos = duelosEnVivo(p, p.nuestro, t, yo, el);
-    return DUELOS.map((def) => {
-      const v = vivos.find((x) => x.clave === def.clave)!;
+    /* 30/11/2026: un duelo sin medida en vivo (clave nueva en /duelos sin zona) no rompe la sala: se queda fuera. */
+    return DUELOS.flatMap((def) => {
+      const v = vivos.find((x) => x.clave === def.clave);
+      if (!v) return [];
       const pr = previstos?.lista.find((x) => x.clave === def.clave) ?? null;
-      return { def, v, pr, cruzado: veredictoCruzado(pr?.veredicto ?? null, v) };
+      return [{ def, v, pr, cruzado: veredictoCruzado(pr?.veredicto ?? null, v) }];
     });
   }
 }
@@ -100,7 +103,8 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargan
               {lista
                 .filter((d) => d.def.zona === z.k)
                 .map((d) => {
-                  const pr = d.pr ? PREVISTO[d.pr.veredicto] : null;
+                  /* «sin previsión» no se nombra (regla de los informes): sólo el chip cuando hay veredicto. */
+                  const pr = d.pr && d.pr.veredicto !== "sin-datos" ? PREVISTO[d.pr.veredicto] : null;
                   return (
                     <li key={d.def.clave} className="rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${color(d.cruzado.tono)}` }} title={d.pr?.resumen ?? ""}>
                       <p className="font-semibold" style={{ color: S.texto }}>{d.def.titulo}</p>
@@ -185,11 +189,14 @@ function carrilTexto(c: [number, number, number]) {
 
 export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t: number; tend: Tendencia; yo: Habitual | null; el: Habitual | null; cargando: boolean }) {
   const nos = p.nuestro!;
+  const escudoDe = useEscudoSala();
   const nuestroN = nombreEquipoCorto((nos === "L" ? p.local : p.visitante).nombre);
   const rivalN = nombreEquipoCorto((nos === "L" ? p.visitante : p.local).nombre);
-  const bloque = (titulo: string, lista: Fila[], hab: Habitual | null, conc: Habitual | null, hoy: Huella, esNuestro: boolean) => (
+  const bloque = (l: Lado, lista: Fila[], hab: Habitual | null, conc: Habitual | null, hoy: Huella, esNuestro: boolean) => (
     <div className="min-w-0">
-      <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>{titulo}</p>
+      <p className="mb-1 flex text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>
+        <NombreEquipo p={p} l={l} lado={18} />
+      </p>
       <table className="w-full text-[14px]" style={{ color: S.suave }}>
         <thead>
           <tr className="text-[11px]" style={{ color: S.tenue }}>
@@ -239,24 +246,38 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
         <div className="mb-3 grid gap-1 text-[13px] sm:grid-cols-2" style={{ color: S.tenue }}>
           {[{ h: yo, n: nuestroN }, { h: el, n: rivalN }].map(({ h, n }) =>
             h ? (
-              <p key={n}>
-                <b style={{ color: S.suave }}>{n}</b>, últimos {h.n}:{" "}
-                {h.partidos.map((x) => (
-                  <span key={x.fecha + x.rival} className="mr-1 whitespace-nowrap rounded px-1 font-mono" style={{ background: "rgba(255,255,255,0.05)" }} title={x.fecha}>
-                    {x.casa ? "" : "@"}{nombreEquipoCorto(x.rival === "Real Madrid II" ? "Real Madrid Castilla" : x.rival)} {x.marcador}
-                  </span>
-                ))}
+              <p key={n} className="flex flex-wrap items-center gap-1">
+                <b className="mr-0.5" style={{ color: S.suave }}>{n}, últimos {h.n}:</b>
+                {h.partidos.map((x) => {
+                  const rival = x.rival === "Real Madrid II" ? "Real Madrid Castilla" : x.rival;
+                  return (
+                    <span key={x.fecha + x.rival} className="inline-flex items-center gap-1 whitespace-nowrap rounded px-1 font-mono" style={{ background: "rgba(255,255,255,0.05)" }} title={`${x.fecha} · ${x.casa ? "en casa" : "fuera"} · ${rival}`}>
+                      {x.casa ? "" : "@"}
+                      <EtiquetaEquipo nombre={nombreEquipoCorto(rival)} escudo={escudoDe(rival)} lado={14} />
+                      {x.marcador}
+                    </span>
+                  );
+                })}
               </p>
             ) : null,
           )}
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-2">
-        {bloque(nuestroN, tend.nuestras, yo, el, tend.hy, true)}
-        {bloque(rivalN, tend.suyas, el, yo, tend.he, false)}
+        {bloque(nos, tend.nuestras, yo, el, tend.hy, true)}
+        {bloque(nos === "L" ? "V" : "L", tend.suyas, el, yo, tend.he, false)}
       </div>
       <div className="mt-4">
         <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>Pases al último cuarto por tramos · hoy (lleno) y lo que suele (raya)</p>
+        {/* 30/11/2026: la clave de las dos barras de cada tramo (primero nosotros, luego el rival), con su escudo. */}
+        <p className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: S.suave }} aria-label="Leyenda">
+          {([nos, nos === "L" ? "V" : "L"] as Lado[]).map((l) => (
+            <span key={l} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="inline-block h-3 w-2 rounded-sm" style={{ background: (l === "L" ? p.local : p.visitante).color }} />
+              <NombreEquipo p={p} l={l} lado={14} />
+            </span>
+          ))}
+        </p>
         <div className="grid grid-cols-6 gap-1.5">
           {BLOQUES.map((b, i) => (
             <div key={b.k} className="rounded-lg px-1 pb-1 pt-2 text-center" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>

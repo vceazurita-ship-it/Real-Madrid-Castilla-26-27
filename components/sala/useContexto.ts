@@ -130,6 +130,8 @@ export function useDuelosPrevistos(rival: string, fecha: string, activo: boolean
     if (!activo || !rival || listo) return;
     let vivo = true;
     void (async () => {
+      /* 30/11/2026: con la copia del aparato no había ningún `await` antes del setState: se pintaba dentro del propio efecto. */
+      await Promise.resolve();
       const guardado = lee<{ cuando: number; duelos: DuelosInforme }>(clave);
       /* 12 h: lo cambiado a mano en /duelos la mañana del partido se ve por la tarde. */
       if (guardado && Date.now() - guardado.cuando < 12 * 3_600_000) {
