@@ -22,7 +22,7 @@
 |   (malo) o se apaga (bueno), y si su debilidad se está atacando.
 */
 
-import { DURACION, cifrasEntre, oficialEntre, posesion, type Lado, type Partido } from "./modelo";
+import { DURACION, cifrasEntre, oficialEntre, posesion, relojEn, type Lado, type Partido } from "./modelo";
 import { huella, type Habitual } from "./historial";
 
 const coma = (v: number, d = 1) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -124,7 +124,7 @@ export function rumbo(p: Partido, t: number): Rumbo {
         } else frases.push(`${nom(l)}: ${coma(a.xg, 1)} → ${coma(b.xg, 1)} xG por 90′${sentido}, ${Math.round(a.toques)} → ${Math.round(b.toques)} toques en el área por 90′.`);
       }
       if (pre.L.pos != null && post.L.pos != null) frases.push(`Posesión de ${nom("L")}: ${Math.round(pre.L.pos * 100)} % → ${Math.round(post.L.pos * 100)} %.`);
-      cambio = { titulo: `Desde ${juntos.length > 1 ? "los cambios" : "el cambio"} del ${Math.floor(desde) + 1}′: ${quienes}`, frases };
+      cambio = { titulo: `Desde ${juntos.length > 1 ? "los cambios" : "el cambio"} del ${relojEn(p, desde)}: ${quienes}`, frases };
     }
   }
 

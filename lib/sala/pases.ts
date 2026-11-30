@@ -31,7 +31,10 @@ export type Pase = {
   i: number;
   lado: Lado;
   parte: number;
+  /** Tiempo de juego continuo (ver `Ev.min`): para ordenar y comparar con el minuto que se ve. */
   min: number;
+  /** El minuto del reloj de Opta: para enseñarlo (45+2′), el vídeo y los bloques de 15′. */
+  reloj: number;
   jugador: string;
   receptor: string;
   x: number;
@@ -71,6 +74,7 @@ export function pasesHasta(p: Partido, t: number): Pase[] {
       lado: e.lado,
       parte: e.parte,
       min: e.min,
+      reloj: e.reloj,
       jugador: e.jugador,
       receptor: ok ? e.receptor : "",
       x: e.x,
@@ -100,6 +104,7 @@ export const BLOQUES: { k: TramoPase; t: string }[] = [
   { k: "b4", t: "60-75′" },
   { k: "b5", t: "75-90′" },
 ];
+/** El bloque de 15′ por el minuto del RELOJ (`reloj`, no el tiempo de juego): el 45+3′ de la 1.ª va con el 30-45′. */
 export const bloqueDe = (parte: number, min: number) => (parte === 1 ? Math.min(2, Math.max(0, Math.floor(min / 15))) : 3 + Math.min(2, Math.max(0, Math.floor((min - 45) / 15))));
 
 /* ------------------------------------------------------------------ */
@@ -153,8 +158,11 @@ export const ULTIMO_CUARTO = 75;
 export type Secuencia = {
   lado: Lado;
   parte: number;
+  /** Tiempo de juego del arranque y del final (para comparar). */
   desde: number;
   hasta: number;
+  /** El minuto del reloj del arranque (para enseñarlo). */
+  relojDesde: number;
   /** Los pases de la cadena, en orden (completados y el fallado que la acaba, si lo hay). */
   pases: Pase[];
   completados: number;
@@ -171,13 +179,13 @@ export function secuenciasUltimoCuarto(p: Partido, t: number): Secuencia[] {
   const todos = pasesHasta(p, t);
   const porEvento = new Map(todos.map((x) => [x.i, x]));
   const out: Secuencia[] = [];
-  type Abierta = { lado: Lado; parte: number; desde: number; hasta: number; pases: Pase[]; x0: number; llega: boolean; cadena: string[] };
+  type Abierta = { lado: Lado; parte: number; desde: number; hasta: number; relojDesde: number; pases: Pase[]; x0: number; llega: boolean; cadena: string[] };
   let a: Abierta | null = null;
 
   const cierra = (final: Secuencia["final"]) => {
     if (a && a.llega) {
       const completados = a.pases.filter((x) => x.ok).length;
-      out.push({ lado: a.lado, parte: a.parte, desde: a.desde, hasta: a.hasta, pases: a.pases, completados, cadena: a.cadena, final, x0: a.x0 });
+      out.push({ lado: a.lado, parte: a.parte, desde: a.desde, hasta: a.hasta, relojDesde: a.relojDesde, pases: a.pases, completados, cadena: a.cadena, final, x0: a.x0 });
     }
     a = null;
   };
@@ -202,7 +210,7 @@ export function secuenciasUltimoCuarto(p: Partido, t: number): Secuencia[] {
     if (pase && pase.saque && a) cierra("parada");
     if (!a) {
       if (SIN_POSESION.has(e.tipo) || e.tipo === "Save" || e.tipo === "Clearance") continue;
-      a = { lado: e.lado, parte: e.parte, desde: e.min, hasta: e.min, pases: [], x0: e.x, llega: false, cadena: [] };
+      a = { lado: e.lado, parte: e.parte, desde: e.min, hasta: e.min, relojDesde: e.reloj, pases: [], x0: e.x, llega: false, cadena: [] };
     }
     a.hasta = e.min;
     toca(e.jugador);

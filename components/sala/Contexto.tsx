@@ -20,7 +20,7 @@ import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { NombreEquipo, Panel, S, useEscudoSala } from "@/components/sala/piezas";
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
-import { alMinuto, duelosEnVivo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
+import { ZONA_DUELO, alMinuto, duelosEnVivo, enElCampo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
 import { nombreEquipoCorto, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES } from "@/lib/sala/pases";
 import type { Cruce } from "@/lib/sala/rumbo";
@@ -35,21 +35,23 @@ export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; to
 /*  DUELOS EN VIVO                                                     */
 /* ------------------------------------------------------------------ */
 
-const PREVISTO: Record<VeredictoDuelo, { t: string; c: string }> = {
-  ventaja: { t: "previsto a favor", c: BIEN },
-  parejo: { t: "previsto parejo", c: S.tenue },
-  desventaja: { t: "previsto en contra", c: MAL },
-  "sin-datos": { t: "sin previsión", c: S.tenue },
-};
-
-/** Lo previsto en /duelos y lo que pasa en su zona, en una frase y un tono. */
-function veredictoCruzado(previsto: VeredictoDuelo | null, v: DueloVivo): { t: string; tono: "bien" | "mal" | "neutro" } {
+/**
+ * EL VEREDICTO DE CADA DUELO, EN UNA SOLA FRASE (30/11/2026, jueces: «previsto en
+ * contra · como se esperaba» no decía si iba bien o mal). Primero cómo va hoy,
+ * dicho según la zona (atacando, «lo ganamos»; defendiendo, «lo tapamos»), y
+ * detrás, si lo hay, cómo queda frente a lo previsto en /duelos.
+ */
+function veredictoCruzado(clave: string, previsto: VeredictoDuelo | null, v: DueloVivo): { t: string; tono: "bien" | "mal" | "neutro" } {
   if (v.lectura === "pronto") return { t: "pronto para decir", tono: "neutro" };
   /* Sin referencia no se nombra la carencia (jueces, 29/11): sólo la cifra de hoy. */
   if (v.lectura === "sin") return { t: "", tono: "neutro" };
-  if (v.lectura === "como") return { t: "como se esperaba", tono: "neutro" };
-  if (v.lectura === "gana") return { t: previsto === "ventaja" ? "se cumple: lo estamos ganando" : previsto === "desventaja" ? "lo estamos tapando mejor de lo previsto" : "va a nuestro favor", tono: "bien" };
-  return { t: previsto === "ventaja" ? "no se cumple: no lo estamos aprovechando" : previsto === "desventaja" ? "se cumple el riesgo: hace falta ayuda" : "va en contra", tono: "mal" };
+  const quien = ZONA_DUELO[clave]?.quien ?? "nuestro";
+  const bien = quien === "suyo" ? "Lo tapamos" : quien === "los dos" ? "Mandamos en el medio" : "Lo ganamos";
+  const mal = quien === "suyo" ? "Nos hacen daño" : quien === "los dos" ? "Nos ganan el medio" : "No lo ganamos";
+  const pr = previsto === "sin-datos" ? null : previsto;
+  if (v.lectura === "como") return { t: `Al nivel de lo esperado${pr === "ventaja" ? " · se preveía a favor" : pr === "desventaja" ? " · se preveía en contra" : ""}`, tono: "neutro" };
+  if (v.lectura === "gana") return { t: `${bien}${pr === "ventaja" ? " · como se preveía" : pr === "desventaja" ? " · mejor de lo previsto" : ""}`, tono: "bien" };
+  return { t: `${mal}${pr === "ventaja" ? " · peor de lo previsto: no aprovechamos la ventaja" : pr === "desventaja" ? " · como se temía: hace falta ayuda" : ""}`, tono: "mal" };
 }
 
 export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: Habitual | null, previstos: DuelosInforme | null) {
@@ -61,16 +63,20 @@ export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: H
       const v = vivos.find((x) => x.clave === def.clave);
       if (!v) return [];
       const pr = previstos?.lista.find((x) => x.clave === def.clave) ?? null;
-      return [{ def, v, pr, cruzado: veredictoCruzado(pr?.veredicto ?? null, v) }];
+      const rival: Lado = p.nuestro === "L" ? "V" : "L";
+      const nos: Lado = p.nuestro === "L" ? "L" : "V";
+      const lista = (nombres: string[], lado: Lado) => nombres.map((n) => enElCampo(p, lado, n, t)).filter((x): x is string => !!x);
+      const quien = pr ? { nuestros: lista(pr.nuestros, nos), suyos: lista(pr.suyos, rival) } : null;
+      return [{ def, v, pr, quien, cruzado: veredictoCruzado(def.clave, pr?.veredicto ?? null, v) }];
     });
   }
 }
 export type DueloCruzado = ReturnType<typeof duelosCruzados>[number];
 
-const nombres = (lista: string[], rotulos?: Record<string, string>) => lista.map((n) => rotulos?.[n] ?? n.split(" ").slice(-1)[0]).join(" y ");
 
 export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargandoPrevios = false }: { p: Partido; lista: DueloCruzado[]; cargando: boolean; fallo: boolean; fuenteSuya?: string; href?: string; cargandoPrevios?: boolean }) {
   const rival = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
+  const nuestroN = nombreEquipoCorto((p.nuestro === "L" ? p.local : p.visitante).nombre);
   const zonas: { k: "ataque" | "medio" | "defensa"; t: string }[] = [
     { k: "ataque", t: "Cuando atacamos" },
     { k: "medio", t: "En el centro del campo" },
@@ -98,25 +104,30 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargan
       <div className="grid gap-3 lg:grid-cols-3">
         {zonas.map((z) => (
           <div key={z.k} className="min-w-0">
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>{z.t}</p>
+            <p className="mb-1.5 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>{z.t}</p>
             <ul className="grid gap-1.5">
               {lista
                 .filter((d) => d.def.zona === z.k)
                 .map((d) => {
-                  /* «sin previsión» no se nombra (regla de los informes): sólo el chip cuando hay veredicto. */
-                  const pr = d.pr && d.pr.veredicto !== "sin-datos" ? PREVISTO[d.pr.veredicto] : null;
+                  const q = d.quien;
                   return (
                     <li key={d.def.clave} className="rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${color(d.cruzado.tono)}` }} title={d.pr?.resumen ?? ""}>
                       <p className="font-semibold" style={{ color: S.texto }}>{d.def.titulo}</p>
-                      {d.pr && (d.pr.nuestros.length > 0 || d.pr.suyos.length > 0) && (
-                        <p className="text-[13px]" style={{ color: S.suave }}>
-                          {nombres(d.pr.nuestros, d.pr.rotulos)} <span style={{ color: S.tenue }}>contra</span> {nombres(d.pr.suyos, d.pr.rotulos)} ({rival})
+                      {/* 30/11/2026: los que lo juegan de verdad a este minuto (cambios incluidos), con su equipo. */}
+                      {q && (q.nuestros.length > 0 || q.suyos.length > 0) && (
+                        <p className="text-[14px]" style={{ color: S.suave }}>
+                          {q.nuestros.length > 0 && <>{q.nuestros.join(" y ")} ({nuestroN})</>}
+                          {q.nuestros.length > 0 && q.suyos.length > 0 && <span style={{ color: S.tenue }}> contra </span>}
+                          {q.suyos.length > 0 && <>{q.suyos.join(" y ")} ({rival})</>}
                         </p>
                       )}
                       <p className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {pr && <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ color: pr.c, border: `1px solid ${pr.c}` }}>{pr.t}</span>}
-                        {!pr && cargando && <span className="inline-block h-4 w-24 animate-pulse rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} aria-label="Calculando lo previsto" />}
-                        {d.cruzado.t && <b style={{ color: color(d.cruzado.tono) }}>{d.cruzado.t}</b>}
+                        {!d.pr && cargando && <span className="inline-block h-4 w-24 animate-pulse rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} aria-label="Calculando lo previsto" />}
+                        {d.cruzado.t && (
+                          <span className="rounded-full px-2.5 py-0.5 text-[14px] font-bold" style={{ color: color(d.cruzado.tono), border: `1px solid ${color(d.cruzado.tono)}`, background: d.cruzado.tono === "neutro" ? "transparent" : `color-mix(in srgb, ${color(d.cruzado.tono)} 14%, transparent)` }}>
+                            {d.cruzado.t}
+                          </span>
+                        )}
                         {cargandoPrevios && d.v.lectura !== "pronto" && <span className="inline-block h-3 w-28 animate-pulse rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} aria-label="Cargando sus partidos previos" />}
                       </p>
                       {d.v.esperado != null && d.v.lectura !== "pronto" && (() => {
@@ -199,7 +210,7 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
       </p>
       <table className="w-full text-[14px]" style={{ color: S.suave }}>
         <thead>
-          <tr className="text-[11px]" style={{ color: S.tenue }}>
+          <tr className="text-[12px]" style={{ color: S.tenue }}>
             <th className="py-1 text-left font-semibold">a esta altura</th>
             <th className="px-1 text-right font-semibold">hoy</th>
             <th className="px-1 text-right font-semibold" title={hab ? `Media de sus ${hab.n} últimos partidos, llevada a este minuto` : ""}>suele</th>
@@ -268,7 +279,7 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
         {bloque(nos === "L" ? "V" : "L", tend.suyas, el, yo, tend.he, false)}
       </div>
       <div className="mt-4">
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>Pases al último cuarto por tramos · hoy (lleno) y lo que suele (raya)</p>
+        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>Pases al último cuarto por tramos · hoy (lleno) y lo que suele (raya)</p>
         {/* 30/11/2026: la clave de las dos barras de cada tramo (primero nosotros, luego el rival), con su escudo. */}
         <p className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: S.suave }} aria-label="Leyenda">
           {([nos, nos === "L" ? "V" : "L"] as Lado[]).map((l) => (
@@ -292,8 +303,8 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
                   </div>
                 ))}
               </div>
-              <p className="mt-0.5 font-mono text-[11px] tabular-nums" style={{ color: S.texto }}>{tend.hy.bloques[i]}-{tend.he.bloques[i]}</p>
-              <p className="text-[10px]" style={{ color: S.tenue }}>{b.t}</p>
+              <p className="mt-0.5 font-mono text-[12px] tabular-nums" style={{ color: S.texto }}>{tend.hy.bloques[i]}-{tend.he.bloques[i]}</p>
+              <p className="text-[12px]" style={{ color: S.tenue }}>{b.t}</p>
             </div>
           ))}
         </div>
@@ -329,7 +340,12 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
           ancla: "sala-tendencia",
           tono: bueno ? "bien" : "mal",
           peso: Math.abs(d),
-          texto: `${esNuestro ? nuestroN : rivalN}: ${f.que.toLowerCase()} ${f.texto(f.hoy)}, ${d > 0 ? "más" : "menos"} de lo esperado (${f.texto(e)} = media de lo que suele y lo que le concede ${esNuestro ? rivalN : nuestroN}, en sus 5 últimos partidos de Opta, a este minuto)`,
+          /*
+           * 30/11/2026 (jueces): el mismo «suele» y «concede» que el bloque Pases de ese
+           * equipo, y de quién es la cifra, delante: antes salía «21 (la media 9)» del rival
+           * junto a «16 (suele 16)» nuestro y parecía la misma cuenta.
+           */
+          texto: `${esNuestro ? nuestroN : `${rivalN} (rival)`} · ${f.que.toLowerCase()}: ${f.texto(f.hoy)} hoy, ${d > 0 ? "más" : "menos"} de lo esperado (${f.texto(e)}: ${[f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" y ")}; 5 últimos partidos de Opta, a este minuto, sin saques)`,
         });
       }
     }
@@ -355,7 +371,7 @@ export function EnUnaMirada({ lista, cargando }: { lista: Conclusion[]; cargando
           {lista.map((c, i) => (
             <li key={i}>
               <a href={`#${c.ancla}`} className="block rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}`, color: S.texto }}>
-                <span className="mr-1.5 text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
+                <span className="mr-1.5 text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
                 {c.texto}
               </a>
             </li>

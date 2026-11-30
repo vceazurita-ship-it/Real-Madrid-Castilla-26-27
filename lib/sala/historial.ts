@@ -22,7 +22,8 @@
  * Cuentas puras, sin React.
  */
 
-import { enArea, type Lado, type Partido } from "@/lib/sala/modelo";
+import { mismoJugador } from "@/lib/informe-partido/modelo";
+import { enArea, reloj, rotuloJugador, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, pasesHasta, secuenciasUltimoCuarto } from "@/lib/sala/pases";
 
 export type Zonas = {
@@ -76,7 +77,7 @@ export function huella(p: Partido, lado: Lado, t = Infinity): Huella {
     if (x.fx >= 60 && x.fx < 83 && x.fy >= 30 && x.fy <= 70) z.entreLineas++;
     if (enArea(x.fx, x.fy) && !enArea(x.x, x.y)) z.area++;
     if (x.x < 66.7 && x.fx >= 66.7) carril[x.fy < 33.3 ? 0 : x.fy < 66.7 ? 1 : 2]++;
-    if (x.fx >= ULTIMO_CUARTO) bloques[bloqueDe(x.parte, x.min)]++;
+    if (x.fx >= ULTIMO_CUARTO) bloques[bloqueDe(x.parte, x.reloj)]++;
   }
   for (const e of p.eventos) {
     if (e.min > hasta) break;
@@ -158,17 +159,24 @@ export const alMinuto = (v: number, h: Huella, t: number) => (v * Math.min(t, h.
 /*  LOS DUELOS EN VIVO                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Cómo se mide cada duelo de /duelos en el campo: qué zona y de quién es el balón. */
+/**
+ * Cómo se mide cada duelo de /duelos en el campo: qué zona y de quién es el balón.
+ * 30/11/2026 (jueces: «17 de 34 entradas» frente a «36 llegadas» por la misma banda):
+ * aquí la banda cuenta TODO lo que se juega en ella dentro del último tercio (pases
+ * buenos que acaban ahí, vengan de donde vengan, y regates ganados); las «entradas
+ * al último tercio» de los avisos son sólo los pases que cruzan la raya desde fuera.
+ * Cada frase dice cuál de las dos cuenta.
+ */
 export const ZONA_DUELO: Record<string, { quien: "nuestro" | "suyo" | "los dos"; zona: keyof Zonas | "medio"; que: string }> = {
-  "band-lati": { quien: "nuestro", zona: "bandaDer", que: "llegadas por nuestra derecha" },
-  "bani-latd": { quien: "nuestro", zona: "bandaIzq", que: "llegadas por nuestra izquierda" },
+  "band-lati": { quien: "nuestro", zona: "bandaDer", que: "pases buenos y regates en el último tercio por nuestra derecha" },
+  "bani-latd": { quien: "nuestro", zona: "bandaIzq", que: "pases buenos y regates en el último tercio por nuestra izquierda" },
   "del-cen": { quien: "nuestro", zona: "area", que: "balones al área y remates desde ella" },
   "media-piv": { quien: "nuestro", zona: "entreLineas", que: "pases recibidos entre líneas" },
   medio: { quien: "los dos", zona: "medio", que: "pases y recuperaciones en el centro del campo" },
   "piv-media": { quien: "suyo", zona: "entreLineas", que: "lo que reciben entre nuestras líneas" },
   /* Su izquierda es nuestra derecha. */
-  "latd-bani": { quien: "suyo", zona: "bandaIzq", que: "sus llegadas por nuestra derecha" },
-  "lati-band": { quien: "suyo", zona: "bandaDer", que: "sus llegadas por nuestra izquierda" },
+  "latd-bani": { quien: "suyo", zona: "bandaIzq", que: "pases buenos y regates suyos en el último tercio por nuestra derecha" },
+  "lati-band": { quien: "suyo", zona: "bandaDer", que: "pases buenos y regates suyos en el último tercio por nuestra izquierda" },
   "cen-del": { quien: "suyo", zona: "area", que: "sus balones al área y remates desde ella" },
 };
 
@@ -223,4 +231,33 @@ export function duelosEnVivo(p: Partido, nuestro: Lado, t: number, yo: Habitual 
     }
     return { clave, hoy, esperado, lectura, texto: `${hoy} ${d.que}${esperado != null ? ` (a esta altura se esperaban ${uno(esperado)})` : ""}` };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/*  QUIÉN ESTÁ EN EL CAMPO                                             */
+/* ------------------------------------------------------------------ */
+
+const plano = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/**
+ * QUIÉN JUEGA DE VERDAD ESE DUELO (30/11/2026, jueces: salía «Yáñez» de extremo
+ * cuando entró en el 67′ por Leiva). El nombre de /duelos (once previsto) se
+ * cruza con las fichas de Opta y los cambios hasta el minuto que se ve: el
+ * titular que sigue, el que entró por él («Yáñez, por Leiva desde el 67′») o
+ * nada si aún no ha salido al campo. Con el rótulo sin ambigüedad de la sala.
+ */
+export function enElCampo(p: Partido, lado: Lado, nombre: string, t: number): string | null {
+  const candidatos = [...p.jugadores.values()].filter((j) => j.lado === lado && mismoJugador(j.nombre, nombre));
+  if (!candidatos.length) return null;
+  const j = candidatos.find((x) => plano(x.nombre) === plano(nombre)) ?? candidatos.find((x) => x.titular || x.minutos > 0) ?? candidatos[0];
+  const hayTitulares = [...p.jugadores.values()].some((x) => x.lado === lado && x.titular);
+  const sale = p.marcas.find((m) => m.tipo === "cambio" && m.jugador === j.id && m.min <= t);
+  const entra = p.marcas.find((m) => m.tipo === "cambio" && m.entra === j.id);
+  if (!hayTitulares || j.titular) {
+    if (!sale) return rotuloJugador(p, j.id);
+    const otro = sale.entra ? p.jugadores.get(sale.entra) : undefined;
+    return otro ? `${rotuloJugador(p, otro.id)}, por ${rotuloJugador(p, j.id)} desde el ${reloj(sale.reloj, sale.parte)}` : null;
+  }
+  if (entra && entra.min <= t) return `${rotuloJugador(p, j.id)}, desde el ${reloj(entra.reloj, entra.parte)}`;
+  return null;
 }
