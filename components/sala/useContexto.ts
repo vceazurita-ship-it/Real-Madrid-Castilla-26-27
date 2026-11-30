@@ -28,7 +28,8 @@ import { huella, type ResumenPartido } from "@/lib/sala/historial";
 import { golesHasta, partidoDe, type DocPartido } from "@/lib/sala/modelo";
 
 type Fila = Record<string, unknown>;
-const COPIA = "sala:resumen:v1:";
+/* v2 (30/11): el tiempo de juego continuo cambia los tramos de los partidos con mucho añadido. */
+const COPIA = "sala:resumen:v2:";
 const COPIA_DUELOS = "sala:duelos:v1:";
 
 function lee<T>(clave: string): T | undefined {
