@@ -7,26 +7,29 @@
  * cada línea, no dónde están cuando no hacen nada.
  *
  * - Línea de cada jugador por su puesto de Opta (Defender / Midfielder /
- *   Attacker); el portero, fuera; sin puesto, por su x mediana.
+ *   Attacker); el portero, fuera; sin puesto, la línea más cercana a su altura.
+ * - CENTRALES (revisión 30/11, tarde: «me parece que hay errores»): la altura
+ *   de la defensa es la de los defensas del carril central (16-52 m de ancho,
+ *   a menos de 15 m del más retrasado). Con los laterales dentro, con balón la
+ *   «defensa» salía por delante del medio (laterales a 65-70 m).
  * - Posición de cada jugador = la MEDIANA de x e y de sus acciones del tramo
  *   (con balón, sin balón o todas). Con menos de `minimo` acciones no cuenta.
- *   Los cambios se cuentan solos: un jugador sólo tiene acciones mientras está
- *   en el campo.
- * - Altura de una línea = la media de las medianas de sus jugadores, en metros
- *   desde su portería (campo 105 × 68). Distancias defensa–medio y
- *   medio–delantera, longitud del bloque (defensa a delantera) y anchura (de
+ *   Su papel (central, lateral…) sale de TODAS sus acciones. Los cambios se
+ *   cuentan solos: un jugador sólo tiene acciones mientras está en el campo.
+ * - Altura de una línea = la media de sus jugadores pesada por sus acciones,
+ *   en metros desde su portería (campo 105 × 68). Distancias centrales–medio y
+ *   medio–delantera, largo (su suma, sólo con las tres en orden) y anchura (de
  *   la y más a la derecha a la más a la izquierda de la línea).
+ * - SIN BALÓN se mide el equipo entero (`equipo`: percentiles 20/50/80 de sus
+ *   acciones defensivas): por jugador hay 3-8 y un delantero que repliega
+ *   salía por detrás del medio (desordenadas en 15 de 34 equipos).
  * - Fuera: los saques (banda, puerta), los córners y los 12 s que siguen a
  *   cada uno (con todos en el área, nadie está en su sitio) y lo que no es de
  *   un jugador de campo concreto (los «Corner» y «FreeKick» que Opta da a los
  *   dos equipos, los duelos aéreos, que son de los dos).
  * - Comprobado con 17 partidos (scripts/sala-lineas-prueba.cjs): CON balón las
- *   tres líneas salen en orden en 33 de 34 equipos (defensa ~47 m, 12 m hasta
- *   el medio, 13 m hasta la delantera, bloque ~23 m: más corto que con
- *   tracking, porque los defensas tocan el balón cuando suben y los delanteros
- *   cuando bajan). SIN balón hay pocas acciones y salen desordenadas en casi
- *   la mitad: es orientativo y las distancias que no salen en orden (el medio
- *   por detrás de la defensa) no se enseñan.
+ *   tres líneas salen en orden en los 34 equipos y el largo del equipo tiene
+ *   mediana 34 m (de 26 a 45). Por tramos de 15′ era ruido: va por partes.
  *
  * Coordenadas de Opta: x, y de 0 a 100 hacia la portería del que hace la
  * acción; y < 33,3 es su derecha. Las del que defiende también van hacia SU
@@ -36,7 +39,7 @@
  */
 
 import type { ResumenPartido } from "@/lib/sala/historial";
-import { BLOQUES, bloqueDe } from "@/lib/sala/pases";
+import { bloqueDe } from "@/lib/sala/pases";
 import { type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
 
 export const LARGO = 105;
@@ -61,8 +64,8 @@ export const MINIMO_SIN = 4;
 export const minimoDe = (modo: Modo) => (modo === "sin" ? MINIMO_SIN : MINIMO);
 /** Tras un córner (de cualquiera de los dos), 12 s fuera: todos en el área no es su sitio. */
 const TRAS_CORNER = 12 / 60;
-/** En un tramo de 15′ hay pocas acciones por jugador: basta con 3. */
-export const MINIMO_TRAMO = 3;
+/** En una parte hay la mitad de acciones: basta con 3. */
+const MINIMO_PARTE = 3;
 
 const esCorner = (e: Ev) => e.tipo === "Pass" && e.x >= 98.5 && (e.y <= 1.5 || e.y >= 98.5);
 
@@ -89,8 +92,14 @@ const mediana = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const percentil = (s: number[], p: number) => {
+  const i = (s.length - 1) * p;
+  const lo = Math.floor(i);
+  return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo);
+};
 
-export type JugadorLinea = { id: string; linea: Linea; /** metros desde su portería */ x: number; /** metros desde su banda derecha */ y: number; n: number };
+export type Papel = "central" | "lateral" | "medio" | "delantero";
+export type JugadorLinea = { id: string; linea: Linea; papel: Papel; /** metros desde su portería */ x: number; /** metros desde su banda derecha */ y: number; n: number };
 export type DatoLinea = { x: number; /** De su banda derecha a la izquierda; null con un solo jugador. */ ancho: number | null; desde: number; hasta: number; jugadores: number };
 export type Lineas = {
   lado: Lado;
@@ -104,6 +113,13 @@ export type Lineas = {
   bloque: number | null;
   /** Acciones que entran en la cuenta (de los jugadores que cuentan). */
   acciones: number;
+  /**
+   * El equipo entero (todas sus acciones del modo, sin el portero), en metros
+   * desde su portería: percentiles 20, 50 y 80. Sin balón es la medida buena:
+   * p50 = altura del bloque, p80 = hasta dónde presiona, p80 − p20 = su largo.
+   * Null con menos de 20 acciones.
+   */
+  equipo: { p20: number; p50: number; p80: number; n: number } | null;
 };
 
 /** La línea de un puesto de Opta (null: portero o desconocido). */
@@ -115,54 +131,94 @@ export function lineaDePuesto(puesto: string): Linea | "portero" | null {
   return null;
 }
 
-/** Sin puesto, por su x mediana (0-100) con todas sus acciones. */
-const lineaPorX = (x: number): Linea => (x < 38 ? "def" : x < 58 ? "med" : "del");
+/** Sin puesto: la línea cuya altura (con todas sus acciones) le queda más cerca. */
+const PUESTO_POR_X: Record<Linea, number> = { def: 38, med: 52, del: 66 };
+
+/** El carril central (de 16 a 52 m de ancho): ahí juegan los centrales; por fuera, los laterales. */
+const CARRIL = [16, 52] as const;
+/** Un «defensa» más de 15 m por delante del central más retrasado no está en la última línea (un defensa que juega de medio). */
+const POR_DELANTE = 15;
 
 export type Filtro = { desde: number; hasta: number; parte?: number; bloque?: number };
 
 const dentro = (e: Ev, f: Filtro) => e.min >= f.desde && e.min <= f.hasta && (!f.parte || e.parte === f.parte) && (f.bloque == null || bloqueDe(e.parte, e.reloj) === f.bloque);
 
-/** Las líneas de `lado` con las acciones del filtro. */
+/** Media de las posiciones pesada por las acciones de cada uno (el que jugó 10′ pesa menos). */
+const mediaPesada = (js: JugadorLinea[], k: "x" | "y") => js.reduce((a, j) => a + j[k] * j.n, 0) / js.reduce((a, j) => a + j.n, 0);
+
+/**
+ * Las líneas de `lado` con las acciones del filtro.
+ * - El papel de cada jugador (central, lateral, medio, delantero) sale de TODAS
+ *   sus acciones del tramo, para que no cambie al pasar de con a sin balón.
+ * - Su sitio (el punto) sale de las acciones del modo.
+ */
 export function lineasDe(p: Partido, lado: Lado, f: Filtro, modo: Modo, minimo = minimoDe(modo)): Lineas {
-  const porJugador = new Map<string, { x: number[]; y: number[] }>();
-  const todasX = new Map<string, number[]>();
-  for (const e of p.eventos) {
-    if (e.lado !== lado || !dentro(e, f) || trasCorner(p, e)) continue;
-    if (cuenta(e, "todas")) (todasX.get(e.jugador) ?? todasX.set(e.jugador, []).get(e.jugador)!).push(e.x);
-    if (!cuenta(e, modo)) continue;
-    const a = porJugador.get(e.jugador) ?? { x: [], y: [] };
+  const delModo = new Map<string, { x: number[]; y: number[] }>();
+  const todas = new Map<string, { x: number[]; y: number[] }>();
+  const mete = (m: Map<string, { x: number[]; y: number[] }>, e: Ev) => {
+    const a = m.get(e.jugador) ?? { x: [], y: [] };
     a.x.push(e.x);
     a.y.push(e.y);
-    porJugador.set(e.jugador, a);
+    m.set(e.jugador, a);
+  };
+  const delEquipo: number[] = [];
+  for (const e of p.eventos) {
+    if (e.lado !== lado || !dentro(e, f) || trasCorner(p, e)) continue;
+    if (cuenta(e, "todas")) mete(todas, e);
+    if (!cuenta(e, modo)) continue;
+    mete(delModo, e);
+    const j = p.jugadores.get(e.jugador);
+    if (lineaDePuesto(j?.puesto ?? "") !== "portero" && (!j || j.lado === lado)) delEquipo.push((e.x * LARGO) / 100);
   }
-  const jugadores: JugadorLinea[] = [];
-  let acciones = 0;
-  for (const [id, a] of porJugador) {
+  delEquipo.sort((a, b) => a - b);
+  const equipo = delEquipo.length >= 20 ? { p20: percentil(delEquipo, 0.2), p50: percentil(delEquipo, 0.5), p80: percentil(delEquipo, 0.8), n: delEquipo.length } : null;
+  type Pre = { id: string; puesto: Linea | null; x: number; y: number; n: number; xr: number; yr: number };
+  const pre: Pre[] = [];
+  for (const [id, a] of delModo) {
     if (a.x.length < minimo) continue;
     const j = p.jugadores.get(id);
     if (j && j.lado !== lado) continue;
     const porPuesto = lineaDePuesto(j?.puesto ?? "");
     if (porPuesto === "portero") continue;
-    const linea = porPuesto ?? lineaPorX(mediana(todasX.get(id) ?? a.x));
-    jugadores.push({ id, linea, x: (mediana(a.x) * LARGO) / 100, y: (mediana(a.y) * ANCHO) / 100, n: a.x.length });
-    acciones += a.x.length;
+    const r = todas.get(id) ?? a;
+    pre.push({ id, puesto: porPuesto, x: (mediana(a.x) * LARGO) / 100, y: (mediana(a.y) * ANCHO) / 100, n: a.x.length, xr: (mediana(r.x) * LARGO) / 100, yr: (mediana(r.y) * ANCHO) / 100 });
   }
+  /* Sin puesto: a la línea más cercana por su altura con todas sus acciones. */
+  const linea = (q: Pre): Linea => q.puesto ?? LINEAS.reduce((b, l) => (Math.abs(q.xr - PUESTO_POR_X[l]) < Math.abs(q.xr - PUESTO_POR_X[b]) ? l : b), "med" as Linea);
+  /* Los centrales: defensas por el carril central y no muy por delante del más retrasado. */
+  const defensas = pre.filter((q) => linea(q) === "def");
+  const porDentro = defensas.filter((q) => q.yr >= CARRIL[0] && q.yr <= CARRIL[1]);
+  const fondo = porDentro.length ? Math.min(...porDentro.map((q) => q.xr)) : 0;
+  let centrales = new Set(porDentro.filter((q) => q.xr - fondo <= POR_DELANTE).map((q) => q.id));
+  /* Sin ninguno por dentro (pocos datos): los dos defensas más retrasados. */
+  if (!centrales.size) centrales = new Set([...defensas].sort((a, b) => a.xr - b.xr).slice(0, 2).map((q) => q.id));
+  const jugadores: JugadorLinea[] = pre.map((q) => {
+    const l = linea(q);
+    return { id: q.id, linea: l, papel: l === "def" ? (centrales.has(q.id) ? "central" : "lateral") : l === "med" ? "medio" : "delantero", x: q.x, y: q.y, n: q.n };
+  });
+  const acciones = jugadores.reduce((a, j) => a + j.n, 0);
   const lineas = {} as Record<Linea, DatoLinea | null>;
   for (const l of LINEAS) {
     const suyos = jugadores.filter((j) => j.linea === l);
-    if (!suyos.length) {
+    /* La altura de la defensa, sólo con los centrales; su anchura, de lateral a lateral. */
+    const altura = l === "def" ? suyos.filter((j) => j.papel === "central") : suyos;
+    if (!altura.length) {
       lineas[l] = null;
       continue;
     }
     const ys = suyos.map((j) => j.y);
-    lineas[l] = { x: media(suyos.map((j) => j.x)), ancho: suyos.length >= 2 ? Math.max(...ys) - Math.min(...ys) : null, desde: Math.min(...ys), hasta: Math.max(...ys), jugadores: suyos.length };
+    lineas[l] = { x: mediaPesada(altura, "x"), ancho: suyos.length >= 2 ? Math.max(...ys) - Math.min(...ys) : null, desde: Math.min(...ys), hasta: Math.max(...ys), jugadores: suyos.length };
   }
-  /* Una distancia sólo si las dos líneas salen en orden (con el medio por detrás de la defensa no hay «distancia entre líneas» que dar). */
+  /* Una distancia sólo si las dos líneas salen en orden (con el medio por detrás de los centrales no hay «distancia entre líneas» que dar). */
   const d = (a: Linea, b: Linea) => {
     const v = lineas[a] && lineas[b] ? lineas[b]!.x - lineas[a]!.x : null;
     return v != null && v > 0 ? v : null;
   };
-  return { lado, modo, jugadores, lineas, defMed: d("def", "med"), medDel: d("med", "del"), bloque: d("def", "del"), acciones };
+  const defMed = d("def", "med");
+  const medDel = d("med", "del");
+  /* El largo, de los centrales a la delantera, sólo con las tres en orden: si no, dos cifras que no suman. */
+  const bloque = defMed != null && medDel != null ? defMed + medDel : null;
+  return { lado, modo, jugadores, lineas, defMed, medDel, bloque, acciones, equipo };
 }
 
 /** Hasta el minuto t (el directo o la repetición). */
@@ -170,14 +226,18 @@ export const lineasHasta = (p: Partido, lado: Lado, t: number, modo: Modo) => li
 
 export type TramoLineas = { etiqueta: string; L: Lineas | null; V: Lineas | null };
 
-/** Por bloques de 15′ del reloj (como el resto de la sala), hasta el minuto t: el bloque en curso, con lo ya jugado. Sin jugadores que cuenten, null. */
-export function lineasPorTramo(p: Partido, t: number, modo: Modo): TramoLineas[] {
-  return BLOQUES.map((b, i) => {
+/**
+ * Por partes, hasta el minuto t. Antes iba por tramos de 15′, pero con 3-8
+ * acciones por jugador el bloque saltaba de 1 m a 58 m entre tramos: ruido.
+ * Una parte da acciones de sobra para comparar.
+ */
+export function lineasPorParte(p: Partido, t: number, modo: Modo): TramoLineas[] {
+  return [1, 2].map((parte) => {
     const de = (l: Lado) => {
-      const r = lineasDe(p, l, { desde: 0, hasta: t, bloque: i }, modo, MINIMO_TRAMO);
+      const r = lineasDe(p, l, { desde: 0, hasta: t, parte }, modo, MINIMO_PARTE);
       return r.jugadores.length ? r : null;
     };
-    return { etiqueta: b.t, L: de("L"), V: de("V") };
+    return { etiqueta: parte === 1 ? "1.ª parte" : "2.ª parte", L: de("L"), V: de("V") };
   });
 }
 
@@ -186,7 +246,21 @@ export function lineasPorTramo(p: Partido, t: number, modo: Modo): TramoLineas[]
 /* ------------------------------------------------------------------ */
 
 /** Las cifras de un equipo en un partido entero, en metros (lo que se guarda en el aparato). */
-export type CifrasLineas = { def: number | null; med: number | null; del: number | null; defMed: number | null; medDel: number | null; bloque: number | null; anchoDef: number | null; anchoMed: number | null; acciones: number };
+export type CifrasLineas = {
+  def: number | null;
+  med: number | null;
+  del: number | null;
+  defMed: number | null;
+  medDel: number | null;
+  bloque: number | null;
+  anchoDef: number | null;
+  anchoMed: number | null;
+  acciones: number;
+  /** El equipo entero: altura (mediana), presión (p80) y largo (p80 − p20) de sus acciones. */
+  altura: number | null;
+  presion: number | null;
+  largo: number | null;
+};
 export type ResumenLineas = Record<Modo, CifrasLineas>;
 
 const r1 = (v: number | null | undefined) => (v == null ? null : Math.round(v * 10) / 10);
@@ -202,6 +276,9 @@ export function cifras(l: Lineas): CifrasLineas {
     anchoDef: r1(l.lineas.def?.ancho),
     anchoMed: r1(l.lineas.med?.ancho),
     acciones: l.acciones,
+    altura: r1(l.equipo?.p50),
+    presion: r1(l.equipo?.p80),
+    largo: r1(l.equipo ? l.equipo.p80 - l.equipo.p20 : null),
   };
 }
 
@@ -216,7 +293,7 @@ export type Suele = { n: number; c: Record<Modo, CifrasLineas> };
 /** La media de varios resúmenes (cada cifra, con los partidos que la tienen). */
 export function mediaResumenes(lista: ResumenLineas[]): Suele | null {
   if (!lista.length) return null;
-  const claves: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed", "acciones"];
+  const claves: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed", "acciones", "altura", "presion", "largo"];
   const c = {} as Record<Modo, CifrasLineas>;
   for (const modo of ["sin", "con", "todas"] as Modo[]) {
     const o = {} as Record<keyof CifrasLineas, number | null>;
@@ -240,27 +317,46 @@ export function sueleLineas(equipo: string, lista: ResumenPartido[]): Suele | nu
 /* ------------------------------------------------------------------ */
 
 const m0 = (v: number) => `${Math.round(Math.abs(v))} m`;
+const arriba = (d: number) => `${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`;
+const junta = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs[0] ?? "");
 
 /**
  * Una línea de conclusión: hoy contra lo habitual (si lo hay) o, sin él, cómo
- * es el bloque. `quien` es el sujeto («defendemos» / «el Murcia defiende»).
- * Sólo se nombra lo que se separa al menos 2 m.
+ * es el bloque. Sólo se nombra lo que se separa al menos 2-3 m.
+ * - Con balón: los centrales, los metros entre líneas y el largo del equipo.
+ * - Sin balón: dónde defiende el equipo (la mediana de sus acciones
+ *   defensivas), hasta dónde presiona y los centrales.
  */
 export function conclusion(hoy: CifrasLineas, suele: CifrasLineas | null, nosotros: boolean, nombre: string, modo: Modo): string | null {
-  const verbo = modo === "sin" ? (nosotros ? "defendemos" : "defiende") : nosotros ? "jugamos" : "juega";
-  const fase = modo === "con" ? ", con balón," : "";
-  const sujeto = nosotros ? `Hoy${fase} ${verbo}` : `Hoy${fase} ${nombre} ${verbo}`;
-  if (hoy.def == null) return null;
-  if (suele && suele.def != null) {
-    const partes: string[] = [];
-    const dAltura = hoy.def - suele.def;
-    partes.push(Math.abs(dAltura) >= 2 ? `${m0(dAltura)} más ${dAltura > 0 ? "arriba" : "abajo"} que de costumbre` : "a la altura de costumbre");
-    if (hoy.defMed != null && suele.defMed != null && Math.abs(hoy.defMed - suele.defMed) >= 2) partes.push(`con ${m0(hoy.defMed - suele.defMed)} ${hoy.defMed > suele.defMed ? "más" : "menos"} entre defensa y medio`);
-    if (hoy.bloque != null && suele.bloque != null && Math.abs(hoy.bloque - suele.bloque) >= 3) partes.push(`el bloque ${hoy.bloque > suele.bloque ? "más largo" : "más corto"} (${Math.round(hoy.bloque)} m; suele ${Math.round(suele.bloque)})`);
-    return `${sujeto} ${partes.length > 2 ? `${partes[0]}, ${partes[1]} y ${partes[2]}` : partes.join(" y ")}.`;
+  const su = nosotros ? "nuestra" : "su";
+  if (modo === "sin") {
+    if (hoy.altura == null) return null;
+    const sujeto = nosotros ? "Hoy defendemos" : `Hoy ${nombre} defiende`;
+    if (suele?.altura != null) {
+      const partes: string[] = [];
+      const d = hoy.altura - suele.altura;
+      partes.push(Math.abs(d) >= 2 ? `${arriba(d)} que de costumbre` : "a la altura de costumbre");
+      if (hoy.presion != null && suele.presion != null && Math.abs(hoy.presion - suele.presion) >= 3) partes.push(`${nosotros ? "presionamos" : "presiona"} ${arriba(hoy.presion - suele.presion)}`);
+      if (hoy.largo != null && suele.largo != null && Math.abs(hoy.largo - suele.largo) >= 3) partes.push(`con el bloque ${hoy.largo > suele.largo ? "más largo" : "más corto"} (${Math.round(hoy.largo)} m; suele ${Math.round(suele.largo)})`);
+      return `${sujeto} ${junta(partes)}.`;
+    }
+    const t = [`a ${Math.round(hoy.altura)} m de ${su} portería`];
+    if (hoy.presion != null) t.push(`${nosotros ? "presionamos" : "presiona"} hasta los ${Math.round(hoy.presion)} m`);
+    if (hoy.def != null) t.push(`${nosotros ? "tenemos" : "tiene"} los centrales a ${Math.round(hoy.def)} m`);
+    return `${sujeto} ${junta(t)}.`;
   }
-  const trozos = [`con la defensa a ${Math.round(hoy.def)} m de su portería`];
-  if (hoy.defMed != null) trozos.push(`${Math.round(hoy.defMed)} m hasta el medio`);
-  if (hoy.bloque != null) trozos.push(`un bloque de ${Math.round(hoy.bloque)} m`);
-  return `${sujeto} ${trozos.join(", ")}.`;
+  if (hoy.def == null) return null;
+  const sujeto = nosotros ? "Hoy, con balón, jugamos" : `Hoy, con balón, ${nombre} juega`;
+  if (suele?.def != null) {
+    const partes: string[] = [];
+    const d = hoy.def - suele.def;
+    partes.push(Math.abs(d) >= 2 ? `con los centrales ${arriba(d)} que de costumbre` : "con los centrales a la altura de costumbre");
+    if (hoy.defMed != null && suele.defMed != null && Math.abs(hoy.defMed - suele.defMed) >= 2) partes.push(`${m0(hoy.defMed - suele.defMed)} ${hoy.defMed > suele.defMed ? "más" : "menos"} entre centrales y medio`);
+    if (hoy.bloque != null && suele.bloque != null && Math.abs(hoy.bloque - suele.bloque) >= 3) partes.push(`el equipo ${hoy.bloque > suele.bloque ? "más largo" : "más corto"} (${Math.round(hoy.bloque)} m; suele ${Math.round(suele.bloque)})`);
+    return `${sujeto} ${junta(partes)}.`;
+  }
+  const t = [`con los centrales a ${Math.round(hoy.def)} m de ${su} portería`];
+  if (hoy.defMed != null) t.push(`${Math.round(hoy.defMed)} m hasta el medio`);
+  if (hoy.bloque != null) t.push(`${Math.round(hoy.bloque)} m de los centrales a la delantera`);
+  return `${sujeto} ${junta(t)}.`;
 }

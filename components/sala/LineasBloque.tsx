@@ -4,25 +4,30 @@
  * LÍNEAS Y BLOQUE EN LA SALA (30/11/2026, el analista: «¿tenemos en la app
  * las distancias de líneas? Si no, ¿podemos añadir ese análisis?»).
  *
- * Para los dos equipos: la altura de su defensa, medio y delantera, los metros
- * entre ellas, lo largo y ancho del bloque, con balón o sin él, hoy contra lo
- * que suele (sus 5 últimos partidos de Opta, sólo en los del Castilla) y por
- * tramos de 15′ (¿se estira?). APROXIMADO: sale del evento a evento (dónde
- * tocan el balón o defienden), no de tracking. Las cuentas, en lib/sala/lineas.ts.
+ * Rehecho el 30/11 tras «me parece que hay errores y no lo explica bien»:
+ * - La altura de la defensa es la de los CENTRALES: con los laterales dentro,
+ *   con balón la «defensa» salía por delante del medio (laterales a 65-70 m).
+ * - Dos fases y cada una con su medida: CON balón, las líneas de sus
+ *   jugadores (centrales, medio, delantera); SIN balón, dónde defiende el
+ *   equipo entero (la franja de sus acciones defensivas), porque por jugador
+ *   hay 3-8 acciones y un delantero que repliega salía por detrás del medio.
+ * - Por partes en vez de tramos de 15′ (saltaba de 1 m a 58 m: ruido).
+ * - «Cómo se lee» con lo que es cada número.
+ * Las cuentas, en lib/sala/lineas.ts. APROXIMADO: evento a evento, no tracking.
  */
 
 import { useMemo, useState } from "react";
 
 import { Lineas as LineasCampo, NombreEquipo, Panel, Pastilla, S } from "@/components/sala/piezas";
-import { ANCHO, LARGO, LINEAS, NOMBRE_LINEA, conclusion, cifras, lineasDe, lineasPorTramo, type CifrasLineas, type Linea, type Lineas, type Modo, type Suele } from "@/lib/sala/lineas";
+import { ANCHO, LARGO, cifras, conclusion, lineasDe, lineasPorParte, type CifrasLineas, type Lineas, type Modo, type Papel, type Suele } from "@/lib/sala/lineas";
 import { nombreEquipoCorto, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 
-const MODOS: { k: Modo; t: string; d: string }[] = [
-  { k: "con", t: "Con balón", d: "pases, conducciones, regates, remates y toques" },
-  { k: "sin", t: "Sin balón", d: "entradas, intercepciones, recuperaciones, despejes, duelos defensivos y protecciones del balón" },
-  { k: "todas", t: "Todas", d: "con y sin balón juntas" },
+type Fase = Exclude<Modo, "todas">;
+const FASES: { k: Fase; t: string; d: string }[] = [
+  { k: "con", t: "Con balón", d: "cómo se coloca cuando tiene el balón: pases, conducciones, regates, remates y toques" },
+  { k: "sin", t: "Sin balón", d: "dónde defiende: entradas, intercepciones, recuperaciones, despejes y duelos defensivos" },
 ];
-const ROTULO: Record<Linea, string> = { def: "DEF", med: "MED", del: "DEL" };
+const PAPEL: Record<Papel, string> = { central: "central", lateral: "lateral", medio: "medio", delantero: "delantero" };
 
 const m0 = (v: number) => `${Math.round(v)} m`;
 const signo = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.round(Math.abs(d))} m`;
@@ -31,24 +36,42 @@ const px = (x: number) => x * 10;
 const py = (y: number) => (ANCHO - y) * 10;
 
 type SueleLados = { L: Suele | null; V: Suele | null };
+type Dato = { t: string; v: number | null; s: number | null; ayuda: string };
+
+/** Las cifras de cada fase, con lo que significa cada una (el título de la tarjeta). */
+function datosDe(fase: Fase, c: CifrasLineas, s: CifrasLineas | null): Dato[] {
+  const d =
+    fase === "con"
+      ? [
+          { t: "Centrales", v: c.def, s: s?.def ?? null, ayuda: "Metros desde su portería a los que tocan el balón sus centrales: lo alto que empieza la salida." },
+          { t: "Centrales – medio", v: c.defMed, s: s?.defMed ?? null, ayuda: "Metros entre los centrales y la línea de medios." },
+          { t: "Medio – delantera", v: c.medDel, s: s?.medDel ?? null, ayuda: "Metros entre la línea de medios y la delantera (extremos y puntas)." },
+          { t: "Largo del equipo", v: c.bloque, s: s?.bloque ?? null, ayuda: "De los centrales a la delantera: la suma de las dos distancias." },
+          { t: "Ancho de la defensa", v: c.anchoDef, s: s?.anchoDef ?? null, ayuda: "De lateral a lateral: cuánto abren el campo." },
+          { t: "Ancho del medio", v: c.anchoMed, s: s?.anchoMed ?? null, ayuda: "Del medio más a la derecha al más a la izquierda." },
+        ]
+      : [
+          { t: "Altura del bloque", v: c.altura, s: s?.altura ?? null, ayuda: "La mitad de sus acciones defensivas pasan por detrás de esta altura y la otra mitad por delante." },
+          { t: "Hasta dónde presiona", v: c.presion, s: s?.presion ?? null, ayuda: "Sólo 2 de cada 10 acciones defensivas pasan por delante de esta altura: su presión más alta habitual." },
+          { t: "Largo del bloque", v: c.largo, s: s?.largo ?? null, ayuda: "Lo que ocupa la franja donde pasan 6 de cada 10 acciones defensivas. Más corto = más junto." },
+          { t: "Centrales", v: c.def, s: s?.def ?? null, ayuda: "Metros desde su portería a los que defienden sus centrales." },
+        ];
+  return d.filter((x) => x.v != null);
+}
 
 export function LineasBloque({ p, t, v, suele }: { p: Partido; t: number; v: Ventana; suele?: SueleLados }) {
-  const [modo, setModo] = useState<Modo>("con");
+  const [fase, setFase] = useState<Fase>("con");
   const hoy = useMemo(() => {
     const f = { desde: v.desde, hasta: Math.min(v.hasta, t), parte: v.parte };
-    return { L: lineasDe(p, "L", f, modo), V: lineasDe(p, "V", f, modo) };
-  }, [p, t, v.desde, v.hasta, v.parte, modo]);
-  const tramos = useMemo(() => lineasPorTramo(p, t, modo), [p, t, modo]);
+    return { L: lineasDe(p, "L", f, fase), V: lineasDe(p, "V", f, fase) };
+  }, [p, t, v.desde, v.hasta, v.parte, fase]);
+  const partes = useMemo(() => lineasPorParte(p, t, fase), [p, t, fase]);
 
   if (!hoy.L.jugadores.length && !hoy.V.jugadores.length) return null;
   const orden: Lado[] = p.nuestro === "V" ? ["V", "L"] : ["L", "V"];
   const nSuele = Math.max(suele?.L?.n ?? 0, suele?.V?.n ?? 0);
   const frases = orden
-    .map((l) => {
-      const c = cifras(hoy[l]);
-      const s = suele?.[l]?.c[modo] ?? null;
-      return { l, texto: conclusion(c, s, p.nuestro === l, nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre), modo) };
-    })
+    .map((l) => ({ l, texto: conclusion(cifras(hoy[l]), suele?.[l]?.c[fase] ?? null, p.nuestro === l, nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre), fase) }))
     .filter((x): x is { l: Lado; texto: string } => !!x.texto);
 
   return (
@@ -57,13 +80,13 @@ export function LineasBloque({ p, t, v, suele }: { p: Partido; t: number; v: Ven
       titulo="Líneas y bloque"
       detalle={
         <>
-          <b style={{ color: S.oro }}>Aproximado</b>: dónde tocan el balón o defienden los jugadores de cada línea (la mediana de sus acciones del evento a evento de Opta); no es tracking. Línea por el puesto de Opta, sin el portero. Metros desde su portería; ataca hacia la derecha · {v.nombre}.
+          <b style={{ color: S.oro }}>Aproximado</b>: sale de dónde tocan el balón o defienden (evento a evento de Opta), no de tracking. Metros desde su propia portería · {v.nombre}.
         </>
       }
       derecha={
         <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="Con o sin balón">
-          {MODOS.map((m) => (
-            <Pastilla key={m.k} activa={modo === m.k} onClick={() => setModo(m.k)} titulo={m.d}>
+          {FASES.map((m) => (
+            <Pastilla key={m.k} activa={fase === m.k} onClick={() => setFase(m.k)} titulo={m.d}>
               {m.t}
             </Pastilla>
           ))}
@@ -82,36 +105,71 @@ export function LineasBloque({ p, t, v, suele }: { p: Partido; t: number; v: Ven
           ))}
         </div>
       )}
-      <p className="mt-1 text-[13px]" style={{ color: S.tenue }}>
-        {MODOS.find((m) => m.k === modo)?.t}: {MODOS.find((m) => m.k === modo)?.d}. Cuenta el jugador con {modo === "sin" ? 4 : 5} acciones o más; fuera los saques y los 12 s tras cada córner.
-        {modo === "sin" && " Sin balón hay pocas acciones por jugador: es orientativo."}
-        {nSuele > 0 && ` «Suele» = media de sus ${nSuele} últimos partidos de Opta.`}
-      </p>
+
+      <ComoSeLee fase={fase} nSuele={nSuele} />
 
       <div className="mt-3 grid min-w-0 gap-4 lg:grid-cols-2">
         {orden.map((l) => (
-          <Equipo key={l} p={p} l={l} hoy={hoy[l]} suele={suele?.[l]?.c[modo] ?? null} />
+          <Equipo key={l} p={p} l={l} fase={fase} hoy={hoy[l]} suele={suele?.[l]?.c[fase] ?? null} />
         ))}
       </div>
 
-      <Evolucion p={p} tramos={tramos} orden={orden} />
+      <PorPartes p={p} partes={partes} orden={orden} fase={fase} />
     </Panel>
   );
 }
 
-function Equipo({ p, l, hoy, suele }: { p: Partido; l: Lado; hoy: Lineas; suele: CifrasLineas | null }) {
+function ComoSeLee({ fase, nSuele }: { fase: Fase; nSuele: number }) {
+  return (
+    <details className="mt-2 rounded-lg px-3 py-2 text-[13.5px] leading-6" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}`, color: S.suave }}>
+      <summary className="cursor-pointer font-semibold" style={{ color: S.texto }}>
+        Cómo se lee
+      </summary>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        <li>Cada círculo es un jugador, con su dorsal, en el punto central de sus acciones {fase === "con" ? "con balón" : "defensivas"} (la mediana: la mitad de sus acciones por delante y la mitad por detrás). Cuenta el jugador con {fase === "sin" ? 4 : 5} acciones o más. El portero no entra.</li>
+        <li>Las líneas salen del puesto de Opta. Los <b>centrales</b> son los defensas del carril central; los <b>laterales</b> (círculo con trazo) van por fuera y no cuentan para la altura de la defensa, porque con balón suben hasta la altura de los medios.</li>
+        {fase === "con" ? (
+          <li>
+            <b>Con balón</b>: las barras verticales son los centrales, el medio y la delantera, con su altura arriba; abajo, los metros entre ellas. «Largo del equipo» va de los centrales a la delantera. Se ve cómo se coloca para atacar.
+          </li>
+        ) : (
+          <li>
+            <b>Sin balón</b>: por jugador hay pocas acciones defensivas (un delantero que repliega aparece detrás del medio), así que se mide el equipo entero. La franja sombreada es donde pasan 6 de cada 10 de sus acciones defensivas. La raya del centro marca la altura del bloque; el borde de delante, hasta dónde presiona.
+          </li>
+        )}
+        <li>Fuera de la cuenta: los saques de banda y de puerta, y los 12 s que siguen a cada córner, porque con todos en el área nadie está en su sitio.</li>
+        {nSuele > 0 && <li>Raya discontinua y «suele»: la media de sus {nSuele} últimos partidos de Opta.</li>}
+      </ul>
+    </details>
+  );
+}
+
+function Equipo({ p, l, fase, hoy, suele }: { p: Partido; l: Lado; fase: Fase; hoy: Lineas; suele: CifrasLineas | null }) {
   const color = l === "L" ? p.local.color : p.visitante.color;
   const c = cifras(hoy);
   if (!hoy.jugadores.length) return null;
-  const datos: { t: string; v: number | null; s: number | null; alto?: boolean }[] = [
-    { t: "Altura de la defensa", v: c.def, s: suele?.def ?? null, alto: true },
-    { t: "Defensa – medio", v: c.defMed, s: suele?.defMed ?? null },
-    { t: "Medio – delantera", v: c.medDel, s: suele?.medDel ?? null },
-    { t: "Largo del bloque", v: c.bloque, s: suele?.bloque ?? null },
-    { t: "Ancho de la defensa", v: c.anchoDef, s: suele?.anchoDef ?? null },
-    { t: "Ancho del medio", v: c.anchoMed, s: suele?.anchoMed ?? null },
-  ].filter((d) => d.v != null);
+  const datos = datosDe(fase, c, suele);
   const arriba = 80;
+  const nombre = nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
+  /* Lo que se pinta de cada fase: con balón, las tres líneas; sin balón, la franja del equipo y los centrales. */
+  const barras: { k: string; x: number; rot: string; fila: number; desde: number; hasta: number }[] = [];
+  if (fase === "con") {
+    const fila: Record<string, number> = { def: 0, med: 1, del: 0 };
+    (["def", "med", "del"] as const).forEach((k) => {
+      const d = hoy.lineas[k];
+      if (!d) return;
+      const suyos = hoy.jugadores.filter((j) => j.linea === k && (k !== "def" || j.papel === "central"));
+      const ys = suyos.map((j) => j.y);
+      barras.push({ k, x: d.x, rot: `${k === "def" ? "CEN" : k === "med" ? "MED" : "DEL"} ${m0(d.x)}`, fila: fila[k], desde: Math.min(...ys), hasta: Math.max(...ys) });
+    });
+  } else if (hoy.lineas.def) {
+    const cs = hoy.jugadores.filter((j) => j.papel === "central").map((j) => j.y);
+    if (cs.length) barras.push({ k: "def", x: hoy.lineas.def.x, rot: `CEN ${m0(hoy.lineas.def.x)}`, fila: 0, desde: Math.min(...cs), hasta: Math.max(...cs) });
+  }
+  const eq = hoy.equipo;
+  const suelePos: number[] = fase === "con" ? [suele?.def, suele?.med, suele?.del].filter((x): x is number => x != null) : [suele?.altura, suele?.def].filter((x): x is number => x != null);
+  const resumen = fase === "con" ? barras.map((b) => b.rot.replace("CEN", "centrales").replace("MED", "medio").replace("DEL", "delantera")).join(", ") : eq ? `bloque a ${m0(eq.p50)}, presión hasta ${m0(eq.p80)}` : "";
+
   return (
     <div className="min-w-0 rounded-xl p-3" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
@@ -120,58 +178,68 @@ function Equipo({ p, l, hoy, suele }: { p: Partido; l: Lado; hoy: Lineas; suele:
           {hoy.acciones} acciones · {hoy.jugadores.length} jugadores
         </span>
       </div>
-      <svg viewBox={`-20 ${-arriba - 10} 1090 ${680 + arriba + 70}`} className="mt-2 block h-auto w-full" role="img" aria-label={`Líneas de ${nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre)}: ${LINEAS.map((k) => (hoy.lineas[k] ? `${NOMBRE_LINEA[k]} a ${m0(hoy.lineas[k]!.x)}` : "")).filter(Boolean).join(", ")}`}>
+      <svg viewBox={`-20 ${-arriba - 10} 1090 ${680 + arriba + 70}`} className="mt-2 block h-auto w-full" role="img" aria-label={`${nombre}, ${fase === "con" ? "con balón" : "sin balón"}: ${resumen}`}>
         <rect x="0" y="0" width="1050" height="680" fill="#082A1F" />
         <LineasCampo />
-        {/* Lo que suele: la raya discontinua de cada línea. */}
-        {suele &&
-          LINEAS.map((k) => {
-            const sx = suele[k];
-            return sx == null ? null : (
-              <line key={`s${k}`} x1={px(sx)} y1="6" x2={px(sx)} y2="674" stroke="#fff" strokeOpacity="0.55" strokeWidth="3" strokeDasharray="12 10">
-                <title>{`${NOMBRE_LINEA[k]}: suele a ${m0(sx)}`}</title>
-              </line>
-            );
-          })}
-        {/* Las tres líneas de hoy, del jugador más a la derecha al más a la izquierda. */}
-        {LINEAS.map((k) => {
-          const d = hoy.lineas[k];
-          if (!d) return null;
-          return (
-            <g key={k}>
-              <rect x={px(d.x) - 5} y={py(d.hasta) - 26} width="10" height={Math.max(10, (d.hasta - d.desde) * 10) + 52} rx="5" fill={color} fillOpacity="0.85" />
-              {/* El del medio, una fila más arriba: con 7 m entre líneas los rótulos se pisaban. */}
-              <text x={px(d.x)} y={k === "med" ? -50 : -14} textAnchor="middle" fontSize="30" fontWeight="800" fill={S.texto}>
-                {ROTULO[k]} {m0(d.x)}
-              </text>
-            </g>
-          );
-        })}
-        {/* Los jugadores en su mediana, con el dorsal. */}
+        <text x="8" y="668" fontSize="20" fill="#fff" fillOpacity="0.5">su portería</text>
+        <text x="1042" y="668" textAnchor="end" fontSize="20" fill="#fff" fillOpacity="0.5">ataca →</text>
+        {/* Sin balón: la franja donde pasan 6 de cada 10 acciones defensivas y la altura del bloque. */}
+        {fase === "sin" && eq && (
+          <g>
+            <rect x={px(eq.p20)} y="0" width={px(eq.p80 - eq.p20)} height="680" fill={color} fillOpacity="0.22" />
+            <line x1={px(eq.p20)} y1="0" x2={px(eq.p20)} y2="680" stroke={color} strokeWidth="3" strokeOpacity="0.6" />
+            <line x1={px(eq.p80)} y1="0" x2={px(eq.p80)} y2="680" stroke={color} strokeWidth="5" />
+            <line x1={px(eq.p50)} y1="0" x2={px(eq.p50)} y2="680" stroke="#fff" strokeWidth="4" />
+            <text x={px(eq.p50)} y="-50" textAnchor="middle" fontSize="28" fontWeight="800" fill={S.texto}>
+              BLOQUE {m0(eq.p50)}
+            </text>
+            <text x={px(eq.p80)} y="-14" textAnchor="middle" fontSize="26" fontWeight="800" fill={S.oro}>
+              PRESIÓN {m0(eq.p80)}
+            </text>
+            <title>{`6 de cada 10 acciones defensivas, entre ${m0(eq.p20)} y ${m0(eq.p80)} de su portería`}</title>
+          </g>
+        )}
+        {/* Lo que suele: rayas discontinuas. */}
+        {suelePos.map((sx, i) => (
+          <line key={`s${i}`} x1={px(sx)} y1="6" x2={px(sx)} y2="674" stroke="#fff" strokeOpacity="0.5" strokeWidth="3" strokeDasharray="12 10">
+            <title>{`suele: ${m0(sx)}`}</title>
+          </line>
+        ))}
+        {barras.map((b) => (
+          <g key={b.k}>
+            <rect x={px(b.x) - 5} y={py(b.hasta) - 26} width="10" height={Math.max(10, (b.hasta - b.desde) * 10) + 52} rx="5" fill={color} fillOpacity="0.85" />
+            <text x={px(b.x)} y={fase === "sin" ? -14 : b.fila ? -50 : -14} textAnchor="middle" fontSize="28" fontWeight="800" fill={S.texto}>
+              {b.rot}
+            </text>
+          </g>
+        ))}
         {hoy.jugadores.map((j) => {
           const dorsal = p.jugadores.get(j.id)?.dorsal ?? "";
+          const lateral = j.papel === "lateral";
           return (
             <g key={j.id}>
-              <circle cx={px(j.x)} cy={py(j.y)} r="17" fill="#04131c" stroke={color} strokeWidth="4" />
+              <circle cx={px(j.x)} cy={py(j.y)} r="17" fill={lateral ? "none" : "#04131c"} stroke={color} strokeWidth="4" strokeDasharray={lateral ? "6 4" : undefined} />
               <text x={px(j.x)} y={py(j.y) + 7} textAnchor="middle" fontSize="19" fontWeight="800" fill="#fff">
                 {dorsal}
               </text>
-              <title>{`${rotuloJugador(p, j.id) || "?"} · ${NOMBRE_LINEA[j.linea]} · ${m0(j.x)} de su portería · ${j.n} acciones`}</title>
+              <title>{`${rotuloJugador(p, j.id) || "?"} · ${PAPEL[j.papel]} · ${m0(j.x)} de su portería · ${j.n} acciones`}</title>
             </g>
           );
         })}
-        {/* Los metros entre líneas y lo largo del bloque, abajo. */}
-        {(
-          [
-            ["def", "med", c.defMed, 712],
-            ["med", "del", c.medDel, 712],
-          ] as [Linea, Linea, number | null, number][]
-        ).map(([a, b, dist, y]) => {
-          const xa = hoy.lineas[a]?.x;
-          const xb = hoy.lineas[b]?.x;
+        {/* Con balón: los metros entre líneas, abajo. Sin balón: el largo de la franja. */}
+        {(fase === "con"
+          ? ([
+              [hoy.lineas.def?.x, hoy.lineas.med?.x, c.defMed],
+              [hoy.lineas.med?.x, hoy.lineas.del?.x, c.medDel],
+            ] as [number | undefined, number | undefined, number | null][])
+          : eq
+            ? ([[eq.p20, eq.p80, eq.p80 - eq.p20]] as [number, number, number][])
+            : []
+        ).map(([xa, xb, dist], i) => {
           if (dist == null || xa == null || xb == null) return null;
+          const y = 712;
           return (
-            <g key={a + b}>
+            <g key={i}>
               <line x1={px(xa)} y1={y - 22} x2={px(xb)} y2={y - 22} stroke={S.oro} strokeWidth="3" />
               <line x1={px(xa)} y1={y - 32} x2={px(xa)} y2={y - 12} stroke={S.oro} strokeWidth="3" />
               <line x1={px(xb)} y1={y - 32} x2={px(xb)} y2={y - 12} stroke={S.oro} strokeWidth="3" />
@@ -186,7 +254,7 @@ function Equipo({ p, l, hoy, suele }: { p: Partido; l: Lado; hoy: Lineas; suele:
         {datos.map((d) => {
           const dif = d.s != null && d.v != null ? d.v - d.s : null;
           return (
-            <div key={d.t} className="min-w-0 rounded-lg px-2.5 py-1.5" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
+            <div key={d.t} title={d.ayuda} className="min-w-0 rounded-lg px-2.5 py-1.5" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
               <dt className="text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.tenue }}>{d.t}</dt>
               <dd className="font-mono text-[24px] font-bold leading-tight tabular-nums" style={{ color: S.texto }}>{m0(d.v!)}</dd>
               {d.s != null && dif != null && (
@@ -202,68 +270,79 @@ function Equipo({ p, l, hoy, suele }: { p: Partido; l: Lado; hoy: Lineas; suele:
   );
 }
 
-/** Por tramos de 15′: dónde empieza (defensa) y acaba (delantera) el bloque de cada uno, con el medio marcado. */
-function Evolucion({ p, tramos, orden }: { p: Partido; tramos: ReturnType<typeof lineasPorTramo>; orden: Lado[] }) {
-  const hay = tramos.filter((x) => x.L?.bloque != null || x.V?.bloque != null).length;
+/** 1.ª parte contra 2.ª: con balón, de los centrales a la delantera; sin balón, la franja de sus acciones defensivas. */
+function PorPartes({ p, partes, orden, fase }: { p: Partido; partes: ReturnType<typeof lineasPorParte>; orden: Lado[]; fase: Fase }) {
+  /* De cada equipo y parte: dónde empieza y acaba el bloque y la marca del medio (o de la altura). */
+  const tramo = (r: Lineas | null) => {
+    if (!r) return null;
+    if (fase === "con") {
+      const a = r.lineas.def?.x, b = r.lineas.del?.x;
+      return a != null && b != null && r.bloque != null ? { a, b, m: r.lineas.med?.x ?? null, largo: r.bloque } : null;
+    }
+    return r.equipo ? { a: r.equipo.p20, b: r.equipo.p80, m: r.equipo.p50, largo: r.equipo.p80 - r.equipo.p20 } : null;
+  };
+  const filas = partes.map((x) => ({ etiqueta: x.etiqueta, L: tramo(x.L), V: tramo(x.V) }));
+  const hay = filas.filter((x) => x.L || x.V).length;
   if (hay < 2) return null;
-  const W = 1000, H = 330, y0 = 40, alto = 240;
-  /* El eje: de 0 a 105 m desde su portería, de abajo arriba. */
-  const yv = (m: number) => y0 + alto - (m / LARGO) * alto;
-  const col = W / tramos.length;
   const color = (l: Lado) => (l === "L" ? p.local.color : p.visitante.color);
-  const primeros = orden.map((l) => ({ l, b: tramos.map((x) => x[l]?.bloque ?? null).filter((v): v is number => v != null) }));
-  const estira = primeros
-    .filter((x) => x.b.length >= 2)
-    .map((x) => {
-      const d = x.b[x.b.length - 1] - x.b[0];
-      const n = nombreEquipoCorto(x.l === "L" ? p.local.nombre : p.visitante.nombre);
-      return Math.abs(d) < 3 ? `${n}: el bloque, parecido de principio a fin (${m0(x.b[0])} → ${m0(x.b[x.b.length - 1])})` : `${n}: el bloque se ${d > 0 ? "estira" : "acorta"} ${m0(Math.abs(d))} (${m0(x.b[0])} → ${m0(x.b[x.b.length - 1])})`;
-    });
+  const nombre = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
+  const frases = orden.flatMap((l) => {
+    const [a, b] = [filas[0][l], filas[1][l]];
+    if (!a || !b) return [];
+    const dl = b.largo - a.largo;
+    const dm = (b.m ?? 0) - (a.m ?? 0);
+    const que = Math.abs(dl) < 3 ? "parecido" : dl > 0 ? `${m0(Math.abs(dl))} más largo` : `${m0(Math.abs(dl))} más corto`;
+    const donde = fase === "sin" && Math.abs(dm) >= 3 ? `, ${m0(Math.abs(dm))} más ${dm > 0 ? "arriba" : "abajo"}` : "";
+    return [`${nombre(l)}: en la 2.ª, el ${fase === "con" ? "equipo" : "bloque"} ${que}${donde} (${m0(a.largo)} → ${m0(b.largo)})`];
+  });
+  /* Ancho de 1500 unidades: a todo el ancho del panel la letra queda en ~14 px. */
+  const W = 1500, alto = 26, gap = 18, x0 = 150;
+  const xv = (m: number) => x0 + (m / LARGO) * (W - x0 - 10);
+  const H = filas.length * (orden.length * (alto + 6) + gap) + 40;
   return (
     <div className="mt-4 min-w-0">
       <p className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.tenue }}>
-        Por tramos de 15′ · de la defensa a la delantera
+        1.ª parte contra 2.ª · {fase === "con" ? "de los centrales a la delantera" : "la franja donde defiende"}
       </p>
-      {estira.length > 0 && (
+      {frases.length > 0 && (
         <p className="mt-1 text-[14px]" style={{ color: S.suave }}>
-          {estira.join(" · ")}. Con pocas acciones por tramo, mira la tendencia más que cada barra.
+          {frases.join(" · ")}.
         </p>
       )}
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label="Altura y largo del bloque por tramos de 15 minutos">
-        {[0, 35, 70, 105].map((m) => (
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label={frases.join(". ")}>
+        {[0, 35, 52.5, 70, 105].map((m) => (
           <g key={m}>
-            <line x1="44" y1={yv(m)} x2={W} y2={yv(m)} stroke={S.linea} strokeWidth="1.5" />
-            <text x="38" y={yv(m) + 7} textAnchor="end" fontSize="20" fill={S.tenue}>
-              {m}
+            <line x1={xv(m)} y1="0" x2={xv(m)} y2={H - 30} stroke={S.linea} strokeWidth="1.5" strokeDasharray={m === 52.5 ? "6 6" : undefined} />
+            <text x={xv(m)} y={H - 8} textAnchor="middle" fontSize="19" fill={S.tenue}>
+              {m === 52.5 ? "medio campo" : `${m} m`}
             </text>
           </g>
         ))}
-        {tramos.map((tr, i) => (
-          <g key={tr.etiqueta}>
-            <text x={i * col + col / 2 + 22} y={H - 12} textAnchor="middle" fontSize="22" fontWeight="700" fill={S.suave}>
-              {tr.etiqueta}
-            </text>
-            {orden.map((l, k) => {
-              const r = tr[l];
-              const d = r?.lineas.def?.x, a = r?.lineas.del?.x, m = r?.lineas.med?.x;
-              if (d == null || a == null || r?.bloque == null) return null;
-              const x = i * col + col / 2 + 22 + (k ? 16 : -16);
-              return (
-                <g key={l}>
-                  <line x1={x} y1={yv(d)} x2={x} y2={yv(a)} stroke={color(l)} strokeWidth="18" strokeLinecap="round" strokeOpacity="0.85" />
-                  {m != null && <line x1={x - 13} y1={yv(m)} x2={x + 13} y2={yv(m)} stroke="#04131c" strokeWidth="4" />}
-                  <text x={x} y={yv(a) - 14} textAnchor="middle" fontSize="19" fontWeight="800" fill={S.texto}>
-                    {Math.round(r.bloque)}
-                  </text>
-                  <title>{`${tr.etiqueta} · ${nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre)}: defensa ${m0(d)}${m != null ? `, medio ${m0(m)}` : ""}, delantera ${m0(a)} · bloque ${m0(r.bloque)}`}</title>
-                </g>
-              );
-            })}
-          </g>
-        ))}
-        <text x="44" y="22" fontSize="18" fill={S.tenue}>
-          metros desde su portería · el número, largo del bloque
-        </text>
+        {filas.map((f, i) => {
+          const y0 = i * (orden.length * (alto + 6) + gap) + 4;
+          return (
+            <g key={f.etiqueta}>
+              <text x="0" y={y0 + alto + 4} fontSize="21" fontWeight="700" fill={S.suave}>
+                {f.etiqueta}
+              </text>
+              {orden.map((l, k) => {
+                const r = f[l];
+                if (!r) return null;
+                const y = y0 + k * (alto + 6);
+                return (
+                  <g key={l}>
+                    <rect x={xv(r.a)} y={y} width={Math.max(4, xv(r.b) - xv(r.a))} height={alto} rx="6" fill={color(l)} fillOpacity="0.8" />
+                    {r.m != null && <line x1={xv(r.m)} y1={y - 3} x2={xv(r.m)} y2={y + alto + 3} stroke="#04131c" strokeWidth="4" />}
+                    <text x={xv(r.b) + 8} y={y + alto / 2 + 7} fontSize="20" fontWeight="800" fill={S.texto}>
+                      {m0(r.largo)}
+                    </text>
+                    <title>{`${f.etiqueta} · ${nombre(l)}: de ${m0(r.a)} a ${m0(r.b)}${r.m != null ? ` (${fase === "con" ? "medio" : "altura"} ${m0(r.m)})` : ""}`}</title>
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
       </svg>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]" style={{ color: S.suave }}>
         {orden.map((l) => (
@@ -272,7 +351,7 @@ function Evolucion({ p, tramos, orden }: { p: Partido; tramos: ReturnType<typeof
             <NombreEquipo p={p} l={l} lado={14} />
           </span>
         ))}
-        <span>raya oscura: el medio</span>
+        <span>{fase === "con" ? "raya oscura: el medio" : "raya oscura: la altura del bloque"} · metros desde su portería</span>
       </div>
     </div>
   );

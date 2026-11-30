@@ -33,6 +33,7 @@ const f1 = (v) => (v == null ? "  —  " : v.toFixed(1).padStart(5));
 let probados = 0;
 const cuenta = { sin: { orden: 0, total: 0 }, con: { orden: 0, total: 0 }, todas: { orden: 0, total: 0 } };
 const bloquesCon = [];
+const sinEquipo = [];
 const resumenes = [];
 for (const n of ficheros) {
   const j = JSON.parse(fs.readFileSync(path.join(carpeta, n), "utf8"));
@@ -56,14 +57,19 @@ for (const n of ficheros) {
       cuenta[modo].total++;
       if (c.def != null && c.med != null && c.del != null && c.def < c.med && c.med < c.del) cuenta[modo].orden++;
       if (modo === "con" && c.bloque != null) bloquesCon.push(c.bloque);
+      /* Sin balón, el equipo entero: la franja en orden y dentro del campo. */
+      if (modo === "sin" && c.altura != null) {
+        assert(c.presion >= c.altura && c.largo > 0 && c.presion <= Lx.LARGO, "sin balón: franja imposible");
+        sinEquipo.push(c);
+      }
     }
     /* Por tramos de 15′ y hasta un minuto: no rompe y no inventa. */
-    const tramos = Lx.lineasPorTramo(p, p.ultimo, "todas");
-    assert.strictEqual(tramos.length, 6);
+    const tramos = Lx.lineasPorParte(p, p.ultimo, "con");
+    assert.strictEqual(tramos.length, 2);
     const hasta30 = Lx.lineasHasta(p, lado, 30, "sin");
     assert(hasta30.jugadores.every((x) => x.n >= Lx.MINIMO_SIN));
     assert(hasta30.acciones <= Lx.lineasHasta(p, lado, 90, "sin").acciones);
-    console.log(`    15′ (todas) bloque: ${tramos.map((t) => f1(t[lado] ? t[lado].bloque : null)).join(" ")}`);
+    console.log(`    por partes (con) bloque: ${tramos.map((t) => f1(t[lado] ? t[lado].bloque : null)).join(" ")}`);
   }
   /* El minuto 0: sin acciones, no sale nada. */
   const cero = Lx.lineasHasta(p, "L", -1, "todas");
@@ -94,6 +100,8 @@ assert(probados > 0, "ningún documento con eventos");
 for (const m of ["con", "sin", "todas"]) console.log(`${m}: las tres líneas en orden en ${cuenta[m].orden} de ${cuenta[m].total} equipos`);
 bloquesCon.sort((a, b) => a - b);
 console.log(`con balón, bloque: mediana ${bloquesCon[bloquesCon.length >> 1].toFixed(1)} m (de ${bloquesCon[0].toFixed(1)} a ${bloquesCon[bloquesCon.length - 1].toFixed(1)})`);
+const med = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1].toFixed(1);
+console.log(`sin balón, equipo: altura ${med(sinEquipo.map((c) => c.altura))} m, presión ${med(sinEquipo.map((c) => c.presion))} m, largo ${med(sinEquipo.map((c) => c.largo))} m (${sinEquipo.length} equipos)`);
 /* Con balón es la medida fiable: casi siempre en orden. */
-assert(cuenta.con.orden >= cuenta.con.total * 0.85, "con balón, las líneas deberían salir en orden casi siempre");
+assert(cuenta.con.orden >= cuenta.con.total * 0.95, "con balón, las líneas deberían salir en orden casi siempre");
 console.log(`\nOK · ${probados} partidos`);

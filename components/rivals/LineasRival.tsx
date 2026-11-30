@@ -34,7 +34,8 @@ type Archivo = { partidos?: PartidoArchivo[] };
 type Resumen = { L: string; V: string; rL: ResumenLineas; rV: ResumenLineas };
 
 const PARTIDOS = 5;
-const COPIA = "lineas:rival:v1:";
+/* v2 (30/11): centrales en vez de toda la defensa y las medidas del equipo sin balón. */
+const COPIA = "lineas:rival:v2:";
 const dec = (v: number) => `${Math.round(v)} m`;
 const signo = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.round(Math.abs(d))} m`;
 
@@ -158,7 +159,7 @@ const mediana = (xs: number[]) => {
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
-const CLAVES: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed"];
+const CLAVES: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed", "altura", "presion", "largo"];
 
 function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreRival: string; suyos: Map<string, string[]>; ids: string[] }) {
   const [modo, setModo] = useState<Modo>("con");
@@ -196,24 +197,53 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
   const c = datos.castilla?.c[modo] ?? null;
   const lg = datos.liga[modo];
   const conLiga = listo && datos.equiposLiga >= 4;
-  const filas: { k: keyof CifrasLineas; t: string }[] = [
-    { k: "def", t: "Altura de la defensa" },
-    { k: "defMed", t: "Defensa – medio" },
-    { k: "medDel", t: "Medio – delantera" },
-    { k: "bloque", t: "Largo del bloque" },
-    { k: "anchoDef", t: "Ancho de la defensa" },
-  ];
+  /* Cada fase con su medida: con balón, las líneas; sin balón, el equipo entero (ver lib/sala/lineas.ts). */
+  const filas: { k: keyof CifrasLineas; t: string }[] =
+    modo === "con"
+      ? [
+          { k: "def", t: "Centrales" },
+          { k: "defMed", t: "Centrales – medio" },
+          { k: "medDel", t: "Medio – delantera" },
+          { k: "bloque", t: "Largo del equipo" },
+          { k: "anchoDef", t: "Ancho de la defensa" },
+        ]
+      : [
+          { k: "altura", t: "Altura del bloque" },
+          { k: "presion", t: "Hasta dónde presiona" },
+          { k: "largo", t: "Largo del bloque" },
+          { k: "def", t: "Centrales" },
+        ];
   const visibles = filas.filter((f) => r[f.k] != null);
 
   /* El titular: lo que más se separa de la liga (o, sin liga, del Castilla). */
   const ref = conLiga ? lg : c;
   const nombreRef = conLiga ? "la mediana de su liga" : "el Castilla";
-  let titular = r.def != null ? `${modo === "sin" ? "Defiende" : "Juega"} con la defensa a ${dec(r.def)} de su portería` : "Sus líneas";
-  if (ref && r.def != null && ref.def != null && Math.abs(r.def - ref.def) >= 2) titular += `: ${dec(Math.abs(r.def - ref.def))} más ${r.def > ref.def ? "arriba" : "abajo"} que ${nombreRef}`;
+  const dif = (k: keyof CifrasLineas, umbral: number) => {
+    const v = r[k] as number | null;
+    const w = ref?.[k] as number | null | undefined;
+    return v != null && w != null && Math.abs(v - w) >= umbral ? v - w : null;
+  };
+  const masMenos = (d: number) => `${dec(Math.abs(d))} más ${d > 0 ? "arriba" : "abajo"} que ${nombreRef}`;
+  let titular = "Sus líneas";
   const extra: string[] = [];
-  if (r.defMed != null) extra.push(`${dec(r.defMed)} entre defensa y medio`);
-  if (r.medDel != null) extra.push(`${dec(r.medDel)} entre medio y delantera`);
-  if (r.bloque != null) extra.push(`bloque de ${dec(r.bloque)}${ref?.bloque != null && Math.abs(r.bloque - ref.bloque) >= 3 ? ` (${r.bloque > ref.bloque ? "más largo" : "más corto"} que ${nombreRef}: ${dec(ref.bloque)})` : ""}`);
+  if (modo === "con" && r.def != null) {
+    titular = `Con balón, sus centrales a ${dec(r.def)} de su portería`;
+    const d = dif("def", 2);
+    if (d != null) titular += `: ${masMenos(d)}`;
+    if (r.defMed != null) extra.push(`${dec(r.defMed)} de los centrales al medio`);
+    if (r.medDel != null) extra.push(`${dec(r.medDel)} del medio a la delantera`);
+    const db = dif("bloque", 3);
+    if (r.bloque != null) extra.push(`equipo de ${dec(r.bloque)} de largo${db != null ? ` (${db > 0 ? "más largo" : "más corto"} que ${nombreRef}: ${dec(r.bloque - db)})` : ""}`);
+  } else if (modo === "sin" && r.altura != null) {
+    titular = `Defiende con el bloque a ${dec(r.altura)} de su portería`;
+    const d = dif("altura", 2);
+    if (d != null) titular += `: ${masMenos(d)}`;
+    const dp = dif("presion", 3);
+    if (r.presion != null) extra.push(`presiona hasta los ${dec(r.presion)}${dp != null ? ` (${masMenos(dp)})` : ""}`);
+    const dl = dif("largo", 3);
+    if (r.largo != null) extra.push(`bloque de ${dec(r.largo)} de largo${dl != null ? ` (${dl > 0 ? "más largo" : "más corto"} que ${nombreRef}: ${dec(r.largo - dl)})` : ""}`);
+    if (r.def != null) extra.push(`centrales a ${dec(r.def)}`);
+  }
 
   return (
     <section aria-label="Sus líneas" className="portada-tarjeta portada-entra mt-8 min-w-0 px-4 py-4 sm:px-5">
@@ -248,13 +278,18 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
 
       <figure className="portada-celda m-0 mt-3 min-w-0 p-3">
         <Campo
+          modo={modo}
           filas={[
             { nombre: nombreRival, c: r, color: ORO },
             ...(c ? [{ nombre: NOMBRE_CASTILLA, c, color: COMPARADO }] : []),
             ...(conLiga ? [{ nombre: "Mediana de su liga", c: lg as CifrasLineas, color: tinta(0.55), liga: true }] : []),
           ]}
         />
-        <figcaption className="mt-2 text-[12px] text-white/60">Cada fila, su portería a la izquierda: los tres puntos son defensa, medio y delantera; el número de abajo, metros desde su portería.</figcaption>
+        <figcaption className="mt-2 text-[12px] text-white/60">
+          {modo === "con"
+            ? "Cada fila, su portería a la izquierda: los tres puntos son centrales, medio y delantera; el número, metros desde su portería."
+            : "Cada fila, su portería a la izquierda: la barra es la franja donde pasan 6 de cada 10 acciones defensivas; la raya, la altura del bloque; el número de la derecha, hasta dónde presiona."}
+        </figcaption>
       </figure>
 
       <div className="mt-3 overflow-x-auto">
@@ -291,18 +326,27 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
         </table>
       </div>
 
-      <p className="mt-2 text-[11px] leading-5 text-white/55">
-        Aproximado, no es tracking: la posición de cada jugador es la mediana de sus acciones del evento a evento de Opta ({modo === "con" ? "pases, conducciones, regates, remates y toques" : "entradas, intercepciones, recuperaciones, despejes, duelos defensivos y protecciones"}), con 5
-        acciones o más ({modo === "sin" ? "4 sin balón; " : ""}fuera saques y los 12 s tras cada córner). Línea por el puesto de Opta, sin el portero; su altura, la media de sus jugadores, en metros desde su portería (campo de 105 × 68).
-        Las distancias sólo cuando las líneas salen en orden. Media de sus partidos; la liga, la mediana de las medias de los equipos de su grupo con 3 partidos o más, sin él.
-        {modo === "sin" && " Sin balón hay pocas acciones por jugador: orientativo."}
-      </p>
+      <details className="mt-2 text-[12px] leading-5 text-white/60">
+        <summary className="cursor-pointer font-semibold text-white/75">Cómo se calcula</summary>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+          <li>Aproximado, no es tracking: sale del evento a evento de Opta, es decir, de dónde toca el balón o defiende cada jugador. El portero no entra.</li>
+          <li>Las líneas salen del puesto de Opta. Los centrales son los defensas del carril central. Los laterales no cuentan para la altura de la defensa, porque con balón suben hasta la altura de los medios.</li>
+          <li>
+            {modo === "con"
+              ? "Con balón: cada jugador se sitúa en el punto central (la mediana) de sus pases, conducciones, regates, remates y toques; cuenta con 5 acciones o más. Cada línea es la media de sus jugadores. El largo del equipo va de los centrales a la delantera."
+              : "Sin balón: por jugador hay pocas acciones, así que se mide el equipo entero con sus entradas, intercepciones, recuperaciones, despejes y duelos defensivos. La altura del bloque deja la mitad de esas acciones por detrás y la otra mitad por delante. «Hasta dónde presiona» deja sólo 2 de cada 10 por delante. El largo es la franja donde pasan 6 de cada 10."}
+          </li>
+          <li>No cuentan los saques de banda y de puerta, ni los 12 s que siguen a cada córner. Las distancias son metros desde su portería, en un campo de 105 × 68.</li>
+          <li>Las cifras son la media de sus últimos partidos de Opta. La liga es la mediana de los equipos de su grupo con 3 partidos o más, sin contarle a él.</li>
+        </ul>
+      </details>
     </section>
   );
 }
 
-/* Una fila por equipo en un campo de 105 m: los tres puntos (defensa, medio, delantera) unidos por el bloque. */
-function Campo({ filas }: { filas: { nombre: string; c: CifrasLineas; color: string; liga?: boolean }[] }) {
+/* Una fila por equipo en un campo de 105 m. Con balón, los tres puntos (centrales, medio, delantera) unidos; sin balón, la franja de sus acciones defensivas. */
+function Campo({ filas, modo }: { filas: { nombre: string; c: CifrasLineas; color: string; liga?: boolean }[]; modo: Modo }) {
+  if (modo === "sin") return <CampoSin filas={filas} />;
   const alto = 14;
   const A = filas.length * alto + 6;
   const linea = { stroke: tinta(0.3), fill: "none", strokeWidth: 0.35 } as const;
@@ -332,6 +376,45 @@ function Campo({ filas }: { filas: { nombre: string; c: CifrasLineas; color: str
                   </text>
                 </g>
               ),
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/* Sin balón: la franja donde pasan 6 de cada 10 acciones defensivas, la altura del bloque (raya) y hasta dónde presiona (número). */
+function CampoSin({ filas }: { filas: { nombre: string; c: CifrasLineas; color: string; liga?: boolean }[] }) {
+  const alto = 14;
+  const A = filas.length * alto + 6;
+  const linea = { stroke: tinta(0.3), fill: "none", strokeWidth: 0.35 } as const;
+  return (
+    <svg viewBox={`-2 -6 ${LARGO + 4} ${A + 8}`} className="grafico-cabe block h-auto w-full" role="img" aria-label={filas.map((f) => `${f.nombre}: bloque a ${f.c.altura != null ? dec(f.c.altura) : "sin dato"}, presiona hasta ${f.c.presion != null ? dec(f.c.presion) : "sin dato"}`).join("; ")}>
+      <rect x={0} y={0} width={LARGO} height={A} style={{ fill: tinta(0.04) }} />
+      <rect x={0} y={0} width={LARGO} height={A} style={linea} />
+      <line x1={LARGO / 2} y1={0} x2={LARGO / 2} y2={A} style={linea} />
+      <text x={1} y={-1.8} style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>SU PORTERÍA</text>
+      <text x={LARGO - 1} y={-1.8} textAnchor="end" style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>ATACA →</text>
+      {filas.map((f, i) => {
+        const y = 4 + i * alto + 4;
+        const { altura, presion, largo } = f.c;
+        return (
+          <g key={f.nombre}>
+            <text x={1.2} y={y - 3.2} style={{ fill: tinta(0.75), fontSize: 2.8, fontWeight: 700 }}>
+              {f.nombre}
+            </text>
+            {altura != null && presion != null && largo != null && (
+              <>
+                <rect x={presion - largo} y={y - 1.6} width={largo} height={3.2} rx={1} style={{ fill: f.color, opacity: f.liga ? 0.5 : 0.8 }} />
+                <line x1={altura} y1={y - 2.6} x2={altura} y2={y + 2.6} style={{ stroke: tinta(0.95), strokeWidth: 0.6 }} />
+                <text x={altura} y={y + 5.2} textAnchor="middle" style={{ fill: tinta(0.7), fontSize: 2.5, fontWeight: 700 }}>
+                  {Math.round(altura)}
+                </text>
+                <text x={presion + 1} y={y + 0.9} style={{ fill: tinta(0.75), fontSize: 2.5, fontWeight: 700 }}>
+                  {Math.round(presion)}
+                </text>
+              </>
             )}
           </g>
         );
