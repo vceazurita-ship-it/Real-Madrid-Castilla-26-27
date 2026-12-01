@@ -812,11 +812,7 @@ for (const id of pendientes) {
     responde(false, "no queda ningún clip en el vídeo");
     continue;
   }
-  const sobra = E.sobraDelTope(ed.cortes, "rival");
-  if (sobra > 0) {
-    responde(false, `pasa de ${E.TOPE_RIVAL_SEGUNDOS} s por ${sobra} s: quita o acorta algún clip`);
-    continue;
-  }
+  /* 01/12/2026 (el analista: «quita el tope de 2 min, no pasa nada porque sea un pelín más»): lo editado se monta aunque pase de 2 min. */
   const firma = firmaDe(cortes, ed);
   if (!REHACER && previo.firma === firma && previo.url) {
     iguales++;
@@ -932,13 +928,6 @@ for (const r of rivales) {
       console.log(`  · ${nombre}: sin vídeo (${doc.jugadores[id].sinVideo})`);
       continue;
     }
-    if (ed && E.sobraDelTope(ed.cortes, "rival") > 0) {
-      /* El editor no deja pedirlo así, pero por si acaso: se queda el vídeo que había. */
-      console.log(`  · ${nombre}: la edición pasa de ${E.TOPE_RIVAL_SEGUNDOS} s; se queda el vídeo de antes`);
-      if (doc.jugadores[id]) doc.jugadores[id] = { ...doc.jugadores[id], ...ficha };
-      continue;
-    }
-
     /* La firma, en hash corto: la versión del montaje y los cortes elegidos (o lo editado). */
     const firma = firmaDe(cortes, ed);
     const previo = doc.jugadores[id];
