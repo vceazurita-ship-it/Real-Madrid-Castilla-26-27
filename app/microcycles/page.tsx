@@ -1,4 +1,5 @@
 "use client";
+import { Antetitulo } from "@/components/ui/Migas";
 import { traeCsv } from "@/lib/hojaCsv";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
 import { EstadoError } from "@/components/ui/estados";
@@ -1912,6 +1913,40 @@ export default function Page() {
       ? null
       : microStats.find((m) => String(m.micro) === micro) ?? null;
 
+  /*
+  | ?informe=post · ?informe=previa (01/12/2026, navegación 2.ª ronda, experto
+  | de fútbol: «el informe post y el previo no tienen casa»): el menú (Partido
+  | jugado › Informe post, Partido › Informe previo) y la portada abren aquí el
+  | informe ya elegido. Post = el micro anterior al de hoy (como el botón
+  | «Post del M…»); previa = el de hoy.
+  */
+  const [informePedido, setInformePedido] = useState<"post" | "previa" | null>(() => {
+    if (typeof window === "undefined") return null;
+    const v = new URLSearchParams(window.location.search).get("informe");
+    return v === "post" || v === "previa" ? v : null;
+  });
+  const [momentoInforme, setMomentoInforme] = useState<"post" | "previa" | undefined>(undefined);
+
+  useEffect(() => {
+    if (!informePedido || !microActual || microStats.length === 0) return;
+
+    const i = microStats.findIndex((m) => String(m.micro) === String(microActual));
+    const destino = i < 0 ? null : informePedido === "post" ? (microStats[i - 1] ?? null) : microStats[i];
+    let vivo = true;
+
+    void Promise.resolve().then(() => {
+      if (!vivo) return;
+      if (destino) setMicro(String(destino.micro));
+      setMomentoInforme(informePedido);
+      setInformeAbierto(true);
+      setInformePedido(null);
+    });
+
+    return () => {
+      vivo = false;
+    };
+  }, [informePedido, microActual, microStats, setMicro]);
+
   /* El titular del micro elegido: «Micro 18: 19 tareas y 3h 14'; carga física 1.165 (−37,7 % sobre el M17)». */
   const titular =
     selectedMicroStat && metrics.tasks > 0
@@ -2161,7 +2196,7 @@ export default function Page() {
 
             <div className="mb-6">
               <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                RMCF CASTILLA · METODOLOGÍA{titular ? " · MICROCICLOS" : ""}
+                <Antetitulo />
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-3 sm:gap-5">
@@ -2171,7 +2206,7 @@ export default function Page() {
                     cuenta de tareas pasa a la línea de debajo. */}
                 <div className="min-w-0">
                   <h1 className={`min-w-0 font-semibold tracking-tight ${titular ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"}`}>
-                    {titularSemana || titularConclusion || titular || "Microciclos"}
+                    {titularSemana || titularConclusion || titular || "Microciclo"}
                   </h1>
                   {(titularSemana || titularConclusion) && titular ? (
                     <p className="mt-1 text-sm text-white/60">
@@ -2276,7 +2311,11 @@ export default function Page() {
               <InformePartidoDialog
                 temporada={selectedMicroStat ? rows.find((r) => r.micro === selectedMicroStat.micro)?.temporada : undefined}
                 micro={selectedMicroStat?.micro}
-                onClose={() => setInformeAbierto(false)}
+                momento={momentoInforme}
+                onClose={() => {
+                  setInformeAbierto(false);
+                  setMomentoInforme(undefined);
+                }}
               />
             )}
 

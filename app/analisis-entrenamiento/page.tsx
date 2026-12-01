@@ -804,7 +804,7 @@ export default function AnalisisEntrenamientoPage() {
           <Topbar />
 
           <div className="min-w-0 space-y-5 px-4 py-6 sm:px-6 lg:px-10">
-            <AbpHeader area="RMCF Castilla · Entrenamiento" title="Análisis de entrenamiento" lead="Objetivos por jugador medidos en el vídeo de la sesión, con clips de lo que se hizo bien y de lo que hay que mejorar, y su evolución." />
+            <AbpHeader area="RMCF Castilla · Entrenamiento" title="Análisis del entreno" lead="Objetivos por jugador medidos en el vídeo de la sesión, con clips de lo que se hizo bien y de lo que hay que mejorar, y su evolución." />
 
             <SelectorDia
               fecha={fecha}

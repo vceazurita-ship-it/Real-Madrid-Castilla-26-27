@@ -12,6 +12,7 @@
  * El modelo vive en `lib/data-analisis/equipo.ts`; aquí sólo se pinta.
  */
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { ponEquipoElegido, useEquipoElegido } from "@/lib/data-analisis/eleccion-compartida";
@@ -34,6 +35,7 @@ import {
   type MetricaEquipo,
 } from "@/lib/data-analisis/equipo";
 import { mismoClub } from "@/lib/rivals/mismoClub";
+import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
 import { nombreDePlantilla } from "@/lib/rivals/nombre-jugador";
 import { comparaPorCalendario } from "@/lib/rivals/orden-calendario";
@@ -254,6 +256,8 @@ export function PanelEquipo({
   }, [liga, orden]);
 
   const todos = useMemo(() => [...new Set(porCompeticion.flatMap((c) => c.equipos))], [porCompeticion]);
+  /* La competición del Castilla (01/12/2026): un equipo de ella es un rival de liga. */
+  const competicionNuestra = useMemo(() => liga.find((f) => f.equipo === NOSOTROS)?.competicion ?? "", [liga]);
   const delProximo = proximo ? todos.find((e) => mismoClub(e, proximo)) ?? "" : "";
   /* 10/11/2026: el equipo elegido en «Jornada a jornada» o «Sus remates» (Opta) abre aquí. */
   const compartido = useEquipoElegido();
@@ -357,6 +361,24 @@ export function PanelEquipo({
               {perfil?.competicion ? nombreCompeticion(perfil.competicion) : ""}
               {resumen.tabla ? ` · ${ordinal(resumen.tabla.puesto)} de ${resumen.tabla.de} por puntos por partido` : ""}
             </p>
+            {/* 01/12/2026 (navegación, 2.ª ronda): un rival de liga, a un toque de su ficha, cómo juega, su balón parado y sus goles. */}
+            {!fijo && equipo !== NOSOTROS && competicionNuestra && liga.some((f) => f.equipo === equipo && f.competicion === competicionNuestra) && (
+              <nav aria-label={`Más de ${equipo}`} className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                {[
+                  { ruta: "/rivals", texto: "Ficha del rival" },
+                  { ruta: "/scout-rival-collective", texto: "Cómo juega" },
+                  { ruta: "/scout-rival-abp", texto: "Su balón parado" },
+                  { ruta: "/analisis-goles", texto: "Sus goles" },
+                ].map((x, i) => (
+                  <span key={x.ruta} className="inline-flex items-center gap-2">
+                    {i > 0 && <span aria-hidden className="text-white/30">·</span>}
+                    <Link href={conRivalEnUrl(x.ruta, { equipo })} className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+                      {x.texto}
+                    </Link>
+                  </span>
+                ))}
+              </nav>
+            )}
             <div className={`mt-2 flex-wrap gap-1.5 ${fijo ? "hidden" : "flex"}`}>
               {delProximo && equipo !== delProximo && (
                 <button type="button" onClick={() => {

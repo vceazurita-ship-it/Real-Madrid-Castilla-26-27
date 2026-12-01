@@ -47,6 +47,7 @@ import {
   Swords,
   CalendarDays,
   UsersRound,
+  Projector,
   type LucideIcon,
 } from "lucide-react";
 import { alrededorDe, soloDia } from "@/lib/castilla/calendario";
@@ -83,7 +84,6 @@ const MESA: Herramienta[] = [
   { href: "/coding", titulo: "Coding", desc: "Marcar el partido y cortar clips", icono: Scissors, soloAdmin: true },
   /* Pizarra ABP y Pizarra táctica ya están en el bloque del partido (05/11/2026). */
   { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: SquareKanban },
-  { href: "/microcycles", titulo: "Informes", desc: "Previa y post del partido", icono: FileText },
   { href: "/data-analisis", titulo: "Análisis de datos", desc: "El partido, el equipo, los jugadores y la categoría", icono: BarChart3 },
   { href: "/individual", titulo: "Ficha del jugador", desc: "Fichas y seguimiento", icono: User },
 ];
@@ -127,6 +127,8 @@ function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number
       rotulo: `MD+${desde} · el partido jugado`,
       atajos: [
         { href: "/match-plans", titulo: "Vídeos de partidos", desc: "El vídeo y el balance", icono: Clapperboard },
+        /* 01/12/2026 (2.ª ronda, fútbol): el post, a un toque (abre el diálogo del informe en el micro anterior). */
+        { href: "/microcycles?informe=post", titulo: "Informe post", desc: "El informe post del partido, para enviar", icono: FileText },
         { href: "/laboratorio/transiciones", titulo: "Robos, pérdidas y faltas", desc: "Las transiciones del partido", icono: Magnet },
         { href: "/setpieces", titulo: "ABP del partido", desc: "El balón parado a favor y en contra", icono: Goal },
         { href: "/ratings", titulo: "Valoraciones", desc: "Las notas del partido", icono: Star },
@@ -137,13 +139,17 @@ function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number
   if (proximo && faltan !== null && faltan >= 1 && faltan <= 4) {
     const llaves = { equipo: proximo.rival, id: "" };
 
+    /* 01/12/2026 (2.ª ronda, fútbol): esos días también se entrena: la sesión, la primera; y el MD-1, la Pizarra ABP en vez de Duelos. */
     return {
       rotulo: `MD-${faltan} · ${proximo.rival}`,
       atajos: [
+        { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: UsersRound },
         { href: conRivalEnUrl("/rivals", llaves), titulo: "Ficha del rival", desc: `La plantilla y el once probable de ${proximo.rival}`, icono: Users },
         { href: conRivalEnUrl("/scout-rival-collective", llaves), titulo: "Cómo juega", desc: `Cómo juega ${proximo.rival}`, icono: Binoculars },
         { href: conRivalEnUrl("/scout-rival-abp", llaves), titulo: "Su balón parado", desc: `El ABP de ${proximo.rival}`, icono: Target },
-        { href: conRivalEnUrl("/duelos", llaves), titulo: "Duelos", desc: "Nuestro once contra el suyo", icono: Swords },
+        faltan === 1
+          ? { href: conRivalEnUrl("/abp-pizarra", llaves), titulo: "Pizarra ABP", desc: `Las diapositivas de balón parado contra ${proximo.rival}`, icono: Projector }
+          : { href: conRivalEnUrl("/duelos", llaves), titulo: "Duelos", desc: "Nuestro once contra el suyo", icono: Swords },
         { href: conRivalEnUrl("/match-preparation", llaves), titulo: "Plan de partido", desc: `El plan contra ${proximo.rival}`, icono: ClipboardCheck },
       ],
     };
@@ -555,7 +561,10 @@ function MesaDeTrabajo({ admin }: { admin: boolean }) {
     const delDia = momento?.atajos ?? [];
     const yaEstan = new Set(delDia.map((h) => h.href.split("?")[0]));
 
-    return [...delDia, ...MESA.filter((h) => !yaEstan.has(h.href))].filter((h) => admin || !h.soloAdmin);
+    /* 01/12/2026 (2.ª ronda, fútbol y usabilidad): eran 9 y «Todas las áreas»; ahora los del día y, como mucho, dos de siempre. */
+    const fijos = MESA.filter((h) => !yaEstan.has(h.href) && (admin || !h.soloAdmin)).slice(0, 2);
+
+    return [...delDia.filter((h) => admin || !h.soloAdmin), ...fijos];
   }, [momento, admin]);
 
   return (

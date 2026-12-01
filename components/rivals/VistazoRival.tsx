@@ -299,7 +299,7 @@ function EnlacesTarjeta({ equipo, rivalId, jugador, enContra }: { equipo: string
         <span style={oro}>{enContra ? "▶ Sus goles en vídeo" : "▶ Cómo le marcan"}</span>
       </BotonGolesEnVideo>
       <Link href={conRivalEnUrl("/scout-rival-abp", llaves)} className="inline-flex min-h-7 items-center underline-offset-2 hover:underline" style={oro}>
-        Su ABP ›
+        Su balón parado ›
       </Link>
     </span>
   );
@@ -826,7 +826,7 @@ export function VistazoRival({
                             {equipos > 0 ? ` · ${puestoDeFila(f, equipos)}.º de ${f.de ?? equipos}` : ""}
                             {/* La base y el proveedor (16/11/2026, jueces de fútbol): «25 de 56 en 12 partidos», «Opta». */}
                             {esFilaGoles(f.nombre)
-                              ? ` · ${f.partidos ?? partidosWyscout} partidos · BeSoccer, la misma cuenta del Scout colectivo`
+                              ? ` · ${f.partidos ?? partidosWyscout} partidos · BeSoccer, la misma cuenta de Cómo juega`
                               : f.base && f.unidad === "porcentaje" ? ` · ${Math.round(f.base.arriba)} de ${Math.round(f.base.abajo)}${f.partidos ? ` en ${f.partidos} partidos` : ""}` : partidosWyscout > 0 && porPartido(f.nombre, f.unidad) ? ` · ${partidosWyscout} partidos` : ""}
                             {/* 18/11/2026 (ronda 23, fútbol): en la fila basta «PPDA de Opta»; el porqué va en «Ver base». */}
                             {f.proveedor === "Opta" && !/ppda/i.test(f.nombre) ? " · Opta" : ""}

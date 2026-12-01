@@ -53,6 +53,7 @@ import {
 import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
 
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 
 import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, NavScout, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
@@ -116,7 +117,7 @@ export function ScoutJugadores() {
   return (
     <Marco>
       <AbpHeader
-        area="SCOUT · PRIMERA RFEF"
+        area="RMCF Castilla · Datos y liga"
         title="Jugadores de la liga"
         lead="Los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos. Cada aviso dice por qué destaca: la métrica, el valor, el percentil y la fuente."
         aside={<NavScout actual="jugadores" />}
@@ -504,8 +505,12 @@ function FichaDialogo({ ficha: f, poblacion, onClose }: { ficha: FichaJugador; p
   const fuertes = f.lecturas.slice(0, 8);
   const flojos = [...f.lecturas].reverse().filter((l) => l.percentil <= 40).slice(0, 4);
   const enlaces: { href: string; texto: string }[] = [];
-  if (f.equipo.esCastilla && f.wy) enlaces.push({ href: `/data-analisis?area=individual&jugador=${encodeURIComponent(f.wy.jugador)}`, texto: "Su ficha en Análisis de datos" });
-  else if (f.equipo.grupo === 0) enlaces.push({ href: `/rivals?${new URLSearchParams({ equipo: f.equipo.nombre, jugador: f.wy?.jugador ?? f.nombre }).toString()}`, texto: `Su ficha en Plantillas rivales` });
+  /* 01/12/2026 (navegación, 2.ª ronda): un solo criterio, `hrefJugador`. Los del
+     Castilla, a su ficha; sus datos (Wyscout y Opta), a Data análisis, para
+     todos los que tengan Wyscout, rotulado «Sus datos». */
+  if (f.equipo.esCastilla) enlaces.push({ href: hrefJugador("ficha", { nombre: f.wy?.jugador ?? f.nombre }), texto: "Ficha" });
+  if (f.wy) enlaces.push({ href: hrefJugador("data", { nombre: f.wy.jugador }), texto: "Sus datos" });
+  if (!f.equipo.esCastilla && f.equipo.grupo === 0) enlaces.push({ href: `/rivals?${new URLSearchParams({ equipo: f.equipo.nombre, jugador: f.wy?.jugador ?? f.nombre }).toString()}`, texto: `Su ficha en Plantillas rivales` });
   enlaces.push({ href: `/scout-liga-equipos?equipo=${encodeURIComponent(f.equipo.clave)}`, texto: `Cómo juega ${f.equipo.nombre}` });
 
   return (

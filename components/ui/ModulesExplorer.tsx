@@ -5,14 +5,8 @@ import Link from "next/link";
 import { ArrowUpRight, Search, X } from "lucide-react";
 
 import { trackModuleVisit, useModuleUsage } from "@/lib/module-usage";
-import {
-  AREAS,
-  AREA_BY_KEY,
-  MODULES,
-  matchesQuery,
-  type AreaKey,
-  type AppModule,
-} from "@/lib/modules";
+import { MODULES, matchesQuery, type AppModule } from "@/lib/modules";
+import { SECCIONES, rutasDe } from "@/components/ui/sidebar";
 import { chipInk } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +18,46 @@ import { cn } from "@/lib/utils";
  * por área y lo que más se usa sube solo.
  */
 
+/*
+| Las áreas son las secciones del menú (01/12/2026, 2.ª ronda de navegación,
+| experto de usabilidad): «Todas las áreas» agrupaba con la clasificación
+| vieja (Competición, Metodología, Colectivo…) y no casaba con el menú. Ahora
+| cada tarjeta lleva la sección del menú en la que está su pantalla; lo que no
+| está en el menú va en «Otras».
+*/
+const COLORES = ["#D8B45A", "#22D3EE", "#FB7185", "#60A5FA", "#34D399", "#F59E0B", "#A78BFA", "#2DD4BF", "#F472B6", "#94A3B8"];
+const OTRAS = "Otras";
+const AREAS = [
+  ...SECCIONES.filter((s) => s.titulo !== "Admin" && s.titulo !== "En obras").map((s, i) => ({ key: s.titulo, label: s.titulo, color: COLORES[i % COLORES.length] })),
+  { key: OTRAS, label: OTRAS, color: "#94A3B8" },
+];
+const AREA_BY_KEY = new Map(AREAS.map((a) => [a.key, a]));
+type AreaKey = string;
+
+/** La sección del menú de una pantalla (la ruta que casa entera o la más larga que la contiene). */
+function seccionDe(href: string): AreaKey {
+  const ruta = href.split("?")[0];
+  let mejor = { titulo: OTRAS, largo: 0 };
+
+  for (const seccion of SECCIONES) {
+    if (!AREA_BY_KEY.has(seccion.titulo)) continue;
+
+    for (const entrada of seccion.entradas) {
+      for (const r of rutasDe(entrada)) {
+        if (!r.startsWith("/") || r.includes("?")) continue;
+        if ((ruta === r || (r !== "/" && ruta.startsWith(`${r}/`))) && r.length > mejor.largo) mejor = { titulo: seccion.titulo, largo: r.length };
+      }
+    }
+  }
+
+  return mejor.titulo;
+}
+
+const AREA_DE = new Map(MODULES.map((m) => [m.href, seccionDe(m.href)]));
+const areaDe = (m: AppModule) => AREA_DE.get(m.href) ?? OTRAS;
+
 function ModuleCard({ module }: { module: AppModule }) {
-  const area = AREA_BY_KEY.get(module.area)!;
+  const area = AREA_BY_KEY.get(areaDe(module))!;
   const Icon = module.icon;
 
   return (
@@ -84,7 +116,7 @@ export default function ModulesExplorer({ limite, excluir }: { limite?: number; 
   const results = useMemo(() => {
     return MODULES.filter(
       (module) =>
-        (!area || module.area === area) && matchesQuery(module, deferredQuery)
+        (!area || areaDe(module) === area) && matchesQuery(module, deferredQuery)
     ).sort(
       (a, b) => b.rank + (usage[b.href] ?? 0) * 3 - (a.rank + (usage[a.href] ?? 0) * 3)
     );
@@ -101,7 +133,7 @@ export default function ModulesExplorer({ limite, excluir }: { limite?: number; 
     const counts = new Map<AreaKey, number>();
 
     MODULES.filter((module) => matchesQuery(module, deferredQuery)).forEach(
-      (module) => counts.set(module.area, (counts.get(module.area) ?? 0) + 1)
+      (module) => counts.set(areaDe(module), (counts.get(areaDe(module)) ?? 0) + 1)
     );
 
     return counts;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import dynamic from "next/dynamic";
 import { traeJson } from "@/lib/hojaCsv";
 import { CampoVectorial } from "@/components/rivals/CampoVectorial";
@@ -2446,7 +2447,7 @@ export default function RivalPlayersPage() {
         tipo: "rival-documentos",
         equipo,
         ok: false,
-        error: `No encuentro la plantilla de «${equipo || "?"}» en Plantillas rivales.`,
+        error: `No encuentro la plantilla de «${equipo || "?"}» en Ficha del rival.`,
       };
     }
 
@@ -2598,7 +2599,7 @@ export default function RivalPlayersPage() {
         tipo: "rival-documentos",
         equipo: selectedTeam,
         ok: false,
-        error: "Plantillas rivales no ha terminado a tiempo.",
+        error: "Ficha del rival no ha terminado a tiempo.",
       });
     }, 120_000);
 
@@ -3403,7 +3404,7 @@ export default function RivalPlayersPage() {
       return {
         nombre: ficha?.nombre ?? conTildes(menos),
         puesto: ficha?.puesto ?? "",
-        rasgos: ["el central de menor capacidad con balón según el analista (Scout Colectivo)"],
+        rasgos: ["el central de menor capacidad con balón según el analista (Cómo juega)"],
         accion: "presión alta orientada para que su salida pase por él",
         base: ficha?.base ?? "",
         minutos: ficha?.minutos ?? 0,
@@ -3560,7 +3561,7 @@ export default function RivalPlayersPage() {
   const dibujoConNombre = casaConAnalista && dibujoDelEquipo !== esperadoAnalista ? `${dibujoDelEquipo} (${esperadoAnalista} al defender)` : dibujoDelEquipo;
   /* Lo que se dice en «Dibujo que más repite» de «Cómo llega»: el mismo nombre. */
   const dibujoEsperadoTexto = esperadoAnalista
-    ? `Se espera el ${casaConAnalista ? dibujoConNombre : esperadoAnalista}: cambió de entrenador (lectura del analista, Scout colectivo)`
+    ? `Se espera el ${casaConAnalista ? dibujoConNombre : esperadoAnalista}: cambió de entrenador (lectura del analista, Cómo juega)`
     : "";
 
   /* El resumen ya no repite la base del dibujo: la dice una vez el campograma (27/11/2026, ronda 11, análisis). */
@@ -4413,12 +4414,12 @@ export default function RivalPlayersPage() {
             {/* HEADER */}
 
             <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-              RMCF CASTILLA · RIVALES
+              <Antetitulo />
             </p>
 
             <div className="mt-4 flex min-w-0 items-center gap-4">
               <h1 className="min-w-0 truncate text-2xl font-semibold md:text-4xl">
-                Plantillas rivales
+                Ficha del rival
               </h1>
 
               <div className="hidden h-px min-w-0 flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent md:block" />
@@ -4646,8 +4647,8 @@ export default function RivalPlayersPage() {
 
             {/*
               EL RIVAL EN UNA FRASE (17/11/2026, jueces de marketing): lo que es
-              antes de mirar a nadie, con el detalle a un toque (Scout colectivo
-              y Área del rival, con él ya puesto).
+              antes de mirar a nadie, con el detalle a un toque (Cómo juega
+              y Sus centros, con él ya puesto).
             */}
             {/*
               27/11/2026 (ronda 11, análisis): la frase «destaca en…, pero flojea
@@ -4665,7 +4666,7 @@ export default function RivalPlayersPage() {
                     Cómo juega ›
                   </Link>
                   <Link href={conRivalEnUrl("/scout-rival-area", llavesDelRival)} className="text-[#C8A96B] underline-offset-2 hover:underline">
-                    Área del rival ›
+                    Sus centros ›
                   </Link>
                 </span>
               </div>
@@ -5102,7 +5103,7 @@ export default function RivalPlayersPage() {
                         {/* Sin dibujo a mano, pero el analista ve otro tras el cambio de entrenador (27/11/2026, ronda 11, fútbol). */}
                         {pitchPlayers.length > 0 && perfilesListos && dibujoSuyo && dibujoDelEquipo === dibujoSuyo && esperadoAnalista && !casaConAnalista && (
                           <p className="mt-1 text-[13px]" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-                            El analista espera el {esperadoAnalista} tras el cambio de entrenador (Scout colectivo); el campo va en el {dibujoDelEquipo} de {fuenteDelSistema}
+                            El analista espera el {esperadoAnalista} tras el cambio de entrenador (Cómo juega); el campo va en el {dibujoDelEquipo} de {fuenteDelSistema}
                             {baseDelSistema ? ` (${baseDelSistema})` : ""}, casi todo con el entrenador anterior.
                           </p>
                         )}
@@ -5118,11 +5119,11 @@ export default function RivalPlayersPage() {
                             {/*
                               27/11/2026 (ronda 11, fútbol y análisis): una línea corta con la base y,
                               si el analista ve el mismo once tras el cambio de entrenador, eso en
-                              lugar de «Manda lo marcado» (el mismo dibujo que Scout colectivo).
+                              lugar de «Manda lo marcado» (el mismo dibujo que Cómo juega).
                             */}
                             <span>
                               {casaConAnalista
-                                ? `Se espera el ${dibujoConNombre}: lo ve así el analista tras el cambio de entrenador (Scout colectivo). ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}, casi todo con el entrenador anterior.`
+                                ? `Se espera el ${dibujoConNombre}: lo ve así el analista tras el cambio de entrenador (Cómo juega). ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}, casi todo con el entrenador anterior.`
                                 : esperadoAnalista
                                   ? `Marcado a mano en ${once.doc.dibujo}; el analista espera el ${esperadoAnalista} tras el cambio de entrenador y ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}.`
                                   : `Marcado a mano en ${once.doc.dibujo}; ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}. Manda lo marcado hasta que se cambie.`}
@@ -6316,7 +6317,7 @@ export default function RivalPlayersPage() {
                         className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[12px] font-semibold transition hover:border-[#C8A96B]"
                       >
                         <Video size={14} className="text-[#C8A96B]" />
-                        Sus cortes (Scout individual)
+                        Sus cortes (Sus jugadores en vídeo)
                       </Link>
                       <Link
                         /* Con él ya elegido (20/11/2026, ronda 5, análisis): Duelos abre su duelo con `?jugador=`. */
@@ -10344,7 +10345,7 @@ function TacticalPitch({
                   onClick={(evento) => evento.stopPropagation()}
                   className="mt-1.5 block text-[12px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline"
                 >
-                  Su Scout individual ›
+                  Su vídeo ›
                 </Link>
               )}
             </span>

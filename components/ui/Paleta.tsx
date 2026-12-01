@@ -50,7 +50,8 @@ export function abrePaleta() {
   window.dispatchEvent(new Event(EVENTO_ABRIR))
 }
 
-type Fila = { seccion: string; entrada: Entrada }
+/** `destino`: adónde lleva, en gris al lado (rivales y jugadores: 01/12/2026). */
+type Fila = { seccion: string; entrada: Entrada; destino?: string }
 
 /*
 | Cuánto se parece lo escrito a una entrada. Cero = nada.
@@ -202,13 +203,36 @@ export function Paleta() {
     pedidos.current = true
 
     Promise.all([cargaOrdenRivales().catch(() => null), esJugador ? Promise.resolve([]) : cargaPlantilla().catch(() => [])]).then(([orden, plantilla]) => {
-      const rivales: Fila[] = (orden?.equipos ?? []).map((equipo) => ({
-        seccion: "Rivales",
-        entrada: { href: conRivalEnUrl("/rivals", { equipo, id: "" }), label: equipo, icon: Users },
-      }))
+      /* 01/12/2026 (2.ª ronda, usabilidad): cada uno dice adónde lleva, y el próximo rival trae también sus pantallas («Real Jaén › Su balón parado»). */
+      const proximo = orden?.actual ?? ""
+      const rivales: Fila[] = (orden?.equipos ?? []).flatMap((equipo) => {
+        const llaves = { equipo, id: "" }
+        const esProximo = !!proximo && equipo === proximo
+        const ficha: Fila = {
+          seccion: "Rivales",
+          entrada: { href: conRivalEnUrl("/rivals", llaves), label: equipo, icon: Users },
+          destino: esProximo ? `Ficha del rival · próximo partido${orden?.jornada ? ` (J${orden.jornada})` : ""}` : "Ficha del rival",
+        }
+        if (!esProximo) return [ficha]
+        const suyas: [string, string][] = [
+          ["/scout-rival-collective", "Cómo juega"],
+          ["/scout-rival-abp", "Su balón parado"],
+          ["/analisis-goles", "Sus goles"],
+          ["/match-preparation", "Plan de partido"],
+        ]
+        return [
+          ficha,
+          ...suyas.map(([ruta, que]): Fila => ({
+            seccion: "Rivales",
+            entrada: { href: conRivalEnUrl(ruta, llaves), label: `${equipo} › ${que}`, icon: Users, claves: [equipo] },
+            destino: que,
+          })),
+        ]
+      })
       const jugadores: Fila[] = plantilla.map((j) => ({
         seccion: "Jugadores",
         entrada: { href: hrefJugador("ficha", { id: j.id, nombre: j.nombre }), label: j.apodo || j.nombre, icon: User, claves: [j.nombre] },
+        destino: "Ficha del jugador",
       }))
 
       setObjetos([...rivales, ...jugadores])
@@ -374,7 +398,10 @@ export function Paleta() {
 
                   <Icono size={18} className={cn("shrink-0", esActiva && "text-[#F7D98B]")} />
 
-                  <span className="min-w-0 flex-1 truncate">{fila.entrada.label}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {fila.entrada.label}
+                    {fila.destino && <span className="ml-2 text-[12px] text-white/40">{fila.destino}</span>}
+                  </span>
 
                   {esActiva && (
                     <CornerDownLeft size={14} className="hidden shrink-0 text-white/30 sm:block" />

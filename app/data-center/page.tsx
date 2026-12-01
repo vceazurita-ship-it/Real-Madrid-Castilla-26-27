@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import Link from "next/link";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -85,7 +86,7 @@ const blocks: {
     dondeEsta: {
       texto: "Todavía no se carga desde aquí. Los timelines de Hudl se leen solos cada noche y se ven en",
       href: "/analisis-goles",
-      enlace: "Análisis de goles",
+      enlace: "Sus goles",
     },
   },
 ];
@@ -219,11 +220,11 @@ export default function DataCenter() {
         <div className="p-4 sm:p-6 md:p-10">
           <div className="mb-8">
             <p className="text-xs uppercase tracking-[0.3em] text-[#C8A96B]">
-              Data Center
+              <Antetitulo />
             </p>
 
             <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
-              Centro de Datos
+              Subir CSV
             </h1>
 
             <p className="mt-3 text-white/60">

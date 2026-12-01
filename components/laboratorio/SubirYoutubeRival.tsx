@@ -85,7 +85,7 @@ export function SubirYoutubeRival({ nombre, equipo, ruta, segundos, subido, onSu
       const nombreLista = "crear" in lista ? lista.crear : lista.nombre;
       const ok = await confirmar({
         titulo: "Subir a YouTube",
-        texto: `«${titulo}» a la lista «${nombreLista}»${"crear" in lista ? " (no existe: se crea)" : lista.como === "a-mano" ? " (la casada en Scout individual)" : ""}. Al acabar, el enlace queda en la ficha de ${ficha.nombre} en Plantillas rivales.`,
+        texto: `«${titulo}» a la lista «${nombreLista}»${"crear" in lista ? " (no existe: se crea)" : lista.como === "a-mano" ? " (la casada en Sus jugadores en vídeo)" : ""}. Al acabar, el enlace queda en la ficha de ${ficha.nombre} en Ficha del rival.`,
         aceptar: "Subir",
       });
       if (!ok) {
@@ -141,7 +141,7 @@ export function SubirYoutubeRival({ nombre, equipo, ruta, segundos, subido, onSu
         enFicha = Boolean(g?.success);
       }
       onSubido({ url: res.url, titulo, lista: res.enLista ? destino.nombre : "" });
-      if (enFicha) aviso.exito(`Subido: ${titulo}`, `En la lista «${destino.nombre}»${res.aviso ? ` (${res.aviso})` : ""} y con el enlace en su ficha de Plantillas rivales.`);
+      if (enFicha) aviso.exito(`Subido: ${titulo}`, `En la lista «${destino.nombre}»${res.aviso ? ` (${res.aviso})` : ""} y con el enlace en su Ficha del rival.`);
       else aviso.aviso(`Subido: ${titulo}`, `No se ha podido poner el enlace en su ficha: pégalo a mano en «Vídeo de YouTube» (${res.url}).`);
     } catch (error) {
       const texto = error instanceof Error ? error.message : "";
@@ -203,7 +203,7 @@ function EligeFicha({ filas, equipoInicial, nombre, onCerrar, onElige }: { filas
       <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-white/10 bg-[#0B0F14] text-white shadow-2xl sm:rounded-2xl">
         <header className="flex items-start gap-3 border-b border-white/10 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-base font-black">¿Cuál es {nombre} en Plantillas rivales?</h3>
+            <h3 className="text-base font-black">¿Cuál es {nombre} en Ficha del rival?</h3>
             <p className="text-[12px] text-white/55">No casa solo con la hoja. Elige su ficha: de ella salen el dorsal y el nombre del título, y ahí va el enlace.</p>
           </div>
           <button type="button" onClick={onCerrar} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/15 text-white/70" aria-label="Cerrar">

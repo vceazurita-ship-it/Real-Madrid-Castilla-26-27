@@ -283,7 +283,7 @@ function EnlaceVideo({ fila, videos, equipo }: { fila: FilaRoboAlto; videos: Med
   const goles = (fila.golesOponente ?? 0) + (fila.golesRival ?? 0);
   if (!goles) return null;
   return (
-    <BotonGolesEnVideo equipo={equipo} partido={fila.partido} className={clase} title="Los goles de ese partido, de Análisis de goles">
+    <BotonGolesEnVideo equipo={equipo} partido={fila.partido} className={clase} title="Los goles de ese partido, de Sus goles">
       <PlayCircle size={14} /> Sus goles en vídeo
     </BotonGolesEnVideo>
   );

@@ -218,7 +218,7 @@ export function GolesDelRivalEnVideo({
       {enMarco && (
         <p className="mt-3 text-[12px] text-white/55">
           <Link href={urlGolesDelEquipo(nombre, lado === "contra" ? "contra" : "favor")} className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
-            Cómo son sus goles, en el campo ›
+            Sus goles, en el campo ›
           </Link>
         </p>
       )}

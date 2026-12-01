@@ -23,7 +23,7 @@ import { SECCIONES, rutasDe, type Entrada, type Seccion } from "@/components/ui/
 import { conRivalEnUrl, rivalEnCursoActual, rivalEnCursoServidor, suscribeRivalEnCurso } from "@/lib/rivals/rival-en-curso";
 
 /** La sección y la entrada de una ruta: la que casa entera o la más larga que la contiene. */
-function dondeEsta(ruta: string): { seccion: Seccion; entrada: Entrada; pestana: string } | null {
+export function dondeEsta(ruta: string): { seccion: Seccion; entrada: Entrada; pestana: string } | null {
   let mejor: { seccion: Seccion; entrada: Entrada; href: string } | null = null;
 
   for (const seccion of SECCIONES) {
@@ -45,6 +45,31 @@ function dondeEsta(ruta: string): { seccion: Seccion; entrada: Entrada; pestana:
   const pestana = (mejor.entrada.pestanas?.length ?? 0) > 1 ? (mejor.entrada.pestanas!.find((p) => p.href === mejor!.href)?.label ?? "") : "";
 
   return { seccion: mejor.seccion, entrada: mejor.entrada, pestana };
+}
+
+/*
+| EL ANTETÍTULO (01/12/2026, experto de usabilidad): la línea dorada encima del
+| título de cada pantalla dice la sección del menú donde está, sacada de la
+| ruta, para que la pantalla se llame igual en el menú, en las migas y en su
+| cabecera. Si la ruta no está en el menú, se queda el texto que se le pase.
+*/
+
+/** El nombre de la sección del menú de una ruta («Próximo rival»), o null si no está en el menú. */
+export function seccionDeRuta(ruta: string): string | null {
+  return dondeEsta(ruta)?.seccion.titulo ?? null;
+}
+
+/** «RMCF Castilla · <sección del menú>» de la pantalla actual; `siNo` si la ruta no está en el menú. */
+export function useAntetitulo(siNo = "RMCF Castilla"): string {
+  const ruta = usePathname() ?? "/";
+  const seccion = seccionDeRuta(ruta);
+
+  return seccion ? `RMCF Castilla · ${seccion}` : siNo;
+}
+
+/** El antetítulo como texto, para las cabeceras escritas a mano en cada página. */
+export function Antetitulo({ siNo }: { siNo?: string }) {
+  return <>{useAntetitulo(siNo)}</>;
 }
 
 export function Migas({ siNo = "" }: { siNo?: string }) {

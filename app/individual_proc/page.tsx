@@ -1,4 +1,5 @@
 "use client";
+import { Antetitulo } from "@/components/ui/Migas";
 import { jugadorPedido } from "@/lib/jugador-url";
 import { traeJson } from "@/lib/hojaCsv";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
@@ -1348,7 +1349,7 @@ export default function DashboardSeguimiento() {
             {/* ---------------- Header ---------------- */}
 
             <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-              RMCF CASTILLA · INDIVIDUAL
+              <Antetitulo />
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3 md:gap-5">

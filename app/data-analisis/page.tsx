@@ -74,7 +74,6 @@ import { Conclusiones, Explicativo } from "@/components/ui/textos-analisis";
 import { nombreEquipo } from "@/lib/equipos";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Topbar } from "@/components/ui/topbar";
-import { EnlacesSeccion } from "@/components/ui/NavSeccion";
 import { IndiceBloques } from "@/components/data/IndiceBloques";
 import { recargaOpta } from "@/app/opta/_piezas/useOpta";
 import { BuscadorAreas, PanelResumen, SelectorArea, type ConclusionResumen } from "@/components/data/NavegacionData";
@@ -458,7 +457,7 @@ const BLOQUES: {
     label: "Rival y categoría",
     icono: Swords,
     areas: ["equipo", "todos", "destacados", "estilos", "partidoCategoria"],
-    enlace: { href: "/scout-rival-collective", label: "Datos del rival en Scout colectivo" },
+    enlace: { href: "/scout-rival-collective", label: "Datos del rival en Cómo juega" },
   },
   { clave: "balonParado", label: "Balón parado", icono: Flag, areas: ["golesAbp", "abpCategoria", "abp", "penaltis"] },
   {
@@ -1626,7 +1625,6 @@ export default function DataAnalisisPage() {
                         ))}
                       </select>
                     </label>
-                    <EnlacesSeccion className="shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1 max-sm:hidden">
                     <Pestanas<Bloque>
@@ -1636,8 +1634,7 @@ export default function DataAnalisisPage() {
                       opciones={BLOQUES.map((g) => ({ clave: g.clave, label: g.label, icono: g.icono }))}
                       valor={bloqueDe(area).clave}
                       onCambia={(g) => setArea(entradaDe((BLOQUES.find((x) => x.clave === g) ?? BLOQUES[0]).areas[0]))}
-                      /* 18/11/2026 (ronda 22, análisis): una sola fila de navegación; las otras pantallas de Análisis (Coding, Robos…) van aquí y no en una tira aparte encima. */
-                      final={<EnlacesSeccion className="ml-1 self-center" />}
+                      /* 01/12/2026 (2.ª ronda de navegación, usabilidad): la tira de «Datos y liga» va arriba como en todas; aquí sólo los bloques. */
                     />
                   </div>
 

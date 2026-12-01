@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import {
   useCallback,
   useEffect,
@@ -1803,7 +1804,7 @@ export default function MatchPreparation() {
         titulo: "Sin balón · su salida",
         texto: salida.consigna,
         base: salida.frase,
-        enlaces: rivalActivo ? [{ href: enlaceAnalisisRival(rivalActivo), texto: "Su salida en Scout colectivo →" }] : undefined,
+        enlaces: rivalActivo ? [{ href: enlaceAnalisisRival(rivalActivo), texto: "Su salida, en Cómo juega →" }] : undefined,
       });
     const nuestro = proyeccionJuego?.nuestroFuerte;
     const VERBO: Record<string, string> = {
@@ -1827,7 +1828,7 @@ export default function MatchPreparation() {
             : ""
         }`,
         enlaces: [
-          { href: `/scout-rival-abp${equipoQ}`, texto: "Su ABP →" },
+          { href: `/scout-rival-abp${equipoQ}`, texto: "Su balón parado →" },
           ...(rivalActivo ? [{ href: enlacePizarraAbp(rivalActivo), texto: "La rutina en la Pizarra ABP →" }] : []),
         ],
       });
@@ -1871,7 +1872,7 @@ export default function MatchPreparation() {
         enlaces: [
           { href: `/scout-rival-individual?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), jugador: primero.jugador }).toString()}`, texto: `${primero.jugador}, su ficha →` },
           ...(amenaza.some((p) => p.clave === "centros")
-            ? [{ href: `/scout-rival-area?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), ...(rivalActivo.ID ? { rival: String(rivalActivo.ID) } : {}) }).toString()}`, texto: "Sus centros, en Área del rival →" }]
+            ? [{ href: `/scout-rival-area?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), ...(rivalActivo.ID ? { rival: String(rivalActivo.ID) } : {}) }).toString()}`, texto: "Sus centros →" }]
             : []),
         ],
       });
@@ -2585,11 +2586,11 @@ export default function MatchPreparation() {
           {/* CABECERA */}
           <header className="mp-page-title mb-6">
             <p className="text-[11px] uppercase tracking-[0.3em] text-[#C8A96B] md:text-xs">
-              RMCF Castilla · Metodología
+              <Antetitulo />
             </p>
 
             <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
-              Plan de Partido
+              Plan de partido
             </h1>
 
             <p className="mt-2 text-sm text-white/50">
@@ -2714,11 +2715,11 @@ export default function MatchPreparation() {
                       {rivalActivo?.EQUIPO && (
                         <Link
                           href={urlGolesDelEquipo(String(rivalActivo.EQUIPO))}
-                          title={`Todos los goles de ${rivalActivo.EQUIPO}, en el campo (Análisis de goles)`}
+                          title={`Todos los goles de ${rivalActivo.EQUIPO}, en el campo (Sus goles)`}
                           className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/60 transition hover:bg-white/[0.06] hover:text-white"
                         >
                           <Goal size={14} />
-                          Cómo son sus goles ›
+                          Sus goles ›
                         </Link>
                       )}
 

@@ -1113,7 +1113,7 @@ export default function CalendarGeneralPage() {
   return (
     <CalendarShell
       eyebrow="RMCF CASTILLA · OPERATIVA"
-      title="Calendario de Operativa General"
+      title="Calendario del club"
       months={months}
       monthIndex={currentMonth}
       onMonthChange={setCurrentMonth}
@@ -1491,7 +1491,7 @@ export default function CalendarGeneralPage() {
                           </Link>
                         ) : null}
                         {enlacesDelRival(jornadasRivales, auto.rival, auto.fecha)
-                          .filter((e) => e.texto === "Su ABP" || e.texto === "Sus goles en vídeo" || e.texto === "Su plantilla")
+                          .filter((e) => e.texto === "Su balón parado" || e.texto === "Sus goles en vídeo" || e.texto === "Ficha del rival")
                           .map((e) =>
                             /* 18/11/2026: «Sus goles» abre el pop-up de la portada, sin salir del calendario. */
                             e.golesEnVideo ? (
@@ -1738,7 +1738,7 @@ export default function CalendarGeneralPage() {
                       Informe del partido
                     </Link>
                   ) : (
-                    <EnlacesDelRival className="mt-3" rival={auto.rival} fecha={auto.fecha} solo={["Plan de partido", "Su ABP", "Sus goles en vídeo"]} />
+                    <EnlacesDelRival className="mt-3" rival={auto.rival} fecha={auto.fecha} solo={["Plan de partido", "Su balón parado", "Sus goles en vídeo"]} />
                   )
                 ) : null}
 

@@ -26,6 +26,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Users } from "lucide-react";
 
 import { Notice, Panel } from "@/components/abp/ui";
+import { NombreJugador } from "@/components/individual/EnlacesJugador";
 import { PanelSinergias } from "@/components/data/PanelSinergias";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
 import { useInstantaneas } from "@/hooks/useInstantaneas";
@@ -842,7 +843,14 @@ export function PanelOnce({
               ) => a.nombre.localeCompare(b.nombre, "es");
 
               return (
-                <label key={hueco.clave} className="block">
+                <div key={hueco.clave}>
+                {/* 01/12/2026 (navegación, 2.ª ronda): el elegido, a un toque de su ficha (el desplegable sigue cambiándolo). */}
+                {jugador && (
+                  <NombreJugador jugador={{ id: jugador.id, nombre: jugador.nombre }} className="float-right text-[11px] font-semibold text-[#C8A96B]">
+                    Ficha →
+                  </NombreJugador>
+                )}
+                <label className="block">
                   <span className="mb-1 block text-[11px] uppercase tracking-[0.16em] text-white/35">
                     {hueco.rotulo}
                   </span>
@@ -888,6 +896,7 @@ export function PanelOnce({
                     )}
                   </select>
                 </label>
+                </div>
               );
             })}
           </div>

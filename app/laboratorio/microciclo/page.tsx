@@ -3004,7 +3004,7 @@ export default function EditorMicrocicloPage() {
         <div id="editor-microciclo" className="mx-auto min-w-0 max-w-[1500px] px-4 py-6 md:px-8 md:py-8">
           <AbpHeader
             area="RMCF Castilla · Metodología"
-            title="Crear o editar el microciclo"
+            title="Editar microciclo"
             lead="Prepara la semana que viene o retoca una que ya está en la hoja."
             aside={
               micro ? (

@@ -2368,7 +2368,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                   style={{ display: exporting ? "block" : "none" }}
                   className="mb-6 rounded-2xl border border-[#C8A96B]/30 bg-white/[0.03] p-5"
                 >
-                  <p className="text-xs uppercase tracking-[0.24em] text-[#C8A96B]">RMCF Castilla · Colectivo</p>
+                  <p className="text-xs uppercase tracking-[0.24em] text-[#C8A96B]">RMCF Castilla · Balón parado</p>
                   <h2 className="mt-1 text-2xl font-semibold">{title}</h2>
                   <p className="mt-2 text-sm text-slate-300">{resumenFiltros}</p>
                   <p className="mt-1 text-xs text-slate-500">

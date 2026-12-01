@@ -22,6 +22,7 @@ import { ArrowDown, ArrowUp, Search } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { usePlayers } from "@/hooks/usePlayers";
 import { useRatingsSeason } from "@/hooks/useRatings";
 import { esDelCastilla } from "@/lib/fichajes";
@@ -284,7 +285,8 @@ export default function EstadisticasPlantilla() {
                 {vistas.map((f) => (
                   <tr key={f.id} className="border-t border-white/[0.06] hover:bg-white/[0.03]">
                     <td className="sticky left-0 z-10 bg-[#0B0F14] px-3 py-1.5">
-                      <Link href={`/individual?nombre=${encodeURIComponent(f.nombre)}`} className="flex min-w-0 items-center gap-2" title="Su ficha individual">
+                      {/* 01/12/2026: el mismo criterio que toda la web (hrefJugador): el jugador, a su ficha. */}
+                      <Link href={hrefJugador("ficha", { id: f.id, nombre: f.nombre })} className="flex min-w-0 items-center gap-2" title={`Ficha · abrir la ficha de ${f.nombre}`}>
                         {f.foto ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={f.foto} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />

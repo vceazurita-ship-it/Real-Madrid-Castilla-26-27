@@ -49,7 +49,7 @@ export const CLASE_ENLACE_SECUNDARIO =
 export function EnlaceComoSonSusGoles({
   equipo,
   lado = "favor",
-  texto = "Cómo son sus goles ›",
+  texto = "Sus goles ›",
   className = CLASE_ENLACE_SECUNDARIO,
 }: {
   equipo: string;
@@ -63,7 +63,7 @@ export function EnlaceComoSonSusGoles({
     <Link
       href={urlGolesDelEquipo(equipo, lado)}
       className={className}
-      title={`Todos los goles de ${equipo}, en el campo: de dónde, cómo y cuándo (Análisis de goles)`}
+      title={`Todos los goles de ${equipo}, en el campo: de dónde, cómo y cuándo (Sus goles)`}
       onClick={() => trackModuleVisit("/analisis-goles")}
     >
       {texto}

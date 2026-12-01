@@ -21,6 +21,12 @@
 | Los vídeos se abren en un modal sin salir de la pantalla.
 |
 | Además deja apuntado el rival para la tira de pestañas de la sección.
+|
+| 01/12/2026 (experto de usabilidad): cada enlace dice el nombre de su entrada
+| del menú (`SECCIONES`), el mismo que en el menú, en las migas y en el título
+| de la pantalla. Y no se repite lo que ya está a la vista: fuera las
+| pantallas de la sección en la que se está (ya van en la tira de la sección)
+| y la propia. El Plan va como un chip más, sin el oro de «estás aquí».
 */
 
 import Link from "next/link";
@@ -33,24 +39,43 @@ import { aJornada, mismoEquipo, type FilaRival, type JornadaRival } from "@/lib/
 import { traeJson } from "@/lib/hojaCsv";
 import { cargaCalendario } from "@/hooks/useCalendario";
 import { alrededorDe } from "@/lib/castilla/calendario";
+import { SECCIONES, rutasDe } from "@/components/ui/sidebar";
+import { dondeEsta } from "@/components/ui/Migas";
 import { trackModuleVisit } from "@/lib/module-usage";
 import { conRivalEnUrl, fijaRivalEnCurso } from "@/lib/rivals/rival-en-curso";
 
 type Destino = { ruta: string; texto: string; title: (equipo: string) => string };
 
-const DESTINOS: Destino[] = [
+/** El nombre de una pantalla en el menú (01/12/2026): la entrada que la lleva, o `siNo`. */
+function nombreEnMenu(ruta: string, siNo: string): string {
+  for (const seccion of SECCIONES) {
+    for (const entrada of seccion.entradas) {
+      if (entrada.href === ruta) return entrada.label;
+
+      const pestana = entrada.pestanas?.find((p) => p.href === ruta);
+
+      if (pestana) return pestana.titulo;
+    }
+  }
+
+  return siNo;
+}
+
+const BASE: Destino[] = [
   { ruta: "/match-preparation", texto: "Plan de partido", title: (e) => `El plan contra ${e}` },
-  { ruta: "/rivals", texto: "Ficha", title: (e) => `La plantilla de ${e}, con el once probable` },
+  { ruta: "/rivals", texto: "Ficha del rival", title: (e) => `La plantilla de ${e}, con el once probable` },
   { ruta: "/scout-rival-collective", texto: "Cómo juega", title: (e) => `Cómo juega ${e}, fase a fase` },
-  { ruta: "/scout-rival-individual", texto: "Vídeos", title: (e) => `Los vídeos de los jugadores de ${e}` },
-  { ruta: "/scout-rival-abp", texto: "Balón parado", title: (e) => `El balón parado de ${e}, a favor y en contra` },
-  { ruta: "/scout-rival-area", texto: "Centros", title: (e) => `Cómo centra ${e} y cómo defiende los centros` },
+  { ruta: "/scout-rival-individual", texto: "Sus jugadores en vídeo", title: (e) => `Los vídeos de los jugadores de ${e}` },
+  { ruta: "/scout-rival-abp", texto: "Su balón parado", title: (e) => `El balón parado de ${e}, a favor y en contra` },
+  { ruta: "/scout-rival-area", texto: "Sus centros", title: (e) => `Cómo centra ${e} y cómo defiende los centros` },
   /* 01/12/2026 (navegación, fase 3): sus goles también, que estaban en otra sección. */
-  { ruta: "/analisis-goles", texto: "Goles", title: (e) => `Cómo marca ${e} y cómo le marcan` },
+  { ruta: "/analisis-goles", texto: "Sus goles", title: (e) => `Cómo marca ${e} y cómo le marcan` },
   { ruta: "/duelos", texto: "Duelos", title: (e) => `Nuestro once contra el de ${e}, puesto a puesto` },
   { ruta: "/pizarra-tactica", texto: "Pizarra táctica", title: () => "Los onces de la semana en la pizarra" },
   { ruta: "/abp-pizarra", texto: "Pizarra ABP", title: (e) => `Las diapositivas de balón parado contra ${e}` },
 ];
+
+const DESTINOS: Destino[] = BASE.map((d) => ({ ...d, texto: nombreEnMenu(d.ruta, d.texto) }));
 
 const CHIP =
   "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.03] px-3 py-1 text-[13px] font-medium text-white/75 transition hover:border-[#C8A96B] hover:text-white sm:min-h-0";
@@ -142,14 +167,15 @@ export function AccesosDelRival({
   if (!nombre && !id) return null;
 
   const llaves = { equipo: nombre, id };
-  const destinos = DESTINOS.filter((d) => d.ruta !== aqui);
+  /* Fuera la propia pantalla y las de su sección: ésas ya están en la tira de la sección (NavSeccion). */
+  const deLaSeccion = new Set(dondeEsta(aqui)?.seccion.entradas.flatMap(rutasDe) ?? []);
+  const destinos = DESTINOS.filter((d) => d.ruta !== aqui && !deLaSeccion.has(d.ruta));
   /* Si la pantalla en la que se está es una de las principales, entra la siguiente del menú. */
   const aLaVista = destinos.filter((d) => principales.includes(d.ruta));
   const enMas = destinos.filter((d) => !principales.includes(d.ruta));
 
   const enlace = (d: Destino, enMenu = false) => {
     const href = d.ruta === "/pizarra-tactica" ? "/pizarra-tactica?once=1" : conRivalEnUrl(d.ruta, llaves);
-    const esPlan = d.ruta === "/match-preparation" && !enMenu;
 
     return (
       <Link
@@ -160,9 +186,7 @@ export function AccesosDelRival({
         className={
           enMenu
             ? "flex min-h-10 items-center rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white sm:min-h-0"
-            : esPlan
-              ? "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-[#C8A96B] px-3 py-1 text-[13px] font-semibold text-black transition hover:brightness-110 sm:min-h-0"
-              : CHIP
+            : CHIP
         }
       >
         {d.ruta === "/match-preparation" && jornada ? `${d.texto} ${jornada}` : d.texto}

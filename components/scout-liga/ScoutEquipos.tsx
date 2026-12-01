@@ -87,7 +87,7 @@ export function ScoutEquipos() {
   return (
     <Marco>
       <AbpHeader
-        area="SCOUT · PRIMERA RFEF"
+        area="RMCF Castilla · Datos y liga"
         title="Equipos de la liga"
         lead="Los comportamientos colectivos que más destacan en los dos grupos de Primera RFEF —presión, salida, juego directo, centros, transiciones, balón parado…— con Wyscout y Opta, y el percentil de cada equipo frente a su grupo."
         aside={<NavScout actual="equipos" />}

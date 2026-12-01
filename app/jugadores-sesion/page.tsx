@@ -3646,7 +3646,7 @@ export default function JugadoresSesionPage() {
                     ]
                       .filter(Boolean)
                       .join(" · ")}`
-                  : "Jugadores sesión"
+                  : "Sesión de hoy"
               }
               /* 28/11/2026 (jueces, estilo): el titular en dos niveles; el día y la tarea en grande, y el estado en una píldora. */
               lead={

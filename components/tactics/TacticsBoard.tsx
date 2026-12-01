@@ -2700,7 +2700,7 @@ export default function TacticsBoard({
                     ? `/scout-rival-individual?${new URLSearchParams({ equipo: rivalDelCampo ?? "", jugador: unaElegida.nombre.trim() }).toString()}`
                     : `/individual?nombre=${encodeURIComponent(unaElegida.nombre.trim())}`
                 }
-                title={unaElegida.kind === "away" ? `La ficha y los cortes de ${unaElegida.nombre} en Scout individual` : `La ficha de ${unaElegida.nombre} en Individual`}
+                title={unaElegida.kind === "away" ? `La ficha y los cortes de ${unaElegida.nombre} en Sus jugadores en vídeo` : `La ficha de ${unaElegida.nombre} en Ficha del jugador`}
                 className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 font-semibold text-white/70 transition hover:bg-white/[0.08] hover:text-white"
               >
                 {/* «y vídeo» (20/11/2026, jueces de fútbol): en Scout individual están sus cortes. */}

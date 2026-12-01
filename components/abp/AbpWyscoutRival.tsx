@@ -129,7 +129,7 @@ export function ComoSeCuenta({ ambito }: { ambito: "abp" | "area" }) {
       <summary className="cursor-pointer select-none font-semibold text-[#C8A96B]">Cómo se cuenta</summary>
       <ul className="mt-1.5 list-disc space-y-1 pl-4">
         <li>La descarga de Wyscout puede ir una jornada por detrás del calendario: por eso sus partidos pueden ser uno menos que los de BeSoccer.</li>
-        <li>▲ mejor y ▼ peor ya tienen en cuenta si a ese equipo le conviene más o menos, y sólo salen entre los 6 primeros o los 6 últimos de 20: lo de en medio no es fortaleza ni carencia. El puesto va del mejor (1.º) al peor y es el mismo que en Plantillas y en el Scout colectivo.</li>
+        <li>▲ mejor y ▼ peor ya tienen en cuenta si a ese equipo le conviene más o menos, y sólo salen entre los 6 primeros o los 6 últimos de 20: lo de en medio no es fortaleza ni carencia. El puesto va del mejor (1.º) al peor y es el mismo que en Ficha del rival y en Cómo juega.</li>
         <li>Un porcentaje con menos de {POCOS_CASOS} casos detrás es una tendencia: va sin flecha y no se lee como fortaleza ni como carencia.</li>
         <li>En la barra, la raya es la mediana de la liga y el rombo verde, el mejor de la liga (en una cifra de estilo, el que más).</li>
         {ambito === "area" && <li>Centro lateral: pase al área desde la banda; preciso, si llega a un compañero.</li>}
@@ -1166,7 +1166,7 @@ export function AbpWyscoutRival({
         <p className="mt-1 text-[13px] text-white/60">
           {estado.fallo
             ? "Puede ser la conexión o que el servidor esté despertando: vuelve a pedirlo."
-            : "Llega con la descarga semanal de los lunes; mientras, lo que hay de él está en sus goles en vídeo y en Plantillas rivales."}
+            : "Llega con la descarga semanal de los lunes; mientras, lo que hay de él está en sus goles en vídeo y en Ficha del rival."}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
@@ -1680,7 +1680,7 @@ export function AbpWyscoutRival({
       {salenQuien && lado !== "defensivo" && (
         <Panel
           title={sacan.length > 0 && filasRemata.length > 0 ? "Quién lo lanza y quién remata" : sacan.length > 0 ? "Quién lo lanza" : "Quién remata"}
-          subtitle={`${lanzaDeWyscout ? "Lanzan: Wyscout, estimado (≈) con lanzamientos por 90 × minutos" : "Lanzan: etiquetas de la plantilla"}. Rematan: etiquetas de Plantillas rivales${conRemates ? " y remates contados en nuestras hojas de ABP" : ""}${titulares ? ", cruzados con su once probable" : ""}.`}
+          subtitle={`${lanzaDeWyscout ? "Lanzan: Wyscout, estimado (≈) con lanzamientos por 90 × minutos" : "Lanzan: etiquetas de la plantilla"}. Rematan: etiquetas de Ficha del rival${conRemates ? " y remates contados en nuestras hojas de ABP" : ""}${titulares ? ", cruzados con su once probable" : ""}.`}
           icon={BarChart3}
         >
           {/* Qué hacemos primero (11/11/2026, marketing): la consigna antes que las listas. */}
@@ -1829,7 +1829,7 @@ export function AbpWyscoutRival({
             {contra.goles > 0 ? `${contra.abp} de los ${contra.goles} que encaja` : `${contra.abp} en contra`}
             {golesOpta ? ` (Opta, ${golesOpta.partidos} ${golesOpta.partidos === 1 ? "partido" : "partidos"})` : ""}.{" "}
             <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`} className="font-semibold hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-              Cómo y de qué, en ABP del rival ›
+              Cómo y de qué, en Su balón parado ›
             </Link>
           </p>
         );
@@ -1895,7 +1895,7 @@ export function AbpWyscoutRival({
 
                 {filaBeSoccer && deBeSoccer != null && (filaBeSoccer.jugados !== golesOpta.partidos || deBeSoccer !== g.goles) && (
                   <p className="mt-0.5 text-[12px] text-white/55">
-                    En BeSoccer van {deBeSoccer} en {filaBeSoccer.jugados} {filaBeSoccer.jugados === 1 ? "partido" : "partidos"}, la cuenta de Plantillas rivales.
+                    En BeSoccer van {deBeSoccer} en {filaBeSoccer.jugados} {filaBeSoccer.jugados === 1 ? "partido" : "partidos"}, la cuenta de Ficha del rival.
                   </p>
                 )}
 
@@ -1963,7 +1963,7 @@ export function AbpWyscoutRival({
                 {/* La otra base, dicha (11/11/2026, fútbol): «en BeSoccer van 16 en 11». */}
                 {filaBeSoccer && deBeSoccer != null && (filaBeSoccer.jugados !== g.partidos || deBeSoccer !== g.goles) && (
                   <p className="mt-0.5 text-[12px] text-white/55">
-                    En BeSoccer van {deBeSoccer} en {filaBeSoccer.jugados} {filaBeSoccer.jugados === 1 ? "partido" : "partidos"}, la cuenta de Plantillas rivales.
+                    En BeSoccer van {deBeSoccer} en {filaBeSoccer.jugados} {filaBeSoccer.jugados === 1 ? "partido" : "partidos"}, la cuenta de Ficha del rival.
                   </p>
                 )}
 

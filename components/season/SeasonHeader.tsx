@@ -14,6 +14,7 @@ import {
   RefreshCw,
   UploadCloud,
 } from "lucide-react";
+import { useAntetitulo } from "@/components/ui/Migas";
 import { AREA_CONFIG, SEASON_LABEL } from "@/lib/season/config";
 import { SeasonArea, WeekData } from "@/lib/season/types";
 import { weekHasFiles, weekRangeLabel } from "@/lib/season/utils";
@@ -83,6 +84,8 @@ export default function SeasonHeader({
   onReload,
 }: Props) {
   const config = AREA_CONFIG[area];
+  /* 01/12/2026: el antetítulo es la sección del menú de la ruta. */
+  const antetitulo = useAntetitulo(config.eyebrow);
 
   /* 20/11/2026 (ronda 7): una sola entrada de archivos; cada casilla dice qué tipo se sube. */
   const entradaRef = useRef<HTMLInputElement>(null);
@@ -149,7 +152,7 @@ export default function SeasonHeader({
     <header className="mb-8">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-          {config.eyebrow}
+          {antetitulo}
         </p>
 
         <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/50">

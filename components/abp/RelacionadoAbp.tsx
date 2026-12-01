@@ -207,7 +207,7 @@ export function RelacionadoAbp({
           icono: "video",
           goles: { equipo: rival, lado: of ? "contra" : "favor" },
         },
-        { href: enlaceAbpRival(rival), texto: "Su ABP", title: `El balón parado de ${nombreCorto(rival)}: cómo ataca y cómo defiende`, icono: "abp" },
+        { href: enlaceAbpRival(rival), texto: "Su balón parado", title: `El balón parado de ${nombreCorto(rival)}: cómo ataca y cómo defiende`, icono: "abp" },
         ...(filaRival?.id
           ? [{ href: enlacePlanDePartido(filaRival), texto: "Plan de aquel partido", title: `El plan de partido contra ${nombreCorto(rival)}`, icono: "plan" as const }]
           : []),
@@ -229,7 +229,7 @@ export function RelacionadoAbp({
             }
           : {
               href: enlaceAbpRival(proximo.rival),
-              texto: compacto ? "Su ABP" : of ? "Cómo defiende su ABP" : "Cómo ataca su ABP",
+              texto: compacto ? "Su balón parado" : of ? "Su balón parado: cómo defiende" : "Su balón parado: cómo ataca",
               title: `El balón parado de ${nombreCorto(proximo.rival)}`,
               icono: "abp",
             },

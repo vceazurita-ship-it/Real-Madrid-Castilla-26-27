@@ -484,7 +484,7 @@ export default function Calendar() {
       /* 27/11/2026 (fútbol, ronda 9): en el móvil abre en la semana de hoy. */
       abreEnLaSemana
       eyebrow="RMCF CASTILLA · INDIVIDUAL"
-      title="Calendario de Seguimiento"
+      title="Calendario de seguimiento"
       months={months}
       monthIndex={currentMonth}
       onMonthChange={setCurrentMonth}

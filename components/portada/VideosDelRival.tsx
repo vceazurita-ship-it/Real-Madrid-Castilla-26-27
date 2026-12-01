@@ -174,7 +174,7 @@ export function VideosDelRival({
               >
                 <Icono />
                 <span className={TEXTO_CHIP}>
-                  <span className="block">Su ABP en vídeo</span>
+                  <span className="block">Su balón parado</span>
                   <span className={SUB_CHIP}>córners y faltas</span>
                 </span>
               </Link>

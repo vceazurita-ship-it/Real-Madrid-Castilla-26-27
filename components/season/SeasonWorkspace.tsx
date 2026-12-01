@@ -244,8 +244,8 @@ export default function SeasonWorkspace({ area }: Props) {
     () => [
       { href: "/microcycles", texto: "Contenidos del microciclo" },
       ...enlacesActual
-        .filter((e) => e.texto === "Su plantilla" || e.texto === "Su ABP")
-        .map((e) => ({ href: e.href, texto: e.texto === "Su ABP" ? `ABP de ${e.equipo}` : `Plantilla de ${e.equipo}` })),
+        .filter((e) => e.texto === "Ficha del rival" || e.texto === "Su balón parado")
+        .map((e) => ({ href: e.href, texto: e.texto === "Su balón parado" ? `Balón parado de ${e.equipo}` : `Ficha de ${e.equipo}` })),
       /* 27/11/2026 (marketing, ronda 11): la convocatoria y el horario del viaje se preparan en Desplazamiento. */
       ...(area === "general" && partidoActual && !partidoActual.jugado ? [{ href: "/desplazamiento", texto: "Desplazamiento" }] : []),
     ],

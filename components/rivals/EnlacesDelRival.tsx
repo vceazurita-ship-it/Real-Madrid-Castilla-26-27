@@ -93,9 +93,9 @@ export function enlacesDelRival(jornadas: JornadaRival[], rival: string, fecha?:
 
   return [
     { href: plan, texto: "Plan de partido", title: `El plan contra ${equipo}`, Icono: Flag, equipo },
-    { href: conEquipo("/scout-rival-abp"), texto: "Su ABP", title: `El balón parado de ${equipo}`, Icono: Goal, equipo },
+    { href: conEquipo("/scout-rival-abp"), texto: "Su balón parado", title: `El balón parado de ${equipo}`, Icono: Goal, equipo },
     { href: urlGolesDelEquipo(equipo), texto: "Sus goles en vídeo", title: `Los goles de ${equipo}, de seguido o uno a uno`, Icono: Clapperboard, equipo, golesEnVideo: { equipo, lado: "favor" } },
-    { href: conEquipo("/rivals"), texto: "Su plantilla", title: `La plantilla de ${equipo}`, Icono: ShieldHalf, equipo },
+    { href: conEquipo("/rivals"), texto: "Ficha del rival", title: `La plantilla de ${equipo}`, Icono: ShieldHalf, equipo },
   ];
 }
 

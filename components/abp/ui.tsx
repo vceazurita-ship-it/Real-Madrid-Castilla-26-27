@@ -32,6 +32,7 @@ import {
 
 import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { EquipoConEscudo } from "@/components/rivals/EscudoEquipo";
+import { useAntetitulo } from "@/components/ui/Migas";
 import { confirmar } from "@/lib/avisos";
 import { corrigeErratas } from "@/lib/textos/erratas";
 
@@ -53,13 +54,16 @@ export function AbpHeader({
   lead?: ReactNode;
   aside?: ReactNode;
 }) {
+  /* 01/12/2026: el antetítulo es la sección del menú de la ruta; `area` sólo si la pantalla no está en el menú. */
+  const antetitulo = useAntetitulo(area);
+
   return (
     <header className="min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {/* En el móvil, sin el antetítulo (14/11/2026): la sección ya está en la tira de arriba y la cabecera se comía media pantalla. */}
           <p className="hidden text-[11px] uppercase tracking-[0.32em] text-[#C8A96B] sm:block">
-            {area}
+            {antetitulo}
           </p>
 
           <h1 className="flex min-w-0 items-center gap-3 text-2xl font-semibold tracking-tight text-white sm:mt-2 sm:text-4xl">

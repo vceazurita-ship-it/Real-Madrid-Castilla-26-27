@@ -16,6 +16,7 @@
  * en `lib/duelos.ts`.
  */
 
+import { Antetitulo } from "@/components/ui/Migas";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -697,7 +698,7 @@ export default function DuelosPage() {
           <Topbar />
 
           <section className="pb-12 px-4 pt-6 sm:pl-8 sm:pr-20 sm:pt-10">
-            <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">RMCF CASTILLA · COMPETICIÓN</p>
+            <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]"><Antetitulo /></p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Swords className="h-7 w-7 text-[#C8A96B]" />
               <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Duelos</h1>
@@ -720,7 +721,7 @@ export default function DuelosPage() {
                 {/: /.test(recuentoBase) ? `: ${recuentoBase.replace(/^[^:]*: /, "")}` : ""}
                 {" "}
                 <span className="text-sm font-normal text-white/50">
-                  · Cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en el Plan de partido; tendencia: menos de 450′ en un lado. Minutos y puesto de cada rival: Wyscout y su ficha, los mismos de Plantillas rivales.
+                  · Cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en el Plan de partido; tendencia: menos de 450′ en un lado. Minutos y puesto de cada rival: Wyscout y su ficha, los mismos de Ficha del rival.
                 </span>
               </p>
             )}

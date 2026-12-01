@@ -194,7 +194,7 @@ function ConcedeRival({ proximo }: { proximo: string }) {
         </Link>
         <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(proximo)}`} className={enlace}>
           <Shield size={13} aria-hidden />
-          Su ABP
+          Su balón parado
         </Link>
       </div>
     </div>

@@ -1,4 +1,5 @@
 "use client";
+import { Antetitulo } from "@/components/ui/Migas";
 import { traeCsv } from "@/lib/hojaCsv";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
 import { EstadoError, Hueso } from "@/components/ui/estados";
@@ -547,13 +548,13 @@ export default function EmotionPage() {
             {/* ---------------------------------------------- Cabecera */}
             <header className="mb-6">
               <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                RMCF Castilla · Individual
+                <Antetitulo />
               </p>
 
               <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div className="min-w-0">
                   <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                    Rendimiento emocional
+                    Emocional
                   </h1>
 
                   {/* 07/11/2026: dos frases; el resto, plegado en «Cómo leerlo». */}

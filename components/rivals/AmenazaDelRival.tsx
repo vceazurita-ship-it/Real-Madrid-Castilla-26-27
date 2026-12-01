@@ -236,7 +236,7 @@ export function EnlacesAmenaza({ punto, equipo, rivalId = "" }: { punto: PuntoAm
       </Link>
       {punto.clave === "centros" && (
         <Link href={conRivalEnUrl("/scout-rival-area", { equipo, id: rivalId })} className="hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-          Sus centros, en Área del rival ›
+          Sus centros ›
         </Link>
       )}
     </span>

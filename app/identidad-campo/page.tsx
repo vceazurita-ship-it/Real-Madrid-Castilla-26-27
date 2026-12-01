@@ -26,8 +26,8 @@ export default function IdentidadCampoPage() {
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
             <AbpHeader
               area="RMCF Castilla · Identidad"
-              title="¿Se nos reconoce en el campo?"
-              lead="Nuestra forma de jugar, el perfil de cada puesto y los valores del vestuario, frente a lo que sale en el partido y a lo que entrenamos en la semana."
+              title="Identidad en el campo"
+              lead="¿Se nos reconoce en el campo? Nuestra forma de jugar, el perfil de cada puesto y los valores del vestuario, frente a lo que sale en el partido y a lo que entrenamos en la semana."
             />
 
             <div className="mt-6">

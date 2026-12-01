@@ -190,7 +190,7 @@ export default function AreaRivalPage() {
 
               {/*
                 Quién centra (16/11/2026, ronda 18, fútbol): el mismo «Por dónde ataca»
-                de Scout colectivo, con quién carga cada banda y su ficha y su vídeo a un toque.
+                de Cómo juega, con quién carga cada banda y su ficha y su vídeo a un toque.
               */}
               {equipo && <PorDondeAtaca equipo={equipo} plantilla={plantillaDelEquipo} />}
 

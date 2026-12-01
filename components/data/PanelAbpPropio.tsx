@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { SelloJornada, useCalendarioCastilla } from "@/components/data/SelloJornada";
@@ -208,6 +209,14 @@ export function PanelAbpPropio() {
   return (
     <>
       {alcance && <SelloJornada alcances={[alcance]} />}
+
+      {/* 01/12/2026 (navegación, 2.ª ronda): de la cifra al detalle, con un solo criterio. */}
+      <p className="mt-3 text-[13px] text-white/65">
+        Partido a partido y con vídeo:{" "}
+        <Link prefetch={false} href="/setpieces" className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+          ABP del partido →
+        </Link>
+      </p>
 
       {/*
         EL AVISO QUE NO SE PUEDE QUITAR

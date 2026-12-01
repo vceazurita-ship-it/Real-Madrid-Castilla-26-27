@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Search, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -387,12 +388,12 @@ export default function JugadoresSesionPage() {
 
             <header>
               <p className="text-[10px] uppercase tracking-[0.35em] text-[#C8A96B]">
-                RMCF Castilla · Sesión
+                <Antetitulo />
               </p>
 
               <div className="mt-3 flex flex-wrap items-center gap-4">
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                  Sesión de hoy
+                  Disponibilidad de la sesión
                 </h1>
 
                 <div className="h-px flex-1 bg-gradient-to-r from-[#C8A96B]/40 via-white/10 to-transparent" />

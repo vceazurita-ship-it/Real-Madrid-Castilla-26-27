@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import { Sidebar } from "@/components/ui/sidebar";
 import { EstadoError, Hueso } from "@/components/ui/estados";
 import { chipInk } from "@/lib/theme";
@@ -126,7 +127,6 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
-  Flame,
   Loader2,
   MapPin,
   Pencil,
@@ -398,18 +398,6 @@ function enlacePlanDePartido(rival: Rival | null) {
   return id
     ? `/match-preparation?rival=${encodeURIComponent(id)}`
     : "/match-preparation";
-}
-
-/**
- * La pizarra de balón parado de este mismo partido.
- *
- * La pizarra se monta sobre el calendario, no sobre esta hoja: traduce el
- * `ID` a un partido al llegar —por tablero ya atado, por fecha o por nombre—.
- */
-function enlacePizarraAbp(rival: Rival | null) {
-  const id = String(rival?.ID ?? "").trim();
-
-  return id ? `/abp-pizarra?rival=${encodeURIComponent(id)}` : "/abp-pizarra";
 }
 
 export default function ScoutRivalCollective() {
@@ -1032,7 +1020,7 @@ export default function ScoutRivalCollective() {
         .split(";")
         .map((e) => e.trim())
         .filter((e) => e && !esEtiquetaDebil(e) && /bal[oó]n|salida|pase|jugad|pie|conduc|limpi/i.test(e));
-      if (fuertes.length) lineas.push(`${nombre} lleva «${fuertes.join("», «")}» en su ficha de Plantillas rivales`);
+      if (fuertes.length) lineas.push(`${nombre} lleva «${fuertes.join("», «")}» en su Ficha del rival`);
     }
 
     return lineas;
@@ -1519,7 +1507,7 @@ export default function ScoutRivalCollective() {
           <header className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                Scouting colectivo
+                <Antetitulo />
               </p>
 
               {/* El escudo firma el informe: el desplegable de abajo es un
@@ -1582,25 +1570,9 @@ export default function ScoutRivalCollective() {
               </div>
             </div>
 
-            {/* En el móvil, los tres en una fila (16/11/2026, jueces de marketing): más estrechos por debajo de sm. */}
+            {/* En el móvil, en una fila (16/11/2026, jueces de marketing): más estrechos por debajo de sm.
+                01/12/2026 (usabilidad): sin los botones de Plan de partido y Pizarra ABP, que ya van en la tira de accesos del rival. */}
             <div className="order-first flex flex-wrap items-center gap-2 sm:gap-3 lg:order-none" data-export-hide>
-              <Link
-                href={enlacePlanDePartido(rivalActivo)}
-                className="inline-flex items-center gap-1.5 rounded-2xl sm:gap-2 bg-[#C8A96B] px-3 py-2 text-[13px] sm:px-5 sm:py-3 sm:text-sm font-semibold text-black transition hover:opacity-90"
-              >
-                <ClipboardList size={16} />
-                Plan de partido
-              </Link>
-
-              <Link
-                href={enlacePizarraAbp(rivalActivo)}
-                title="Abrir la pizarra de balón parado de este partido"
-                className="inline-flex items-center gap-1.5 rounded-2xl sm:gap-2 border border-white/12 px-3 py-2 text-[13px] sm:px-5 sm:py-3 sm:text-sm font-semibold text-white/70 transition hover:border-[#C8A96B]/50 hover:text-white"
-              >
-                <Flame size={16} />
-                Pizarra ABP
-              </Link>
-
               {modoEdicion ? (
                 <>
                   <AutoSaveStatus
@@ -1826,7 +1798,7 @@ export default function ScoutRivalCollective() {
                 </p>
               )}
               <p className="mt-2 text-xs text-white/60">
-                Es lectura de vídeo, sin métrica detrás: las cifras de Wyscout de cada jugador están en su ficha de Plantillas rivales y en Duelos.{" "}
+                Es lectura de vídeo, sin métrica detrás: las cifras de Wyscout de cada jugador están en su Ficha del rival y en Duelos.{" "}
                 <a href={`#campo-${dano[0].campo}`} className="font-semibold text-emerald-300 hover:underline">
                   Las tarjetas enteras, abajo ↓
                 </a>
@@ -1868,7 +1840,7 @@ export default function ScoutRivalCollective() {
                       className="mt-1 inline-block text-[13px] font-semibold hover:underline"
                       style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}
                     >
-                      Su balón parado, en ABP del rival ›
+                      Su balón parado ›
                     </Link>
                   </li>
                 )}
@@ -1925,7 +1897,7 @@ export default function ScoutRivalCollective() {
                     </span>
                     {" · "}
                     {esperado === dibujoMedido.dibujo
-                      ? `Sale en ${dibujoMedido.dibujo} en ${dibujoMedido.veces} de ${dibujoMedido.de} partidos de liga (${dibujoMedido.fuente}, la misma cuenta que Plantillas rivales)`
+                      ? `Sale en ${dibujoMedido.dibujo} en ${dibujoMedido.veces} de ${dibujoMedido.de} partidos de liga (${dibujoMedido.fuente}, la misma cuenta que Ficha del rival)`
                       : `Cambió de entrenador hace poco y el analista le ve ya en ${dibujosEscritos.map((d) => `${d.dibujo} ${d.fase}`).join(", ")}; ${dibujoMedido.fuente} le da el ${dibujoMedido.dibujo} en ${dibujoMedido.veces} de ${dibujoMedido.de} partidos, casi todos con el entrenador anterior`}
                     {esperado === dibujoMedido.dibujo && otro
                       ? `; según el analista, se transforma en ${dibujosEscritos.map((d) => `${d.dibujo} ${d.fase}`).join(", ")}: el mismo equipo cambiando de forma en cada fase.`

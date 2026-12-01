@@ -40,7 +40,8 @@ const SECCIONES_CON_RIVAL = new Set(["Próximo rival", "Partido"]);
 | sección dentro de su propia fila de pestañas (`EnlacesSeccion`), para que
 | haya una sola fila de navegación. En ellas la tira de aquí no sale.
 */
-const RUTAS_CON_NAV_PROPIA = new Set(["/data-analisis"]);
+/* 01/12/2026: /data-analisis ya lleva la tira de su sección como las demás (2.ª ronda de navegación). */
+const RUTAS_CON_NAV_PROPIA = new Set<string>([]);
 
 /** La sección de una ruta: la entrada que coincide, o la más larga que la contiene (/laboratorio/microciclo?micro=3). */
 function seccionDe(ruta: string) {
@@ -254,8 +255,64 @@ export function NavSeccion() {
       | Banda en contra. Cada una es su pantalla de siempre; aquí se salta de
       | una a otra como si fueran una sola.
       */}
-      {grupo && (
-        <div role="tablist" aria-label={grupo.label} className="flex min-w-0 items-center gap-1 overflow-x-auto pb-2 scrollbar-none">
+      {grupo && <FilaPestanas grupo={grupo} ruta={ruta} />}
+    </nav>
+  );
+}
+
+/*
+| La fila de pestañas de una entrada agrupada, con el mismo aviso de «hay más»
+| que la tira de arriba (01/12/2026, 2.ª ronda de usabilidad: en el móvil
+| «Banda en contra» quedaba cortada sin señal). La activa se centra al entrar.
+*/
+function FilaPestanas({ grupo, ruta }: { grupo: Entrada; ruta: string }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [bordes, setBordes] = useState({ izq: false, der: false });
+
+  useEffect(() => {
+    const el = caja.current;
+
+    if (!el) return;
+
+    const activa = el.querySelector<HTMLElement>('[aria-selected="true"]');
+
+    if (activa && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, activa.offsetLeft - (el.clientWidth - activa.offsetWidth) / 2);
+
+    const mira = () =>
+      setBordes((antes) => {
+        const izq = el.scrollLeft > 2;
+        const der = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+
+        return antes.izq === izq && antes.der === der ? antes : { izq, der };
+      });
+
+    const fotograma = requestAnimationFrame(mira);
+    const observador = new ResizeObserver(mira);
+
+    el.addEventListener("scroll", mira, { passive: true });
+    observador.observe(el);
+
+    return () => {
+      cancelAnimationFrame(fotograma);
+      el.removeEventListener("scroll", mira);
+      observador.disconnect();
+    };
+  }, [ruta]);
+
+  const mascara =
+    bordes.izq || bordes.der
+      ? `linear-gradient(to right, ${bordes.izq ? "transparent, black 28px" : "black"}, ${bordes.der ? "black calc(100% - 28px), transparent" : "black"})`
+      : undefined;
+
+  return (
+    <div className="relative">
+      <div
+        ref={caja}
+        role="tablist"
+        aria-label={grupo.label}
+        className="flex min-w-0 items-center gap-1 overflow-x-auto pb-2 scrollbar-none"
+        style={mascara ? { maskImage: mascara, WebkitMaskImage: mascara } : undefined}
+      >
           <span className="mr-1 shrink-0 text-[11px] font-semibold text-white/45">{grupo.label}</span>
           {grupo.pestanas!.map((p) => {
             const activa = ruta === p.href || ruta.startsWith(`${p.href}/`);
@@ -276,9 +333,18 @@ export function NavSeccion() {
               </Link>
             );
           })}
-        </div>
+      </div>
+      {bordes.der && (
+        <button
+          type="button"
+          onClick={() => caja.current?.scrollBy({ left: Math.max(120, (caja.current?.clientWidth ?? 0) * 0.7), behavior: "smooth" })}
+          aria-label={`Más pestañas de ${grupo.label}`}
+          className="absolute right-0 top-[calc(50%-4px)] z-10 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[var(--rmcf-surface,#11161C)] text-white/75 shadow lg:hidden"
+        >
+          <ChevronRight size={14} />
+        </button>
       )}
-    </nav>
+    </div>
   );
 }
 

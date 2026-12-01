@@ -932,7 +932,7 @@ export function PantallaGoles() {
         /* 17/11/2026 (ronda 20): y el próximo rival, a un toque: sus goles y cómo le marcan. */
         proximoRival ? { href: urlGolesDelEquipo(proximoRival), texto: `Cómo marca el ${nombreEquipo(proximoRival)}`, icono: Goal } : { texto: "" },
         proximoRival ? { href: urlGolesDelEquipo(proximoRival, "contra"), texto: "Cómo le marcan", icono: Goal } : { texto: "" },
-        proximoRival ? { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximoRival)}`, texto: "Su ABP", icono: Trophy } : { texto: "" },
+        proximoRival ? { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximoRival)}`, texto: "Su balón parado", icono: Trophy } : { texto: "" },
         /* 20/11/2026 (ronda 5, marketing): y al plan del próximo partido. */
         proximoRival ? { href: conRivalEnUrl("/match-preparation", { equipo: proximoRival }), texto: "Plan del próximo partido", icono: Lightbulb } : { texto: "" },
       ]
@@ -940,9 +940,9 @@ export function PantallaGoles() {
         /* 17/11/2026 (ronda 19, los tres jueces): con el rival elegido, sus goles y cómo le marcan
            en el campo (esta misma pantalla), su ABP y su plan con el rival puesto. */
         /* 18/11/2026: «Sus goles en vídeo» y «Cómo le marcan» ya no van aquí: son lo primero de esta pantalla. */
-        { href: `/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`, texto: "Su ABP", icono: Trophy },
+        { href: `/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`, texto: "Su balón parado", icono: Trophy },
         { href: conRivalEnUrl("/match-preparation", { equipo }), texto: esElProximo ? "Plan de partido" : "Su plan de partido", icono: Lightbulb },
-        { href: `/rivals?equipo=${encodeURIComponent(equipo)}`, texto: "Su plantilla", icono: Crosshair },
+        { href: `/rivals?equipo=${encodeURIComponent(equipo)}`, texto: "Ficha del rival", icono: Crosshair },
         esElProximo ? { href: "/data-analisis?area=equipo", texto: "De un vistazo", icono: Microscope } : { texto: "" },
       ];
   const visualGoles = () => delEquipo.length ? (
@@ -1100,7 +1100,7 @@ export function PantallaGoles() {
       {menuAccion}
       <AbpHeader
         area="RMCF Castilla · Análisis"
-        title="Análisis de goles"
+        title="Goles"
         // eslint-disable-next-line @next/next/no-img-element
         crest={escudo ? <img src={escudo} alt="" className="h-9 w-9 shrink-0 object-contain" /> : undefined}
         lead={

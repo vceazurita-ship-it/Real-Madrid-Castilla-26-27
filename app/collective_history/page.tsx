@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -784,12 +785,12 @@ useEffect(() => {
             {/* Header */}
             <div className="mb-8">
               <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                RMCF CASTILLA COLECTIVO
+                <Antetitulo />
               </p>
 
               <div className="mt-4 flex items-center gap-3 sm:gap-5">
                 <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-                  Histórico de la Competición
+                  Clasificación
                 </h1>
 
                 <div className="h-px flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent" />
@@ -862,10 +863,10 @@ useEffect(() => {
                           { href: conRivalEnUrl("/match-preparation", { equipo: proximo.rival }), texto: `Plan para la J${proximo.jornada}`, icono: ClipboardList },
                           /* 18/11/2026: los dos vídeos, en el pop-up de la portada; aparte, «Cómo son sus goles» en Análisis de goles. */
                           { golesEnVideo: { equipo: proximo.rival, lado: "favor" as const }, texto: "Sus goles en vídeo", icono: Video },
-                          { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximo.rival)}`, texto: "Su ABP", icono: Trophy },
-                          { href: `/rivals?equipo=${encodeURIComponent(proximo.rival)}`, texto: "Su plantilla", icono: Users },
+                          { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximo.rival)}`, texto: "Su balón parado", icono: Trophy },
+                          { href: `/rivals?equipo=${encodeURIComponent(proximo.rival)}`, texto: "Ficha del rival", icono: Users },
                           { golesEnVideo: { equipo: proximo.rival, lado: "contra" as const }, texto: "Cómo le marcan", icono: Video },
-                          { href: urlGolesDelEquipo(proximo.rival), texto: "Cómo son sus goles", title: `Todos los goles de ${proximo.rival}, en el campo (Análisis de goles)` },
+                          { href: urlGolesDelEquipo(proximo.rival), texto: "Sus goles", title: `Todos los goles de ${proximo.rival}, en el campo (Sus goles)` },
                           { href: `/coding?equipo=${encodeURIComponent(proximo.rival)}`, texto: "Su coding", icono: Clapperboard },
                         ]
                       : []),

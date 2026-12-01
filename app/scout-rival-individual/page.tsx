@@ -16,6 +16,7 @@
  * debajo están sus vídeos repartidos por jugador (`VideosDelCanal`).
  */
 
+import { Antetitulo } from "@/components/ui/Migas";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Eye, ListVideo, Users, Video as IconoVideo } from "lucide-react";
 import { RadiografiaDelOnce } from "@/components/rivals/RadiografiaDelOnce";
@@ -484,11 +485,11 @@ export default function ScoutRivalIndividual() {
 
     if (marcados.length >= 7) {
       claves = marcados;
-      fuente = "Once probable marcado en Plantillas rivales";
+      fuente = "Once probable marcado en Ficha del rival";
     } else if (probable.sugerido && sugeridos.length >= 7) {
       const n = probable.sugerido.alineaciones;
       claves = sugeridos;
-      fuente = `Su once probable de Plantillas rivales en ${probable.dibujo}, propuesto con ${n === 1 ? "su último once" : `sus últimos ${n} onces`}: nadie lo ha marcado`;
+      fuente = `Su once probable de Ficha del rival en ${probable.dibujo}, propuesto con ${n === 1 ? "su último once" : `sus últimos ${n} onces`}: nadie lo ha marcado`;
     } else {
       const ultimo = findInforme(informes, equipo)?.onces?.find((o) => o.jugadores.length > 0);
       const casados = (ultimo?.jugadores ?? [])
@@ -566,13 +567,13 @@ export default function ScoutRivalIndividual() {
 
           <header className="min-w-0">
             <p className="text-xs uppercase tracking-[0.3em] text-[#C8A96B]">
-              RMCF CASTILLA · SCOUTING
+              <Antetitulo />
             </p>
 
             {/* El título dice a quién se mira (30/10/2026). */}
             <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
               {/* Visionados: el título no repite la pestaña (07/11/2026). */}
-              {vista !== "visionados" && equipo ? `Vídeos · ${equipo}` : "Vídeos del rival"}
+              {vista !== "visionados" && equipo ? `Vídeos · ${equipo}` : "Sus jugadores en vídeo"}
             </h1>
 
             {vista !== "visionados" && <Explicativo>

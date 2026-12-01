@@ -80,6 +80,8 @@ import {
   Video,
   Upload,
   Sparkles,
+  FileText,
+  FileSearch,
 } from "lucide-react"
 
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
@@ -238,15 +240,17 @@ export const SECCIONES: Seccion[] = [
       { href: "/rivals", label: "Ficha del rival", icon: Users, claves: ["Plantillas Rivales", "plantilla", "once probable", "rival"] },
       { href: "/scout-rival-collective", label: "Cómo juega", icon: Binoculars, claves: ["Scout Colectivo", "sistema", "fases", "rival"] },
       { href: "/scout-rival-individual", label: "Sus jugadores en vídeo", icon: UserSearch, claves: ["Scout Individual", "clips", "vídeos", "jugadores rival"] },
-      { href: "/scout-rival-abp", label: "Su balón parado", icon: Target, claves: ["ABP del Rival", "córner", "falta", "saque", "rival"] },
+      { href: "/scout-rival-abp", label: "Su balón parado", icon: Target, claves: ["ABP del Rival", "córner", "falta", "saque", "rival", "penalti", "lanzador", "portero"] },
       { href: "/scout-rival-area", label: "Sus centros", icon: CircleDot, claves: ["Área del Rival", "área", "centros", "remates"] },
-      { href: "/analisis-goles", label: "Sus goles", icon: Flame, claves: ["Análisis de goles", "goles", "franjas", "tipología"] },
+      { href: "/analisis-goles", label: "Sus goles", icon: Flame, claves: ["Análisis de goles", "goles", "franjas", "tipología", "remate", "portero", "penalti"] },
     ],
   },
   {
     titulo: "Partido",
     entradas: [
-      { href: "/match-preparation", label: "Plan de partido", icon: ClipboardCheck, claves: ["Plan de Partido", "previa", "informe"] },
+      { href: "/match-preparation", label: "Plan de partido", icon: ClipboardCheck, claves: ["Plan de Partido", "plan"] },
+      /* 01/12/2026 (2.ª ronda, fútbol): el informe previo tenía casa en el diálogo de Microciclo y nadie lo encontraba. */
+      { href: "/microcycles?informe=previa", label: "Informe previo", icon: FileSearch, claves: ["previa", "informe previo", "informe del partido", "correo"] },
       { href: "/duelos", label: "Duelos", icon: Swords, claves: ["once contra once", "emparejamientos"] },
       { href: "/pizarra-tactica", label: "Pizarra táctica", icon: PenTool, claves: ["Pizarra Táctica", "once", "alineación", "tablero"] },
       /* El viaje vuelve a Partido (01/12/2026): se prepara para el partido; el delegado lo buscaba aquí. */
@@ -267,8 +271,8 @@ export const SECCIONES: Seccion[] = [
           { href: "/throw-ins-def", label: "Banda en contra", titulo: "Banda en contra", claves: ["Saque de Banda Defensivo", "saque de banda"] },
         ],
       },
-      { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores"] },
-      { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP"] },
+      { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores", "córner", "falta"] },
+      { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP", "córner", "falta"] },
       /* «Solo que lo vea yo» (20/10/2026): referentes, taller, retos y datos de ABP. */
       /* 10/11/2026: a la vista de todos; sin ser el administrador, la página avisa (PuertaLaboratorio). */
       { href: "/laboratorio/abp", label: "Laboratorio ABP", icon: FlaskConical, claves: ["referentes", "retos", "taller"] },
@@ -279,6 +283,7 @@ export const SECCIONES: Seccion[] = [
     entradas: [
       { href: "/match-plans", label: "Vídeos de partidos", icon: Clapperboard, claves: ["Vídeo Análisis Partidos", "post", "vídeo", "balance"] },
       { href: "/coding", label: "Coding", icon: Scissors, claves: ["Coding de Partido", "cortes", "clips", "etiquetar"] },
+      { href: "/microcycles?informe=post", label: "Informe post", icon: FileText, claves: ["post", "informe post", "informe del partido", "correo"] },
       {
         href: "/laboratorio/transiciones",
         label: "Robos, pérdidas y faltas",
@@ -897,7 +902,9 @@ export function Sidebar() {
             "min-h-0 flex-1 space-y-7 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-8 pt-4",
             !desplegado && "md:px-2",
           )}
-          style={{ WebkitOverflowScrolling: "touch" }}
+          /* 01/12/2026 (2.ª ronda, usabilidad): plegado y desplazado, el primer icono salía cortado a ras de la lupa.
+             El borde de arriba se funde (los 16 px de `pt-4` no tapan nada sin desplazar). */
+          style={{ WebkitOverflowScrolling: "touch", maskImage: "linear-gradient(to bottom, transparent, black 16px)", WebkitMaskImage: "linear-gradient(to bottom, transparent, black 16px)" }}
         >
           {secciones.length === 0 && (
             <p className="px-2 py-6 text-center text-[12px] text-white/35">

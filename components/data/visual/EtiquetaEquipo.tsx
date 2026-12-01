@@ -20,10 +20,12 @@
 | `useEscudoDe` (el buscador de escudos, una petición por pestaña).
 */
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Shield } from "lucide-react";
 
 import { buscadorDeEscudos, traeEscudos, type Escudos } from "@/lib/data-analisis/escudos";
+import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 
 export type ModoEquipo = "ambos" | "escudo" | "nombre";
 
@@ -87,6 +89,27 @@ function Imagen({ src, lado, onFallo }: { src: string; lado: number; onFallo: ()
   return <img src={src} alt="" width={lado} height={lado} loading="lazy" onError={onFallo} className="shrink-0 object-contain" style={{ width: lado, height: lado }} />;
 }
 
+/*
+| ADÓNDE LLEVA UN EQUIPO (01/12/2026, navegación 2.ª ronda): un solo criterio,
+| el de Scout de la liga y el histórico colectivo. Un rival de nuestro grupo
+| va a su ficha de rival (Plantillas rivales, con el rival en curso en la
+| dirección); el Castilla y los de fuera del grupo, a «Un equipo de un
+| vistazo» de Data análisis.
+*/
+export type EnlaceEquipo = "grupo" | "fuera";
+
+const ES_CASTILLA = /castilla/i;
+
+/** La dirección del detalle de un equipo. `grupo` = es de nuestro grupo de liga. */
+export function hrefEquipo(nombre: string, enlace: EnlaceEquipo): string {
+  if (enlace === "grupo" && !ES_CASTILLA.test(nombre)) return conRivalEnUrl("/rivals", { equipo: nombre });
+  return `/data-analisis?area=equipo&equipo=${encodeURIComponent(nombre)}`;
+}
+
+/** Lo que dice el título del enlace. */
+export const tituloEnlaceEquipo = (nombre: string, enlace: EnlaceEquipo) =>
+  enlace === "grupo" && !ES_CASTILLA.test(nombre) ? `${nombre} · abrir su ficha de rival` : `${nombre} · abrir sus datos de equipo`;
+
 /**
  * Un equipo en un gráfico o una tabla, según la preferencia.
  * `escudo`: url ya resuelta; si no se pasa, se busca por el nombre (null = no tiene).
@@ -100,10 +123,16 @@ export function EtiquetaEquipo({
   className = "",
   textoClassName = "",
   modo: modoFijo,
+  enlace,
 }: {
   nombre: string;
   escudo?: string | null;
   lado?: number;
+  /**
+   * Opcional (01/12/2026): el equipo se vuelve un enlace a su detalle
+   * (`hrefEquipo`). Sin él, una etiqueta quieta, como siempre.
+   */
+  enlace?: EnlaceEquipo;
   /** Quita el «Real», «C.D.»… del texto. */
   corto?: boolean;
   color?: string;
@@ -121,10 +150,27 @@ export function EtiquetaEquipo({
   const conEscudo = modo !== "nombre" && Boolean(url);
   const conNombre = modo !== "escudo" || !url;
   const estilo: CSSProperties | undefined = color ? { color } : undefined;
-  return (
-    <span className={`inline-flex min-w-0 items-center gap-1.5 ${className}`} title={nombre} style={estilo}>
+  const dentro = (
+    <>
       {conEscudo && url && <Imagen src={url} lado={lado} onFallo={() => setRoto(true)} />}
       {conNombre ? <span className={`min-w-0 truncate ${textoClassName}`}>{texto}</span> : <span className="sr-only">{nombre}</span>}
+    </>
+  );
+  if (enlace)
+    return (
+      <Link
+        href={hrefEquipo(nombre, enlace)}
+        title={tituloEnlaceEquipo(nombre, enlace)}
+        onClick={(e) => e.stopPropagation()}
+        className={`inline-flex min-w-0 items-center gap-1.5 underline-offset-2 transition hover:text-[#C8A96B] hover:underline ${className}`}
+        style={estilo}
+      >
+        {dentro}
+      </Link>
+    );
+  return (
+    <span className={`inline-flex min-w-0 items-center gap-1.5 ${className}`} title={nombre} style={estilo}>
+      {dentro}
     </span>
   );
 }

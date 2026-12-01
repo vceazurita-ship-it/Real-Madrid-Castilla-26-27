@@ -41,7 +41,7 @@ import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { esPortero } from "@/lib/seguimiento";
 import { useCalendario } from "@/hooks/useCalendario";
 import { proximoPartido } from "@/lib/castilla/calendario";
-import { EnlacesJugador, NombreJugador, type DestinoJugador } from "@/components/individual/EnlacesJugador";
+import { EnlacesJugador, NombreJugador, hrefJugador, type DestinoJugador } from "@/components/individual/EnlacesJugador";
 import { DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
 import { NOMBRE_PUESTO } from "@/lib/opta-ficha";
 import { MINUTOS_RENDIMIENTO_OPTA, indicesOpta } from "@/lib/plantilla/rendimiento-opta";
@@ -1727,7 +1727,7 @@ function FichaJugador({
 
           <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-white/5 pt-3 text-xs">
             {j.wy && (
-              <Link href={`/data-analisis?area=individual&jugador=${encodeURIComponent(j.wy.jugador)}`} className="text-[#C8A96B] transition hover:text-[#e0c68d]">
+              <Link href={hrefJugador("data", { id: j.ficha.id, nombre: j.wy.jugador })} title={`Sus datos · ${j.ficha.nombre} en Data análisis (Wyscout y Opta)`} className="text-[#C8A96B] transition hover:text-[#e0c68d]">
                 Sus datos en Análisis de datos
               </Link>
             )}

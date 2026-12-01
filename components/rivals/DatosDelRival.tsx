@@ -160,7 +160,7 @@ export function DatosDelRival({ equipo, rivalId, nombres = [] }: { equipo: strin
             href={`/scout-rival-abp?${q}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#C8A96B]/50 hover:text-white"
           >
-            <Flame size={14} /> ABP del rival
+            <Flame size={14} /> Su balón parado
           </Link>
         </div>
       </div>

@@ -1444,7 +1444,7 @@ export default function MicroCalendar() {
                         <FileText size={15} aria-hidden /> Informe del partido
                       </Link>
                     ) : rival ? (
-                      <EnlacesDelRival rival={nombreBonito(rival)} fecha={selectedKey} solo={["Plan de partido", "Su ABP", "Sus goles en vídeo"]} />
+                      <EnlacesDelRival rival={nombreBonito(rival)} fecha={selectedKey} solo={["Plan de partido", "Su balón parado", "Sus goles en vídeo"]} />
                     ) : null}
                   </div>
                 );
@@ -1799,7 +1799,7 @@ function EnlacesRivalCasilla({
   fecha: string;
   onClick: (e: { stopPropagation: () => void }) => void;
 }) {
-  const enlaces = enlacesDelRival(jornadas, rival, fecha).filter((e) => e.texto === "Su ABP" || e.texto === "Sus goles en vídeo");
+  const enlaces = enlacesDelRival(jornadas, rival, fecha).filter((e) => e.texto === "Su balón parado" || e.texto === "Sus goles en vídeo");
 
   if (!enlaces.length) return null;
 

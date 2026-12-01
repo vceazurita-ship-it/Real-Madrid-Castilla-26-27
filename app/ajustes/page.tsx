@@ -1163,7 +1163,7 @@ export default function AjustesPage() {
                       </li>
                       <li>
                         <strong className="text-white/65">Faltas</strong> y{" "}
-                        <strong className="text-white/65">Robos y transiciones</strong>.
+                        <strong className="text-white/65">Robos</strong>.
                       </li>
                     </ul>
                   </div>

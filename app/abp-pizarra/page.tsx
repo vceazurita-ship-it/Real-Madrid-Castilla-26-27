@@ -2894,7 +2894,7 @@ export default function PizarraAbpPage() {
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
             <AbpHeader
               area="RMCF Castilla · Balón parado"
-              title="Pizarra de Balón Parado"
+              title="Pizarra ABP"
               lead="Las diapositivas del partido: quién va en cada puesto de cada acción, sobre el campo y en el panel. Se copia del partido anterior y se rellena sola con los puestos que ya ha visto."
               aside={
                 <SaveState
@@ -3306,7 +3306,7 @@ export default function PizarraAbpPage() {
                         className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-[#C8A96B]/50 hover:text-white"
                       >
                         <Link2 size={13} />
-                        ABP del rival
+                        Su balón parado
                       </Link>
 
                       <span className="text-[11px] text-white/30">

@@ -2193,7 +2193,7 @@ export function BotonesDelJugador({
       ))}
       {etiquetas.some((e) => ES_ABP.test(e)) && (
         <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`} className={boton}>
-          Su ABP →
+          Su balón parado →
         </Link>
       )}
     </p>

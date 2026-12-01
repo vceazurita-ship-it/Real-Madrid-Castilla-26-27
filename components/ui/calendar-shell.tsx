@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
+import { useAntetitulo } from "@/components/ui/Migas";
 import {
   CalendarMonth,
   MONTHS,
@@ -151,6 +152,8 @@ export function CalendarShell({
   const calendar = buildCalendar(active.month, active.year);
 
   const hoyClave = useHoyClave();
+  /* 01/12/2026: el antetítulo es la sección del menú de la ruta; `eyebrow` sólo si no está en el menú. */
+  const antetitulo = useAntetitulo(eyebrow);
   /* Hasta que el navegador sabe qué día es, nada que dependa de la fecha: ni el mes ni la rejilla. */
   const listo = hoyClave !== "";
   const cargando = loading || !listo;
@@ -198,7 +201,7 @@ export function CalendarShell({
 
           <div className="px-4 md:px-8 py-6 md:py-8">
             <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-              {eyebrow}
+              {antetitulo}
             </p>
 
             <div className="mt-4 flex flex-col md:flex-row md:items-center gap-4 md:gap-5">

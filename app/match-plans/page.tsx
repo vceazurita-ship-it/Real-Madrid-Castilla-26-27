@@ -1,4 +1,5 @@
 "use client";
+import { Antetitulo } from "@/components/ui/Migas";
 import { traeCsv } from "@/lib/hojaCsv";
 
 import {
@@ -616,8 +617,8 @@ export default function Page() {
             {/* HEADER */}
             <header className="mb-8">
               <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                {/* 16/11/2026 (fútbol): el área del menú, no «Metodología». */}
-                Análisis
+                {/* 16/11/2026 (fútbol): el área del menú, no «Metodología»; 01/12/2026, sacada del menú. */}
+                <Antetitulo />
               </p>
 
               <div className="mt-4 flex items-center gap-5">

@@ -177,7 +177,7 @@ function Bloque({ teamId, nombre, ids, suyos }: { teamId: string; nombre: string
 
       <p className="mt-2 text-sm leading-6 text-white/75">{lectura}</p>
       <p className="mt-1 text-[11px] leading-5 text-white/50">
-        El trío: los tres que más pases se dan entre sí en el último tercio (como en Scout colectivo, «Sus sociedades»). Minutos de las alineaciones y los cambios de Opta: titular desde
+        El trío: los tres que más pases se dan entre sí en el último tercio (como en Cómo juega, «Sus sociedades»). Minutos de las alineaciones y los cambios de Opta: titular desde
         el 0 o desde que entra; hasta que sale o el final. Goles y xG, por el minuto del remate, del rival (a favor) y de su contrario (en contra), por 90′. Con menos de {MIN_MINUTOS}′ en un
         lado, la cifra va en gris: muestra corta.
       </p>

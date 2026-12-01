@@ -4427,11 +4427,11 @@ function Coding() {
             /* 17/11/2026 (ronda 19, los tres jueces): el plan siempre, con el rival puesto;
                su scout individual y, si ya jugamos contra él, el post de ese partido. */
             { href: conRivalEnUrl("/match-preparation", { equipo: nombreRival }), texto: esElDeLaSemana ? "Plan de partido" : "Su plan de partido", icono: ClipboardList },
-            { href: `/scout-rival-abp?equipo=${encodeURIComponent(nombreRival)}`, texto: "Su ABP" },
-            { href: `/rivals?equipo=${encodeURIComponent(nombreRival)}`, texto: "Su plantilla" },
+            { href: `/scout-rival-abp?equipo=${encodeURIComponent(nombreRival)}`, texto: "Su balón parado" },
+            { href: `/rivals?equipo=${encodeURIComponent(nombreRival)}`, texto: "Ficha del rival" },
             postContraElRival ? { href: postContraElRival, texto: "Post de nuestro partido contra él" } : { texto: "" },
             { golesEnVideo: { equipo: nombreRival, lado: "contra" as const }, texto: "Cómo le marcan", icono: Video },
-            { href: urlGolesDelEquipo(nombreRival), texto: "Cómo son sus goles", title: `Todos los goles de ${nombreRival}, en el campo (Análisis de goles)` },
+            { href: urlGolesDelEquipo(nombreRival), texto: "Sus goles", title: `Todos los goles de ${nombreRival}, en el campo (Sus goles)` },
             { href: `/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}`, texto: "Sus jugadores, uno a uno" },
             contraElRival && etiquetado?.robos(contraElRival) ? { href: enlaceConPartido("/laboratorio/transiciones", contraElRival), texto: "Robos de ese partido" } : { texto: "" },
             contraElRival && etiquetado?.perdidas(contraElRival) ? { href: enlaceConPartido("/laboratorio/perdidas", contraElRival), texto: "Pérdidas" } : { texto: "" },

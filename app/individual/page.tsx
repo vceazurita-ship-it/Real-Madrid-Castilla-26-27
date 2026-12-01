@@ -1,4 +1,5 @@
 "use client";
+import { Antetitulo } from "@/components/ui/Migas";
 import dynamic from "next/dynamic";
 import { nombreVisible } from "@/lib/nombreJugador";
 import { traeCsv, traeJson } from "@/lib/hojaCsv";
@@ -4116,7 +4117,7 @@ export default function IndividualPage() {
               {/* CABECERA */}
 
               <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                RMCF CASTILLA · INDIVIDUAL
+                <Antetitulo />
               </p>
 
               <div className="mt-4 flex min-w-0 items-center gap-4">

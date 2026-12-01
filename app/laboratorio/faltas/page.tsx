@@ -829,11 +829,11 @@ export default function FaltasPage() {
           <div className="laminas-quietas min-w-0 px-4 py-6 sm:px-6 lg:px-10">
             <AbpHeader
               area="RMCF Castilla · Análisis del partido"
-              title="Análisis de faltas"
+              title="Faltas"
               lead={
                 explicativos
-                  ? "Dónde se comete cada falta y cuánta gente defendía entre ella y la portería. Sale de ver el partido falta a falta."
-                  : undefined
+                  ? "Análisis de faltas: dónde se comete cada falta y cuánta gente defendía entre ella y la portería. Sale de ver el partido falta a falta."
+                  : "Análisis de faltas"
               }
             />
 
@@ -897,7 +897,7 @@ export default function FaltasPage() {
                 titulo={`Próximo rival · ${proximoRivalFaltas}`}
                 enlaces={[
                   /* 17/11/2026 (ronda 19): el balón parado del próximo rival (sus faltas a favor y en contra). */
-                  { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximoRivalFaltas)}`, texto: "Su ABP", icono: Shield },
+                  { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximoRivalFaltas)}`, texto: "Su balón parado", icono: Shield },
                   /* 20/11/2026 (ronda 4): y su plan, en el mismo orden que en robos y pérdidas. */
                   { href: `/match-preparation?equipo=${encodeURIComponent(proximoRivalFaltas)}`, texto: "Su plan de partido", icono: FileText },
                 ]}

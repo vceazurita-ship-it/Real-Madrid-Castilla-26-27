@@ -2087,7 +2087,7 @@ export default function DesplazamientoPage() {
   | citas, sólo el destino. En casa no hay viaje: el rival y la hora.
   */
   const titular = useMemo(() => {
-    if (!viaje) return "Desplazamiento de Partido";
+    if (!viaje) return "Viaje";
 
     const rival = (viaje.rival || partido?.opponent || "").trim();
 
@@ -2776,7 +2776,7 @@ export default function DesplazamientoPage() {
 
                     {/* 20/11/2026 (marketing, ronda 5): su ABP y el análisis de sus goles, a un toque y con el rival ya elegido. */}
                     <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(jornada?.equipo || partido.opponent)}`}>
-                      <Button icon={Goal}>Su ABP</Button>
+                      <Button icon={Goal}>Su balón parado</Button>
                     </Link>
                     <EnlaceComoSonSusGoles
                       equipo={jornada?.equipo || partido.opponent}

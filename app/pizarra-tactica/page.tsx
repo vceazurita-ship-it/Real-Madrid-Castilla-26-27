@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Copy,
@@ -423,12 +424,12 @@ export default function PizarraTacticaPage() {
             {!sinCromo && (
             <header>
               <p className="text-xs uppercase tracking-[0.32em] text-[#C8A96B] sm:text-[11px]">
-                RMCF Castilla · Metodología
+                <Antetitulo />
               </p>
 
               {/* Misma cabecera que el resto de pantallas (02/11/2026, revisión de diseño). */}
               <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                Pizarra Táctica
+                Pizarra táctica
               </h1>
 
               {/* Una línea (21/10/2026): eran tres y empujaban el campo fuera de la pantalla. */}

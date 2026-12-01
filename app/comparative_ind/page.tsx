@@ -96,7 +96,7 @@ import { PerfilExtremo } from "./PerfilExtremo";
 import { PorMinutos } from "./PorMinutos";
 import { PerfilPivote } from "./PerfilPivote";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
-import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
+import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
 import { mismoJugador } from "@/lib/fichajes";
 import { jugadorPedido } from "@/lib/jugador-url";
 
@@ -892,7 +892,7 @@ export default function ComparativaCategoria() {
           <Topbar />
 
           <section className="px-4 pb-12 pt-6 sm:px-8 sm:pt-10">
-            <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">RMCF CASTILLA · INDIVIDUAL</p>
+            <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">RMCF CASTILLA · PLANTILLA</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <BarChart3 className="h-7 w-7 text-[#C8A96B]" />
               <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Comparativa con la categoría</h1>
@@ -1216,6 +1216,8 @@ export default function ComparativaCategoria() {
                               /* También con teclado: Tab hasta la fila y Enter (19/10/2026). */
                               tabIndex={0}
                               onKeyDown={(e) => {
+                                /* Un enlace de dentro (el nombre, «Ir a») hace lo suyo. */
+                                if (e.target !== e.currentTarget) return;
                                 if (e.key === "Enter" || e.key === " ") {
                                   e.preventDefault();
                                   abreFicha(f.jugador.jugador);
@@ -1228,7 +1230,14 @@ export default function ComparativaCategoria() {
                                 <div className="flex items-center gap-2.5">
                                   <Foto src={ficha?.foto} nombre={f.jugador.jugador} size={30} />
                                   <div className="min-w-0">
-                                    <span className="font-medium text-white/90">{nombreVisible(ficha?.nombre ?? f.jugador.jugador)}{f.jugador.minutos < MUESTRA_CORTA && <span className="text-[#C8A96B]" title={`Menos de ${MUESTRA_CORTA}′: muestra corta`}>*</span>}</span>
+                                    <span className="font-medium text-white/90">
+                                      {/* 01/12/2026 (navegación, 2.ª ronda): el nombre abre su ficha; el resto de la fila, la ficha de la comparativa. */}
+                                      {ficha ? (
+                                        <NombreJugador jugador={{ id: ficha.id, nombre: ficha.nombre }}>{nombreVisible(ficha.nombre)}</NombreJugador>
+                                      ) : (
+                                        nombreVisible(f.jugador.jugador)
+                                      )}
+                                      {f.jugador.minutos < MUESTRA_CORTA && <span className="text-[#C8A96B]" title={`Menos de ${MUESTRA_CORTA}′: muestra corta`}>*</span>}</span>
                                     {/* 30/10/2026: en el móvil, lo que en escritorio va en columnas. */}
                                     <span className="block text-[11px] text-white/55 sm:hidden">
                                       {[

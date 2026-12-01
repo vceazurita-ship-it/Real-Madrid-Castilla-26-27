@@ -287,11 +287,14 @@ function Plegable({ titulo, resumen, control, destacado = false, aviso = false, 
 export function InformePartidoDialog({
   temporada,
   micro,
+  momento: momentoInicial,
   onClose,
 }: {
   /** El microciclo que se está mirando; sin él, el más reciente. */
   temporada?: string;
   micro?: number;
+  /** Previa o post de entrada (01/12/2026: el menú y la portada abren uno u otro); sin él, lo que diga el calendario. */
+  momento?: Momento;
   onClose: () => void;
 }) {
   const [micros, setMicros] = useState<MicroDisponible[] | null>(null);
@@ -302,7 +305,7 @@ export function InformePartidoDialog({
   const [elegido, setElegido] = useState<{ temporada: string; micro: number } | null>(temporada && micro ? { temporada, micro } : null);
 
   /* `null` = lo que diga el calendario. */
-  const [momentoPedido, setMomentoPedido] = useState<Momento | null>(null);
+  const [momentoPedido, setMomentoPedido] = useState<Momento | null>(momentoInicial ?? null);
 
   const [informe, setInforme] = useState<InformePartido | null>(null);
 
@@ -694,7 +697,7 @@ export function InformePartidoDialog({
     if (!docsClave) return;
 
     const t = window.setTimeout(() => {
-      setDocsRival((actual) => (actual?.clave === docsClave ? actual : { ok: false, clave: docsClave, error: "Plantillas rivales no ha contestado a tiempo." }));
+      setDocsRival((actual) => (actual?.clave === docsClave ? actual : { ok: false, clave: docsClave, error: "Ficha del rival no ha contestado a tiempo." }));
     }, ESPERA_DOCS);
 
     return () => window.clearTimeout(t);
@@ -1504,7 +1507,7 @@ export function InformePartidoDialog({
 
             if (!yaSacandose) abreDocs();
 
-            reloj = window.setTimeout(() => acaba({ ok: false, clave: "", error: "Plantillas rivales no ha contestado a tiempo." }), ESPERA_DOCS);
+            reloj = window.setTimeout(() => acaba({ ok: false, clave: "", error: "Ficha del rival no ha contestado a tiempo." }), ESPERA_DOCS);
           }).then((llegado) => {
             if (!llegado.ok) {
               toast.message("El PDF y el PPT del rival no han salido", { description: `${llegado.error} El completo sale sin ellos.` });
@@ -2662,7 +2665,7 @@ export function InformePartidoDialog({
                       <Button icon={subiendo ? Loader2 : Upload} disabled={Boolean(subiendo)} onClick={() => elegirArchivo.current?.click()}>
                         {subiendo ? `Subiendo ${Math.round(subiendo.fraccion * 100)} %` : "Añadir PDF o PPT"}
                       </Button>
-                      <Button icon={docsCargando ? Loader2 : Paperclip} disabled={docsCargando || !equipoDocs} onClick={abreDocs} title="Abre Plantillas rivales en otra pestaña, saca el PDF de la plantilla y el PPT del rival con lo último y se cierra sola">
+                      <Button icon={docsCargando ? Loader2 : Paperclip} disabled={docsCargando || !equipoDocs} onClick={abreDocs} title="Abre Ficha del rival en otra pestaña, saca el PDF de la plantilla y el PPT del rival con lo último y se cierra sola">
                         Volver a sacar PDF y PPT del rival
                       </Button>
                     </div>

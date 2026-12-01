@@ -1652,7 +1652,7 @@ export default function AbpMicrocicloPage() {
         <div className="mx-auto min-w-0 max-w-[1500px] px-4 py-6 md:px-8 md:py-8">
           <AbpHeader
             area="RMCF Castilla · Balón Parado"
-            title="Microciclo de Balón Parado"
+            title="Microciclo ABP"
             lead={
               explicativos
                 ? "Qué se trabaja de ABP cada día de la semana —lado, aspecto, momento de la sesión, campo o vídeo, con qué roles y con cuánto desgaste— y si eso se está notando en el partido."

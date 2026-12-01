@@ -1,5 +1,6 @@
 "use client";
 
+import { Antetitulo } from "@/components/ui/Migas";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import GestorAlertas from "@/components/alertas/GestorAlertas";
@@ -27,7 +28,7 @@ export default function AlertasPage() {
         <div className="py-6 pl-6 pr-12 md:py-10 md:pl-10 md:pr-[76px]">
           <div className="mb-8">
             <p className="text-xs uppercase tracking-[0.3em] text-[#C8A96B]">
-              Operativa
+              <Antetitulo />
             </p>
 
             <h1 className="mt-2 text-3xl font-semibold">Tareas y alertas</h1>

@@ -35,7 +35,7 @@ export default function Loading() {
 
           <div className="min-w-0 space-y-6 px-4 py-6 sm:px-6 lg:px-10">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.3em] text-white/40">RMCF Castilla · Entrenamiento</p>
+              <p className="text-[11px] uppercase tracking-[0.3em] text-white/40">RMCF Castilla · Semana</p>
               <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Microciclos</h1>
               <p className="mt-2 text-sm text-white/50">Trayendo la semana de entrenamiento: días, MD, tareas y cargas.</p>
             </div>

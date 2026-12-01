@@ -384,7 +384,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
           ? {
               rotulo: `MD-${faltan}`,
               atajos: [
-                { href: conRival("/scout-rival-collective"), texto: "Scout colectivo", title: `El informe colectivo de ${nombreRival}` },
+                { href: conRival("/scout-rival-collective"), texto: "Cómo juega", title: `El informe colectivo de ${nombreRival}` },
                 { href: conEquipo("/scout-rival-abp"), texto: "ABP rival", title: `El balón parado de ${nombreRival}` },
                 { href: "/abp-microciclo", texto: "Microciclo ABP", title: "Qué se trabaja cada día a balón parado" },
               ],
@@ -732,7 +732,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
                   alPulsar: pantallaCompletaAlNavegar,
                 },
                 ...(proximo.lado === "fuera" ? [{ href: "/desplazamiento", texto: "Desplazamiento", title: "El viaje y el horario del desplazamiento" }] : []),
-                { href: conRival("/scout-rival-collective"), texto: "Scout colectivo", title: `El informe colectivo de ${nombreRival}` },
+                { href: conRival("/scout-rival-collective"), texto: "Cómo juega", title: `El informe colectivo de ${nombreRival}` },
                 { href: conEquipo("/scout-rival-abp"), texto: "ABP rival", title: `El balón parado de ${nombreRival}, a favor y en contra` },
                 { href: conRival("/abp-pizarra"), texto: "Pizarra ABP", title: `Las diapositivas de balón parado del partido contra ${nombreRival}` },
                 { href: conAmbos("/duelos"), texto: "Duelos", title: `Nuestro once contra el de ${nombreRival}, puesto a puesto` },

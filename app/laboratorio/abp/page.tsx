@@ -385,7 +385,7 @@ export default function LaboratorioAbpPage() {
           <div className="min-w-0 pl-4 pr-12 pb-28 pt-6 sm:px-6 sm:pb-6 lg:pl-10 lg:pr-16">
             <AbpHeader
               area="RMCF Castilla · Balón parado"
-              title="Laboratorio de ABP"
+              title="Laboratorio ABP"
               /* Las dos siglas, explicadas en la cabecera (30/10/2026, expertos). */
               lead="ABP es el balón parado; los goles esperados, la probabilidad de gol de cada remate. Mira qué rutina encaja esta semana contra el próximo rival, ábrela en el taller y llévala al microciclo."
               aside={

@@ -321,7 +321,7 @@ export function PartidoDeLaSemana({
         {nombre && (
           <Link href={enlaces.abpRival} className={enlaceClase}>
             <Swords size={13} aria-hidden />
-            ABP del rival
+            Su balón parado
           </Link>
         )}
 
@@ -342,7 +342,7 @@ export function PartidoDeLaSemana({
         )}
 
         {/* 28/11/2026 (jueces, estilo): un chip más, con el mismo aspecto que los demás, no texto suelto. */}
-        {nombre && <EnlaceComoSonSusGoles equipo={nombre} texto="Cómo son sus goles" className={enlaceClase} />}
+        {nombre && <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={enlaceClase} />}
 
         {enlaces.plan && (
           <Link href={enlaces.plan} className={enlaceClase}>

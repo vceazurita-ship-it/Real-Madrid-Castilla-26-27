@@ -304,9 +304,10 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                     <span className="w-6 shrink-0 tabular-nums text-white/45">{i + 1}</span>
                     {modo === "equipos" ? (
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <EtiquetaEquipo nombre={red.elementos[a].etiqueta} />
+                        {/* 01/12/2026: cada equipo (todos de nuestra competición) lleva a su detalle. */}
+                        <EtiquetaEquipo nombre={red.elementos[a].etiqueta} enlace="grupo" />
                         <span aria-hidden className="shrink-0 text-white/45">↔</span>
-                        <EtiquetaEquipo nombre={red.elementos[b].etiqueta} />
+                        <EtiquetaEquipo nombre={red.elementos[b].etiqueta} enlace="grupo" />
                       </span>
                     ) : (
                       <span className="min-w-0 flex-1 truncate">{red.elementos[a].etiqueta} ↔ {red.elementos[b].etiqueta}</span>
@@ -388,7 +389,13 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                   <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                     {nombre} elegid{modo === "sesiones" ? "a" : "o"}
                   </p>
-                  <p className="text-lg font-semibold text-white">{actual.etiqueta}</p>
+                  {modo === "equipos" ? (
+                    <p className="text-lg font-semibold text-white">
+                      <EtiquetaEquipo nombre={actual.etiqueta} enlace="grupo" lado={20} />
+                    </p>
+                  ) : (
+                    <p className="text-lg font-semibold text-white">{actual.etiqueta}</p>
+                  )}
                   {actual.detalle ? <p className="text-xs text-white/50">{actual.detalle}</p> : null}
                   <p className="mt-2 text-xs text-white/70">
                     <span className="text-white/45">Lo que le distingue: </span>

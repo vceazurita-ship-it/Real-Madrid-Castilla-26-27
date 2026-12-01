@@ -133,6 +133,8 @@ const NARANJA = "#D95F02";
 
 type Textos = {
   titulo: string;
+  /** El nombre largo, en la entradilla (01/12/2026: el título es el de la pestaña del menú). */
+  largo: string;
   /** «robos» / «pérdidas», y en singular. */
   unidad: string;
   unidadUna: string;
@@ -183,7 +185,8 @@ type Textos = {
 
 const TEXTOS: Record<ModoTransiciones, Textos> = {
   robos: {
-    titulo: "Robos y transiciones",
+    titulo: "Robos",
+    largo: "Robos y transiciones",
     unidad: "robos",
     unidadUna: "robo",
     verQue: "el robo",
@@ -246,7 +249,8 @@ const TEXTOS: Record<ModoTransiciones, Textos> = {
       "Cuenta como robo la recuperación activa: entrada, interceptación o balón ganado por presión directa, con el balón en juego. No cuentan los rechaces sin disputa, los despejes del rival, las paradas del portero, lo que nace de balón parado, los cambios de posesión por falta pitada ni el balón que el rival sólo toca sin controlarlo en medio de nuestra jugada: ahí la jugada sigue siendo la nuestra. La transición son los 15 segundos siguientes al robo: un remate, el área o el último tercio que llegan después ya son ataque posicional y la jugada cuenta como posesión. El criterio completo está en ANALISIS TRANSICIONES/MANUAL_ETIQUETADO.md.",
   },
   perdidas: {
-    titulo: "Pérdidas y transiciones defensivas",
+    titulo: "Pérdidas",
+    largo: "Pérdidas y transiciones defensivas",
     unidad: "pérdidas",
     unidadUna: "pérdida",
     verQue: "la pérdida",
@@ -1780,11 +1784,13 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
               /* 11/11/2026 (marketing): la misma cabecera en robos y en pérdidas. */
               /* 17/11/2026 (ronda 20, fútbol): con partidos de Opta, no se dice «visto en el vídeo» de todos. */
               lead={
-                algunoOpta
-                  ? `Cada ${T.unidadUna}, del vídeo etiquetado; los partidos aún sin etiquetar, del evento a evento de Opta.`
-                  : modo === "perdidas"
-                    ? "Cada pérdida, vista y etiquetada en el vídeo."
-                    : "Cada robo, visto y etiquetado en el vídeo."
+                `${T.largo}. ${
+                  algunoOpta
+                    ? `Cada ${T.unidadUna}, del vídeo etiquetado; los partidos aún sin etiquetar, del evento a evento de Opta.`
+                    : modo === "perdidas"
+                      ? "Cada pérdida, vista y etiquetada en el vídeo."
+                      : "Cada robo, visto y etiquetado en el vídeo."
+                }`
               }
             />
 

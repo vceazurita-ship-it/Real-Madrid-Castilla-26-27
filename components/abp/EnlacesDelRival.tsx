@@ -54,7 +54,7 @@ export function EnlacesDelRival({
   const id = (rivalId ?? "").replace(/^riv-/i, "").trim();
 
   const enlaces: { clave: EnlaceDelRival; href: string; texto: string; icono: ReactNode; lado?: LadoGoles }[] = [
-    { clave: "abp" as const, href: `/scout-rival-abp?equipo=${encodeURIComponent(nombre)}`, texto: "Su ABP", icono: <Shield size={13} aria-hidden /> },
+    { clave: "abp" as const, href: `/scout-rival-abp?equipo=${encodeURIComponent(nombre)}`, texto: "Su balón parado", icono: <Shield size={13} aria-hidden /> },
     { clave: "goles" as const, href: "", lado: "favor" as const, texto: "▶ Sus goles en vídeo", icono: <Film size={13} aria-hidden /> },
     { clave: "encaja" as const, href: "", lado: "contra" as const, texto: "▶ Cómo le marcan", icono: <ShieldAlert size={13} aria-hidden /> },
     ...(id
@@ -87,7 +87,7 @@ export function EnlacesDelRival({
       )}
       {extra}
       {enlaces.some((uno) => uno.lado) &&
-        (golesComoChip ? <EnlaceComoSonSusGoles equipo={nombre} texto="Cómo son sus goles" className={CLASE} /> : <EnlaceComoSonSusGoles equipo={nombre} />)}
+        (golesComoChip ? <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={CLASE} /> : <EnlaceComoSonSusGoles equipo={nombre} />)}
     </nav>
   );
 }

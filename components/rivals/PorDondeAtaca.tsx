@@ -156,7 +156,7 @@ export function PorDondeAtaca({
       key={jugador}
       href={`/scout-rival-individual?${new URLSearchParams({ equipo, jugador: visto(jugador) }).toString()}`}
       className="ml-1 inline-flex items-center rounded-full border border-sky-400/30 px-1.5 py-px align-middle text-[11px] font-semibold text-sky-300 hover:border-sky-300"
-      title={`Los cortes de ${jugador} en Scout individual`}
+      title={`Los cortes de ${jugador} en Sus jugadores en vídeo`}
     >
       {rotulo}
     </Link>
@@ -179,7 +179,7 @@ export function PorDondeAtaca({
     return (
       <>
         {href ? (
-          <Link href={href} className={`${clase} hover:text-sky-300 hover:underline`} title={`Abrir la ficha de ${jugador} en Plantillas rivales`}>
+          <Link href={href} className={`${clase} hover:text-sky-300 hover:underline`} title={`Abrir la ficha de ${jugador} en Ficha del rival`}>
             {texto}
           </Link>
         ) : (
@@ -208,7 +208,7 @@ export function PorDondeAtaca({
           )}
         </p>
         <Link href={conRivalEnUrl("/scout-rival-area", { equipo, id: rivalId })} className="mt-1 inline-block text-sm font-semibold text-sky-300 hover:underline">
-          Banda a banda y quién carga cada una, en Área del rival ›
+          Banda a banda y quién carga cada una, en Sus centros ›
         </Link>
       </section>
     );

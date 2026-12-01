@@ -227,7 +227,8 @@ function Cruce({
             <span className="w-4 shrink-0 text-right tabular-nums text-white/45">{puesto}</span>
             {/* Escudo, nombre o los dos según el mando de la cabecera (30/11/2026). */}
             <span className="flex min-w-0 flex-1">
-              <EtiquetaEquipo nombre={f.equipo} escudo={escudo} lado={14} textoClassName={color ? "font-semibold text-white" : "text-white/80"} />
+              {/* 01/12/2026: el equipo lleva a su detalle (todos son de nuestro grupo: rival → su ficha; el Castilla → sus datos). */}
+              <EtiquetaEquipo nombre={f.equipo} escudo={escudo} lado={14} enlace="grupo" textoClassName={color ? "font-semibold text-white" : "text-white/80"} />
             </span>
             {marca && <span className="shrink-0 text-[11px] tabular-nums">{marca}</span>}
             <span className="shrink-0 tabular-nums font-semibold text-white">{valor}</span>

@@ -319,7 +319,7 @@ export function ResumenDelOnce({
               </button>
               {activa.individual && (
                 <Link href={activa.individual} className="inline-flex min-h-8 items-center font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
-                  Su Scout individual ›
+                  Su vídeo ›
                 </Link>
               )}
             </span>
