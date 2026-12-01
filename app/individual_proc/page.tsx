@@ -1352,7 +1352,7 @@ export default function DashboardSeguimiento() {
             <div className="mt-4 flex flex-wrap items-center gap-3 md:gap-5">
               {/* 30/10/2026: el mismo nombre que en el menú. */}
               <h1 className="text-2xl md:text-4xl font-semibold tracking-tight">
-                Dashboard Seguimiento
+                Seguimiento
               </h1>
 
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/60">

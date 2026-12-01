@@ -2989,7 +2989,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
   <AbpHeader
     area="RMCF Castilla · Colectivo"
-    title="ABP Defensivo"
+    title="ABP en contra"
     lead={
       textosExplicativos
         ? "Córners y faltas en contra: cómo defiende el Castilla el balón parado y qué le acaban generando desde cada tipo de acción."
@@ -3007,7 +3007,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
   {cargando ? (
     <div className="mt-6">
-      <EsqueletoPantalla titulo="ABP Defensivo" />
+      <EsqueletoPantalla titulo="ABP en contra" />
     </div>
   ) : error && rows.length === 0 ? (
     <div className="mt-6">

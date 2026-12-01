@@ -452,13 +452,13 @@ export function IdentidadCampo() {
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/game-model" className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/70 hover:text-white">
-              Identidad de Juego <ArrowUpRight size={12} aria-hidden />
+              Modelo de juego <ArrowUpRight size={12} aria-hidden />
             </Link>
             <Link href="/data-analisis?area=equipo" className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/70 hover:text-white">
               Data análisis <ArrowUpRight size={12} aria-hidden />
             </Link>
             <Link href="/identidad-posicional" className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/70 hover:text-white">
-              Identidad Posicional <ArrowUpRight size={12} aria-hidden />
+              Perfil por puesto <ArrowUpRight size={12} aria-hidden />
             </Link>
           </div>
         </div>
@@ -485,7 +485,7 @@ export function IdentidadCampo() {
 
       <Explicativo>
         <p className="text-[12px] leading-relaxed text-white/45">
-          Cada principio de la Identidad de Juego se mide con sus indicadores de Wyscout y se coloca en percentil contra los equipos de {d.competicion} esta temporada (más alto = más parecido a lo que queremos; en pérdidas, remates en contra, juego largo o PPDA, menos es mejor). La curva compara cada partido con todos los partidos de la categoría. El % de la semana sale del registro de tareas: minutos de cada fase, sin el día de partido, asignados al partido siguiente. El encaje del jugador es la media de sus percentiles contra los de su puesto en la categoría, con más de 270 minutos.
+          Cada principio del Modelo de juego se mide con sus indicadores de Wyscout y se coloca en percentil contra los equipos de {d.competicion} esta temporada (más alto = más parecido a lo que queremos; en pérdidas, remates en contra, juego largo o PPDA, menos es mejor). La curva compara cada partido con todos los partidos de la categoría. El % de la semana sale del registro de tareas: minutos de cada fase, sin el día de partido, asignados al partido siguiente. El encaje del jugador es la media de sus percentiles contra los de su puesto en la categoría, con más de 270 minutos.
         </p>
       </Explicativo>
 
@@ -575,7 +575,7 @@ export function IdentidadCampo() {
       )}
 
       {porPuesto.length > 0 && (
-        <Seccion titulo="Cada jugador y su puesto" sub="Cuánto se parece cada uno a lo que pide la Identidad Posicional, frente a los de su puesto en la categoría.">
+        <Seccion titulo="Cada jugador y su puesto" sub="Cuánto se parece cada uno a lo que pide su Perfil por puesto, frente a los de su puesto en la categoría.">
           <div className="grid gap-4 xl:grid-cols-2">
             {porPuesto.map(({ puesto, lista }) => (
               <div key={puesto} id={`puesto-${puesto}`} className="min-w-0 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 target:ring-1 target:ring-[#C8A96B]/50">

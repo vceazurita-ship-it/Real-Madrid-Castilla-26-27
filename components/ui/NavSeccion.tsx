@@ -30,7 +30,8 @@ import { conRivalEnUrl, rivalEnCursoActual, rivalEnCursoServidor, suscribeRivalE
 | está mirando (16/11/2026, ronda 18): de Plantillas a Scout colectivo, al Plan
 | o a Duelos sin volver a elegirlo. Lo apunta cada pantalla al elegirlo.
 */
-const SECCIONES_CON_RIVAL = new Set(["Rival", "Partido"]);
+/* 01/12/2026: con el menú nuevo, «Rival» pasa a «Próximo rival» (y suma Sus goles). */
+const SECCIONES_CON_RIVAL = new Set(["Próximo rival", "Partido"]);
 
 /*
 | 18/11/2026 (Data análisis, ronda 22): pantallas que llevan las de su
@@ -44,7 +45,7 @@ function seccionDe(ruta: string) {
   let mejor: { seccion: (typeof SECCIONES)[number]; largo: number } | null = null;
 
   for (const seccion of SECCIONES) {
-    if (seccion.titulo === "Inicio" || seccion.titulo === "En obras" || seccion.titulo === "Ajustes") continue;
+    if (seccion.titulo === "Inicio" || seccion.titulo === "En obras" || seccion.titulo === "Ajustes" || seccion.titulo === "Admin") continue;
 
     for (const e of seccion.entradas) {
       if (e.obras || e.soloAdmin || !e.href.startsWith("/")) continue;

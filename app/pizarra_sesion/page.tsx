@@ -359,7 +359,7 @@ export default function PizarraSesionPage() {
                 ) : convocados.length === 0 ? (
                   <p className="rounded-[26px] border border-dashed border-white/15 px-6 py-16 text-center text-sm text-white/45">
                     No hay jugadores disponibles. Importa la disponibilidad en
-                    Jugadores Sesión.
+                    Sesión de hoy.
                   </p>
                 ) : (
                   <SessionPitch

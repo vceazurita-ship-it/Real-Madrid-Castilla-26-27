@@ -4063,7 +4063,7 @@ export function construyeInforme(datos: DatosInforme): InformeMicro {
 
   if (!esPost && datos.rival && datos.rivalAnalisis === null) {
     avisos.push(
-      `No hay nada preparado de ${datos.rival} en «ABP del Rival» ni en «Área del Rival»: la previa sale sin el análisis del rival.`,
+      `No hay nada preparado de ${datos.rival} en «Su balón parado» ni en «Sus centros» del rival: la previa sale sin el análisis del rival.`,
     );
   }
 
@@ -5433,7 +5433,7 @@ function seccionesDe(informe: InformeMicro, modoImagenes: ModoImagenes): Seccion
             ? r.conclusiones.length
               ? `Las conclusiones de la previa (${r.jornada}), para leerlas con el partido ya jugado.`
               : `Los informes de balón parado de la previa (${r.jornada}).`
-            : `Lo analizado en «ABP del Rival» y «Área del Rival» (${r.jornada}): cómo ataca y defiende a balón parado y en centros laterales.`,
+            : `Lo analizado en «Su balón parado» y «Sus centros» (${r.jornada}): cómo ataca y defiende a balón parado y en centros laterales.`,
           html: `${
             docs.length
               ? parrafo(

@@ -541,7 +541,7 @@ export default function Calendar() {
               ))}
               <li>
                 <Link href="/individual_proc" className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
-                  Ver los {castillaTotal || "de campo"} en el Dashboard Seguimiento →
+                  Ver los {castillaTotal || "de campo"} en Seguimiento →
                 </Link>
               </li>
             </ul>

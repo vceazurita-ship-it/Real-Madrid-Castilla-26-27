@@ -614,7 +614,7 @@ function TrabajoIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
           <p className="mb-3 text-[12px] text-amber-300/80">
             No se ha podido leer la hoja de seguimiento: la columna de
             seguimientos sale vacía. Vuelve a entrar en un rato; si sigue igual,
-            mira si se abre en Dashboard Seguimiento.
+            mira si se abre en Seguimiento.
           </p>
         )}
 

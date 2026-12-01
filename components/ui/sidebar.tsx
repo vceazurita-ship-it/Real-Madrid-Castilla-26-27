@@ -83,6 +83,14 @@ import {
   Film,
   Telescope,
   ScanSearch,
+  Radio,
+  Flame,
+  TrendingUp,
+  Globe,
+  Compass,
+  Video,
+  Upload,
+  Sparkles,
 } from "lucide-react"
 
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
@@ -98,7 +106,7 @@ import { useBodyScrollLock } from "@/components/season/useBodyScrollLock"
 | EL MENÚ LATERAL
 |--------------------------------------------------------------------------
 |
-| Cuarenta y tantas entradas en nueve secciones. Lo que hace que se pueda usar:
+| Unas cincuenta entradas en doce secciones. Lo que hace que se pueda usar:
 |
 | - **En escritorio es un rail de 78 px que se despliega POR ENCIMA del
 |   contenido**, no a su lado. Antes el `aside` crecía de 78 a 280 px dentro
@@ -138,6 +146,8 @@ export type Entrada = {
   obras?: string
   /** Se puede entrar, pero sólo la ve el administrador: lo que se está construyendo (16/10/2026). */
   soloAdmin?: boolean
+  /** Lo que también encuentra el buscador (01/12/2026): el nombre de antes y palabras de lo que hay dentro. */
+  claves?: string[]
 }
 
 export type Seccion = { titulo: string; entradas: Entrada[] }
@@ -145,142 +155,163 @@ export type Seccion = { titulo: string; entradas: Entrada[] }
 const EN_OBRAS = "Todavía estamos haciendo cambios"
 
 /*
-| EL ORDEN DEL MENÚ (reorganizado el 10/10/2026)
+| EL ORDEN DEL MENÚ (reorganizado el 01/12/2026 con tres expertos: usabilidad,
+| fútbol y análisis; antes, 10/10/2026 por momentos de la semana)
 |
-| Por **momentos de la semana**, que es como piensa un cuerpo técnico:
+| Por **lo que se trabaja**, no por el día: el rival se mira de MD-5 a MD y el
+| balón parado toda la semana, así que ordenarlo por momentos partía cada cosa
+| en tres o cuatro secciones (el partido de ayer eran ~10 entradas en 3). El
+| orden de las secciones sí sigue la semana:
 |
-|   1. Entrenamiento — la semana: microciclos, contenidos y sesiones.
-|   2. Rival — lo que se mira del equipo de enfrente.
-|   3. Partido — lo que se prepara para el domingo: plan, duelos, pizarra, viaje.
-|   4. Balón Parado — junto, lo propio y la pizarra que se proyecta.
-|   5. Análisis — lo que se hace DESPUÉS del partido: coding, vídeo, datos.
-|   6. Jugador — todo lo del futbolista: plantilla, valoraciones, seguimiento,
-|      condicional y emocional. Antes el seguimiento estaba en Metodología y
-|      lo condicional y lo emocional en dos secciones de una y dos entradas.
-|   7. Identidad — la referencia: se consulta, no se trabaja a diario.
-|   8. Operativa — calendario del club, repositorio y lo que no es trabajo.
+|   Inicio — hoy y la Sala de partido (antes fuera del menú).
+|   Semana — microciclo, sesión y el análisis del entreno.
+|   Próximo rival — todo lo suyo; el rival elegido viaja de pantalla en pantalla.
+|   Partido — lo que se prepara: plan, duelos, pizarra y viaje.
+|   Balón parado — lo nuestro y su pizarra, de punta a punta.
+|   Partido jugado — vídeo, coding y robos/pérdidas/faltas.
+|   Plantilla — todo lo del jugador nuestro.
+|   Datos y liga — consulta: datos, clasificación, scout y otras ligas.
+|   Identidad — la referencia.
+|   Club — calendario, material, tareas y lo que no es trabajo.
+|   Admin — sólo el administrador (laboratorios de clips, escudos, CSV…).
 |
-| Lo que está en obras va detrás de todo, y Ajustes lo último. Las secciones
-| de una sola entrada se han fundido: cada rótulo tiene que agrupar algo.
+| Los nombres dicen lo que hay (01/12/2026, aprobado por el analista). Cada
+| entrada lleva `claves`: el nombre de antes y las palabras con que se busca
+| («córner», «xG», «viaje»), para que el buscador y Ctrl+K lo encuentren.
+| Ningún icono se repite.
 */
 export const SECCIONES: Seccion[] = [
   {
     titulo: "Inicio",
-    entradas: [{ href: "/", label: "Real Madrid Castilla", icon: Home }],
-  },
-  {
-    titulo: "Entrenamiento",
     entradas: [
-      { href: "/microcycles", label: "Microciclos", icon: CalendarDays },
-      { href: "/micro_calendar", label: "Contenidos Microciclo", icon: BookOpen },
-      { href: "/laboratorio/microciclo", label: "Crear o editar microciclo", icon: ClipboardPlus },
-      { href: "/jugadores-sesion", label: "Jugadores Sesión", icon: UsersRound },
-      /* Salió de obras el 19/10/2026: para el cuerpo técnico (pide entrar con su cuenta). */
-      { href: "/analisis-entrenamiento", label: "Análisis de entrenamiento", icon: ListChecks },
+      { href: "/", label: "Hoy", icon: Home, claves: ["Real Madrid Castilla", "portada", "inicio"] },
+      { href: "/directo", label: "Sala de partido", icon: Radio, claves: ["directo", "en vivo", "Opta", "marcador", "TV"] },
     ],
   },
   {
-    /* Con el nombre entero: «Individual» a secas chocaba con la sección del
-       jugador, y el buscador del menú los confundía. */
-    titulo: "Rival",
+    titulo: "Semana",
     entradas: [
-      { href: "/rivals", label: "Plantillas Rivales", icon: Users },
-      { href: "/scout-rival-collective", label: "Scout Colectivo", icon: Binoculars },
-      { href: "/scout-rival-individual", label: "Scout Individual", icon: UserSearch },
-      { href: "/scout-rival-abp", label: "ABP del Rival", icon: Target },
-      { href: "/scout-rival-area", label: "Área del Rival", icon: CircleDot },
-      /* 29/11/2026: «scout de la liga» con Wyscout y Opta, en dos secciones (jugadores y equipos). */
-      { href: "/scout-liga", label: "Scout de la liga · Jugadores", icon: Telescope },
-      { href: "/scout-liga-equipos", label: "Scout de la liga · Equipos", icon: ScanSearch },
-      /* 24/11/2026: «en una sección que sólo vea yo» (layout con candado en el servidor).
-         25/11/2026: «accesible desde el menú pero sólo para mi laboratorio scout»: Laboratorio Scout, sólo el administrador. */
-      /* 26/11/2026: «todo en zona de laboratorio de clips rivales o laboratorio de clips individuales propios». */
-      { href: "/laboratorio/jugadores-rival", label: "Laboratorio de clips rivales", icon: Film, soloAdmin: true },
-      { href: "/laboratorio/clips-propios", label: "Laboratorio de clips individuales propios", icon: Clapperboard, soloAdmin: true },
+      { href: "/microcycles", label: "Microciclo", icon: CalendarDays, claves: ["Microciclos", "semana", "MD", "sesiones", "tareas"] },
+      { href: "/micro_calendar", label: "Contenidos de la semana", icon: BookOpen, claves: ["Contenidos Microciclo", "calendario", "contenidos"] },
+      { href: "/laboratorio/microciclo", label: "Editar microciclo", icon: ClipboardPlus, claves: ["Crear o editar microciclo", "crear", "plan semanal"] },
+      { href: "/jugadores-sesion", label: "Sesión de hoy", icon: UsersRound, claves: ["Jugadores Sesión", "equipos", "petos", "disponibles"] },
+      /* Salió de obras el 19/10/2026: para el cuerpo técnico (pide entrar con su cuenta). */
+      { href: "/analisis-entrenamiento", label: "Análisis del entreno", icon: ListChecks, claves: ["Análisis de entrenamiento", "objetivos", "entrenamiento"] },
+    ],
+  },
+  {
+    titulo: "Próximo rival",
+    entradas: [
+      { href: "/rivals", label: "Ficha del rival", icon: Users, claves: ["Plantillas Rivales", "plantilla", "once probable", "rival"] },
+      { href: "/scout-rival-collective", label: "Cómo juega", icon: Binoculars, claves: ["Scout Colectivo", "sistema", "fases", "rival"] },
+      { href: "/scout-rival-individual", label: "Sus jugadores en vídeo", icon: UserSearch, claves: ["Scout Individual", "clips", "vídeos", "jugadores rival"] },
+      { href: "/scout-rival-abp", label: "Su balón parado", icon: Target, claves: ["ABP del Rival", "córner", "falta", "saque", "rival"] },
+      { href: "/scout-rival-area", label: "Sus centros", icon: CircleDot, claves: ["Área del Rival", "área", "centros", "remates"] },
+      { href: "/analisis-goles", label: "Sus goles", icon: Flame, claves: ["Análisis de goles", "goles", "franjas", "tipología"] },
     ],
   },
   {
     titulo: "Partido",
     entradas: [
-      { href: "/match-preparation", label: "Plan de Partido", icon: ClipboardCheck },
-      { href: "/duelos", label: "Duelos", icon: Swords },
-      { href: "/pizarra-tactica", label: "Pizarra Táctica", icon: PenTool },
+      { href: "/match-preparation", label: "Plan de partido", icon: ClipboardCheck, claves: ["Plan de Partido", "previa", "informe"] },
+      { href: "/duelos", label: "Duelos", icon: Swords, claves: ["once contra once", "emparejamientos"] },
+      { href: "/pizarra-tactica", label: "Pizarra táctica", icon: PenTool, claves: ["Pizarra Táctica", "once", "alineación", "tablero"] },
+      /* El viaje vuelve a Partido (01/12/2026): se prepara para el partido; el delegado lo buscaba aquí. */
+      { href: "/desplazamiento", label: "Viaje", icon: Bus, claves: ["Desplazamiento", "hotel", "horario", "autobús"] },
     ],
   },
   {
-    titulo: "Balón Parado",
+    titulo: "Balón parado",
     entradas: [
-      { href: "/setpieces", label: "ABP Ofensivo", icon: Goal },
-      { href: "/setpieces_def", label: "ABP Defensivo", icon: Shield },
-      { href: "/throw-ins", label: "Saque de Banda Ofensivo", icon: Flag },
-      { href: "/throw-ins-def", label: "Saque de Banda Defensivo", icon: ShieldHalf },
-      { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange },
-      { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector },
+      { href: "/setpieces", label: "ABP a favor", icon: Goal, claves: ["ABP Ofensivo", "córner", "falta", "balón parado"] },
+      { href: "/setpieces_def", label: "ABP en contra", icon: Shield, claves: ["ABP Defensivo", "córner", "falta", "balón parado"] },
+      { href: "/throw-ins", label: "Banda a favor", icon: Flag, claves: ["Saque de Banda Ofensivo", "saque de banda"] },
+      { href: "/throw-ins-def", label: "Banda en contra", icon: ShieldHalf, claves: ["Saque de Banda Defensivo", "saque de banda"] },
+      { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores"] },
+      { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP"] },
       /* «Solo que lo vea yo» (20/10/2026): referentes, taller, retos y datos de ABP. */
       /* 10/11/2026: a la vista de todos; sin ser el administrador, la página avisa (PuertaLaboratorio). */
-      { href: "/laboratorio/abp", label: "Laboratorio ABP", icon: FlaskConical },
+      { href: "/laboratorio/abp", label: "Laboratorio ABP", icon: FlaskConical, claves: ["referentes", "retos", "taller"] },
     ],
   },
   {
-    titulo: "Análisis",
+    titulo: "Partido jugado",
     entradas: [
-      { href: "/coding", label: "Coding de Partido", icon: Scissors },
-      { href: "/match-plans", label: "Vídeo Análisis Partidos", icon: Clapperboard },
-      { href: "/laboratorio/transiciones", label: "Robos y transiciones", icon: Magnet },
-      { href: "/laboratorio/perdidas", label: "Pérdidas y transiciones", icon: CircleSlash },
-      { href: "/laboratorio/faltas", label: "Análisis de faltas", icon: Crosshair },
-      { href: "/analisis-goles", label: "Análisis de goles", icon: Goal },
-      { href: "/collective_history", label: "Histórico Competición", icon: History },
-      { href: "/data-analisis", label: "Análisis de datos", icon: Sigma },
+      { href: "/match-plans", label: "Vídeos de partidos", icon: Clapperboard, claves: ["Vídeo Análisis Partidos", "post", "vídeo", "balance"] },
+      { href: "/coding", label: "Coding", icon: Scissors, claves: ["Coding de Partido", "cortes", "clips", "etiquetar"] },
+      { href: "/laboratorio/transiciones", label: "Robos", icon: Magnet, claves: ["Robos y transiciones", "transiciones", "recuperaciones"] },
+      { href: "/laboratorio/perdidas", label: "Pérdidas", icon: CircleSlash, claves: ["Pérdidas y transiciones", "transiciones defensivas"] },
+      { href: "/laboratorio/faltas", label: "Faltas", icon: Crosshair, claves: ["Análisis de faltas", "tarjetas"] },
     ],
   },
   {
-    titulo: "Jugador",
+    /* Con el nombre entero: «Individual» a secas chocaba con la sección del
+       jugador, y el buscador del menú los confundía. */
+    titulo: "Plantilla",
     entradas: [
-      { href: "/individual", label: "Plantilla", icon: User },
-      { href: "/dashboard-plantilla", label: "Dashboard de Plantilla", icon: Gauge },
+      { href: "/individual", label: "Ficha del jugador", icon: User, claves: ["Plantilla", "individual", "jugador"] },
+      { href: "/dashboard-plantilla", label: "Rendimiento", icon: Gauge, claves: ["Dashboard de Plantilla", "jornada a jornada"] },
       /* 26/11/2026: «una sección general de estadísticas de nuestra plantilla». */
-      { href: "/estadisticas-plantilla", label: "Estadísticas de la plantilla", icon: BarChart3 },
-      { href: "/ratings", label: "Valoraciones", icon: Star },
-      { href: "/calendar", label: "Calendario Seguimiento", icon: CalendarCheck },
-      { href: "/individual_proc", label: "Dashboard Seguimiento", icon: BarChart3 },
-      { href: "/comparative_ind", label: "Comparativa categoría", icon: Scale },
-      { href: "/emotion", label: "Emocional", icon: HeartHandshake },
+      { href: "/estadisticas-plantilla", label: "Estadísticas", icon: BarChart3, claves: ["Estadísticas de la plantilla", "minutos", "goles", "xG"] },
+      { href: "/ratings", label: "Valoraciones", icon: Star, claves: ["notas", "puntuaciones"] },
+      { href: "/individual_proc", label: "Seguimiento", icon: TrendingUp, claves: ["Dashboard Seguimiento", "objetivos individuales"] },
+      { href: "/calendar", label: "Calendario de seguimiento", icon: CalendarCheck, claves: ["Calendario Seguimiento", "reuniones"] },
+      { href: "/comparative_ind", label: "Frente a la categoría", icon: Scale, claves: ["Comparativa categoría", "sub-21", "sub-23", "percentil"] },
+      { href: "/emotion", label: "Emocional", icon: HeartHandshake, claves: ["radares", "estado emocional"] },
+    ],
+  },
+  {
+    titulo: "Datos y liga",
+    entradas: [
+      { href: "/data-analisis", label: "Análisis de datos", icon: Sigma, claves: ["Wyscout", "Opta", "xG", "PPDA", "métricas", "estilos"] },
+      { href: "/collective_history", label: "Clasificación", icon: History, claves: ["Histórico Competición", "puntos", "tabla", "liga"] },
+      /* 29/11/2026: «scout de la liga» con Wyscout y Opta, en dos secciones (jugadores y equipos). */
+      { href: "/scout-liga", label: "Jugadores de la liga", icon: Telescope, claves: ["Scout de la liga", "fichajes", "talento", "buscador"] },
+      { href: "/scout-liga-equipos", label: "Equipos de la liga", icon: ScanSearch, claves: ["Scout de la liga · Equipos", "equipos"] },
+      { href: "/comparativa-ligas", label: "Otras ligas", icon: Globe, claves: ["Comparativa de ligas", "Ligue 1", "Premier", "estilo"] },
     ],
   },
   {
     titulo: "Identidad",
     entradas: [
-      { href: "/game-model", label: "Identidad de Juego", icon: Network },
-      { href: "/identidad-posicional", label: "Identidad Posicional", icon: LayoutGrid },
-      { href: "/team-values", label: "Dinámicas y Valores", icon: Handshake },
-      { href: "/identidad-cultura", label: "Identidad y Cultura", icon: ScrollText },
-      { href: "/identidad-campo", label: "Identidad en el Campo", icon: Crosshair },
+      { href: "/game-model", label: "Modelo de juego", icon: Network, claves: ["Identidad de Juego", "principios"] },
+      { href: "/identidad-posicional", label: "Perfil por puesto", icon: LayoutGrid, claves: ["Identidad Posicional", "puestos"] },
+      { href: "/identidad-cultura", label: "Cultura", icon: ScrollText, claves: ["Identidad y Cultura", "documento", "valores"] },
+      { href: "/team-values", label: "Valores del vestuario", icon: Handshake, claves: ["Dinámicas y Valores", "votación", "antivalores"] },
+      { href: "/identidad-campo", label: "Identidad en el campo", icon: Compass, claves: ["Identidad en el Campo", "cruce"] },
     ],
   },
   {
     /* Lo del club y lo que no es trabajo: la quiniela y las apuestas se miran
        el lunes, cuando ya está lo importante. */
-    titulo: "Operativa",
+    titulo: "Club",
     entradas: [
-      { href: "/calendar_general", label: "Calendario Operativa", icon: CalendarCog },
-      /* El viaje es logística, no partido (11/10/2026). */
-      { href: "/desplazamiento", label: "Desplazamiento", icon: Bus },
-      { href: "/general", label: "Repositorio semanal", icon: Database },
+      { href: "/calendar_general", label: "Calendario del club", icon: CalendarCog, claves: ["Calendario Operativa", "operativa"] },
+      { href: "/general", label: "Material semanal", icon: Database, claves: ["Repositorio semanal", "repositorio", "documentos"] },
       /* Las tareas con alerta, con su barra de Operativa como /general (30/10/2026). */
-      { href: "/alertas", label: "Tareas y alertas", icon: AlarmClock },
+      { href: "/alertas", label: "Tareas y alertas", icon: AlarmClock, claves: ["tareas", "avisos", "mis tareas"] },
+      { href: "/quiniela", label: "Quiniela", icon: Trophy, claves: ["Quiniela de la Semana"] },
+      { href: "/laboratorio/apuestas", label: "Apuestas del staff", icon: Dices, claves: ["apuestas"] },
+    ],
+  },
+  {
+    /* Sólo el administrador (01/12/2026): lo que se construye o se mantiene. */
+    titulo: "Admin",
+    entradas: [
+      /* 24/11/2026: «en una sección que sólo vea yo» (layout con candado en el servidor).
+         26/11/2026: «todo en zona de laboratorio de clips rivales o laboratorio de clips individuales propios». */
+      { href: "/laboratorio/jugadores-rival", label: "Clips del rival", icon: Film, soloAdmin: true, claves: ["Laboratorio de clips rivales", "vídeo jugador rival"] },
+      { href: "/laboratorio/clips-propios", label: "Clips propios", icon: Video, soloAdmin: true, claves: ["Laboratorio de clips individuales propios"] },
       /* Los escudos son mantenimiento del club, no un laboratorio (11/10/2026). */
-      { href: "/laboratorio/escudos", label: "Escudos de la liga", icon: Medal },
-      { href: "/quiniela", label: "Quiniela de la Semana", icon: Trophy },
-      { href: "/laboratorio/apuestas", label: "Apuestas del staff", icon: Dices },
+      { href: "/laboratorio/escudos", label: "Escudos de la liga", icon: Medal, soloAdmin: true, claves: ["escudos"] },
+      { href: "/data-center", label: "Subir CSV", icon: Upload, soloAdmin: true, claves: ["Centro de Datos", "CSV"] },
     ],
   },
   {
     /* Lo que no está terminado, junto y al final: se ve, pero no se cruza con
-       la semana. «Jugadores Sesión» y «Dashboard Individual» ya no están aquí:
-       existen y van en su sección. El área y el calendario condicional
-       vinieron aquí el 11/10/2026: el cuerpo técnico no los quiere usables
-       de momento. */
+       la semana. El área y el calendario condicional vinieron aquí el
+       11/10/2026: el cuerpo técnico no los quiere usables de momento (y el
+       01/12/2026 el analista decide que sigan aquí). */
     titulo: "En obras",
     entradas: [
       { href: "#area-condicional", label: "Área Condicional", icon: Dumbbell, obras: EN_OBRAS },
@@ -289,8 +320,8 @@ export const SECCIONES: Seccion[] = [
       { href: "#pizarra-competicion", label: "Pizarra Competición", icon: Presentation, obras: EN_OBRAS },
       {
         href: "#laboratorio",
-        label: "Laboratorio",
-        icon: FlaskConical,
+        label: "Borrador del plan (IA)",
+        icon: Sparkles,
         obras:
           "La prueba del borrador del plan sigue en /laboratorio, pero no se entra desde aquí hasta que se decida si pasa a producción",
       },
@@ -516,7 +547,8 @@ export function Sidebar() {
         entradas: seccion.entradas.filter(
           (entrada) =>
             foldText(entrada.label).includes(clave) ||
-            foldText(seccion.titulo).includes(clave),
+            foldText(seccion.titulo).includes(clave) ||
+            (entrada.claves ?? []).some((c) => foldText(c).includes(clave)),
         ),
       }))
       .filter((seccion) => seccion.entradas.length > 0)

@@ -819,7 +819,7 @@ export default function ScoutRivalAbpPage() {
         <div className="mx-auto min-w-0 max-w-[1500px] px-4 py-6 sm:px-6 md:py-8 lg:px-10">
           <AbpHeader
             area="RMCF Castilla · Rival"
-            title={vista === "coding" ? (equipo ? `Coding del ABP · ${equipo}` : "Coding del ABP") : equipo ? `ABP · ${equipo}` : "ABP del Rival"}
+            title={vista === "coding" ? (equipo ? `Coding del ABP · ${equipo}` : "Coding del ABP") : equipo ? `ABP · ${equipo}` : "Su balón parado"}
             crest={
               equipo ? (
                 <EscudoEquipo

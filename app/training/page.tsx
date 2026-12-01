@@ -392,7 +392,7 @@ export default function JugadoresSesionPage() {
 
               <div className="mt-3 flex flex-wrap items-center gap-4">
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                  Jugadores Sesión
+                  Sesión de hoy
                 </h1>
 
                 <div className="h-px flex-1 bg-gradient-to-r from-[#C8A96B]/40 via-white/10 to-transparent" />

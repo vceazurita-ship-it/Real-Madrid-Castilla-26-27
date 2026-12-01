@@ -790,7 +790,7 @@ function piezasInforme(inf: InformePartido, extras: ExtrasInforme = {}): { capit
   const abp = inf.abp
     ? `${tarjetas([
         { rotulo: "ABP trabajado esta semana", valor: abpMin.minutos ? minutosLegibles(abpMin.minutos) : "", pie: abpMin.texto || undefined },
-        { rotulo: "Láminas del rival preparadas", valor: String(inf.abp.laminasRival), pie: "en ABP y Área del Rival" },
+        { rotulo: "Láminas del rival preparadas", valor: String(inf.abp.laminasRival), pie: "en Su balón parado y Sus centros" },
       ])}${
         inf.abp.documentosRival.length
           ? `<p style="margin:12px 0 0;font:400 13px/1.6 Arial,sans-serif;color:${NAVY}">Informes del rival: ${inf.abp.documentosRival

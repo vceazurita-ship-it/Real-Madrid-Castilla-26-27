@@ -61,6 +61,8 @@ function puntua(clave: string, fila: Fila): number {
   if (nombre.startsWith(clave)) return 100
   if (nombre.split(" ").some((palabra) => palabra.startsWith(clave))) return 90
   if (nombre.includes(clave)) return 80
+  /* 01/12/2026: el nombre de antes y lo que hay dentro («córner», «xG», «viaje»). */
+  if ((fila.entrada.claves ?? []).some((c) => foldText(c).includes(clave))) return 60
   if (seccion.includes(clave)) return 40
 
   /* Letras salteadas, en orden: la prisa se come vocales. */

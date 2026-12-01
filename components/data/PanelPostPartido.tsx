@@ -364,8 +364,8 @@ export function PanelPostPartido({
             title: "Los goles de este partido, de los dos equipos, de seguido o uno a uno",
           },
           { href: urlGolesDelEquipo(NOMBRE_CASTILLA), texto: "Cómo son nuestros goles", icono: Goal, title: "Todos nuestros goles de la temporada, en el campo (Análisis de goles)" },
-          { href: visto.rival ? `/scout-rival-abp?equipo=${encodeURIComponent(visto.rival)}` : null, texto: `ABP del Rival · ${cortoRival(nombreRival)}`, icono: Trophy },
-          { href: "/match-plans", texto: "Vídeo Análisis Partidos", icono: Film },
+          { href: visto.rival ? `/scout-rival-abp?equipo=${encodeURIComponent(visto.rival)}` : null, texto: `Su balón parado · ${cortoRival(nombreRival)}`, icono: Trophy },
+          { href: "/match-plans", texto: "Vídeos de partidos", icono: Film },
           { href: "/match-preparation", texto: "Plan de Partido", icono: ClipboardList },
         ]}
       />

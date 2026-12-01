@@ -1272,7 +1272,7 @@ export default function FaltasPage() {
                     <b className="text-white/90">A balón parado:</b> {enRival.length} de {porLado.ofensivo} faltas a favor en campo rival
                     {trozos.length ? ` (${trozos.join(" y ")})` : ""}.{" "}
                     <Link href="/setpieces" className="underline decoration-dotted underline-offset-4 hover:text-white">
-                      Ver qué hicimos con ellas en ABP Ofensivo
+                      Ver qué hicimos con ellas en ABP a favor
                     </Link>
                   </p>
                 );

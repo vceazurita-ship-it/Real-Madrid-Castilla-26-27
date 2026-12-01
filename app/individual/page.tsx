@@ -1916,7 +1916,7 @@ function AccesosFicha({
     comparativa: "Contra la categoría, en su puesto",
     videos: "Sus vídeos",
     data: "Sus datos de Wyscout y Opta (Data análisis)",
-    dashboard: "Su seguimiento en el Dashboard Seguimiento, ya filtrado",
+    dashboard: "Su seguimiento, ya filtrado",
     calendario: "Su seguimiento en el calendario",
   };
   const boton =
@@ -4324,7 +4324,7 @@ export default function IndividualPage() {
                         «Ficha» abre su ficha completa; «Registrar», un seguimiento nuevo con él ya elegido; «Comparativa», su fila contra la categoría (en el móvil, dentro de «Más»); «Más», sus Valoraciones, sus vídeos, su Data análisis, su seguimiento, su calendario y su Emocional.
                       </p>
                       <p>
-                        «Sin seguir · N días»: jugador de campo del Castilla con más de {DIAS_SIN_SEGUIMIENTO} días sin registro (la misma regla que Calendario y Dashboard Seguimiento).
+                        «Sin seguir · N días»: jugador de campo del Castilla con más de {DIAS_SIN_SEGUIMIENTO} días sin registro (la misma regla que Calendario de seguimiento y Seguimiento).
                       </p>
                       <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                         <span>Accesos de cada ficha, con el jugador ya elegido:</span>
@@ -4332,7 +4332,7 @@ export default function IndividualPage() {
                         <span className="inline-flex items-center gap-1"><Scale size={12} aria-hidden /> Comparativa</span>
                         <span className="inline-flex items-center gap-1"><Video size={12} aria-hidden /> Vídeos</span>
                         <span className="inline-flex items-center gap-1"><BarChart3 size={12} aria-hidden /> Data análisis</span>
-                        <span className="inline-flex items-center gap-1"><LayoutDashboard size={12} aria-hidden /> Seguimiento: Dashboard Seguimiento</span>
+                        <span className="inline-flex items-center gap-1"><LayoutDashboard size={12} aria-hidden /> Seguimiento</span>
                         <span className="inline-flex items-center gap-1"><CalendarDays size={12} aria-hidden /> Calendario de seguimiento</span>
                       </p>
                     </div>

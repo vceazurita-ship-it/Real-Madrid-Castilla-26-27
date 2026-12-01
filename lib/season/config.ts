@@ -21,7 +21,7 @@ export const AREA_CONFIG: Record<SeasonArea, AreaConfig> = {
   general: {
     /* Un solo nombre en la pestaña, el título y el menú (07/11/2026, fútbol). */
     eyebrow: "RMCF CASTILLA · OPERATIVA",
-    title: "Repositorio semanal",
+    title: "Material semanal",
     description:
       "Material semanal del cuerpo técnico: planificaciones, imágenes y PDF. Abre una semana para verlo o subir lo nuevo.",
     storagePrefix: "2026/general",

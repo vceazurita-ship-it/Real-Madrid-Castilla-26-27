@@ -117,7 +117,7 @@ export function ScoutJugadores() {
     <Marco>
       <AbpHeader
         area="SCOUT · PRIMERA RFEF"
-        title="Scout de la liga · Jugadores"
+        title="Jugadores de la liga"
         lead="Los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos. Cada aviso dice por qué destaca: la métrica, el valor, el percentil y la fuente."
         aside={<NavScout actual="jugadores" />}
       />

@@ -99,7 +99,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/game-model",
     area: "IDENTIDAD",
-    title: "Identidad de Juego",
+    title: "Modelo de juego",
     desc: "Principios ofensivos y defensivos del modelo",
     icon: Brain,
     rank: 100,
@@ -108,7 +108,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/team-values",
     area: "IDENTIDAD",
-    title: "Dinámicas y Valores",
+    title: "Valores del vestuario",
     desc: "Cultura, normas y comportamientos del entorno",
     icon: Handshake,
     rank: 99,
@@ -117,7 +117,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/identidad-cultura",
     area: "IDENTIDAD",
-    title: "Identidad y Cultura",
+    title: "Cultura",
     desc: "Los documentos de cultura del vestuario, en PDF y PowerPoint",
     icon: BookOpen,
     rank: 95,
@@ -126,7 +126,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/identidad-campo",
     area: "IDENTIDAD",
-    title: "Identidad en el Campo",
+    title: "Identidad en el campo",
     desc: "Si nuestra identidad se ve en el partido y en la semana de entrenamiento",
     icon: Sigma,
     rank: 94,
@@ -135,7 +135,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/identidad-posicional",
     area: "IDENTIDAD",
-    title: "Identidad Posicional",
+    title: "Perfil por puesto",
     desc: "Exigencias y referencias de cada posición",
     icon: ShieldHalf,
     rank: 92,
@@ -146,7 +146,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/coding",
     area: "COMPETICIÓN",
-    title: "Coding de Partido",
+    title: "Coding",
     desc: "Marcar las acciones del partido y sacar los clips",
     icon: Scissors,
     rank: 97,
@@ -155,7 +155,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/match-preparation",
     area: "COMPETICIÓN",
-    title: "Plan de Partido",
+    title: "Plan de partido",
     desc: "Preparación estratégica de la próxima jornada",
     icon: ClipboardCheck,
     rank: 98,
@@ -164,7 +164,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/collective_history",
     area: "COMPETICIÓN",
-    title: "Histórico Competición",
+    title: "Clasificación",
     desc: "Evolución del rendimiento a lo largo del curso",
     icon: History,
     rank: 78,
@@ -172,7 +172,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/analisis-goles",
     area: "COMPETICIÓN",
-    title: "Análisis de goles",
+    title: "Sus goles",
     desc: "Nuestros goles y los de la liga por franjas, local y visitante, y su tipología",
     icon: Goal,
     rank: 79,
@@ -181,7 +181,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/ratings",
     area: "COMPETICIÓN",
-    title: "Valoraciones de Partido",
+    title: "Valoraciones",
     desc: "Puntuación del staff jugador por jugador",
     icon: Star,
     rank: 84,
@@ -240,7 +240,7 @@ export const MODULES: AppModule[] = [
     /* 23/11/2026: las cinco grandes, Segunda y los dos grupos de 1.ª RFEF con la misma vara (Wyscout). */
     href: "/comparativa-ligas",
     area: "COMPETICIÓN",
-    title: "Comparativa de ligas",
+    title: "Otras ligas",
     desc: "Cómo se juega en LaLiga, Premier, Serie A, Bundesliga, Ligue 1, Segunda y los dos grupos de 1.ª RFEF",
     icon: Globe2,
     rank: 80,
@@ -251,7 +251,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/micro_calendar",
     area: "METODOLOGÍA",
-    title: "Contenidos Microciclo",
+    title: "Contenidos de la semana",
     desc: "Qué se entrena cada día de la semana",
     icon: BookOpen,
     rank: 97,
@@ -260,7 +260,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/microcycles",
     area: "METODOLOGÍA",
-    title: "Microciclos",
+    title: "Microciclo",
     desc: "Diseño y control del proceso semanal",
     icon: CalendarDays,
     rank: 95,
@@ -283,7 +283,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/abp-pizarra",
     area: "METODOLOGÍA",
-    title: "Pizarra de Balón Parado",
+    title: "Pizarra ABP",
     desc: "Las diapositivas del partido: quién va en cada puesto",
     icon: ClipboardList,
     rank: 91,
@@ -292,7 +292,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/pizarra-tactica",
     area: "METODOLOGÍA",
-    title: "Pizarra Táctica",
+    title: "Pizarra táctica",
     desc: "Escenas, dibujo y animación de jugadas",
     icon: PenTool,
     rank: 90,
@@ -301,7 +301,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/match-plans",
     area: "METODOLOGÍA",
-    title: "Vídeo Análisis de Partidos",
+    title: "Vídeos de partidos",
     desc: "Biblioteca de vídeos de los partidos ya jugados",
     icon: ClipboardPen,
     rank: 86,
@@ -314,7 +314,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/individual",
     area: "INDIVIDUAL",
-    title: "Plantilla",
+    title: "Ficha del jugador",
     desc: "Ficha y gestión integral del jugador",
     icon: User,
     rank: 93,
@@ -322,7 +322,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/dashboard-plantilla",
     area: "INDIVIDUAL",
-    title: "Dashboard Individual",
+    title: "Rendimiento",
     desc: "Comparativa de la plantilla de un vistazo",
     icon: BarChart3,
     rank: 72,
@@ -330,7 +330,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/calendar",
     area: "INDIVIDUAL",
-    title: "Calendario Seguimiento",
+    title: "Calendario de seguimiento",
     desc: "Planificación y control de seguimientos",
     icon: ClipboardList,
     rank: 91,
@@ -338,7 +338,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/individual_proc",
     area: "INDIVIDUAL",
-    title: "Dashboard Seguimiento",
+    title: "Seguimiento",
     desc: "Indicadores del desarrollo individual",
     icon: BarChart3,
     rank: 89,
@@ -346,7 +346,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/comparative_ind",
     area: "INDIVIDUAL",
-    title: "Comparativa con la categoría",
+    title: "Frente a la categoría",
     desc: "Frente a los sub-21, los sub-23 o toda la categoría",
     icon: Scale,
     rank: 69,
@@ -366,7 +366,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/setpieces",
     area: "COLECTIVO",
-    title: "ABP Ofensivo",
+    title: "ABP a favor",
     desc: "Acciones ofensivas a balón parado",
     icon: Goal,
     rank: 77,
@@ -375,7 +375,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/setpieces_def",
     area: "COLECTIVO",
-    title: "ABP Defensivo",
+    title: "ABP en contra",
     desc: "Organización defensiva a balón parado",
     icon: Shield,
     rank: 76,
@@ -384,7 +384,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/throw-ins",
     area: "COLECTIVO",
-    title: "Saque de Banda Ofensivo",
+    title: "Banda a favor",
     desc: "Saques de banda a favor",
     icon: Flag,
     rank: 74,
@@ -392,7 +392,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/throw-ins-def",
     area: "COLECTIVO",
-    title: "Saque de Banda Defensivo",
+    title: "Banda en contra",
     desc: "Saques de banda en contra",
     icon: Shield,
     rank: 73,
@@ -402,7 +402,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/rivals",
     area: "RIVAL",
-    title: "Plantillas Rivales",
+    title: "Ficha del rival",
     desc: "Fichas e informes de los jugadores del rival",
     icon: Users,
     rank: 87,
@@ -411,7 +411,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/scout-rival-collective",
     area: "RIVAL",
-    title: "Scout Colectivo",
+    title: "Cómo juega",
     desc: "Cómo juega el rival como equipo",
     icon: Binoculars,
     rank: 85,
@@ -419,7 +419,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/scout-rival-individual",
     area: "RIVAL",
-    title: "Scout Individual",
+    title: "Sus jugadores en vídeo",
     desc: "Análisis jugador a jugador del rival",
     icon: Search,
     rank: 83,
@@ -427,7 +427,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/scout-rival-abp",
     area: "RIVAL",
-    title: "ABP del Rival",
+    title: "Su balón parado",
     desc: "Su balón parado: córners, faltas, bandas y amenaza aérea",
     icon: Flag,
     rank: 84,
@@ -436,7 +436,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/scout-rival-area",
     area: "RIVAL",
-    title: "Área del Rival",
+    title: "Sus centros",
     desc: "Sus centros laterales: cómo atacan y cómo defienden el área",
     icon: CircleDot,
     rank: 83,
@@ -446,7 +446,7 @@ export const MODULES: AppModule[] = [
     /* 29/11/2026: los mejores de los dos grupos de 1.ª RFEF, con Wyscout y Opta. */
     href: "/scout-liga",
     area: "RIVAL",
-    title: "Scout de la liga · Jugadores",
+    title: "Jugadores de la liga",
     desc: "Avisos de los mejores de los dos grupos de 1.ª RFEF por puesto, perfil y edad, con Wyscout y Opta",
     icon: Telescope,
     rank: 82,
@@ -455,7 +455,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/scout-liga-equipos",
     area: "RIVAL",
-    title: "Scout de la liga · Equipos",
+    title: "Equipos de la liga",
     desc: "Comportamientos colectivos que destacan en los dos grupos: presión, salida, juego directo, centros, transiciones y balón parado",
     icon: ScanSearch,
     rank: 81,
@@ -483,7 +483,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/laboratorio/transiciones",
     area: "COMPETICIÓN",
-    title: "Robos y transiciones",
+    title: "Robos",
     desc: "Dónde robamos y qué hacemos después del robo",
     icon: Magnet,
     rank: 75,
@@ -492,7 +492,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/laboratorio/perdidas",
     area: "COMPETICIÓN",
-    title: "Pérdidas y transiciones",
+    title: "Pérdidas",
     desc: "Dónde perdemos el balón y qué pasa después",
     icon: CircleSlash,
     rank: 74,
@@ -501,7 +501,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/laboratorio/faltas",
     area: "COMPETICIÓN",
-    title: "Análisis de faltas",
+    title: "Faltas",
     desc: "Dónde se cometen las faltas y con cuántos defensores por delante",
     icon: Crosshair,
     rank: 73,
@@ -510,7 +510,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/jugadores-sesion",
     area: "METODOLOGÍA",
-    title: "Jugadores Sesión",
+    title: "Sesión de hoy",
     desc: "Los equipos de cada tarea con la lista del día",
     icon: UsersRound,
     rank: 88,
@@ -520,7 +520,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/analisis-entrenamiento",
     area: "METODOLOGÍA",
-    title: "Análisis de entrenamiento",
+    title: "Análisis del entreno",
     desc: "Objetivos por jugador medidos en el vídeo de la sesión, con sus clips",
     icon: ListChecks,
     rank: 86,
@@ -529,7 +529,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/laboratorio/microciclo",
     area: "METODOLOGÍA",
-    title: "Crear o editar microciclo",
+    title: "Editar microciclo",
     desc: "Escribir las sesiones de la semana y sus tareas",
     icon: ClipboardPlus,
     rank: 92,
@@ -564,7 +564,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/calendar_general",
     area: "OPERATIVA",
-    title: "Calendario Operativa",
+    title: "Calendario del club",
     desc: "Reuniones, viajes y logística del staff",
     icon: CalendarDays,
     rank: 60,
@@ -572,7 +572,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/alertas",
     area: "OPERATIVA",
-    title: "Tareas y Alertas",
+    title: "Tareas y alertas",
     desc: "Avisos por correo que se repiten y se envían solos",
     icon: AlarmClock,
     rank: 61,
@@ -592,7 +592,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/desplazamiento",
     area: "OPERATIVA",
-    title: "Desplazamiento de Partido",
+    title: "Viaje",
     desc: "Dossier del viaje y horario del día, en PPT y en PDF",
     icon: Bus,
     rank: 59,
@@ -601,7 +601,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/general",
     area: "OPERATIVA",
-    title: "Repositorio semanal",
+    title: "Material semanal",
     desc: "Material semanal del cuerpo técnico: planificaciones, imágenes y PDF",
     icon: Database,
     rank: 58,
@@ -611,7 +611,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/data-center",
     area: "OPERATIVA",
-    title: "Centro de Datos",
+    title: "Subir CSV",
     desc: "Bases de datos y fuentes de la plataforma",
     icon: Database,
     rank: 55,
@@ -626,7 +626,7 @@ export const MODULES: AppModule[] = [
   {
     href: "/quiniela",
     area: "OPERATIVA",
-    title: "La Quiniela de la Semana",
+    title: "Quiniela",
     desc: "Los pronósticos de la jornada y el ranking de acierto del cuerpo técnico",
     icon: Trophy,
     rank: 10,

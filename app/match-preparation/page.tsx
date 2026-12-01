@@ -2673,7 +2673,7 @@ export default function MatchPreparation() {
                         transition hover:brightness-110
                         [&::-webkit-details-marker]:hidden
                       "
-                      title="El botón principal del plan (16/11/2026): Scout Colectivo, Pizarra ABP e imprimir"
+                      title="El botón principal del plan (16/11/2026): Cómo juega, Pizarra ABP e imprimir"
                     >
                       <Binoculars size={15} />
 
@@ -2689,7 +2689,7 @@ export default function MatchPreparation() {
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
                       >
                         <Binoculars size={14} />
-                        Scout Colectivo
+                        Cómo juega
                       </Link>
 
                       {/* 18/11/2026: sus goles en vídeo, en el pop-up de la portada (sin salir del plan); aparte, «Cómo son sus goles», en Análisis de goles. */}
@@ -3885,7 +3885,7 @@ export default function MatchPreparation() {
                         <b className="text-white/85">Dibujo de referencia: {contraste.dibujo.estructura.replace(/^1-/, "")}</b>
                         {" · "}sale en {contraste.dibujo.veces} de sus {contraste.dibujo.de} alineaciones (BeSoccer)
                         {contrasteEstructuras?.delColectivo.length
-                          ? `; según Scout Colectivo, se transforma en ${contrasteEstructuras.delColectivo.map((c) => `${c.dibujo.replace(/^1-/, "")} ${c.fase}`).join(", ")}`
+                          ? `; según «Cómo juega», se transforma en ${contrasteEstructuras.delColectivo.map((c) => `${c.dibujo.replace(/^1-/, "")} ${c.fase}`).join(", ")}`
                           : ""}
                         . <span className="text-white/45">Dibujos sin contar al portero.</span>
                       </p>
@@ -3919,7 +3919,7 @@ export default function MatchPreparation() {
                     )}
                     {admin === true && contrasteEstructuras?.chocan && (
                       <p className="mt-1 text-[12px] text-amber-300/90">
-                        Sólo lo ves tú, como analista · Este plan escribe {contrasteEstructuras.delPlan.map((d) => d.replace(/^1-/, "")).join(", ")} y Scout Colectivo{" "}
+                        Sólo lo ves tú, como analista · Este plan escribe {contrasteEstructuras.delPlan.map((d) => d.replace(/^1-/, "")).join(", ")} y «Cómo juega»{" "}
                         {contrasteEstructuras.delColectivo.map((c) => `${c.dibujo.replace(/^1-/, "")} ${c.fase}`).join(", ")}: conviene dejar un solo dibujo antes de la charla.
                       </p>
                     )}

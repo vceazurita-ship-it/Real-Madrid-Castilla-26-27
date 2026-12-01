@@ -662,7 +662,7 @@ export function AnalisisRival({ ambito, equipo, plantilla, escudo }: Props) {
 
     toast.success(
       `${elegidas.length} lámina${elegidas.length === 1 ? "" : "s"} añadida${elegidas.length === 1 ? "" : "s"} a la ${destino}${
-        fuera ? ` (${fuera} en ${ambito === "abp" ? "Área del Rival" : "ABP del Rival"})` : ""
+        fuera ? ` (${fuera} en ${ambito === "abp" ? "Sus centros" : "Su balón parado"})` : ""
       }. Revísalas en la pizarra.`,
     );
   };
@@ -1033,8 +1033,8 @@ export function AnalisisRival({ ambito, equipo, plantilla, escudo }: Props) {
             de acceso»). Vale una carpeta entera o los PDF del informe sueltos, uno por línea; se puede hacer desde
             cualquier aparato, porque quien lo lee es el ordenador del club. Los vídeos van a su sección por el nombre
             de la carpeta —«CORNER OFF», «CORNER DEF», «FALTA OFF», «FALTA DEF», o «CENTRO»; con «DEF» son los que
-            defiende— y se comprimen antes de subirlos. Cada PDF va a Área del Rival si su nombre dice «CENTRO», «CEN
-            LAT» o «ÁREA», y si no a ABP del Rival, y se pasa solo a láminas (las que ya estén no se repiten). Lo ya
+            defiende— y se comprimen antes de subirlos. Cada PDF va a Sus centros si su nombre dice «CENTRO», «CEN
+            LAT» o «ÁREA», y si no a Su balón parado, y se pasa solo a láminas (las que ya estén no se repiten). Lo ya
             subido no se vuelve a subir.
           </p>
           </Explicativo>
@@ -1260,7 +1260,7 @@ export function AnalisisRival({ ambito, equipo, plantilla, escudo }: Props) {
                               </span>
                               <span className="block text-white/55">
                                 → {destino?.titulo}
-                                {otraArea ? ` (en ${destino?.ambito === "abp" ? "ABP del Rival" : "Área del Rival"})` : ""} ·{" "}
+                                {otraArea ? ` (en ${destino?.ambito === "abp" ? "Su balón parado" : "Sus centros"})` : ""} ·{" "}
                                 {propuesta.cuenta.cruces} cruces · {propuesta.cuenta.balones} balones · {propuesta.cuenta.rotulos} rótulos ·{" "}
                                 {propuesta.cuenta.jugadores} jugadores
                               </span>
@@ -1446,7 +1446,7 @@ export function AnalisisRival({ ambito, equipo, plantilla, escudo }: Props) {
                             <span className="text-white/40">
                               {" "}
                               · {suya?.titulo}
-                              {suya && suya.ambito !== ambito ? ` (${suya.ambito === "abp" ? "ABP del Rival" : "Área del Rival"})` : ""}
+                              {suya && suya.ambito !== ambito ? ` (${suya.ambito === "abp" ? "Su balón parado" : "Sus centros"})` : ""}
                               {q.en ? ` · ${new Date(q.en).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
                             </span>
                           </span>

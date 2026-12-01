@@ -83,7 +83,7 @@ const ROTULO: Record<DestinoJugador, { label: string; icono: ReactNode; titulo: 
   data: { label: "Data análisis", icono: <BarChart3 size={12} aria-hidden />, titulo: "Sus datos de Wyscout y Opta" },
   comparativa: { label: "Comparativa", icono: <Scale size={12} aria-hidden />, titulo: "Contra la categoría, en su puesto" },
   notas: { label: "Notas", icono: <Star size={12} aria-hidden />, titulo: "Sus notas en Valoraciones, con él ya abierto" },
-  dashboard: { label: "Dashboard Seguimiento", icono: <LayoutDashboard size={12} aria-hidden />, titulo: "Su seguimiento en el Dashboard Seguimiento, ya filtrado" },
+  dashboard: { label: "Seguimiento", icono: <LayoutDashboard size={12} aria-hidden />, titulo: "Su seguimiento, ya filtrado" },
   calendario: { label: "Calendario", icono: <CalendarDays size={12} aria-hidden />, titulo: "Su seguimiento en el calendario" },
 };
 

@@ -4465,7 +4465,7 @@ function Coding() {
               /* 16/11/2026 (ronda 18): el área del menú; el equipo ya lo dice el marcador de debajo. */
               area="Análisis · Coding"
               /* El mismo nombre que en el menú; qué se codifica lo dice el conmutador de debajo. */
-              title="Coding de Partido"
+              title="Coding"
               lead="Marca el inicio y el final de cada acción sin soltar el teclado. Los cortes se guardan solos y se convierten en vídeo de verdad desde aquí."
               aside={
                 <div className="flex items-center gap-2">

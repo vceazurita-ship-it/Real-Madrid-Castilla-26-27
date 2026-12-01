@@ -133,7 +133,7 @@ export default function AreaRivalPage() {
         <div className="mx-auto min-w-0 max-w-[1500px] px-4 py-6 md:px-8 md:py-8">
           <AbpHeader
             area="RMCF Castilla · Rival"
-            title={equipo ? `Área · ${equipo}` : "Área del Rival"}
+            title={equipo ? `Área · ${equipo}` : "Sus centros"}
             crest={equipo ? <EscudoEquipo nombre={equipo} escudo={escudoDe(equipo)} lado={40} segunModo /> : undefined}
             /* 07/11/2026 (jueces): la entrada prometía perfil, trayectoria y caída de los remates, que no siempre hay; dice lo que se ve. */
             lead="Cuánto centran y con qué acierto, cuántos centros reciben y qué hacemos en cada caso, según Wyscout."

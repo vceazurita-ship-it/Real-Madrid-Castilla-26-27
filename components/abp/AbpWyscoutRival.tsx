@@ -1383,10 +1383,10 @@ export function AbpWyscoutRival({
                           {contraste.coincide === true ? "El vídeo y Wyscout coinciden" : contraste.coincide === false ? "El vídeo y Wyscout no coinciden" : "Vídeo y Wyscout"}
                         </b>
                       </p>
-                      {contraste.scoutDice && <p>Scout Colectivo (vídeo) dice {contraste.scoutDice}.</p>}
+                      {contraste.scoutDice && <p>«Cómo juega» (vídeo) dice {contraste.scoutDice}.</p>}
                       <p>Wyscout: {contraste.wyscoutDice}.{contraste.coincide === false ? " Mirar en vídeo desde dónde centra." : ""}</p>
                       <details className="text-[12px] text-white/60">
-                        <summary className="cursor-pointer select-none text-[var(--rmcf-gold-ink,#C8A96B)]">El texto del Scout Colectivo</summary>
+                        <summary className="cursor-pointer select-none text-[var(--rmcf-gold-ink,#C8A96B)]">El texto de «Cómo juega»</summary>
                         <p className="mt-1">{colectivo.lineas.map((l) => `${l.rotulo}: «${l.texto}»`).join("; ")}</p>
                       </details>
                       <Link
