@@ -316,7 +316,7 @@ export function ComparaElite({
         medidas.push({ clave, fuente: "W", nombre: nombreMetrica(p.metrica.nombre), pct: p.metrica.unidad === "porcentaje", mejorAlto: p.metrica.mejorAlto !== false, ayuda: p.metrica.comoLeer });
         mio.set(clave, { p: p.percentil, base: conBase(fila, p), acciones: accionesDe(fila, p) });
       }
-      for (const c of cunasDe(mios, marca ? 3 : 6)) cunas.push({ ...c, clave: `W:${c.clave}`, nombre: marca ? `${c.nombre} · W` : c.nombre });
+      for (const c of cunasDe(mios, marca ? 3 : 6)) cunas.push({ ...c, clave: `W:${c.clave}`, valor: marca ? `${c.valor} · W` : c.valor });
       comparados.forEach((per, k) => {
         if (!per.w) return;
         const ps = percentilesDe(per.w, varaW.lista, puesto);
@@ -366,7 +366,7 @@ export function ComparaElite({
         if (g === "Portería" && varaO.puestoO !== "POR") continue;
         for (const m of juzgables.filter((x) => x.grupo === g).slice(0, marca ? 1 : 2)) {
           const d = mio.get(`O:${m.a}`)!;
-          cunas.push({ nombre: `${m.nombre}${m.mejorAlto ? "" : " ↓"}${marca ? " · O" : ""}`, valor: textoFicha(m, valorFicha(m, yo)), percentil: d.p, lado: CON_BALON_O.has(g) ? "con" : "sin", clave: `O:${m.a}`, ayuda: `Opta · ${g}` });
+          cunas.push({ nombre: `${m.nombre}${m.mejorAlto ? "" : " ↓"}`, valor: `${textoFicha(m, valorFicha(m, yo))}${marca ? " · O" : ""}`, percentil: d.p, lado: CON_BALON_O.has(g) ? "con" : "sin", clave: `O:${m.a}`, ayuda: `Opta · ${g}` });
         }
       }
       comparados.forEach((per, k) => {
@@ -486,7 +486,7 @@ export function ComparaElite({
       <p className="mt-2 text-[12px] text-white/60">
         Su radiografía (cuñas rosas) con hasta {MAX} jugadores encima, cada uno con su color: el arco marca su percentil en esa métrica.{" "}
         {efectiva === "ambas"
-          ? "Las cuñas «· W» son de Wyscout y las «· O» de Opta: cada una mide contra la élite de su propia fuente (sus cifras de Primera RFEF colocadas entre las de ellos). Si un jugador sólo está en una fuente, sus arcos de la otra salen vacíos."
+          ? "La cifra de cada cuña lleva «· W» si es de Wyscout y «· O» si es de Opta: cada una mide contra la élite de su propia fuente (sus cifras de Primera RFEF colocadas entre las de ellos). Si un jugador sólo está en una fuente, sus arcos de la otra salen vacíos."
           : efectiva === "opta"
             ? `Sus cifras de Opta en Primera RFEF (${varaO && !varaO.corto ? `${minO(varaO.yo)}′` : ""}) colocadas entre las de los ${nVara}, con ${MIN_OPTA_VARA}′ o más esta temporada en su liga · Opta.`
             : `Todos medidos contra los mismos ${nVara}, con 450′ o más esta temporada en su liga · Wyscout${actualizado ? ` · descarga del ${actualizado.split("-").reverse().join("/")}` : ""}.`}{" "}
