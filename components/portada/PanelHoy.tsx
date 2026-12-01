@@ -34,8 +34,23 @@ import {
   Target,
   User,
   Wrench,
+  Radio,
+  ClipboardCheck,
+  PenTool,
+  Bus,
+  Clapperboard,
+  Magnet,
+  Goal,
+  Star,
+  Users,
+  Binoculars,
+  Swords,
+  CalendarDays,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { alrededorDe, soloDia } from "@/lib/castilla/calendario";
+import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 
 import { CabeceraBloque } from "@/components/portada/CabeceraBloque";
 import { AnilloVivo } from "@/components/ui/GraficosVivos";
@@ -72,6 +87,77 @@ const MESA: Herramienta[] = [
   { href: "/data-analisis", titulo: "Análisis de datos", desc: "El partido, el equipo, los jugadores y la categoría", icono: BarChart3 },
   { href: "/individual", titulo: "Individual", desc: "Fichas y seguimiento", icono: User },
 ];
+
+/*
+| LOS ATAJOS SEGÚN EL DÍA (01/12/2026, navegación fase 3; experto de fútbol:
+| «la portada debería cambiar según el MD para que nadie tenga que buscar el
+| 80 % de los días»). Con el calendario de siempre (`alrededorDe`):
+|   - día de partido: la Sala, el plan, la pizarra y el viaje;
+|   - MD+1 y MD+2: el partido jugado (vídeo, robos/pérdidas/faltas, ABP, notas);
+|   - MD-4 a MD-1: el próximo rival, con el rival ya puesto en los enlaces;
+|   - el resto: la semana (microciclo, sesión y análisis del entreno).
+| Detrás, los atajos de siempre que no estén ya.
+*/
+type Momento = { rotulo: string; atajos: Herramienta[] };
+
+const DIA = 86_400_000;
+const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / DIA);
+
+function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number, hoy: string): Momento | null {
+  if (!ahora || !hoy || !partidos.length) return null;
+
+  const { proximo, anterior } = alrededorDe(partidos, ahora);
+  const faltan = proximo ? diasEntre(soloDia(proximo.cuando), hoy) : null;
+  const desde = anterior ? diasEntre(hoy, soloDia(anterior.cuando)) : null;
+
+  if (faltan === 0 || desde === 0) {
+    return {
+      rotulo: "Día de partido",
+      atajos: [
+        { href: "/directo", titulo: "Sala de partido", desc: "El directo de Opta", icono: Radio },
+        { href: "/match-preparation", titulo: "Plan de partido", desc: "El plan de hoy", icono: ClipboardCheck },
+        { href: "/pizarra-tactica", titulo: "Pizarra táctica", desc: "El once y el banquillo", icono: PenTool, completa: true },
+        { href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus },
+      ],
+    };
+  }
+
+  if (desde !== null && desde <= 2 && (faltan === null || faltan > 2)) {
+    return {
+      rotulo: `MD+${desde} · el partido jugado`,
+      atajos: [
+        { href: "/match-plans", titulo: "Vídeos de partidos", desc: "El vídeo y el balance", icono: Clapperboard },
+        { href: "/laboratorio/transiciones", titulo: "Robos, pérdidas y faltas", desc: "Las transiciones del partido", icono: Magnet },
+        { href: "/setpieces", titulo: "ABP del partido", desc: "El balón parado a favor y en contra", icono: Goal },
+        { href: "/ratings", titulo: "Valoraciones", desc: "Las notas del partido", icono: Star },
+      ],
+    };
+  }
+
+  if (proximo && faltan !== null && faltan >= 1 && faltan <= 4) {
+    const llaves = { equipo: proximo.rival, id: "" };
+
+    return {
+      rotulo: `MD-${faltan} · ${proximo.rival}`,
+      atajos: [
+        { href: conRivalEnUrl("/rivals", llaves), titulo: "Ficha del rival", desc: `La plantilla y el once probable de ${proximo.rival}`, icono: Users },
+        { href: conRivalEnUrl("/scout-rival-collective", llaves), titulo: "Cómo juega", desc: `Cómo juega ${proximo.rival}`, icono: Binoculars },
+        { href: conRivalEnUrl("/scout-rival-abp", llaves), titulo: "Su balón parado", desc: `El ABP de ${proximo.rival}`, icono: Target },
+        { href: conRivalEnUrl("/duelos", llaves), titulo: "Duelos", desc: "Nuestro once contra el suyo", icono: Swords },
+        { href: conRivalEnUrl("/match-preparation", llaves), titulo: "Plan de partido", desc: `El plan contra ${proximo.rival}`, icono: ClipboardCheck },
+      ],
+    };
+  }
+
+  return {
+    rotulo: "La semana",
+    atajos: [
+      { href: "/microcycles", titulo: "Microciclo", desc: "La semana y sus sesiones", icono: CalendarDays },
+      { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: UsersRound },
+      { href: "/analisis-entrenamiento", titulo: "Análisis del entreno", desc: "Objetivos de la sesión en vídeo", icono: ListChecks },
+    ],
+  };
+}
 
 /** Los accesos fijos de la mesa: la portada no los repite en «Áreas de trabajo». */
 export const HREFS_MESA = MESA.map((h) => h.href);
@@ -442,7 +528,7 @@ function TuDia() {
 /* ------------------------------------------------------------------ */
 
 function MesaDeTrabajo({ admin }: { admin: boolean }) {
-  const herramientas = MESA.filter((h) => admin || !h.soloAdmin);
+  const { partidos } = useCalendario();
 
   const recientes = useRutasRecientes(4, ["/"]).filter((r) => TITULOS.has(r.href));
 
@@ -451,11 +537,26 @@ function MesaDeTrabajo({ admin }: { admin: boolean }) {
 
   const [ahora, setAhora] = useState(0);
 
+  /* El día de Madrid, no el de UTC: a las 00:30 ya es el día siguiente aquí. */
+  const [hoy, setHoy] = useState("");
+
   useEffect(() => {
-    const id = setTimeout(() => setAhora(Date.now()), 0);
+    const id = setTimeout(() => {
+      setAhora(Date.now());
+      setHoy(hoyEnMadrid());
+    }, 0);
 
     return () => clearTimeout(id);
   }, []);
+
+  const momento = useMemo(() => momentoDeHoy(partidos, ahora, hoy), [partidos, ahora, hoy]);
+  /* Los del día delante; detrás, los de siempre que no estén ya (por ruta, sin la consulta). */
+  const herramientas = useMemo(() => {
+    const delDia = momento?.atajos ?? [];
+    const yaEstan = new Set(delDia.map((h) => h.href.split("?")[0]));
+
+    return [...delDia, ...MESA.filter((h) => !yaEstan.has(h.href))].filter((h) => admin || !h.soloAdmin);
+  }, [momento, admin]);
 
   return (
     <section
@@ -464,7 +565,7 @@ function MesaDeTrabajo({ admin }: { admin: boolean }) {
       aria-label="Mesa de trabajo"
     >
       {/* 17/11/2026 (fútbol): «Mesa de trabajo» y «Áreas de trabajo» eran dos rejillas de enlaces; ahora un solo bloque, con las áreas detrás de un botón. */}
-      <CabeceraBloque icono={Wrench} titulo="Atajos" sub="Las herramientas de todos los días y lo último que abriste" />
+      <CabeceraBloque icono={Wrench} titulo="Atajos" sub={momento ? `Para hoy (${momento.rotulo}), las de todos los días y lo último que abriste` : "Las herramientas de todos los días y lo último que abriste"} />
 
       {/* La que queda sola ocupa la fila (02/11/2026): a lo ancho en el móvil y, en la tableta, las de la última fila se reparten el hueco. */}
       {/*
@@ -481,8 +582,9 @@ function MesaDeTrabajo({ admin }: { admin: boolean }) {
             <Link
               key={h.href}
               href={h.completa ? `${h.href}?once=1` : h.href}
+              data-del-dia={momento?.atajos.includes(h) ? "" : undefined}
               onClick={() => {
-                trackModuleVisit(h.href);
+                trackModuleVisit(h.href.split("?")[0]);
                 if (h.completa) pantallaCompletaAlNavegar();
               }}
               title={h.desc}

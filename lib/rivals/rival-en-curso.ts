@@ -121,6 +121,8 @@ const CON_RIVAL = new Set([
   "/match-preparation",
   "/duelos",
   "/abp-pizarra",
+  /* 01/12/2026: «Sus goles» ya está en Próximo rival y lee ?equipo=. */
+  "/analisis-goles",
 ]);
 
 /** `ruta` con las dos llaves del rival (las que haya). Las rutas que no saben de rivales, tal cual. */

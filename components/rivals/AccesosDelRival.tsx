@@ -40,11 +40,13 @@ type Destino = { ruta: string; texto: string; title: (equipo: string) => string 
 
 const DESTINOS: Destino[] = [
   { ruta: "/match-preparation", texto: "Plan de partido", title: (e) => `El plan contra ${e}` },
-  { ruta: "/rivals", texto: "Plantilla", title: (e) => `La plantilla de ${e}, con el once probable` },
-  { ruta: "/scout-rival-collective", texto: "Colectivo", title: (e) => `Cómo juega ${e}, fase a fase` },
-  { ruta: "/scout-rival-individual", texto: "Individual", title: (e) => `Los vídeos de los jugadores de ${e}` },
-  { ruta: "/scout-rival-abp", texto: "ABP", title: (e) => `El balón parado de ${e}, a favor y en contra` },
-  { ruta: "/scout-rival-area", texto: "Área", title: (e) => `Cómo centra ${e} y cómo defiende los centros` },
+  { ruta: "/rivals", texto: "Ficha", title: (e) => `La plantilla de ${e}, con el once probable` },
+  { ruta: "/scout-rival-collective", texto: "Cómo juega", title: (e) => `Cómo juega ${e}, fase a fase` },
+  { ruta: "/scout-rival-individual", texto: "Vídeos", title: (e) => `Los vídeos de los jugadores de ${e}` },
+  { ruta: "/scout-rival-abp", texto: "Balón parado", title: (e) => `El balón parado de ${e}, a favor y en contra` },
+  { ruta: "/scout-rival-area", texto: "Centros", title: (e) => `Cómo centra ${e} y cómo defiende los centros` },
+  /* 01/12/2026 (navegación, fase 3): sus goles también, que estaban en otra sección. */
+  { ruta: "/analisis-goles", texto: "Goles", title: (e) => `Cómo marca ${e} y cómo le marcan` },
   { ruta: "/duelos", texto: "Duelos", title: (e) => `Nuestro once contra el de ${e}, puesto a puesto` },
   { ruta: "/pizarra-tactica", texto: "Pizarra táctica", title: () => "Los onces de la semana en la pizarra" },
   { ruta: "/abp-pizarra", texto: "Pizarra ABP", title: (e) => `Las diapositivas de balón parado contra ${e}` },

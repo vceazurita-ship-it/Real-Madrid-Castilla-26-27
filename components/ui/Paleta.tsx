@@ -3,13 +3,17 @@
 import { useEsJugador } from "@/hooks/useRolPlataforma"
 import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { CornerDownLeft, History, Search, X } from "lucide-react"
+import { CornerDownLeft, History, Search, User, Users, X } from "lucide-react"
 
-import { AJUSTES, entradasDelMenu, SECCIONES, type Entrada } from "@/components/ui/sidebar"
+import { AJUSTES, entradasDelMenu, pantallasDe, SECCIONES, type Entrada } from "@/components/ui/sidebar"
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock"
 import { useAdmin } from "@/hooks/useAdmin"
 import { useQuinielaSesion } from "@/hooks/useQuinielaSesion"
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
+import { cargaPlantilla } from "@/hooks/usePlayers"
+import { cargaOrdenRivales } from "@/lib/rivals/orden-calendario"
+import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso"
+import { hrefJugador } from "@/components/individual/EnlacesJugador"
 import { foldText } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 
@@ -149,6 +153,7 @@ export function Paleta() {
       entradasDelMenu({ admin: admin === true, ajustes: veAjustes, jugador: esJugador }).flatMap((seccion) =>
         seccion.entradas
           .filter((entrada) => !entrada.obras)
+          .flatMap(pantallasDe)
           .map((entrada) => ({ seccion: seccion.titulo, entrada })),
       ),
     [admin, veAjustes, esJugador],
@@ -161,6 +166,7 @@ export function Paleta() {
       SECCIONES.concat(AJUSTES).flatMap((seccion) =>
         seccion.entradas
           .filter((entrada) => !entrada.obras && !entrada.soloAdmin)
+          .flatMap(pantallasDe)
           .map((entrada): [string, Fila] => [entrada.href, { seccion: "Recientes", entrada }]),
       ),
     )
@@ -180,6 +186,35 @@ export function Paleta() {
     return elegidas
   }, [masVisitadas, veAjustes])
 
+  /*
+  | Rivales y jugadores (01/12/2026, fase 3 de la navegación): «Ceuta» lleva
+  | a la ficha del rival y «Lamini» a la del jugador. Se bajan al abrir la
+  | paleta la primera vez (las dos listas ya están en caché del aparato) y
+  | sólo salen al escribir. Un jugador de la plantilla no ve fichas de
+  | compañeros: sólo los rivales.
+  */
+  const [objetos, setObjetos] = useState<Fila[]>([])
+  const pedidos = useRef(false)
+
+  useEffect(() => {
+    if (!abierta || pedidos.current) return
+
+    pedidos.current = true
+
+    Promise.all([cargaOrdenRivales().catch(() => null), esJugador ? Promise.resolve([]) : cargaPlantilla().catch(() => [])]).then(([orden, plantilla]) => {
+      const rivales: Fila[] = (orden?.equipos ?? []).map((equipo) => ({
+        seccion: "Rivales",
+        entrada: { href: conRivalEnUrl("/rivals", { equipo, id: "" }), label: equipo, icon: Users },
+      }))
+      const jugadores: Fila[] = plantilla.map((j) => ({
+        seccion: "Jugadores",
+        entrada: { href: hrefJugador("ficha", { id: j.id, nombre: j.nombre }), label: j.apodo || j.nombre, icon: User, claves: [j.nombre] },
+      }))
+
+      setObjetos([...rivales, ...jugadores])
+    })
+  }, [abierta, esJugador])
+
   /* Las filas que se ven, ya en orden: es sobre esta lista sobre la que se
      mueve la flecha, por eso es plana y los grupos se pintan después. */
   const filas = useMemo<Fila[]>(() => {
@@ -187,12 +222,15 @@ export function Paleta() {
 
     if (!buscado) return [...recientes, ...todas]
 
-    return todas
+    /* Rivales y jugadores, desde dos letras y sólo por su nombre (no por las claves comunes). */
+    const conObjetos = buscado.length >= 2 ? [...todas, ...objetos.filter((f) => [f.entrada.label, ...(f.entrada.claves ?? [])].some((c) => foldText(c).includes(buscado)))] : todas
+
+    return conObjetos
       .map((fila, orden) => ({ fila, puntos: puntua(buscado, fila), orden }))
       .filter((x) => x.puntos > 0)
       .sort((a, b) => b.puntos - a.puntos || a.orden - b.orden)
       .map((x) => x.fila)
-  }, [clave, recientes, todas])
+  }, [clave, recientes, todas, objetos])
 
   /* La fila activa, a la vista cuando se baja con la flecha. */
   useEffect(() => {
@@ -258,7 +296,7 @@ export function Paleta() {
               setActiva(0)
             }}
             onKeyDown={alTeclear}
-            placeholder="Ir a… (escribe el nombre de una pantalla)"
+            placeholder="Ir a… (una pantalla, un rival, un jugador o «córner», «xG»…)"
             aria-label="Buscar una pantalla"
             aria-controls="paleta-filas"
             aria-activedescendant={filas[activa] ? `paleta-fila-${activa}` : undefined}

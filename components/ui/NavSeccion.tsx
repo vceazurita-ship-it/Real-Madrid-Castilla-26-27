@@ -22,7 +22,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
-import { SECCIONES } from "@/components/ui/sidebar";
+import { entradaActiva, rutasDe, SECCIONES, type Entrada } from "@/components/ui/sidebar";
+import { pantallaDeJugador } from "@/lib/acceso/rutas";
+import { useEsJugador } from "@/hooks/useRolPlataforma";
 import { conRivalEnUrl, rivalEnCursoActual, rivalEnCursoServidor, suscribeRivalEnCurso } from "@/lib/rivals/rival-en-curso";
 
 /*
@@ -50,9 +52,12 @@ function seccionDe(ruta: string) {
     for (const e of seccion.entradas) {
       if (e.obras || e.soloAdmin || !e.href.startsWith("/")) continue;
 
-      const casa = ruta === e.href || ruta.startsWith(`${e.href}/`);
+      /* Con pestañas (01/12/2026), cuenta cualquiera de sus rutas. */
+      for (const href of rutasDe(e)) {
+        const casa = ruta === href || ruta.startsWith(`${href}/`);
 
-      if (casa && (!mejor || e.href.length > mejor.largo)) mejor = { seccion, largo: e.href.length };
+        if (casa && (!mejor || href.length > mejor.largo)) mejor = { seccion, largo: href.length };
+      }
     }
   }
 
@@ -64,7 +69,20 @@ export function NavSeccion() {
   const yo = useRef<HTMLElement>(null);
   const tira = useRef<HTMLDivElement>(null);
   const seccion = seccionDe(ruta);
-  const entradas = (seccion?.entradas ?? []).filter((e) => !e.obras && !e.soloAdmin && e.href.startsWith("/"));
+  const esJugador = useEsJugador();
+  /* Un jugador sólo ve en la tira lo que puede abrir (01/12/2026): antes le salían pantallas del staff. */
+  const deJugador = (e: Entrada): Entrada | null => {
+    if (!esJugador) return e;
+    if (!e.pestanas?.length) return pantallaDeJugador(e.href) ? e : null;
+    const pestanas = e.pestanas.filter((p) => pantallaDeJugador(p.href));
+    return pestanas.length ? { ...e, href: pestanas[0].href, pestanas } : null;
+  };
+  const entradas = (seccion?.entradas ?? [])
+    .filter((e) => !e.obras && !e.soloAdmin && e.href.startsWith("/"))
+    .map(deJugador)
+    .filter((e): e is Entrada => !!e);
+  /* La entrada agrupada en la que se está: su tira de pestañas va debajo. */
+  const grupo = entradas.find((e) => (e.pestanas?.length ?? 0) > 1 && entradaActiva(ruta, e)) ?? null;
   const rivalEnCurso = useSyncExternalStore(suscribeRivalEnCurso, rivalEnCursoActual, rivalEnCursoServidor);
   const conRival = !!seccion && SECCIONES_CON_RIVAL.has(seccion.titulo);
 
@@ -174,7 +192,7 @@ export function NavSeccion() {
     if (caja) caja.scrollBy({ left: sentido * Math.max(160, caja.clientWidth * 0.8), behavior: "smooth" });
   };
 
-  if (entradas.length < 2 || RUTAS_CON_NAV_PROPIA.has(ruta)) return <span ref={yo} hidden />;
+  if ((entradas.length < 2 && !grupo) || RUTAS_CON_NAV_PROPIA.has(ruta)) return <span ref={yo} hidden />;
 
   const flecha = "absolute top-1/2 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[var(--rmcf-surface,#11161C)] text-white/75 shadow hover:text-white lg:hidden";
 
@@ -209,8 +227,9 @@ export function NavSeccion() {
           />
         )}
         <span className="mr-2 hidden shrink-0 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C8A96B] sm:inline">{seccion!.titulo}</span>
-        {entradas.map(({ href, label, icon: Icono }) => {
-          const activa = ruta === href || ruta.startsWith(`${href}/`);
+        {entradas.map((entrada) => {
+          const { href, label, icon: Icono } = entrada;
+          const activa = entradaActiva(ruta, entrada);
 
           return (
             <Link
@@ -229,6 +248,36 @@ export function NavSeccion() {
           );
         })}
       </div>
+      {/*
+      | Las pestañas de la entrada agrupada (01/12/2026, fase 2 de la
+      | navegación): «ABP del partido» → A favor · En contra · Banda a favor ·
+      | Banda en contra. Cada una es su pantalla de siempre; aquí se salta de
+      | una a otra como si fueran una sola.
+      */}
+      {grupo && (
+        <div role="tablist" aria-label={grupo.label} className="flex min-w-0 items-center gap-1 overflow-x-auto pb-2 scrollbar-none">
+          <span className="mr-1 shrink-0 text-[11px] font-semibold text-white/45">{grupo.label}</span>
+          {grupo.pestanas!.map((p) => {
+            const activa = ruta === p.href || ruta.startsWith(`${p.href}/`);
+
+            return (
+              <Link
+                prefetch={false}
+                key={p.href}
+                href={p.href}
+                role="tab"
+                aria-selected={activa}
+                aria-current={activa ? "true" : undefined}
+                className={`dedo-44 inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1 text-xs font-semibold transition lg:min-h-0 ${
+                  activa ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]" : "border-white/10 text-white/60 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                {p.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </nav>
   );
 }
@@ -242,7 +291,7 @@ export function EnlacesSeccion({ className = "" }: { className?: string }) {
   const ruta = usePathname() ?? "";
   const caja = useRef<HTMLDetailsElement>(null);
   const seccion = seccionDe(ruta);
-  const otras = (seccion?.entradas ?? []).filter((e) => !e.obras && !e.soloAdmin && e.href.startsWith("/") && e.href !== ruta);
+  const otras = (seccion?.entradas ?? []).filter((e) => !e.obras && !e.soloAdmin && e.href.startsWith("/") && !entradaActiva(ruta, e));
 
   /* Se cierra al pinchar fuera o con Escape. */
   useEffect(() => {

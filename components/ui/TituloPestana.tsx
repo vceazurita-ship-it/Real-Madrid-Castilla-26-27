@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation"
 import { useEffect } from "react"
 
-import { AJUSTES, SECCIONES } from "@/components/ui/sidebar"
+import { AJUSTES, pantallasDe, SECCIONES } from "@/components/ui/sidebar"
 
 /*
 | El nombre de la pantalla en la pestaña (15/11/2026).
@@ -18,7 +18,7 @@ import { AJUSTES, SECCIONES } from "@/components/ui/sidebar"
 const POR_DEFECTO = "Real Madrid CF Castilla"
 /** Lo último que puso este componente: al cambiar de pantalla se sustituye. */
 let puestoAntes = ""
-const ENTRADAS = [...SECCIONES, AJUSTES].flatMap((s) => s.entradas).filter((e) => e.href !== "/")
+const ENTRADAS = [...SECCIONES, AJUSTES].flatMap((s) => s.entradas).flatMap(pantallasDe).filter((e) => e.href !== "/")
 
 function nombreDe(ruta: string): string | null {
   let mejor: { href: string; label: string } | null = null

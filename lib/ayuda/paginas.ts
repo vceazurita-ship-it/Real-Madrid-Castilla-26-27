@@ -470,7 +470,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Semana», como «Microciclo». Antes estaba en «Entrenamiento» como «Microciclos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Microciclo», pestaña «Semana». Antes estaba en «Entrenamiento» como «Microciclos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Microciclo» (sección «Semana»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Semana» · «Contenidos» · «Editar». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -584,7 +585,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Balón parado», como «ABP a favor». Antes estaba en «Balón Parado» como «ABP Ofensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Balón parado», dentro de «ABP del partido», pestaña «A favor». Antes estaba en «Balón Parado» como «ABP Ofensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -729,7 +731,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Balón parado», como «ABP en contra». Antes estaba en «Balón Parado» como «ABP Defensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Balón parado», dentro de «ABP del partido», pestaña «En contra». Antes estaba en «Balón Parado» como «ABP Defensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -835,7 +838,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Balón parado», como «Banda a favor». Antes estaba en «Balón Parado» como «Saque de Banda Ofensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Balón parado», dentro de «ABP del partido», pestaña «Banda a favor». Antes estaba en «Balón Parado» como «Saque de Banda Ofensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -938,7 +942,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Balón parado», como «Banda en contra». Antes estaba en «Balón Parado» como «Saque de Banda Defensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Balón parado», dentro de «ABP del partido», pestaña «Banda en contra». Antes estaba en «Balón Parado» como «Saque de Banda Defensivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -1469,7 +1474,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Seguimiento». Antes estaba en «Jugador» como «Dashboard Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Seguimiento», pestaña «Cuadro». Antes estaba en «Jugador» como «Dashboard Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Seguimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cuadro» · «Calendario». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -1545,7 +1551,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Rendimiento». Antes estaba en «Jugador» como «Dashboard de Plantilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Rendimiento», pestaña «De un vistazo». Antes estaba en «Jugador» como «Dashboard de Plantilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Rendimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «De un vistazo» · «Estadísticas». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -1822,6 +1829,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Duelos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -2183,7 +2191,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Jugadores de la liga». Antes estaba en «Rival» como «Scout de la liga · Jugadores». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Datos y liga», dentro de «Scout de la liga», pestaña «Jugadores». Antes estaba en «Rival» como «Scout de la liga · Jugadores». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Scout de la liga» (sección «Datos y liga»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Jugadores» · «Equipos». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -2242,7 +2251,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Equipos de la liga». Antes estaba en «Rival» como «Scout de la liga · Equipos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Datos y liga», dentro de «Scout de la liga», pestaña «Equipos». Antes estaba en «Rival» como «Scout de la liga · Equipos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Scout de la liga» (sección «Datos y liga»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Jugadores» · «Equipos». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -2294,6 +2304,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Sus goles». Antes estaba en «Análisis» como «Análisis de goles». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Con el rival de las otras", es: "Al llegar desde otra pantalla del rival (la tira de «Próximo rival» o sus accesos), abre ya con ese equipo", cuenta: "lib/rivals/rival-en-curso.ts (CON_RIVAL) y ?equipo= en components/goles/PantallaGoles.tsx" },
         ],
       },
       {
@@ -2539,6 +2550,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Plan de partido». Antes estaba en «Partido» como «Plan de Partido». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -2677,6 +2689,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Pizarra táctica». Antes estaba en «Partido» como «Pizarra Táctica». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -2891,6 +2904,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Ficha del rival». Antes estaba en «Rival» como «Plantillas Rivales». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -3182,6 +3196,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Cómo juega». Antes estaba en «Rival» como «Scout Colectivo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -3457,6 +3472,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Su balón parado». Antes estaba en «Rival» como «ABP del Rival». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -3613,6 +3629,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Sus centros». Antes estaba en «Rival» como «Área del Rival». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {
@@ -4567,6 +4584,8 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Inicio», como «Hoy». Antes estaba en «Inicio» como «Real Madrid Castilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Atajos según el día", es: "Los atajos de la portada cambian con el calendario. El día de partido: Sala de partido, Plan, Pizarra táctica y Viaje. MD+1 y MD+2: Vídeos de partidos, Robos, pérdidas y faltas, ABP del partido y Valoraciones. De MD-4 a MD-1: Ficha del rival, Cómo juega, Su balón parado, Duelos y Plan, con el rival ya puesto. El resto de la semana: Microciclo, Sesión de hoy y Análisis del entreno. Detrás, los de siempre. La cabecera del bloque dice qué día es («MD-3 · Jaén»)", cuenta: "components/portada/PanelHoy.tsx (momentoDeHoy): el próximo y el último partido del calendario (alrededorDe), con el día de Madrid" },
+          { que: "Buscar (Ctrl+K)", es: "El buscador de arriba encuentra pantallas por su nombre de ahora y el de antes, por lo que hay dentro («córner», «xG», «viaje»), cada pestaña suelta («ABP en contra») y, desde dos letras, los rivales (lleva a su ficha) y los jugadores de la plantilla (a su ficha; los jugadores sólo ven rivales)", cuenta: "components/ui/Paleta.tsx: rivales de cargaOrdenRivales y plantilla de cargaPlantilla, las dos ya en caché del aparato" },
         ],
       },
       {
@@ -4729,7 +4748,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Semana», como «Sesión de hoy». Antes estaba en «Entrenamiento» como «Jugadores Sesión». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Sesión de hoy», pestaña «Equipos». Antes estaba en «Entrenamiento» como «Jugadores Sesión». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Sesión de hoy» (sección «Semana»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Equipos» · «Disponibilidad». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -5229,7 +5249,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Identidad», como «Cultura». Antes estaba en «Identidad» como «Identidad y Cultura». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Identidad», dentro de «Cultura y valores», pestaña «Cultura». Antes estaba en «Identidad» como «Identidad y Cultura». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Cultura y valores» (sección «Identidad»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cultura» · «Votación de valores». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -5289,7 +5310,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Calendario de seguimiento». Antes estaba en «Jugador» como «Calendario Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Seguimiento», pestaña «Calendario». Antes estaba en «Jugador» como «Calendario Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Seguimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cuadro» · «Calendario». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -5483,7 +5505,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Semana», como «Contenidos de la semana». Antes estaba en «Entrenamiento» como «Contenidos Microciclo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Microciclo», pestaña «Contenidos». Antes estaba en «Entrenamiento» como «Contenidos Microciclo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Microciclo» (sección «Semana»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Semana» · «Contenidos» · «Editar». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -5561,10 +5584,17 @@ export const AYUDAS: AyudaDePagina[] = [
   /* ==================== JUGADORES SESIÓN · DISPONIBILIDAD (12/11/2026) ==================== */
   {
     ruta: "/training",
-    titulo: "Jugadores Sesión · disponibilidad",
+    titulo: "Disponibilidad de la sesión",
     resumen: "El estado de cada jugador en la sesión de un día, importado de una imagen o de WhatsApp y ajustado a mano.",
     origen: "Plantilla y estados de la hoja de jugadores (por Apps Script). La imagen o el texto los lee Gemini y los nombres se emparejan con la plantilla.",
     bloques: [
+      {
+        titulo: "Lo nuevo (01/12/2026): el menú nuevo",
+        filas: [
+          { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Sesión de hoy», pestaña «Disponibilidad». Antes no estaba en el menú: sólo se llegaba desde la portada o con la dirección. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Sesión de hoy» (sección «Semana»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Equipos» · «Disponibilidad». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
+        ],
+      },
       {
         titulo: "Importar disponibilidad",
         filas: [
@@ -5590,7 +5620,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Cada cambio se guarda solo al dejar de tocar, en la fecha elegida.",
       "Sin estado guardado, el jugador sale como No convocado.",
     ],
-    revisada: "2026-11-12",
+    revisada: "2026-12-01",
   },
   /* ==================== DINÁMICAS Y VALORES (12/11/2026) ==================== */
   {
@@ -5602,7 +5632,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Identidad», como «Valores del vestuario». Antes estaba en «Identidad» como «Dinámicas y Valores». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Identidad», dentro de «Cultura y valores», pestaña «Votación de valores». Antes estaba en «Identidad» como «Dinámicas y Valores». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Cultura y valores» (sección «Identidad»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cultura» · «Votación de valores». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -5817,7 +5848,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Estadísticas». Antes estaba en «Jugador» como «Estadísticas de la plantilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Rendimiento», pestaña «Estadísticas». Antes estaba en «Jugador» como «Estadísticas de la plantilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Rendimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «De un vistazo» · «Estadísticas». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -5900,7 +5932,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Partido jugado», como «Faltas». Antes estaba en «Análisis» como «Análisis de faltas». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Partido jugado», dentro de «Robos, pérdidas y faltas», pestaña «Faltas». Antes estaba en «Análisis» como «Análisis de faltas». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Robos, pérdidas y faltas» (sección «Partido jugado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Robos» · «Pérdidas» · «Faltas». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -6003,7 +6036,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Partido jugado», como «Robos». Antes estaba en «Análisis» como «Robos y transiciones». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Partido jugado», dentro de «Robos, pérdidas y faltas», pestaña «Robos». Antes estaba en «Análisis» como «Robos y transiciones». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Robos, pérdidas y faltas» (sección «Partido jugado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Robos» · «Pérdidas» · «Faltas». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -6097,7 +6131,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Partido jugado», como «Pérdidas». Antes estaba en «Análisis» como «Pérdidas y transiciones». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Partido jugado», dentro de «Robos, pérdidas y faltas», pestaña «Pérdidas». Antes estaba en «Análisis» como «Pérdidas y transiciones». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Robos, pérdidas y faltas» (sección «Partido jugado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Robos» · «Pérdidas» · «Faltas». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -6189,7 +6224,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Semana», como «Editar microciclo». Antes estaba en «Entrenamiento» como «Crear o editar microciclo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Microciclo», pestaña «Editar». Antes estaba en «Entrenamiento» como «Crear o editar microciclo». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Microciclo» (sección «Semana»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Semana» · «Contenidos» · «Editar». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
         ],
       },
       {
@@ -6389,6 +6425,12 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "La hoja de disponibilidad por sesión: se toma la última fecha con más de cuatro jugadores. La pizarra de cada fecha se guarda en Supabase y la comparte el staff.",
     bloques: [
       {
+        titulo: "Lo nuevo (01/12/2026): el menú nuevo",
+        filas: [
+          { que: "Nombre", es: "El aviso de esta pantalla manda a «Sesión de hoy» (antes «Jugadores Sesión»), el nombre nuevo en el menú. La pantalla sigue en obras" },
+        ],
+      },
+      {
         titulo: "Las cifras",
         filas: [
           { que: "Convocados", es: "Los de la última sesión que pueden entrenar", cuenta: "Estado óptimo, disponible, control de carga, tocado, reincorporación o sancionado" },
@@ -6414,7 +6456,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si no hay nadie disponible, la disponibilidad se importa en Jugadores sesión.",
       "Quitar una tarea con jugadores repartidos pregunta antes: no hay deshacer.",
     ],
-    revisada: "2026-11-12",
+    revisada: "2026-12-01",
   },
 
   /* ==================== SCOUT INDIVIDUAL (12/11/2026) ==================== */
@@ -6428,6 +6470,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Sus jugadores en vídeo». Antes estaba en «Rival» como «Scout Individual». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
         ],
       },
       {

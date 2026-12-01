@@ -26,15 +26,11 @@ import {
   AlarmClock,
   Settings,
   ArrowLeft,
-  BarChart3,
   Binoculars,
-  CircleSlash,
   Magnet,
   Medal,
   ScrollText,
-  BookOpen,
   Bus,
-  CalendarCheck,
   CalendarClock,
   CalendarCog,
   CalendarDays,
@@ -44,11 +40,9 @@ import {
   Database,
   Dices,
   Dumbbell,
-  Flag,
   FlaskConical,
   Gauge,
   Goal,
-  Handshake,
   HeartHandshake,
   History,
   Home,
@@ -58,8 +52,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PenTool,
-  ClipboardPlus,
-  Crosshair,
   CircleDot,
   PencilRuler,
   Presentation,
@@ -67,8 +59,6 @@ import {
   Scale,
   Scissors,
   Search,
-  Shield,
-  ShieldHalf,
   Sigma,
   Star,
   Target,
@@ -82,7 +72,6 @@ import {
   ListChecks,
   Film,
   Telescope,
-  ScanSearch,
   Radio,
   Flame,
   TrendingUp,
@@ -148,6 +137,35 @@ export type Entrada = {
   soloAdmin?: boolean
   /** Lo que también encuentra el buscador (01/12/2026): el nombre de antes y palabras de lo que hay dentro. */
   claves?: string[]
+  /**
+   * Pantallas hermanas que van juntas bajo una sola entrada (01/12/2026, fase 2
+   * de la navegación): el menú enseña una entrada y cada pantalla lleva arriba
+   * la tira de sus pestañas (NavSeccion). La primera es la de `href`. Las rutas
+   * no cambian: los enlaces viejos siguen valiendo sin redirigir.
+   */
+  pestanas?: Pestana[]
+}
+
+/** Una pestaña de una entrada agrupada: `label` corto en la tira, `titulo` entero en el buscador y en la pestaña del navegador. */
+export type Pestana = { href: string; label: string; titulo: string; claves?: string[] }
+
+/** Todas las rutas de una entrada: la suya y las de sus pestañas. */
+export function rutasDe(entrada: Entrada): string[] {
+  return entrada.pestanas?.length ? entrada.pestanas.map((p) => p.href) : [entrada.href]
+}
+
+/** Lo que encuentra el buscador de una entrada: su nombre, sus claves y los de sus pestañas. */
+export function textosDe(entrada: Entrada): string[] {
+  return [entrada.label, ...(entrada.claves ?? []), ...(entrada.pestanas ?? []).flatMap((p) => [p.titulo, p.label, ...(p.claves ?? [])])]
+}
+
+/**
+ * Cada pantalla de una entrada como entrada suelta (la paleta y el título de
+ * la pestaña del navegador): «ABP en contra», no «ABP del partido».
+ */
+export function pantallasDe(entrada: Entrada): Entrada[] {
+  if (!entrada.pestanas?.length) return [entrada]
+  return entrada.pestanas.map((p) => ({ href: p.href, label: p.titulo, icon: entrada.icon, soloAdmin: entrada.soloAdmin, claves: [entrada.label, p.label, ...(p.claves ?? [])] }))
 }
 
 export type Seccion = { titulo: string; entradas: Entrada[] }
@@ -191,10 +209,25 @@ export const SECCIONES: Seccion[] = [
   {
     titulo: "Semana",
     entradas: [
-      { href: "/microcycles", label: "Microciclo", icon: CalendarDays, claves: ["Microciclos", "semana", "MD", "sesiones", "tareas"] },
-      { href: "/micro_calendar", label: "Contenidos de la semana", icon: BookOpen, claves: ["Contenidos Microciclo", "calendario", "contenidos"] },
-      { href: "/laboratorio/microciclo", label: "Editar microciclo", icon: ClipboardPlus, claves: ["Crear o editar microciclo", "crear", "plan semanal"] },
-      { href: "/jugadores-sesion", label: "Sesión de hoy", icon: UsersRound, claves: ["Jugadores Sesión", "equipos", "petos", "disponibles"] },
+      {
+        href: "/microcycles",
+        label: "Microciclo",
+        icon: CalendarDays,
+        pestanas: [
+          { href: "/microcycles", label: "Semana", titulo: "Microciclo", claves: ["Microciclos", "semana", "MD", "sesiones", "tareas"] },
+          { href: "/micro_calendar", label: "Contenidos", titulo: "Contenidos de la semana", claves: ["Contenidos Microciclo", "calendario", "contenidos"] },
+          { href: "/laboratorio/microciclo", label: "Editar", titulo: "Editar microciclo", claves: ["Crear o editar microciclo", "crear", "plan semanal"] },
+        ],
+      },
+      {
+        href: "/jugadores-sesion",
+        label: "Sesión de hoy",
+        icon: UsersRound,
+        pestanas: [
+          { href: "/jugadores-sesion", label: "Equipos", titulo: "Sesión de hoy", claves: ["Jugadores Sesión", "equipos", "petos", "disponibles"] },
+          { href: "/training", label: "Disponibilidad", titulo: "Disponibilidad de la sesión", claves: ["disponibilidad", "importar WhatsApp"] },
+        ],
+      },
       /* Salió de obras el 19/10/2026: para el cuerpo técnico (pide entrar con su cuenta). */
       { href: "/analisis-entrenamiento", label: "Análisis del entreno", icon: ListChecks, claves: ["Análisis de entrenamiento", "objetivos", "entrenamiento"] },
     ],
@@ -223,10 +256,17 @@ export const SECCIONES: Seccion[] = [
   {
     titulo: "Balón parado",
     entradas: [
-      { href: "/setpieces", label: "ABP a favor", icon: Goal, claves: ["ABP Ofensivo", "córner", "falta", "balón parado"] },
-      { href: "/setpieces_def", label: "ABP en contra", icon: Shield, claves: ["ABP Defensivo", "córner", "falta", "balón parado"] },
-      { href: "/throw-ins", label: "Banda a favor", icon: Flag, claves: ["Saque de Banda Ofensivo", "saque de banda"] },
-      { href: "/throw-ins-def", label: "Banda en contra", icon: ShieldHalf, claves: ["Saque de Banda Defensivo", "saque de banda"] },
+      {
+        href: "/setpieces",
+        label: "ABP del partido",
+        icon: Goal,
+        pestanas: [
+          { href: "/setpieces", label: "A favor", titulo: "ABP a favor", claves: ["ABP Ofensivo", "córner", "falta", "balón parado"] },
+          { href: "/setpieces_def", label: "En contra", titulo: "ABP en contra", claves: ["ABP Defensivo", "córner", "falta", "balón parado"] },
+          { href: "/throw-ins", label: "Banda a favor", titulo: "Banda a favor", claves: ["Saque de Banda Ofensivo", "saque de banda"] },
+          { href: "/throw-ins-def", label: "Banda en contra", titulo: "Banda en contra", claves: ["Saque de Banda Defensivo", "saque de banda"] },
+        ],
+      },
       { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores"] },
       { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP"] },
       /* «Solo que lo vea yo» (20/10/2026): referentes, taller, retos y datos de ABP. */
@@ -239,9 +279,16 @@ export const SECCIONES: Seccion[] = [
     entradas: [
       { href: "/match-plans", label: "Vídeos de partidos", icon: Clapperboard, claves: ["Vídeo Análisis Partidos", "post", "vídeo", "balance"] },
       { href: "/coding", label: "Coding", icon: Scissors, claves: ["Coding de Partido", "cortes", "clips", "etiquetar"] },
-      { href: "/laboratorio/transiciones", label: "Robos", icon: Magnet, claves: ["Robos y transiciones", "transiciones", "recuperaciones"] },
-      { href: "/laboratorio/perdidas", label: "Pérdidas", icon: CircleSlash, claves: ["Pérdidas y transiciones", "transiciones defensivas"] },
-      { href: "/laboratorio/faltas", label: "Faltas", icon: Crosshair, claves: ["Análisis de faltas", "tarjetas"] },
+      {
+        href: "/laboratorio/transiciones",
+        label: "Robos, pérdidas y faltas",
+        icon: Magnet,
+        pestanas: [
+          { href: "/laboratorio/transiciones", label: "Robos", titulo: "Robos", claves: ["Robos y transiciones", "transiciones", "recuperaciones"] },
+          { href: "/laboratorio/perdidas", label: "Pérdidas", titulo: "Pérdidas", claves: ["Pérdidas y transiciones", "transiciones defensivas"] },
+          { href: "/laboratorio/faltas", label: "Faltas", titulo: "Faltas", claves: ["Análisis de faltas", "tarjetas"] },
+        ],
+      },
     ],
   },
   {
@@ -250,12 +297,26 @@ export const SECCIONES: Seccion[] = [
     titulo: "Plantilla",
     entradas: [
       { href: "/individual", label: "Ficha del jugador", icon: User, claves: ["Plantilla", "individual", "jugador"] },
-      { href: "/dashboard-plantilla", label: "Rendimiento", icon: Gauge, claves: ["Dashboard de Plantilla", "jornada a jornada"] },
+      {
+        href: "/dashboard-plantilla",
+        label: "Rendimiento",
+        icon: Gauge,
+        pestanas: [
+          { href: "/dashboard-plantilla", label: "De un vistazo", titulo: "Rendimiento", claves: ["Dashboard de Plantilla", "jornada a jornada"] },
+          { href: "/estadisticas-plantilla", label: "Estadísticas", titulo: "Estadísticas de la plantilla", claves: ["Estadísticas de la plantilla", "minutos", "goles", "xG"] },
+        ],
+      },
       /* 26/11/2026: «una sección general de estadísticas de nuestra plantilla». */
-      { href: "/estadisticas-plantilla", label: "Estadísticas", icon: BarChart3, claves: ["Estadísticas de la plantilla", "minutos", "goles", "xG"] },
       { href: "/ratings", label: "Valoraciones", icon: Star, claves: ["notas", "puntuaciones"] },
-      { href: "/individual_proc", label: "Seguimiento", icon: TrendingUp, claves: ["Dashboard Seguimiento", "objetivos individuales"] },
-      { href: "/calendar", label: "Calendario de seguimiento", icon: CalendarCheck, claves: ["Calendario Seguimiento", "reuniones"] },
+      {
+        href: "/individual_proc",
+        label: "Seguimiento",
+        icon: TrendingUp,
+        pestanas: [
+          { href: "/individual_proc", label: "Cuadro", titulo: "Seguimiento", claves: ["Dashboard Seguimiento", "objetivos individuales"] },
+          { href: "/calendar", label: "Calendario", titulo: "Calendario de seguimiento", claves: ["Calendario Seguimiento", "reuniones"] },
+        ],
+      },
       { href: "/comparative_ind", label: "Frente a la categoría", icon: Scale, claves: ["Comparativa categoría", "sub-21", "sub-23", "percentil"] },
       { href: "/emotion", label: "Emocional", icon: HeartHandshake, claves: ["radares", "estado emocional"] },
     ],
@@ -266,8 +327,15 @@ export const SECCIONES: Seccion[] = [
       { href: "/data-analisis", label: "Análisis de datos", icon: Sigma, claves: ["Wyscout", "Opta", "xG", "PPDA", "métricas", "estilos"] },
       { href: "/collective_history", label: "Clasificación", icon: History, claves: ["Histórico Competición", "puntos", "tabla", "liga"] },
       /* 29/11/2026: «scout de la liga» con Wyscout y Opta, en dos secciones (jugadores y equipos). */
-      { href: "/scout-liga", label: "Jugadores de la liga", icon: Telescope, claves: ["Scout de la liga", "fichajes", "talento", "buscador"] },
-      { href: "/scout-liga-equipos", label: "Equipos de la liga", icon: ScanSearch, claves: ["Scout de la liga · Equipos", "equipos"] },
+      {
+        href: "/scout-liga",
+        label: "Scout de la liga",
+        icon: Telescope,
+        pestanas: [
+          { href: "/scout-liga", label: "Jugadores", titulo: "Jugadores de la liga", claves: ["Scout de la liga", "fichajes", "talento", "buscador"] },
+          { href: "/scout-liga-equipos", label: "Equipos", titulo: "Equipos de la liga", claves: ["Scout de la liga · Equipos", "equipos"] },
+        ],
+      },
       { href: "/comparativa-ligas", label: "Otras ligas", icon: Globe, claves: ["Comparativa de ligas", "Ligue 1", "Premier", "estilo"] },
     ],
   },
@@ -276,8 +344,15 @@ export const SECCIONES: Seccion[] = [
     entradas: [
       { href: "/game-model", label: "Modelo de juego", icon: Network, claves: ["Identidad de Juego", "principios"] },
       { href: "/identidad-posicional", label: "Perfil por puesto", icon: LayoutGrid, claves: ["Identidad Posicional", "puestos"] },
-      { href: "/identidad-cultura", label: "Cultura", icon: ScrollText, claves: ["Identidad y Cultura", "documento", "valores"] },
-      { href: "/team-values", label: "Valores del vestuario", icon: Handshake, claves: ["Dinámicas y Valores", "votación", "antivalores"] },
+      {
+        href: "/identidad-cultura",
+        label: "Cultura y valores",
+        icon: ScrollText,
+        pestanas: [
+          { href: "/identidad-cultura", label: "Cultura", titulo: "Cultura", claves: ["Identidad y Cultura", "documento", "valores"] },
+          { href: "/team-values", label: "Votación de valores", titulo: "Valores del vestuario", claves: ["Dinámicas y Valores", "votación", "antivalores"] },
+        ],
+      },
       { href: "/identidad-campo", label: "Identidad en el campo", icon: Compass, claves: ["Identidad en el Campo", "cruce"] },
     ],
   },
@@ -348,7 +423,14 @@ export const AJUSTES: Seccion = {
 export function entradasDelMenu({ admin, ajustes, jugador = false }: { admin: boolean; ajustes: boolean; jugador?: boolean }): Seccion[] {
   /* Acceso de jugadores (18/11/2026): sólo sus pantallas (lib/acceso/rutas.ts), con su inicio delante. */
   if (jugador) {
-    const suyas = SECCIONES.map((seccion) => ({ ...seccion, entradas: seccion.entradas.filter((entrada) => !entrada.obras && !entrada.soloAdmin && pantallaDeJugador(entrada.href)) })).filter((seccion) => seccion.entradas.length)
+    /* Con pestañas, sólo las suyas; la entrada lleva a la primera que puede ver. */
+    const paraJugador = (entrada: Entrada): Entrada | null => {
+      if (entrada.obras || entrada.soloAdmin) return null
+      if (!entrada.pestanas?.length) return pantallaDeJugador(entrada.href) ? entrada : null
+      const pestanas = entrada.pestanas.filter((p) => pantallaDeJugador(p.href))
+      return pestanas.length ? { ...entrada, href: pestanas[0].href, pestanas } : null
+    }
+    const suyas = SECCIONES.map((seccion) => ({ ...seccion, entradas: seccion.entradas.map(paraJugador).filter((e): e is Entrada => !!e) })).filter((seccion) => seccion.entradas.length)
     return [{ titulo: "Inicio", entradas: [{ href: "/jugadores", label: "Real Madrid Castilla", icon: Home }] }, ...suyas]
   }
 
@@ -380,6 +462,11 @@ function rutaActiva(pathname: string | null, href: string) {
   if (href === "/" || href.startsWith("#") || href.includes("?")) return false;
 
   return pathname.startsWith(`${href}/`);
+}
+
+/** Si se está en la entrada o en cualquiera de sus pestañas. */
+export function entradaActiva(pathname: string | null, entrada: Entrada) {
+  return rutasDe(entrada).some((href) => rutaActiva(pathname, href))
 }
 
 function suscribeFijado(avisa: () => void) {
@@ -518,13 +605,14 @@ export function Sidebar() {
   const recientes = useMemo(() => {
     const porHref = new Map(
       SECCIONES.concat(AJUSTES).flatMap((seccion) =>
-        seccion.entradas.filter((entrada) => !entrada.obras && !entrada.soloAdmin).map((entrada) => [entrada.href, entrada] as const),
+        seccion.entradas.filter((entrada) => !entrada.obras && !entrada.soloAdmin).flatMap((entrada) => rutasDe(entrada).map((href) => [href, entrada] as const)),
       ),
     )
 
     return masVisitadas
       .map((href) => porHref.get(href))
       .filter((entrada): entrada is Entrada => Boolean(entrada))
+      .filter((entrada, i, todas) => todas.indexOf(entrada) === i)
       .filter((entrada) => entrada.href !== "/ajustes" || veAjustes)
       .filter((entrada) => !esJugador || pantallaDeJugador(entrada.href))
       .slice(0, 5)
@@ -548,7 +636,7 @@ export function Sidebar() {
           (entrada) =>
             foldText(entrada.label).includes(clave) ||
             foldText(seccion.titulo).includes(clave) ||
-            (entrada.claves ?? []).some((c) => foldText(c).includes(clave)),
+            textosDe(entrada).some((c) => foldText(c).includes(clave)),
         ),
       }))
       .filter((seccion) => seccion.entradas.length > 0)
@@ -557,7 +645,7 @@ export function Sidebar() {
   const seccionActiva = useMemo(
     () =>
       SECCIONES.concat(AJUSTES).find((seccion) =>
-        seccion.entradas.some((entrada) => rutaActiva(pathname, entrada.href)),
+        seccion.entradas.some((entrada) => entradaActiva(pathname, entrada)),
       )?.titulo ?? "",
     [pathname],
   )
@@ -850,7 +938,7 @@ export function Sidebar() {
                   {seccion.entradas.map((entrada) => {
                     const Icono = entrada.icon
 
-                    const esActiva = rutaActiva(pathname, entrada.href)
+                    const esActiva = entradaActiva(pathname, entrada)
 
                     if (entrada.obras) {
                       return (
