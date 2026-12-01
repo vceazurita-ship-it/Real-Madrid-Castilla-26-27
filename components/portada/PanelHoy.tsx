@@ -82,10 +82,10 @@ type Herramienta = { href: string; titulo: string; desc: string; icono: LucideIc
 const MESA: Herramienta[] = [
   { href: "/coding", titulo: "Coding", desc: "Marcar el partido y cortar clips", icono: Scissors, soloAdmin: true },
   /* Pizarra ABP y Pizarra táctica ya están en el bloque del partido (05/11/2026). */
-  { href: "/jugadores-sesion", titulo: "Jugadores sesión", desc: "Equipos de cada tarea del día", icono: SquareKanban },
+  { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: SquareKanban },
   { href: "/microcycles", titulo: "Informes", desc: "Previa y post del partido", icono: FileText },
   { href: "/data-analisis", titulo: "Análisis de datos", desc: "El partido, el equipo, los jugadores y la categoría", icono: BarChart3 },
-  { href: "/individual", titulo: "Individual", desc: "Fichas y seguimiento", icono: User },
+  { href: "/individual", titulo: "Ficha del jugador", desc: "Fichas y seguimiento", icono: User },
 ];
 
 /*
