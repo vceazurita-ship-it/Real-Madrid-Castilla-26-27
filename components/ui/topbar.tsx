@@ -44,7 +44,7 @@ export function Topbar() {
           */}
           <div className="min-w-0">
             {/* «RM Castilla» en el móvil (30/10/2026): a 390 px salía «REAL MADRID CASTILL…». */}
-            <div className="truncate text-[10px] uppercase tracking-[0.28em] text-[#C8A96B] md:text-[11px] md:tracking-[0.35em]">
+            <div className="truncate text-[11px] uppercase tracking-[0.28em] text-[#C8A96B] md:text-[11px] md:tracking-[0.35em]">
               <span className="lg:hidden">RM Castilla</span>
               {/* 01/12/2026: en escritorio, las migas («Próximo rival › Cómo juega › Real Jaén»); sin ellas (portada), el nombre. */}
               <span className="hidden lg:block">

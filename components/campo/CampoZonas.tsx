@@ -233,7 +233,7 @@ export function CampoZonas({
         onClick={alternaCompleta}
         title={completa ? "Salir de pantalla completa (Esc)" : "Ver el campo a pantalla completa"}
         aria-label={completa ? "Salir de pantalla completa" : "Ver el campo a pantalla completa"}
-        className="absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-[11px] backdrop-blur transition hover:bg-black/60"
+        className="absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-[11px] backdrop-blur transition hover:bg-black/60 pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-['']"
         style={{ color: "rgba(255,255,255,0.8)" }}
       >
         {completa ? <Minimize2 size={13} /> : <Maximize2 size={13} />}

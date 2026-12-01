@@ -113,7 +113,7 @@ function Pista({ pos, juzgable, rotulo }: { pos: PosicionDia; juzgable: boolean;
 function Cifra({ rotulo, valor, detalle, tono }: { rotulo: string; valor: string; detalle?: ReactNode; tono?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">{rotulo}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">{rotulo}</p>
       <p className="mt-0.5 text-xl font-semibold tabular-nums text-white" style={tono ? { color: tono } : undefined}>
         {valor}
       </p>
@@ -380,7 +380,7 @@ function TablaLanzadores({ ss, lado, max = 8 }: { ss: Saque[]; lado: LadoDia; ma
             <tr key={l.lanzador} className="border-b border-white/[0.06]">
               <td className="max-w-[170px] truncate py-1.5 pr-2 text-white/85">
                 {l.lanzador}
-                {lado === "contra" && <span className="ml-1 text-[10px] text-white/40">{equipoDe(l.lanzador)}</span>}
+                {lado === "contra" && <span className="ml-1 text-[11px] text-white/40">{equipoDe(l.lanzador)}</span>}
               </td>
               <td className="py-1.5 pr-2 text-right text-white/75">{l.n}</td>
               <td className="py-1.5 pr-2 text-right text-white/75">{l.completos}</td>
@@ -562,7 +562,7 @@ function SaquesAbp({ lado }: { lado: LadoDia }) {
                   <tr key={`${t.tirador}|${t.equipo}`} className="border-b border-white/[0.06]">
                     <td className="max-w-[170px] truncate py-1.5 pr-2 text-white/85">
                       {t.tirador}
-                      {!favor && <span className="ml-1 text-[10px] text-white/40">{t.equipo}</span>}
+                      {!favor && <span className="ml-1 text-[11px] text-white/40">{t.equipo}</span>}
                     </td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{t.remates}</td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{t.cabeza}</td>
@@ -677,12 +677,12 @@ function SaquesBanda({ lado }: { lado: LadoDia }) {
                     <td className="py-1.5 pr-2 text-right text-white/75">{a.r.n}</td>
                     <td className="py-1.5 pr-2 text-right text-white/75">
                       <span style={{ color: tonoFrente(a.r.pctCompleto, a.cat.pctCompleto, a.r.n) }}>{a.r.n >= MUESTRA_PCT ? pct(a.r.pctCompleto) : `${a.r.completos} de ${a.r.n}`}</span>
-                      <span className="ml-1 text-[10px] text-white/40">({pct(a.cat.pctCompleto)})</span>
+                      <span className="ml-1 text-[11px] text-white/40">({pct(a.cat.pctCompleto)})</span>
                     </td>
                     <td className="py-1.5 text-right text-white/75" title={`${a.r.conRemate} de ${a.r.n}`}>
                       {/* Los remates son pocos: el porcentaje va sin color. */}
                       {a.r.n >= MUESTRA_PCT ? pct(a.r.pctRemate) : `${a.r.conRemate} de ${a.r.n}`}
-                      <span className="ml-1 text-[10px] text-white/40">({pct(a.cat.pctRemate)})</span>
+                      <span className="ml-1 text-[11px] text-white/40">({pct(a.cat.pctRemate)})</span>
                     </td>
                   </tr>
                 ))}

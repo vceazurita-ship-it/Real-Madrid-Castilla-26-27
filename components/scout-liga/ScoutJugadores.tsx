@@ -145,7 +145,7 @@ export function ScoutJugadores() {
       <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Filtros">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0">
-            <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">Grupo</span>
+            <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Grupo</span>
             <Segmented<FiltroGrupo>
               ariaLabel="Grupo"
               value={filtros.grupo}
@@ -157,7 +157,8 @@ export function ScoutJugadores() {
               ]}
             />
           </div>
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+          {/* 01/12/2026 (móvil): con base 0 no bajaba de línea y los desplegables se quedaban en 26 px de ancho; con un mínimo, baja. */}
+          <div className="grid min-w-[min(100%,18rem)] flex-1 grid-cols-2 gap-3 md:grid-cols-4">
             <Select label="Puesto" value={filtros.puesto} onChange={(v) => cambia({ puesto: v as Puesto | "todos" })} options={[{ value: "todos", label: "Todos los puestos" }, ...PUESTOS.map((p) => ({ value: p.key, label: p.label }))]} />
             <Select label="Perfil" value={filtros.perfil} onChange={(v) => cambia({ perfil: v })} options={opcionesPerfil} />
             <Select label="Edad" value={filtros.edad} onChange={(v) => cambia({ edad: v as FiltroEdad })} options={FILTROS_EDAD.map((e) => ({ value: e.key, label: e.label }))} />

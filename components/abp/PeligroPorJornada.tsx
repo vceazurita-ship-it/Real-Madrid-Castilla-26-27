@@ -83,10 +83,10 @@ export function PeligroPorJornada({
               >
                 {/* 28/11/2026 (jueces, estilo): «a/b» SIEMPRE a la vista, en dos pisos (a encima de b) para que quepa en 20 px sin pisarse; antes las columnas cortas salían sin rótulo y J06–J12 se leían como «sin datos». */}
                 <span
-                  className={`mb-0.5 flex flex-col items-center whitespace-nowrap text-[10px] leading-[1.05] tabular-nums ${marcada ? "font-bold" : corta ? "text-white/50" : "text-white/75"}`}
+                  className={`mb-0.5 flex flex-col items-center whitespace-nowrap text-[11px] leading-[1.05] tabular-nums ${marcada ? "font-bold" : corta ? "text-white/50" : "text-white/75"}`}
                   style={marcada ? { color: "var(--rmcf-gold-ink)" } : undefined}
                 >
-                  {!p.n ? <span className="text-[9px]">sin acc.</span> : <><span>{p.k}</span><span className="border-t px-[1px] text-[9px]" style={{ borderColor: "currentColor" }}>{p.n}</span></>}
+                  {!p.n ? <span className="text-[11px]">sin acc.</span> : <><span>{p.k}</span><span className="border-t px-[1px] text-[11px]" style={{ borderColor: "currentColor" }}>{p.n}</span></>}
                 </span>
                 <div
                   className="w-full max-w-[28px] rounded-t-[3px]"
@@ -108,7 +108,7 @@ export function PeligroPorJornada({
             <span
               key={p.jornada.clave}
               /* 30/11/2026 (jueces): en el móvil J01–J14 se pisaban; ahí sólo la primera, cada cinco, la última y la marcada (en la columna, el título dice cuál es). */
-              className={`min-w-0 flex-1 whitespace-nowrap text-center text-[10.5px] tabular-nums ${marca === p.jornada.clave ? "font-bold" : "text-white/55"} ${
+              className={`min-w-0 flex-1 whitespace-nowrap text-center text-[11px] tabular-nums ${marca === p.jornada.clave ? "font-bold" : "text-white/55"} ${
                 partidos.length > 8 && !(i === 0 || i === partidos.length - 1 || (i + 1) % 5 === 0 || marca === p.jornada.clave) ? "invisible sm:visible" : ""
               }`}
               style={marca === p.jornada.clave ? { color: "var(--rmcf-gold-ink)" } : undefined}

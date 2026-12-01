@@ -601,6 +601,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
         ],
       },
       {
@@ -749,6 +750,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
         ],
       },
       {
@@ -858,6 +860,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
         ],
       },
       {
@@ -964,6 +967,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «ABP del partido» (sección «Balón parado»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «A favor» · «En contra» · «Banda a favor» · «Banda en contra». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
         ],
       },
       {
@@ -1161,6 +1165,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Balón parado», como «Pizarra ABP». Antes estaba en «Balón Parado» como «Pizarra ABP». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "En el móvil y la tableta", es: "En el móvil la lámina es una miniatura para mirar («Ver la lámina en grande» la amplía): no salen los huecos vacíos y la lista de puestos no se pulsa. En la tableta los huecos tienen una zona de toque más grande y los puestos se ponen tocando el campo. Se edita cómodo en la tableta o el portátil" },
         ],
       },
       {
@@ -2235,6 +2240,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Ficha y Sus datos", es: "«Ficha» (sólo los del Castilla) abre su ficha; «Sus datos», sus cifras en Análisis de datos; los rivales del grupo, además, su Ficha del rival" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "Filtros en el móvil", es: "Los desplegables bajan de línea en vez de estrecharse hasta no poder usarse" },
         ],
       },
       {
@@ -2830,6 +2836,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido jugado», como «Coding». Antes estaba en «Análisis» como «Coding de Partido». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
         ],
       },
       {
@@ -3530,6 +3537,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Su balón parado». Antes estaba en «Rival» como «ABP del Rival». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
         ],
       },
       {
@@ -4523,6 +4531,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Semana», como «Análisis del entreno». Antes estaba en «Entrenamiento» como «Análisis de entrenamiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "En pantalla táctil", es: "La barra de correctas y mejorables mide 32 px de alto y cada marca de la línea de tiempo tiene una zona de toque más grande" },
         ],
       },
       {

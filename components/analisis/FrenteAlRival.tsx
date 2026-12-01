@@ -103,7 +103,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
   if (!base) {
     return cargando ? (
       <Lamina>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Y frente al rival?</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Y frente al rival?</p>
         <div className="mt-3 h-40 animate-pulse rounded-xl bg-white/[0.04]" />
       </Lamina>
     ) : null;
@@ -399,7 +399,7 @@ function Marcador({
           <span className="text-2xl text-white/30">–</span>
           <CifraRueda valor={suyos} className="text-4xl sm:text-5xl" style={{ color: AZUL }} />
         </div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">cifras ganadas</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">cifras ganadas</span>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
           <div className="min-w-0 text-right">
@@ -598,7 +598,7 @@ function FilaMariposa({
       </div>
       {/* Tira del grupo */}
       <div className="mt-2 flex items-center gap-2">
-        <span className="w-9 shrink-0 text-[10px] tabular-nums" style={{ color: ORO }}>
+        <span className="w-9 shrink-0 text-[11px] tabular-nums" style={{ color: ORO }}>
           {puesto(f.puestoNuestro)}
         </span>
         <div className="relative h-4 min-w-0 flex-1">
@@ -619,7 +619,7 @@ function FilaMariposa({
             <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white/40" style={{ left: `${x(f.nuestro)}%`, background: ORO }} />
           )}
         </div>
-        <span className="w-9 shrink-0 text-right text-[10px] tabular-nums" style={{ color: AZUL }}>
+        <span className="w-9 shrink-0 text-right text-[11px] tabular-nums" style={{ color: AZUL }}>
           {rivales.length === 1 ? puesto(f.puestoRival) : ""}
         </span>
       </div>
@@ -690,7 +690,7 @@ function Evolucion({
     <div className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-white/[0.02] p-3 sm:p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">Partido a partido · {f.m.nombre}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Partido a partido · {f.m.nombre}</p>
           <p className="mt-0.5 text-sm font-semibold text-white">
             Últimos 3: Castilla <span style={{ color: ORO }}>{textoFrente(f.m, uN)}</span> · {nombreRival} <span style={{ color: AZUL }}>{textoFrente(f.m, uR)}</span> · media del grupo{" "}
             {textoFrente(f.m, f.media)}

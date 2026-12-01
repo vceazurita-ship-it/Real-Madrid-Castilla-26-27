@@ -351,15 +351,18 @@ export function RepetirEncargo({
 
           return (
             <li key={e.nombre} className="flex min-w-0 items-center gap-2">
-              <input
-                type="checkbox"
-                className="shrink-0 accent-[#C8A96B]"
-                checked={marcada}
-                disabled={Boolean(forzada) || ocupado}
-                onChange={(ev) => cambia(i, ev.target.checked)}
-                aria-label={`Repetir «${e.nombre}»`}
-              />
-              <span className={`truncate ${marcada ? "text-white/85" : "text-white/45"}`}>{e.nombre}</span>
+              {/* 01/12/2026 (móvil): casilla y nombre en una etiqueta: se marca tocando el nombre (la casilla sola medía 20 px). */}
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="shrink-0 accent-[#C8A96B]"
+                  checked={marcada}
+                  disabled={Boolean(forzada) || ocupado}
+                  onChange={(ev) => cambia(i, ev.target.checked)}
+                  aria-label={`Repetir «${e.nombre}»`}
+                />
+                <span className={`truncate ${marcada ? "text-white/85" : "text-white/45"}`}>{e.nombre}</span>
+              </label>
               <span className="ml-auto shrink-0 pl-2 text-white/35">
                 {forzada === "siempre"
                   ? "va siempre"

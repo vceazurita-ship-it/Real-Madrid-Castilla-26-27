@@ -711,7 +711,7 @@ export function VisualAbp({
       ) : null}
       {acciones ? (
         <Lamina>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">{acciones.titulo}</p>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{acciones.titulo}</p>
           {acciones.nodo}
         </Lamina>
       ) : null}
@@ -754,7 +754,7 @@ export function VisualAbp({
       ) : null}
       {liga ? (
         <Lamina>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">{ligaPregunta}</p>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{ligaPregunta}</p>
           {liga}
         </Lamina>
       ) : null}

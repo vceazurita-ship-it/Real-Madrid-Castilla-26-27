@@ -2256,7 +2256,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                        en que se les jugó y con ella puesta; pulsar el elegido
                        lo quita. Ocupa la fila entera del cajón, como en ABP. */
                     <div key={key} className="min-w-0 sm:col-span-2 lg:col-span-3 xl:col-span-4">
-                      <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">
+                      <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">
                         Rival · por jornada
                       </span>
 

@@ -105,7 +105,7 @@ export function BarraFiltros({
         aria-label="Filtros activos"
         className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#C8A96B]/25 bg-[#0B0F14]/90 px-3 py-2 pr-16 text-xs backdrop-blur-xl"
       >
-        <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Filtrando</span>
+        <span className="mr-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Filtrando</span>
 
         {previo}
 

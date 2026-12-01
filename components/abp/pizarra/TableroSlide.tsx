@@ -841,7 +841,10 @@ function Hueco({
       onClick={onClick}
       title={`${code} · ${label} — pulsa para poner a alguien`}
       aria-label={`Poner a alguien en ${label}`}
-      className="group/hueco absolute flex flex-col items-center justify-end gap-1"
+      /* 01/12/2026 (móvil y tableta): en el móvil la lámina es una miniatura para mirar (se amplía
+         aparte) y los huecos vacíos no salen; en la tableta, zona de toque 32 px de lámina más por lado. */
+      data-hueco-vacio=""
+      className="group/hueco absolute flex flex-col items-center justify-end gap-1 pointer-coarse:before:absolute pointer-coarse:before:-inset-8 pointer-coarse:before:content-['']"
       style={{
         left: x - 36,
         top: y - CHAPA_H - 62,
@@ -3347,7 +3350,7 @@ export function TableroSlide({
 
                         /* Un campo no puede ir dentro de un botón: mientras se escribe la sigla, la fila es una caja. */
                         return sigla.abierto ? (
-                          <div key={puesto.key} className={filaClase}>
+                          <div key={puesto.key} data-fila-puesto="" className={filaClase}>
                             {contenido}
                           </div>
                         ) : (
@@ -3357,7 +3360,7 @@ export function TableroSlide({
                             onClick={() => onPulsarPuesto(puesto.key)}
                             onPointerEnter={() => ficha && onSeleccionar(ficha.id)}
                             onPointerLeave={() => onSeleccionar(null)}
-                            className={filaClase}
+                            data-fila-puesto="" className={filaClase}
                           >
                             {contenido}
                           </button>

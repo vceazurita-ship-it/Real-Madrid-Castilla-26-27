@@ -367,7 +367,7 @@ export function PanelVisual({
                           onClick={() => abre(`${f.numero}. ${corto(f.objetivo.objetivo)}`, ps, undefined, { inicial: claveDe(p), orden: "minuto" })}
                           title={`${mmss(p.accion.inicio)} · ${v === "correcta" ? "correcta" : "mejorable"} · ${validada ? "validada" : "propuesta automática"}${p.accion.clip ? " · con clip" : ""}`}
                           aria-label={`Minuto ${mmss(p.accion.inicio)}, ${v === "correcta" ? "correcta" : "mejorable"}${validada ? ", validada" : ", propuesta automática"}${p.accion.clip ? ", con clip" : ""}`}
-                          className={`absolute top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform hover:scale-125 ${FOCO}`}
+                          className={`absolute top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform hover:scale-125 pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-[''] ${FOCO}`}
                           style={{ left: `${Math.min(100, (100 * p.accion.inicio) / duracion)}%` }}
                         >
                           <span
@@ -617,7 +617,8 @@ function FilaBarra({
       </div>
       <div className="min-w-0 space-y-1">
         <div className="relative">
-          <div className="flex h-4 overflow-hidden rounded-[4px] bg-white/[0.04]">
+          {/* 01/12/2026: en pantalla táctil, 32 px de alto (cada trozo abre sus clips y con 16 se fallaba). */}
+          <div className="flex h-4 overflow-hidden rounded-[4px] bg-white/[0.04] pointer-coarse:h-8">
             {trozos.map((t, i) => (
               <button
                 key={i}

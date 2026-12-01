@@ -3161,7 +3161,7 @@ const categoriasVisual: CategoriaVisual[] = [
           jugó y con ella puesta; pulsar el elegido lo quita. Ocupa la fila
           entera del cajón (11/10/2026). */}
       <div className="min-w-0 sm:col-span-2 lg:col-span-3 xl:col-span-4">
-        <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">
+        <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">
           Rival · por jornada
         </span>
 
@@ -4696,7 +4696,7 @@ margin={{
         }`}
       >
         <p
-          className="text-[10px] uppercase tracking-[0.16em]"
+          className="text-[11px] uppercase tracking-[0.16em]"
           style={{ color: chipInk(ESTADO_COLOR[fila.key]) }}
         >
           {fila.estado}

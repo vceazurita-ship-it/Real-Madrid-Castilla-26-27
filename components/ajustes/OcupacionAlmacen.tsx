@@ -9,6 +9,7 @@
  * y los scripts del ordenador del club no suben cortes (scripts/almacen.cjs).
  */
 
+import { chipInk } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import { Database, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -101,7 +102,8 @@ export function OcupacionAlmacen() {
             <div className="h-full rounded-full" style={{ width: `${Math.min(100, parte * 100)}%`, background: color }} />
           </div>
           <p className="mt-2 text-[12px] leading-relaxed text-white/70">
-            <strong style={{ color }}>{mb(o.mb)} MB</strong> de {mb(o.tope)} MB ({Math.round(parte * 100)} %) · {o.ficheros.toLocaleString("es-ES")} ficheros · medido el {medido}
+            {/* 01/12/2026: chipInk, legible también en el modo día (el verde claro daba 1,9:1). */}
+            <strong style={{ color: chipInk(color) }}>{mb(o.mb)} MB</strong> de {mb(o.tope)} MB ({Math.round(parte * 100)} %) · {o.ficheros.toLocaleString("es-ES")} ficheros · medido el {medido}
           </p>
           {nivel !== "bien" && (
             <p className="mt-1 text-[12px] leading-relaxed" style={{ color }}>

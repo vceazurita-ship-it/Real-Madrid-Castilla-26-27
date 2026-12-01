@@ -2176,7 +2176,16 @@ body:has(.modal-veil) .boton-subir {
     min-height: 36px;
   }
 
-  :is(button, [role="button"]):not(.absolute, .fixed, .sr-only, .tactil-libre, svg *) {
+  /* 01/12/2026: también el `summary` de los desplegables («Ayuda del tablero» medía 28 px de ancho). */
+  :is(button, [role="button"], summary):not(.absolute, .fixed, .sr-only, .tactil-libre, svg *) {
+    min-width: 36px;
+  }
+
+  /* 01/12/2026 (revisión de móvil y tableta): los enlaces con forma de botón
+     (chips de sólo icono, como los accesos del jugador en Valoraciones)
+     tenían alto pero no ancho: 30 px. Los enlaces dentro de un párrafo no
+     son flex y no cambian. */
+  a[href]:is(.inline-flex, .flex):not(.absolute, .fixed, .sr-only, .tactil-libre, svg *) {
     min-width: 36px;
   }
 
@@ -2186,6 +2195,11 @@ body:has(.modal-veil) .boton-subir {
   input:is([type="checkbox"], [type="radio"]):not(.absolute, .sr-only, .tactil-libre) {
     width: 20px;
     height: 20px;
+  }
+
+  /* 01/12/2026: la etiqueta de una casilla es lo que se pulsa; medía 20 px de alto con texto de 11. */
+  label:has(> input:is([type="checkbox"], [type="radio"])):not(.absolute, .sr-only, .tactil-libre) {
+    min-height: 36px;
   }
 }
 
@@ -2732,4 +2746,27 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
   .sala-raiz .text-\[11px\] { font-size: 13px; }
   .sala-raiz .text-\[12px\] { font-size: 13.5px; }
   .sala-raiz .text-\[13px\] { font-size: 14.5px; }
+}
+
+/*
+| 01/12/2026 (revisión de móvil y tableta): en el móvil la Pizarra ABP es una
+| miniatura para mirar —«Ver la lámina en grande» la amplía— y sus huecos
+| vacíos medían 9 px: no salen. Se edita en la tableta o el portátil.
+*/
+@media (max-width: 639px) {
+  [data-hueco-vacio] {
+    display: none;
+  }
+
+  /* La lista de puestos de la lámina (6 px de alto en la miniatura): se lee, no se pulsa. */
+  [data-fila-puesto] {
+    pointer-events: none;
+  }
+}
+
+/* 01/12/2026: también en la tableta táctil la lista de puestos de la lámina mide 13 px de alto: se lee; los puestos se ponen tocando el campo. */
+@media (pointer: coarse) and (max-width: 1023px) {
+  [data-fila-puesto] {
+    pointer-events: none;
+  }
 }

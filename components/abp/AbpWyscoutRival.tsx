@@ -1879,7 +1879,7 @@ export function AbpWyscoutRival({
                     {grupo.cuotaGrupo != null && (
                       <div className="relative h-3">
                         <div className="absolute top-0 h-2 w-px bg-white/60" style={{ left: `${Math.min(100, grupo.cuotaGrupo * 100)}%` }} />
-                        <span className="absolute top-1 -translate-x-1/2 text-[9px] uppercase tracking-wider text-white/45" style={{ left: `${Math.min(92, Math.max(8, grupo.cuotaGrupo * 100))}%` }}>media</span>
+                        <span className="absolute top-1 -translate-x-1/2 text-[11px] uppercase tracking-wider text-white/45" style={{ left: `${Math.min(92, Math.max(8, grupo.cuotaGrupo * 100))}%` }}>media</span>
                       </div>
                     )}
                   </div>

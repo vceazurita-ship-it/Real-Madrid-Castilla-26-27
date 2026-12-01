@@ -66,7 +66,20 @@ const MIDE = `(() => {
     if (!visible(el, r)) continue;
     if (r.right > vw + 2 && r.left < vw && !enScroll(el) && getComputedStyle(el).position !== "fixed") fuera.push(Math.round(r.right) + " " + quien(el));
     const pulsable = el.matches("button, a[href], [role=button], input:not([type=hidden]), select, summary");
-    if (pulsable && vw < 1000 && (r.height < 32 || r.width < 32) && r.width > 4) dedos.push(Math.round(r.width) + "x" + Math.round(r.height) + " " + quien(el));
+    /* 01/12/2026: como en un móvil de verdad. Un enlace dentro de un párrafo (display inline) es la excepción de WCAG 2.5.8; «zona-dedo» se acierta 10 px más allá por cada lado. */
+    const enLinea = el.tagName === "A" && getComputedStyle(el).display === "inline";
+    /* Lo de dentro de un <details> cerrado no se ve (Chrome lo maqueta con 17 px de ancho): no cuenta. */
+    const plegado = !!el.parentElement?.closest("details:not([open])") && el.tagName !== "SUMMARY";
+    if (plegado) continue;
+    /* Sin toques (pointer-events: none) no es un sitio que pulsar. */
+    const sinToque = getComputedStyle(el).pointerEvents === "none";
+    /* La zona de toque ampliada con un ::before/::after absoluto con margen negativo (zona-dedo, pointer-coarse:before:-inset-3): cuenta lo que añade. */
+    const ampliada = (pseudo) => { const p = getComputedStyle(el, pseudo); return p.content !== "none" && p.position === "absolute" ? Math.max(0, -2 * parseFloat(p.top || "0")) : 0; };
+    const extra = Math.max(el.closest(".zona-dedo") ? 20 : 0, ampliada("::before"), ampliada("::after"));
+    /* Una casilla dentro de su <label>: se pulsa toda la etiqueta, que es lo que se mide. */
+    const etiqueta = el.matches("input[type=checkbox], input[type=radio]") ? el.closest("label")?.getBoundingClientRect() : null;
+    const rr = etiqueta && etiqueta.width > r.width ? etiqueta : r;
+    if (pulsable && !sinToque && !enLinea && vw < 1000 && (rr.height + extra < 32 || rr.width + extra < 32) && r.width > 4) dedos.push(Math.round(r.width) + "x" + Math.round(r.height) + " " + quien(el));
     const texto = [...el.childNodes].filter((x) => x.nodeType === 3).map((x) => x.textContent.trim()).join(" ").trim();
     if (texto.length < 2) continue;
     const cs = getComputedStyle(el);
@@ -78,7 +91,7 @@ const MIDE = `(() => {
     if (ratio < 2.5) contraste.push(ratio.toFixed(2) + " " + quien(el));
   }
   /* Del que desborda, sólo los más externos: el hijo de uno ya apuntado sobra. */
-  return { ancho: document.documentElement.scrollWidth, vw, fuera: fuera.slice(0, 8), nFuera: fuera.length, dedos: dedos.slice(0, 8), nDedos: dedos.length, letras: letras.slice(0, 6), nLetras: letras.length, contraste: contraste.slice(0, 6), nContraste: contraste.length };
+  return { ancho: document.documentElement.scrollWidth, vw, fuera: fuera.slice(0, 8), nFuera: fuera.length, dedos: dedos.slice(0, 60), nDedos: dedos.length, letras: letras.slice(0, 30), nLetras: letras.length, contraste: contraste.slice(0, 6), nContraste: contraste.length };
 })()`;
 
 (async () => {
@@ -107,6 +120,9 @@ const MIDE = `(() => {
   await envia("Runtime.enable");
   await envia("Page.enable");
   await envia("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+  /* 01/12/2026: sin el trabajador propio (sw.js). Con un perfil reutilizado servía la página de una compilación vieja, sin estilos, y daba desbordes falsos (portada 1477 px). */
+  await envia("Network.enable");
+  await envia("Network.setBypassServiceWorker", { bypass: true });
   await envia("Network.setCookie", { name: "admin_sesion", value: ADMIN, url: BASE });
   /* Sin el aviso diario del administrador encima de cada pantalla. */
   const hoy = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 10);
@@ -119,6 +135,9 @@ const MIDE = `(() => {
     for (const [modo, [w, h, movil]] of Object.entries(ANCHOS)) {
       errores = [];
       await envia("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: movil });
+      /* 01/12/2026: con pantalla táctil, para que casen las reglas `@media (pointer: coarse)` de globals.css (sin ellas, miles de «botones pequeños» que en el móvil no lo son). */
+      await envia("Emulation.setTouchEmulationEnabled", { enabled: Boolean(movil), maxTouchPoints: movil ? 5 : 0 });
+      await envia("Emulation.setEmitTouchEventsForMouse", { enabled: Boolean(movil), configuration: "mobile" });
       await envia("Page.navigate", { url: BASE + r });
       await espera(6000);
       for (let i = 0; i < 12; i++) {

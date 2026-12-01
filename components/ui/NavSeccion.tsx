@@ -339,7 +339,7 @@ function FilaPestanas({ grupo, ruta }: { grupo: Entrada; ruta: string }) {
           type="button"
           onClick={() => caja.current?.scrollBy({ left: Math.max(120, (caja.current?.clientWidth ?? 0) * 0.7), behavior: "smooth" })}
           aria-label={`Más pestañas de ${grupo.label}`}
-          className="absolute right-0 top-[calc(50%-4px)] z-10 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[var(--rmcf-surface,#11161C)] text-white/75 shadow lg:hidden"
+          className="absolute right-0 top-[calc(50%-4px)] z-10 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[var(--rmcf-surface,#11161C)] text-white/75 shadow lg:hidden pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-['']"
         >
           <ChevronRight size={14} />
         </button>

@@ -5270,7 +5270,7 @@ function Coding() {
                                       {partes.titulo}
                                     </span>
                                     {partes.chips.length > 0 && (
-                                      <span className="truncate text-[9.5px] text-white/40">
+                                      <span className="truncate text-[11px] text-white/40">
                                         {partes.chips.join(" · ")}
                                       </span>
                                     )}
@@ -5284,7 +5284,7 @@ function Coding() {
                                   abierto; los demás, en cursiva y con el
                                   motivo en el título. */}
                               {!listo && activo && (
-                                <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] uppercase tracking-wide text-white/55">
+                                <span className="shrink-0 rounded bg-white/10 px-1 text-[11px] uppercase tracking-wide text-white/55">
                                   reabrir
                                 </span>
                               )}
