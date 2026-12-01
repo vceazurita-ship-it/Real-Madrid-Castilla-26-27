@@ -31,6 +31,7 @@ import {
 } from "@/lib/data-analisis/individual";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
 import { Explicativo } from "@/components/ui/textos-analisis";
+import { jugadorPedido } from "@/lib/jugador-url";
 
 /**
  * EL JUGADOR.
@@ -62,7 +63,8 @@ export function PanelIndividual({ jugadores }: { jugadores: FilaJugador[] }) {
 
   /* Desde la ficha de Individual llega `?jugador=`: se abre con él. */
   const [cual, setCual] = useState(() => {
-    const pedido = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("jugador");
+    /* 01/12/2026: también ?nombre= (lib/jugador-url.ts). */
+    const pedido = typeof window === "undefined" ? null : jugadorPedido(window.location.search).nombre || null;
 
     return pedido ? Math.max(0, ordenados.findIndex((j) => mismoJugador(j.jugador, pedido))) : 0;
   });
