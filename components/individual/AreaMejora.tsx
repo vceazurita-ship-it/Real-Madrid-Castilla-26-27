@@ -799,11 +799,13 @@ export function AreaMejora({
             </ul>
           </div>
 
-          {/* Cara a cara con la élite (07/11/2026): elegir jugadores de Primera, Premier, Serie A o Champions y verlos encima de su radiografía. */}
+          {/* Cara a cara con la élite (07/11/2026): elegir jugadores de LaLiga, Premier, Serie A, Ligue 1 o Champions y verlos encima de su radiografía; con Opta, Wyscout o las dos (01/12/2026). */}
           {eliteJugadores.length > 0 && (
             <ComparaElite
               fila={analisis.fila}
               puesto={analisis.puesto}
+              nombre={nombre}
+              apodo={apodo}
               nombreCorto={apodo || nombre}
               elite={eliteJugadores}
               todos={eliteTodos}
