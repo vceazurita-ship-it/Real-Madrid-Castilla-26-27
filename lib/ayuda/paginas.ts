@@ -4989,6 +4989,13 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas de «Actualizaciones» son las de los documentos de Supabase o las de los ficheros publicados con la web.",
     bloques: [
       {
+        titulo: "Lo nuevo (01/12/2026): móvil y tableta",
+        filas: [
+          { que: "Casillas de «Repetir»", es: "Casilla y nombre van juntos: se marca tocando el nombre (en el móvil la casilla sola medía 20 px)" },
+          { que: "Ocupación del almacén", es: "La cifra de megas se lee también en el modo día (el verde claro daba muy poco contraste)" },
+        ],
+      },
+      {
         titulo: "Poner al día",
         filas: [
           { que: "Límites gratis de hoy (18/11/2026)", es: "Antes de «Otros ajustes»: cuánto llevan Render (minutos de compilación), la base de datos y Backblaze (vídeos y copias) frente a su tope gratis, y lo pendiente de cerrar. Lo mismo que el aviso diario del administrador, pero siempre a la vista", cuenta: "Documento salud:plataformas, que deja cada día el ordenador del club (scripts/salud-datos.mjs)" },
@@ -5063,7 +5070,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-11-29",
+    revisada: "2026-12-01",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */
