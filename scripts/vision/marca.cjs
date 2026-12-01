@@ -32,9 +32,18 @@ const COLOR_MAX = 38;
 
 const hayVision = () => process.platform === "win32" && fs.existsSync(PYTHON);
 
-function python(args, dir, tope = 300_000) {
+/*
+| LOS EFECTOS DEL VÍDEO DEL CANAL (01/12/2026): `efectos` = { pausa, haz, texto }
+| viaja a marca-jugador.py en RMCF_EFECTOS (JSON). pausa: congelado con velo,
+| caja con lupa que crece y franja con `texto`; haz: cono de luz con cámara
+| lenta antes del congelado. Sin `efectos`, los dos encendidos y el texto es
+| el nombre. Los números salen de lib/efectos-video/valores.json.
+*/
+function python(args, dir, tope = 300_000, efectos = null) {
   return new Promise((ok) => {
-    const p = spawn(PYTHON, args, { cwd: dir, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8", YOLO_VERBOSE: "False" } });
+    const env = { ...process.env, PYTHONIOENCODING: "utf-8", YOLO_VERBOSE: "False" };
+    if (efectos) env.RMCF_EFECTOS = JSON.stringify(efectos);
+    const p = spawn(PYTHON, args, { cwd: dir, windowsHide: true, env });
     let out = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", () => {});
@@ -164,13 +173,13 @@ function kitDe(cabezas) {
   return [0, 1, 2].map((i) => mediana(cerca.map((c) => c[i])));
 }
 
-async function pinta({ dir, entrada, salida, json, nombre, kit, ffmpeg, salidaFfmpeg }) {
+async function pinta({ dir, entrada, salida, json, nombre, kit, ffmpeg, salidaFfmpeg, efectos = null }) {
   const destino = path.join(dir, salida);
   if (!hayVision() || !kit || !fs.existsSync(path.join(dir, json))) {
     fs.copyFileSync(path.join(dir, entrada), destino);
     return { marcado: false, motivo: kit ? "sin análisis" : "sin camiseta clara" };
   }
-  const [r] = await python([MARCA, "pinta", entrada, salida, json, nombre, ...kit.map(String), ffmpeg, ...salidaFfmpeg], dir);
+  const [r] = await python([MARCA, "pinta", entrada, salida, json, nombre, ...kit.map(String), ffmpeg, ...salidaFfmpeg], dir, 300_000, efectos);
   if (!fs.existsSync(destino)) fs.copyFileSync(path.join(dir, entrada), destino);
   return r ?? { marcado: false, motivo: "sin respuesta" };
 }
@@ -184,13 +193,13 @@ async function pinta({ dir, entrada, salida, json, nombre, kit, ffmpeg, salidaFf
 | `punto` = { x, y } en fracciones de la imagen; `segundo` = el instante dentro
 | del clip. Sin el entorno de visión, el clip sale sin marca.
 */
-async function marcaManual({ dir, entrada, salida, punto, segundo, nombre, ffmpeg, salidaFfmpeg }) {
+async function marcaManual({ dir, entrada, salida, punto, segundo, nombre, ffmpeg, salidaFfmpeg, efectos = null }) {
   const destino = path.join(dir, salida);
   if (!hayVision()) {
     fs.copyFileSync(path.join(dir, entrada), destino);
     return { marcado: false, motivo: "sin el entorno de visión en este ordenador" };
   }
-  const [r] = await python([MARCA, "manual", entrada, salida, String(punto.x), String(punto.y), String(Math.max(0, segundo)), nombre, ffmpeg, ...salidaFfmpeg], dir);
+  const [r] = await python([MARCA, "manual", entrada, salida, String(punto.x), String(punto.y), String(Math.max(0, segundo)), nombre, ffmpeg, ...salidaFfmpeg], dir, 300_000, efectos);
   if (!fs.existsSync(destino)) fs.copyFileSync(path.join(dir, entrada), destino);
   return r ?? { marcado: false, motivo: "sin respuesta" };
 }

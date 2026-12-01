@@ -195,8 +195,10 @@ import {
   escenaEn,
   escenaVacia,
   nombreEscena,
+  pintaEscena,
   type EscenaTel,
 } from "@/lib/coding/telestracion";
+import { DESENFOQUE_MS, type Pincel } from "@/lib/efectos-video";
 import {
   NOMBRE_PRIVACIDAD,
   subeAYoutube,
@@ -686,6 +688,55 @@ function cierraVideoOculto(video: HTMLVideoElement) {
   video.removeAttribute("src");
   video.load();
   video.remove();
+}
+
+/**
+ * ¿Hay que animar esta pizarra al montar? (01/12/2026, efectos del vídeo del
+ * canal). La «Pausa con lupa» crece y abre su franja, y las flechas animadas
+ * se trazan: con la imagen quieta de siempre se verían ya enteras.
+ */
+function escenaAnimada(escena: EscenaTel) {
+  return escena.dibujos.some((dibujo) => dibujo.tipo === "pausa" || dibujo.animado);
+}
+
+/**
+ * La parada animada para los motores del navegador: el fotograma limpio y la
+ * pizarra encima con el `progreso` de la parada. Mismo encaje que la imagen
+ * quieta (centrada, sin deformar) para que el vertical no se estire.
+ */
+function animaParada(escena: EscenaTel, limpio: ImageBitmap) {
+  let capa: OffscreenCanvas | null = null;
+
+  return (pincel: Pincel, ancho: number, alto: number, progreso: number) => {
+    const escala = Math.min(ancho / limpio.width, alto / limpio.height);
+    const w = Math.max(2, Math.round(limpio.width * escala));
+    const h = Math.max(2, Math.round(limpio.height * escala));
+    const x = Math.round((ancho - w) / 2);
+    const y = Math.round((alto - h) / 2);
+
+    if (!capa || capa.width !== w || capa.height !== h) capa = new OffscreenCanvas(w, h);
+
+    const pincelCapa = capa.getContext("2d");
+
+    pincel.fillStyle = "#000";
+    pincel.fillRect(0, 0, ancho, alto);
+    pincel.drawImage(limpio, x, y, w, h);
+
+    if (!pincelCapa) return;
+
+    pintaEscena(pincelCapa as unknown as CanvasRenderingContext2D, {
+      escena,
+      medidas: { ancho: w, alto: h },
+      progreso,
+      imagen: limpio,
+      imagenAncho: limpio.width,
+      imagenAlto: limpio.height,
+      edicion: false,
+      familia: FAMILIA_PORTADA,
+    });
+
+    pincel.drawImage(capa, x, y);
+  };
 }
 
 export default function CodingPage() {
@@ -1547,6 +1598,8 @@ function Coding() {
 
   /* Fundido a negro entre jugadas del unificado: de partida, puesto. */
   const [fundido, setFundido] = useState(true);
+  /* La entrada con desenfoque de la carátula, como el vídeo del canal (01/12/2026). */
+  const [desenfoque, setDesenfoque] = useState(true);
 
   /* Con qué medida sale la imagen. `0` es la del partido, sin encoger. */
   const [medidaVideo, setMedidaVideo] = useState<number>(MEDIDA_POR_DEFECTO);
@@ -3249,6 +3302,7 @@ function Coding() {
     rotulos,
     familiaRotulo: FAMILIA_PORTADA,
     fundidoMs: fundido ? 300 : 0,
+    desenfoqueMs: desenfoque ? DESENFOQUE_MS : 0,
     /* El vídeo copiado a la carpeta entra en la sesión y se pone delante. */
     onAdopta: (fuente, src) => abreVideos([{ fuente, src }], { forzar: false }),
     alTerminarVideo,
@@ -3360,6 +3414,8 @@ function Coding() {
       await esperaFuentePortada();
 
       const pngs = new Map<string, string>();
+      /* El fotograma limpio de las pizarras que se animan al montar (pausa con lupa, flechas animadas). */
+      const limpios = new Map<string, ImageBitmap>();
       const sinAbrir: string[] = [];
 
       let perdidas = 0;
@@ -3397,6 +3453,14 @@ function Coding() {
 
             if (png) pngs.set(escena.id, png);
             else perdidas += 1;
+
+            if (png && escenaAnimada(escena)) {
+              try {
+                limpios.set(escena.id, await createImageBitmap(video));
+              } catch {
+                /* Sin fotograma limpio, la parada sale quieta: como antes. */
+              }
+            }
           }
         } finally {
           if (esElDeDelante) {
@@ -3439,6 +3503,9 @@ function Coding() {
                 ? escena.pausaMs
                 : escena.duracionMs,
             ),
+            ...(limpios.has(escena.id)
+              ? { anima: animaParada(escena, limpios.get(escena.id)!) }
+              : {}),
           }))
           .sort((una, otra) => una.enMs - otra.enMs);
 
@@ -6207,6 +6274,8 @@ function Coding() {
                     onRotulos={setRotulos}
                     fundido={fundido}
                     onFundido={setFundido}
+                    desenfoque={desenfoque}
+                    onDesenfoque={setDesenfoque}
                     enNavegador={montaEnNavegador}
                     videos={videosEnOrden.map((video) => ({
                       nombre: video.nombre,

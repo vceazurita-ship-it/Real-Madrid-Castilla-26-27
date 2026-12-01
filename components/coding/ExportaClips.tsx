@@ -84,6 +84,7 @@ import {
   rotuloDeClip,
 } from "@/lib/coding/rotulo";
 import { posterDeVideo } from "@/lib/coding/poster";
+import type { ParadaNavegador } from "@/lib/coding/pantalla-montaje";
 import { esperaFuentePortada } from "@/lib/rivals/portada-font";
 
 export type ModoCorteUI = "preciso" | "rapido";
@@ -306,6 +307,11 @@ export type ParadaDeClip = {
   /** Desde el principio del clip. */
   enMs: number;
   duracionMs: number;
+  /**
+   * Parada animada (efectos del vídeo del canal): la pintan los motores del
+   * navegador fotograma a fotograma. Al servidor no viaja (es una función).
+   */
+  anima?: ParadaNavegador["anima"];
 };
 
 /** Lo que la pantalla necesita saber para pedir una exportación. */
@@ -372,6 +378,8 @@ export function useExportador(opciones: {
   familiaRotulo?: string;
   /** Fundido a negro entre cortes del unificado, en ms. `0`, corte seco. */
   fundidoMs?: number;
+  /** Entrada con desenfoque de la carátula al primer corte (vídeo del canal), en ms. */
+  desenfoqueMs?: number;
   /** Adoptar el vídeo ya copiado: cambia la fuente de la sesión. */
   onAdopta?: (fuente: FuenteVideo, src: string) => void;
   /**
@@ -401,6 +409,7 @@ export function useExportador(opciones: {
     rotulos = false,
     familiaRotulo,
     fundidoMs = 0,
+    desenfoqueMs = 0,
     onAdopta,
     alTerminarVideo,
   } = opciones;
@@ -569,6 +578,7 @@ export function useExportador(opciones: {
         portada: peticion.portada ?? null,
         portadaSegundos: SEGUNDOS_CARATULA,
         fundidoMs,
+        desenfoqueMs,
         fps,
         topeMegas,
         topeAncho,
@@ -626,6 +636,7 @@ export function useExportador(opciones: {
       familiaRotulo,
       fps,
       fundidoMs,
+      desenfoqueMs,
       nombraClips,
       rotuloDe,
       rotulos,
@@ -1212,6 +1223,8 @@ export function BarraExportacion({
   onRotulos,
   fundido = false,
   onFundido,
+  desenfoque = false,
+  onDesenfoque,
   enNavegador,
   youtube,
   videos = [],
@@ -1260,6 +1273,9 @@ export function BarraExportacion({
   /** Fundido a negro entre los cortes del vídeo unificado. */
   fundido?: boolean;
   onFundido?: (fundido: boolean) => void;
+  /** Entrada con desenfoque de la carátula al primer corte (vídeo del canal). */
+  desenfoque?: boolean;
+  onDesenfoque?: (desenfoque: boolean) => void;
   /**
    * El vídeo está abierto del ordenador: el montaje se hace aquí.
    *
@@ -1719,6 +1735,40 @@ export function BarraExportacion({
             {fundido
               ? "en el vídeo unificado, un fundido a negro de 0,3 s separa cada corte"
               : "los cortes se pegan uno detrás de otro"}
+          </span>
+        </div>
+      )}
+
+      {onDesenfoque && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-white/30">
+            <Film size={12} className="text-[#C8A96B]" />
+            Tras la carátula
+          </span>
+
+          {[
+            { valor: true, texto: "Desenfoque" },
+            { valor: false, texto: "Corte seco" },
+          ].map((opcion) => (
+            <button
+              key={opcion.texto}
+              type="button"
+              onClick={() => onDesenfoque(opcion.valor)}
+              aria-pressed={desenfoque === opcion.valor}
+              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
+                desenfoque === opcion.valor
+                  ? "border-[#C8A96B] bg-[#C8A96B]/10 text-[#C8A96B]"
+                  : "border-white/10 text-white/40 hover:text-white"
+              }`}
+            >
+              {opcion.texto}
+            </button>
+          ))}
+
+          <span className="text-[11px] text-white/30">
+            {desenfoque
+              ? "como el vídeo del canal: la carátula se desenfoca y se funde con el primer corte (0,8 s; montaje en este ordenador)"
+              : "de la carátula se pasa al partido de golpe"}
           </span>
         </div>
       )}

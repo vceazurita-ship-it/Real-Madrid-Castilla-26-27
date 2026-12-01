@@ -48,10 +48,12 @@ import {
   negroDeFundido,
   type ClipNavegador,
   type PantallaMontaje,
+  type ParadaNavegador,
   type PeticionNavegador,
   type ResultadoNavegador,
 } from "@/lib/coding/pantalla-montaje";
 import { pintaRotulo } from "@/lib/coding/rotulo";
+import { mezclaDesenfoque } from "@/lib/efectos-video";
 import { igualaSonido } from "@/lib/coding/sonido";
 import { MEDIDA_VERTICAL, esVertical, pintaVertical } from "@/lib/coding/vertical";
 import { creaZip, type Bytes, type EntradaZip } from "@/lib/export/zip";
@@ -540,6 +542,7 @@ type ParadaLista = {
   mapa: ImageBitmap;
   enUs: number;
   duracionUs: number;
+  anima?: ParadaNavegador["anima"];
 };
 
 /* ------------------------------------------------------------------ */
@@ -685,6 +688,16 @@ export async function montaRapido(
   const fundidoMs =
     peticion.formato === "unificado" ? Math.max(0, peticion.fundidoMs ?? 0) : 0;
 
+  /* La entrada con desenfoque desde la carátula (efectos del vídeo del canal). */
+  const desenfoqueMs =
+    peticion.formato === "unificado" ? Math.max(0, peticion.desenfoqueMs ?? 0) : 0;
+
+  /** El primer corte tras la carátula, que es el que entra desenfocado. */
+  let entraDesenfocado: ClipNavegador | null = null;
+
+  /** Un lienzo de trabajo para copiar el fotograma al desenfocar. */
+  let temporal: OffscreenCanvas | null = null;
+
   /* ------------------------------------------------------- el sonido */
 
   /* La pista de sonido de la salida: la del primer vídeo. */
@@ -778,6 +791,7 @@ export async function montaRapido(
         mapa,
         enUs: Math.max(0, parada.enMs) * 1000,
         duracionUs: Math.max(500, parada.duracionMs) * 1000,
+        anima: parada.anima,
       });
     }
 
@@ -897,6 +911,8 @@ export async function montaRapido(
     etiqueta: string,
     /** Desde dónde cuenta el reloj de la pantalla: el principio de su trozo. */
     origenUs = 0,
+    /** Parada animada: cada fotograma se pinta de nuevo (ver `ParadaNavegador.anima`). */
+    anima?: ParadaNavegador["anima"],
   ) => {
     pintaMapa(mapa);
     asoma(quieto);
@@ -908,6 +924,16 @@ export async function montaRapido(
       paraSiCancelan();
 
       await salida.esperaSitio();
+
+      if (anima) {
+        try {
+          anima(pincelQuieto, plan.ancho, plan.alto, cuantos > 1 ? i / (cuantos - 1) : 1);
+        } catch {
+          /* Una animación que falla no tumba el montaje: sale la imagen quieta. */
+          pintaMapa(mapa);
+          anima = undefined;
+        }
+      }
 
       salida.mete(
         new VideoFrame(quieto, {
@@ -1031,6 +1057,24 @@ export async function montaRapido(
           );
         }
 
+        /* La entrada con desenfoque desde la carátula, encima de todo. */
+        if (
+          entraDesenfocado === clip &&
+          portada &&
+          !plan.vertical &&
+          (t - inicioUs) / 1000 < desenfoqueMs
+        ) {
+          temporal ??= new OffscreenCanvas(plan.ancho, plan.alto);
+          mezclaDesenfoque(
+            pincel,
+            plan.ancho,
+            plan.alto,
+            portada,
+            (t - inicioUs) / 1000 / desenfoqueMs,
+            temporal,
+          );
+        }
+
         asoma(lienzo);
 
         /* Las pizarras que ya tocan, antes del fotograma que las lleva. */
@@ -1047,6 +1091,7 @@ export async function montaRapido(
             parada.duracionUs,
             etiqueta,
             desplazamientoInicial,
+            parada.anima,
           );
 
           desplazamiento += parada.duracionUs;
@@ -1127,6 +1172,7 @@ export async function montaRapido(
         parada.duracionUs,
         etiqueta,
         desplazamientoInicial,
+        parada.anima,
       );
 
       desplazamiento += parada.duracionUs;
@@ -1352,6 +1398,8 @@ export async function montaRapido(
 
       desplazamiento = portadaUs;
       hechoUs += portadaUs;
+
+      entraDesenfocado = desenfoqueMs > 0 ? (lista[0] ?? null) : null;
     }
 
     for (const [indice, clip] of lista.entries()) {

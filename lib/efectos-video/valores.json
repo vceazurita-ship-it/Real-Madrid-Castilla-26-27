@@ -1,0 +1,33 @@
+{
+  "_nota": "Medido fotograma a fotograma en «3 DAVID SERRANO» (canal RMCASTILLA, lIDqvANAfDs, 01/12/2026). Lo leen lib/efectos-video/index.ts (navegador) y scripts/vision/marca-jugador.py (laboratorio): cambiar aquí cambia los dos.",
+  "pausa": {
+    "ms": 3000,
+    "msLaboratorio": 2000,
+    "oscurece": 0.5,
+    "tinte": [18, 22, 48],
+    "tinteFuerza": 0.18,
+    "entradaMs": 1000,
+    "velo": 0.3,
+    "cajaInicial": 0.35,
+    "zoom": 1.3,
+    "brillo": 1.12,
+    "cajaAncho": 0.075,
+    "cajaAlto": 0.155
+  },
+  "franja": {
+    "alto": 0.12,
+    "opacidad": 0.42,
+    "texto": 0.036,
+    "abreMs": 800,
+    "anchoInicial": 0.18
+  },
+  "haz": {
+    "entradaMs": 600,
+    "lenta": 2,
+    "segundosLaboratorio": 0.8
+  },
+  "desenfoque": {
+    "ms": 800,
+    "radio": 0.0125
+  }
+}

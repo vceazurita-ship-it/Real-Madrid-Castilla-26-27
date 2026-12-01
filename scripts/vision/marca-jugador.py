@@ -45,6 +45,34 @@ MARGEN_S = 0.5
 CERCA = 1.3
 COLOR_MAX = 38.0  # distancia Lab a la camiseta para contar como «de los suyos»
 
+# LOS EFECTOS DEL VÍDEO DEL CANAL (01/12/2026, «3 DAVID SERRANO» de RMCASTILLA).
+# Los números son los de lib/efectos-video/valores.json (el mismo fichero que
+# usa el navegador). Node manda en RMCF_EFECTOS {estilo, pausa, haz, texto}.
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+try:
+    with open(os.path.join(RAIZ, "lib", "efectos-video", "valores.json"), encoding="utf-8") as _f:
+        VALORES = json.load(_f)
+except Exception:
+    VALORES = {
+        "pausa": {"msLaboratorio": 2000, "oscurece": 0.5, "tinte": [18, 22, 48], "tinteFuerza": 0.18, "entradaMs": 1000, "velo": 0.3, "cajaInicial": 0.35, "zoom": 1.3, "brillo": 1.12},
+        "franja": {"alto": 0.12, "opacidad": 0.42, "texto": 0.036, "abreMs": 800, "anchoInicial": 0.18},
+        "haz": {"entradaMs": 600, "lenta": 2, "segundosLaboratorio": 0.8},
+    }
+FUENTE_FRANJA = os.path.join(RAIZ, "public", "fuentes", "BarlowCondensed-Medium.ttf")
+
+
+def efectos_pedidos():
+    try:
+        e = json.loads(os.environ.get("RMCF_EFECTOS") or "{}")
+    except Exception:
+        e = {}
+    return {
+        "canal": e.get("estilo", "canal") == "canal",
+        "pausa": e.get("pausa", True) is not False,
+        "haz": e.get("haz", True) is not False,
+        "texto": str(e.get("texto") or ""),
+    }
+
 
 def sal(info):
     print(json.dumps(info, ensure_ascii=False), flush=True)
@@ -277,6 +305,120 @@ def foco(img, c, nombre):
     return out
 
 
+def _suave(t):
+    t = min(1.0, max(0.0, t))
+    return 1 - (1 - t) ** 3
+
+
+def _franja(out, texto, abre):
+    """La banda blanca translúcida del pie con la frase, abriéndose desde el centro."""
+    frase = texto.strip().upper()
+    if not frase or abre <= 0:
+        return out
+    F = VALORES["franja"]
+    a = _suave(abre)
+    alto, ancho = out.shape[:2]
+    hb = int(round(alto * F["alto"]))
+    wb = int(round(ancho * (F["anchoInicial"] + (1 - F["anchoInicial"]) * a)))
+    x0 = (ancho - wb) // 2
+    y0 = alto - hb
+    zona = out[y0:alto, x0:x0 + wb].astype(np.float32)
+    out[y0:alto, x0:x0 + wb] = (zona * (1 - F["opacidad"]) + 255 * F["opacidad"]).astype(np.uint8)
+    cuerpo = max(10, int(alto * F["texto"] * (0.35 + 0.65 * a)))
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+
+        fuente = ImageFont.truetype(FUENTE_FRANJA, cuerpo)
+        lienzo = Image.fromarray(cv2.cvtColor(out, cv2.COLOR_BGR2RGB))
+        d = ImageDraw.Draw(lienzo)
+        w = d.textlength(frase, font=fuente)
+        if w > wb * 0.92:
+            fuente = ImageFont.truetype(FUENTE_FRANJA, max(8, int(cuerpo * wb * 0.92 / w)))
+        cx, cy = ancho / 2, y0 + hb / 2
+        alfa = int(255 * min(1.0, a * 1.4))
+        capa = Image.new("RGBA", lienzo.size, (0, 0, 0, 0))
+        dc = ImageDraw.Draw(capa)
+        dc.text((cx + 1, cy + 1), frase, font=fuente, fill=(0, 0, 0, alfa // 2), anchor="mm")
+        dc.text((cx, cy), frase, font=fuente, fill=(255, 255, 255, alfa), anchor="mm")
+        lienzo = Image.alpha_composite(lienzo.convert("RGBA"), capa).convert("RGB")
+        return cv2.cvtColor(np.array(lienzo), cv2.COLOR_RGB2BGR)
+    except Exception:
+        # Sin PIL o sin la fuente: Hershey no tiene tildes, se quitan.
+        import unicodedata
+
+        plano = "".join(ch for ch in unicodedata.normalize("NFD", frase) if unicodedata.category(ch) != "Mn")
+        esc = cuerpo / 30.0
+        (tw, th), _ = cv2.getTextSize(plano, cv2.FONT_HERSHEY_DUPLEX, esc, 1)
+        cv2.putText(out, plano, (int((ancho - tw) / 2), int(y0 + hb / 2 + th / 2)), cv2.FONT_HERSHEY_DUPLEX, esc, (255, 255, 255), 1, cv2.LINE_AA)
+        return out
+
+
+def pausa_canal(img, c, texto, e):
+    """El congelado del canal: velo frío, caja con lupa que crece y franja. e de 0 a 1 (entrada)."""
+    P = VALORES["pausa"]
+    alto, ancho = img.shape[:2]
+    v = _suave(e / P["velo"])
+    osc = P["oscurece"] * v
+    r, g, b = P["tinte"]
+    tf = P["tinteFuerza"] * v
+    out = img.astype(np.float32) * (1 - osc)
+    out = out * (1 - tf) + np.array([b, g, r], np.float32) * tf
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    crece = _suave((e - 0.2) / 0.8)
+    if crece > 0:
+        x1, y1, x2, y2 = c
+        h = max(y2 - y1, 12)
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        escala = P["cajaInicial"] + (1 - P["cajaInicial"]) * crece
+        hb = h * 1.5 * escala
+        wb = max(hb * 0.87, (x2 - x1) * 1.6 * escala)
+        z = max(1.0, P["zoom"])
+        fw, fh = wb / z, hb / z
+        dw, dh = max(2, int(round(wb))), max(2, int(round(hb)))
+        pad = max(dw, dh) + 4
+        sx0, sy0 = int(round(cx - fw / 2)), int(round(cy - fh / 2))
+        sx1, sy1 = int(round(cx + fw / 2)), int(round(cy + fh / 2))
+        dx0, dy0 = int(round(cx - wb / 2)), int(round(cy - hb / 2))
+        grande = cv2.copyMakeBorder(img, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+        trozo = grande[sy0 + pad:sy1 + pad, sx0 + pad:sx1 + pad]
+        if trozo.size:
+            trozo = cv2.resize(trozo, (dw, dh), interpolation=cv2.INTER_CUBIC)
+            trozo = np.clip(trozo.astype(np.float32) * P["brillo"], 0, 255).astype(np.uint8)
+            ox0, oy0 = max(0, dx0), max(0, dy0)
+            ox1, oy1 = min(ancho, dx0 + dw), min(alto, dy0 + dh)
+            if ox1 > ox0 and oy1 > oy0:
+                out[oy0:oy1, ox0:ox1] = trozo[oy0 - dy0:oy1 - dy0, ox0 - dx0:ox1 - dx0]
+    return _franja(out, texto, (e - 0.1) / 0.9)
+
+
+def haz(img, c, e):
+    """El cono de luz desde arriba hasta los pies, con su aro que se dibuja solo. e de 0 a 1 (entrada)."""
+    if e <= 0:
+        return
+    x1, y1, x2, y2 = c
+    w = max(x2 - x1, (y2 - y1) * 0.45)
+    cx, pie = (x1 + x2) / 2, y2
+    ax, ay = max(w * 0.8, 14), max(w * 0.28, 6)
+    a = _suave(e)
+    fondo = pie * a
+    if fondo > 4:
+        alto, ancho = img.shape[:2]
+        mascara = np.zeros((alto, ancho), np.float32)
+        arriba = ax * 0.35
+        abajo = ax * (0.35 + 0.65 * a)
+        pts = np.array([[cx - arriba, 0], [cx + arriba, 0], [cx + abajo, fondo], [cx - abajo, fondo]], np.int32)
+        cv2.fillPoly(mascara, [pts], 1.0, cv2.LINE_AA)
+        # Más luz abajo, como un foco de estadio.
+        degradado = np.linspace(0.14, 0.5, alto, dtype=np.float32)[:, None]
+        mascara = cv2.GaussianBlur(mascara * degradado, (0, 0), max(2.0, ax * 0.08))
+        m = mascara[..., None]
+        img[:] = np.clip(img.astype(np.float32) * (1 - m) + 255 * m, 0, 255).astype(np.uint8)
+    fin = int(360 * a)
+    if fin > 0:
+        cv2.ellipse(img, (int(cx), int(pie)), (int(ax), int(ay)), 0, -90, -90 + fin, (0, 0, 0), 6, cv2.LINE_AA)
+        cv2.ellipse(img, (int(cx), int(pie)), (int(ax), int(ay)), 0, -90, -90 + fin, (255, 255, 255), 3, cv2.LINE_AA)
+
+
 def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps, info):
     """El clip con el aro en los fotogramas de `suave` y el congelado con foco en k0."""
     cap = cv2.VideoCapture(entrada)
@@ -286,6 +428,14 @@ def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps,
         [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ancho}x{alto}", "-r", str(int(round(fps))), "-i", "-", *args_salida, salida],
         stdin=subprocess.PIPE,
     )
+    ef = efectos_pedidos()
+    canal = ef["canal"]
+    H = VALORES["haz"]
+    # El haz con cámara lenta: los fotogramas seguidos justo antes del congelado.
+    lentos = int(round(H["segundosLaboratorio"] * fps)) if canal and ef["haz"] else 0
+    desde_haz = k0 - lentos
+    entra_haz = max(1, int(round(H["entradaMs"] / 1000 * fps)))
+    repite = max(1, int(H["lenta"]))
     k = -1
     congelado = False
     while True:
@@ -294,14 +444,31 @@ def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps,
             break
         k += 1
         limpia = img.copy() if k == k0 else None
+        veces = 1
         if k in suave:
-            aro(img, suave[k])
-            flecha(img, suave[k])
-        proc.stdin.write(img.tobytes())
+            if lentos and desde_haz <= k < k0:
+                haz(img, suave[k], (k - desde_haz + 1) / entra_haz)
+                veces = repite
+            elif not (canal and ef["haz"]):
+                aro(img, suave[k])
+                flecha(img, suave[k])
+        datos = img.tobytes()
+        for _ in range(veces):
+            proc.stdin.write(datos)
         if limpia is not None:
-            quieto = foco(limpia, caja0, nombre).tobytes()
-            for _ in range(CONGELA):
-                proc.stdin.write(quieto)
+            if canal and ef["pausa"]:
+                texto = ef["texto"] or nombre
+                n = max(1, int(round(VALORES["pausa"]["msLaboratorio"] / 1000 * fps)))
+                entra = max(1, int(round(VALORES["pausa"]["entradaMs"] / 1000 * fps)))
+                quieto = None
+                for i in range(n):
+                    if i <= entra or quieto is None:
+                        quieto = pausa_canal(limpia, caja0, texto, i / entra).tobytes()
+                    proc.stdin.write(quieto)
+            else:
+                quieto = foco(limpia, caja0, nombre).tobytes()
+                for _ in range(CONGELA):
+                    proc.stdin.write(quieto)
             congelado = True
     cap.release()
     proc.stdin.close()

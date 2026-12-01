@@ -62,6 +62,7 @@ import {
   Redo2,
   Scale,
   SendToBack,
+  ScanSearch,
   Spotlight,
   Tag,
   Triangle,
@@ -126,6 +127,7 @@ import {
   type PuntoTel,
   type TipoDibujo,
 } from "@/lib/coding/telestracion";
+import { PAUSA_CANAL_MS } from "@/lib/efectos-video";
 import {
   duracionClip,
   formateaDuracion,
@@ -302,6 +304,7 @@ const ICONOS: Record<TipoDibujo | "mano", ComponentType<{ size?: number }>> = {
   chapa: Tag,
   recuento: Scale,
   triangulo: Triangle,
+  pausa: ScanSearch,
 };
 
 /** El color en `#rrggbb`, que es lo único que entiende `<input type="color">`. */
@@ -1257,9 +1260,20 @@ function EditorPizarra({
 
     if (!listo) return;
 
-    cambia((una) => ({ ...una, dibujos: [...una.dibujos, listo] }), {
-      deshacer: true,
-    });
+    cambia(
+      (una) => ({
+        ...una,
+        dibujos: [...una.dibujos, listo],
+        /* La pausa del canal es una parada: si la pizarra no estaba
+           congelada, se congela con los 3 s del vídeo (se puede cambiar). */
+        ...(listo.tipo === "pausa" && !una.congelada
+          ? { congelada: true, pausaMs: PAUSA_CANAL_MS }
+          : {}),
+      }),
+      {
+        deshacer: true,
+      },
+    );
 
     setSeleccion(listo.id);
 

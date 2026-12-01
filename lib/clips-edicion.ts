@@ -40,8 +40,24 @@ export const TOPE_RIVAL_SEGUNDOS = 120;
 export const PORTADA_RIVAL = 8;
 /** La carátula del vídeo completo de los nuestros. */
 export const PORTADA_CASTILLA = 4;
-/** Lo que dura el congelado con aro y nombre de un clip marcado. */
+/** Lo que dura el congelado con aro y nombre de un clip marcado (estilo de antes, sin la pausa del canal). */
 export const CONGELADO = 1;
+/**
+ * LOS EFECTOS DEL VÍDEO DEL CANAL (01/12/2026, «3 DAVID SERRANO»). En un clip
+ * marcado: pausa de 2 s (velo, caja con lupa que crece y franja con el rótulo)
+ * y, antes, el haz de luz con 0,8 s a cámara lenta ×2 (0,8 s más). Los números
+ * de verdad están en lib/efectos-video/valores.json (pausa.msLaboratorio,
+ * haz.segundosLaboratorio, haz.lenta): si cambian allí, cambiar aquí.
+ */
+export const PAUSA_CANAL = 2;
+export const LENTA_EXTRA = 0.8;
+/** Los efectos apagados a mano en un clip (sólo se guarda lo apagado). */
+export type EfectosCorte = { pausa?: false; haz?: false };
+/** Lo que añade al clip su marca: congelado y cámara lenta. */
+export function extraMarca(c: { punto?: PuntoJugador | null; efectos?: EfectosCorte }) {
+  if (!c.punto) return 0;
+  return (c.efectos?.pausa === false ? CONGELADO : PAUSA_CANAL) + (c.efectos?.haz === false ? 0 : LENTA_EXTRA);
+}
 
 /** Topes razonables para acortar o alargar cada clip (segundos de verdad). */
 export const LIMITES: Record<SeccionClips, { antes: [number, number]; despues: [number, number] }> = {
@@ -79,6 +95,8 @@ export type CorteEditado = {
   punto?: PuntoJugador | null;
   /** El analista dice que en esa imagen no se le ve: sin marca, y no cuenta como pendiente. */
   sinJugador?: boolean;
+  /** Efectos del vídeo del canal apagados en este clip (encendidos por defecto). */
+  efectos?: EfectosCorte;
 };
 
 export type SubidaYoutube = { url: string; titulo: string; lista: string; en: string; aplazado?: boolean };
@@ -147,6 +165,8 @@ export function limpiaCorte(crudo: unknown, seccion: SeccionClips): CorteEditado
   if (!partido || !Number.isFinite(parte) || !Number.isFinite(segundo)) return null;
   const lim = LIMITES[seccion];
   const punto = limpiaPunto(c.punto);
+  const ef = (c.efectos && typeof c.efectos === "object" ? c.efectos : {}) as Record<string, unknown>;
+  const efectos: EfectosCorte = { ...(ef.pausa === false ? { pausa: false as const } : {}), ...(ef.haz === false ? { haz: false as const } : {}) };
   return {
     clave: claveCorte({ partido, parte, segundo }),
     partido,
@@ -164,6 +184,7 @@ export function limpiaCorte(crudo: unknown, seccion: SeccionClips): CorteEditado
     ...(c.nuevo ? { nuevo: true } : {}),
     ...(punto ? { punto } : {}),
     ...(c.sinJugador && !punto ? { sinJugador: true } : {}),
+    ...(Object.keys(efectos).length ? { efectos } : {}),
   };
 }
 
@@ -211,9 +232,9 @@ export const enVideo = (lista: CorteEditado[]) => lista.filter((c) => !c.fuera);
 /** Los que esperan a que el analista diga dónde está el jugador. */
 export const faltaMarcar = (lista: CorteEditado[]) => enVideo(lista).filter((c) => !c.punto && !c.sinJugador);
 
-/** Lo que durará el vídeo: portada, cada clip y un segundo de congelado por clip marcado. */
+/** Lo que durará el vídeo: portada, cada clip y lo que añade la marca (pausa y cámara lenta) de cada clip marcado. */
 export function duracionPrevista(lista: CorteEditado[], portada: number) {
-  return Math.round((portada + enVideo(lista).reduce((s, c) => s + c.antes + c.despues + (c.punto ? CONGELADO : 0), 0)) * 10) / 10;
+  return Math.round((portada + enVideo(lista).reduce((s, c) => s + c.antes + c.despues + extraMarca(c), 0)) * 10) / 10;
 }
 
 /** ¿Cabe en el tope? Sólo el vídeo del rival lo tiene. */
@@ -233,6 +254,11 @@ export function cambiaCorte(lista: CorteEditado[], clave: string, cambio: Partia
     if (nuevo.punto) delete nuevo.sinJugador;
     if (!nuevo.punto) delete nuevo.punto;
     if (!nuevo.sinJugador) delete nuevo.sinJugador;
+    if (nuevo.efectos) {
+      const ef: EfectosCorte = { ...(nuevo.efectos.pausa === false ? { pausa: false as const } : {}), ...(nuevo.efectos.haz === false ? { haz: false as const } : {}) };
+      if (Object.keys(ef).length) nuevo.efectos = ef;
+      else delete nuevo.efectos;
+    }
     return nuevo;
   });
 }
@@ -270,8 +296,18 @@ export const candidatosLibres = (candidatos: CandidatoClip[] | undefined, lista:
  */
 export function firmaEdicion(lista: CorteEditado[]) {
   return enVideo(lista)
-    .map((c) => `${c.clave}:${c.antes}:${c.despues}:${c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}` : c.sinJugador ? "no" : "-"}:${c.titulo ?? ""}:${c.que}`)
+    .map((c) => `${c.clave}:${c.antes}:${c.despues}:${c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}` : c.sinJugador ? "no" : "-"}:${c.titulo ?? ""}:${c.que}${firmaEfectos(c)}`)
     .join(";");
+}
+
+/**
+ * Los efectos en la firma de un clip marcado: «:canal» (con lo apagado) para
+ * que los vídeos montados con el estilo de antes se rehagan con el del canal
+ * la próxima vez que se pidan. Sin marca no hay efectos que firmar.
+ */
+export function firmaEfectos(c: { punto?: PuntoJugador | null; efectos?: EfectosCorte }) {
+  if (!c.punto) return "";
+  return `:canal${c.efectos?.pausa === false ? "-sp" : ""}${c.efectos?.haz === false ? "-sh" : ""}`;
 }
 
 /** Hay un «Volver a montar» sin atender. */

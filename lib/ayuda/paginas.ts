@@ -2628,8 +2628,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Coding de Partido",
     resumen: "Marcar las acciones de nuestro partido o de un rival y sacar los cortes en vídeo.",
     origen: "El vídeo lo pone el usuario (carpeta de partidos, enlace o su ordenador); los cortes, las listas y la configuración se guardan solos en Supabase («coding:…»). Partidos, del calendario de BeSoccer; rivales y plantillas, de la hoja RIVALES.",
-    revisada: "2026-11-28",
+    revisada: "2026-12-01",
     bloques: [
+      {
+        titulo: "Lo nuevo (01/12/2026): los efectos del vídeo del canal",
+        filas: [
+          { que: "De dónde salen", es: "Del vídeo «3 DAVID SERRANO» (Real Jaén) del canal de YouTube RMCASTILLA, mirado fotograma a fotograma. Los números (cuánto se apaga, cuánto aumenta la lupa, lo que tarda en abrirse) están en lib/efectos-video/valores.json y los usan igual el coding y el laboratorio" },
+          { que: "Pausa con lupa (pizarra, tecla V)", es: "En «Texto e imagen». Se arrastra una caja alrededor del jugador y se escribe la frase: la imagen se apaga a la mitad con un velo frío, la caja aparece con la imagen de dentro un 30 % más grande y más clara y crece en 1 s, y al pie se abre una franja blanca translúcida con la frase en mayúsculas. La pizarra se congela sola con 3 s de parada (se puede cambiar)" },
+          { que: "Paradas animadas al montar", es: "Al sacar el vídeo en este ordenador (montaje del navegador), la pausa con lupa crece y abre su franja, y las flechas animadas se trazan durante la parada, igual que en la pantalla. Antes la parada era una foto quieta con todo ya dibujado. El montaje del servidor (ffmpeg) sigue con la foto quieta" },
+          { que: "Tras la carátula: desenfoque", es: "En los ajustes de la exportación, «Tras la carátula»: con «Desenfoque» (lo de partida) la carátula se desenfoca y se funde con el primer corte en 0,8 s, como en el vídeo del canal; con «Corte seco», de golpe. Sólo en el vídeo unificado con carátula y montado en este ordenador" },
+          { que: "Lo que ya estaba", es: "El haz de luz (tecla Y), el aro (R), el foco (F), la lupa redonda (U), el congelado con parada y el rótulo de cada corte ya existían en la pizarra: no se han tocado" },
+        ],
+      },
       {
         titulo: "Lo nuevo (28/11/2026): visualización, usabilidad y estilo",
         filas: [
@@ -5430,8 +5440,19 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Cada jugador del próximo rival en un vídeo de 2 minutos como mucho con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-11-30",
+    revisada: "2026-12-01",
     bloques: [
+      {
+        titulo: "Lo nuevo (01/12/2026): los efectos del vídeo del canal",
+        filas: [
+          { que: "De dónde salen", es: "Del vídeo «3 DAVID SERRANO» (Real Jaén) del canal de YouTube RMCASTILLA. Los números están en lib/efectos-video/valores.json, el mismo fichero que usa el coding" },
+          { que: "Pausa con lupa y franja", es: "En cada clip con el jugador marcado, el congelado ya no es el foco redondo con su nombre: 2 s con la imagen apagada, una caja con lupa (×1,3) sobre el jugador que crece en 1 s y una franja blanca al pie con el rótulo del clip" },
+          { que: "Haz de luz a cámara lenta", es: "Los 0,8 s antes del congelado, si el jugador se ha podido seguir, un cono de luz baja hasta sus pies con un aro que se dibuja solo, y el vídeo va a la mitad de velocidad (0,8 s más). Sin seguimiento, sólo el congelado" },
+          { que: "Encender y apagar", es: "En el editor, bajo cada clip marcado, dos botones: «Pausa con lupa y franja» y «Haz de luz a cámara lenta» (tachado = apagado). Encima de la lista, los mismos para todos los clips marcados a la vez. Con la pausa apagada vuelve el congelado de 1 s de antes; con el haz apagado, el aro dorado de antes" },
+          { que: "Duración", es: "La duración prevista ya cuenta 2 s de pausa y 0,8 s de cámara lenta por clip marcado (antes 1 s), así que algún vídeo del rival puede pasar del tope de 2 minutos: se avisa arriba" },
+          { que: "Cuándo se ve", es: "Al volver a montar: los vídeos montados antes del 01/12 siguen como estaban hasta que se pida «Volver a montar»" },
+        ],
+      },
       {
         titulo: "Lo que hay",
         filas: [
@@ -5468,8 +5489,19 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Todas las acciones de Cestero, Sergio Martínez, Roberto Martín y el que juegue de 10 en cada partido del Castilla, clip a clip, con la carátula del club y sus números del partido; se pasan con las flechas y se descargan sueltos, todos o en un vídeo completo.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): el evento a evento del partido y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-castilla.mjs tras cada partido; los números de la carátula, de opta:castilla-partidos (la descarga de Opta). Los vídeos van a B2 en la carpeta privado/ y los datos al documento opta:clips-castilla; ni el documento (vetado en /api/docs) ni los vídeos (/api/video) se sirven a quien no sea el administrador. Lo nuevo se ve sin publicar la web: la página lee el documento en cada visita. Lo editado a mano va a opta:clips-castilla-edicion (por /api/opta/clips-edicion) y lo monta el ordenador del club con el encargo clips-video (scripts/opta-clips-castilla-edicion.mjs).",
-    revisada: "2026-11-30",
+    revisada: "2026-12-01",
     bloques: [
+      {
+        titulo: "Lo nuevo (01/12/2026): los efectos del vídeo del canal",
+        filas: [
+          { que: "De dónde salen", es: "Del vídeo «3 DAVID SERRANO» (Real Jaén) del canal de YouTube RMCASTILLA. Los números están en lib/efectos-video/valores.json, el mismo fichero que usa el coding" },
+          { que: "Pausa con lupa y franja", es: "En cada clip con el jugador marcado, el congelado ya no es el foco redondo con su nombre: 2 s con la imagen apagada, una caja con lupa (×1,3) sobre el jugador que crece en 1 s y una franja blanca al pie con el rótulo del clip" },
+          { que: "Haz de luz a cámara lenta", es: "Los 0,8 s antes del congelado, si el jugador se ha podido seguir, un cono de luz baja hasta sus pies con un aro que se dibuja solo, y el vídeo va a la mitad de velocidad (0,8 s más). Sin seguimiento, sólo el congelado" },
+          { que: "Encender y apagar", es: "En el editor, bajo cada clip marcado, dos botones: «Pausa con lupa y franja» y «Haz de luz a cámara lenta» (tachado = apagado). Encima de la lista, los mismos para todos los clips marcados a la vez. Con la pausa apagada vuelve el congelado de 1 s de antes; con el haz apagado, el aro dorado de antes" },
+          { que: "Duración", es: "La duración prevista ya cuenta 2 s de pausa y 0,8 s de cámara lenta por clip marcado (antes 1 s), así que algún vídeo del rival puede pasar del tope de 2 minutos: se avisa arriba" },
+          { que: "Cuándo se ve", es: "Al volver a montar: los vídeos montados antes del 01/12 siguen como estaban hasta que se pida «Volver a montar»" },
+        ],
+      },
       {
         titulo: "Lo que hay",
         filas: [
