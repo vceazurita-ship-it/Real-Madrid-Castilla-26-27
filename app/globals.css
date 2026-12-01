@@ -1875,8 +1875,13 @@ body:has(.modal-veil) .boton-subir {
 
 /* Subrayados y textos de ayuda pensados para fondo negro. */
 :root[data-theme="light"] [class~="decoration-white/20"],
+:root[data-theme="light"] [class~="decoration-white/25"],
 :root[data-theme="light"] [class~="decoration-white/30"] {
   text-decoration-color: rgb(var(--rmcf-ink-rgb) / .3);
+}
+/* 01/12/2026: los saltos «↓» de Data análisis (IndiceBloques) en el modo día. */
+:root[data-theme="light"] [class~="hover:decoration-white/60"]:hover {
+  text-decoration-color: rgb(var(--rmcf-ink-rgb) / .6);
 }
 :root[data-theme="light"] [class~="placeholder:text-[#C8A96B]/45"]::placeholder,
 :root[data-theme="light"] [class~="placeholder:text-[#C8A96B]/55"]::placeholder {

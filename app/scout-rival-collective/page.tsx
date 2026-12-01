@@ -1519,7 +1519,8 @@ export default function ScoutRivalCollective() {
               */}
               <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{nombreEnMenu("/scout-rival-collective", "Cómo juega")}</h1>
 
-              <p className="mt-2 flex min-w-0 items-center gap-2.5 text-xl font-bold leading-tight text-white sm:text-2xl">
+              {/* <div>, no <p>: dentro van el escudo y el hueso de carga, que son <div> (un <div> en un <p> rompía la hidratación, error 418). */}
+              <div className="mt-2 flex min-w-0 items-center gap-2.5 text-xl font-bold leading-tight text-white sm:text-2xl">
                 {rivalActivo?.EQUIPO && (
                   <EscudoEquipo
                     nombre={rivalActivo.EQUIPO}
@@ -1535,7 +1536,7 @@ export default function ScoutRivalCollective() {
                   /* En el móvil el nombre salta de línea en vez de cortarse («Gimnàstic de T…», 10/11/2026). */
                   <span className="min-w-0 break-words sm:truncate">{rivalActivo?.EQUIPO || "Sin rival"}</span>
                 )}
-              </p>
+              </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/45">
                 <span>Informe del rival</span>
