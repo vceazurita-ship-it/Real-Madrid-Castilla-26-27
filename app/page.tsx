@@ -1095,7 +1095,7 @@ export default function Home() {
               17/11/2026 (ronda 21, fútbol): en el móvil el ⋮ (36 px a 8 px del
               borde) montaba sobre el canto derecho de las tarjetas: pr-12
               deja su carril libre; desde sm vuelve el margen de siempre. */}
-          <section className="space-y-6 pl-4 pr-12 py-4 pb-24 sm:space-y-8 sm:px-6 sm:py-6 sm:pb-24 xl:space-y-10 xl:py-10 xl:pb-24 xl:pl-10 xl:pr-[76px]">
+          <section className="space-y-6 px-4 py-4 pb-24 sm:space-y-8 sm:px-6 sm:py-6 sm:pb-24 xl:space-y-10 xl:py-10 xl:pb-24 xl:pl-10 xl:pr-[76px]">
             {admin && (
               /* Control segmentado: una sola pieza con dos opciones. */
               <div role="tablist" className="portada-celda inline-flex gap-1 p-1">

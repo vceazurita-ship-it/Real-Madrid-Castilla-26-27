@@ -79,7 +79,14 @@ export function traeEscudos(): Promise<Escudos> {
  * el mismo club. Si mañana asciende otro filial con otro nombre de fantasía,
  * se añade una línea.
  */
-const MISMO_CLUB: string[][] = [["Atlético Madrid B", "Atlético Madrileño"]];
+/* 01/12/2026: Opta los escribe «II» y BeSoccer «B», «Fabril»… (sin escudo en Estilos, Liga, la huella…). */
+const MISMO_CLUB: string[][] = [
+  ["Atlético Madrid B", "Atlético Madrileño"],
+  ["Villarreal II", "Villarreal B"],
+  ["Athletic Club II", "Bilbao Athletic", "Athletic Club B"],
+  ["Deportivo de A Coruña II", "Deportivo Fabril", "Deportivo B"],
+  ["Real Madrid II", "RM Castilla", "Real Madrid Castilla"],
+];
 
 const otrosNombresDe = (equipo: string) =>
   MISMO_CLUB.filter((grupo) => grupo.some((n) => mismoEquipo(n, equipo)))

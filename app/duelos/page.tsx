@@ -767,12 +767,13 @@ export default function DuelosPage() {
                   {new Date(proximo.cuando).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}
                 </span>
               )}
-              <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-0.5" role="group" aria-label="Quién tiene el balón">
+              {/* 01/12/2026 (S23): en el móvil, tres partes iguales a todo el ancho y textos cortos; se salía por la derecha. */}
+              <div className="grid w-full grid-cols-3 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:flex sm:w-auto" role="group" aria-label="Quién tiene el balón">
                 {(
                   [
-                    { key: "nuestro", label: "Balón: Castilla", corto: "Nuestro balón", color: "#C8A96B" },
-                    { key: "suyo", label: `Balón: ${equipoVisto || "rival"}`, corto: "Su balón", color: "#F29A8C" },
-                    { key: "ambos", label: "Los dos", corto: "Los dos", color: tinta(0.9) },
+                    { key: "nuestro", label: "Balón: Castilla", corto: "Nuestro", color: "#C8A96B" },
+                    { key: "suyo", label: `Balón: ${equipoVisto || "rival"}`, corto: "Suyo", color: "#F29A8C" },
+                    { key: "ambos", label: "Los dos", corto: "Ambos", color: tinta(0.9) },
                   ] as const
                 ).map((o) => (
                   <button
@@ -780,7 +781,7 @@ export default function DuelosPage() {
                     type="button"
                     aria-pressed={modo === o.key}
                     onClick={() => setModo(o.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${modo === o.key ? "bg-white/10" : "text-white/50 hover:text-white"}`}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:px-2.5 ${modo === o.key ? "bg-white/10" : "text-white/50 hover:text-white"}`}
                     style={modo === o.key ? { color: o.color } : undefined}
                   >
                     <CircleDot size={12} />
@@ -872,7 +873,7 @@ export default function DuelosPage() {
                                   {/* Los nombres delante y el puesto debajo (17/11/2026, ronda 20): el mismo rótulo que en las cajas de abajo. */}
                                   <span className="min-w-0">
                                     {i + 1}. {d.nuestros.map((j) => apellidoDe(j)).join(" y ")} <span className="font-normal text-white/50">vs</span> {d.suyos.map((j) => apellidoDe(j)).join(" y ")}
-                                    {esElQueDecide && <span className="ml-1.5 rounded-full border border-[#C8A96B]/50 px-1.5 py-px text-[11px] font-semibold text-[#C8A96B]">el que decide, como en el Plan</span>}
+                                    {esElQueDecide && <span className="mt-1 block w-fit rounded-full border border-[#C8A96B]/50 px-1.5 py-px text-[11px] font-semibold text-[#C8A96B] sm:ml-1.5 sm:mt-0 sm:inline">el que decide, como en el Plan</span>}
                                   </span>
                                   <b className="shrink-0 tabular-nums" style={{ color: (v ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(v)}</b>
                                 </span>

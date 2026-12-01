@@ -180,11 +180,12 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
           {equipo} {dato}: {queHacemos}.
         </p>
         {/* Tres cifras grandes con su mediana (16/11/2026, ronda 18, marketing): antes eran dos líneas de texto. */}
-        <div className="my-2 grid min-w-0 grid-cols-3 gap-1.5 sm:gap-2">
+        {/* 01/12/2026 (S23): en el móvil una cifra por fila (rótulo y pie a la izquierda, número a la derecha); en tres columnas el rótulo iba palabra a palabra. */}
+        <div className="my-2 grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-2">
           {cifras.map((c) => (
-            <div key={c.titulo} className="min-w-0 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 sm:px-3 sm:py-2">
+            <div key={c.titulo} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 sm:block sm:py-2">
               <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.08em] text-white/60">{c.titulo}</p>
-              <p className="text-xl font-black tabular-nums text-white sm:text-2xl">{coma(c.valor)}</p>
+              <p className="row-span-2 text-2xl font-black tabular-nums text-white">{coma(c.valor)}</p>
               <p className="text-[11px] leading-tight text-white/60 sm:text-[12px]">
                 {c.mediana != null ? `mediana ${coma(c.mediana)} · ` : ""}
                 {c.pie} · {c.mejor}
@@ -221,7 +222,7 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
       */}
       <ol
         aria-label={`Resultados de ${equipo} partido a partido`}
-        className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-1.5 lg:[grid-template-columns:var(--tira-cols)]"
+        className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] lg:[grid-template-columns:var(--tira-cols)]"
         style={{ "--tira-cols": `repeat(${Math.max(1, Math.ceil(partidos.length / Math.max(1, Math.ceil(partidos.length / 7))))}, minmax(0, 1fr))` } as React.CSSProperties}
       >
         {partidos.map((j) => {

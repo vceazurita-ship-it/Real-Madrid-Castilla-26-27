@@ -82,6 +82,47 @@ type ParteJornada = {
   saltada?: string;
 };
 
+/**
+ * 01/12/2026 (móvil): un fallo que trae una página de error en HTML
+ * («504 <html><head><title>504 Gateway Time-out…») se dice en una frase;
+ * el texto crudo queda tras «Ver detalle».
+ */
+const FRASE_HTTP: Record<string, string> = {
+  "500": "El servidor falló",
+  "502": "El servidor no respondió bien",
+  "503": "El servidor no estaba disponible",
+  "504": "El servidor tardó demasiado",
+  "429": "Demasiadas peticiones seguidas",
+  "404": "No se encontró lo que se pedía",
+  "403": "El servidor no dio permiso",
+  "401": "Hacía falta volver a entrar",
+};
+
+function textoLegible(texto: string): { frase: string; detalle?: string } {
+  if (!/<\s*(html|head|body|title|!doctype)/i.test(texto)) return { frase: texto };
+  const codigo = texto.match(/(4\d\d|5\d\d)/)?.[1];
+  const titulo = texto.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim();
+  const antes = texto.split(/<\s*(html|!doctype)/i)[0].replace(/(4\d\d|5\d\d)\s*$/, "").trim().replace(/[·:\-\s]+$/, "");
+  const base = codigo ? `${FRASE_HTTP[codigo] ?? "El servidor devolvió un error"} (${codigo})` : titulo || "El servidor devolvió una página de error";
+  return { frase: antes ? `${antes} · ${base}` : base, detalle: texto };
+}
+
+function TextoLegible({ texto }: { texto: string }) {
+  const { frase, detalle } = textoLegible(texto);
+  if (!detalle) return <>{texto}</>;
+  return (
+    <>
+      {frase}{" "}
+      <details className="inline">
+        <summary className="inline cursor-pointer text-white/55 underline decoration-white/25 underline-offset-2 hover:text-white">Ver detalle</summary>
+        <span className="mt-1 block max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-black/20 p-2 font-mono text-[11px] text-white/55 [overflow-wrap:anywhere]">
+          {detalle}
+        </span>
+      </details>
+    </>
+  );
+}
+
 /** "hace 12 min", "hace 3 h", "ayer". */
 function hace(iso: string | undefined, ahora: number) {
   if (!iso || !ahora) return "";
@@ -328,21 +369,27 @@ function EstadoLinea({
       )}
 
       {encargo?.hechoEn && (
-        <p className="flex items-start gap-1.5 text-white/45">
+        /* div y no p: el «Ver detalle» de un fallo es un <details>, que no puede ir dentro de un <p>. */
+        <div className="flex items-start gap-1.5 text-white/45">
           {encargo.ok === false ? (
             <AlertTriangle size={12} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
           ) : (
             <Check size={12} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden />
           )}
-          <span>
+          <span className="min-w-0">
             Última vez: <span className="text-white/65">{hace(encargo.hechoEn, ahora)}</span>
-            {encargo.resultado ? ` · ${encargo.resultado}` : ""}
+            {encargo.resultado ? (
+              <>
+                {" · "}
+                <TextoLegible texto={encargo.resultado} />
+              </>
+            ) : null}
             {/* Tras un fallo, de cuándo es lo que hay publicado. */}
             {encargo.ok === false && encargo.bienEn ? (
               <span className="text-white/65"> · Última que salió bien: {hace(encargo.bienEn, ahora)}</span>
             ) : null}
           </span>
-        </p>
+        </div>
       )}
 
       {encargo?.hechoEn && estado !== "en-marcha" && encargo.recorrido && encargo.recorrido.length > 0 && <RecorridoEncargo recorrido={encargo.recorrido} />}
@@ -370,7 +417,12 @@ function EstadoLinea({
               )}
               <span className="text-white/45">
                 <span className={seccion.ok ? "text-white/65" : "text-amber-200"}>{seccion.nombre}</span>
-                {seccion.detalle ? ` · ${seccion.detalle}` : ""}
+                {seccion.detalle ? (
+                  <>
+                    {" · "}
+                    <TextoLegible texto={seccion.detalle} />
+                  </>
+                ) : null}
               </span>
             </li>
           ))}
@@ -774,7 +826,7 @@ export default function AjustesPage() {
             {yo === false && <PuertaAjustes vuelta={vuelta} onEntra={entra} />}
 
             {yo && (
-              <div role="tablist" aria-label="Ajustes" className="mt-6 inline-flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
+              <div role="tablist" aria-label="Ajustes" className="mt-6 flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.03] p-1 [scrollbar-width:none] sm:inline-flex">
                 {(
                   [
                     ["encargos", "Poner al día"],
@@ -788,7 +840,7 @@ export default function AjustesPage() {
                     role="tab"
                     aria-selected={pestana === clave}
                     onClick={() => cambiaPestana(clave)}
-                    className={`min-h-[40px] rounded-xl px-4 text-sm font-semibold transition ${
+                    className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition sm:px-4 ${
                       pestana === clave ? "bg-[#C8A96B] text-black" : "text-white/65 hover:bg-white/5 hover:text-white"
                     }`}
                   >

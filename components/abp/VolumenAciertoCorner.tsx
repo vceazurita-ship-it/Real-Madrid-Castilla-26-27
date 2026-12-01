@@ -23,7 +23,7 @@
 |   acierto). Sin eso, «en la media».
 */
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Target } from "lucide-react";
 
 import { Panel } from "@/components/abp/ui";
@@ -58,6 +58,15 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
   const [equiposT, partidosT] = docs;
   const [encima, setEncima] = useState<string | null>(null);
+  /* 01/12/2026 (S23): el lienzo se dibuja al ancho real de la caja; a 360 px el viewBox de 640 dejaba los textos en 6 px. */
+  const [anchoCaja, setAnchoCaja] = useState(0);
+  const refCaja = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    setAnchoCaja(Math.round(el.getBoundingClientRect().width));
+    const ro = new ResizeObserver(([e]) => setAnchoCaja(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const datos = useMemo(() => {
     if (!equipo || !equiposT) return null;
@@ -94,16 +103,19 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   if (!datos) return null;
 
   const { puntos, rival, mediaX, mediaY, puestoX, puestoY, perfil } = datos;
-  const W = 640;
-  const H = 400;
-  const M = { l: 50, r: 18, t: 24, b: 46 };
+  /* En el móvil (caja < 520 px): lienzo a su ancho, sin rótulos de cuadrante ni nombres de otros equipos salvo el tocado; textos ≥ 11 px. */
+  const compacto = anchoCaja > 0 && anchoCaja < 520;
+  const W = compacto ? Math.max(280, anchoCaja) : 640;
+  const H = compacto ? Math.round(W * 0.8) : 400;
+  const M = compacto ? { l: 34, r: 10, t: 22, b: 40 } : { l: 50, r: 18, t: 24, b: 46 };
   const maxX = Math.max(...puntos.map((p) => p.x), mediaX) * 1.08;
   const minX = Math.max(0, Math.min(...puntos.map((p) => p.x), mediaX) * 0.9);
   const maxY = Math.max(...puntos.map((p) => p.y), mediaY, 1) * 1.12;
   const px = (v: number) => M.l + ((v - minX) / (maxX - minX || 1)) * (W - M.l - M.r);
   const py = (v: number) => M.t + (H - M.t - M.b) - (v / maxY) * (H - M.t - M.b);
-  const ticksX = Array.from({ length: 5 }, (_, i) => minX + ((maxX - minX) * i) / 4);
-  const ticksY = Array.from({ length: 5 }, (_, i) => (maxY * i) / 4);
+  const nTicks = compacto ? 3 : 5;
+  const ticksX = Array.from({ length: nTicks }, (_, i) => minX + ((maxX - minX) * i) / (nTicks - 1));
+  const ticksY = Array.from({ length: nTicks }, (_, i) => (maxY * i) / (nTicks - 1));
   const activo = puntos.find((p) => p.id === encima);
 
   const nombre = rival.nombre;
@@ -145,18 +157,18 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   return (
     <Panel id={id} title="Volumen o acierto en el córner" subtitle="Su córner a favor frente a los equipos de su grupo · Opta" icon={Target}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="min-w-0">
+        <div ref={refCaja} className="min-w-0">
           <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[760px] text-white" role="img" aria-label="Córners a favor por partido frente a goles de córner por cada 100 córners" onMouseLeave={() => setEncima(null)}>
             {ticksX.map((v) => (
               <g key={`x${v}`}>
                 <line x1={px(v)} x2={px(v)} y1={py(0)} y2={py(maxY)} stroke="currentColor" strokeOpacity={0.07} />
-                <text x={px(v)} y={py(0) + 16} textAnchor="middle" fontSize={12} fill="currentColor" fillOpacity={0.55}>{coma(v)}</text>
+                <text x={px(v)} y={py(0) + 16} textAnchor="middle" fontSize={compacto ? 11 : 12} fill="currentColor" fillOpacity={0.55}>{coma(v)}</text>
               </g>
             ))}
             {ticksY.map((v) => (
               <g key={`y${v}`}>
                 <line x1={px(minX)} x2={px(maxX)} y1={py(v)} y2={py(v)} stroke="currentColor" strokeOpacity={0.07} />
-                <text x={M.l - 6} y={py(v) + 4} textAnchor="end" fontSize={12} fill="currentColor" fillOpacity={0.55}>{coma(v)}</text>
+                <text x={M.l - 6} y={py(v) + 4} textAnchor="end" fontSize={compacto ? 11 : 12} fill="currentColor" fillOpacity={0.55}>{coma(v)}</text>
               </g>
             ))}
 
@@ -166,25 +178,27 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
             <text x={px(mediaX) + 4} y={M.t + 10} fontSize={11} fill="currentColor" fillOpacity={0.6}>{`media ${coma(mediaX)}`}</text>
             <text x={px(maxX) - 2} y={py(mediaY) - 5} textAnchor="end" fontSize={11} fill="currentColor" fillOpacity={0.6}>{`media ${coma(mediaY)}`}</text>
 
-            {/* Los cuadrantes. */}
+            {/* Los cuadrantes (fuera en el móvil: la lectura va escrita al lado). */}
+            {!compacto && <>
             <text x={px(minX) + 6} y={M.t + 10} fontSize={11} fontWeight={700} letterSpacing="0.1em" fill="currentColor" fillOpacity={0.45}>ACIERTO</text>
             <text x={px(maxX) - 4} y={M.t + 24} textAnchor="end" fontSize={11} fontWeight={700} letterSpacing="0.1em" fill="currentColor" fillOpacity={0.45}>VOLUMEN Y ACIERTO</text>
             <text x={px(maxX) - 4} y={py(0) - 6} textAnchor="end" fontSize={11} fontWeight={700} letterSpacing="0.1em" fill="currentColor" fillOpacity={0.45}>VOLUMEN</text>
+            </>}
 
             {[...puntos].sort((a, b) => Number(a.id === rival.id) - Number(b.id === rival.id)).map((p) => {
               const esRival = p.id === rival.id;
               const visto = esRival || encima === p.id;
               return (
                 <g key={p.id} onMouseEnter={() => setEncima(p.id)} onClick={() => setEncima(p.id)} style={{ cursor: "pointer" }}>
-                  <circle cx={px(p.x)} cy={py(p.y)} r={esRival ? 8 : 5} fill={esRival ? ORO : "currentColor"} fillOpacity={esRival ? 1 : encima === p.id ? 0.8 : 0.35} stroke={esRival ? "var(--background)" : "none"} strokeWidth={2}>
+                  <circle cx={px(p.x)} cy={py(p.y)} r={esRival ? (compacto ? 7 : 8) : compacto ? 4 : 5} fill={esRival ? ORO : "currentColor"} fillOpacity={esRival ? 1 : encima === p.id ? 0.8 : 0.35} stroke={esRival ? "var(--background)" : "none"} strokeWidth={2}>
                     <title>{`${p.nombre} · ${coma(p.x)} córners por partido · ${coma(p.y)} goles por 100 córners (${p.goles} en ${p.corners})`}</title>
                   </circle>
                   <circle cx={px(p.x)} cy={py(p.y)} r={13} fill="transparent" />
                   {visto && (
                     <text
-                      x={px(p.x) > W - 170 ? px(p.x) - 12 : px(p.x) + 12}
+                      x={px(p.x) > W - (compacto ? 110 : 170) ? px(p.x) - 12 : px(p.x) + 12}
                       y={py(p.y) < M.t + 20 ? py(p.y) + 16 : py(p.y) - 8}
-                      textAnchor={px(p.x) > W - 170 ? "end" : "start"}
+                      textAnchor={px(p.x) > W - (compacto ? 110 : 170) ? "end" : "start"}
                       fontSize={esRival ? 14 : 12}
                       fontWeight={esRival ? 800 : 600}
                       fill="currentColor"
@@ -197,8 +211,8 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
               );
             })}
 
-            <text x={(M.l + W - M.r) / 2} y={H - 8} textAnchor="middle" fontSize={12} fontWeight={700} letterSpacing="0.08em" fill="currentColor" fillOpacity={0.75}>CÓRNERS A FAVOR POR PARTIDO</text>
-            <text x={13} y={(M.t + H - M.b) / 2} textAnchor="middle" fontSize={12} fontWeight={700} letterSpacing="0.08em" fill="currentColor" fillOpacity={0.75} transform={`rotate(-90 13 ${(M.t + H - M.b) / 2})`}>GOLES POR 100 CÓRNERS</text>
+            <text x={(M.l + W - M.r) / 2} y={H - 8} textAnchor="middle" fontSize={compacto ? 11 : 12} fontWeight={700} letterSpacing="0.08em" fill="currentColor" fillOpacity={0.75}>{compacto ? "CÓRNERS POR PARTIDO" : "CÓRNERS A FAVOR POR PARTIDO"}</text>
+            <text x={compacto ? 10 : 13} y={(M.t + H - M.b) / 2} textAnchor="middle" fontSize={compacto ? 11 : 12} fontWeight={700} letterSpacing="0.08em" fill="currentColor" fillOpacity={0.75} transform={`rotate(-90 ${compacto ? 10 : 13} ${(M.t + H - M.b) / 2})`}>GOLES POR 100 CÓRNERS</text>
           </svg>
           <p className="mt-1 min-h-[1.25rem] text-[12px] text-white/60">
             {activo && activo.id !== rival.id

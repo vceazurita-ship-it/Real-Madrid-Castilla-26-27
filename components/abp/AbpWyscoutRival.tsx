@@ -1489,7 +1489,7 @@ export function AbpWyscoutRival({
               <table className="mt-1.5 w-full table-fixed text-sm text-white/85">
                 <thead>
                   <tr className="text-left text-[11px] text-white/50">
-                    <th className="w-[24%] py-0.5 pr-2 font-semibold" />
+                    <th className="w-[22%] py-0.5 pr-2 font-semibold sm:w-[24%]" />
                     <th className="py-0.5 pr-2 font-semibold">Los suyos (a favor)</th>
                     <th className="py-0.5 font-semibold">Los que le sacan (en contra)</th>
                   </tr>
@@ -1511,13 +1511,14 @@ export function AbpWyscoutRival({
 
                         return (
                           <td key={i} className="py-1.5 pr-2">
-                            <span className="font-semibold tabular-nums text-white">{cifra1(fila.valor, fila.unidad)}</span>
+                            {/* 01/12/2026 (S23): cifra grande y la mediana debajo en el móvil; en línea desde sm. */}
+                            <span className="text-base font-semibold tabular-nums text-white sm:text-sm">{cifra1(fila.valor, fila.unidad)}</span>
                             {total != null && (
                               <span className="ml-1 text-[11px] text-white/55">
                                 ({total} en {fila.partidos})
                               </span>
                             )}
-                            <span className="ml-1.5 text-[11px] text-white/55">mediana {cifra1(fila.mediana, fila.unidad)}</span>
+                            <span className="block text-[11px] text-white/55 sm:ml-1.5 sm:inline">mediana {cifra1(fila.mediana, fila.unidad)}</span>
                             <span
                               className="block text-[11px]"
                               style={{

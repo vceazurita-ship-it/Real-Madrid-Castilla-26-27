@@ -137,6 +137,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Equipos y jugadores con enlace", es: "En Clasificación justa y en Partidos parecidos el equipo lleva a su Ficha del rival si es de nuestro grupo; el Castilla y los de fuera, a «Un equipo de un vistazo». Un rival de liga trae accesos a su ficha, cómo juega, su balón parado y sus goles; en el once, «Ficha →» de cada elegido; en Nuestro balón parado, enlace al ABP del partido con vídeo. Arriba va la tira de «Datos y liga» como en las demás pantallas", cuenta: "EtiquetaEquipo (enlace, hrefEquipo), PanelEquipo, PanelOnce, PanelAbpPropio" },
           { que: "Bajar o cambiar de vista", es: "Los saltos dentro de la página son enlaces con «↓» y subrayado; las cajas cambian de vista. Antes se veían iguales" },
+          { que: "Escudos de Opta", es: "Villarreal II, Athletic II, Depor II y el Castilla ya salen con su escudo en Estilos, Liga y la huella táctica (Opta los llama «II» y BeSoccer «B», «Fabril»…)", cuenta: "MISMO_CLUB en lib/data-analisis/escudos.ts" },
+          { que: "Huella táctica con la última jornada", es: "Se rehace cada mañana después de guardar los partidos de la víspera (antes el lunes de madrugada, antes de que llegaran: faltaba la jornada). Se bajaron los 7 partidos que faltaban (4 del Zaragoza, Extremadura–Depor II, Gimnàstic–Villarreal II y Hércules–Teruel)", cuenta: "scripts/opta-directo-vigia.cjs (huella tras el repaso) y opta-huella.mjs" },
         ],
       },
       {
@@ -486,6 +488,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Informe post y previo desde el menú", es: "«Informe post» (Partido jugado) y «Informe previo» (Partido) abren aquí el informe del partido ya elegido: el post, del micro anterior; la previa, del de hoy. Funciona también si ya se está en Microciclo, no cambia el micro elegido y recargar no lo vuelve a abrir. También el atajo «Informe post» de la portada tras el partido", cuenta: "?informe=post|previa en app/microcycles/page.tsx; prop momento de InformePartidoDialog" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "El nombre del día", es: "El titular usa la misma regla que la portada y los calendarios: los dos días después de un partido son MD+1 y MD+2 (si el próximo queda a más de dos días); antes salía MD-5 el mismo martes que la portada llamaba MD+2", cuenta: "mdDelCalendario de lib/microciclo/semana-de-hoy.ts" },
+          { que: "En el móvil", es: "El carrusel de micros enseña tarjetas enteras y los botones del micro van con el mismo estilo" },
         ],
       },
       {
@@ -604,6 +607,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
+          { que: "En el móvil", es: "La descarga es un botón bajo el título (flotante desde la tableta); gol u ocasión con los 8 últimos y la cifra en una línea; el mapa de saques sin marco intermedio" },
         ],
       },
       {
@@ -753,6 +757,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
+          { que: "En el móvil", es: "La descarga es un botón bajo el título (flotante desde la tableta); gol u ocasión con los 8 últimos y la cifra en una línea; el mapa de saques sin marco intermedio" },
         ],
       },
       {
@@ -863,6 +868,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
+          { que: "En el móvil", es: "La descarga es un botón bajo el título (flotante desde la tableta); gol u ocasión con los 8 últimos y la cifra en una línea; el mapa de saques sin marco intermedio" },
         ],
       },
       {
@@ -970,6 +976,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
+          { que: "En el móvil", es: "La descarga es un botón bajo el título (flotante desde la tableta); gol u ocasión con los 8 últimos y la cifra en una línea; el mapa de saques sin marco intermedio" },
         ],
       },
       {
@@ -1168,6 +1175,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Balón parado», como «Pizarra ABP». Antes estaba en «Balón Parado» como «Pizarra ABP». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "En el móvil y la tableta", es: "En el móvil la lámina es una miniatura para mirar («Ver la lámina en grande» la amplía): no salen los huecos vacíos y la lista de puestos no se pulsa. En la tableta todo sigue editable (la lista de puestos también) y los huecos vacíos tienen una zona de toque más grande. Se edita cómodo en la tableta o el portátil" },
+          { que: "Letra", es: "La condensada sólo en la lámina; botones y formularios con la letra de la app" },
         ],
       },
       {
@@ -1349,6 +1357,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Título", es: "«Ficha del jugador», como en el menú; debajo, el jugador abierto" },
+          { que: "En el móvil", es: "Rótulos de las cifras sin partir palabras; a quién toca seguir en una lista uniforme (nombre, días y Registrar); evolución semanal con las 8 últimas" },
+          { que: "Radiografía en el móvil", es: "Sin números ni leyenda: cada cuña con su nombre, cifra y percentil al lado; «Dato · Percentil» elige la cifra grande (el largo es siempre el percentil). Se abre también con el apodo en la dirección («Lamini»)" },
         ],
       },
       {
@@ -1511,6 +1521,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "En el móvil", es: "Rótulos de las cifras sin partir palabras; a quién toca seguir en una lista uniforme (nombre, días y Registrar); evolución semanal con las 8 últimas" },
         ],
       },
       {
@@ -1691,6 +1702,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Valoraciones». Antes estaba en «Jugador» como «Valoraciones». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "En el móvil", es: "Pestañas en carril con fundido; en la nube sólo se rotulan el primero, el último y el de más minutos" },
         ],
       },
       {
@@ -1876,6 +1888,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "El once a medias, igual en todas", es: "Con el once del rival marcado a medias (de 1 a 10 titulares), Ficha del rival, Duelos, Sus jugadores en vídeo y los onces de la pizarra lo completan con la misma cuenta: el once sugerido con los marcados dentro. Antes Duelos completaba el hueco por minutos y el último titular podía salir distinto", cuenta: "lib/duelos-onces.ts (onceProbableDelRival, con `fijos` como onceSugeridoVivo de app/rivals/page.tsx)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Quién tiene el balón", es: "Nuestro · Suyo · Ambos, a todo el ancho en el móvil" },
         ],
       },
       {
@@ -2032,6 +2045,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Inicio», como «Sala de partido». Antes no estaba en el menú: sólo se llegaba desde la portada o con la dirección. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Marcador en el móvil", es: "Nombre corto (abreviado si es muy largo) y goles, tarjetas y cambios con apellido debajo, a dos columnas" },
         ],
       },
       {
@@ -2183,6 +2197,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Otras ligas». Antes no estaba en el menú: sólo se llegaba desde la portada o con la dirección. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Tablas anchas y radiografía", es: "La primera columna queda fija y un fundido avisa de que hay más; la radiografía ya no sale casi transparente en el móvil" },
         ],
       },
       {
@@ -2246,6 +2261,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Filtros en el móvil", es: "Los desplegables bajan de línea en vez de estrecharse hasta no poder usarse" },
           { que: "Jugadores o Equipos", es: "Se cambia con las pestañas de la tira; ya no hay un interruptor repetido arriba" },
+          { que: "En el móvil", es: "El nombre de la métrica entero arriba y cifra, P y fuente debajo (↓ = menos es mejor); en equipos una fila por fuente; filtros a una columna" },
         ],
       },
       {
@@ -2309,6 +2325,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Jugadores o Equipos", es: "Se cambia con las pestañas de la tira; ya no hay un interruptor repetido arriba" },
+          { que: "En el móvil", es: "El nombre de la métrica entero arriba y cifra, P y fuente debajo (↓ = menos es mejor); en equipos una fila por fuente; filtros a una columna" },
         ],
       },
       {
@@ -2493,6 +2510,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Clasificación». Antes estaba en «Análisis» como «Histórico Competición». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Puesto tras cada jornada", es: "Rótulos legibles en el móvil; la banda dorada marca ascenso y promoción" },
         ],
       },
       {
@@ -2612,6 +2630,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "Dibujo puesto en la ficha", es: "Bajo el plan, junto al dibujo de referencia de BeSoccer, si en la ficha del rival hay puesto otro dibujo lo dice en oro («En su ficha está puesto el 3-4-3»): es el que usan Ficha del rival, Duelos y la pizarra", cuenta: "useRivalOnce(rival).doc.dibujo frente a useContrasteRival (BeSoccer)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Paneles de Opta del rival", es: "Tercios, líneas, progresión, repliegue, balón a la espalda y velocidad cuentan sólo partidos terminados: uno que se quedó a medias en Opta ya no cuenta como entero", cuenta: "terminado() de lib/opta-archivo.ts" },
         ],
       },
       {
@@ -2843,6 +2862,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Partido jugado», como «Coding». Antes estaba en «Análisis» como «Coding de Partido». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
+          { que: "En el móvil", es: "«Elegir vídeo» en una tarjeta y cada corte con el nombre arriba y número y duración debajo" },
         ],
       },
       {
@@ -2973,6 +2993,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Accesos sin repetir", es: "La tira de accesos del rival ya no repite lo que está en las pestañas de Próximo rival ni la propia pantalla; el Plan va como un chip más, sin oro" },
           { que: "Menos capas de enlaces", es: "Fuera la línea «Cómo llega · Cómo juega · Sus centros» y «Sus goles ›», que repetían la tira. En el móvil se ven los tres vídeos y lo demás está en «Más»" },
+          { que: "Fila de rivales en la tableta", es: "«Ir a rival…» en su renglón: los chips ya no se montan" },
+          { que: "Paneles de Opta del rival", es: "Tercios, líneas, progresión, repliegue, balón a la espalda y velocidad cuentan sólo partidos terminados: uno que se quedó a medias en Opta ya no cuenta como entero", cuenta: "terminado() de lib/opta-archivo.ts" },
         ],
       },
       {
@@ -3268,6 +3290,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Plan y Pizarra ABP", es: "Están sólo en la tira de accesos del rival, como un chip más (antes también como botones grandes)" },
           { que: "Título y accesos", es: "«Cómo juega»; el rival va debajo, grande y con su escudo. En la fila de accesos ya no está «Sus goles ›» (está en la tira de la sección)" },
+          { que: "En el móvil", es: "Las cifras una por fila, los partidos en dos columnas y, en Rival por tercios, altura defensiva y media en barras debajo" },
+          { que: "Paneles de Opta del rival", es: "Tercios, líneas, progresión, repliegue, balón a la espalda y velocidad cuentan sólo partidos terminados: uno que se quedó a medias en Opta ya no cuenta como entero", cuenta: "terminado() de lib/opta-archivo.ts" },
         ],
       },
       {
@@ -3546,6 +3570,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Letra mínima", es: "Las etiquetas pequeñas (9-10 px) pasan a 11 px para que se lean en el móvil" },
+          { que: "Volumen o acierto en el móvil", es: "Sólo se rotulan el rival y las medias (toca un punto para ver quién es); la cifra grande y la mediana debajo" },
         ],
       },
       {
@@ -3824,6 +3849,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Viaje». Antes estaba en «Operativa» como «Desplazamiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Letra y horario", es: "La letra de la app en toda la pantalla (las hojas A4 siguen igual) y el horario del día como lista en el móvil" },
         ],
       },
       {
@@ -3928,6 +3954,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Emocional». Antes estaba en «Jugador» como «Emocional». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Radares en el móvil", es: "Uno a todo el ancho, «1 de 6» arriba y las seis líneas en una fila que se desliza" },
         ],
       },
       {
@@ -4024,6 +4051,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Identidad», como «Modelo de juego». Antes estaba en «Identidad» como «Identidad de Juego». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Barras de cada principio", es: "Una por partido, siempre dentro de la tarjeta, también en el móvil" },
         ],
       },
       {
@@ -4170,6 +4198,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Club», como «Quiniela». Antes estaba en «Operativa» como «Quiniela de la Semana». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Cifras del ranking", es: "La cifra grande y el nombre debajo, sin cortar; en el móvil la tabla deja nombre, acierto y Ganadas y se desliza" },
         ],
       },
       {
@@ -4274,6 +4303,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Club», como «Apuestas del staff». Antes estaba en «Operativa» como «Apuestas del staff». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "A favor y en contra", es: "En el móvil, uno debajo del otro con los nombres enteros" },
         ],
       },
       {
@@ -4541,6 +4571,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "En pantalla táctil", es: "La barra de correctas y mejorables mide 32 px de alto y cada marca de la línea de tiempo tiene una zona de toque más grande" },
           { que: "Enlaces al jugador y al rival", es: "Van por el mismo camino que en el resto de la web (hrefJugador / hrefEquipo): la ficha se abre siempre con el jugador elegido" },
+          { que: "Titular y cifras", es: "El objetivo se lee entero; Correctas, Mejorables y Revisadas en una fila; el aviso a todo el ancho con su botón debajo" },
         ],
       },
       {
@@ -4675,6 +4706,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Atajos: menos y la sesión primero", es: "Los del día y como mucho dos de siempre. De MD-4 a MD-1, la Sesión de hoy la primera y, el MD-1, la Pizarra ABP en vez de Duelos; tras el partido, también el Informe post. «Todas las áreas» agrupa por las secciones del menú", cuenta: "components/portada/PanelHoy.tsx (momentoDeHoy); components/ui/ModulesExplorer.tsx" },
           { que: "Buscar: adónde lleva", es: "En Ctrl+K cada rival y cada jugador dice en gris adónde lleva (Ficha del rival, Ficha del jugador), y el próximo rival trae también «Real Jaén › Cómo juega», «› Su balón parado», «› Sus goles» y «› Plan de partido». Penalti, portero y lanzador llevan a Su balón parado y Sus goles" },
           { que: "Lo de hoy, sin repetir", es: "La tarjeta del partido lleva lo principal del día (de MD-4 a MD-2: Sesión de hoy, Cómo juega, Su balón parado y Plan; tras el partido, Informe post —que abre ya el informe—, Análisis de datos y Clasificación) y los Atajos sólo lo que la completa, con las mismas reglas: ya no hay dos listas que se contradigan" },
+          { que: "Samsung y móviles estrechos", es: "Márgenes iguales a los dos lados (se quitó la reserva para el botón ⋮), sin la línea «RM Castilla» cortada en la cabecera, sin que el modo oscuro del navegador repinte la web ni infle la letra" },
         ],
       },
       {
@@ -4842,6 +4874,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Qué sesión se abre", es: "Sin elegir nada, la de hoy; si no hay, la próxima con tareas planificadas en el microciclo; si tampoco, la última guardada. Si el día que toca no tiene sesión, arriba sale el día, el MD y sus tareas con «Crear la sesión» y «Ver la última guardada». ?fecha= abre la de ese día" },
+          { que: "Tareas planificadas", es: "Tipo en negrita y formato, minutos y contenido en una segunda línea" },
         ],
       },
       {
@@ -5004,6 +5037,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Casillas de «Repetir»", es: "Casilla y nombre van juntos: se marca tocando el nombre (en el móvil la casilla sola medía 20 px)" },
           { que: "Ocupación del almacén", es: "La cifra de megas se lee también en el modo día (el verde claro daba muy poco contraste)" },
+          { que: "Errores del servidor", es: "Una página de error se resume en una frase con su código («El servidor tardó demasiado (504)»); el original, en «Ver detalle». Pestañas en un solo renglón" },
         ],
       },
       {
@@ -5097,6 +5131,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Club», como «Tareas y alertas». Antes estaba en «Operativa» como «Tareas y alertas». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Tarjetas de día", es: "Mismo estilo que las de «Silenciadas»" },
         ],
       },
       {
@@ -5215,6 +5250,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Club», como «Material semanal». Antes estaba en «Operativa» como «Repositorio semanal». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Material en el móvil", es: "Los nombres de archivo ya no se parten a mitad de palabra y la tira de semanas se abre en la actual" },
         ],
       },
       {
@@ -5356,6 +5392,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Cultura y valores» (sección «Identidad»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cultura» · «Votación de valores». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "Chips", es: "La nota de minutos va debajo del chip; cada valor con dos chips iguales (Sus conductas y Seguimiento)" },
         ],
       },
       {
@@ -5421,6 +5458,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
           { que: "Enlaces al jugador y al rival", es: "Van por el mismo camino que en el resto de la web (hrefJugador / hrefEquipo): la ficha se abre siempre con el jugador elegido" },
+          { que: "En el móvil", es: "Rótulos de las cifras sin partir palabras; a quién toca seguir en una lista uniforme (nombre, días y Registrar); evolución semanal con las 8 últimas" },
         ],
       },
       {
@@ -5502,6 +5540,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Club», como «Calendario del club». Antes estaba en «Operativa» como «Calendario Operativa». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Cómo se lee", es: "La clave de colores a la vista y el resto plegado; los enlaces del partido en una columna en el móvil" },
         ],
       },
       {
@@ -5998,6 +6037,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Admin», como «Escudos de la liga». Antes estaba en «Operativa» como «Escudos de la liga». Sólo la ve el administrador. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
+          { que: "Enlaces de cada escudo", es: "En el móvil se ven Ficha y Sus goles; ABP, Plan y Quiniela tras «Más»" },
         ],
       },
       {
@@ -6059,6 +6099,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Título", es: "Robos, Pérdidas o Faltas, como sus pestañas; el nombre largo va debajo" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "En el móvil", es: "«A un toque» en una fila que se desliza; en Faltas el partido a todo el ancho" },
         ],
       },
       {
@@ -6166,6 +6207,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Título", es: "Robos, Pérdidas o Faltas, como sus pestañas; el nombre largo va debajo" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "En el móvil", es: "«A un toque» en una fila que se desliza; en Faltas el partido a todo el ancho" },
         ],
       },
       {
@@ -6264,6 +6306,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Título", es: "Robos, Pérdidas o Faltas, como sus pestañas; el nombre largo va debajo" },
           { que: "Pestañas en el móvil", es: "Si las pestañas no caben, el borde se difumina y sale una flecha para ver las demás; la activa queda centrada" },
+          { que: "En el móvil", es: "«A un toque» en una fila que se desliza; en Faltas el partido a todo el ancho" },
         ],
       },
       {
@@ -6744,6 +6787,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Identidad», como «Perfil por puesto». Antes estaba en «Identidad» como «Identidad Posicional». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Enlaces al jugador y al rival", es: "Van por el mismo camino que en el resto de la web (hrefJugador / hrefEquipo): la ficha se abre siempre con el jugador elegido" },
+          { que: "Chips", es: "La nota de minutos va debajo del chip; cada valor con dos chips iguales (Sus conductas y Seguimiento)" },
         ],
       },
       {

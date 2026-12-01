@@ -51,8 +51,9 @@ function Puerta() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#0B0F14] px-4 py-10 text-white">
-      <div className="w-full max-w-md">
+    /* 01/12/2026 (S23): el fondo llega hasta abajo, también sobre el hueco que el body deja al botón flotante (sin banda de otro tono); y «Entrar» centrado. */
+    <main className="flex min-h-dvh items-center justify-center bg-[#0B0F14] px-4 py-10 text-white max-md:-mb-[3.25rem] max-md:pb-[calc(2.5rem+3.25rem)]">
+      <div className="w-full max-w-md [&_button[type=submit]]:justify-center">
         <div className="mb-6 flex flex-col items-center text-center">
           <Image src="/logo.png" alt="" width={72} height={72} priority className="h-[72px] w-[72px] object-contain" />
           <h1 className="mt-3 text-2xl font-black uppercase tracking-[0.12em] text-[#C8A96B]">Real Madrid Castilla</h1>
@@ -117,7 +118,7 @@ function Puerta() {
                 className="mt-1 block w-full rounded-lg border border-white/15 bg-white/[0.05] px-3 py-2.5 text-[15px] text-white"
               />
             </label>
-            <div className="mt-4">
+            <div className="mt-4 [&>button]:w-full">
               <Button type="submit" tone="primary" icon={Users} disabled={enviando}>
                 {enviando ? "Un momento…" : "Entrar"}
               </Button>

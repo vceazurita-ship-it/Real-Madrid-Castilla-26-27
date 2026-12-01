@@ -130,9 +130,11 @@ export function useAncho() {
 
 /** «menos es mejor», junto a una métrica cuyo percentil va invertido. */
 export function MenosEsMejor() {
+  /* 01/12/2026 (S23): en el móvil una «↓» pequeña; el texto entero desde sm. */
   return (
-    <span className="shrink-0 text-[10px] text-white/45" title="Menos es mejor: el percentil ya está invertido (P90 = de los que menos)">
-      (menos es mejor)
+    <span className="ml-1 shrink-0 whitespace-nowrap text-[10px] text-white/45" title="Menos es mejor: el percentil ya está invertido (P90 = de los que menos)">
+      <span aria-hidden className="sm:hidden">↓</span>
+      <span className="sr-only sm:not-sr-only">(menos es mejor)</span>
     </span>
   );
 }

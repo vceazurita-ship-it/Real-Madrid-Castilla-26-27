@@ -2878,7 +2878,10 @@ export default function PizarraAbpPage() {
 
   return (
     <main
-      className={`min-h-screen bg-[#0B0F14] text-white ${barlowCondensed.className}`}
+      /* 01/12/2026 (S23): el cromo de la pantalla (botones, formularios) con la
+         letra normal, como el resto de la app; la condensada, sólo en la lámina
+         (y en lo que se exporta, que la pone por su cuenta). */
+      className="min-h-screen bg-[#0B0F14] text-white"
       style={
         {
           "--fuente-pizarra": barlowCondensed.style.fontFamily,
@@ -3857,7 +3860,7 @@ export default function PizarraAbpPage() {
 
                     {/* 12/11/2026 (jueces): en el móvil, la miniatura lleva su propio
                         «ampliar» encima, a un toque del pulgar (44 px). */}
-                    <div className="relative" ref={laminaPantalla}>
+                    <div className={`relative ${barlowCondensed.className}`} ref={laminaPantalla}>
                     <button
                       type="button"
                       data-fuera-de-exportar="si"
@@ -4290,6 +4293,7 @@ export default function PizarraAbpPage() {
       )}
 
       {tablero && proyectando != null && (
+        <div className={`contents ${barlowCondensed.className}`}>
         <ProyectaPizarra
           slides={tablero.slides}
           inicial={proyectando}
@@ -4302,6 +4306,7 @@ export default function PizarraAbpPage() {
             setPedida(indice);
           }}
         />
+        </div>
       )}
 
       {tablero && cambiando && (

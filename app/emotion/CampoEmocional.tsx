@@ -720,7 +720,17 @@ function RadaresEnCampo({
 
   /* Carrusel del teléfono: qué tarjeta se ve, para el índice de arriba. */
   const pista = useRef<HTMLDivElement | null>(null);
+  const fila = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(0);
+
+  /* 01/12/2026 (S23): los seis botones van en una fila que se desplaza; el
+     encendido se trae a la vista sin mover la página. */
+  const centraBoton = (i: number) => {
+    const caja = fila.current;
+    const boton = caja?.children[i] as HTMLElement | undefined;
+    if (!caja || !boton) return;
+    caja.scrollTo({ left: boton.offsetLeft - (caja.clientWidth - boton.offsetWidth) / 2, behavior: "smooth" });
+  };
 
   const alDeslizar = () => {
     const el = pista.current;
@@ -729,7 +739,9 @@ function RadaresEnCampo({
     const primera = el.children[0] as HTMLElement;
     const centro = el.scrollLeft + el.clientWidth / 2;
     const paso = primera.offsetWidth + 12;
-    setVisible(Math.max(0, Math.min(zonas.length - 1, Math.round((centro - primera.offsetLeft - primera.offsetWidth / 2) / paso))));
+    const i = Math.max(0, Math.min(zonas.length - 1, Math.round((centro - primera.offsetLeft - primera.offsetWidth / 2) / paso)));
+    if (i !== visible) centraBoton(i);
+    setVisible(i);
   };
 
   const irA = (i: number) => {
@@ -737,6 +749,7 @@ function RadaresEnCampo({
     if (!tarjeta || !pista.current) return;
 
     pista.current.scrollTo({ left: tarjeta.offsetLeft - (pista.current.clientWidth - tarjeta.offsetWidth) / 2, behavior: "smooth" });
+    centraBoton(i);
     setVisible(i);
   };
 
@@ -761,8 +774,12 @@ function RadaresEnCampo({
         </div>
       ) : (
         <>
-          {/* Índice del carrusel: las seis líneas a la vista, la que se ve encendida. */}
-          <div className="relative flex flex-wrap justify-center gap-1.5 px-3 pt-3 sm:hidden" role="tablist" aria-label="Radares por línea">
+          {/* Índice del carrusel: «1 de 6» arriba y las seis líneas en una sola fila
+              que se desplaza (01/12/2026, S23: antes, dos renglones de chips). */}
+          <p className="relative px-3 pt-3 text-[11px] tabular-nums sm:hidden" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }} aria-live="polite">
+            <span className="font-semibold">{visible + 1} de {zonas.length}</span> · desliza para ver el resto
+          </p>
+          <div ref={fila} className="sin-barra relative flex gap-1.5 overflow-x-auto overscroll-x-contain px-3 pt-2 sm:hidden" role="tablist" aria-label="Radares por línea">
             {zonas.map((z, i) => (
               <button
                 key={z.clave}
@@ -770,7 +787,7 @@ function RadaresEnCampo({
                 role="tab"
                 aria-selected={visible === i}
                 onClick={() => irA(i)}
-                className="rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition"
+                className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-semibold transition"
                 style={
                   visible === i
                     ? { background: "#C8A96B", color: "#0B0F14" }
@@ -788,15 +805,12 @@ function RadaresEnCampo({
             className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain p-3 sin-barra sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:p-5 xl:grid-cols-4"
           >
             {zonas.map((z, i) => (
-              <div key={z.clave} className={`w-[86%] shrink-0 snap-center sm:w-auto ${z.sitio}`} aria-label={`${z.titulo}, ${i + 1} de ${zonas.length}`}>
+              <div key={z.clave} className={`w-full shrink-0 snap-center sm:w-auto ${z.sitio}`} aria-label={`${z.titulo}, ${i + 1} de ${zonas.length}`}>
                 <RadarLinea titulo={z.titulo} jugadores={z.jugadores} teamAverage={teamAverage} tumbada={z.tumbada} elegido={elegido} onElegir={onElegir} />
               </div>
             ))}
           </div>
 
-          <p className="relative pb-3 text-center text-[11px] tabular-nums sm:hidden" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }} aria-hidden>
-            {visible + 1} de {zonas.length} · desliza para ver el resto
-          </p>
         </>
       )}
     </CampoTecnologico>

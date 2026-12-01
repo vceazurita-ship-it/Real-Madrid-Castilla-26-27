@@ -23,7 +23,7 @@ import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/Enlaces
  * pantalla dice siempre cuántos ha encontrado.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, Copy, Download, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
@@ -698,9 +698,9 @@ export default function EscudosPage() {
                               </>
                             )}
                           </h3>
-                          {/* 16/11/2026: margen a la derecha en el móvil para que el ⋮ flotante no tape la segunda columna. */}
+                          {/* 01/12/2026 (S23): sin el pr-7 (dejaba 35 px vacíos) y todas las tarjetas de una fila, del mismo alto. */}
                           {/* 27/11/2026 (marketing, ronda 11): alto automático (items-start): los equipos sin partido ya no dejan un hueco en blanco bajo el nombre. */}
-                          <div className="grid grid-cols-2 items-start gap-3 pr-7 sm:grid-cols-4 sm:pr-0 lg:grid-cols-5">
+                          <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-4 lg:grid-cols-5">
                             {tanda.map((uno) => (
                               <figure
                                 key={uno.url}
@@ -807,7 +807,7 @@ export default function EscudosPage() {
                                 {/* 20/11/2026 (ronda 4, marketing): a 12 px y en oro claro; y su ABP y, si es nuestro rival, el plan. */}
                                 {/* 20/11/2026 (ronda 5, marketing): el mismo menú en todo equipo de nuestro grupo (también el próximo rival, que no sale en la quiniela); los del otro grupo, sólo su ficha: no tenemos sus goles ni su ABP. */}
                                 {!esNuestro(uno.equipo) && (jornada.partidos.get(uno.equipo) || uno.equipo === proximoRival || planDe(uno.equipo)) ? (
-                                  <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+                                  <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0">
                                     {/* 27/11/2026 (marketing): «Ficha» también en el menú, como en las apuestas. */}
                                     <Link
                                       href={`/rivals?equipo=${encodeURIComponent(uno.equipo)}`}
@@ -827,6 +827,8 @@ export default function EscudosPage() {
                                         ▶ Sus goles
                                       </BotonGolesEnVideo>
                                     </span>
+                                    {/* 01/12/2026 (S23): ABP, Plan y Quiniela, en el móvil tras «Más»; la tarjeta ya no mide el triple. */}
+                                    <MasEnlaces>
                                     <Link
                                       href={`/scout-rival-abp?equipo=${encodeURIComponent(uno.equipo)}`}
                                       title={`El balón parado de ${uno.equipo}`}
@@ -856,6 +858,7 @@ export default function EscudosPage() {
                                         Quiniela
                                       </Link>
                                     ) : null}
+                                    </MasEnlaces>
                                   </div>
                                 ) : null}
                                 {/* El marco oro, explicado (10/11/2026). */}
@@ -904,4 +907,26 @@ export default function EscudosPage() {
 /* 27/11/2026: el mismo nombre corto que el resto de gráficos (APODOS: «Juventud Torremolinos» → «Torremolinos»). */
 function rivalCorto(equipo: string) {
   return nombreCortoEquipo(equipo);
+}
+
+/**
+ * 01/12/2026 (S23): los enlaces de más de cada escudo. En escritorio, en la
+ * misma fila; en el móvil, plegados tras «Más».
+ */
+function MasEnlaces({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <span className="hidden sm:contents">{children}</span>
+      <details className="group basis-full text-center sm:hidden">
+        <summary
+          style={{ color: "#F7D98B" }}
+          className="inline-flex min-h-8 cursor-pointer list-none items-center text-[12px] font-bold underline underline-offset-2 [&::-webkit-details-marker]:hidden"
+        >
+          <span className="group-open:hidden">Más</span>
+          <span className="hidden group-open:inline">Menos</span>
+        </summary>
+        <span className="flex flex-wrap items-center justify-center gap-x-2.5">{children}</span>
+      </details>
+    </>
+  );
 }

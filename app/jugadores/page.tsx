@@ -20,7 +20,8 @@ export default function JugadoresPage() {
   const secciones = entradasDelMenu({ admin: false, ajustes: false, jugador: true }).filter((s) => !s.entradas.every((e) => e.href === "/jugadores"));
 
   return (
-    <div className="flex min-h-screen bg-[#0B0F14] text-white">
+    /* 01/12/2026 (S23): el fondo cubre también el hueco del body al pie (sin banda de otro tono). */
+    <div className="flex min-h-dvh bg-[#0B0F14] text-white max-md:-mb-[3.25rem] max-md:pb-[3.25rem]">
       <Sidebar />
       <main className="min-w-0 flex-1 px-4 pb-6 pt-20 sm:px-8 sm:py-10 lg:pt-10">
         <div className="mx-auto max-w-5xl">

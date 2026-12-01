@@ -1118,7 +1118,27 @@ export default function CalendarGeneralPage() {
       monthIndex={currentMonth}
       onMonthChange={setCurrentMonth}
       keyboardEnabled={!selectedKey}
-      legend={legend}
+      /* 01/12/2026 (S23): la clave de colores a la vista; los tres párrafos de cómo leerlo, plegados tras «Cómo se lee». */
+      legend={legend.filter((item) => item.color !== "hidden")}
+      legendNote={
+        legend.some((item) => item.color === "hidden") ? (
+          <details className="group inline-block align-top">
+            <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 font-semibold text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">Cómo se lee</span>
+              <span className="hidden group-open:inline">Ocultar cómo se lee</span>
+            </summary>
+            <span className="mt-1 block space-y-1 leading-snug">
+              {legend
+                .filter((item) => item.color === "hidden")
+                .map((item) => (
+                  <span key={item.label} className="block">
+                    {item.label}
+                  </span>
+                ))}
+            </span>
+          </details>
+        ) : undefined
+      }
       franja={
         <div className="space-y-2">
         {/* 10/11/2026: el próximo partido y la cuenta del mes en una sola línea (antes, tres tarjetas aparte). */}
@@ -1479,7 +1499,8 @@ export default function CalendarGeneralPage() {
                         {auto.marcador ? "Informe →" : "Plan de partido →"}
                       </Link>
                       {/* 17/11/2026 (r20, jueces): sus goles en vídeo y su ABP, con el rival ya elegido. */}
-                      <span className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                      {/* 01/12/2026 (S23): en el móvil, una columna (a dos iban en zigzag). */}
+                      <span className="mt-0.5 flex flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
                         {/* 27/11/2026 (jueces): el partido fuera que aún no se ha jugado, a su desplazamiento. */}
                         {!auto.marcador && !auto.enCasa && auto.jornada ? (
                           <Link

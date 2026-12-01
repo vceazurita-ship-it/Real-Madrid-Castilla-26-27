@@ -821,7 +821,8 @@ export default function AnalisisEntrenamientoPage() {
             {masReciente && fecha < masReciente ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.07] px-4 py-3">
                 {/* 20/11/2026 (fútbol y marketing, ronda 5): un contador y la lista a un toque, no diez fechas seguidas. */}
-                <div className="min-w-0 flex-1 text-sm text-white/85">
+                {/* 01/12/2026 (S23): el aviso a todo el ancho y el botón debajo, también a todo el ancho. */}
+                <div className="min-w-0 basis-full text-sm text-white/85 sm:flex-1 sm:basis-auto">
                   <details className="group">
                     <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                       <span className="font-semibold tabular-nums">
@@ -852,9 +853,11 @@ export default function AnalisisEntrenamientoPage() {
                   </details>
                 </div>
                 {/* 27/11/2026: si el más reciente aún no tiene objetivos (hoy, normalmente), el botón dice lo que toca de verdad. */}
-                <Button icon={masRecienteConObjetivos ? ClipboardCheck : Target} tone="primary" onClick={() => setFecha(masReciente)}>
-                  {masRecienteConObjetivos ? `Analizar el ${ddmm(masReciente)}` : masReciente === hoyDia ? "Poner los objetivos de hoy" : `Poner objetivos al ${ddmm(masReciente)}`}
-                </Button>
+                <div className="w-full sm:w-auto [&>button]:w-full [&>button]:justify-center sm:[&>button]:w-auto">
+                  <Button icon={masRecienteConObjetivos ? ClipboardCheck : Target} tone="primary" onClick={() => setFecha(masReciente)}>
+                    {masRecienteConObjetivos ? `Analizar el ${ddmm(masReciente)}` : masReciente === hoyDia ? "Poner los objetivos de hoy" : `Poner objetivos al ${ddmm(masReciente)}`}
+                  </Button>
+                </div>
               </div>
             ) : saltoDesdeHoy && fecha !== hoyDia ? (
               <p className="-mt-2 text-xs text-white/55">

@@ -926,7 +926,7 @@ function SemanaDeAlertas({
             const f1 = dia(fechaDe(desde));
             const f2 = dia(fechaDe(hasta));
             return (
-              <li key={`v${desde}`} className="hidden min-w-0 rounded-2xl border border-dashed border-white/[0.12] px-2.5 py-2 @3xl:block">
+              <li key={`v${desde}`} className="hidden min-w-0 rounded-3xl border border-dashed border-white/[0.12] px-2.5 py-2 @3xl:block">
                 <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-white/55">
                   {desde === hasta ? `MD-${desde}` : `MD-${desde} a MD-${hasta}`}
                 </p>
@@ -947,8 +947,9 @@ function SemanaDeAlertas({
           return (
             <li
               key={d}
-              className={`min-w-0 rounded-2xl border p-2.5 ${
-                esPartido ? "border-[#C8A96B]/50 bg-[#C8A96B]/10" : del.length ? "border-white/15 bg-white/[0.04]" : "hidden border-white/[0.06] @3xl:block"
+              /* 01/12/2026 (S23): el mismo radio, borde y fondo que las tarjetas de «Silenciadas». */
+              className={`min-w-0 rounded-3xl border p-3 ${
+                esPartido ? "border-[#C8A96B]/50 bg-[#C8A96B]/10" : del.length ? "border-white/10 bg-white/[0.03]" : "hidden border-white/[0.06] @3xl:block"
               }`}
             >
               <p className={`text-[12px] font-bold uppercase tracking-[0.08em] ${esPartido ? "text-[#C8A96B]" : del.length ? "text-white/75" : "text-white/50"}`}>
@@ -966,7 +967,7 @@ function SemanaDeAlertas({
                         type="button"
                         onClick={() => abrir(a)}
                         title={a.activa ? "Va a salir · abrir su tarjeta" : "Silenciada · abrir su tarjeta"}
-                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-semibold leading-tight transition ${
+                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] font-semibold leading-tight transition ${
                           a.activa
                             ? "bg-[#C8A96B] text-[#0B0F14] hover:brightness-110"
                             : "border border-dashed border-white/30 text-white/70 hover:border-white/50 hover:text-white/85"

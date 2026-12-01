@@ -382,7 +382,7 @@ export default function LaboratorioAbpPage() {
 
           {/* lg:pr-16 (29/10/2026, fútbol): a 1440 px el ⋮ flotante se montaba
               sobre la esquina de «Biblioteca de rutinas». */}
-          <div className="min-w-0 pl-4 pr-12 pb-28 pt-6 sm:px-6 sm:pb-6 lg:pl-10 lg:pr-16">
+          <div className="min-w-0 px-4 pb-28 pt-6 sm:px-6 sm:pb-6 lg:pl-10 lg:pr-16">
             <AbpHeader
               area="RMCF Castilla · Balón parado"
               title="Laboratorio ABP"

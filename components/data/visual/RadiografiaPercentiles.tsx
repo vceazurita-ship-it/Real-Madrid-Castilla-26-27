@@ -13,6 +13,13 @@
 | la misma pizza más grande, el percentil fuera de cada cuña y un número
 | dentro, y debajo la leyenda en HTML (nombre, valor y percentil) que se lee
 | a tamaño de letra normal. Antes, en el móvil se escondía y salían barras.
+|
+| 01/12/2026 (el analista: «salen con números que vinculan a la leyenda y eso
+| no se entiende»): la compacta ya no lleva números ni leyenda. Cada cuña
+| lleva su rótulo al lado, con su línea, como la ancha (nombre, cifra y
+| percentil). Y un conmutador «Dato · Percentil» (las dos versiones) elige la
+| cifra grande: el valor («76,7 %», «0,45») o el percentil («P83»). El largo de
+| la cuña es siempre el percentil, para que se puedan comparar entre sí.
 */
 
 import { useEffect, useRef, useState } from "react";
@@ -78,10 +85,44 @@ function useAncho<T extends HTMLElement>() {
 /** Por debajo de este hueco, los rótulos de la versión ancha bajan de 7 px: se pasa a la compacta. */
 const CORTE_COMPACTA = 620;
 
+/** Qué cifra va grande en cada cuña: el dato o el percentil (01/12/2026). */
+export type ModoCifra = "dato" | "percentil";
+
 export function RadiografiaPercentiles(props: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[] }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
+  const [modo, setModo] = useState<ModoCifra>("dato");
   const compacta = ancho > 0 && ancho < CORTE_COMPACTA;
-  return <div ref={ref} className="min-w-0">{compacta ? <RadiografiaCompacta {...props} dosColumnas={ancho >= 560} /> : <RadiografiaAncha {...props} />}</div>;
+  const acento = props.acento ?? "#EC4899";
+
+  return (
+    <div ref={ref} className="min-w-0">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Qué cifra se ve" className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[12px] font-semibold">
+          {(["dato", "percentil"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={modo === m}
+              onClick={() => setModo(m)}
+              className={`rounded-full px-3 py-1 transition ${modo === m ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}
+            >
+              {m === "dato" ? "Dato" : "Percentil"}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-white/50">
+          El largo de cada cuña es su <b style={{ color: acento }}>percentil</b>; la raya discontinua, el 50.
+        </p>
+      </div>
+      {compacta ? <RadiografiaCompacta {...props} modo={modo} /> : <RadiografiaAncha {...props} modo={modo} />}
+    </div>
+  );
+}
+
+/** La cifra grande y la pequeña de una cuña según el modo. */
+function cifras(c: CunaPercentil, modo: ModoCifra) {
+  const p = `P${Math.round(c.percentil)}`;
+  return modo === "dato" ? { grande: c.valor, chica: p } : { grande: p, chica: c.valor };
 }
 
 /* ------------------------------------------------------------------ */
@@ -89,102 +130,91 @@ export function RadiografiaPercentiles(props: { cunas: CunaPercentil[]; acento?:
 /* ------------------------------------------------------------------ */
 
 const C_CX = 300;
-const C_CY = 300;
-const C_R0 = 30;
-const C_R = 222;
+/* Más pequeña que en la ancha: a los lados van los rótulos (01/12/2026). */
+const C_R0_C = 16;
+const C_R_C = 100;
 
-function trozoC(a0: number, a1: number, r0: number, r1: number) {
-  const p = (a: number, r: number) => [C_CX + Math.sin(a) * r, C_CY - Math.cos(a) * r];
-  const [x0, y0] = p(a0, r1);
-  const [x1, y1] = p(a1, r1);
-  const [x2, y2] = p(a1, r0);
-  const [x3, y3] = p(a0, r0);
-  const grande = a1 - a0 > Math.PI ? 1 : 0;
-  return `M${x0},${y0} A${r1},${r1} 0 ${grande} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${grande} 0 ${x3},${y3} Z`;
-}
-
-function RadiografiaCompacta({ cunas, acento = "#EC4899", centro = "/90′", superpuestos = [], dosColumnas = false }: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[]; dosColumnas?: boolean }) {
+function RadiografiaCompacta({ cunas, acento = "#EC4899", centro = "/90′", superpuestos = [], modo }: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[]; modo: ModoCifra }) {
   const indice = new Map(cunas.map((c, i) => [c, i]));
   const der = cunas.filter((c) => c.lado === "con");
   const izq = cunas.filter((c) => c.lado === "sin");
-  /* Con balón de arriba abajo a la derecha; sin balón de abajo arriba a la izquierda (como la ancha). */
+  const filas = Math.max(der.length, izq.length);
+  /* Un rótulo por cuña a cada lado, a alturas fijas (cifra y hasta dos renglones de nombre). */
+  const PASO = 104;
+  const ALTO_C = Math.max(2 * C_R_C + 90, filas * PASO + 50);
+  const cy0 = ALTO_C / 2 + 10;
   const colocadas = [
-    ...der.map((c, i) => ({ c, a0: (Math.PI * i) / der.length, a1: (Math.PI * (i + 1)) / der.length })),
-    ...izq.map((c, i) => ({ c, a0: Math.PI + (Math.PI * i) / izq.length, a1: Math.PI + (Math.PI * (i + 1)) / izq.length })),
-  ].map((x, n) => ({ ...x, n: n + 1 }));
+    ...der.map((c, i) => ({ c, fila: i, total: der.length, a0: (Math.PI * i) / der.length, a1: (Math.PI * (i + 1)) / der.length })),
+    ...izq.map((c, i) => ({ c, fila: izq.length - 1 - i, total: izq.length, a0: Math.PI + (Math.PI * i) / izq.length, a1: Math.PI + (Math.PI * (i + 1)) / izq.length })),
+  ];
   if (colocadas.length < 4) return null;
-  const numero = new Map(colocadas.map((x) => [x.c, x.n]));
   const pct = (c: CunaPercentil, s: Superpuesto) => s.percentiles[indice.get(c) ?? -1];
+  const pc = (a: number, r: number) => [C_CX + Math.sin(a) * r, cy0 - Math.cos(a) * r] as const;
+  const trozoAqui = (a0: number, a1: number, r0: number, r1: number) => {
+    const [x0, y0] = pc(a0, r1);
+    const [x1, y1] = pc(a1, r1);
+    const [x2, y2] = pc(a1, r0);
+    const [x3, y3] = pc(a0, r0);
+    const grande = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${x0},${y0} A${r1},${r1} 0 ${grande} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${grande} 0 ${x3},${y3} Z`;
+  };
 
   return (
     <div className="min-w-0">
-      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.14em] text-white/55">
-        <span>← Sin balón</span>
-        <span>Con balón →</span>
-      </div>
-      <svg viewBox="-22 -22 644 644" className="mx-auto block h-auto w-full max-w-[460px]" role="img" aria-label={`Radiografía de percentiles: ${cunas.map((c) => `${c.nombre} p${Math.round(c.percentil)}`).join(", ")}`}>
-        <circle cx={C_CX} cy={C_CY} r={C_R + 4} fill="currentColor" fillOpacity={0.04} />
-        {colocadas.map(({ c, a0, a1, n }, i) => {
+      <svg viewBox={`0 0 600 ${ALTO_C}`} className="mx-auto block h-auto w-full max-w-[560px]" role="img" aria-label={`Radiografía de percentiles: ${cunas.map((c) => `${c.nombre} ${c.valor}, percentil ${Math.round(c.percentil)}`).join("; ")}`}>
+        <text x={C_CX + 8} y={20} fontSize="17" fontWeight="800" letterSpacing="0.1em" fill="currentColor" fillOpacity={0.55}>CON BALÓN →</text>
+        <text x={C_CX - 8} y={20} textAnchor="end" fontSize="17" fontWeight="800" letterSpacing="0.1em" fill="currentColor" fillOpacity={0.55}>← SIN BALÓN</text>
+        <circle cx={C_CX} cy={cy0} r={C_R_C + 3} fill="currentColor" fillOpacity={0.04} />
+        {colocadas.map(({ c, a0, a1, fila, total }, i) => {
           const p = Math.max(2, Math.min(100, c.percentil));
-          const r1 = C_R0 + ((C_R - C_R0) * p) / 100;
+          const r1 = C_R0_C + ((C_R_C - C_R0_C) * p) / 100;
           const medio = (a0 + a1) / 2;
-          const sx = Math.sin(medio);
-          const cy = -Math.cos(medio);
-          const rot = C_R + 40;
-          const rn = C_R - 22;
+          const dch = medio < Math.PI;
+          const [ax, ay] = pc(medio, C_R_C + 4);
+          /* La columna de rótulos de cada lado, pegada al borde del dibujo. */
+          const lx = dch ? 600 - 4 : 4;
+          const ly = total < 2 ? cy0 : 60 + (fila * (ALTO_C - 60 - 46)) / Math.max(1, total - 1);
+          const codo = dch ? C_CX + C_R_C + 16 : C_CX - C_R_C - 16;
+          const lineas = dosLineas(c.nombre, 13).slice(0, 2);
+          const { grande, chica } = cifras(c, modo);
           return (
             <g key={c.nombre} className="rp-cuna" style={{ animationDelay: `${i * 45}ms` }}>
-              <title>{`${n}. ${c.nombre}: ${c.valor} · percentil ${Math.round(c.percentil)}${c.ayuda ? ` · ${c.ayuda}` : ""}`}</title>
-              <path d={trozoC(a0 + 0.014, a1 - 0.014, C_R0, C_R)} fill="currentColor" fillOpacity={0.08} />
-              <path d={trozoC(a0 + 0.014, a1 - 0.014, C_R0, r1)} fill={acento} fillOpacity={0.35 + (0.65 * p) / 100} />
+              <title>{`${c.nombre}: ${c.valor} · percentil ${Math.round(c.percentil)}${c.ayuda ? ` · ${c.ayuda}` : ""}`}</title>
+              <path d={trozoAqui(a0 + 0.016, a1 - 0.016, C_R0_C, C_R_C)} fill="currentColor" fillOpacity={0.08} />
+              <path d={trozoAqui(a0 + 0.016, a1 - 0.016, C_R0_C, r1)} fill={acento} fillOpacity={0.35 + (0.65 * p) / 100} />
               {superpuestos.map((s) => {
                 const sp = pct(c, s);
                 if (sp == null) return null;
-                const rr = C_R0 + ((C_R - C_R0) * Math.max(2, Math.min(100, sp))) / 100;
-                const pa = (a: number) => `${C_CX + Math.sin(a) * rr},${C_CY - Math.cos(a) * rr}`;
-                return <path key={s.nombre} d={`M${pa(a0 + 0.04)} A${rr},${rr} 0 0 1 ${pa(a1 - 0.04)}`} fill="none" stroke={s.color} strokeWidth={6} strokeLinecap="round" />;
+                const rr = C_R0_C + ((C_R_C - C_R0_C) * Math.max(2, Math.min(100, sp))) / 100;
+                const [x0, y0] = pc(a0 + 0.05, rr);
+                const [x1, y1] = pc(a1 - 0.05, rr);
+                return <path key={s.nombre} d={`M${x0},${y0} A${rr},${rr} 0 0 1 ${x1},${y1}`} fill="none" stroke={s.color} strokeWidth={5} strokeLinecap="round" />;
               })}
-              {/* El número que casa con la leyenda, dentro del borde de la cuña. */}
-              <text x={C_CX + sx * rn} y={C_CY + cy * rn + 7} textAnchor="middle" fontSize="20" fontWeight="800" fill="currentColor" fillOpacity={0.75}>{n}</text>
-              {/* El percentil, fuera: lo primero que se lee. */}
-              <text x={C_CX + sx * rot} y={C_CY + cy * rot + 10} textAnchor="middle" fontSize="30" fontWeight="800" fill={acento}>{Math.round(c.percentil)}</text>
+              <circle cx={ax} cy={ay} r={3} fill="currentColor" fillOpacity={0.7} />
+              <polyline points={`${ax},${ay} ${codo},${ly - 4}`} fill="none" stroke="currentColor" strokeOpacity={0.5} />
+              <text x={lx} y={ly - 12} textAnchor={dch ? "end" : "start"} fontSize="34" fontWeight="800" fill="currentColor">
+                {grande}
+                <tspan fontSize="22" fill={modo === "dato" ? acento : "currentColor"} fillOpacity={modo === "dato" ? 1 : 0.6}>{` ${chica}`}</tspan>
+              </text>
+              {lineas.map((l, k) => (
+                <text key={k} x={lx} y={ly + 16 + k * 24} textAnchor={dch ? "end" : "start"} fontSize="22" fontWeight="700" fill="currentColor" fillOpacity={0.75}>
+                  {l}
+                  {k === lineas.length - 1 &&
+                    superpuestos.map((s) => {
+                      const sp = pct(c, s);
+                      return sp == null ? null : <tspan key={s.nombre} fill={s.color} fillOpacity={1} fontWeight="800">{` ● ${Math.round(sp)}`}</tspan>;
+                    })}
+                </text>
+              ))}
             </g>
           );
         })}
-        <circle cx={C_CX} cy={C_CY} r={C_R0 + (C_R - C_R0) / 2} fill="none" stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 5" />
-        <line x1={C_CX} y1={C_CY - C_R - 8} x2={C_CX} y2={C_CY + C_R + 8} stroke="currentColor" strokeOpacity={0.3} />
-        <circle cx={C_CX} cy={C_CY} r={C_R0 - 3} fill="#0B0F14" stroke="currentColor" strokeOpacity={0.4} />
-        <text x={C_CX} y={C_CY + 6} textAnchor="middle" fontSize="16" fontWeight="800" fill="#fff">{centro}</text>
+        <circle cx={C_CX} cy={cy0} r={C_R0_C + (C_R_C - C_R0_C) / 2} fill="none" stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 5" />
+        <line x1={C_CX} y1={cy0 - C_R_C - 8} x2={C_CX} y2={cy0 + C_R_C + 8} stroke="currentColor" strokeOpacity={0.3} />
+        <circle cx={C_CX} cy={cy0} r={C_R0_C - 2} fill="#0B0F14" stroke="currentColor" strokeOpacity={0.4} />
         <style>{`.rp-cuna{animation:rp-entra .6s ease-out both}@keyframes rp-entra{from{opacity:0}to{opacity:1}}`}</style>
       </svg>
-      {/* La leyenda: lo que en la ancha va en los rótulos, aquí a letra normal. */}
-      {/* Dos columnas sólo con hueco de verdad (≥ 560 px): con menos, los nombres se cortaban. */}
-      <div className={`mt-2 grid gap-x-6 gap-y-3 ${dosColumnas ? "grid-cols-2" : ""}`}>
-        {([["con", der], ["sin", izq]] as const).map(([lado, lista]) =>
-          lista.length === 0 ? null : (
-            <div key={lado} className="min-w-0">
-              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">{lado === "con" ? "Con balón" : "Sin balón"}</p>
-              <ul className="space-y-1">
-                {lista.map((c) => (
-                  <li key={c.nombre} className="flex min-w-0 items-baseline gap-2 text-[13px]" title={c.ayuda}>
-                    <span className="w-5 shrink-0 text-right text-[11px] font-bold tabular-nums text-white/45">{numero.get(c)}</span>
-                    <span className="min-w-0 flex-1 truncate text-white/80">{c.nombre}</span>
-                    <span className="shrink-0 tabular-nums">
-                      <b className="text-white">{c.valor}</b> <b style={{ color: acento }}>P{Math.round(c.percentil)}</b>
-                      {superpuestos.map((s) => {
-                        const sp = pct(c, s);
-                        return sp == null ? null : (
-                          <b key={s.nombre} className="ml-1.5" style={{ color: s.color }}>{Math.round(sp)}</b>
-                        );
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ),
-        )}
-      </div>
+      <p className="mt-1 text-center text-[11px] text-white/45">Por 90 minutos ({centro.replace("/", "")})</p>
       {superpuestos.length > 0 && (
         <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/60">
           <span><b style={{ color: acento }}>■</b> él</span>
@@ -201,7 +231,7 @@ function RadiografiaCompacta({ cunas, acento = "#EC4899", centro = "/90′", sup
 /* Ancha: escritorio y tablet en horizontal                            */
 /* ------------------------------------------------------------------ */
 
-function RadiografiaAncha({ cunas, acento = "#EC4899", centro = "/90′", superpuestos = [] }: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[] }) {
+function RadiografiaAncha({ cunas, acento = "#EC4899", centro = "/90′", superpuestos = [], modo }: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[]; modo: ModoCifra }) {
   const indice = new Map(cunas.map((c, i) => [c, i]));
   const der = cunas.filter((c) => c.lado === "con");
   const izq = cunas.filter((c) => c.lado === "sin");
@@ -255,14 +285,14 @@ function RadiografiaAncha({ cunas, acento = "#EC4899", centro = "/90′", superp
             })}
             <circle cx={ax} cy={ay} r={3.5} fill="currentColor" fillOpacity={0.7} />
             <polyline points={`${ax},${ay} ${dch ? lx - 14 : lx + 14},${ly}`} fill="none" stroke="currentColor" strokeOpacity={0.35} />
-            <text x={lx} y={ly - 6} textAnchor={dch ? "start" : "end"} fontSize="38" fontWeight="800" fill="currentColor">
-              {c.valor}
+            <text x={lx} y={ly - 6} textAnchor={dch ? "start" : "end"} fontSize="38" fontWeight="800" fill={modo === "dato" ? "currentColor" : acento}>
+              {modo === "dato" ? c.valor : `P${Math.round(c.percentil)}`}
             </text>
             {lineas.map((l, k) => (
               <text key={k} x={lx} y={ly + 20 + k * 20} textAnchor={dch ? "start" : "end"} fontSize="18" fontWeight="700" letterSpacing="0.02em" fill="currentColor" fillOpacity={0.6}>
                 {l}
                 {k === lineas.length - 1 && (
-                  <tspan fill={acento} fillOpacity={1} fontWeight="800">{` · P${Math.round(c.percentil)}`}</tspan>
+                  <tspan fill={modo === "dato" ? acento : "currentColor"} fillOpacity={1} fontWeight="800">{modo === "dato" ? ` · P${Math.round(c.percentil)}` : ` · ${c.valor}`}</tspan>
                 )}
                 {/* Los superpuestos, en la misma línea (una línea aparte se montaba sobre la cifra de la métrica siguiente). */}
                 {/* Con uno solo: con dos o tres el rótulo se saldría del gráfico (se leen en el arco y en el título). */}

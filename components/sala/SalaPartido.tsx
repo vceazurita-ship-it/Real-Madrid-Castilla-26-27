@@ -1153,9 +1153,7 @@ export function SalaPartido() {
                     </a>
                   );
                 })}
-                <span aria-hidden className="pointer-events-none sticky right-12 ml-auto grid h-8 w-6 shrink-0 place-items-center text-[16px] font-bold sm:right-0 lg:hidden" style={{ color: S.oro, background: "linear-gradient(to right, transparent, #050c1a 60%)" }}>
-                  ›
-                </span>
+                {/* 01/12/2026 (S23): fuera la «›» pegada a 48 px del borde, que caía entre dos bloques («Líneas › Duelos»); avisa el fundido de .sala-desliza. */}
               </nav>
             )}
           </div>

@@ -526,18 +526,20 @@ export default function Calendar() {
                 una línea, para que lo primero que se vea sea el calendario. Cada
                 nombre abre su ficha y el «+» registra con él ya elegido (un solo
                 botón por jugador, ronda 9); la lista completa, en el Dashboard. */}
-            <ul className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
-              <li className="font-semibold text-[#C8A96B]">
+            {/* 01/12/2026 (S23): lista uniforme: una fila por jugador (dos columnas desde sm),
+                nombre a la izquierda y días + botón a la derecha. */}
+            <ul className="grid min-w-0 gap-1.5 text-xs sm:grid-cols-2">
+              <li className="font-semibold text-[#C8A96B] sm:col-span-2">
                 A quién toca seguir: {sinSeguimiento.length} sin seguimiento en {DIAS_SIN_SEGUIMIENTO} días (de campo, sin porteros)
               </li>
               {sinSeguimiento.map((j) => (
                 <li
                   key={j.id}
-                  className="inline-flex min-w-0 items-center gap-1 rounded-full border border-[#C8A96B]/40 bg-white/[0.04] py-0.5 pl-2 pr-0.5"
+                  className="flex min-w-0 items-center gap-2 rounded-xl border border-[#C8A96B]/40 bg-white/[0.04] py-0.5 pl-2.5 pr-0.5"
                 >
-                  <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="truncate font-semibold" />
+                  <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 flex-1 truncate font-semibold" />
                   <span className="shrink-0 tabular-nums text-white/60">
-                    {j.dias == null ? "ningún registro" : `${j.dias} d`}
+                    {j.dias == null ? "ningún registro" : `${j.dias} días`}
                   </span>
                   <Link
                     href={hrefJugador("registrar", { id: j.id, nombre: j.nombre })}
@@ -549,7 +551,7 @@ export default function Calendar() {
                   </Link>
                 </li>
               ))}
-              <li>
+              <li className="sm:col-span-2">
                 <Link href="/individual_proc" className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
                   Ver los {castillaTotal || "de campo"} en Seguimiento →
                 </Link>
@@ -563,11 +565,9 @@ export default function Calendar() {
           {/* 30/10/2026: el mes y la temporada en la misma tarjeta, cada
               cifra con su periodo, para no cruzar bases. */}
           <CalendarStat
-            label={`Seguimientos en ${MONTHS[active.month].toLowerCase()}${
-              active.month === hoy.getMonth() && active.year === hoy.getFullYear()
-                ? " hasta hoy"
-                : ""
-            }`}
+            /* 01/12/2026 (S23): rótulo corto, que no se parta en tres renglones;
+               el «hasta hoy» va en el globo. */
+            label={`Seguimientos · ${MONTHS[active.month].toLowerCase()}`}
             value={monthStats.total}
             hint={
               playerFilter
@@ -604,7 +604,7 @@ export default function Calendar() {
             }
           />
           <CalendarStat
-            label={`Jugadores con seguimiento en ${MONTHS[active.month].toLowerCase()}`}
+            label={`Jugadores · ${MONTHS[active.month].toLowerCase()}`}
             value={playerFilter ? monthStats.jugadores : `${monthStats.castillaConSeguimiento} de ${castillaTotal}`}
             hint={
               !playerFilter && castillaTotal > 0
@@ -665,6 +665,8 @@ export default function Calendar() {
               hint={`${semanas.lista[semanas.lista.length - 2]?.n ?? 0} la semana pasada frente a una media de ${semanas.media.toFixed(1).replace(".", ",")} de las 7 semanas cerradas (raya) · en curso, aparte y rayada: ${semanas.lista[semanas.lista.length - 1]?.n ?? 0} hasta hoy (día ${((hoy.getDay() + 6) % 7) + 1} de 7), no entra en la media · de los ${castillaTotal} de campo del Castilla`}
             />
           )}
+          {/* 01/12/2026 (S23): sin registros con tipo en el mes, la tarjeta no sale (quedaba el título solo). */}
+          {TIPOS.some((tipo) => monthStats.porTipo[tipo] > 0) && (
           <CalendarStat
             label="Por tipo"
             className={!playerFilter && semanas.lista.some((s) => s.n > 0) ? "max-lg:col-span-2" : ""}
@@ -681,6 +683,7 @@ export default function Calendar() {
               </span>
             }
           />
+          )}
         </>
       }
       toolbar={

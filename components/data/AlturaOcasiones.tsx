@@ -18,6 +18,7 @@
  * `lib/data-analisis/altura-ocasiones.ts`.
  */
 
+import { terminado } from "@/lib/opta-archivo";
 import { useMemo, useState } from "react";
 
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
@@ -79,7 +80,7 @@ function Indice({ datos }: { datos: DatosOpta }) {
     if (g == null) return null;
     const equipos = datos.equipos.map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") })).filter((e) => e.teamId);
     const delGrupo = equipos.filter((e) => datos.grupos.get(e.teamId) === g);
-    const partidos = archivo.partidos.filter((p) => p?.partido && (p.equipos ?? []).length >= 2);
+    const partidos = archivo.partidos.filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && terminado(p));
     const nuestro = equipos.find((e) => e.teamId === CASTILLA_OPTA)?.equipo ?? "";
 
     const ids = new Set<string>();

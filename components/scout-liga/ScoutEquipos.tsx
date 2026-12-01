@@ -179,14 +179,17 @@ export function ScoutEquipos() {
 
 function MotivoEq({ m }: { m: LecturaColectiva }) {
   return (
-    <li className="flex min-w-0 items-center gap-2 text-[12px]">
-      <span className="min-w-0 flex-1 truncate text-white/75" title={m.nombre}>
+    /* 01/12/2026 (S23): en el móvil, el nombre entero arriba y cifra, P y fuente debajo a la derecha. */
+    <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:flex-nowrap">
+      <span className="min-w-0 basis-full text-white/75 sm:flex-1 sm:basis-auto sm:truncate" title={m.nombre}>
         {m.nombre}
+        {m.metrica.inv && <MenosEsMejor />}
       </span>
-      {m.metrica.inv && <MenosEsMejor />}
-      <span className="shrink-0 tabular-nums text-white/55">{m.texto}</span>
-      <ChipP p={m.percentil} />
-      <SelloFuente fuente={m.metrica.fuente} />
+      <span className="ml-auto inline-flex shrink-0 items-center gap-2">
+        <span className="tabular-nums text-white/55">{m.texto}</span>
+        <ChipP p={m.percentil} />
+        <SelloFuente fuente={m.metrica.fuente} />
+      </span>
     </li>
   );
 }
@@ -208,13 +211,14 @@ function MotivosEq({ motivos }: { motivos: LecturaColectiva[] }) {
         g.length === 1 ? (
           <MotivoEq key={`${g[0].metrica.fuente}:${g[0].metrica.clave}`} m={g[0]} />
         ) : (
-          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-            <span className="min-w-0 flex-1 truncate text-white/75" title={g[0].nombre}>
+          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:flex-nowrap">
+            {/* 01/12/2026 (S23): en el móvil el nombre entero y debajo una fila por fuente (WY / Opta). */}
+            <span className="min-w-0 basis-full text-white/75 sm:flex-1 sm:basis-auto sm:truncate" title={g[0].nombre}>
               {g[0].nombre}
+              {g[0].metrica.inv && <MenosEsMejor />}
             </span>
-            {g[0].metrica.inv && <MenosEsMejor />}
             {g.map((m) => (
-              <span key={m.metrica.fuente} className="inline-flex shrink-0 items-center gap-1.5">
+              <span key={m.metrica.fuente} className="ml-auto inline-flex shrink-0 basis-full items-center justify-end gap-1.5 sm:ml-0 sm:basis-auto">
                 <span className="tabular-nums text-white/55">{m.texto}</span>
                 <ChipP p={m.percentil} />
                 <SelloFuente fuente={m.metrica.fuente} />
@@ -235,7 +239,7 @@ function TarjetaEquipo({ alerta, onAbre }: { alerta: AlertaEquipo; onAbre: () =>
       <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
         {alerta.tipo === "lider" ? <Zap size={12} className="text-[#C8A96B]" aria-hidden /> : <BellRing size={12} className="text-[#C8A96B]" aria-hidden />}
         {alerta.tipo === "lider" ? "Líder" : "Extremo"} · {alerta.comportamiento.nombre}
-        <span className="ml-auto normal-case tracking-normal">{CORTO_GRUPO[e.grupo]}</span>
+        <span className="ml-auto whitespace-nowrap normal-case tracking-normal">{CORTO_GRUPO[e.grupo]}</span>
       </div>
       <div className="mt-2 flex items-center gap-3">
         <Escudo equipo={e.nombre} tam={34} />
@@ -411,7 +415,7 @@ function MapaEstilos({
             <MapaIcono size={15} className="text-[#C8A96B]" aria-hidden /> Mapa de estilos
           </h2>
         </div>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:max-w-md">
+        <div className="grid w-full min-w-0 flex-1 grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:max-w-md">
           <Select label="Eje horizontal" value={ejeX} onChange={onX} options={opciones} />
           <Select label="Eje vertical" value={ejeY} onChange={onY} options={opciones} />
         </div>

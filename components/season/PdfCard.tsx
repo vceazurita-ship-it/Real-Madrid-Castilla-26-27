@@ -55,7 +55,7 @@ export default function PdfCard({
         </div>
 
         <div className="min-w-0 flex-1 basis-40">
-          <p className="line-clamp-2 break-all font-medium" title={name}>
+          <p className="line-clamp-2 break-words font-medium [overflow-wrap:anywhere]" title={name}>
             {name}
           </p>
 

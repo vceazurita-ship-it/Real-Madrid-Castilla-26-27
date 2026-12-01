@@ -1813,7 +1813,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             ) : null}
 
             {/* 28/11/2026 (estilo): cuatro a la vista (el espejo, el post, el plan y el jugador), el resto en «Más»; en el móvil ocupaban medio pantallazo. */}
-            <EnlacesRapidos enlaces={enlacesRapidos} aLaVista={4} className="mt-3" />
+            {/* 01/12/2026 (S23): en el móvil, carril horizontal con scroll en vez de un chip por renglón. */}
+            <EnlacesRapidos enlaces={enlacesRapidos} aLaVista={4} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0" />
 
             {/* ---------------- mandos ---------------- */}
 
@@ -1838,7 +1839,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                 </select>
               </label>
 
-              <span className="mx-1 h-6 w-px bg-white/10" />
+              <span className="mx-1 hidden h-6 w-px bg-white/10 sm:block" />
 
               <button
                 type="button"
@@ -1897,7 +1898,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             />
             )}
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-start sm:justify-end">
               <ConmutadorVista vista={vistaPantalla} onCambia={setVistaPantalla} />
             </div>
             {!enVisual && (

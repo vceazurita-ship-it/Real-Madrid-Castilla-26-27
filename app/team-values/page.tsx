@@ -564,7 +564,7 @@ export default function TeamValuesPage() {
   | /identidad-cultura), con el más votado y su base; en todas las etapas.
   */
   const votacion = !editing ? (
-    <div className="mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] p-4 max-sm:pr-12 sm:p-5">
+    <div className="mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] p-4 sm:p-5">
       <VotosValores compacto />
     </div>
   ) : null;

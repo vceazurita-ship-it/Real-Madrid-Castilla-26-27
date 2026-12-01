@@ -157,7 +157,7 @@ export function ScoutJugadores() {
             />
           </div>
           {/* 01/12/2026 (móvil): con base 0 no bajaba de línea y los desplegables se quedaban en 26 px de ancho; con un mínimo, baja. */}
-          <div className="grid min-w-[min(100%,18rem)] flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid w-full min-w-[min(100%,18rem)] flex-1 grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:w-auto md:grid-cols-4">
             <Select label="Puesto" value={filtros.puesto} onChange={(v) => cambia({ puesto: v as Puesto | "todos" })} options={[{ value: "todos", label: "Todos los puestos" }, ...PUESTOS.map((p) => ({ value: p.key, label: p.label }))]} />
             <Select label="Perfil" value={filtros.perfil} onChange={(v) => cambia({ perfil: v })} options={opcionesPerfil} />
             <Select label="Edad" value={filtros.edad} onChange={(v) => cambia({ edad: v as FiltroEdad })} options={FILTROS_EDAD.map((e) => ({ value: e.key, label: e.label }))} />
@@ -251,14 +251,17 @@ export function ScoutJugadores() {
 
 function Motivo({ m }: { m: Lectura }) {
   return (
-    <li className="flex min-w-0 items-center gap-2 text-[12px]">
-      <span className="min-w-0 flex-1 truncate text-white/75" title={m.inverso ? `${m.nombre} (menos es mejor)` : m.nombre}>
+    /* 01/12/2026 (S23): en el móvil, dos renglones (el nombre entero arriba; cifra, P y fuente a la derecha debajo). */
+    <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:flex-nowrap">
+      <span className="min-w-0 basis-full text-white/75 sm:flex-1 sm:basis-auto sm:truncate" title={m.inverso ? `${m.nombre} (menos es mejor)` : m.nombre}>
         {m.nombre}
+        {m.inverso && <MenosEsMejor />}
       </span>
-      {m.inverso && <MenosEsMejor />}
-      <span className="shrink-0 tabular-nums text-white/55">{m.texto}</span>
-      <ChipP p={m.percentil} />
-      <SelloFuente fuente={m.fuente} />
+      <span className="ml-auto inline-flex shrink-0 items-center gap-2">
+        <span className="tabular-nums text-white/55">{m.texto}</span>
+        <ChipP p={m.percentil} />
+        <SelloFuente fuente={m.fuente} />
+      </span>
     </li>
   );
 }
@@ -270,11 +273,11 @@ function TarjetaAviso({ aviso, onAbre }: { aviso: AvisoJugador; onAbre: () => vo
   const Icono = ICONO_TIPO[alerta.tipo];
   return (
     <article className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]" style={f.equipo.esCastilla ? { boxShadow: `inset 3px 0 0 ${ORO}` } : undefined}>
-      <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
         <Icono size={12} className="text-[#C8A96B]" aria-hidden />
         {tipos.map((t) => ETIQUETA_TIPO[t]).join(" · ")}
-        {f.franja && <span className="rounded-full border border-white/10 px-1.5 py-px normal-case tracking-normal text-white/65">{f.franja}</span>}
-        <span className="ml-auto normal-case tracking-normal">{CORTO_GRUPO[f.equipo.grupo]}</span>
+        {f.franja && <span className="whitespace-nowrap rounded-full border border-white/10 px-1.5 py-px normal-case tracking-normal text-white/65">{f.franja}</span>}
+        <span className="ml-auto whitespace-nowrap normal-case tracking-normal">{CORTO_GRUPO[f.equipo.grupo]}</span>
       </div>
       <h3 className="mt-1.5 text-sm font-semibold leading-snug text-white">{alerta.titulo}</h3>
       {aviso.alertas.length > 1 && (

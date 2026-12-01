@@ -109,6 +109,7 @@ export function EnlacesDelRival({
   solo,
   className = "",
   conNombre = false,
+  golesComoChip = false,
 }: {
   rival: string;
   fecha?: string;
@@ -116,6 +117,8 @@ export function EnlacesDelRival({
   className?: string;
   /** «Su ABP · Rayo Majadahonda» (17/11/2026, jueces): el rival en el rótulo. */
   conNombre?: boolean;
+  /** 01/12/2026 (S23, Microciclo): «Sus goles» con el mismo estilo de botón que el resto, no suelto. */
+  golesComoChip?: boolean;
 }) {
   const jornadas = useJornadasRivales();
   const enlaces = enlacesDelRival(jornadas, rival, fecha).filter((e) => !solo || solo.includes(e.texto));
@@ -143,7 +146,8 @@ export function EnlacesDelRival({
         );
       })}
       {/* 18/11/2026: aparte y secundaria, la ida a Análisis de goles (los vídeos, en el pop-up). */}
-      {enlaces.some((e) => e.golesEnVideo) && <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} />}
+      {enlaces.some((e) => e.golesEnVideo) &&
+        (golesComoChip ? <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} texto="Sus goles" className={CLASE_ENLACE} /> : <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} />)}
     </nav>
   );
 }

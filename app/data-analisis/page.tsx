@@ -1742,7 +1742,7 @@ export default function DataAnalisisPage() {
           <Topbar />
 
           {/* 18/11/2026 (ronda 23): margen a la derecha, como la portada: el botón flotante ⋮ montaba sobre el canto de las tarjetas (las tres claves, el cara a cara). */}
-          <div className="min-w-0 py-6 pl-4 pr-12 sm:pl-6 sm:pr-16 lg:pl-10 lg:pr-[76px]">
+          <div className="min-w-0 py-6 px-4 sm:pl-6 sm:pr-16 lg:pl-10 lg:pr-[76px]">
             <AbpHeader
               area="RMCF Castilla · Análisis de datos"
               title="Análisis de datos"

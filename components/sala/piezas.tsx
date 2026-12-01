@@ -103,8 +103,12 @@ const cortoMovil = (p: Partido, l: Lado) => {
   const c = cortoDe(p, l);
   const partes = c.split(/\s+/);
   const ultima = partes[partes.length - 1] ?? c;
-  return partes.length > 1 && c.length > 10 && ultima.length >= 5 ? ultima : c;
+  const n = partes.length > 1 && c.length > 10 && ultima.length >= 5 ? ultima : c;
+  /* 01/12/2026 (S23, 360 px): una palabra de más de 10 letras («MAJADAHONDA») se partía en dos renglones; se abrevia con punto. */
+  return n.length > 10 && !/\s/.test(n) ? `${n.slice(0, 8)}.` : n;
 };
+/** El cuerpo del nombre del móvil según lo largo que sea (nunca se parte por dentro). */
+const tamCortoMovil = (n: string) => (n.length > 9 ? "text-[13px]" : n.length > 7 ? "text-[15px]" : "text-[17px]");
 const otro = (l: Lado): Lado => (l === "L" ? "V" : "L");
 
 /*
@@ -269,10 +273,6 @@ export function Marcador({
        28/11/2026 (jueces de estilo): ya no hay tope de 7, que dejaba fuera el cambio del 84′ que
        «Cómo se movió el partido» sí nombraba (las dos piezas leen las mismas marcas de Opta). Para que
        quepa, con 3 amarillas o más van todas en una sola línea. */
-    const delLado = marcas.filter((h) => h.lado === l);
-    const amarillas = delLado.filter((h) => h.tipo === "amarilla");
-    const juntas = amarillas.length >= 3;
-    const suyas = delLado.filter((h) => !(juntas && h.tipo === "amarilla"));
     const derecha = l === "L";
     /* 30/11/2026: el escudo junto al nombre (o en su lugar), según la preferencia de toda la web. */
     const url = escudoDe(e.nombre);
@@ -288,8 +288,8 @@ export function Marcador({
           )}
           {/* En el móvil, el nombre corto (CASTILLA / MURCIA); en pantalla grande, el entero. */}
           {conNombre ? (
-            <span className="fuente-club min-w-0 max-w-full text-[17px] uppercase leading-[1.02] tracking-[0.03em] sm:text-[clamp(20px,2.8vw,38px)] sm:tracking-[0.04em]" style={{ color: S.texto, textShadow: `0 0 24px ${color}66` }}>
-              <span className="line-clamp-2 break-words sm:hidden">{cortoMovil(p, l)}</span>
+            <span className="fuente-club min-w-0 max-w-full uppercase leading-[1.02] tracking-[0.03em] sm:text-[clamp(20px,2.8vw,38px)] sm:tracking-[0.04em]" style={{ color: S.texto, textShadow: `0 0 24px ${color}66` }}>
+              <span className={`block truncate sm:hidden ${tamCortoMovil(cortoMovil(p, l))}`}>{cortoMovil(p, l)}</span>
               <span className="hidden sm:block">
                 <span className="line-clamp-2 break-words">{e.nombre}</span>
               </span>
@@ -309,9 +309,23 @@ export function Marcador({
           <span aria-hidden className="hidden sm:inline">·</span>
           <span className="whitespace-nowrap">{aPuertaDe(yo, l === "L" ? k.aPuerta?.L : k.aPuerta?.V)} a puerta</span>
         </span>
-        {/* Goles, tarjetas y cambios (estos dos, en los documentos desde el 26/11/2026). */}
+        {/* Goles, tarjetas y cambios (estos dos, en los documentos desde el 26/11/2026). En el móvil van debajo, a todo el ancho (eventos). */}
+        <div className="hidden w-full sm:block">{eventos(l)}</div>
+      </div>
+    );
+  };
+
+  /* 01/12/2026 (S23): los goles, tarjetas y cambios de un lado. En el móvil se pintan debajo del marcador, a media pantalla cada lado («59′ Calça…» no cabía en la columna del nombre). */
+  const eventos = (l: Lado) => {
+    const delLado = marcas.filter((h) => h.lado === l);
+    const amarillas = delLado.filter((h) => h.tipo === "amarilla");
+    const juntas = amarillas.length >= 3;
+    const suyas = delLado.filter((h) => !(juntas && h.tipo === "amarilla"));
+    const derecha = l === "L";
+    return (
+      <>
         {(suyas.length > 0 || juntas) && (
-          <ul className={`mt-2 grid gap-0.5 text-[13px] sm:text-[15px] ${derecha ? "justify-items-end" : ""}`} style={{ color: S.suave }}>
+          <ul className={`mt-2 grid min-w-0 gap-0.5 text-[13px] sm:text-[15px] ${derecha ? "justify-items-end" : ""}`} style={{ color: S.suave }}>
             {suyas.map((h, i) => (
               <li key={i} className="flex max-w-full items-center gap-1 truncate sm:gap-1.5">
                 {h.tipo === "gol" ? <span aria-label="Gol">⚽</span> : h.tipo === "amarilla" ? <span aria-label="Amarilla" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#F5D547" }} /> : h.tipo === "roja" ? <span aria-label="Roja" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#FF3B4E" }} /> : <ArrowLeftRight size={12} aria-label="Cambio" />}
@@ -336,7 +350,7 @@ export function Marcador({
             )}
           </ul>
         )}
-      </div>
+      </>
     );
   };
 
@@ -352,12 +366,12 @@ export function Marcador({
       <div className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-8">
         {equipo("L")}
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-2 sm:gap-5">
-            <span key={`L${c.L.goles}`} className="fuente-club text-[clamp(44px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.local.color}` }}>
+          <div className="flex items-center gap-1.5 sm:gap-5">
+            <span key={`L${c.L.goles}`} className="fuente-club text-[clamp(38px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.local.color}` }}>
               {c.L.goles}
             </span>
             <div className="relative grid place-items-center">
-              <svg width="78" height="78" viewBox="0 0 84 84" aria-hidden className="h-[64px] w-[64px] sm:h-[78px] sm:w-[78px]">
+              <svg width="78" height="78" viewBox="0 0 84 84" aria-hidden className="h-[58px] w-[58px] sm:h-[78px] sm:w-[78px]">
                 <circle cx="42" cy="42" r={R} fill="none" stroke={S.linea} strokeWidth="4" />
                 <circle cx="42" cy="42" r={R} fill="none" stroke={final ? S.oro : "url(#sala-anillo)"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circ * avance} ${circ}`} transform="rotate(-90 42 42)" style={{ transition: "stroke-dasharray .6s ease" }} />
                 <defs>
@@ -372,7 +386,7 @@ export function Marcador({
                 {relojEn(p, final ? Math.max(0, t - 0.01) : t)}
               </span>
             </div>
-            <span key={`V${c.V.goles}`} className="fuente-club text-[clamp(44px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.visitante.color}` }}>
+            <span key={`V${c.V.goles}`} className="fuente-club text-[clamp(38px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.visitante.color}` }}>
               {c.V.goles}
             </span>
           </div>
@@ -383,6 +397,12 @@ export function Marcador({
         </div>
         {equipo("V")}
       </div>
+      {(marcas.length > 0) && (
+        <div className="relative mt-1 grid grid-cols-2 gap-3 sm:hidden">
+          <div className="min-w-0">{eventos("L")}</div>
+          <div className="min-w-0">{eventos("V")}</div>
+        </div>
+      )}
 
       {/* EL PARTIDO EN UNA FRASE. */}
       <div className="relative mx-auto mt-5 max-w-[46rem] text-center">

@@ -55,13 +55,15 @@ export function PeligroPorJornada({
         <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">{defensivo ? "Gol u ocasión del rival, partido a partido · menos es mejor" : "Gol u ocasión, partido a partido"}</span>
         <span className="text-[12px] text-white/70">
           Raya discontinua: la media, {pcTxt(media)} ({totalK} de {totalN} acciones)
+          {partidos.length > 8 && <span className="sm:hidden"> · a la vista, los 8 últimos</span>}
         </span>
       </figcaption>
       <div className="min-w-0 overflow-x-auto">
         <div
-          className="relative mt-2 flex h-28 items-end gap-1 px-0.5"
-          /* 27/11/2026 (jueces, ronda 10): a 390 px se cortaba en J10 y la J13 en oro no se veía; 20 px por columna caben las 13. */
-          style={{ minWidth: partidos.length * 20 }}
+          className="relative mt-2 flex h-28 items-end gap-1 px-0.5 sm:min-w-[var(--ancho-columnas)]"
+          /* 27/11/2026 (jueces, ronda 10): a 390 px se cortaba en J10 y la J13 en oro no se veía; 20 px por columna caben las 13.
+             01/12/2026 (S23): en el móvil, sólo los 8 últimos, a todo el ancho y con «a/b» en una línea. */
+          style={{ ["--ancho-columnas" as string]: `${partidos.length * 20}px` }}
           role="img"
           aria-label={`Gol u ocasión por partido: ${partidos.map((p) => (p.n ? `${p.jornada.corto} ${p.k} de ${p.n}` : `${p.jornada.corto} sin acciones`)).join(", ")}; media ${pcTxt(media)} (${totalK} de ${totalN})`}
         >
@@ -70,7 +72,7 @@ export function PeligroPorJornada({
             className="pointer-events-none absolute inset-x-0 border-t border-dashed"
             style={{ bottom: `calc(${alto(media)} * 0.8)`, borderColor: "rgb(var(--rmcf-ink-rgb) / .5)" }}
           />
-          {partidos.map((p) => {
+          {partidos.map((p, i) => {
             const v = p.n ? (p.k / p.n) * 100 : 0;
             const marcada = marca === p.jornada.clave;
             /* 27/11/2026 (jueces, ronda 10): con menos de 10 acciones el % es tendencia: en gris, no igual que J01–J05. */
@@ -78,7 +80,7 @@ export function PeligroPorJornada({
             return (
               <div
                 key={p.jornada.clave}
-                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end ${i < partidos.length - 8 ? "max-sm:hidden" : ""}`}
                 title={p.n ? `${p.jornada.etiqueta}: ${p.k} de ${p.n} (${pcTxt(v)})${corta ? " · tendencia, pocas acciones" : ""}` : `${p.jornada.etiqueta}: sin acciones con estos filtros`}
               >
                 {/* 28/11/2026 (jueces, estilo): «a/b» SIEMPRE a la vista, en dos pisos (a encima de b) para que quepa en 20 px sin pisarse; antes las columnas cortas salían sin rótulo y J06–J12 se leían como «sin datos». */}
@@ -86,7 +88,17 @@ export function PeligroPorJornada({
                   className={`mb-0.5 flex flex-col items-center whitespace-nowrap text-[11px] leading-[1.05] tabular-nums ${marcada ? "font-bold" : corta ? "text-white/50" : "text-white/75"}`}
                   style={marcada ? { color: "var(--rmcf-gold-ink)" } : undefined}
                 >
-                  {!p.n ? <span className="text-[11px]">sin acc.</span> : <><span>{p.k}</span><span className="border-t px-[1px] text-[11px]" style={{ borderColor: "currentColor" }}>{p.n}</span></>}
+                  {!p.n ? (
+                    <span className="text-[11px]">sin acc.</span>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">{p.k}/{p.n}</span>
+                      <span className="hidden flex-col items-center sm:flex">
+                        <span>{p.k}</span>
+                        <span className="border-t px-[1px] text-[11px]" style={{ borderColor: "currentColor" }}>{p.n}</span>
+                      </span>
+                    </>
+                  )}
                 </span>
                 <div
                   className="w-full max-w-[28px] rounded-t-[3px]"
@@ -103,13 +115,13 @@ export function PeligroPorJornada({
             );
           })}
         </div>
-        <div className="mt-1 flex gap-1 px-0.5" style={{ minWidth: partidos.length * 20 }} aria-hidden>
+        <div className="mt-1 flex gap-1 px-0.5 sm:min-w-[var(--ancho-columnas)]" style={{ ["--ancho-columnas" as string]: `${partidos.length * 20}px` }} aria-hidden>
           {partidos.map((p, i) => (
             <span
               key={p.jornada.clave}
               /* 30/11/2026 (jueces): en el móvil J01–J14 se pisaban; ahí sólo la primera, cada cinco, la última y la marcada (en la columna, el título dice cuál es). */
               className={`min-w-0 flex-1 whitespace-nowrap text-center text-[11px] tabular-nums ${marca === p.jornada.clave ? "font-bold" : "text-white/55"} ${
-                partidos.length > 8 && !(i === 0 || i === partidos.length - 1 || (i + 1) % 5 === 0 || marca === p.jornada.clave) ? "invisible sm:visible" : ""
+                i < partidos.length - 8 ? "max-sm:hidden" : ""
               }`}
               style={marca === p.jornada.clave ? { color: "var(--rmcf-gold-ink)" } : undefined}
             >

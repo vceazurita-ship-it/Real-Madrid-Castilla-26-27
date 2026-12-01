@@ -1248,20 +1248,24 @@ function ResumenOrigen({
         </a>
       </div>
 
-      <dl className="mt-2 grid grid-cols-3 gap-2">
+      {/* 01/12/2026 (S23): «media 12,0» en un renglón y la base una sola vez debajo; en tres columnas de 100 px la media iba en tres renglones. */}
+      <dl className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
         {cifras.map((c) => (
-          <div key={c.etiqueta} className="min-w-0 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
-            <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">{c.etiqueta}</dt>
+          <div key={c.etiqueta} className="min-w-0 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-2 sm:px-2.5">
+            <dt className="text-[11px] font-semibold uppercase leading-tight tracking-[0.04em] text-white/50 sm:tracking-[0.1em]">{c.etiqueta}</dt>
             <dd className="mt-0.5 text-xl font-semibold tabular-nums text-white">{c.valor}</dd>
             {/* 20/11/2026 (marketing, ronda 5): la media con su base. */}
             {c.media ? (
-              <dd className="text-[11px] tabular-nums text-white/55">
-                media de {datos.baseMicros} micros: {c.media}
+              <dd className="whitespace-nowrap text-[11px] tabular-nums text-white/55">
+                media {c.media}
               </dd>
             ) : null}
           </div>
         ))}
       </dl>
+      {cifras.some((c) => c.media) ? (
+        <p className="mt-1 text-[11px] text-white/45">Media de {datos.baseMicros} micros de la temporada.</p>
+      ) : null}
 
       <details className="mt-2">
         <summary className="cursor-pointer text-[12px] font-semibold text-white/60 hover:text-white/85">Detalle</summary>
@@ -3174,6 +3178,16 @@ export default function EditorMicrocicloPage() {
                     ]}
                     onChange={(valor) => (valor === "__todos" ? setVerTodosOrigen(true) : setPartirDe(valor))}
                   />
+                  {/* 01/12/2026 (S23): el desplegable corta la etiqueta larga; en el móvil, entera debajo. */}
+                  {partirDe ? (
+                    <p className="mt-1 text-[12px] leading-snug text-white/70 sm:hidden">
+                      {partirDe === "ultimo"
+                        ? ultimoConTareas
+                          ? etiquetaMicroHoja(microsDeLaHoja.find((uno) => uno.micro === ultimoConTareas) ?? { micro: ultimoConTareas, rival: "", tareas: 1 }, registro?.tareas ?? [])
+                          : ""
+                        : etiquetaMicroHoja(microsDeLaHoja.find((uno) => String(uno.micro) === partirDe) ?? { micro: Number(partirDe), rival: "", tareas: 1 }, registro?.tareas ?? [])}
+                    </p>
+                  ) : null}
                   <p className="mt-1 text-[11px] text-white/35">
                     Sus tareas entran atadas por MD —el MD-2 de aquella semana al MD-2 de ésta— y luego se cambia lo que toque.
                   </p>
@@ -3209,21 +3223,24 @@ export default function EditorMicrocicloPage() {
                 | como atajos, en texto, y no compiten con «Crear».
                 */}
                 {/* 28/11/2026 (jueces, estilo): fijo al pie mientras se baja por el paso 1, en el móvil y en el ordenador. */}
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 bg-[#11161C] px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,.25)] rounded-b-2xl sm:-mx-5 sm:-mb-5 sm:px-5">
-                  <Button tone="primary" icon={Sparkles} onClick={creaMicro}>
-                    Crear el microciclo {ultimoMicro + 1}
-                  </Button>
+                {/* 01/12/2026 (S23): en el móvil, dos renglones (el botón a todo el ancho y los dos atajos lado a lado) y una sombra que hace de velo sobre lo que pasa por debajo. */}
+                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-white/10 bg-[#11161C] px-4 py-2.5 shadow-[0_-14px_28px_rgba(0,0,0,.35)] sm:-mx-5 sm:-mb-5 sm:px-5 sm:py-3">
+                  <div className="w-full sm:w-auto max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
+                    <Button tone="primary" icon={Sparkles} onClick={creaMicro}>
+                      Crear el microciclo {ultimoMicro + 1}
+                    </Button>
+                  </div>
 
                   {/*
                   | 16/11/2026 (jueces, segunda vuelta): un solo botón principal;
                   | los atajos, como enlaces de texto subrayados.
                   */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+                  <div className="grid w-full grid-cols-2 gap-2 text-[12px] sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1 sm:text-[13px]">
                     <button
                       type="button"
                       onClick={() => setLibresPlan(null)}
                       title="Vuelve a la propuesta de días"
-                      className="inline-flex min-h-9 items-center rounded-lg border border-white/20 px-3 py-1 font-semibold text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white"
+                      className="inline-flex min-h-9 items-center justify-center rounded-lg border border-white/20 px-2 py-1 text-center font-semibold leading-tight text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white sm:px-3"
                     >
                       Volver a la propuesta
                     </button>
@@ -3231,7 +3248,7 @@ export default function EditorMicrocicloPage() {
                       type="button"
                       onClick={() => setLibresPlan([])}
                       title="Todos los días con sesión"
-                      className="inline-flex min-h-9 items-center rounded-lg border border-white/20 px-3 py-1 font-semibold text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white"
+                      className="inline-flex min-h-9 items-center justify-center rounded-lg border border-white/20 px-2 py-1 text-center font-semibold leading-tight text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white sm:px-3"
                     >
                       Todos los días de entreno
                     </button>

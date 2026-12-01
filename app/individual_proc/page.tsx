@@ -1697,7 +1697,7 @@ export default function DashboardSeguimiento() {
 
                 <StatCard
                   icon={CalendarDays}
-                  title={semanasCerradas.length >= 1 && weeklyData.length > 1 ? `Media semanal · ${semanasCerradas.length} sem. completas` : "Esta semana"}
+                  title={semanasCerradas.length >= 1 && weeklyData.length > 1 ? `Media semanal (${semanasCerradas.length} sem.)` : "Esta semana"}
                   value={cm(semanasCerradas.length >= 1 && weeklyData.length > 1 ? weeklyMean : averageWeek)}
                   base={
                     semanasCerradas.length >= 1 && weeklyData.length > 1
@@ -2750,15 +2750,18 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
   const chip = (j: { id: string; nombre: string; detalle: string }) => (
     <li
       key={j.id}
-      className="inline-flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-[#C8A96B]/30 bg-white/[0.04] py-1 pl-2.5 pr-1"
+      className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-[#C8A96B]/30 bg-white/[0.04] py-1 pl-2.5 pr-1"
     >
+      {/* 01/12/2026 (S23): todas las filas iguales; nombre a la izquierda, días y botón a la derecha. */}
       {/* 27/11/2026 (marketing, ronda 9): también su ficha, a un toque.
           Ronda 10 (marketing y análisis): tres iconos sin rótulo eran ilegibles en
           el móvil: el nombre, subrayado, abre su ficha y queda un solo botón con
           su texto, «Registrar seguimiento», con él ya elegido. */}
-      <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="text-xs font-semibold text-white underline decoration-white/30" />
-      {!comun && <span className="text-[11px] tabular-nums text-white/60">{j.detalle}</span>}
-      <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["registrar"]} />
+      <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 truncate text-xs font-semibold text-white underline decoration-white/30" />
+      <span className="flex shrink-0 items-center gap-2">
+        {!comun && <span className="text-[11px] tabular-nums text-white/60">{j.detalle}</span>}
+        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["registrar"]} />
+      </span>
     </li>
   );
   const TOPE = 6;
@@ -2770,13 +2773,13 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
           {jugadores.length === 2 ? "Los dos" : `Los ${jugadores.length}`}: {comun}
         </p>
       )}
-      <ul className="flex min-w-0 flex-wrap gap-2">{jugadores.slice(0, TOPE).map(chip)}</ul>
+      <ul className="grid min-w-0 gap-1.5 sm:grid-cols-2">{jugadores.slice(0, TOPE).map(chip)}</ul>
       {jugadores.length > TOPE && (
         <details className="mt-2">
           <summary className="cursor-pointer select-none text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
             Ver los {jugadores.length} ({jugadores.length - TOPE} más)
           </summary>
-          <ul className="mt-2 flex min-w-0 flex-wrap gap-2">{jugadores.slice(TOPE).map(chip)}</ul>
+          <ul className="mt-2 grid min-w-0 gap-1.5 sm:grid-cols-2">{jugadores.slice(TOPE).map(chip)}</ul>
         </details>
       )}
     </div>
@@ -2862,7 +2865,8 @@ function BarrasSemanales({
         {corta && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 border-y-2" style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / 0.7)" }} />Eje cortado en la semana pico</span>}
       </div>
       <div className="overflow-x-auto pb-1">
-        <div className="relative flex items-end gap-1 sm:gap-1.5" style={{ height: alto + 58, minWidth: datos.length * 26 }}>
+        {/* 01/12/2026 (S23): en el móvil, las últimas 8 semanas a todo el ancho; el resto desde sm. */}
+        <div className="relative flex items-end gap-1 sm:min-w-[var(--ancho-barras)] sm:gap-1.5" style={{ height: alto + 58, ["--ancho-barras" as string]: `${datos.length * 26}px` }}>
           {media > 0 && (
             <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-white/40" style={{ bottom: 22 + (media / tope) * alto }} aria-hidden />
           )}
@@ -2886,7 +2890,7 @@ function BarrasSemanales({
                 onClick={() => onSelect(d.week)}
                 aria-pressed={elegida}
                 title={`Semana del ${lunes}${enCurso ? " (en curso)" : ""}: ${d.value} registros (${d.individual} individuales, ${d.grupal} grupales) · ${d.jugadores} jugadores distintos`}
-                className={`group flex min-w-[22px] flex-1 flex-col items-center justify-end transition ${atenuada ? "opacity-40" : ""}`}
+                className={`group flex min-w-[22px] flex-1 flex-col items-center justify-end transition ${atenuada ? "opacity-40" : ""} ${i < datos.length - 8 ? "max-sm:hidden" : ""}`}
                 style={{ height: alto + 58 }}
               >
                 <span className="mb-0.5 text-[11px] font-bold tabular-nums text-white/85">
@@ -2969,13 +2973,13 @@ function StatCard({
 
   return (
     <div className={`rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/25 ${base && hint ? "cursor-help" : ""}`} title={base && hint ? hint : undefined}>
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] uppercase tracking-wider text-white/55">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 break-normal text-[10px] uppercase leading-snug tracking-normal text-white/55 sm:text-[11px] sm:tracking-wider">
           {title}
         </p>
 
         <Icon
-          className="h-4 w-4 opacity-60"
+          className="h-4 w-4 shrink-0 opacity-60"
           style={{ color: chipInk(accent) }}
         />
       </div>

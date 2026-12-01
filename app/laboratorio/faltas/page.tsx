@@ -875,7 +875,7 @@ export default function FaltasPage() {
             */}
             {partido ? (
               <EnlacesRapidos
-                className="mt-3"
+                className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0"
                 titulo={`Nuestro partido · ${jornadaCorta(partido.jornada)}`}
                 aLaVista={3}
                 enlaces={[
@@ -893,7 +893,7 @@ export default function FaltasPage() {
             ) : null}
             {proximoRivalFaltas ? (
               <EnlacesRapidos
-                className="mt-2"
+                className="mt-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0"
                 titulo={`Próximo rival · ${proximoRivalFaltas}`}
                 enlaces={[
                   /* 17/11/2026 (ronda 19): el balón parado del próximo rival (sus faltas a favor y en contra). */
@@ -910,7 +910,7 @@ export default function FaltasPage() {
               {/* 16/11/2026 (marketing, ronda 17): un selector de partido, el
                   último arriba, en vez de nueve botones; y la base al lado. */}
               {partidosEnOrden.length > 0 ? (
-                <label className="flex min-w-0 max-w-full items-center gap-2 text-sm text-white/60">
+                <label className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/60 sm:w-auto sm:flex-nowrap">
                   <span className="shrink-0">Partido</span>
                   <select
                     value={partido?.id ?? ""}
@@ -918,7 +918,7 @@ export default function FaltasPage() {
                       setPartidoId(e.target.value);
                       setResaltada(null);
                     }}
-                    className="min-w-0 max-w-full rounded-xl border border-[#C8A96B]/40 bg-[#11161D] px-3 py-2 text-sm text-white"
+                    className="min-w-0 max-w-full flex-1 rounded-xl border border-[#C8A96B]/40 bg-[#11161D] px-3 py-2 text-sm text-white sm:flex-none"
                   >
                     {[...partidosEnOrden].reverse().map((p) => (
                       <option key={p.id} value={p.id}>
@@ -926,13 +926,13 @@ export default function FaltasPage() {
                       </option>
                     ))}
                   </select>
-                  <span className="shrink-0 text-[11px] text-white/50">
+                  <span className="basis-full text-[12px] text-white/50 sm:basis-auto sm:shrink-0">
                     de {partidosEnOrden.length} partidos
                   </span>
                 </label>
               ) : null}
 
-              <span className="mx-1 h-6 w-px bg-white/10" />
+              <span className="mx-1 hidden h-6 w-px bg-white/10 sm:block" />
 
 
               <div className="flex flex-wrap items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
@@ -983,7 +983,7 @@ export default function FaltasPage() {
             />
             )}
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-start sm:justify-end">
               <ConmutadorVista vista={vistaPantalla} onCambia={setVistaPantalla} />
             </div>
             {!enVisual && (

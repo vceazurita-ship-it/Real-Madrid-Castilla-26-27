@@ -3046,6 +3046,10 @@ const categoriasVisual: CategoriaVisual[] = [
         : undefined
     }
   />
+  {/* 01/12/2026 (S23): en el móvil el PDF va aquí, como botón normal; el redondo flotante, sólo desde sm. */}
+  <button type="button" onClick={() => void exportaPDF()} className="mt-3 inline-flex items-center gap-1.5 sm:hidden rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-4 py-2 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25">
+    <FileDown size={14} aria-hidden /> Descargar PDF
+  </button>
 
   {/* 17/11/2026: las jornadas que salen de Opta (aún sin etiquetar en la hoja). */}
   <SelloOpta
@@ -5279,8 +5283,8 @@ value={`${tasaPeligroResultado.toFixed(0)}%`}
   aria-label="Descargar en PDF"
   title="Descargar en PDF"
   className="
-    fixed
-    top-24 max-sm:top-auto max-sm:bottom-20 max-sm:right-3
+    hidden sm:flex fixed
+    top-24
     right-5
     z-50
 
@@ -5290,8 +5294,6 @@ value={`${tasaPeligroResultado.toFixed(0)}%`}
     rounded-full
     bg-[#C8A96B]
     text-black
-
-    flex
     items-center
     justify-center
 

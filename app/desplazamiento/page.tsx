@@ -396,16 +396,18 @@ function LineaDelDia({ viaje }: { viaje: Desplazamiento }) {
   return (
     /* 20/11/2026 (jueces): a 390 px sólo se veían las dos primeras citas (había que deslizar); en estrecho, rejilla de dos columnas. */
     <div className="mt-4 min-w-0 pb-1" aria-label="El día del partido, cita a cita">
-      <ol className="relative grid grid-cols-2 gap-x-2 gap-y-3 sm:flex sm:items-start sm:justify-between sm:gap-2 sm:pt-5">
+      {/* 01/12/2026 (S23): en el móvil, lista vertical (la rejilla 2+2+1 dejaba una cita huérfana). */}
+      <ol className="relative flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2 sm:pt-5">
+        <span aria-hidden className="absolute bottom-2 left-[5px] top-2 w-0.5 rounded-full bg-white/15 sm:hidden" />
         <span aria-hidden className="absolute left-2 right-2 top-[26px] hidden h-0.5 rounded-full bg-white/15 sm:block" />
         {citas.map((c) => {
           const partido = c.tipo === "partido";
 
           return (
-            <li key={c.id} className="relative flex min-w-0 flex-1 flex-col items-center text-center" title={`${aHora(c.minuto)} · ${c.texto} (${Math.round((100 * (c.minuto - desde)) / tramo)} % del día)`}>
-              <span className={`relative z-10 h-3 w-3 rounded-full border-2 ${partido ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/50 bg-[#0B0F14]"}`} />
-              <span className={`mt-1.5 text-[13px] font-semibold tabular-nums ${partido ? "text-[#C8A96B]" : "text-white"}`}>{aHora(c.minuto)}</span>
-              <span className="mt-0.5 text-[11px] leading-tight text-white/65">{c.texto}</span>
+            <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title={`${aHora(c.minuto)} · ${c.texto} (${Math.round((100 * (c.minuto - desde)) / tramo)} % del día)`}>
+              <span className={`relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 sm:self-auto ${partido ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/50 bg-[#0B0F14]"}`} />
+              <span className={`w-11 shrink-0 text-[14px] font-semibold tabular-nums sm:mt-1.5 sm:w-auto sm:text-[13px] ${partido ? "text-[#C8A96B]" : "text-white"}`}>{aHora(c.minuto)}</span>
+              <span className={`min-w-0 text-[14px] leading-snug sm:mt-0.5 sm:text-[12px] sm:leading-tight ${partido ? "font-semibold text-white" : "text-white/70"}`}>{c.texto}</span>
             </li>
           );
         })}
@@ -1036,7 +1038,7 @@ function SeccionMovil({
       >
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-white">{titulo}</span>
-          {resumen ? <span className="block truncate text-[11px] text-white/50 sm:text-[13px]">{resumen}</span> : null}
+          {resumen ? <span className="block truncate text-[12px] text-white/50 sm:text-[13px]">{resumen}</span> : null}
         </span>
         {escritorio && (
           <span className="hidden shrink-0 rounded-full border border-[#C8A96B]/45 px-3 py-1 text-[12px] font-semibold text-[#C8A96B] sm:inline">
@@ -2607,7 +2609,7 @@ export default function DesplazamientoPage() {
 
   return (
     <main
-      className={`min-h-screen overflow-x-clip bg-[#0B0F14] text-white ${barlowCondensed.className}`}
+      className={`min-h-screen overflow-x-clip bg-[#0B0F14] text-white`}
       style={
         {
           "--fuente-viaje": barlowCondensed.style.fontFamily,
@@ -2620,7 +2622,7 @@ export default function DesplazamientoPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
 
-          <div className="min-w-0 px-4 max-[420px]:pr-12 pb-24 pt-6 sm:px-6 sm:pb-6 lg:px-10">
+          <div className="min-w-0 px-4 pb-24 pt-6 sm:px-6 sm:pb-6 lg:px-10">
             <AbpHeader
               area="RMCF Castilla · Operativa · Desplazamiento"
               title={titular}
@@ -2745,7 +2747,7 @@ export default function DesplazamientoPage() {
               </div>
 
               {/* 12/11/2026 (quinta vuelta): en el móvil, los tres en una sola fila que se desliza de lado; ninguno suelto en otra línea. */}
-              <div className="grid min-w-0 grid-cols-2 items-end gap-2 max-md:pr-12 sm:flex sm:flex-wrap [&>*]:min-w-0 max-sm:[&_button]:w-full">
+              <div className="grid min-w-0 grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap [&>*]:min-w-0 max-sm:[&_button]:w-full">
                 {viaje && otrosViajes.length > 0 && (
                   <Button
                     icon={Copy}
@@ -2920,7 +2922,7 @@ export default function DesplazamientoPage() {
                                 <dt className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
                                   {dato.que}
                                   {dato.motivo && (
-                                    <span className="ml-2 rounded-full border border-amber-400/50 px-1.5 py-px text-[10px] tracking-[0.12em] text-amber-300">revisar</span>
+                                    <span className="ml-2 rounded-full border border-amber-400/50 px-1.5 py-px text-[11px] tracking-[0.12em] text-amber-300">revisar</span>
                                   )}
                                 </dt>
                                 <dd className="mt-0.5 break-words text-sm font-semibold text-white">{dato.valor}</dd>
@@ -3084,7 +3086,7 @@ export default function DesplazamientoPage() {
                             className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm tabular-nums text-white outline-none transition [color-scheme:dark] focus:border-[#C8A96B]/50"
                           />
 
-                          <span className="mt-1 block text-[11px] leading-snug text-white/35">
+                          <span className="mt-1 block text-[12px] leading-snug text-white/35">
                             Si cambia, los días del viaje se mueven con ella.
                           </span>
                         </label>
@@ -3103,7 +3105,7 @@ export default function DesplazamientoPage() {
                             className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm tabular-nums text-white outline-none transition placeholder:text-white/25 focus:border-[#C8A96B]/50"
                           />
 
-                          <span className="mt-1 block text-[11px] leading-snug text-white/35">
+                          <span className="mt-1 block text-[12px] leading-snug text-white/35">
                             {delCalendario?.hora && delCalendario.hora === viaje.hora
                               ? "La del calendario de BeSoccer. Al cambiarla, el día del partido se mueve solo."
                               : "La que manda: al cambiarla, el día del partido se mueve solo."}
@@ -3603,7 +3605,7 @@ export default function DesplazamientoPage() {
                   {/* `order-first`: en el móvil, el documento va justo detrás del semáforo (12/11/2026, expertos). */}
                   <div className="order-first min-w-0 xl:sticky xl:top-[104px] xl:order-none xl:max-h-[calc(100vh-112px)] xl:overflow-y-auto xl:overscroll-contain xl:pb-4">
 
-                  <div className="scroll-mt-20 max-md:pr-12" id="viaje-vista">
+                  <div className="scroll-mt-20" id="viaje-vista">
                     <Panel
                       title="Cómo va a quedar"
                       subtitle="Es el documento de verdad, a escala: lo que se ve aquí es exactamente lo que se exporta"
@@ -3871,7 +3873,7 @@ export default function DesplazamientoPage() {
                           {uno.etiqueta}
                         </span>
 
-                        <span className="block text-[11px] text-white/40">
+                        <span className="block text-[12px] text-white/40">
                           {uno.dias} {uno.dias === 1 ? "día" : "días"} ·{" "}
                           {uno.citas} {uno.citas === 1 ? "cita" : "citas"}
                         </span>
@@ -3917,7 +3919,7 @@ export default function DesplazamientoPage() {
 
                       <span>
                         <span className="block text-sm text-white/85">{rotulo}</span>
-                        <span className="block text-[11px] leading-snug text-white/40">
+                        <span className="block text-[12px] leading-snug text-white/40">
                           {pista}
                         </span>
                       </span>

@@ -58,6 +58,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   /* El proveedor de tema reescribe esta etiqueta al cambiar de modo. */
   themeColor: THEME_COLOR[DEFAULT_THEME],
+  /* 01/12/2026 (el analista, Samsung S23): la web tiene su modo día y su modo
+     noche; con esto el «modo oscuro para webs» de Samsung Internet / Chrome no
+     la repinta por su cuenta (invertía colores y descuadraba pantallas). */
+  colorScheme: "light dark",
 };
 
 /**

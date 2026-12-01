@@ -1236,9 +1236,10 @@ export default function IdentidadPosicionalPage() {
                       {/* 16/11/2026: sin la coletilla «menos de 450′: no entra
                           en las cifras» (el umbral se dice una vez en la
                           leyenda), y con su seguimiento a un toque. */}
+                      {/* 01/12/2026 (S23): la nota de minutos, fuera del chip y en pequeño debajo (el chip salía en tres renglones). */}
                       {quienes.map((uno) => (
+                        <span key={uno.nombre} className="inline-flex max-w-full flex-col items-start gap-0.5">
                         <span
-                          key={uno.nombre}
                           className="inline-flex items-center overflow-hidden rounded-full border border-[#C8A96B]/40 text-sm font-semibold text-gray-200"
                         >
                           <Link
@@ -1247,13 +1248,6 @@ export default function IdentidadPosicionalPage() {
                             className={cn("inline-flex items-center gap-1 px-3 py-1 transition-colors hover:bg-[#C8A96B]/10 hover:text-white", focusRing)}
                           >
                             {uno.corto}
-                            {cifrasPuesto.length > 0 && !conCifra.has(uno.corto) && (
-                              <span className="text-[12px] font-normal text-gray-400">
-                                {minutosFuera.has(uno.corto)
-                                  ? `· ${(minutosFuera.get(uno.corto) ?? 0).toLocaleString("es-ES")}′ · fuera de la comparación (menos de ${MINUTOS_CONTENIDO}′)`
-                                  : `· menos de ${MINUTOS_CONTENIDO}′`}
-                              </span>
-                            )}
                             <span aria-hidden className="text-[color:var(--rmcf-gold-ink,#C8A96B)]">→</span>
                           </Link>
                           <Link
@@ -1266,6 +1260,14 @@ export default function IdentidadPosicionalPage() {
                             <ClipboardList className="h-3.5 w-3.5" aria-hidden />
                             Seguimiento
                           </Link>
+                        </span>
+                        {cifrasPuesto.length > 0 && !conCifra.has(uno.corto) && (
+                          <span className="pl-3 text-[11px] leading-snug text-gray-400">
+                            {minutosFuera.has(uno.corto)
+                              ? `${(minutosFuera.get(uno.corto) ?? 0).toLocaleString("es-ES")}′ · fuera de la comparación (menos de ${MINUTOS_CONTENIDO}′)`
+                              : `menos de ${MINUTOS_CONTENIDO}′`}
+                          </span>
+                        )}
                         </span>
                       ))}
                     </div>

@@ -4893,7 +4893,10 @@ function Coding() {
                   className={`relative mx-auto min-w-0 overflow-hidden border border-white/10 bg-black ${
                     enPantallaCompleta
                       ? "rounded-none border-0"
-                      : "rounded-2xl max-sm:sticky max-sm:top-0 max-sm:z-30 max-sm:-mx-4 max-sm:max-w-none! max-sm:rounded-none max-sm:border-x-0 max-sm:shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+                      : src
+                        ? "rounded-2xl max-sm:sticky max-sm:top-0 max-sm:z-30 max-sm:-mx-4 max-sm:max-w-none! max-sm:rounded-none max-sm:border-x-0 max-sm:shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+                        : /* 01/12/2026 (S23): sin vídeo, «Elegir vídeo» va en tarjeta con sus márgenes, no en franja negra de borde a borde. */
+                          "rounded-2xl"
                   }`}
                 >
                   {/*

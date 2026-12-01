@@ -569,7 +569,7 @@ function FilaMariposa({
       onClick={onEnfoca}
       aria-pressed={activa}
       title={f.m.comoLeer}
-      className={`block w-full min-w-0 rounded-xl border px-3 py-2 text-left transition ${activa ? "border-[#C8A96B]/60 bg-[#C8A96B]/[0.07]" : "border-white/[0.07] bg-white/[0.02] hover:border-white/20"}`}
+      className={`block w-full min-w-0 rounded-xl border px-4 py-2 text-left transition sm:px-3 ${activa ? "border-[#C8A96B]/60 bg-[#C8A96B]/[0.07]" : "border-white/[0.07] bg-white/[0.02] hover:border-white/20"}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[15px] font-black tabular-nums" style={{ color: ORO, opacity: f.gana === "rival" ? 0.6 : 1 }}>

@@ -13,6 +13,7 @@
  * hasta que asoma.
  */
 
+import { terminado } from "@/lib/opta-archivo";
 import { useMemo } from "react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
@@ -66,7 +67,7 @@ function Indice({ equipo }: { equipo: string }) {
     const rivalId = casaEquipo(equipo, equipos);
     if (!rivalId || rivalId === CASTILLA_OPTA) return null;
     const nombreRival = equipos.find((e) => e.teamId === rivalId)?.equipo || "";
-    const partidos = archivo.partidos.filter((p) => p?.partido && (p.equipos ?? []).length >= 2);
+    const partidos = archivo.partidos.filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && terminado(p));
 
     const liga = new Set([nombreRival]);
     for (let vuelta = 0; vuelta < 3; vuelta++) {

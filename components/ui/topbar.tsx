@@ -44,7 +44,8 @@ export function Topbar() {
           */}
           <div className="min-w-0">
             {/* «RM Castilla» en el móvil (30/10/2026): a 390 px salía «REAL MADRID CASTILL…». */}
-            <div className="truncate text-[11px] uppercase tracking-[0.28em] text-[#C8A96B] md:text-[11px] md:tracking-[0.35em]">
+            {/* 01/12/2026 (S23, 360 px): la línea salía «RM CASTIL…» en todas las pantallas; en el móvil va sólo el título (el escudo ya dice quién es). */}
+            <div className="truncate text-[11px] uppercase tracking-[0.28em] text-[#C8A96B] max-sm:hidden md:text-[11px] md:tracking-[0.35em]">
               <span className="lg:hidden">RM Castilla</span>
               {/* 01/12/2026: en escritorio, las migas («Próximo rival › Cómo juega › Real Jaén»); sin ellas (portada), el nombre. */}
               <span className="hidden lg:block">
@@ -52,7 +53,7 @@ export function Topbar() {
               </span>
             </div>
 
-            <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-white sm:text-xl md:text-2xl">
+            <h2 className="truncate sm:mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl md:text-2xl">
               {/* «Plataforma» sola en el móvil: con la lupa al lado salía «Plataforma Int…». */}
               <span className="sm:hidden">Plataforma</span>
               <span className="hidden sm:inline">Plataforma Integral</span>

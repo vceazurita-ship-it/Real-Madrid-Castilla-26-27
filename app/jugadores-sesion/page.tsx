@@ -3970,7 +3970,7 @@ export default function JugadoresSesionPage() {
               /* max-md:pr-12 (17/11/2026, jueces): el botón flotante ⋮ tapaba la tarjeta en el móvil.
                  01/12/2026: sin sesión elegida, va la primera, debajo del titular: el día que toca
                  manda y la última guardada espera detrás de su botón. */
-              <div className="mt-4 max-md:pr-12">
+              <div className="mt-4">
                 {(() => {
                   /* 16/11/2026: las tareas planificadas del día, a la vista antes de pegar la lista. */
                   const plan = planDeRegistro(registro, fechaPedida);
@@ -3995,12 +3995,13 @@ export default function JugadoresSesionPage() {
                         </p>
                       ) : null}
                       {plan.length ? (
-                        <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-[13px] text-white/80">
+                        /* 01/12/2026 (S23): el formato y el contenido, en una segunda línea gris (en el móvil partían a media frase). */
+                        <ol className="mb-2 list-decimal space-y-1 pl-5 text-[13px] text-white/80">
                           {plan.map((p, i) => (
                             <li key={`${p.codigo}-${i}`}>
                               <span className="font-semibold">{p.tipo || p.contenidoPrincipal || p.codigo}</span>
                               {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).length ? (
-                                <span className="text-white/55"> · {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ")}</span>
+                                <span className="block text-[12px] leading-snug text-white/55">{[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ")}</span>
                               ) : null}
                             </li>
                           ))}
@@ -4172,7 +4173,7 @@ export default function JugadoresSesionPage() {
                 {/* ---------------- TIRA DE TAREAS ---------------- */}
 
                 {/* 16/11/2026 (jueces): en el móvil, margen a la derecha para que el botón flotante no tape «+ Tarea». */}
-                <div className="mt-5 flex min-w-0 flex-wrap items-stretch gap-1.5 max-md:pr-12">
+                <div className="mt-5 flex min-w-0 flex-wrap items-stretch gap-1.5">
                   {sesion.tareas.map((t, i) => {
                     const suyos = estadoTareas[i] ?? [];
 

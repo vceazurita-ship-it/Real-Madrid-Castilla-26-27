@@ -43,7 +43,8 @@ export function Leyenda() {
       <span className="inline-flex items-center gap-1.5">{punto(SOBRE_CESPED.puerta)}A puerta (parado)</span>
       <span className="inline-flex items-center gap-1.5">{punto(SOBRE_CESPED.palo)}Al palo</span>
       <span className="inline-flex items-center gap-1.5">{punto("transparent", "rgb(var(--rmcf-ink-rgb) / 0.5)")}Fuera o bloqueado</span>
-      <span>El tamaño, el xG del remate.</span>
+      {/* 01/12/2026 (S23): en el móvil, renglón propio; pegada a «Fuera o bloqueado» parecía cortada. */}
+      <span className="basis-full sm:basis-auto">El tamaño del punto: el xG del remate.</span>
     </p>
   );
 }

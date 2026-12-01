@@ -2582,7 +2582,7 @@ export default function MatchPreparation() {
       <main className="min-w-0 flex-1">
         <Topbar />
 
-        <div className="mp-print-area pb-28 pl-4 pr-12 pt-6 sm:pr-4 md:px-10 md:pb-16">
+        <div className="mp-print-area pb-28 px-4 pt-6 md:px-10 md:pb-16">
           {/* CABECERA */}
           <header className="mp-page-title mb-6">
             <p className="text-[11px] uppercase tracking-[0.3em] text-[#C8A96B] md:text-xs">
@@ -3145,7 +3145,8 @@ export default function MatchPreparation() {
                   </p>
                   <div className={`grid gap-3 sm:grid-cols-2 ${tresIdeas.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
                     {tresIdeas.map((idea, i) => (
-                      <div key={idea.titulo} className="min-w-0 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] p-4">
+                      /* 01/12/2026 (S23, modo día): fondo de tarjeta con borde como el resto (gris sobre gris), con el oro en el filo. */
+                      <div key={idea.titulo} className="min-w-0 rounded-2xl border border-white/10 border-l-[3px] border-l-[#C8A96B] bg-white/[0.03] p-4">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
                           {i + 1} · {idea.titulo}
                         </p>

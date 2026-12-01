@@ -507,10 +507,12 @@ function Quiniela() {
       return p ? nombreCorto(p) : slug;
     };
     const segundo = tabla.find((f) => f !== liderTabla && f.total.jugados > 0 && !pocasApuestas(f));
-    const salida: { rotulo: string; valor: string; base: string }[] = [
+    /* 01/12/2026 (móvil): la cifra va sola y grande; el nombre debajo, en dos renglones si hace falta. */
+    const salida: { rotulo: string; valor: string; nombre?: string; base: string }[] = [
       {
         rotulo: "Líder",
-        valor: `${nombre(liderTabla.slug)} · ${liderTabla.total.porcentaje.toFixed(0)} %`,
+        valor: `${liderTabla.total.porcentaje.toFixed(0)} %`,
+        nombre: nombre(liderTabla.slug),
         base: `${liderTabla.total.aciertos} de ${liderTabla.total.jugados} acertados`,
       },
     ];
@@ -519,14 +521,16 @@ function Quiniela() {
       salida.push({
         rotulo: "Al segundo",
         valor: d > 0 ? `${d} ${d === 1 ? "acierto" : "aciertos"}` : "Empatados",
-        base: `${nombre(segundo.slug)} · ${segundo.total.porcentaje.toFixed(0)} %`,
+        nombre: `${nombre(segundo.slug)} · ${segundo.total.porcentaje.toFixed(0)} %`,
+        base: "de diferencia con el líder",
       });
     }
     const comen = tablaBloque.filter((f) => f.invitado);
     if (comen.length && tablaBloque.some((f) => f.jugados > 0)) {
       salida.push({
         rotulo: cerrado ? "Comen gratis" : "Comen gratis, por ahora",
-        valor: comen.map((f) => nombre(f.slug)).join(" y "),
+        valor: String(comen.length),
+        nombre: comen.map((f) => nombre(f.slug)).join(" y "),
         base: `bloque de la jornada ${bloque.desde} a la ${bloque.hasta}`,
       });
     }
@@ -920,12 +924,15 @@ function Quiniela() {
                   cuánto está el segundo y quién come gratis en este bloque.
                 */}
                 {cifrasRanking.length > 0 ? (
-                  <div className="mb-4 grid grid-cols-1 gap-2 pr-8 sm:grid-cols-3 sm:pr-14">
+                  <div className="mb-4 grid w-full grid-cols-1 items-stretch gap-2 sm:grid-cols-3 sm:pr-14">
                     {cifrasRanking.map((c) => (
-                      <div key={c.rotulo} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                      <div key={c.rotulo} className="w-full min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/55">{c.rotulo}</p>
-                        <p className="mt-0.5 truncate text-[22px] font-bold leading-tight text-white">{c.valor}</p>
-                        <p className="truncate text-[12.5px] text-white/65">{c.base}</p>
+                        <p className="mt-0.5 whitespace-nowrap text-[24px] font-bold leading-tight tabular-nums text-white">{c.valor}</p>
+                        {c.nombre ? (
+                          <p className="line-clamp-2 break-words text-[14px] font-semibold leading-snug text-white/85">{c.nombre}</p>
+                        ) : null}
+                        <p className="text-[12.5px] leading-snug text-white/65">{c.base}</p>
                       </div>
                     ))}
                   </div>
@@ -943,7 +950,7 @@ function Quiniela() {
                   </p>
                 ) : null}
                 {(
-                  <div className="min-w-0 overflow-x-auto pr-8 sm:pr-14">
+                  <div className="min-w-0 overflow-x-auto overscroll-x-contain sm:pr-14">
                     {/* 13-14 px (11/11/2026, marketing): a 12 px no se leía en escritorio. */}
                     <table className="w-full text-[13px] sm:min-w-[520px] sm:text-[14px]">
                       <thead>
@@ -955,12 +962,12 @@ function Quiniela() {
                             Acierto <span className="normal-case tracking-normal text-white/45">· barra de {escala.suelo} a {escala.techo} %</span>
                           </th>
                           {/* 20/11/2026 (jueces, ronda 8): qué es la cifra, dicho en la cabecera. */}
-                          <th className="hidden w-32 pb-2 pt-1.5 text-right font-medium sm:table-cell">Acertados / jugados</th>
+                          <th className="hidden w-32 pb-2 pt-1.5 text-right font-medium md:table-cell">Acertados / jugados</th>
                           {tabla.some((fila) => fila.semana.jugados > 0) && (
-                            <th className="hidden w-24 pb-2 pt-1.5 text-right font-medium sm:table-cell">Esta jornada</th>
+                            <th className="hidden w-24 pb-2 pt-1.5 text-right font-medium lg:table-cell">Esta jornada</th>
                           )}
                           {ultimaCerrada && (
-                            <th className="hidden w-32 pb-2 pt-1.5 text-right font-medium sm:table-cell">
+                            <th className="hidden w-32 pb-2 pt-1.5 text-right font-medium lg:table-cell">
                               {/* 20/11/2026 (ronda 7, marketing): dice qué jornada es y lleva a sus resultados. */}
                               <button
                                 type="button"
@@ -1001,8 +1008,9 @@ function Quiniela() {
                             <Fragment key={fila.slug}>
                             {empiezanPocas && (
                               <tr className="border-t border-white/[0.12]">
-                                <td colSpan={6} className="pb-1 pt-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/55">
-                                  Con pocas apuestas · fuera del orden por porcentaje
+                                <td colSpan={6} className="pb-1 pt-3 text-[12px] font-semibold uppercase leading-snug tracking-[0.1em] text-white/55">
+                                  <span className="whitespace-nowrap">Con pocas apuestas</span>{" "}
+                                  <span className="normal-case tracking-normal text-white/45">· fuera del orden por porcentaje</span>
                                 </td>
                               </tr>
                             )}
@@ -1131,7 +1139,7 @@ function Quiniela() {
                                 )}
                               </td>
 
-                              <td className="hidden py-1.5 text-right tabular-nums text-white/55 sm:table-cell">
+                              <td className="hidden py-1.5 text-right tabular-nums text-white/55 md:table-cell">
                                 {fila.total.aciertos}
                                 <span className="text-white/40">
                                   /{fila.total.jugados}
@@ -1139,13 +1147,13 @@ function Quiniela() {
                               </td>
 
                               {tabla.some((otra) => otra.semana.jugados > 0) && (
-                                <td className="hidden py-1.5 text-right tabular-nums text-white/55 sm:table-cell">
+                                <td className="hidden py-1.5 text-right tabular-nums text-white/55 lg:table-cell">
                                   {`${fila.semana.aciertos}/${fila.semana.jugados}`}
                                 </td>
                               )}
 
                               {ultimaCerrada && (
-                                <td className="hidden py-1.5 text-right tabular-nums text-white/55 sm:table-cell">
+                                <td className="hidden py-1.5 text-right tabular-nums text-white/55 lg:table-cell">
                                   {(() => {
                                     const m = ultimaCerrada.de.get(fila.slug);
                                     const desde = primeraDe.get(fila.slug) ?? Infinity;

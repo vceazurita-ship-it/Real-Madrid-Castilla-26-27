@@ -413,6 +413,28 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
     }
 
     /*
+    | LA HUELLA, TRAS EL REPASO (01/12/2026, repaso de datos de Opta): la huella
+    | táctica (opta:huella) se rehacía el lunes a las 05:11 UTC, ANTES de que el
+    | repaso guardara los directos de la jornada: le faltaba la última (30
+    | equipos con un partido menos). Ahora, media hora después de arrancar el
+    | repaso, se rehace una vez al día con lo ya guardado (no necesita Chrome).
+    */
+    if (estado.repasoDe === diaDe(ahora) && estado.huellaDe !== diaDe(ahora) && ahora - (estado.repasoIntento ?? 0) > 30 * 60_000) {
+      estado.huellaDe = diaDe(ahora);
+      guardaJson(FICHERO_ESTADO, estado);
+      fs.mkdirSync(CARPETA, { recursive: true });
+      const salida = fs.openSync(path.join(CARPETA, `huella-${diaDe(ahora)}.log`), "a");
+      const hijo = spawn(process.execPath, ["--env-file=.env.local", path.join(RAIZ, "scripts", "opta-huella.mjs")], {
+        cwd: RAIZ,
+        stdio: ["ignore", salida, salida],
+        detached: true,
+        windowsHide: true,
+      });
+      hijo.unref();
+      apunta("Opta: huella táctica rehecha tras el repaso de la mañana (con la última jornada).");
+    }
+
+    /*
     | EL REPASO DEL PRIMER EQUIPO (27/11/2026): el Real Madrid-PSV se quedó en
     | 3-1 (fue 5-1) porque la lectura de la noche se cortó antes de que Opta
     | tuviera todo, y el repaso de arriba sólo mira Primera RFEF. Media hora

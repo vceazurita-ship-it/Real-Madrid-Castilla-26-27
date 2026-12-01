@@ -119,7 +119,23 @@ export default function SeasonHeader({
 
     const casilla = tira.querySelector<HTMLElement>("[data-actual='1']");
     if (casilla && tira.scrollWidth > tira.clientWidth) {
-      tira.scrollLeft = casilla.offsetLeft - tira.clientWidth / 2 + casilla.clientWidth / 2;
+      /*
+        01/12/2026 (S23): centrada en la semana en curso, pero el borde
+        izquierdo cae siempre en el inicio de una casilla: la primera que se ve
+        no sale cortada. Si eso pide pasar del final, se añade el hueco a la
+        derecha (detrás de la semana en curso, donde va su «ahora»).
+      */
+      tira.style.paddingRight = "";
+      const caja = tira.getBoundingClientRect();
+      const relativa = (el: HTMLElement) => el.getBoundingClientRect().left - caja.left + tira.scrollLeft;
+      const deseado = relativa(casilla) - tira.clientWidth / 2 + casilla.offsetWidth / 2;
+      const inicio = Array.from(tira.querySelectorAll<HTMLElement>(":scope > button"))
+        .map((b) => relativa(b) - 4)
+        .find((x) => x >= deseado - 1);
+      const objetivo = Math.max(0, inicio ?? deseado);
+      const maximo = tira.scrollWidth - tira.clientWidth;
+      if (objetivo > maximo) tira.style.paddingRight = `${Math.ceil(objetivo - maximo) + 4}px`;
+      tira.scrollLeft = objetivo;
     }
 
     const id = setTimeout(mide, 0);
@@ -573,7 +589,7 @@ export default function SeasonHeader({
                 .
               </p>
             ) : null}
-            <p className={`flex items-center gap-x-3 gap-y-1 text-[12.5px] text-white/65 ${general ? "mt-1.5 flex-nowrap overflow-x-auto whitespace-nowrap pb-1 sm:flex-wrap sm:whitespace-normal" : "mt-4 flex-wrap"}`}>
+            <p className={`flex items-center gap-x-3 gap-y-1 text-[12.5px] text-white/65 ${general ? "mt-1.5 flex-wrap" : "mt-4 flex-wrap"}`}>
               <span className="font-semibold uppercase tracking-[0.14em] text-white/70">
                 Semanas 1 a {tiraSemanas.length}
               </span>

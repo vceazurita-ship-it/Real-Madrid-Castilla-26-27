@@ -264,7 +264,8 @@ function GraficaPuesto({
         {tope >= 5 && (
           <g>
             <rect x={m.izq} y={y(1) - letra * 0.5} width={ancho - m.izq - m.der} height={y(5) - y(1) + letra} fill="#C8A96B" fillOpacity={0.08} />
-            <text x={ancho - m.der - 4} y={y(5) + letra * 0.35} textAnchor="end" fontSize={letra * 0.8} fill="currentColor" fillOpacity={0.55}>
+            {/* 01/12/2026 (S23): el rótulo de la banda, del cuerpo de los ejes (a 0,8 salía a 8 px en el móvil). */}
+            <text x={ancho - m.der - 4} y={y(5) + letra * 0.35} textAnchor="end" fontSize={letra} fill="currentColor" fillOpacity={0.6}>
               ascenso y promoción
             </text>
           </g>
@@ -313,7 +314,8 @@ function GraficaPuesto({
   };
   return (
     <>
-      {lienzo(640, 420, 20, "md:hidden")}
+      {/* 01/12/2026 (S23, 360 px): letra 24 en el lienzo del móvil → unos 11 px en pantalla. */}
+      {lienzo(640, 420, 24, "md:hidden")}
       {lienzo(1200, 340, 14, "hidden md:block")}
     </>
   );
@@ -410,7 +412,7 @@ function GraficaPuntos({
         );
       })()}
       <div className="min-w-0">
-        {lienzo(640, 300, 22, "md:hidden")}
+        {lienzo(640, 300, 24, "md:hidden")}
         {lienzo(1200, 300, 15, "hidden md:block")}
       </div>
     </div>

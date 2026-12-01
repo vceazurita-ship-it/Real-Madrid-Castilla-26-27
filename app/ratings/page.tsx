@@ -261,7 +261,8 @@ export default function RatingsPage() {
           {/* PESTAÑAS */}
 
           <nav className="mt-6 border-b border-white/10">
-            <div className="flex min-w-0 gap-1 overflow-x-auto">
+            {/* 01/12/2026 (S23): carril deslizable con fundido a la derecha («CAMPOG» se cortaba sin aviso). */}
+            <div className="scrollbar-none flex min-w-0 gap-1 overflow-x-auto pr-8 max-lg:[mask-image:linear-gradient(to_right,#000_80%,transparent)] lg:pr-0">
               {TABS.map((item) => {
                 const active = tab === item.key;
                 const Icon = item.icon;
@@ -271,7 +272,7 @@ export default function RatingsPage() {
                     key={item.key}
                     type="button"
                     onClick={() => goToTab(item.key)}
-                    className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] transition ${
+                    className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] transition sm:px-3 sm:tracking-[0.2em] ${
                       active
                         ? "text-[#C8A96B]"
                         : "text-white/35 hover:text-white/70"

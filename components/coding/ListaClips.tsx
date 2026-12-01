@@ -406,16 +406,17 @@ export function ListaClips({
                   className="h-10 w-[72px]"
                 />
 
-                <span className="shrink-0 text-[11px] tabular-nums text-white/35">
-                  {String(indice + 1).padStart(3, "0")}
-                </span>
-
-                <span className="min-w-0 flex-1">{conQuien ? quien(fila.clip) : null}</span>
-
-                <span className="shrink-0 text-[11px] tabular-nums text-white/50">
-                  {formateaDuracion(duracionClip(fila.clip))}
-                  {esCompleto(fila.clip) ? <span className="ml-1 rounded bg-white/[0.06] px-1 text-[9px] uppercase tracking-[0.1em] text-white/45">vídeo entero</span> : null}
-                  {chapaPizarras(fila.pizarras)}
+                {/* 01/12/2026 (S23): dos renglones; el nombre arriba, entero, y el número y la duración debajo. */}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  {conQuien ? <span className="min-w-0">{quien(fila.clip)}</span> : null}
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] tabular-nums">
+                    <span className="text-white/35">{String(indice + 1).padStart(3, "0")}</span>
+                    <span className="text-white/50">
+                      {formateaDuracion(duracionClip(fila.clip))}
+                      {esCompleto(fila.clip) ? <span className="ml-1 rounded bg-white/[0.06] px-1 text-[9px] uppercase tracking-[0.1em] text-white/45">vídeo entero</span> : null}
+                      {chapaPizarras(fila.pizarras)}
+                    </span>
+                  </span>
                 </span>
               </div>
 

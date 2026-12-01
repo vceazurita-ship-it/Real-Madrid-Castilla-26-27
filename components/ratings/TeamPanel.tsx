@@ -6,7 +6,7 @@ import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVista
 import { nombrePuesto } from "@/lib/posiciones";
 import { esPortero } from "@/lib/seguimiento";
 import { nombreVisible } from "@/lib/nombreJugador";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
@@ -118,6 +118,20 @@ function ChapaBase({ texto, tendencia = false }: { texto: string; tendencia?: bo
 
 import { lineaDe, type LineaKey } from "@/lib/ratings/pitch";
 import { Player } from "@/types/player";
+
+/* 01/12/2026 (S23): por debajo de sm, en la nube de puntos sólo se rotulan los extremos. */
+const MQ_ESTRECHO = "(max-width: 639px)";
+const suscribeEstrecho = (aviso: () => void) => {
+  const mq = window.matchMedia(MQ_ESTRECHO);
+  mq.addEventListener("change", aviso);
+  return () => mq.removeEventListener("change", aviso);
+};
+const useEstrecho = () =>
+  useSyncExternalStore(
+    suscribeEstrecho,
+    () => window.matchMedia(MQ_ESTRECHO).matches,
+    () => false,
+  );
 
 import {
   AXIS,
@@ -373,6 +387,7 @@ export function TeamPanel({
      que los nombres no se pisen. */
   /* «Destacados · Todos» (26/11/2026, el analista): con «Todos», el nombre de cada uno aunque se pise. */
   const [todosNombres, setTodosNombres] = useState(false);
+  const estrecho = useEstrecho();
   const topChart = useMemo(() => {
     const masMinutos = [...elegiblesTop].sort(
       (a, b) => b.summary.minutes - a.summary.minutes
@@ -385,7 +400,8 @@ export function TeamPanel({
          los tres primeros, el último y el de más minutos, y el resto donde
          quepa (arriba o debajo del punto). Al que no cabe, se le ve al tocar. */
       const rotular = true;
-      const prioridad = index < 3 || index === elegiblesTop.length - 1 || entry === masMinutos ? 0 : 1;
+      /* En el móvil, prioridad sólo para los extremos: el primero, el último y el de más minutos. */
+      const prioridad = (estrecho ? index === 0 : index < 3) || index === elegiblesTop.length - 1 || entry === masMinutos ? 0 : 1;
 
       return {
         name: nombre,
@@ -407,7 +423,7 @@ export function TeamPanel({
       !puestos.some((q) => Math.abs(q.minutes - minutes) / maxMin < 0.13 && Math.abs(q.y - y) < 0.4);
     /* 28/11/2026 (análisis y marketing, estilo): como mucho 8 nombres fijos
        (los de prioridad primero); el resto, al tocar el punto o con «Todos». */
-    const TOPE_ROTULOS = 8;
+    const TOPE_ROTULOS = estrecho ? 3 : 8;
     for (const p of [...puntos].sort((a, b) => a.prioridad - b.prioridad)) {
       const arriba = p.value + 0.25;
       const debajo = p.value - 0.3;
@@ -420,7 +436,7 @@ export function TeamPanel({
     }
 
     return puntos;
-  }, [elegiblesTop, todosNombres]);
+  }, [elegiblesTop, todosNombres, estrecho]);
 
   const dominioNota = useMemo((): [number, number] => {
     const valores = topChart.map((p) => p.value);

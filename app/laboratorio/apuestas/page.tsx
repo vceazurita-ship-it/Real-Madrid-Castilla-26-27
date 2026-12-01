@@ -1463,7 +1463,8 @@ function Tarjeta({
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* 01/12/2026 (S23): en el móvil, un lado debajo del otro y el nombre entero («J. López de Ler…» se cortaba). */}
+          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
             <Lado gente={ladoFavor} tono="favor" yo={yo} />
             <Lado gente={contra} tono="contra" yo={yo} />
           </div>
@@ -1550,7 +1551,7 @@ function Lado({ gente, tono, yo }: { gente: string[]; tono: "favor" | "contra"; 
           {gente.map((slug) => (
             <li key={slug} className="flex items-center gap-1.5 text-[12px] leading-tight text-white/80">
               <Avatar slug={slug} lado={20} />
-              <span className="min-w-0 truncate">{slug === yo ? "tú" : cortoDe(slug)}</span>
+              <span className="min-w-0 break-words">{slug === yo ? "tú" : cortoDe(slug)}</span>
             </li>
           ))}
         </ul>

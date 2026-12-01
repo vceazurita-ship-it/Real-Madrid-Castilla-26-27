@@ -4485,7 +4485,7 @@ export default function RivalPlayersPage() {
               </button>
             )}
 
-            <div className={`mt-8 max-w-full items-center gap-2 ${selectedTeam && !cambiandoEquipo ? "hidden sm:flex" : "flex"}`}>
+            <div className={`mt-8 max-w-full flex-wrap items-center gap-2 lg:flex-nowrap ${selectedTeam && !cambiandoEquipo ? "hidden sm:flex" : "flex"}`}>
               {/*
                 Una fila de chips bajos que se desliza (10/11/2026, jueces): antes empujaba «Cómo llega» hacia abajo.
                 11/11/2026 (jueces, análisis): el próximo va FIJO a la izquierda, fuera de lo que se desliza,
@@ -4558,6 +4558,8 @@ export default function RivalPlayersPage() {
                         {teams.filter((team) => team !== proximo).map((team, i) => (i < 3 ? chip(team, false) : <span key={team.name} className="contents sm:hidden">{chip(team, false)}</span>))}
                       </div>
                     </div>
+                    {/* 01/12/2026 (tableta): por debajo de lg, «Ir a rival…» y «Añadir» bajan a su renglón; antes los chips se montaban sobre el select. */}
+                    <span aria-hidden className="hidden h-0 basis-full sm:block lg:hidden" />
                     {/* «Ir a rival» (20/11/2026, jueces de análisis): con 18 en la fila, cualquiera a un toque y ya elegido. */}
                     <select
                       aria-label="Ir a un rival"

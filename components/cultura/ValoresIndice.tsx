@@ -150,8 +150,9 @@ export function ValoresIndice() {
                   </span>
                   <span className="min-w-0 hyphens-auto text-sm font-bold uppercase tracking-wide text-white sm:text-base">{v.titulo}</span>
                 </button>
-                <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] font-semibold md:justify-center">
-                  <button type="button" onClick={() => irA(v.diapositiva)} className="inline-flex items-center gap-1 text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
+                {/* 01/12/2026 (S23): siempre dos chips iguales, uno al lado del otro (antes, uno en línea y otro debajo según el ancho). */}
+                <span className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold md:justify-center">
+                  <button type="button" onClick={() => irA(v.diapositiva)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 transition hover:bg-[#C8A96B]/10 border-[#C8A96B]/40 text-[color:var(--rmcf-gold-ink,#C8A96B)]">
                     Sus conductas
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -159,9 +160,11 @@ export function ValoresIndice() {
                   <Link
                     href={hrefSeguimientoDe(v.titulo)}
                     title={`Seguimiento de los jugadores filtrado por ${v.titulo.toLowerCase()}`}
-                    className="text-gray-300 hover:text-white hover:underline"
+                    aria-label={`Seguimiento de ${v.titulo.toLowerCase()}`}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 transition hover:bg-[#C8A96B]/10 border-white/15 text-gray-300 hover:text-white"
                   >
-                    Seguimiento de {v.titulo.toLowerCase()} →
+                    Seguimiento
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                   </Link>
                 </span>
               </div>

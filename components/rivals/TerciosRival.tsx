@@ -15,6 +15,7 @@
  * asoma.
  */
 
+import { terminado } from "@/lib/opta-archivo";
 import { useMemo } from "react";
 
 import { ORO, tinta } from "@/components/data/graficas";
@@ -64,7 +65,7 @@ function Indice({ equipo }: { equipo: string }) {
     const rivalId = casaEquipo(equipo, equipos);
     if (!rivalId || rivalId === CASTILLA_OPTA) return null;
     const nombreRival = equipos.find((e) => e.teamId === rivalId)?.equipo || "";
-    const partidos = archivo.partidos.filter((p) => p?.partido && (p.equipos ?? []).length >= 2);
+    const partidos = archivo.partidos.filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && terminado(p));
 
     const liga = new Set([nombreRival]);
     for (let vuelta = 0; vuelta < 3; vuelta++) {
@@ -172,7 +173,10 @@ function Bloque({
       </p>
 
       <div className="mt-3 flex min-w-0 items-stretch gap-2 sm:gap-3">
-        <Termometro rotulo="Altura defensiva" valor={datos.altura.pct} mediana={50} pie={`${dec(datos.altura.metros)} m · liga ${dec(datos.altura.medianaMetros)} m`} />
+        {/* 01/12/2026 (S23): en el móvil los termómetros salen en su propia fila, debajo; a los lados dejaban columnas de 40 px. */}
+        <span className="hidden sm:contents">
+          <Termometro rotulo="Altura defensiva" valor={datos.altura.pct} mediana={50} pie={`${dec(datos.altura.metros)} m · liga ${dec(datos.altura.medianaMetros)} m`} />
+        </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex justify-between text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">
@@ -194,7 +198,13 @@ function Bloque({
           </div>
         </div>
 
-        <Termometro rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
+        <span className="hidden sm:contents">
+          <Termometro rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
+        </span>
+      </div>
+      <div className="mt-3 grid min-w-0 gap-2 sm:hidden">
+        <Termometro horizontal rotulo="Altura defensiva" valor={datos.altura.pct} mediana={50} pie={`${dec(datos.altura.metros)} m · liga ${dec(datos.altura.medianaMetros)} m`} />
+        <Termometro horizontal rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
       </div>
 
       <p className="mt-2 text-[11px] leading-5 text-white/55">
@@ -242,9 +252,23 @@ function BloqueZona({ z }: { z: NotaZona }) {
   );
 }
 
-function Termometro({ rotulo, valor, mediana, pie }: { rotulo: string; valor: number; mediana: number; pie: string }) {
+function Termometro({ rotulo, valor, mediana, pie, horizontal = false }: { rotulo: string; valor: number; mediana: number; pie: string; horizontal?: boolean }) {
   const v = Math.max(0, Math.min(100, valor));
   const m = Math.max(0, Math.min(100, mediana));
+  if (horizontal)
+    return (
+      <figure className="m-0 grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-x-3" aria-label={`${rotulo}: percentil ${Math.round(v)} (mediana de la liga ${Math.round(m)})`}>
+        <figcaption className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-white/60">
+          {rotulo}
+          <span className="block text-[11px] font-normal normal-case tracking-normal text-white/55">{pie}</span>
+        </figcaption>
+        <span className="relative block h-3 min-w-0 rounded-full" style={{ background: tinta(0.1) }} aria-hidden>
+          <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${v}%`, background: ORO }} />
+          <span className="absolute -bottom-1 -top-1 w-0.5" style={{ left: `${m}%`, background: tinta(0.8) }} title="mediana de la liga" />
+        </span>
+        <span className="fuente-club text-[22px] font-bold leading-none tabular-nums text-white">{Math.round(v)}</span>
+      </figure>
+    );
   return (
     <figure className="m-0 flex w-14 shrink-0 flex-col items-center sm:w-20" aria-label={`${rotulo}: percentil ${Math.round(v)} (mediana de la liga ${Math.round(m)})`}>
       <figcaption className="text-center text-[10px] font-semibold uppercase leading-3 tracking-[0.08em] text-white/60">{rotulo}</figcaption>

@@ -37,7 +37,10 @@ const ADMIN = `${cuerpo}.${createHmac("sha256", secreto).update(cuerpo).digest("
 const modulos = fs.readFileSync(path.join(RAIZ, "lib", "modules.ts"), "utf8");
 const RUTAS = ["/", ...new Set([...modulos.matchAll(/href: "(\/[^"]*)"/g)].map((m) => m[1])), "/ajustes", "/jugadores", "/entrar"];
 
-const ANCHOS = { movil: [390, 844, true], tableta: [820, 1180, true], portatil: [1366, 900, false] };
+/* 01/12/2026: «s23» = Samsung Galaxy S23 (360 x 780 CSS, DPR 3), el móvil del analista. --solo=s23,movil mide sólo esos. */
+const TODOS_ANCHOS = { s23: [360, 780, true], movil: [390, 844, true], tableta: [820, 1180, true], portatil: [1366, 900, false] };
+const SOLO = (process.argv.find((a) => a.startsWith("--solo=")) ?? "").slice(7).split(",").filter(Boolean);
+const ANCHOS = Object.fromEntries(Object.entries(TODOS_ANCHOS).filter(([k]) => (SOLO.length ? SOLO.includes(k) : k !== "s23")));
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const FOTOS = process.argv.includes("--fotos");
@@ -128,7 +131,7 @@ const MIDE = `(() => {
   const hoy = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 10);
   await envia("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("rmcf-theme","light");localStorage.setItem("rmcf:aviso-base-datos","${hoy}")}catch(e){}` });
 
-  const fichero = path.join(DIR, "medidas.json");
+  const fichero = path.join(DIR, SOLO.length ? `medidas-${SOLO.join("-")}.json` : "medidas.json");
   const medidas = fs.existsSync(fichero) ? JSON.parse(fs.readFileSync(fichero, "utf8")) : {};
   for (const r of tareas) {
     const fila = {};

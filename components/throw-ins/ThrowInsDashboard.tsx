@@ -2145,6 +2145,10 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                 ) : undefined
               }
             />
+            {/* 01/12/2026 (S23): en el móvil la descarga va aquí, como botón normal; el redondo flotante, sólo desde sm. */}
+            <button type="button" onClick={exportPng} disabled={exportandoPng || loading} className="mt-3 inline-flex items-center gap-1.5 disabled:opacity-50 sm:hidden rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-4 py-2 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25">
+              <FileDown size={14} aria-hidden /> {exportandoPng ? "Generando…" : "Descargar PNG"}
+            </button>
 
             {/* 17/11/2026: las jornadas de lo que se ve que salen de Opta (aún sin etiquetar en la hoja). */}
             <SelloOpta
@@ -2160,7 +2164,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
               disabled={exportandoPng || loading}
               aria-label={exportandoPng ? "Generando el PNG" : "Descargar PNG"}
               title={exportandoPng ? "Generando…" : "Descargar PNG"}
-              className="fixed right-5 top-24 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-[#C8A96B] text-black shadow-xl transition-all hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
+              className="fixed right-5 top-24 z-50 hidden h-12 w-12 sm:flex items-center justify-center rounded-full bg-[#C8A96B] text-black shadow-xl transition-all hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FileDown size={18} />
             </button>

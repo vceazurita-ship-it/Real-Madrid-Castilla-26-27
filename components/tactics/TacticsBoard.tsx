@@ -476,7 +476,14 @@ export default function TacticsBoard({
   /* En el móvil, los nombres bajo las fichas a petición (para la charla desde el teléfono, 16/11/2026). Sólo en este aparato. */
   /* Encendido por defecto (16/11/2026, ronda 17): en el móvil no se sabía quién era quién. */
   /* 20/11/2026 (ronda 5, fútbol): seguía en `false` y en el móvil sólo se veían los dorsales. */
-  const [nombresEnMovil, setNombresEnMovil] = useState(true);
+  /* 01/12/2026 (S23): con los dos onces en el campo, a 360 px los nombres se
+     pisaban («Adri Paz/Moyano»). Sin elección expresa, en el móvil sólo el
+     dorsal cuando están los dos onces (el nombre, al tocar la ficha); con uno
+     solo, el nombre como hasta ahora. El chip «Nombres en el móvil» manda. */
+  const [nombresEnMovilElegido, setNombresEnMovil] = useState<boolean | null>(null);
+  const conDosOnces =
+    scene.tokens.filter((t) => t.kind === "away").length >= 5 && scene.tokens.filter((t) => t.kind === "home").length >= 5;
+  const nombresEnMovil = nombresEnMovilElegido ?? !conDosOnces;
 
   /* Prefijo de los degradados de las figuras: en /pizarra hay dos tableros en la misma página. */
   const prefijoFiguras = `pz${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -2463,7 +2470,7 @@ export default function TacticsBoard({
                   {muyEstrecho && nombresVisibles && (
                     <Chip
                       activo={nombresEnMovil}
-                      onClick={() => setNombresEnMovil((v) => !v)}
+                      onClick={() => setNombresEnMovil(!nombresEnMovil)}
                       title="En el móvil, el nombre bajo cada ficha también (si no, sólo el dorsal y el nombre de la que se toca)"
                     >
                       <Tag size={12} />

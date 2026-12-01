@@ -1294,7 +1294,8 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
                 aria-label={`${p.jornada ? `J${p.jornada} · ` : ""}${p.rival}: ${formatea(p.valor, c.unidad)}`}
                 title={`${p.jornada ? `J${p.jornada} · ` : ""}${p.rival}: ${formatea(p.valor, c.unidad)}`}
                 className={cn(
-                  "relative min-w-0 flex-1 rounded-t-sm transition-opacity hover:opacity-80",
+                  /* 01/12/2026 (S23): `tactil-libre`; la regla táctil de 36 px de ancho mínimo por botón sacaba las 13 barras de la tarjeta. */
+                  "tactil-libre relative min-w-0 flex-1 rounded-t-sm transition-opacity hover:opacity-80",
                   ok ? "bg-[#C8A96B]" : "bg-amber-500/45",
                   activa && "outline outline-2 outline-offset-1 outline-sky-400",
                 )}

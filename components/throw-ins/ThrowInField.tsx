@@ -244,7 +244,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
   const nodoRotuloConclusion = nodosConclusion.find((n) => !(peor && peor.key === n.key)) ?? nodosConclusion[0] ?? null;
 
   return (
-    <section className="mb-7 rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-xl md:p-7">
+    /* 01/12/2026 (S23): en el móvil, sin el marco intermedio (era tarjeta dentro de tarjeta y el rótulo se salía). */
+    <section className="mb-7 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-4 sm:shadow-xl md:p-7">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-[#C8A96B]">Situación global</p>
@@ -261,7 +262,7 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
       {/* 20/11/2026 (jueces, ronda 5): una línea también a 390 px, y el campo un tercio más bajo en escritorio (900 px de ancho como mucho). */}
       <p className="mx-auto mb-2 flex w-full max-w-[min(900px,calc((100dvh-300px)*1.6))] items-center justify-between gap-2 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.1em] text-white/70 sm:text-[12px] sm:tracking-[0.14em]">
         <span>{isOffensive ? "Nuestra portería" : <>← Atacan hacia aquí<span className="hidden sm:inline"> (el rival)</span></>}</span>
-        <span style={{ color: "var(--rmcf-gold-ink)" }}>{isOffensive ? "Atacamos →" : "Portería del rival"}</span>
+        <span style={{ color: "var(--rmcf-gold-ink)" }}>{isOffensive ? "Atacamos →" : <>Portería<span className="hidden sm:inline"> del</span> rival</>}</span>
       </p>
       {/* 28/11/2026 (jueces, estilo): «pitch-photo» + el velo de día, como las pizarras: el césped casi negro chocaba en la página clara y con el campo claro de ABP. */}
       <div className="pitch-photo relative mx-auto aspect-[16/10] w-full max-w-[min(900px,calc((100dvh-300px)*1.6))] overflow-hidden rounded-2xl border border-emerald-200/20 shadow-inner">

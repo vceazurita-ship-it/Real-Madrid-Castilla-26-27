@@ -420,7 +420,7 @@ export default function SeasonWorkspace({ area }: Props) {
 
           {/* Margen a la derecha para el botón flotante de herramientas (30/10/2026):
               tapaba la esquina de «PDFs de la temporada» y de «Lo último subido». */}
-          <div className="py-8 pl-5 pr-12 sm:pl-6 sm:pr-[76px] lg:pl-10">
+          <div className="py-8 px-4 sm:pl-6 sm:pr-[76px] lg:pl-10">
 
             {loading ? (
               <LoadingState />
@@ -706,7 +706,7 @@ function TarjetaSemana({
             </span>
           ) : null}
           {/* 27/11/2026 (fútbol, ronda 11): en el repositorio general el nombre va en dos líneas, sin cortarse en 390 px. */}
-          <span className={miniatura ? "line-clamp-2 min-w-0 break-all" : "truncate"}>{nombreUltimo}</span>
+          <span className={miniatura ? "line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere]" : "truncate"}>{nombreUltimo}</span>
           <ExternalLink size={12} className="shrink-0 opacity-70" aria-hidden />
         </a>
       ) : null}

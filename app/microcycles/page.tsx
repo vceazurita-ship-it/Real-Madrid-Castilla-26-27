@@ -2215,7 +2215,7 @@ export default function Page() {
         <div className="flex-1 min-w-0">
           <Topbar />
 
-          <section className="px-4 max-[420px]:pr-12 sm:px-8 pb-12 pt-6 sm:pt-10">
+          <section className="px-4 sm:px-8 pb-12 pt-6 sm:pt-10">
             {/* ---------------- Header ---------------- */}
 
             <div className="mb-6">
@@ -2280,10 +2280,11 @@ export default function Page() {
 
                 <button
                   onClick={() => setInformeAbierto(true)}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-4 py-2.5 text-sm text-[#C8A96B] transition hover:bg-[#C8A96B]/20"
+                  /* 01/12/2026 (S23): los tres botones (Editar, Informe, Post) con el mismo estilo. */
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/12 px-4 py-2.5 text-sm text-white/70 transition hover:border-white/25 hover:text-white"
                   title="Previa o post del partido: resumen en tres diapositivas (con los duelos y el rival de un vistazo) e informe completo, por correo"
                 >
-                  <FileText className="h-4 w-4" />
+                  <FileText className="h-4 w-4 text-[color:var(--rmcf-gold-ink,#C8A96B)]" />
                   Informe del partido
                 </button>
 
@@ -2321,6 +2322,7 @@ export default function Page() {
               {selectedMicroStat?.rival && !/sin partido|introduct|pretemporada|amistos/i.test(selectedMicroStat.rival) ? (
                 <EnlacesDelRival
                   className="mt-3"
+                  golesComoChip
                   rival={nombreEquipo(selectedMicroStat.rival)}
                   fecha={
                     selectedMicroStat.hasta
@@ -2368,11 +2370,12 @@ export default function Page() {
             {!loading && microStats.length > 0 && (
               <div className="relative mb-6 -mx-4 sm:mx-0 px-4 sm:px-0">
                 {/* 16/11/2026: un degradado a la derecha avisa de que hay más micros detrás. */}
-                <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#0B0F14] to-transparent" />
-                <div className="flex gap-3 overflow-x-auto pb-3 pr-16 scrollbar-thin">
+                <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[#0B0F14] to-transparent sm:w-16" />
+                {/* 01/12/2026 (S23): tarjetas más estrechas en el móvil, para que la 2.ª (y su «Val.») quepa entera, y con imán al deslizar. */}
+                <div className="flex snap-x gap-3 overflow-x-auto scroll-px-4 pb-3 pr-8 scrollbar-thin sm:snap-none sm:pr-16">
                   <button
                     onClick={() => setMicro("ALL")}
-                    className={`shrink-0 w-[150px] rounded-2xl border p-4 text-left transition ${
+                    className={`w-[118px] shrink-0 snap-start rounded-2xl border p-4 text-left transition sm:w-[150px] ${
                       micro === "ALL"
                         ? "border-[#C8A96B] bg-[#C8A96B]/10"
                         : "border-white/10 bg-white/[0.03] hover:border-white/25"
@@ -2406,13 +2409,13 @@ export default function Page() {
                         onClick={() =>
                           setMicro(active ? "ALL" : String(m.micro))
                         }
-                        className={`shrink-0 w-[190px] rounded-2xl border p-4 text-left transition ${
+                        className={`w-[178px] shrink-0 snap-start rounded-2xl border p-3.5 text-left transition sm:w-[190px] sm:p-4 ${
                           active
                             ? "border-[#C8A96B] bg-[#C8A96B]/10"
                             : "border-white/10 bg-white/[0.03] hover:border-white/25"
                         }`}
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
                           <p className="text-xs text-white/50">
                             Micro {etiquetaMicro(m.micro)}
                           </p>

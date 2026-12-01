@@ -30,6 +30,9 @@
 
 :root {
   color-scheme: dark;
+  /* 01/12/2026: sin que el navegador del móvil infle la letra al girarlo (Samsung Internet lo hace). */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 
   --background: #0B0F14;
   --foreground: #F5F7FA;

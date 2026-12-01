@@ -116,7 +116,8 @@ function Marco({ children }: { children: ReactNode }) {
         <Sidebar />
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
-          <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">{children}</div>
+          {/* 01/12/2026 (S23 y tableta): `laminas-quietas`; la Radiografía y las de abajo salían casi transparentes (revelado por scroll con animation-timeline: view(), que se queda al 35 % si la lámina no ha «entrado»). */}
+          <div className="laminas-quietas min-w-0 px-4 py-6 sm:px-6 lg:px-10">{children}</div>
         </section>
       </div>
     </main>
@@ -365,11 +366,12 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
               ? `Sus números serían de P${Math.round(porNivel[0].total as number)} en ${porNivel[0].liga.corto} y de P${Math.round(porNivel.at(-1)!.total as number)} en ${porNivel.at(-1)!.liga.corto}`
               : "Nivel de sus números en cada liga"}
           </TituloConclusion>
-          <div className="-mx-1 overflow-x-auto px-1">
+          {/* 01/12/2026 (S23): la liga fija a la izquierda y un fundido a la derecha que avisa de que hay más columnas. */}
+          <div className="-mx-1 overflow-x-auto px-1 max-md:[mask-image:linear-gradient(to_right,#000_82%,transparent)]">
             <table className="w-full min-w-[520px] border-separate border-spacing-y-1 text-[12px]">
               <thead>
                 <tr className="text-[11px] uppercase tracking-[0.1em] text-white/45">
-                  <th scope="col" className="py-1 text-left font-semibold">Liga</th>
+                  <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-2 text-left font-semibold">Liga</th>
                   <th scope="col" className="py-1 text-left font-semibold">Total</th>
                   {GRUPOS.map((g) => (
                     <th key={g} scope="col" className="whitespace-nowrap px-1 py-1 text-center font-semibold" title={NOMBRE_GRUPO[g]}>
@@ -381,7 +383,7 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
               <tbody>
                 {porNivel.map((n) => (
                   <tr key={n.liga.slug}>
-                    <th scope="row" className={`py-1 pr-2 text-left font-normal ${esNuestra(n.liga) ? "font-semibold text-[color:var(--rmcf-gold-ink)]" : "text-white/80"}`}>
+                    <th scope="row" className={`sticky left-0 z-10 whitespace-nowrap bg-[#0B0F14] py-1 pr-2 text-left font-normal ${esNuestra(n.liga) ? "font-semibold text-[color:var(--rmcf-gold-ink)]" : "text-white/80"}`}>
                       {n.liga.corto}
                     </th>
                     <td className="py-1 pr-2">
@@ -423,7 +425,7 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
         <p className="mt-2 text-[11px] leading-snug text-white/55">
           Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos.
         </p>
-        <div className="-mx-1 mt-2 overflow-x-auto px-1">
+        <div className="-mx-1 mt-2 overflow-x-auto px-1 max-lg:[mask-image:linear-gradient(to_right,#000_85%,transparent)]">
           <table className="w-full min-w-[820px] border-separate border-spacing-[3px] text-[12px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">

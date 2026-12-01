@@ -207,14 +207,15 @@ export function PanelVisual({
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">El entrenamiento del {ddmm(fecha)} de un vistazo</p>
         {provisional ? (
           <>
-            <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-2xl font-semibold leading-tight text-white sm:text-3xl">
+            {/* 01/12/2026 (S23): el objetivo entero, sin «…» a media frase; a 20 px en el móvil. */}
+            <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-3xl">
               {principal && filas.length > 1 ? (
                 <span className="min-w-0 break-words">
-                  {corto(principal.f.objetivo.objetivo, 48)}: <span className="tabular-nums">{principal.bien} de {principal.n} bien</span>
+                  {principal.f.objetivo.objetivo}: <span className="tabular-nums">{principal.bien} de {principal.n} bien</span>
                 </span>
               ) : (
-                <span className="tabular-nums">
-                  {principal ? `${corto(principal.f.objetivo.objetivo, 48)}: ` : ""}
+                <span className="min-w-0 break-words tabular-nums">
+                  {principal ? `${principal.f.objetivo.objetivo}: ` : ""}
                   {propuestasBien} de {todas.length} bien
                 </span>
               )}
@@ -249,7 +250,8 @@ export function PanelVisual({
       </header>
 
       {/* 2. Cifras clave, con su base */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {/* 01/12/2026 (S23): las tres cifras en una fila también en el móvil (iban 2+1). */}
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:grid-cols-4">
         {provisional ? (
           <>
             <Cifra valor={propuestasBien} base={todas.length} rotulo="Propuestas correctas" color={COLOR_BIEN} nota="sin revisar" onClick={() => abre("Propuestas correctas", deVeredicto(todas, "correcta"), undefined, { orden: "minuto" })} />
@@ -269,9 +271,9 @@ export function PanelVisual({
           onClick={() => (sinValidar.length ? abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" }) : abre("Todas las acciones del día", todas, undefined, { orden: "minuto" }))}
         />
         {conMeta.length ? (
-          <Cifra valor={enMeta} base={conMeta.length} rotulo="Objetivos en meta" onClick={() => abre("Objetivos que cumplen su meta", piezasDe(dia, conMeta.filter((f) => f.cumple)))} />
+          <Cifra className="max-lg:col-span-3" valor={enMeta} base={conMeta.length} rotulo="Objetivos en meta" onClick={() => abre("Objetivos que cumplen su meta", piezasDe(dia, conMeta.filter((f) => f.cumple)))} />
         ) : conClip.length ? (
-          <Cifra valor={conClip.length} base={total.total} rotulo="Con clip" onClick={() => abre("Clips del día", conClip)} />
+          <Cifra className="max-lg:col-span-3" valor={conClip.length} base={total.total} rotulo="Con clip" onClick={() => abre("Clips del día", conClip)} />
         ) : null}
       </div>
 
@@ -549,18 +551,18 @@ function Leyenda({ conMeta }: { conMeta: boolean }) {
   );
 }
 
-function Cifra({ valor, base, rotulo, color, nota, onClick }: { valor: number; base: number; rotulo: string; color?: string; nota?: string; onClick: () => void }) {
+function Cifra({ valor, base, rotulo, color, nota, onClick, className = "" }: { valor: number; base: number; rotulo: string; color?: string; nota?: string; onClick: () => void; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-left transition hover:bg-white/[0.06] ${FOCO}`} title="Ver los clips">
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/55">
-        {color ? <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden /> : null}
-        {rotulo}
+    <button type="button" onClick={onClick} className={`group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left transition hover:bg-white/[0.06] sm:px-3.5 sm:py-2.5 ${FOCO} ${className}`} title="Ver los clips">
+      <p className="flex items-start gap-1.5 text-[10px] font-semibold uppercase leading-tight tracking-wide text-white/55 sm:tracking-wider">
+        {color ? <span className="mt-[3px] h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden /> : null}
+        <span className="min-w-0 break-words">{rotulo}</span>
       </p>
-      <p className="mt-0.5 truncate tabular-nums text-white">
-        <span className="text-2xl font-semibold">{valor}</span>
-        <span className="ml-1 text-sm text-white/55">de {base}</span>
+      <p className="mt-0.5 tabular-nums text-white">
+        <span className="text-xl font-semibold sm:text-2xl">{valor}</span>
+        <span className="ml-1 whitespace-nowrap text-xs text-white/55 sm:text-sm">de {base}</span>
       </p>
-      {nota ? <p className="truncate text-[11px] text-white/50">{nota}</p> : null}
+      {nota ? <p className="text-[11px] leading-tight text-white/50">{nota}</p> : null}
     </button>
   );
 }

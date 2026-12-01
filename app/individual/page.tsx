@@ -903,9 +903,9 @@ function StatTile({
 }) {
   return (
     <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-4 transition hover:border-white/20">
-      <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-white/40">
-        <Icon size={13} className="shrink-0 text-[#C8A96B]" />
-        <span className="min-w-0 break-words leading-snug">{label}</span>
+      <div className="flex items-start gap-2 text-[10px] uppercase tracking-[0.08em] text-white/40 sm:tracking-[0.25em]">
+        <Icon size={13} className="mt-px shrink-0 text-[#C8A96B]" />
+        <span className="min-w-0 break-normal leading-snug [hyphens:none]">{label}</span>
       </div>
 
       <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
@@ -2526,7 +2526,12 @@ export default function IndividualPage() {
           const wanted = pedido
             ? idVigente(pedido)
             : porNombre
-              ? (players.find((p) => mismoJugador(p.name, porNombre))?.idJugador ?? null)
+              ? (players.find((p) => mismoJugador(p.name, porNombre))?.idJugador ??
+                /* 01/12/2026: también por el apodo de la hoja («Lamini» → su nombre completo): así llegan Ctrl+K y Sesión de hoy. */
+                (() => {
+                  const fila = filas.find((f) => mismoJugador(f.APODO || "", porNombre) || mismoJugador(f.NOMBRE || "", porNombre));
+                  return fila ? (players.find((p) => mismoJugador(p.name, fila.NOMBRE || "") || (fila.APODO ? mismoJugador(p.name, fila.APODO) : false))?.idJugador ?? null) : null;
+                })())
               : null;
 
           /* 07/11/2026: ?pestana=mejora abre directamente esa pestaña
