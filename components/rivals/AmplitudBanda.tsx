@@ -121,8 +121,8 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
       </div>
 
       <p className="mt-2 text-[11px] leading-5 text-white/55">
-        Toques de {nombre} en el último tercio (x &gt; {X_MIN}) por el carril exterior (y &lt; {Y_DERECHA} o y &gt; {Y_IZQUIERDA}). Extremo y lateral, los del once de cada partido: el
-        defensa y el de más arriba que más abiertos juegan por ese lado (si se van, quien entra con su puesto). «El lateral da la amplitud» si se lleva más de la mitad. Pincha una barra para ver
+        Toques de {nombre} en el último tercio (x &gt; {X_MIN}) por el carril exterior (y &lt; {Y_DERECHA} o y &gt; {Y_IZQUIERDA}). Lateral, el defensa del once que más abierto juega por ese lado;
+        extremos, todos los de más arriba que juegan abiertos por ese lado (pueden ser dos) y los cambios que entran abiertos. «El lateral da la amplitud» si se lleva más de la mitad. Pincha una barra para ver
         esos toques.
       </p>
 
@@ -178,18 +178,21 @@ function Barra({
   visto: (n: string) => string;
   alPinchar: () => void;
 }) {
-  const nombres = quien.slice(0, 2).map((q) => visto(q.nombre)).join(", ");
+  /* Los que de verdad lo hacen: hasta tres, y no el que entró y tocó dos balones (01/12/2026: por una banda puede haber dos extremos). */
+  const suyos = quien.filter((q, i) => i === 0 || q.toques >= Math.max(3, toques * 0.1)).slice(0, 3);
+  const nombres = suyos.map((q) => visto(q.nombre)).join(", ");
+  const rotulo = rol === "extremo" ? (suyos.length > 1 ? "Extremos" : "Extremo") : suyos.length > 1 ? "Laterales" : "Lateral";
   return (
     <button
       type="button"
       onClick={alPinchar}
       disabled={!toques}
       className="block w-full min-w-0 rounded-lg px-1 py-1 text-left transition hover:bg-white/[0.04] disabled:cursor-default disabled:hover:bg-transparent"
-      aria-label={`${rol === "extremo" ? "Extremo" : "Lateral"}: ${pct(parte)}, ${toques} toques. Ver el plano`}
+      aria-label={`${rotulo}: ${pct(parte)}, ${toques} toques. Ver el plano`}
     >
       <span className="flex items-baseline justify-between gap-2 text-[12px]">
         <span className="min-w-0 truncate text-white/75">
-          <span className="font-semibold text-white">{rol === "extremo" ? "Extremo" : "Lateral"}</span>
+          <span className="font-semibold text-white">{rotulo}</span>
           {nombres && <span className="text-white/55"> · {nombres}</span>}
         </span>
         <span className="fuente-club shrink-0 text-[18px] font-bold tabular-nums" style={{ color: COLOR[rol] }}>

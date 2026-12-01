@@ -9,11 +9,11 @@
  *
  * El extremo y el lateral de cada banda salen del once de CADA partido: entre
  * los titulares con toques bastantes, el lateral es el defensa (puesto de Opta
- * «Defender») que más abierto juega por ese lado y el extremo, el de más
- * arriba (centrocampista o delantero) que más abierto juega por ese lado;
- * «más abierto» = su y media, y tiene que caer en el tercio de esa banda. Si
- * el titular se va antes del final, quien entra con el mismo puesto y por el
- * mismo lado hereda el papel. El resto de toques del carril son «otros».
+ * «Defender») que más abierto juega por ese lado y los extremos, TODOS los de
+ * más arriba (centrocampistas o delanteros) cuya y media cae en el tercio de
+ * esa banda (puede haber dos: 01/12/2026). Quien entra desde el banquillo con
+ * su y media en el tercio de una banda hace de extremo (o de lateral si es
+ * defensa y el lateral de esa banda se fue). El resto de toques son «otros».
  *
  * Funciones puras: ni una cifra aquí (el repositorio es público).
  */
@@ -89,27 +89,56 @@ function papeles(p: PartidoBanda, teamId: string): Map<string, { lado: Lado; rol
   const suplentes = suyos.filter((j) => !j.titular && j.minutos > 0);
   const salida = new Map<string, { lado: Lado; rol: Exclude<Rol, "otro"> }>();
 
-  for (const l of ["derecha", "izquierda"] as Lado[])
-    for (const rol of ["lateral", "extremo"] as const) {
-      const vale = (j: JugadorDirecto) => (rol === "lateral" ? j.puesto === DEFENSA : esDeArriba(j.puesto));
-      let mejor: { j: JugadorDirecto; a: number } | null = null;
-      for (const j of titulares) {
-        if (!vale(j) || salida.has(j.id)) continue;
-        const y = yMedia(j.id);
-        if (y == null) continue;
-        const a = apertura(y, l);
-        if (a > 0 && (!mejor || a > mejor.a)) mejor = { j, a };
-      }
-      if (!mejor) continue;
-      salida.set(mejor.j.id, { lado: l, rol });
-      /* Si se fue antes del final, el que entra con su puesto y por su lado hereda el papel. */
-      if (mejor.j.minutos < 85)
-        for (const s of suplentes) {
-          if (salida.has(s.id) || s.puesto !== mejor.j.puesto) continue;
-          const y = yMedia(s.id) ?? (suma.get(s.id)?.n ? suma.get(s.id)!.s / suma.get(s.id)!.n : null);
-          if (y != null && apertura(y, l) > 0) salida.set(s.id, { lado: l, rol });
-        }
+  /* La y media de quien entra: con pocos toques vale igual (no hay otra cosa). */
+  const yDe = (id: string) => yMedia(id) ?? (suma.get(id)?.n ? suma.get(id)!.s / suma.get(id)!.n : null);
+  /* Cada uno, en la banda en la que más abierto juega (si cae en el tercio de alguna). */
+  const bandaDe = (y: number): { l: Lado; a: number } | null => {
+    for (const l of ["derecha", "izquierda"] as Lado[]) {
+      const a = apertura(y, l);
+      if (a > 0) return { l, a };
     }
+    return null;
+  };
+
+  for (const l of ["derecha", "izquierda"] as Lado[]) {
+    /* El lateral: el defensa titular que más abierto juega por ese lado (uno por banda). */
+    let lat: { j: JugadorDirecto; a: number } | null = null;
+    for (const j of titulares) {
+      if (j.puesto !== DEFENSA || salida.has(j.id)) continue;
+      const y = yMedia(j.id);
+      if (y == null) continue;
+      const a = apertura(y, l);
+      if (a > 0 && (!lat || a > lat.a)) lat = { j, a };
+    }
+    if (lat) salida.set(lat.j.id, { lado: l, rol: "lateral" });
+  }
+
+  /*
+  | 01/12/2026 (el analista: «faltan los que de verdad juegan de extremo… en el
+  | Jaén Keita no sale»): por una banda puede haber DOS de arriba abiertos (el
+  | Jaén juega con Serrano pegado a la cal y Keita por delante, los dos en la
+  | izquierda). Antes sólo se elegía uno y el otro caía en «otros». Ahora es
+  | extremo todo titular de arriba cuya y media cae en el tercio de esa banda.
+  */
+  for (const j of titulares) {
+    if (!esDeArriba(j.puesto) || salida.has(j.id)) continue;
+    const y = yMedia(j.id);
+    const b = y == null ? null : bandaDe(y);
+    if (b) salida.set(j.id, { lado: b.l, rol: "extremo" });
+  }
+
+  /* Los cambios: el que entra abierto por una banda hace de lateral (si es defensa) o de extremo (si es de arriba), sea cual sea el puesto del que sale. */
+  for (const s of suplentes) {
+    if (salida.has(s.id) || s.puesto === PORTERO) continue;
+    const y = yDe(s.id);
+    const b = y == null ? null : bandaDe(y);
+    if (!b) continue;
+    if (s.puesto === DEFENSA) {
+      /* Sólo si el lateral de esa banda se fue: si no, es un central abierto o un tercer defensa. */
+      const hayLateral = titulares.some((t) => t.minutos >= 85 && salida.get(t.id)?.lado === b.l && salida.get(t.id)?.rol === "lateral");
+      if (!hayLateral) salida.set(s.id, { lado: b.l, rol: "lateral" });
+    } else if (esDeArriba(s.puesto) || s.puesto === "Substitute") salida.set(s.id, { lado: b.l, rol: "extremo" });
+  }
   return salida;
 }
 
