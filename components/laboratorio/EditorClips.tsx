@@ -174,10 +174,7 @@ export function EditorClips({
   /* ---------------- volver a montar ---------------- */
 
   const monta = async () => {
-    if (sobra > 0) {
-      aviso.aviso(`Se pasa de ${reloj(TOPE_RIVAL_SEGUNDOS)} por ${seg(sobra)}`, "Quita o acorta algún clip antes de pedirlo.");
-      return;
-    }
+
     if (!lista.some((c) => !c.fuera)) {
       aviso.aviso("No queda ningún clip en el vídeo");
       return;
@@ -259,9 +256,9 @@ export function EditorClips({
             <h2 className="truncate text-lg font-black tracking-tight">Editar el vídeo de {nombre}</h2>
             <p className="truncate text-[12px] text-white/55">{subtitulo}</p>
           </div>
-          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold tabular-nums ${sobra > 0 ? "border-red-400/60 bg-red-500/15 text-red-200" : "border-white/15 text-white/75"}`}>
+          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold tabular-nums border-white/15 text-white/75`}>
             {reloj(total)}
-            {seccion === "rival" ? ` de ${reloj(TOPE_RIVAL_SEGUNDOS)}` : ""}
+            {sobra > 0 ? ` · ${seg(sobra)} más de ${reloj(TOPE_RIVAL_SEGUNDOS)}` : ""}
           </span>
           <button type="button" onClick={() => void cierra()} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/15 text-white/70 hover:text-white" aria-label="Cerrar">
             <X className="h-4 w-4" />
@@ -269,12 +266,7 @@ export function EditorClips({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {/* Avisos: lo que se pasa del tope y lo que falta por marcar */}
-          {sobra > 0 && (
-            <p className="mx-4 mt-3 rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-[13px] text-red-100">
-              Se pasa de {reloj(TOPE_RIVAL_SEGUNDOS)} por {seg(sobra)}: quita o acorta algún clip para poder montarlo.
-            </p>
-          )}
+          {/* Avisos: lo que falta por marcar (el tope de 2 min ya no bloquea: 01/12/2026) */}
           {faltan.length > 0 && (
             <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-3 py-2 text-[13px] text-amber-100">
               <Crosshair className="h-4 w-4 shrink-0" />
@@ -521,7 +513,7 @@ export function EditorClips({
             <button type="button" onClick={() => setEligiendo(true)} disabled={!libres.length} title={libres.length ? "Acciones de Opta que no entraron" : "No quedan candidatos de Opta para este vídeo"} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/20 px-3 text-sm font-semibold disabled:opacity-40">
               <Sparkles className="h-4 w-4" /> Pedir más clips {libres.length ? `(${libres.length})` : ""}
             </button>
-            <button type="button" onClick={() => void monta()} disabled={pidiendo || pendiente || sobra > 0} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-45">
+            <button type="button" onClick={() => void monta()} disabled={pidiendo || pendiente} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-45">
               {pidiendo || pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
               {pendiente ? "Montando en el ordenador del club…" : "Volver a montar"}
             </button>
@@ -556,7 +548,7 @@ export function EditorClips({
             setEligiendo(false);
             const extraSeg = elegidos.reduce((s, c) => s + c.antes + c.despues, 0);
             const pasa = sobraDelTope(nueva, seccion);
-            aviso.info(`${elegidos.length === 1 ? "Añadido 1 clip" : `Añadidos ${elegidos.length} clips`} (+${seg(extraSeg)})`, pasa > 0 ? `Ahora se pasa de ${reloj(TOPE_RIVAL_SEGUNDOS)} por ${seg(pasa)}: quita o acorta algo.` : "Se cortan de Opta al volver a montar.");
+            aviso.info(`${elegidos.length === 1 ? "Añadido 1 clip" : `Añadidos ${elegidos.length} clips`} (+${seg(extraSeg)})`, pasa > 0 ? `Dura ${seg(pasa)} más de ${reloj(TOPE_RIVAL_SEGUNDOS)}; se cortan de Opta al volver a montar.` : "Se cortan de Opta al volver a montar.");
           }}
         />
       )}

@@ -5437,7 +5437,7 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/laboratorio/jugadores-rival",
     titulo: "Jugadores rivales en vídeo",
     resumen:
-      "Sólo el administrador. Cada jugador del próximo rival en un vídeo de 2 minutos como mucho con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
+      "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 2 minutos (la selección apunta a 2 min; con la pausa y el haz puede pasar un poco) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
     revisada: "2026-12-01",
@@ -5449,7 +5449,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pausa con lupa y franja", es: "En cada clip con el jugador marcado, el congelado ya no es el foco redondo con su nombre: 2 s con la imagen apagada, una caja con lupa (×1,3) sobre el jugador que crece en 1 s y una franja blanca al pie con el rótulo del clip" },
           { que: "Haz de luz a cámara lenta", es: "Los 0,8 s antes del congelado, si el jugador se ha podido seguir, un cono de luz baja hasta sus pies con un aro que se dibuja solo, y el vídeo va a la mitad de velocidad (0,8 s más). Sin seguimiento, sólo el congelado" },
           { que: "Encender y apagar", es: "En el editor, bajo cada clip marcado, dos botones: «Pausa con lupa y franja» y «Haz de luz a cámara lenta» (tachado = apagado). Encima de la lista, los mismos para todos los clips marcados a la vez. Con la pausa apagada vuelve el congelado de 1 s de antes; con el haz apagado, el aro dorado de antes" },
-          { que: "Duración", es: "La duración prevista ya cuenta 2 s de pausa y 0,8 s de cámara lenta por clip marcado (antes 1 s), así que algún vídeo del rival puede pasar del tope de 2 minutos: se avisa arriba" },
+          { que: "Duración", es: "La duración prevista ya cuenta 2 s de pausa y 0,8 s de cámara lenta por clip marcado (antes 1 s), así que algún vídeo del rival pasa un poco de los 2 minutos: arriba sale cuánto, pero ya no es un tope y se puede montar igual (01/12/2026)" },
           { que: "Cuándo se ve", es: "Al volver a montar: los vídeos montados antes del 01/12 siguen como estaban hasta que se pida «Volver a montar»" },
         ],
       },
@@ -5498,7 +5498,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Pausa con lupa y franja", es: "En cada clip con el jugador marcado, el congelado ya no es el foco redondo con su nombre: 2 s con la imagen apagada, una caja con lupa (×1,3) sobre el jugador que crece en 1 s y una franja blanca al pie con el rótulo del clip" },
           { que: "Haz de luz a cámara lenta", es: "Los 0,8 s antes del congelado, si el jugador se ha podido seguir, un cono de luz baja hasta sus pies con un aro que se dibuja solo, y el vídeo va a la mitad de velocidad (0,8 s más). Sin seguimiento, sólo el congelado" },
           { que: "Encender y apagar", es: "En el editor, bajo cada clip marcado, dos botones: «Pausa con lupa y franja» y «Haz de luz a cámara lenta» (tachado = apagado). Encima de la lista, los mismos para todos los clips marcados a la vez. Con la pausa apagada vuelve el congelado de 1 s de antes; con el haz apagado, el aro dorado de antes" },
-          { que: "Duración", es: "La duración prevista ya cuenta 2 s de pausa y 0,8 s de cámara lenta por clip marcado (antes 1 s), así que algún vídeo del rival puede pasar del tope de 2 minutos: se avisa arriba" },
+          { que: "Duración", es: "La duración prevista ya cuenta 2 s de pausa y 0,8 s de cámara lenta por clip marcado (antes 1 s), así que algún vídeo del rival pasa un poco de los 2 minutos: arriba sale cuánto, pero ya no es un tope y se puede montar igual (01/12/2026)" },
           { que: "Cuándo se ve", es: "Al volver a montar: los vídeos montados antes del 01/12 siguen como estaban hasta que se pida «Volver a montar»" },
         ],
       },

@@ -34,7 +34,12 @@ export type SeccionClips = "rival" | "castilla";
 
 export const CLAVE_EDICION: Record<SeccionClips, string> = { rival: CLAVE_EDICION_RIVAL, castilla: CLAVE_EDICION_CASTILLA };
 
-/** El tope del vídeo de cada jugador rival («que el vídeo como tope tenga 2 min»). */
+/**
+ * La medida del vídeo de cada jugador rival: 2 min es a lo que apunta la
+ * selección automática de cortes (scripts/opta-clips-jugador.mjs). Ya NO es un
+ * tope en el editor (01/12/2026, el analista: «quita el tope de 2 min, no pasa
+ * nada porque sea un pelín más»): la pausa con lupa y el haz suman segundos.
+ */
 export const TOPE_RIVAL_SEGUNDOS = 120;
 /** Carátula (3 s) + portada de fortalezas (5 s) del vídeo del rival. */
 export const PORTADA_RIVAL = 8;
@@ -237,11 +242,12 @@ export function duracionPrevista(lista: CorteEditado[], portada: number) {
   return Math.round((portada + enVideo(lista).reduce((s, c) => s + c.antes + c.despues + extraMarca(c), 0)) * 10) / 10;
 }
 
-/** ¿Cabe en el tope? Sólo el vídeo del rival lo tiene. */
+/** Lo que pasa de los 2 min de referencia (sólo el del rival). Informativo. */
 export function sobraDelTope(lista: CorteEditado[], seccion: SeccionClips) {
   if (seccion !== "rival") return 0;
   return Math.max(0, Math.round((duracionPrevista(lista, PORTADA_RIVAL) - TOPE_RIVAL_SEGUNDOS) * 10) / 10);
 }
+/** Ya no bloquea nada: el editor sólo lo enseña como dato (01/12/2026). */
 
 export function cambiaCorte(lista: CorteEditado[], clave: string, cambio: Partial<CorteEditado>, seccion: SeccionClips): CorteEditado[] {
   const lim = LIMITES[seccion];

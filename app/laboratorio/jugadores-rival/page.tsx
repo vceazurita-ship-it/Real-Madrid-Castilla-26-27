@@ -348,7 +348,7 @@ export default function JugadoresRivalPage() {
             <AbpHeader
               area="Laboratorio Scout · Sólo administrador"
               title="Jugadores rivales en vídeo"
-              lead="Cada jugador del rival por sus fortalezas (percentil de Opta contra los de su línea en la categoría) y por los rasgos de su puesto (cómo regatea, centra, remata, progresa, qué hace tras robo, si arriesga en su campo…), con sus acciones de los últimos 5 partidos en un vídeo de 2 minutos como mucho."
+              lead="Cada jugador del rival por sus fortalezas (percentil de Opta contra los de su línea en la categoría) y por los rasgos de su puesto (cómo regatea, centra, remata, progresa, qué hace tras robo, si arriesga en su campo…), con sus acciones de los últimos 5 partidos en un vídeo de unos 2 minutos."
             />
 
             {error && <p className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
@@ -410,7 +410,7 @@ export default function JugadoresRivalPage() {
                     seccion="rival"
                     clave={editando}
                     nombre={abierto.nombre}
-                    subtitulo={`${abierto.equipo} · ${abierto.rol || abierto.puesto} · sus últimos partidos · como mucho 2 minutos`}
+                    subtitulo={`${abierto.equipo} · ${abierto.rol || abierto.puesto} · sus últimos partidos · unos 2 minutos`}
                     base={cortesBaseJugador(abierto)}
                     fotos={abierto.fotos ?? {}}
                     candidatos={abierto.candidatos ?? []}
