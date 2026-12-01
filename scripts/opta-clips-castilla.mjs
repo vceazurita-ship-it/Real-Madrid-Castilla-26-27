@@ -504,14 +504,16 @@ for (const j of elegidos) {
     }
     fs.writeFileSync(path.join(TMP, `a${k}.txt`), corta(c.que, 46));
     fs.writeFileSync(path.join(TMP, `b${k}.txt`), corta(`${j.nombre} · vs ${partido.rival} · ${fechaCorta} · ${minutoDe(c.segundo)}`, 80));
-    const vf = [ESCALA, texto(`a${k}.txt`, 36, "h-132", 36, "0xC8A96B", 14), texto(`b${k}.txt`, 36, "h-72", 24, "0xD7DEE6", 10)].join(",");
+    const rotulo = [texto(`a${k}.txt`, 36, "h-132", 36, "0xC8A96B", 14), texto(`b${k}.txt`, 36, "h-72", 24, "0xD7DEE6", 10)].join(",");
+    /* Con el jugador marcado, el rótulo se pinta tras la marca y se apaga en la pausa (01/12/2026). */
+    const vf = c.punto ? ESCALA : `${ESCALA},${rotulo}`;
     const error = await ffmpeg(["-ss", String(salta[i]), "-i", bruto, "-t", String(c.antes + c.despues), "-vf", vf, ...INTERMEDIO, `k${k}.mp4`], TMP);
     fs.rmSync(path.join(TMP, bruto), { force: true });
     if (error) {
       console.log(`      ${minutoDe(c.segundo)} ${c.que}: ${error.split(/\r?\n/)[0]}`);
       continue;
     }
-    cortados.push({ c: { ...c, partido: partido.partido }, k: `k${k}.mp4`, m: `m${k}.mp4` });
+    cortados.push({ c: { ...c, partido: partido.partido }, k: `k${k}.mp4`, m: `m${k}.mp4`, rotulo: c.punto ? rotulo : null });
   }
 
   /* La marca: la automática sólo con --lupa-auto (29/11/2026: «fallan muchísimo»); la del analista, en el editor. */

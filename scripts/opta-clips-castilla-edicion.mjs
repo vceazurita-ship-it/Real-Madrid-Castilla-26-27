@@ -73,7 +73,8 @@ const corta = (t, n) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t)
 const texto = (fichero, x, y, tam, color, borde = 12) =>
   `drawtext=expansion=none:fontfile=fuente.ttf:textfile=${fichero}:x=${x}:y=${y}:fontsize=${tam}:fontcolor=${color}:box=1:boxcolor=0x0B0F14@0.72:boxborderw=${borde}`;
 /* Con los efectos del vídeo del canal (01/12/2026): un clip marcado al estilo de antes no es «igual». */
-const firmaMarca = (c) => (c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}${E.firmaEfectos(c)}` : "");
+/* «:rot»: el rótulo ya se apaga en la pausa (01/12/2026); los marcados de antes se rehacen. */
+const firmaMarca = (c) => (c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}${E.firmaEfectos(c)}:rot` : "");
 const casi = (a, b) => Math.abs(a - b) < 0.06;
 
 TMP = fs.mkdtempSync(path.join(os.tmpdir(), "clips-castilla-ed-"));
@@ -206,7 +207,9 @@ for (const clave of pendientes) {
       }
       fs.writeFileSync(path.join(TMP, `a${n}.txt`), corta(c.que, 46));
       fs.writeFileSync(path.join(TMP, `t${n}.txt`), corta(`${j.nombre} · vs ${partido.rival} · ${fechaCorta} · ${minuto(c.segundo)}`, 80));
-      const vf = [ESCALA, texto(`a${n}.txt`, 36, "h-132", 36, "0xC8A96B", 14), texto(`t${n}.txt`, 36, "h-72", 24, "0xD7DEE6", 10)].join(",");
+      const rotulo = [texto(`a${n}.txt`, 36, "h-132", 36, "0xC8A96B", 14), texto(`t${n}.txt`, 36, "h-72", 24, "0xD7DEE6", 10)].join(",");
+      /* Con el jugador marcado, el rótulo se pinta tras la marca y se apaga en la pausa (01/12/2026). */
+      const vf = c.punto ? ESCALA : `${ESCALA},${rotulo}`;
       const error = await ffmpeg(["-ss", String(salta[i]), "-i", b.bruto, "-t", String(c.antes + c.despues), "-vf", vf, ...INTERMEDIO, `k${n}.mp4`], TMP);
       fs.rmSync(path.join(TMP, b.bruto), { force: true });
       if (error) {
@@ -214,7 +217,7 @@ for (const clave of pendientes) {
         continue;
       }
       deOpta++;
-      cortados.push({ c, k: `k${n}.mp4`, m: `m${n}.mp4`, x });
+      cortados.push({ c, k: `k${n}.mp4`, m: `m${n}.mp4`, x, rotulo: c.punto ? rotulo : null });
     }
   }
 

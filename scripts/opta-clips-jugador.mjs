@@ -569,7 +569,10 @@ async function corte(dir, n, hls, c, jugador, contra, salta = 0, dura = c.antes 
   fs.writeFileSync(path.join(dir, `a${n}.txt`), corta(arriba.toUpperCase(), 44));
   fs.writeFileSync(path.join(dir, `b${n}.txt`), corta(`${c.que && c.titulo ? `${c.que} · ` : ""}${contra ? `vs ${contra} · ` : ""}${c.fecha.split("-").reverse().slice(0, 2).join("/")} · ${min}`, 80));
   fs.writeFileSync(path.join(dir, `c${n}.txt`), jugador);
-  const vf = [ESCALA, texto(`c${n}.txt`, 36, "h-200", 26, "white", 10), texto(`a${n}.txt`, 36, "h-142", 40, "0xC8A96B", 14), texto(`b${n}.txt`, 36, "h-76", 26, "0xD7DEE6", 10)].join(",");
+  const rotulo = [texto(`c${n}.txt`, 36, "h-200", 26, "white", 10), texto(`a${n}.txt`, 36, "h-142", 40, "0xC8A96B", 14), texto(`b${n}.txt`, 36, "h-76", 26, "0xD7DEE6", 10)].join(",");
+  /* Con el jugador marcado, el rótulo va aparte y se pinta tras la marca, apagado en la pausa (01/12/2026; clips-comun.mjs). */
+  c._rotulo = c.punto ? rotulo : null;
+  const vf = c.punto ? ESCALA : `${ESCALA},${rotulo}`;
   return ffmpeg([...(salta ? ["-ss", String(salta)] : []), "-i", hls, "-t", String(dura), "-vf", vf, ...INTERMEDIO, `k${n}.mp4`], dir);
 }
 
@@ -636,7 +639,7 @@ async function borraFotos(j, quedan = new Set()) {
 const firmaDe = (cortes, edicion) =>
   crypto
     .createHash("sha1")
-    .update(edicion ? `${VERSION};ed;${E.firmaEdicion(edicion.cortes)}` : `${VERSION};${cortes.map((c) => `${c.partido}|${c.parte}|${c.segundo}|${c.fortaleza}|${c.que}`).join(";")}`)
+    .update(edicion ? `${VERSION};ed2;${E.firmaEdicion(edicion.cortes)}` : `${VERSION};${cortes.map((c) => `${c.partido}|${c.parte}|${c.segundo}|${c.fortaleza}|${c.que}`).join(";")}`)
     .digest("hex")
     .slice(0, 16);
 
@@ -680,13 +683,14 @@ async function monta({ id, nombre, teamId, equipo, partidos, ficha, cortes, firm
         }
       }
     }
-    const error = await corte(tmp, n, b.bruto, { ...c, fecha: p?.fecha ?? "" }, nombre, p?.rival ?? "", salta[i], c.antes + c.despues);
+    const paraCorte = { ...c, fecha: p?.fecha ?? "" };
+    const error = await corte(tmp, n, b.bruto, paraCorte, nombre, p?.rival ?? "", salta[i], c.antes + c.despues);
     fs.rmSync(path.join(tmp, b.bruto), { force: true });
     if (error) {
       console.log(`      ${c.titulo ?? c.que} ${Math.floor(c.segundo / 60) + 1}': ${error.split(/\r?\n/)[0]}`);
       continue;
     }
-    cortados.push({ c, n, k: `k${n}.mp4`, m: `m${n}.mp4` });
+    cortados.push({ c, n, k: `k${n}.mp4`, m: `m${n}.mp4`, rotulo: paraCorte._rotulo });
   }
 
   await marcaYComprime({ dir: tmp, cortados, nombre, lupaAuto: LUPA_AUTO, mideLupa: MIDE_LUPA, conBalon: (c) => CON_BALON.has(c.tipo) });

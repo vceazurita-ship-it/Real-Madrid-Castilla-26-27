@@ -438,6 +438,10 @@ def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps,
     repite = max(1, int(H["lenta"]))
     k = -1
     congelado = False
+    # 01/12/2026: cuántos fotogramas van escritos, para decir en qué segundos de la
+    # salida cae la pausa (Node apaga ahí el rótulo del clip: sólo se lee la franja).
+    escritos = 0
+    pausa_t = None
     while True:
         ok, img = cap.read()
         if not ok:
@@ -455,7 +459,9 @@ def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps,
         datos = img.tobytes()
         for _ in range(veces):
             proc.stdin.write(datos)
+        escritos += veces
         if limpia is not None:
+            antes_pausa = escritos
             if canal and ef["pausa"]:
                 texto = ef["texto"] or nombre
                 n = max(1, int(round(VALORES["pausa"]["msLaboratorio"] / 1000 * fps)))
@@ -465,10 +471,13 @@ def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps,
                     if i <= entra or quieto is None:
                         quieto = pausa_canal(limpia, caja0, texto, i / entra).tobytes()
                     proc.stdin.write(quieto)
+                escritos += n
+                pausa_t = [round(antes_pausa / fps, 3), round(escritos / fps, 3)]
             else:
                 quieto = foco(limpia, caja0, nombre).tobytes()
                 for _ in range(CONGELA):
                     proc.stdin.write(quieto)
+                escritos += CONGELA
             congelado = True
     cap.release()
     proc.stdin.close()
@@ -476,6 +485,8 @@ def escribe(entrada, salida, suave, k0, caja0, nombre, ffmpeg, args_salida, fps,
     if proc.returncode != 0 or not congelado:
         shutil.copyfile(entrada, salida)
         return sal({"marcado": False, "motivo": "ffmpeg no pudo escribir" if proc.returncode != 0 else "el instante marcado no está en el clip"})
+    if pausa_t:
+        info = {**info, "pausa": pausa_t}
     sal(info)
 
 

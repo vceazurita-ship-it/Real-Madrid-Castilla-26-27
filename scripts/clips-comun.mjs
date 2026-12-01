@@ -170,14 +170,31 @@ export async function marcaYComprime({ dir, cortados, nombre, lupaAuto = false, 
         const acierta = a ? aciertaAuto(a, c.punto, tAnalista, a.ancho || 1280, a.alto || 720) : null;
         medidas.push({ clave: claveCorte(c), auto: a ? (acierta ? "acierta" : "falla") : "no marca", motivo: a?.motivo ?? (kit ? "sin decisión" : "sin camiseta clara") });
       }
-      r = await marcaManual({ dir, entrada: k, salida: m, punto: c.punto, segundo: c.antes + (c.punto.t ?? 0), nombre, ffmpeg: FFMPEG, salidaFfmpeg: salida, efectos: efectosDeCorte(c, nombre) });
+      /*
+      | 01/12/2026 (el analista: «quita el rótulo mientras dura la pausa»): si
+      | el clip trae su rótulo aparte (`x.rotulo`, los drawtext sin pintar en
+      | k), la marca sale a un intermedio y el rótulo se pinta DESPUÉS, apagado
+      | en los segundos de la pausa (los dice marca-jugador.py): en la pausa
+      | sólo se lee la franja, como en el vídeo del canal.
+      */
+      const destino = x.rotulo ? `r${m}` : m;
+      r = await marcaManual({ dir, entrada: k, salida: destino, punto: c.punto, segundo: c.antes + (c.punto.t ?? 0), nombre, ffmpeg: FFMPEG, salidaFfmpeg: x.rotulo ? INTERMEDIO : salida, efectos: efectosDeCorte(c, nombre) });
       if (r.marcado) r.quien = "analista";
+      if (x.rotulo) {
+        const apaga = Array.isArray(r.pausa) && r.pausa.length === 2 ? `:enable='not(between(t,${r.pausa[0]},${r.pausa[1]}))'` : "";
+        const vf = x.rotulo.split(/,(?=drawtext=)/).map((f) => f + apaga).join(",");
+        const err = await ffmpeg(["-i", destino, "-vf", vf, ...salida, m], dir);
+        if (err) await ffmpeg(["-i", destino, ...salida, m], dir);
+        fs.rmSync(path.join(dir, destino), { force: true });
+        x.rotulo = null;
+        r.conRotulo = true;
+      }
     } else if (lupaAuto && !c.sinJugador && x.json) {
       r = await pinta({ dir, entrada: k, salida: m, json: x.json, nombre, kit: cabezas.get(grupo(c)), ffmpeg: FFMPEG, salidaFfmpeg: salida, efectos: efectosDeCorte(c, nombre) });
       if (r.marcado) r.quien = "auto";
     }
-    /* Sin marca, se comprime aquí (la única vez). */
-    if (!r.marcado) await ffmpeg(["-i", k, ...salida, m], dir);
+    /* Sin marca, se comprime aquí (la única vez); con el rótulo aparte, se pinta en la misma pasada. */
+    if (!r.marcado && !r.conRotulo) await ffmpeg(["-i", k, ...(x.rotulo ? ["-vf", x.rotulo] : []), ...salida, m], dir);
     x.marca = r;
     fs.rmSync(path.join(dir, k), { force: true });
   }
