@@ -42,6 +42,7 @@ import { MatchMeta, RATINGS_SEASON } from "@/lib/ratings/types";
 import { confirmar } from "@/lib/avisos";
 import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
 import { idVigente, mismoJugador } from "@/lib/fichajes";
+import { jugadorPedido } from "@/lib/jugador-url";
 
 type TabKey = "registrar" | "equipo" | "campo" | "comparar" | "historico";
 
@@ -126,9 +127,8 @@ export default function RatingsPage() {
   const [urlCerrada, setUrlCerrada] = useState(false);
   const deLaUrl = useMemo(() => {
     if (!busqueda) return null;
-    const q = new URLSearchParams(busqueda);
-    const id = q.get("player");
-    const nombre = q.get("jugador");
+    /* 01/12/2026: cualquiera de las tres llaves (lib/jugador-url.ts). */
+    const { id, nombre } = jugadorPedido(busqueda);
     if (id) return players.find((p) => p.id === idVigente(id))?.id ?? null;
     if (nombre) return players.find((p) => mismoJugador(p.nombre, nombre))?.id ?? null;
     return null;

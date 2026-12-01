@@ -7,12 +7,38 @@
  * jugadores de sesión, el coding de ABP del rival): allí manda la suya.
  */
 
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { pantallaDeJugador } from "@/lib/acceso/rutas";
+import { useEsJugador } from "@/hooks/useRolPlataforma";
+import { trackModuleVisit } from "@/lib/module-usage";
+import { conRivalEnUrl, rivalEnCursoActual } from "@/lib/rivals/rival-en-curso";
 import { createPortal } from "react-dom";
 import { Keyboard, X } from "lucide-react";
 
 const CON_LA_SUYA = ["/coding", "/jugadores-sesion", "/pizarra", "/abp-pizarra", "/scout-rival-abp", "/laboratorio/abp", "/setpieces"];
+
+/*
+| IR A (01/12/2026, navegación; experto de usabilidad): «G» y una letra,
+| como en Gmail o GitHub. Las del rival llevan el rival que se está mirando.
+| Mismas reglas que «?»: no saltan escribiendo, con una ventana abierta ni en
+| las pantallas con atajos propios. Un jugador sólo va a lo que puede abrir.
+*/
+const IR_A: { tecla: string; ruta: string; que: string; conRival?: boolean }[] = [
+  { tecla: "i", ruta: "/", que: "Hoy (portada)" },
+  { tecla: "s", ruta: "/directo", que: "Sala de partido" },
+  { tecla: "m", ruta: "/microcycles", que: "Microciclo" },
+  { tecla: "r", ruta: "/rivals", que: "Ficha del rival", conRival: true },
+  { tecla: "c", ruta: "/scout-rival-collective", que: "Cómo juega el rival", conRival: true },
+  { tecla: "p", ruta: "/match-preparation", que: "Plan de partido", conRival: true },
+  { tecla: "b", ruta: "/setpieces", que: "ABP del partido" },
+  { tecla: "v", ruta: "/match-plans", que: "Vídeos de partidos" },
+  { tecla: "j", ruta: "/individual", que: "Ficha del jugador" },
+  { tecla: "d", ruta: "/data-analisis", que: "Análisis de datos" },
+];
+
+/** Cuánto espera la segunda letra tras la «G». */
+const ESPERA_G = 1200;
 
 const GRUPOS: { titulo: string; atajos: [string, string][] }[] = [
   {
@@ -23,6 +49,10 @@ const GRUPOS: { titulo: string; atajos: [string, string][] }[] = [
       ["Esc", "Cerrar la ventana o el panel abierto"],
       ["Tab · Mayús Tab", "Moverse por botones y enlaces"],
     ],
+  },
+  {
+    titulo: "Ir a (G y luego la letra)",
+    atajos: IR_A.map((a) => [`G ${a.tecla.toUpperCase()}`, a.que] as [string, string]),
   },
   {
     titulo: "Mis tareas y Tu día",
@@ -43,6 +73,33 @@ export function ChuletaAtajos() {
   const ruta = usePathname() ?? "/";
   const [abierta, setAbierta] = useState(false);
   const propia = CON_LA_SUYA.some((r) => ruta === r || ruta.startsWith(`${r}/`));
+  const router = useRouter();
+  const esJugador = useEsJugador();
+  /* Cuándo se pulsó la «G» (0 = no hay ninguna en espera). */
+  const g = useRef(0);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || propia) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const k = e.key.toLowerCase();
+      if (g.current && e.timeStamp - g.current < ESPERA_G) {
+        g.current = 0;
+        const destino = IR_A.find((a) => a.tecla === k);
+        if (!destino || (esJugador && !pantallaDeJugador(destino.ruta))) return;
+        e.preventDefault();
+        const href = destino.conRival ? conRivalEnUrl(destino.ruta, rivalEnCursoActual()) : destino.ruta;
+        trackModuleVisit(destino.ruta);
+        router.push(href);
+        return;
+      }
+      g.current = k === "g" && !e.shiftKey ? e.timeStamp : 0;
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [propia, esJugador, router]);
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {

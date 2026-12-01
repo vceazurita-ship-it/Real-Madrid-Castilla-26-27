@@ -133,6 +133,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Análisis de datos». Antes estaba en «Análisis» como «Análisis de datos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Contra quién compara el jugador", es: "El sello de la ficha individual dice la muestra entera: su puesto en los dos grupos y con 90′ o más. Otras pantallas comparan con otra (Frente a la categoría: sub-21 o sub-23; Jugadores de la liga: 270′; Perfil por puesto: 450′), por eso el mismo jugador puede salir con otro percentil", cuenta: "app/data-analisis/page.tsx (SELLOS.individual); MINUTOS_MINIMOS de lib/data-analisis/individual.ts" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {
@@ -1323,6 +1324,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Ficha del jugador». Antes estaba en «Jugador» como «Plantilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {
@@ -1482,6 +1484,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Seguimiento», pestaña «Cuadro». Antes estaba en «Jugador» como «Dashboard Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Seguimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cuadro» · «Calendario». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {
@@ -1657,6 +1660,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Valoraciones». Antes estaba en «Jugador» como «Valoraciones». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {
@@ -1732,6 +1736,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Frente a la categoría». Antes estaba en «Jugador» como «Comparativa categoría». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {
@@ -3860,6 +3865,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Emocional». Antes estaba en «Jugador» como «Emocional». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {
@@ -4595,6 +4601,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Dónde está", es: "En el menú, sección «Inicio», como «Hoy». Antes estaba en «Inicio» como «Real Madrid Castilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Atajos según el día", es: "Los atajos de la portada cambian con el calendario. El día de partido: Sala de partido, Plan, Pizarra táctica y Viaje. MD+1 y MD+2: Vídeos de partidos, Robos, pérdidas y faltas, ABP del partido y Valoraciones. De MD-4 a MD-1: Ficha del rival, Cómo juega, Su balón parado, Duelos y Plan, con el rival ya puesto. El resto de la semana: Microciclo, Sesión de hoy y Análisis del entreno. Detrás, los de siempre. La cabecera del bloque dice qué día es («MD-3 · Jaén»)", cuenta: "components/portada/PanelHoy.tsx (momentoDeHoy): el próximo y el último partido del calendario (alrededorDe), con el día de Madrid" },
           { que: "Buscar (Ctrl+K)", es: "El buscador de arriba encuentra pantallas por su nombre de ahora y el de antes, por lo que hay dentro («córner», «xG», «viaje»), cada pestaña suelta («ABP en contra») y, desde dos letras, los rivales (lleva a su ficha) y los jugadores de la plantilla (a su ficha; los jugadores sólo ven rivales)", cuenta: "components/ui/Paleta.tsx: rivales de cargaOrdenRivales y plantilla de cargaPlantilla, las dos ya en caché del aparato" },
+          { que: "Dónde estoy (migas)", es: "En escritorio, la línea dorada de arriba de cada pantalla dice dónde se está: «Próximo rival › Cómo juega › Real Jaén» o «Balón parado › ABP del partido › En contra». La sección y la entrada se pueden pulsar. En la portada sigue diciendo «Real Madrid Castilla»; en el móvil lo dice la tira de debajo", cuenta: "components/ui/Migas.tsx, del mismo menú (SECCIONES); el rival sólo en las pantallas que lo leen" },
+          { que: "Ir a con el teclado (G y una letra)", es: "G I portada · G S Sala de partido · G M Microciclo · G R Ficha del rival · G C Cómo juega · G P Plan de partido · G B ABP del partido · G V Vídeos de partidos · G J Ficha del jugador · G D Análisis de datos. Las del rival van con el rival que se está mirando. No saltan escribiendo, con una ventana abierta ni en las pantallas con atajos propios; «?» enseña la lista", cuenta: "components/ui/ChuletaAtajos.tsx (IR_A)" },
         ],
       },
       {
@@ -5321,6 +5329,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Seguimiento», pestaña «Calendario». Antes estaba en «Jugador» como «Calendario Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Seguimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cuadro» · «Calendario». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
+          { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
         ],
       },
       {

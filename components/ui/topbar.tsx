@@ -3,6 +3,7 @@ import Image from "next/image";
 import { DatosEstado } from "@/components/ui/DatosEstado";
 import { BotonPaleta } from "@/components/ui/Paleta";
 import { NavSeccion } from "@/components/ui/NavSeccion";
+import { Migas } from "@/components/ui/Migas";
 
 /**
  * La cabecera: el escudo, el nombre de la plataforma y la temporada.
@@ -43,10 +44,13 @@ export function Topbar() {
           */}
           <div className="min-w-0">
             {/* «RM Castilla» en el móvil (30/10/2026): a 390 px salía «REAL MADRID CASTILL…». */}
-            <p className="truncate text-[10px] uppercase tracking-[0.28em] text-[#C8A96B] md:text-[11px] md:tracking-[0.35em]">
+            <div className="truncate text-[10px] uppercase tracking-[0.28em] text-[#C8A96B] md:text-[11px] md:tracking-[0.35em]">
               <span className="lg:hidden">RM Castilla</span>
-              <span className="hidden lg:inline">Real Madrid Castilla</span>
-            </p>
+              {/* 01/12/2026: en escritorio, las migas («Próximo rival › Cómo juega › Real Jaén»); sin ellas (portada), el nombre. */}
+              <span className="hidden lg:block">
+                <Migas siNo="Real Madrid Castilla" />
+              </span>
+            </div>
 
             <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-white sm:text-xl md:text-2xl">
               {/* «Plataforma» sola en el móvil: con la lupa al lado salía «Plataforma Int…». */}

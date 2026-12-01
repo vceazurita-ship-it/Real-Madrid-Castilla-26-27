@@ -78,6 +78,7 @@ import { EnlacesJugador, hrefJugador, type DestinoJugador } from "@/components/i
 import { getPlayerImage, normalizePlayerName, PLAYER_PHOTO_FALLBACK } from "@/lib/playerImages";
 import { isHiddenPlayer } from "@/lib/hiddenPlayers";
 import { cohorteCastilla, esDelCastilla, idVigente, mismoJugador } from "@/lib/fichajes";
+import { jugadorPedido } from "@/lib/jugador-url";
 import { alineaSeguimiento, DIAS_SIN_SEGUIMIENTO, esPortero, medianaSeguimientos, sinSeguimientoReciente } from "@/lib/seguimiento";
 import { nombrePuesto, posicionDe } from "@/lib/posiciones";
 import { detectRow } from "@/lib/ratings/pitch";
@@ -2516,11 +2517,11 @@ export default function IndividualPage() {
           /* Enlace directo /individual?player=JUG-XX */
           /* Traducido: un enlace guardado con un ID viejo (JUG-54) sigue
              abriendo a su jugador. */
-          const pedido = new URLSearchParams(window.location.search).get(
-            "player",
-          );
+          /* 01/12/2026: cualquiera de las tres llaves (?player, ?jugador, ?nombre): lib/jugador-url.ts. */
+          const delEnlace = jugadorPedido(window.location.search);
+          const pedido = delEnlace.id || null;
           /* Desde Data análisis llega el nombre de Wyscout («J. Rajado»). */
-          const porNombre = new URLSearchParams(window.location.search).get("nombre");
+          const porNombre = delEnlace.nombre || null;
           const wanted = pedido
             ? idVigente(pedido)
             : porNombre

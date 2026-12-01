@@ -1,4 +1,5 @@
 "use client";
+import { jugadorPedido } from "@/lib/jugador-url";
 import { traeJson } from "@/lib/hojaCsv";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
 
@@ -430,9 +431,10 @@ export default function DashboardSeguimiento() {
   useEffect(() => {
     if (urlAplicada || players.length === 0) return;
 
-    const params = new URLSearchParams(window.location.search);
-    const nombre = params.get("jugador");
-    const id = params.get("player");
+    /* 01/12/2026: cualquiera de las tres llaves (lib/jugador-url.ts). */
+    const { id: idPedido, nombre: nombrePedido } = jugadorPedido(window.location.search);
+    const nombre = nombrePedido || null;
+    const id = idPedido || null;
     const elegido =
       (nombre ? players.find((p) => mismoJugador(p.nombre, nombre)) : undefined) ??
       (id ? players.find((p) => p.id === id) : undefined);

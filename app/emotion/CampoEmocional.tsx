@@ -36,6 +36,7 @@ import type { Player as Ficha } from "@/types/player";
 
 import { AXES, SCALE, SERIES_COLORS, TAREA_POR_EJE, average, bandFor, nombreLargo, type GroupKey, type MetricKey, type Player } from "./modelo";
 import { mejorCasado, onceDeLaProximaJornada, type OnceDeLaJornada } from "@/lib/tactics/onceDeLaPizarra";
+import { jugadorPedido } from "@/lib/jugador-url";
 
 /* ------------------------------------------------------------------ */
 /*  HISTORIA EN EL APARATO                                             */
@@ -209,7 +210,8 @@ export function CampoEmocional({
 
     void Promise.resolve().then(() => {
       if (cancelado) return;
-      const q = new URLSearchParams(window.location.search).get("jugador");
+      /* 01/12/2026: también ?nombre= (lib/jugador-url.ts). */
+      const q = jugadorPedido(window.location.search).nombre;
       if (q) setPedido(q);
     });
 

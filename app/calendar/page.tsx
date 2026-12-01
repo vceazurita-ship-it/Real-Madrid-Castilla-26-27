@@ -9,7 +9,8 @@ import { ArrowRight, ExternalLink, Plus, Users } from "lucide-react";
 import { usePlayers } from "@/hooks/usePlayers";
 import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, soloDia, type PartidoNuestro } from "@/lib/castilla/calendario";
-import { idVigente } from "@/lib/fichajes";
+import { idVigente, mismoJugador } from "@/lib/fichajes";
+import { jugadorPedido } from "@/lib/jugador-url";
 import { EnlacesJugador, NombreJugador, hrefJugador } from "@/components/individual/EnlacesJugador";
 import { urlPostDelPartido } from "@/lib/post-partido";
 import { alineaSeguimiento, DIAS_SIN_SEGUIMIENTO, esPortero, sinPorteros, sinSeguimientoReciente } from "@/lib/seguimiento";
@@ -75,7 +76,11 @@ const MAX_VISIBLE_PER_DAY = 3;
    el Dashboard Seguimiento. Leído sin useSearchParams (no pide Suspense) y
    sin setState en un efecto (regla del linter). */
 const sinSuscripcion = () => () => {};
-const jugadorDeLaUrl = () => new URLSearchParams(window.location.search).get("player") ?? "";
+/* 01/12/2026: también ?jugador= y ?nombre= (lib/jugador-url.ts); el nombre se casa con la plantilla. */
+const jugadorDeLaUrl = () => {
+  const { id, nombre } = jugadorPedido(window.location.search);
+  return id || (nombre ? `nombre:${nombre}` : "");
+};
 const sinUrl = () => "";
 
 /** «13/11 · V 2-0 Gimnàstic (casa)»: el marcador con el Castilla primero. */
@@ -134,7 +139,11 @@ export default function Calendar() {
      (traducido si es un ID viejo) en cuanto la plantilla lo reconoce. */
   const [elegido, setPlayerFilter] = useState<string | null>(null);
   const pedidoUrl = useSyncExternalStore(sinSuscripcion, jugadorDeLaUrl, sinUrl);
-  const pedido = pedidoUrl ? idVigente(pedidoUrl) : "";
+  const pedido = pedidoUrl.startsWith("nombre:")
+    ? (players.find((p) => mismoJugador(p.nombre, pedidoUrl.slice(7)))?.id ?? "")
+    : pedidoUrl
+      ? idVigente(pedidoUrl)
+      : "";
   const playerFilter = elegido ?? (players.some((p) => p.id === pedido) ? pedido : "");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 

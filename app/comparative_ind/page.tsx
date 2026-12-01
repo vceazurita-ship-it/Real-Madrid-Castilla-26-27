@@ -98,6 +98,7 @@ import { PerfilPivote } from "./PerfilPivote";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
 import { mismoJugador } from "@/lib/fichajes";
+import { jugadorPedido } from "@/lib/jugador-url";
 
 type Respuesta = { ok: boolean; jugadores?: FilaJugador[]; partidos?: FilaPartido[]; error?: string };
 type RegistroSeguimiento = { ID_JUGADOR: string; NOMBRE?: string; FECHA?: string };
@@ -441,7 +442,8 @@ function DosCifrasPosesion({ fila, bruta, posesion }: { fila: FilaComparativa; b
    Dashboard se llega con el jugador ya elegido. Se lee sin useSearchParams
    (no pide Suspense) y sin setState en un efecto. */
 const sinSuscripcion = () => () => {};
-const jugadorDeLaUrl = () => new URLSearchParams(window.location.search).get("jugador");
+/* 01/12/2026: también ?nombre= (lib/jugador-url.ts). */
+const jugadorDeLaUrl = () => jugadorPedido(window.location.search).nombre || null;
 /* ?pestana=graficos (23/11/2026): el enlace «Ver lo nuevo» de las ideas de X abre la pestaña donde está. */
 const pestanaDeLaUrl = () => new URLSearchParams(window.location.search).get("pestana");
 const PESTANAS_URL: readonly string[] = ["ranking", "graficos", "ficha", "cara"];
