@@ -20,6 +20,7 @@
  * esquina. La pantalla de siempre queda para quien llame sin `avanza`.
  */
 
+import type { Pincel } from "@/lib/efectos-video";
 import type { RotuloClip } from "@/lib/coding/rotulo";
 
 const ORO = "#C8A96B";
@@ -34,6 +35,15 @@ export type ParadaNavegador = {
   /** Desde el principio del clip. */
   enMs: number;
   duracionMs: number;
+  /**
+   * La parada ANIMADA (01/12/2026, efectos del vídeo del canal): si está,
+   * cada fotograma de la parada se pinta con esto (`progreso` de 0 a 1 a lo
+   * largo de la parada) en vez de repetir `imagen`. Así la caja de la «Pausa
+   * con lupa» crece, la franja se abre y las flechas animadas se trazan
+   * también en el vídeo montado. Sólo lo usan los motores del navegador; el
+   * de ffmpeg sigue con la imagen quieta.
+   */
+  anima?: (pincel: Pincel, ancho: number, alto: number, progreso: number) => void;
 };
 
 export type ClipNavegador = {
@@ -91,6 +101,11 @@ export type PeticionNavegador = {
    * unificado: es lo que separa una jugada de la siguiente sin un salto seco.
    */
   fundidoMs?: number;
+  /**
+   * Entrada con desenfoque de la carátula al primer corte, en ms (el vídeo
+   * del canal: 800). Sólo en el unificado con carátula. 0 = corte seco.
+   */
+  desenfoqueMs?: number;
   /**
    * EN SEGUNDO PLANO (08/11/2026): por dónde va, para la píldora de
    * descargas (`lib/trabajos/descargas.ts`). Con esto el montaje no pone su

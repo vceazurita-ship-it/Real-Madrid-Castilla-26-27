@@ -61,6 +61,12 @@ const minuto = (segundo: number) => `${Math.floor(segundo / 60) + 1}'`;
 const fechaCorta = (iso?: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
 const seg = (n: number) => `${String(n).replace(".", ",")} s`;
 
+/** Los efectos del vídeo del canal que se pueden apagar en cada clip (lib/clips-edicion.ts, scripts/vision/marca-jugador.py). */
+const EFECTOS_CLIP = [
+  { clave: "pausa", nombre: "Pausa con lupa y franja", ayuda: "Como el vídeo del canal: se congela, se apaga la imagen, se abre una caja con lupa sobre el jugador y una franja con el rótulo." },
+  { clave: "haz", nombre: "Haz de luz a cámara lenta", ayuda: "Antes de la pausa, un cono de luz baja hasta sus pies y el vídeo va a la mitad de velocidad." },
+] as const;
+
 export function EditorClips({
   seccion,
   clave,
@@ -318,6 +324,36 @@ export function EditorClips({
           </div>
           <p className="mx-4 mt-1 text-[11px] text-white/40">Lo que se ve es el vídeo montado ahora; los cambios salen al volver a montarlo.</p>
 
+          {/* Los efectos del canal, para todos los clips marcados de una vez */}
+          {lista.some((c) => c.punto && !c.fuera) && (
+            <div className="mx-4 mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-white/60">
+              <span>Efectos del vídeo del canal en los clips marcados:</span>
+              {EFECTOS_CLIP.map((ef) => {
+                const marcados = lista.filter((c) => c.punto && !c.fuera);
+                const todos = marcados.every((c) => c.efectos?.[ef.clave] !== false);
+                return (
+                  <button
+                    key={ef.clave}
+                    type="button"
+                    aria-pressed={todos}
+                    title={ef.ayuda}
+                    onClick={() =>
+                      cambia(
+                        marcados.reduce(
+                          (acc, c) => cambiaCorte(acc, c.clave, { efectos: { ...c.efectos, [ef.clave]: todos ? false : undefined } }, seccion),
+                          lista,
+                        ),
+                      )
+                    }
+                    className={`inline-flex h-7 items-center rounded-full border px-2.5 text-[11.5px] ${todos ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-[#E2CB94]" : "border-white/15 text-white/50"}`}
+                  >
+                    {ef.nombre}: {todos ? "sí" : "no"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* La lista */}
           <ol className="mt-3 space-y-1.5 px-4 pb-4">
             {lista.map((c, i) => {
@@ -409,6 +445,26 @@ export function EditorClips({
                         {c.nuevo && !enMontaje(c) ? <span className="ml-1.5 rounded-full border border-sky-300/40 px-1.5 text-[10px] text-sky-200">nuevo: se corta al montar</span> : null}
                         {c.punto ? <span className="ml-1.5 text-[#E2CB94]">· jugador marcado</span> : c.sinJugador ? <span className="ml-1.5 text-white/45">· no se le ve</span> : !c.fuera ? <span className="ml-1.5 text-amber-200/90">· sin marcar</span> : null}
                       </p>
+                      {/* Los efectos del vídeo del canal, sólo en los clips con el jugador marcado */}
+                      {c.punto && !c.fuera && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {EFECTOS_CLIP.map((ef) => {
+                            const puesto = c.efectos?.[ef.clave] !== false;
+                            return (
+                              <button
+                                key={ef.clave}
+                                type="button"
+                                aria-pressed={puesto}
+                                title={ef.ayuda}
+                                onClick={() => cambia(cambiaCorte(lista, c.clave, { efectos: { ...c.efectos, [ef.clave]: puesto ? false : undefined } }, seccion))}
+                                className={`inline-flex h-6 items-center rounded-full border px-2 text-[10.5px] ${puesto ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-[#E2CB94]" : "border-white/10 text-white/40 line-through"}`}
+                              >
+                                {ef.nombre}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                     {/* Segundos antes y después de la acción */}
                     {(["antes", "despues"] as const).map((lado) => (

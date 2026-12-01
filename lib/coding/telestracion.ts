@@ -29,6 +29,8 @@
  * lo dibujan ellos mismos. Nunca se leen los píxeles de vuelta —`getImageData`
  * revienta con un vídeo de otro dominio—, sólo se dibujan.
  */
+/* El motor de los efectos «como el vídeo del canal» (pausa con lupa y franja). */
+import { pintaPausaCanal } from "@/lib/efectos-video";
 
 /**
  * La letra de las chapas.
@@ -83,7 +85,10 @@ export type TipoDibujo =
   | "haz"
   | "chapa"
   | "recuento"
-  | "triangulo";
+  | "triangulo"
+  /* 01/12/2026: la pausa del vídeo del canal (David Serrano): velo, caja con
+     lupa que crece y franja con la frase. Ver lib/efectos-video. */
+  | "pausa";
 
 /**
  * Cómo se pinta una flecha.
@@ -389,6 +394,12 @@ export const HERRAMIENTAS: {
     tecla: "3",
     ayuda: "Triángulo de pase: clic en los tres jugadores y se cierra solo.",
   },
+  {
+    tipo: "pausa",
+    nombre: "Pausa con lupa",
+    tecla: "v",
+    ayuda: "Como el vídeo del canal: apaga la imagen, abre una caja con lupa sobre el jugador y una franja al pie con la frase. Arrastra la caja alrededor del jugador y escribe la frase. Congela la pizarra para que el vídeo se pare.",
+  },
 ];
 
 /**
@@ -422,7 +433,7 @@ export const GRUPOS_HERRAMIENTAS: {
     tipos: ["zona", "triangulo", "rect", "elipse", "cono", "muro", "rejilla"],
   },
   { grupo: "medir", nombre: "Medir", tipos: ["medida", "fuera-juego", "recuento"] },
-  { grupo: "texto", nombre: "Texto e imagen", tipos: ["texto", "llamada", "lupa", "difumina"] },
+  { grupo: "texto", nombre: "Texto e imagen", tipos: ["pausa", "texto", "llamada", "lupa", "difumina"] },
 ];
 
 /** Cuántos puntos pide cada herramienta para quedar hecha. */
@@ -456,7 +467,7 @@ export function usaRadio(tipo: TipoDibujo) {
 
 /** Las que abren el cuadro de escribir al ponerlas y al hacerles doble clic. */
 export function esEscribible(tipo: TipoDibujo) {
-  return tipo === "texto" || tipo === "llamada";
+  return tipo === "texto" || tipo === "llamada" || tipo === "pausa";
 }
 
 /**
@@ -478,7 +489,7 @@ export function minimoPuntos(tipo: TipoDibujo) {
 
 /** Las herramientas que se dibujan con el vídeo debajo, no con formas. */
 export function usaImagen(tipo: TipoDibujo) {
-  return tipo === "lupa" || tipo === "difumina" || tipo === "mover";
+  return tipo === "lupa" || tipo === "difumina" || tipo === "mover" || tipo === "pausa";
 }
 
 const BASE_DIBUJO: Omit<DibujoTel, "id" | "tipo" | "puntos"> = {
@@ -550,6 +561,9 @@ function porDefectoDe(tipo: TipoDibujo): Partial<DibujoTel> {
       return { tamano: 30, colorB: "#EF4444" };
     case "triangulo":
       return { grosor: 3, relleno: true, discontinua: true };
+    case "pausa":
+      /* zoom e intensidad son los del vídeo del canal; animado = la caja crece y la franja se abre. */
+      return { zoom: 1.3, intensidad: 0.5, relleno: false, animado: true };
     default:
       return {};
   }
@@ -970,6 +984,7 @@ export function tocaDibujo(
     case "foco":
     case "elipse":
     case "rect":
+    case "pausa":
     case "difumina": {
       if (!b) return distancia(p, a) <= cerca;
 
@@ -1768,6 +1783,39 @@ function pintaMover(entorno: Contexto, dibujo: DibujoTel) {
 }
 
 /* ----------------------------------------------------- la lupa ---- */
+
+/**
+ * La pausa del vídeo del canal: la pinta el motor compartido
+ * (`lib/efectos-video`), el mismo que usan los montajes. `progreso` hace de
+ * entrada: la caja crece y la franja se abre en el primer tercio de la escena.
+ */
+function pintaPausa(entorno: Contexto, dibujo: DibujoTel) {
+  const { ctx, medidas, imagen, imagenAncho, imagenAlto, progreso, familia } = entorno;
+  const [a, b] = dibujo.puntos.map((punto) => aPx(punto, medidas));
+
+  if (!a) return;
+
+  const fin = b ?? { x: a.x + medidas.ancho * 0.04, y: a.y + medidas.alto * 0.08 };
+
+  pintaPausaCanal(ctx, {
+    imagen,
+    imagenAncho,
+    imagenAlto,
+    ancho: medidas.ancho,
+    alto: medidas.alto,
+    caja: {
+      x0: Math.min(a.x, fin.x),
+      y0: Math.min(a.y, fin.y),
+      x1: Math.max(a.x, fin.x),
+      y1: Math.max(a.y, fin.y),
+    },
+    texto: dibujo.texto,
+    entrada: dibujo.animado ? Math.min(1, progreso * 3) : 1,
+    zoom: dibujo.zoom,
+    oscurece: dibujo.intensidad,
+    familia,
+  });
+}
 
 function pintaLupa(entorno: Contexto, dibujo: DibujoTel) {
   const { ctx, medidas, escala, imagen, imagenAncho, imagenAlto } = entorno;
@@ -3427,6 +3475,10 @@ function pintaDibujo(entorno: Contexto, dibujo: DibujoTel) {
       pintaTriangulo(entorno, dibujo);
       break;
 
+    case "pausa":
+      pintaPausa(entorno, dibujo);
+      break;
+
     case "libre": {
       const hasta = Math.max(2, Math.round(puntos.length * avance));
 
@@ -3635,6 +3687,11 @@ export function pintaEscena(
 
   ctx.clearRect(0, 0, medidas.ancho, medidas.alto);
 
+  /* La pausa del canal va la primera: apaga TODA la imagen y lo demás va encima. */
+  for (const dibujo of escena.dibujos) {
+    if (dibujo.tipo === "pausa") pintaDibujo(entorno, dibujo);
+  }
+
   const fondo = escena.dibujos.filter(
     (dibujo) => dibujo.tipo === "difumina" || dibujo.tipo === "lupa",
   );
@@ -3647,7 +3704,12 @@ export function pintaEscena(
   );
 
   for (const dibujo of escena.dibujos) {
-    if (dibujo.tipo === "foco" || dibujo.tipo === "difumina" || dibujo.tipo === "lupa") {
+    if (
+      dibujo.tipo === "foco" ||
+      dibujo.tipo === "difumina" ||
+      dibujo.tipo === "lupa" ||
+      dibujo.tipo === "pausa"
+    ) {
       continue;
     }
 

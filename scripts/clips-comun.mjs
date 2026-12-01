@@ -132,6 +132,17 @@ export async function fotograma({ dir, bruto, en, salida }) {
  * `mideLupa`, en los marcados por el analista se compara la automática.
  * `kitDeGrupo(c)` agrupa los clips del mismo partido para aprender la camiseta.
  */
+/**
+ * LOS EFECTOS DEL VÍDEO DEL CANAL EN CADA CLIP (01/12/2026). Encendidos por
+ * defecto; el editor del laboratorio los apaga clip a clip (`c.efectos`, ver
+ * lib/clips-edicion.ts). La franja lleva el rótulo del clip (lo que hace) y,
+ * si no hay, el nombre.
+ */
+export function efectosDeCorte(c, nombre) {
+  const e = c.efectos ?? {};
+  return { estilo: "canal", pausa: e.pausa !== false, haz: e.haz !== false, texto: String(c.que || c.titulo || nombre || "").slice(0, 90) };
+}
+
 export async function marcaYComprime({ dir, cortados, nombre, lupaAuto = false, mideLupa = false, conBalon = () => false, grupo = (c) => c.partido, salidaExtra = [], log = console.log }) {
   const auto = (lupaAuto || mideLupa) && hayVision();
   const cabezas = new Map();
@@ -159,10 +170,10 @@ export async function marcaYComprime({ dir, cortados, nombre, lupaAuto = false, 
         const acierta = a ? aciertaAuto(a, c.punto, tAnalista, a.ancho || 1280, a.alto || 720) : null;
         medidas.push({ clave: claveCorte(c), auto: a ? (acierta ? "acierta" : "falla") : "no marca", motivo: a?.motivo ?? (kit ? "sin decisión" : "sin camiseta clara") });
       }
-      r = await marcaManual({ dir, entrada: k, salida: m, punto: c.punto, segundo: c.antes + (c.punto.t ?? 0), nombre, ffmpeg: FFMPEG, salidaFfmpeg: salida });
+      r = await marcaManual({ dir, entrada: k, salida: m, punto: c.punto, segundo: c.antes + (c.punto.t ?? 0), nombre, ffmpeg: FFMPEG, salidaFfmpeg: salida, efectos: efectosDeCorte(c, nombre) });
       if (r.marcado) r.quien = "analista";
     } else if (lupaAuto && !c.sinJugador && x.json) {
-      r = await pinta({ dir, entrada: k, salida: m, json: x.json, nombre, kit: cabezas.get(grupo(c)), ffmpeg: FFMPEG, salidaFfmpeg: salida });
+      r = await pinta({ dir, entrada: k, salida: m, json: x.json, nombre, kit: cabezas.get(grupo(c)), ffmpeg: FFMPEG, salidaFfmpeg: salida, efectos: efectosDeCorte(c, nombre) });
       if (r.marcado) r.quien = "auto";
     }
     /* Sin marca, se comprime aquí (la única vez). */

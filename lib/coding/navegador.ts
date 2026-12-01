@@ -79,6 +79,7 @@
 import { creaZip, type Bytes, type EntradaZip } from "@/lib/export/zip";
 import { montaRapido, puedeIrRapido } from "@/lib/coding/rapido";
 import { pintaRotulo } from "@/lib/coding/rotulo";
+import { mezclaDesenfoque } from "@/lib/efectos-video";
 import { MEDIDA_VERTICAL, esVertical, pintaVertical } from "@/lib/coding/vertical";
 import {
   CORTE_ATASCADO as ATASCADO,
@@ -87,6 +88,7 @@ import {
   negroDeFundido,
   type PantallaMontaje,
   type ClipNavegador,
+  type ParadaNavegador,
   type PeticionNavegador,
   type ResultadoNavegador,
 } from "@/lib/coding/pantalla-montaje";
@@ -403,6 +405,7 @@ type ParadaLista = {
   imagen: HTMLImageElement;
   enMs: number;
   duracionMs: number;
+  anima?: ParadaNavegador["anima"];
 };
 
 /**
@@ -667,6 +670,13 @@ async function montaATiempoReal(
 
     const paradasDe = new Map<ClipNavegador, ParadaLista[]>();
 
+    /* La entrada con desenfoque desde la carátula (sólo unificado). */
+    const desenfoqueMs =
+      peticion.formato === "unificado" ? Math.max(0, peticion.desenfoqueMs ?? 0) : 0;
+    const portadaDesenfoque = desenfoqueMs > 0 ? portada : null;
+    let entraDesenfocado: ClipNavegador | null = null;
+    let temporal: HTMLCanvasElement | null = null;
+
     for (const clip of clips) {
       const listas: ParadaLista[] = [];
 
@@ -679,6 +689,7 @@ async function montaATiempoReal(
           imagen,
           enMs: Math.max(0, parada.enMs),
           duracionMs: Math.max(500, parada.duracionMs),
+          anima: parada.anima,
         });
       }
 
@@ -1032,6 +1043,8 @@ async function montaATiempoReal(
       imagen: HTMLImageElement,
       ms: number,
       etiqueta: string,
+      /* Parada animada (efectos del vídeo del canal): se repinta cada fotograma. */
+      anima?: ParadaNavegador["anima"],
     ) => {
       let restante = ms;
       let antes = performance.now();
@@ -1047,6 +1060,16 @@ async function montaATiempoReal(
         antes = ahora;
 
         pintaImagen(imagen);
+
+        if (anima) {
+          try {
+            anima(ctx, ancho, alto, ms > 0 ? 1 - Math.max(0, restante) / ms : 1);
+          } catch {
+            /* Si falla, sigue con la imagen quieta. */
+            pintaImagen(imagen);
+            anima = undefined;
+          }
+        }
 
         empuja();
 
@@ -1153,6 +1176,23 @@ async function montaATiempoReal(
           );
         }
 
+        /* La entrada con desenfoque desde la carátula (vídeo del canal). */
+        if (
+          entraDesenfocado === clip &&
+          portadaDesenfoque &&
+          t - clip.inicioMs < desenfoqueMs
+        ) {
+          temporal ??= document.createElement("canvas");
+          mezclaDesenfoque(
+            ctx,
+            ancho,
+            alto,
+            portadaDesenfoque,
+            Math.max(0, t - clip.inicioMs) / desenfoqueMs,
+            temporal,
+          );
+        }
+
         empuja();
 
         /* Un cuarto de segundo de margen: el reloj del vídeo no es continuo. */
@@ -1172,7 +1212,7 @@ async function montaATiempoReal(
 
           hechoMs = base + (t - clip.inicioMs) + enParadas;
 
-          await sostiene(parada.imagen, parada.duracionMs, etiqueta);
+          await sostiene(parada.imagen, parada.duracionMs, etiqueta, parada.anima);
 
           hechoMs = base;
 
@@ -1260,6 +1300,8 @@ async function montaATiempoReal(
         await sostiene(portada, portadaMs, "Carátula");
 
         hechoMs += portadaMs;
+
+        entraDesenfocado = clips[0] ?? null;
       }
 
       for (const [indice, clip] of clips.entries()) {

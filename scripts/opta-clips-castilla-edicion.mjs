@@ -72,7 +72,8 @@ const FUENTE = ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf"].fi
 const corta = (t, n) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const texto = (fichero, x, y, tam, color, borde = 12) =>
   `drawtext=expansion=none:fontfile=fuente.ttf:textfile=${fichero}:x=${x}:y=${y}:fontsize=${tam}:fontcolor=${color}:box=1:boxcolor=0x0B0F14@0.72:boxborderw=${borde}`;
-const firmaMarca = (c) => (c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}` : "");
+/* Con los efectos del vídeo del canal (01/12/2026): un clip marcado al estilo de antes no es «igual». */
+const firmaMarca = (c) => (c.punto ? `${c.punto.x},${c.punto.y},${c.punto.t}${E.firmaEfectos(c)}` : "");
 const casi = (a, b) => Math.abs(a - b) < 0.06;
 
 TMP = fs.mkdtempSync(path.join(os.tmpdir(), "clips-castilla-ed-"));
