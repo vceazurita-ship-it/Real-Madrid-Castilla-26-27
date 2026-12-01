@@ -35,6 +35,7 @@ import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { useEscudos } from "@/hooks/useEscudos";
 import { useDuelosClaveConEstado, type DueloClave } from "@/hooks/useDuelosClave";
 import { useContrasteRival } from "@/hooks/useContrasteRival";
+import { useRivalOnce } from "@/hooks/useRivalOnce";
 import { useRivalSquads } from "@/hooks/useRivalSquads";
 import { desnuda } from "@/lib/rivals/youtube-listas";
 import { conTildes } from "@/lib/rivals/tildes";
@@ -1733,6 +1734,13 @@ export default function MatchPreparation() {
   /* Con las dos llaves del plan elegido (21/11/2026): `?equipo=` y `?rival=`, como la tira de accesos. */
   const enlaceDuelos = rivalActivo?.EQUIPO || rivalActivo?.ID ? conRivalEnUrl("/duelos", { equipo: String(rivalActivo?.EQUIPO ?? ""), id: String(rivalActivo?.ID ?? "") }) : "/duelos";
   const contraste = useContrasteRival(rivalActivo?.EQUIPO ?? "");
+  /*
+  | 01/12/2026 (navegación, fase 4 «una cifra, una fuente»): el dibujo puesto
+  | en la ficha del rival manda en Plantillas, Duelos y la pizarra. Si el de
+  | BeSoccer no es ése (J14: 3-4-3 puesto, BeSoccer empatado, Wyscout 4-2-3-1),
+  | el plan lo dice en vez de enseñar otro dibujo como si fuera el único.
+  */
+  const dibujoPuesto = useRivalOnce(rivalActivo?.EQUIPO ?? "").doc.dibujo ?? "";
   /* El balón parado, plegado: sólo se pide al abrirlo (pesa en el servidor). */
   /* Abierto (17/11/2026, ronda 20, fútbol y marketing): contra un rival que defiende mal el córner es lo que más pesa. */
   const [abpAbierto, setAbpAbierto] = useState(true);
@@ -3887,7 +3895,14 @@ export default function MatchPreparation() {
                         {contrasteEstructuras?.delColectivo.length
                           ? `; según «Cómo juega», se transforma en ${contrasteEstructuras.delColectivo.map((c) => `${c.dibujo.replace(/^1-/, "")} ${c.fase}`).join(", ")}`
                           : ""}
-                        . <span className="text-white/45">Dibujos sin contar al portero.</span>
+                        .
+                        {dibujoPuesto && dibujoPuesto.replace(/^1-/, "") !== contraste.dibujo.estructura.replace(/^1-/, "") ? (
+                          <>
+                            {" "}
+                            <b className="text-[#C8A96B]">En su ficha está puesto el {dibujoPuesto.replace(/^1-/, "")}</b>: es el que usan Ficha del rival, Duelos y la pizarra.
+                          </>
+                        ) : null}{" "}
+                        <span className="text-white/45">Dibujos sin contar al portero.</span>
                       </p>
                     )}
                     {contraste.abp && (

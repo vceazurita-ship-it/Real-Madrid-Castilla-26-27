@@ -132,6 +132,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Análisis de datos». Antes estaba en «Análisis» como «Análisis de datos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Contra quién compara el jugador", es: "El sello de la ficha individual dice la muestra entera: su puesto en los dos grupos y con 90′ o más. Otras pantallas comparan con otra (Frente a la categoría: sub-21 o sub-23; Jugadores de la liga: 270′; Perfil por puesto: 450′), por eso el mismo jugador puede salir con otro percentil", cuenta: "app/data-analisis/page.tsx (SELLOS.individual); MINUTOS_MINIMOS de lib/data-analisis/individual.ts" },
         ],
       },
       {
@@ -331,9 +332,14 @@ export const AYUDAS: AyudaDePagina[] = [
             cuenta: "El informe trae los dos equipos de cada partido",
           },
           {
-            que: "Goles de córner y de falta (≈)",
-            es: "Estimación: nadie publica de qué jugada nace cada gol de toda la liga; el penalti sí es dato",
-            cuenta: "Goles sin penalti repartidos según el origen de los remates, corregido por lo que convierte cada vía en Opta (córner ×0,49 · falta y otras ×1,35)",
+            que: "Goles a balón parado",
+            es: "Aquí sólo «Todos los goles» y «De penalti», que son dato. La estimación de córner y falta salió el 16/09; el gol a gol por tipo de jugada está en «ABP de la categoría» (eventos de Wyscout)",
+            cuenta: "components/data/PanelGolesAbp.tsx (CAMPOS). La estimación (córner ×0,49 · falta ×1,35, lib/data-analisis/goles-abp.ts) sólo queda en Su balón parado del rival, con «≈», cuando no hay Opta",
+          },
+          {
+            que: "La hoja y Wyscout (01/12/2026)",
+            es: "En «ABP de la categoría», los goles del Castilla pueden no coincidir con nuestra hoja de ABP, que los cuenta a mano (J2 Torremolinos, 82′: córner en la hoja, jugada abierta en Wyscout y Opta). Lo dice debajo de la explicación y enlaza al cruce gol a gol de ABP a favor y en contra",
+            cuenta: "components/data/PanelAbpCategoria.tsx",
           },
           {
             que: "Nivel de una fase",
@@ -1830,6 +1836,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Duelos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
+          { que: "El once a medias, igual en todas", es: "Con el once del rival marcado a medias (de 1 a 10 titulares), Ficha del rival, Duelos, Sus jugadores en vídeo y los onces de la pizarra lo completan con la misma cuenta: el once sugerido con los marcados dentro. Antes Duelos completaba el hueco por minutos y el último titular podía salir distinto", cuenta: "lib/duelos-onces.ts (onceProbableDelRival, con `fijos` como onceSugeridoVivo de app/rivals/page.tsx)" },
         ],
       },
       {
@@ -2551,6 +2558,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Plan de partido». Antes estaba en «Partido» como «Plan de Partido». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
+          { que: "Dibujo puesto en la ficha", es: "Bajo el plan, junto al dibujo de referencia de BeSoccer, si en la ficha del rival hay puesto otro dibujo lo dice en oro («En su ficha está puesto el 3-4-3»): es el que usan Ficha del rival, Duelos y la pizarra", cuenta: "useRivalOnce(rival).doc.dibujo frente a useContrasteRival (BeSoccer)" },
         ],
       },
       {
@@ -2905,6 +2913,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Ficha del rival». Antes estaba en «Rival» como «Plantillas Rivales». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
+          { que: "El once a medias, igual en todas", es: "Con el once del rival marcado a medias (de 1 a 10 titulares), Ficha del rival, Duelos, Sus jugadores en vídeo y los onces de la pizarra lo completan con la misma cuenta: el once sugerido con los marcados dentro. Antes Duelos completaba el hueco por minutos y el último titular podía salir distinto", cuenta: "lib/duelos-onces.ts (onceProbableDelRival, con `fijos` como onceSugeridoVivo de app/rivals/page.tsx)" },
         ],
       },
       {
@@ -6471,6 +6480,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Sus jugadores en vídeo». Antes estaba en «Rival» como «Scout Individual». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
+          { que: "El once a medias, igual en todas", es: "Con el once del rival marcado a medias (de 1 a 10 titulares), Ficha del rival, Duelos, Sus jugadores en vídeo y los onces de la pizarra lo completan con la misma cuenta: el once sugerido con los marcados dentro. Antes Duelos completaba el hueco por minutos y el último titular podía salir distinto", cuenta: "lib/duelos-onces.ts (onceProbableDelRival, con `fijos` como onceSugeridoVivo de app/rivals/page.tsx)" },
         ],
       },
       {

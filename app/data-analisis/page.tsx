@@ -1527,7 +1527,8 @@ export default function DataAnalisisPage() {
     destacados: { fuente: "wyscout", poblacion: ligaWyscout, hasta: hastaWyscout },
     equipo: { fuente: "wyscout", poblacion: ligaWyscout, hasta: hastaWyscout },
     parecidos: { fuente: "wyscout", poblacion: "nuestros partidos", hasta: hastaWyscout },
-    individual: { fuente: "wyscout", poblacion: "jugadores de su puesto", hasta: hastaWyscout },
+    /* 01/12/2026 (fase 4 «una cifra, una fuente»): contra quién de verdad; otras pantallas comparan con otra muestra (sub-21, ≥270′, ≥450′). */
+    individual: { fuente: "wyscout", poblacion: "su puesto en los dos grupos · ≥90′", hasta: hastaWyscout },
     golesAbp: { fuente: "wyscout", poblacion: ligaWyscout, hasta: hastaWyscout },
     abpCategoria: { fuente: "wyscout", poblacion: "los dos grupos, evento a evento" },
     eventos: { fuente: "opta", poblacion: "log de eventos", hasta: alcances?.opta.jornada ? `J${alcances.opta.jornada}` : undefined },

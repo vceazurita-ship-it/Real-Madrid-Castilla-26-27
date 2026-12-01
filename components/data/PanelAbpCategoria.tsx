@@ -7,8 +7,14 @@
  * El dato es `public/data/abp-acciones-todas.json` (lo arma
  * `scripts/abp-acciones.cjs` con los eventos de Wyscout): TODAS las acciones a
  * balón parado que acabaron en remate, con su saque, su caída, su remate, el
- * lanzador, el rematador y el xG. Aquí el tipo de cada gol es dato; en
- * «Goles a balón parado» (`golesAbp`) córner y falta siguen siendo estimación.
+ * lanzador, el rematador y el xG. Aquí el tipo de cada gol es dato. (La
+ * estimación de córner y falta salió de «Goles a balón parado» el 16/09; sólo
+ * queda, con «≈», en Su balón parado del rival cuando no hay Opta.)
+ *
+ * 01/12/2026 (navegación, fase 4 «una cifra, una fuente»): para el Castilla,
+ * la hoja de ABP cuenta cada gol a mano y no siempre casa con el evento de
+ * Wyscout (J2 Torremolinos, 82′: córner en la hoja, jugada abierta en Wyscout
+ * y en Opta). Se dice aquí y se manda al cruce hoja/Opta de ABP a favor.
  *
  * Sólo lectura: se baja una vez por pestaña con `useAbpTodas` (el mismo que
  * usa el laboratorio de ABP).
@@ -19,6 +25,7 @@
  * para el administrador, la acción dibujada en el laboratorio.
  */
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
@@ -588,6 +595,18 @@ export function PanelAbpCategoria() {
         <p className="text-[12px] leading-relaxed text-white/50">
           Cada gol sale de su evento en Wyscout: aquí el tipo de jugada es dato, no estimación. Entran todos los balones parados que acabaron en remate, {partidos} partidos
           {hasta ? ` hasta la jornada ${hasta}` : ""}.
+        </p>
+        <p className="mt-1 text-[12px] leading-relaxed text-white/50">
+          Los goles del Castilla pueden no coincidir con nuestra hoja de ABP, que los cuenta a mano: un gol que la hoja da como córner, Wyscout y Opta pueden darlo como jugada abierta. El
+          cruce gol a gol está en{" "}
+          <Link prefetch={false} href="/setpieces" className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+            ABP a favor
+          </Link>{" "}
+          y{" "}
+          <Link prefetch={false} href="/setpieces_def" className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+            ABP en contra
+          </Link>
+          .
         </p>
       </Explicativo>
 

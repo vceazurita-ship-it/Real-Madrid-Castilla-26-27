@@ -502,9 +502,24 @@ export function onceProbableDelRival(
   const lectura = leePosicionesDeLaTemporada(informe, plantilla);
   const dibujo = doc.dibujo || sistemaWyscout || lectura.dibujo || DIBUJO_POR_DEFECTO;
   const marcados = doc.titulares ?? [];
+  /*
+  | 01/12/2026 (navegación, fase 4 «una cifra, una fuente»): con el once a
+  | medias (1-10 marcados) se completa IGUAL que en /rivals (`onceSugeridoVivo`):
+  | el sugerido con los marcados dentro (`fijos`). Antes aquí se quedaban sólo
+  | los marcados y Duelos completaba el hueco por minutos: con 10 marcados del
+  | Majadahonda (J14), el undécimo podía salir distinto en Plantillas y en Duelos.
+  */
+  const aMedias = marcados.length > 0 && marcados.length < 11;
   const sugerido =
-    marcados.length === 0 && informe && plantilla.length > 0 ? sugiereOnce(informe, plantilla, { dibujo, sitios: lectura.porJugador }) : null;
-  const titulares = marcados.length > 0 ? marcados : (sugerido?.titulares ?? []);
+    (marcados.length === 0 || aMedias) && informe && plantilla.length > 0
+      ? sugiereOnce(informe, plantilla, { dibujo, sitios: lectura.porJugador, fijos: aMedias ? marcados : [] })
+      : null;
+  const titulares =
+    marcados.length > 0 && !aMedias
+      ? marcados
+      : sugerido
+        ? [...sugerido.titulares, ...(aMedias ? marcados.filter((c) => !sugerido.titulares.includes(c)) : [])]
+        : marcados;
   const puestos = sugerido ? { ...sugerido.puestos, ...(doc.puestos ?? {}) } : doc.puestos;
   const colocacion = colocacionDelCampograma(filasHoja, equipo, informe, { dibujo, puestos, titulares });
   return { titulares, colocacion, sugerido, dibujo };
