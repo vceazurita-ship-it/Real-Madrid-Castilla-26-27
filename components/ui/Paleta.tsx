@@ -1,6 +1,7 @@
 "use client"
 
 import { useEsJugador } from "@/hooks/useRolPlataforma"
+import { pantallaDeJugador } from "@/lib/acceso/rutas"
 import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { CornerDownLeft, History, Search, User, Users, X } from "lucide-react"
@@ -222,7 +223,8 @@ export function Paleta() {
         ]
         return [
           ficha,
-          ...suyas.map(([ruta, que]): Fila => ({
+          /* 01/12/2026 (repaso de bugs): a un jugador, sólo las pantallas que puede abrir. */
+          ...suyas.filter(([ruta]) => !esJugador || pantallaDeJugador(ruta)).map(([ruta, que]): Fila => ({
             seccion: "Rivales",
             entrada: { href: conRivalEnUrl(ruta, llaves), label: `${equipo} › ${que}`, icon: Users, claves: [equipo] },
             destino: que,

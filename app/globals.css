@@ -2763,10 +2763,3 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
     pointer-events: none;
   }
 }
-
-/* 01/12/2026: también en la tableta táctil la lista de puestos de la lámina mide 13 px de alto: se lee; los puestos se ponen tocando el campo. */
-@media (pointer: coarse) and (max-width: 1023px) {
-  [data-fila-puesto] {
-    pointer-events: none;
-  }
-}

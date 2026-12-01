@@ -20,6 +20,8 @@ import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { SECCIONES, rutasDe, type Entrada, type Seccion } from "@/components/ui/sidebar";
+import { pantallaDeJugador } from "@/lib/acceso/rutas";
+import { useEsJugador } from "@/hooks/useRolPlataforma";
 import { conRivalEnUrl, rivalEnCursoActual, rivalEnCursoServidor, suscribeRivalEnCurso } from "@/lib/rivals/rival-en-curso";
 
 /** La sección y la entrada de una ruta: la que casa entera o la más larga que la contiene. */
@@ -75,12 +77,15 @@ export function Antetitulo({ siNo }: { siNo?: string }) {
 export function Migas({ siNo = "" }: { siNo?: string }) {
   const ruta = usePathname() ?? "/";
   const rival = useSyncExternalStore(suscribeRivalEnCurso, rivalEnCursoActual, rivalEnCursoServidor);
+  const esJugador = useEsJugador();
   const sitio = dondeEsta(ruta);
 
   if (!sitio) return <>{siNo}</>;
 
   const { seccion, entrada, pestana } = sitio;
-  const primera = seccion.entradas.find((e) => !e.obras && !e.soloAdmin && e.href.startsWith("/")) ?? entrada;
+  /* 01/12/2026 (repaso de bugs): un jugador sólo puede ir a sus pantallas; si la sección no tiene ninguna, la miga va sin enlace. */
+  const puede = (href: string) => !esJugador || pantallaDeJugador(href);
+  const primera = seccion.entradas.find((e) => !e.obras && !e.soloAdmin && e.href.startsWith("/") && puede(e.href)) ?? null;
   /* El rival, sólo si esta pantalla lo lee (la ruta cambia al ponerle las llaves). */
   const nombreRival = rival?.equipo && conRivalEnUrl(ruta, rival) !== ruta ? rival.equipo : "";
   const separador = <ChevronRight className="h-3 w-3 shrink-0 opacity-60" aria-hidden />;
@@ -88,13 +93,21 @@ export function Migas({ siNo = "" }: { siNo?: string }) {
 
   return (
     <nav aria-label="Estás en" className="flex min-w-0 items-center gap-1.5 truncate tracking-[0.2em]">
-      <Link prefetch={false} href={primera.href} className={enlace}>
-        {seccion.titulo}
-      </Link>
+      {primera ? (
+        <Link prefetch={false} href={primera.href} className={enlace}>
+          {seccion.titulo}
+        </Link>
+      ) : (
+        <span className="truncate">{seccion.titulo}</span>
+      )}
       {separador}
-      <Link prefetch={false} href={entrada.href} className={enlace} aria-current={!pestana && !nombreRival ? "page" : undefined}>
-        {entrada.label}
-      </Link>
+      {puede(entrada.href) ? (
+        <Link prefetch={false} href={entrada.href} className={enlace} aria-current={!pestana && !nombreRival ? "page" : undefined}>
+          {entrada.label}
+        </Link>
+      ) : (
+        <span className="truncate">{entrada.label}</span>
+      )}
       {pestana && (
         <>
           {separador}

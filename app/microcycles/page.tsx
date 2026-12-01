@@ -9,7 +9,9 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { chipInk } from "@/lib/theme";
 import { Topbar } from "@/components/ui/topbar";
 import { InformePartidoDialog } from "@/components/informe-partido/InformePartidoDialog";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Suspense,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -724,6 +726,24 @@ function groupBy(key: keyof Row, source: Row[]) {
       pctTiempo: +((v.tiempo / totalTiempo) * 100).toFixed(1),
     }))
     .sort((a, b) => b.tareas - a.tareas);
+}
+
+/** ?informe=post|previa → avisa a la página y quita el parámetro de la dirección. */
+function PideInforme({ onPide }: { onPide: (v: "post" | "previa") => void }) {
+  const q = useSearchParams();
+  const router = useRouter();
+  const ruta = usePathname();
+  const pedido = q.get("informe");
+
+  useEffect(() => {
+    if (pedido !== "post" && pedido !== "previa") return;
+    onPide(pedido);
+    const resto = new URLSearchParams(q.toString());
+    resto.delete("informe");
+    router.replace(resto.size ? `${ruta}?${resto}` : ruta, { scroll: false });
+  }, [pedido, onPide, q, router, ruta]);
+
+  return null;
 }
 
 export default function Page() {
@@ -1920,12 +1940,15 @@ export default function Page() {
   | informe ya elegido. Post = el micro anterior al de hoy (como el botón
   | «Post del M…»); previa = el de hoy.
   */
-  const [informePedido, setInformePedido] = useState<"post" | "previa" | null>(() => {
-    if (typeof window === "undefined") return null;
-    const v = new URLSearchParams(window.location.search).get("informe");
-    return v === "post" || v === "previa" ? v : null;
-  });
+  /*
+  | 01/12/2026 (repaso de bugs): se lee con `useSearchParams` (en <PideInforme/>,
+  | con su Suspense) para que funcione también si ya se está en Microciclo, y
+  | el parámetro se quita al abrirlo (recargar no lo vuelve a abrir). El micro
+  | del informe va aparte: no cambia el micro elegido ni lo deja guardado.
+  */
+  const [informePedido, setInformePedido] = useState<"post" | "previa" | null>(null);
   const [momentoInforme, setMomentoInforme] = useState<"post" | "previa" | undefined>(undefined);
+  const [microInforme, setMicroInforme] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     if (!informePedido || !microActual || microStats.length === 0) return;
@@ -1936,7 +1959,7 @@ export default function Page() {
 
     void Promise.resolve().then(() => {
       if (!vivo) return;
-      if (destino) setMicro(String(destino.micro));
+      setMicroInforme(destino ? Number(destino.micro) : undefined);
       setMomentoInforme(informePedido);
       setInformeAbierto(true);
       setInformePedido(null);
@@ -1945,7 +1968,7 @@ export default function Page() {
     return () => {
       vivo = false;
     };
-  }, [informePedido, microActual, microStats, setMicro]);
+  }, [informePedido, microActual, microStats]);
 
   /* El titular del micro elegido: «Micro 18: 19 tareas y 3h 14'; carga física 1.165 (−37,7 % sobre el M17)». */
   const titular =
@@ -2307,14 +2330,22 @@ export default function Page() {
               ) : null}
             </div>
 
+            <Suspense fallback={null}>
+              <PideInforme onPide={setInformePedido} />
+            </Suspense>
+
             {informeAbierto && (
               <InformePartidoDialog
-                temporada={selectedMicroStat ? rows.find((r) => r.micro === selectedMicroStat.micro)?.temporada : undefined}
-                micro={selectedMicroStat?.micro}
+                temporada={(() => {
+                  const m = microInforme ?? selectedMicroStat?.micro;
+                  return m != null ? rows.find((r) => r.micro === m)?.temporada : undefined;
+                })()}
+                micro={microInforme ?? selectedMicroStat?.micro}
                 momento={momentoInforme}
                 onClose={() => {
                   setInformeAbierto(false);
                   setMomentoInforme(undefined);
+                  setMicroInforme(undefined);
                 }}
               />
             )}
