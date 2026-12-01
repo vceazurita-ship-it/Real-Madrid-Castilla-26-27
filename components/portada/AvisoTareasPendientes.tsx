@@ -19,6 +19,8 @@
  * (`EVENTO_VER_ATRASADAS`). Fuera de la portada, la franja va pegada al pie de
  * la pantalla, a todo el ancho y por encima de la zona segura, y mientras se
  * ve la página gana ese hueco por abajo: no tapa contenido.
+ * 01/12/2026: la franja pasa a píldora centrada (ver `Franja`): no tapa ni
+ * Herramientas ni «subir» ni las barras fijas del pie de cada pantalla.
  */
 
 import Link from "next/link";
@@ -199,8 +201,42 @@ function Aviso({ hoy, cerrado, alCerrar, ventana }: { hoy: string; cerrado: bool
   return <Ventana pendientes={pendientes} alCerrar={alCerrar} marca={marca} aHoy={aHoy} todasAHoy={todasAHoy} />;
 }
 
-/* Fuera de la portada: una franja abajo, sin velo, que no tapa el trabajo. */
+/*
+| Fuera de la portada: un contador pequeño abajo, sin velo, que no tapa el trabajo.
+|
+| 01/12/2026 (experto de fútbol, capturas del móvil): la franja a todo el
+| ancho se plantaba encima del botón de Herramientas (abajo a la derecha), del
+| de subir (abajo a la izquierda) y de las barras fijas de las pantallas
+| (Guardar del Plan de partido al editar). Ahora es una píldora centrada que
+| cabe entre los dos botones, se sube por encima de cualquier barra fija
+| pegada al pie y, mientras se ve, la página gana su alto por abajo
+| (`--aviso-tareas-hueco`), así que lo último tampoco queda debajo. Cerrada
+| (o pasados 8 s) no vuelve hasta mañana: `marcaVisto` en el localStorage.
+*/
+const ALTO_PILDORA = 40;
+const MARGEN_PILDORA = 10;
+
+/** Lo que ocupan las barras fijas de la pantalla pegadas al pie (a lo ancho). */
+function barraDelPie(yo: HTMLElement | null) {
+  const alto = window.innerHeight;
+  const ancho = document.documentElement.clientWidth;
+  let ocupa = 0;
+
+  for (const el of document.querySelectorAll<HTMLElement>(".fixed, .sticky")) {
+    if (!el.isConnected || (yo && (yo === el || yo.contains(el) || el.contains(yo))) || el.closest("[data-menu-flotante]")) continue;
+
+    const r = el.getBoundingClientRect();
+
+    if (r.height > 0 && r.height < alto / 3 && r.width >= ancho * 0.6 && r.bottom >= alto - 2 && r.top > alto / 2) ocupa = Math.max(ocupa, alto - r.top);
+  }
+
+  return Math.round(ocupa);
+}
+
 function Franja({ n, alCerrar }: { n: number; alCerrar: () => void }) {
+  const [caja, setCaja] = useState<HTMLDivElement | null>(null);
+  const [encima, setEncima] = useState(0);
+
   /* Se va sola a los 8 s (19/11/2026: aun pequeña tapaba pestañas y fichas de
      la pizarra); cuenta como vista hasta mañana. La cifra sigue en «Tu día». */
   useEffect(() => {
@@ -209,37 +245,64 @@ function Franja({ n, alCerrar }: { n: number; alCerrar: () => void }) {
     return () => clearTimeout(id);
   }, [alCerrar]);
 
-  /* Mientras se ve, la página gana su alto por abajo: lo último no queda debajo. */
+  /* Las barras del pie aparecen y se van (Editar del Plan de partido): se mira cada poco mientras se ve. */
   useEffect(() => {
-    const previo = document.body.style.paddingBottom;
+    if (!caja) return;
 
-    document.body.style.paddingBottom = "calc(56px + env(safe-area-inset-bottom))";
+    const mira = () => setEncima(barraDelPie(caja));
+    const primero = setTimeout(mira, 0);
+    const cada = setInterval(mira, 700);
+
+    window.addEventListener("resize", mira);
 
     return () => {
+      clearTimeout(primero);
+      clearInterval(cada);
+      window.removeEventListener("resize", mira);
+    };
+  }, [caja]);
+
+  /* Mientras se ve, la página gana su alto por abajo: lo último no queda debajo. */
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const previo = document.body.style.paddingBottom;
+    const hueco = `calc(${ALTO_PILDORA + 2 * MARGEN_PILDORA}px + env(safe-area-inset-bottom))`;
+
+    raiz.style.setProperty("--aviso-tareas-hueco", hueco);
+    document.body.style.paddingBottom = hueco;
+
+    return () => {
+      raiz.style.removeProperty("--aviso-tareas-hueco");
       document.body.style.paddingBottom = previo;
     };
   }, []);
 
   return (
     <div
+      ref={setCaja}
       role="status"
       data-export-hide
-      className="aviso-tareas siempre-oscuro fixed inset-x-0 bottom-0 z-[60] flex items-center justify-center gap-2 border-t border-white/12 px-3 pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,.3)]"
-      style={{ background: "#11161D", paddingBottom: "calc(6px + env(safe-area-inset-bottom))" }}
+      /* Centrada y estrecha: entre «subir» (izquierda, 60 px) y Herramientas (derecha, 44 px) en un móvil de 360. */
+      className="aviso-tareas siempre-oscuro fixed left-1/2 z-[60] flex max-w-[calc(100vw-136px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/12 py-0.5 pl-3 pr-0.5 shadow-[0_8px_24px_rgba(0,0,0,.35)] sm:max-w-none sm:gap-2"
+      style={{ background: "#11161D", height: ALTO_PILDORA, bottom: `calc(${encima + MARGEN_PILDORA}px + env(safe-area-inset-bottom))` }}
     >
-      <AlertTriangle className="h-4 w-4 shrink-0 text-red-300" />
-      <span className="text-sm text-white/90">{n === 1 ? "1 tarea atrasada" : `${n} tareas atrasadas`}</span>
+      <AlertTriangle className="h-4 w-4 shrink-0 text-red-300" aria-hidden />
+      <span className="truncate whitespace-nowrap text-[13px] text-white/90 sm:text-sm">
+        {n} <span className="sm:hidden">{n === 1 ? "atrasada" : "atrasadas"}</span>
+        <span className="hidden sm:inline">{n === 1 ? "tarea atrasada" : "tareas atrasadas"}</span>
+      </span>
       <Link
         href="/?tareas=1"
         onClick={() => {
           window.dispatchEvent(new Event(EVENTO_ABRIR));
           alCerrar();
         }}
-        className="inline-flex min-h-9 items-center rounded-full bg-[#D8B45A] px-3 text-sm font-semibold text-[#0B0F14] sm:min-h-8"
+        aria-label={n === 1 ? "Ver la tarea atrasada" : `Ver las ${n} tareas atrasadas`}
+        className="ml-1 inline-flex h-8 shrink-0 items-center rounded-full bg-[#D8B45A] px-3 text-sm font-semibold text-[#0B0F14]"
       >
         Ver
       </Link>
-      <button type="button" onClick={alCerrar} aria-label="Cerrar el aviso" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white/60 hover:text-white sm:h-8 sm:w-8">
+      <button type="button" onClick={alCerrar} aria-label="Cerrar el aviso hasta mañana" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/60 hover:text-white">
         <X className="h-4 w-4" />
       </button>
     </div>

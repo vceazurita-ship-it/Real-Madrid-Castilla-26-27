@@ -30,36 +30,23 @@
 */
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { VideosDelRival } from "@/components/portada/VideosDelRival";
+import { ModalGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { AccesoClipsHudl } from "@/components/rivals/ClipsDeHudl";
-import type { Tipo } from "@/components/rivals/GolesDelRivalEnVideo";
+import type { LadoGoles, Tipo } from "@/components/rivals/GolesDelRivalEnVideo";
+import { cargaResumenesRfef, mismoEquipo as esElMismo, urlResumen } from "@/lib/rivals/resumen-de-partido";
+import type { ResumenRfef } from "@/lib/rivals/resumenes-rfef";
 import { aJornada, mismoEquipo, type FilaRival, type JornadaRival } from "@/lib/abp/jornada";
 import { traeJson } from "@/lib/hojaCsv";
 import { cargaCalendario } from "@/hooks/useCalendario";
 import { alrededorDe } from "@/lib/castilla/calendario";
-import { SECCIONES, rutasDe } from "@/components/ui/sidebar";
-import { dondeEsta } from "@/components/ui/Migas";
+import { rutasDe } from "@/components/ui/sidebar";
+import { dondeEsta, nombreEnMenu } from "@/components/ui/Migas";
 import { trackModuleVisit } from "@/lib/module-usage";
 import { conRivalEnUrl, fijaRivalEnCurso } from "@/lib/rivals/rival-en-curso";
 
 type Destino = { ruta: string; texto: string; title: (equipo: string) => string };
-
-/** El nombre de una pantalla en el menú (01/12/2026): la entrada que la lleva, o `siNo`. */
-function nombreEnMenu(ruta: string, siNo: string): string {
-  for (const seccion of SECCIONES) {
-    for (const entrada of seccion.entradas) {
-      if (entrada.href === ruta) return entrada.label;
-
-      const pestana = entrada.pestanas?.find((p) => p.href === ruta);
-
-      if (pestana) return pestana.titulo;
-    }
-  }
-
-  return siNo;
-}
 
 const BASE: Destino[] = [
   { ruta: "/match-preparation", texto: "Plan de partido", title: (e) => `El plan contra ${e}` },
@@ -95,6 +82,98 @@ export function filaDelEquipo(jornadas: JornadaRival[], equipo: string, hoy: str
   return porVenir[0] ?? [...suyas].sort((a, b) => b.fecha.localeCompare(a.fecha))[0] ?? null;
 }
 
+/* Una línea del desplegable «Más». */
+const MENU_MAS =
+  "flex min-h-10 items-center rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white sm:min-h-0";
+
+/* Chip de oro de los vídeos (el mismo que el de la tira de VideosDelRival). */
+const CHIP_VIDEO =
+  "inline-flex min-h-9 min-w-0 shrink-0 items-center whitespace-nowrap justify-center rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1 text-center text-[13px] font-semibold leading-tight text-[#C8A96B] transition-colors hover:border-[#C8A96B]/70 hover:bg-[#C8A96B]/20 sm:min-h-0";
+
+/* ¿Pantalla de escritorio (sm, 640 px)? En el servidor se da por escritorio; el móvil se corrige al hidratar. */
+const ANCHO = "(min-width: 640px)";
+const suscribeAncho = (avisa: () => void) => {
+  const mq = window.matchMedia(ANCHO);
+
+  mq.addEventListener("change", avisa);
+
+  return () => mq.removeEventListener("change", avisa);
+};
+const useEsAncho = () =>
+  useSyncExternalStore(
+    suscribeAncho,
+    () => window.matchMedia(ANCHO).matches,
+    () => true,
+  );
+
+/*
+| LOS TRES VÍDEOS DEL RIVAL (01/12/2026, 3.ª ronda de expertos): «▶ Sus goles en
+| vídeo», «▶ Cómo le marcan» y «▶ Su último partido», sin el «Sus goles ›» de al
+| lado, que repetía la pantalla Sus goles (ya está en la tira de la sección).
+| Es el mismo pop-up que el de la portada (`ModalGolesEnVideo`).
+*/
+function VideosEnLaTira({ rival, tipo }: { rival: string; tipo: Tipo }) {
+  const [abierto, setAbierto] = useState<LadoGoles | null>(null);
+  const [sinGolesDe, setSinGolesDe] = useState<string | null>(null);
+  const [resumenes, setResumenes] = useState<ResumenRfef[]>([]);
+  const sinGoles = sinGolesDe === rival;
+
+  useEffect(() => {
+    let cancelado = false;
+
+    cargaResumenesRfef().then((lista) => {
+      if (!cancelado) setResumenes(lista);
+    });
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  const ultimo = useMemo(
+    () => resumenes.filter((r) => esElMismo(r.local, rival) || esElMismo(r.visitante, rival)).sort((a, b) => b.temporada - a.temporada || b.jornada - a.jornada)[0] ?? null,
+    [resumenes, rival],
+  );
+
+  const cierra = useCallback(() => setAbierto(null), []);
+  const alVacio = useCallback(() => {
+    setSinGolesDe(rival);
+    setAbierto(null);
+  }, [rival]);
+
+  const abre = (lado: LadoGoles) => {
+    trackModuleVisit("/analisis-goles");
+    setAbierto(lado);
+  };
+
+  return (
+    <>
+      {!sinGoles && (
+        <>
+          <button type="button" className={CHIP_VIDEO} onClick={() => abre("favor")} title={`Los goles de ${rival}, de seguido o uno a uno`}>
+            {tipo === "abp" ? "▶ Sus goles a balón parado" : "▶ Sus goles en vídeo"}
+          </button>
+          <button type="button" className={CHIP_VIDEO} onClick={() => abre("contra")} title={`Los goles que le han marcado a ${rival}: por dónde hacerle daño`}>
+            {tipo === "abp" ? "▶ Cómo le marcan a balón parado" : "▶ Cómo le marcan"}
+          </button>
+        </>
+      )}
+      {ultimo && (
+        <a
+          href={urlResumen(ultimo)}
+          target="_blank"
+          rel="noreferrer"
+          className={CHIP_VIDEO}
+          title={`Resumen de la RFEF · J${ultimo.jornada}: ${ultimo.local} ${ultimo.golesLocal}-${ultimo.golesVisitante} ${ultimo.visitante}`}
+        >
+          ▶ Su último partido
+        </a>
+      )}
+      {abierto && <ModalGolesEnVideo equipo={rival} lado={abierto} tipo={tipo} etiqueta={`${rival} · vídeo`} alCerrar={cierra} alVacio={alVacio} />}
+    </>
+  );
+}
+
 /** Los que se ven siempre (17/11/2026, ronda 20, marketing): el resto, en «Más». */
 const PRINCIPALES = ["/match-preparation", "/duelos", "/scout-rival-abp"];
 
@@ -124,6 +203,7 @@ export function AccesosDelRival({
   const [jornadas, setJornadas] = useState<JornadaRival[]>([]);
   const [hoy, setHoy] = useState("");
   const [jugadaHasta, setJugadaHasta] = useState(0);
+  const esAncho = useEsAncho();
 
   useEffect(() => {
     let vivo = true;
@@ -170,9 +250,13 @@ export function AccesosDelRival({
   /* Fuera la propia pantalla y las de su sección: ésas ya están en la tira de la sección (NavSeccion). */
   const deLaSeccion = new Set(dondeEsta(aqui)?.seccion.entradas.flatMap(rutasDe) ?? []);
   const destinos = DESTINOS.filter((d) => d.ruta !== aqui && !deLaSeccion.has(d.ruta));
-  /* Si la pantalla en la que se está es una de las principales, entra la siguiente del menú. */
-  const aLaVista = destinos.filter((d) => principales.includes(d.ruta));
-  const enMas = destinos.filter((d) => !principales.includes(d.ruta));
+  /*
+  | En el móvil (01/12/2026, 3.ª ronda de expertos) a la vista sólo van los tres
+  | vídeos; las pantallas y los clips de Hudl, en «Más», para que antes del rival
+  | no haya tres capas de botones.
+  */
+  const aLaVista = esAncho ? destinos.filter((d) => principales.includes(d.ruta)) : [];
+  const enMas = esAncho ? destinos.filter((d) => !principales.includes(d.ruta)) : destinos;
 
   const enlace = (d: Destino, enMenu = false) => {
     const href = d.ruta === "/pizarra-tactica" ? "/pizarra-tactica?once=1" : conRivalEnUrl(d.ruta, llaves);
@@ -185,7 +269,7 @@ export function AccesosDelRival({
         onClick={() => trackModuleVisit(d.ruta)}
         className={
           enMenu
-            ? "flex min-h-10 items-center rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white sm:min-h-0"
+            ? MENU_MAS
             : CHIP
         }
       >
@@ -194,7 +278,7 @@ export function AccesosDelRival({
     );
   };
 
-  const videos = nombre ? <VideosDelRival key={`${nombre}-${tipoVideo}`} rival={nombre} etiqueta={`${nombre} · vídeo`} tipo={tipoVideo} /> : null;
+  const videos = nombre ? <VideosEnLaTira key={`${nombre}-${tipoVideo}`} rival={nombre} tipo={tipoVideo} /> : null;
 
   return (
     <nav
@@ -212,9 +296,9 @@ export function AccesosDelRival({
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 pb-1">
         {!videosEnMas && videos}
         {/* Los clips de Hudl de sus jugadores, para bajar al portátil (17/11/2026). Sin listas en Hudl no sale. */}
-        {nombre && <AccesoClipsHudl equipo={nombre} className={CHIP} />}
+        {nombre && esAncho && <AccesoClipsHudl equipo={nombre} className={CHIP} />}
         {aLaVista.map((d) => enlace(d))}
-        {(enMas.length > 0 || videosEnMas) && (
+        {(enMas.length > 0 || videosEnMas || (!esAncho && Boolean(nombre))) && (
           <details className="group relative open:basis-full sm:open:basis-auto">
             <summary
               className={`${CHIP} cursor-pointer list-none gap-1 [&::-webkit-details-marker]:hidden`}
@@ -225,6 +309,7 @@ export function AccesosDelRival({
             </summary>
             <div className="mt-1.5 grid grid-cols-2 gap-0.5 rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-xl sm:absolute sm:left-0 sm:z-40 sm:w-64 sm:grid-cols-1">
               {videosEnMas && videos && <div className="col-span-2 flex flex-wrap gap-1.5 border-b sm:col-span-1 border-white/[0.08] px-1 pb-2 pt-1">{videos}</div>}
+              {nombre && !esAncho && <AccesoClipsHudl equipo={nombre} className={MENU_MAS} />}
               {enMas.map((d) => enlace(d, true))}
             </div>
           </details>

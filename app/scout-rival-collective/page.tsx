@@ -1,6 +1,6 @@
 "use client";
 
-import { Antetitulo } from "@/components/ui/Migas";
+import { Antetitulo, nombreEnMenu } from "@/components/ui/Migas";
 import { Sidebar } from "@/components/ui/sidebar";
 import { EstadoError, Hueso } from "@/components/ui/estados";
 import { chipInk } from "@/lib/theme";
@@ -1510,26 +1510,32 @@ export default function ScoutRivalCollective() {
                 <Antetitulo />
               </p>
 
-              {/* El escudo firma el informe: el desplegable de abajo es un
-                  <select> nativo y no puede llevarlo, así que el club se
-                  reconoce aquí. */}
-              <h1 className="mt-2 flex min-w-0 items-center gap-3 text-3xl font-black leading-tight tracking-tight sm:text-5xl">
+              {/*
+                01/12/2026 (3.ª ronda de expertos): el título es el nombre del menú
+                («Cómo juega»), igual que en el menú y en las migas; el rival va
+                justo debajo, grande y con su escudo, para no perderlo de vista.
+                El escudo firma el informe: el desplegable de jornada es un
+                <select> nativo y no puede llevarlo, así que el club se reconoce aquí.
+              */}
+              <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{nombreEnMenu("/scout-rival-collective", "Cómo juega")}</h1>
+
+              <p className="mt-2 flex min-w-0 items-center gap-2.5 text-xl font-bold leading-tight text-white sm:text-2xl">
                 {rivalActivo?.EQUIPO && (
                   <EscudoEquipo
                     nombre={rivalActivo.EQUIPO}
                     escudo={escudoDe(rivalActivo.EQUIPO)}
-                    lado={48}
+                    lado={36}
                     segunModo
                   />
                 )}
 
                 {cargando ? (
-                  <Hueso className="h-10 w-64" />
+                  <Hueso className="h-7 w-52" />
                 ) : (
                   /* En el móvil el nombre salta de línea en vez de cortarse («Gimnàstic de T…», 10/11/2026). */
                   <span className="min-w-0 break-words sm:truncate">{rivalActivo?.EQUIPO || "Sin rival"}</span>
                 )}
-              </h1>
+              </p>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/45">
                 <span>Informe del rival</span>

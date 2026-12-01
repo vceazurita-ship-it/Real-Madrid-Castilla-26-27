@@ -24,7 +24,6 @@ import {
   Check,
   ChevronRight,
   Clock3,
-  FileText,
   LayoutGrid,
   ListChecks,
   Scissors,
@@ -34,8 +33,6 @@ import {
   Target,
   User,
   Wrench,
-  Radio,
-  ClipboardCheck,
   PenTool,
   Bus,
   Clapperboard,
@@ -43,11 +40,9 @@ import {
   Goal,
   Star,
   Users,
-  Binoculars,
   Swords,
   CalendarDays,
   UsersRound,
-  Projector,
   type LucideIcon,
 } from "lucide-react";
 import { alrededorDe, soloDia } from "@/lib/castilla/calendario";
@@ -110,25 +105,43 @@ function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number
   const faltan = proximo ? diasEntre(soloDia(proximo.cuando), hoy) : null;
   const desde = anterior ? diasEntre(hoy, soloDia(anterior.cuando)) : null;
 
+  /*
+  | 01/12/2026 (3.ª ronda, fútbol: «dos listas de lo de hoy que no coinciden»):
+  | la tarjeta del partido (ProximoPartido, `hoyToca`) lleva lo principal del
+  | día y aquí va lo que la COMPLETA, con las mismas condiciones, para que no
+  | se repita nada ni se contradigan.
+  */
+  const md = (n: number) => (desde !== null && desde >= 1 && desde <= 2 && n > 2 ? `MD+${desde}` : `MD-${n}`);
+
   if (faltan === 0 || desde === 0) {
     return {
       rotulo: "Día de partido",
       atajos: [
-        { href: "/directo", titulo: "Sala de partido", desc: "El directo de Opta", icono: Radio },
-        { href: "/match-preparation", titulo: "Plan de partido", desc: "El plan de hoy", icono: ClipboardCheck },
         { href: "/pizarra-tactica", titulo: "Pizarra táctica", desc: "El once y el banquillo", icono: PenTool, completa: true },
         { href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus },
       ],
     };
   }
 
-  if (desde !== null && desde <= 2 && (faltan === null || faltan > 2)) {
+  if (proximo && faltan === 1) {
+    const llaves = { equipo: proximo.rival, id: "" };
+
     return {
-      rotulo: `MD+${desde} · el partido jugado`,
+      rotulo: `MD-1 · ${proximo.rival}`,
+      atajos: [
+        { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: UsersRound },
+        { href: conRivalEnUrl("/rivals", llaves), titulo: "Ficha del rival", desc: `La plantilla y el once probable de ${proximo.rival}`, icono: Users },
+        { href: "/pizarra-tactica", titulo: "Pizarra táctica", desc: "El once y el banquillo", icono: PenTool, completa: true },
+        { href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus },
+      ],
+    };
+  }
+
+  if (desde !== null && desde >= 1 && desde <= 2 && anterior) {
+    return {
+      rotulo: `${md(faltan ?? 99)} · el partido jugado`,
       atajos: [
         { href: "/match-plans", titulo: "Vídeos de partidos", desc: "El vídeo y el balance", icono: Clapperboard },
-        /* 01/12/2026 (2.ª ronda, fútbol): el post, a un toque (abre el diálogo del informe en el micro anterior). */
-        { href: "/microcycles?informe=post", titulo: "Informe post", desc: "El informe post del partido, para enviar", icono: FileText },
         { href: "/laboratorio/transiciones", titulo: "Robos, pérdidas y faltas", desc: "Las transiciones del partido", icono: Magnet },
         { href: "/setpieces", titulo: "ABP del partido", desc: "El balón parado a favor y en contra", icono: Goal },
         { href: "/ratings", titulo: "Valoraciones", desc: "Las notas del partido", icono: Star },
@@ -136,21 +149,16 @@ function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number
     };
   }
 
-  if (proximo && faltan !== null && faltan >= 1 && faltan <= 4) {
+  if (proximo && faltan !== null && faltan >= 2 && faltan <= 4) {
     const llaves = { equipo: proximo.rival, id: "" };
 
-    /* 01/12/2026 (2.ª ronda, fútbol): esos días también se entrena: la sesión, la primera; y el MD-1, la Pizarra ABP en vez de Duelos. */
     return {
       rotulo: `MD-${faltan} · ${proximo.rival}`,
       atajos: [
-        { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: UsersRound },
         { href: conRivalEnUrl("/rivals", llaves), titulo: "Ficha del rival", desc: `La plantilla y el once probable de ${proximo.rival}`, icono: Users },
-        { href: conRivalEnUrl("/scout-rival-collective", llaves), titulo: "Cómo juega", desc: `Cómo juega ${proximo.rival}`, icono: Binoculars },
-        { href: conRivalEnUrl("/scout-rival-abp", llaves), titulo: "Su balón parado", desc: `El ABP de ${proximo.rival}`, icono: Target },
-        faltan === 1
-          ? { href: conRivalEnUrl("/abp-pizarra", llaves), titulo: "Pizarra ABP", desc: `Las diapositivas de balón parado contra ${proximo.rival}`, icono: Projector }
-          : { href: conRivalEnUrl("/duelos", llaves), titulo: "Duelos", desc: "Nuestro once contra el suyo", icono: Swords },
-        { href: conRivalEnUrl("/match-preparation", llaves), titulo: "Plan de partido", desc: `El plan contra ${proximo.rival}`, icono: ClipboardCheck },
+        { href: conRivalEnUrl("/duelos", llaves), titulo: "Duelos", desc: "Nuestro once contra el suyo", icono: Swords },
+        { href: conRivalEnUrl("/scout-rival-individual", llaves), titulo: "Sus jugadores en vídeo", desc: `Los vídeos de los jugadores de ${proximo.rival}`, icono: Clapperboard },
+        { href: "/abp-microciclo", titulo: "Microciclo ABP", desc: "Qué se trabaja cada día a balón parado", icono: Target },
       ],
     };
   }

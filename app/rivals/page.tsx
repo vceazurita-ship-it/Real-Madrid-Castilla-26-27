@@ -119,7 +119,7 @@ import { MINUTOS_TENDENCIA, cifraConUnidad, deCadaDiez, jerarquiaDelOnce, lectur
 import { conTildes } from "@/lib/rivals/tildes";
 import { fraseDeDano, nombrePropio, ordenDelDuelo } from "@/lib/rivals/dano";
 import { dueloQueDecide, seDecideEnContra } from "@/lib/duelos";
-import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
+import { mismoNombreRival } from "@/lib/rivals/rival-en-curso";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
@@ -3607,12 +3607,6 @@ export default function RivalPlayersPage() {
     return vistazoDe(findInforme(informeDoc, selectedTeam), enCasa);
   }, [informeDoc, ordenRivales, selectedTeam]);
 
-  /* Las dos llaves del rival para los enlaces (`?equipo=` y `?rival=`). */
-  const llavesDelRival = useMemo(
-    () => ({ equipo: selectedTeam, id: enfrentamientoDe(ordenRivales, selectedTeam)?.id ?? "" }),
-    [ordenRivales, selectedTeam],
-  );
-
   /*
   | El rival en una frase (17/11/2026, jueces de marketing): lo más fuerte y lo
   | más flojo contra la categoría (Wyscout, la misma frase de «Cómo llega»); sin
@@ -4646,31 +4640,10 @@ export default function RivalPlayersPage() {
             </div>
 
             {/*
-              EL RIVAL EN UNA FRASE (17/11/2026, jueces de marketing): lo que es
-              antes de mirar a nadie, con el detalle a un toque (Cómo juega
-              y Sus centros, con él ya puesto).
+              01/12/2026 (3.ª ronda de expertos): fuera la línea «Cómo llega… ↓ ·
+              Cómo juega › · Sus centros ›»: repetía pestañas de la tira de la
+              sección. Lo que le hace distinto sigue más abajo (#como-llega).
             */}
-            {/*
-              27/11/2026 (ronda 11, análisis): la frase «destaca en…, pero flojea
-              en…» salía aquí y otra vez en «Lo que le hace distinto». Ahora va
-              sólo allí, como titular de su tarjeta con las barras; aquí queda
-              el salto a esa conclusión y los accesos.
-            */}
-            {selectedTeam && view === "plantilla" && titularDelRival && (
-              <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <a href="#como-llega" className="min-w-0 text-[15px] font-semibold leading-snug text-white underline decoration-white/25 underline-offset-4 hover:decoration-[#C8A96B]">
-                  Cómo llega, lo que le hace distinto y dónde hacerle daño ↓
-                </a>
-                <span className="flex shrink-0 flex-wrap items-center gap-x-3 text-[13px] font-semibold">
-                  <Link href={conRivalEnUrl("/scout-rival-collective", llavesDelRival)} className="text-[#C8A96B] underline-offset-2 hover:underline">
-                    Cómo juega ›
-                  </Link>
-                  <Link href={conRivalEnUrl("/scout-rival-area", llavesDelRival)} className="text-[#C8A96B] underline-offset-2 hover:underline">
-                    Sus centros ›
-                  </Link>
-                </span>
-              </div>
-            )}
 
             {/* A un toque, el resto del rival con él ya puesto: sus goles en vídeo, el Plan, el ABP… (16/11/2026, ronda 18). */}
             {selectedTeam && (

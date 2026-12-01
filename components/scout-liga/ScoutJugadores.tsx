@@ -55,7 +55,7 @@ import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 
-import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, NavScout, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
+import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
 const ETIQUETA_TIPO: Record<TipoAlerta, string> = { puesto: "Puesto", perfil: "Perfil", edad: "Edad", pico: "Pico" };
 const ICONO_TIPO = { puesto: Trophy, perfil: UserSearch, edad: Sparkles, pico: BellRing } as const;
@@ -120,7 +120,6 @@ export function ScoutJugadores() {
         area="RMCF Castilla · Datos y liga"
         title="Jugadores de la liga"
         lead="Los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos. Cada aviso dice por qué destaca: la métrica, el valor, el percentil y la fuente."
-        aside={<NavScout actual="jugadores" />}
       />
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

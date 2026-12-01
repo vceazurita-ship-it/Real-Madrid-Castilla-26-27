@@ -1248,7 +1248,7 @@ export default function Home() {
 
                       <p className="relative flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1 px-5 pb-5 pt-3 sm:px-6 sm:pb-6">
                         <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold" style={{ color: "rgba(255,255,255,.92)" }}>
-                          Cómo juega, en Análisis de datos
+                          Sus cifras, en Análisis de datos
                           <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                         </span>
                       </p>

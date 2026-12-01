@@ -6,16 +6,14 @@
 |--------------------------------------------------------------------------
 |
 | Los datos (una descarga por pestaña, compartida por /scout-liga y
-| /scout-liga-equipos), el marco, la tira que salta de una a otra, el sello de
+| /scout-liga-equipos), el marco, el sello de
 | la fuente, el percentil pintado y el radar. Colores: los de DATA
 | (`components/data/graficas`): verde/naranja validados para daltonismo, oro
 | para el Castilla, tinta del tema para el resto; nada fijo que se pierda en
 | modo día.
 */
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Shield, UsersRound } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -101,28 +99,10 @@ export function Marco({ children }: { children: ReactNode }) {
   );
 }
 
-/** La tira que une las dos secciones. */
-export function NavScout({ actual }: { actual: "jugadores" | "equipos" }) {
-  const item = (clave: "jugadores" | "equipos", href: string, texto: string, Icono: typeof UsersRound) => {
-    const activo = clave === actual;
-    return (
-      <Link
-        href={href}
-        aria-current={activo ? "page" : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activo ? "bg-[#C8A96B] text-black" : "text-white/60 hover:bg-white/[0.06] hover:text-white"}`}
-      >
-        <Icono size={13} aria-hidden />
-        {texto}
-      </Link>
-    );
-  };
-  return (
-    <nav aria-label="Secciones del scout de la liga" className="inline-flex shrink-0 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-      {item("jugadores", "/scout-liga", "Jugadores", UsersRound)}
-      {item("equipos", "/scout-liga-equipos", "Equipos", Shield)}
-    </nav>
-  );
-}
+/*
+| 01/12/2026 (3.ª ronda de expertos): fuera el interruptor Jugadores/Equipos de la
+| cabecera (NavScout): ya lo hacen las pestañas de 2.º nivel de la tira de la sección.
+*/
 
 /* ------------------------------------------------------------------ */
 /*  PIEZAS                                                             */

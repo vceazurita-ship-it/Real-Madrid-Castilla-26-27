@@ -70,6 +70,8 @@ import { LAMINA_H, LAMINA_W, LaminaEquipos, LaminaEscalada } from "@/components/
 import { CampoEstructura } from "@/components/sesion-equipos/CampoEstructura";
 import type { RegistroTarea } from "@/lib/abp/registro";
 import { useSemanaDeHoy } from "@/hooks/useSemanaDeHoy";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
+import { fechaIsoDeHoja } from "@/lib/microciclo/cuenta";
 import { lineaDeDetalle, type ContextoSesion } from "@/lib/sesion-equipos/registro";
 import { apuntaQuitada, cambiosDelPlan, detalleDePlan, enlaza, firmaTarea, hayCambiosDelPlan, nombreEnSesion, parecido, planDeRegistro, resultadosPorTarea, sesionDeFecha, traeDelPlan } from "@/lib/sesion-dia/conexion";
 import { useDiasConectados } from "@/hooks/useDiasConectados";
@@ -1665,11 +1667,38 @@ export default function JugadoresSesionPage() {
   | (hooks/useSemanaDeHoy.ts): hoy si se entrena, si no el próximo con tareas.
   | Si aún no hay sesión de ese día, se dice con sus tareas planificadas.
   */
-  const { semana: semanaHoy, registro: registroComun } = useSemanaDeHoy();
-  const deHoy = !fechaDeLaDireccion && semanaHoy?.diaDeTrabajo ? semanaHoy.diaDeTrabajo : null;
-  const fechaPedida = fechaDeLaDireccion ?? deHoy?.fecha ?? null;
+  const { semana: semanaHoy, registro: registroComun, hoy } = useSemanaDeHoy();
 
-  const sesionGuardada = sesiones.find((s) => s.id === sesionId) ?? (fechaPedida ? sesionDeFecha(sesiones, fechaPedida) : null) ?? sesiones[0] ?? null;
+  /*
+  | HOY, LA PRÓXIMA O LA ÚLTIMA (01/12/2026, experto de fútbol: el martes
+  | abría en la del sábado 28/11 y no en la del miércoles 02/12). Sin
+  | «?fecha», por este orden: la sesión guardada de HOY; si no, el día de
+  | trabajo de la semana común (hoy si se entrena, si no el próximo con
+  | tareas); si la semana no lo da (entre dos micros), la próxima fecha con
+  | tareas planificadas en el registro. Sólo si no hay ninguna, la última
+  | guardada. Si la de hoy o la próxima aún no está creada, arriba se dice
+  | con sus tareas y «Crear la sesión»; la última queda a un toque, detrás.
+  */
+  const hoyGuardada = hoy ? sesionDeFecha(sesiones, hoy) : null;
+  const proximaDelRegistro = useMemo(() => {
+    if (!hoy) return null;
+
+    const fechas = [...new Set(registroComun.map((t) => fechaIsoDeHoja(t.fecha)).filter((f): f is string => Boolean(f) && f >= hoy))].sort();
+
+    return fechas.find((f) => planDeRegistro(registroComun, f).length > 0) ?? null;
+  }, [registroComun, hoy]);
+  const deHoy = !fechaDeLaDireccion && !hoyGuardada && semanaHoy?.diaDeTrabajo ? semanaHoy.diaDeTrabajo : null;
+  const fechaAuto = hoyGuardada ? hoy : (deHoy?.fecha ?? proximaDelRegistro);
+  const fechaPedida = fechaDeLaDireccion ?? fechaAuto ?? null;
+
+  /* «Ver la última guardada» desde la tarjeta de la fecha pedida sin sesión. */
+  const ultimaGuardada = sesiones[0] ?? null;
+
+  const sesionGuardada =
+    sesiones.find((s) => s.id === sesionId) ??
+    (fechaPedida ? sesionDeFecha(sesiones, fechaPedida) : null) ??
+    /* La pedida sin sesión no se tapa con otra: la última espera detrás de su botón. */
+    (fechaPedida ? null : ultimaGuardada);
 
   const fichasPlantilla = useMemo(() => plantilla.map((p) => ({ nombre: p.nombre, apodo: p.apodo, posicion: p.posicion })), [plantilla]);
 
@@ -3589,8 +3618,8 @@ export default function JugadoresSesionPage() {
         onQuitar={enEquipo ? () => coloca(j.id, null) : undefined}
         /* 16/11/2026 (jueces): su ficha, en otra pestaña, sólo si está en la plantilla.
            28/11/2026 (jueces, estilo): también sin colocar, y su seguimiento al lado. */
-        enlaceFicha={puestosAuto[j.id] ? `/individual?nombre=${encodeURIComponent(limpiaJugador(j).nombre)}` : undefined}
-        enlaceSeguimiento={puestosAuto[j.id] ? `/individual?nombre=${encodeURIComponent(limpiaJugador(j).nombre)}&pestana=seguimiento` : undefined}
+        enlaceFicha={puestosAuto[j.id] ? hrefJugador("ficha", { nombre: limpiaJugador(j).nombre }) : undefined}
+        enlaceSeguimiento={puestosAuto[j.id] ? hrefJugador("seguimiento", { nombre: limpiaJugador(j).nombre }) : undefined}
         destino={`jug:${j.id}`}
         encima={sobre === `jug:${j.id}`}
         aprendido={puestoAprendidoDe(j)}
@@ -3937,46 +3966,79 @@ export default function JugadoresSesionPage() {
 
             {/* ---------------- LA FECHA PEDIDA, SIN SESIÓN ---------------- */}
 
-            {faltaLaPedida && fechaPedida && sesion && status !== "loading" && (
-              /* max-md:pr-12 (17/11/2026, jueces): el botón flotante ⋮ tapaba la tarjeta en el móvil. */
+            {faltaLaPedida && fechaPedida && status !== "loading" && (
+              /* max-md:pr-12 (17/11/2026, jueces): el botón flotante ⋮ tapaba la tarjeta en el móvil.
+                 01/12/2026: sin sesión elegida, va la primera, debajo del titular: el día que toca
+                 manda y la última guardada espera detrás de su botón. */
               <div className="mt-4 max-md:pr-12">
-                <Notice
-                  title={
-                    deHoy
-                      ? `${fechaCortaTitular(deHoy.fecha)}${deHoy.md ? ` · ${deHoy.md}` : ""} · Micro ${semanaHoy?.etiqueta ?? ""}${semanaHoy?.rival ? ` · ${semanaHoy.rival}` : ""}: aún sin sesión`
-                      : `No hay sesión del ${fechaPedida.split("-").reverse().slice(0, 2).join("/")}`
-                  }
-                >
-                  {/* 16/11/2026: las tareas planificadas del día, a la vista antes de pegar la lista. */}
-                  {(() => {
-                    const plan = planDeRegistro(registro, fechaPedida);
+                {(() => {
+                  /* 16/11/2026: las tareas planificadas del día, a la vista antes de pegar la lista. */
+                  const plan = planDeRegistro(registro, fechaPedida);
+                  const md =
+                    (deHoy?.fecha === fechaPedida ? deHoy.md : "") ||
+                    String(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && String(t.md ?? "").trim())?.md ?? "").trim().toUpperCase();
+                  const titulo = [
+                    fechaCortaTitular(fechaPedida),
+                    md,
+                    plan.length ? `${plan.length} ${plan.length === 1 ? "tarea planificada" : "tareas planificadas"}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
 
-                    return plan.length ? (
-                      <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-[13px] text-white/80">
-                        {plan.map((p, i) => (
-                          <li key={`${p.codigo}-${i}`}>
-                            <span className="font-semibold">{p.tipo || p.contenidoPrincipal || p.codigo}</span>
-                            {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).length ? (
-                              <span className="text-white/55"> · {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ")}</span>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ol>
-                    ) : null;
-                  })()}
-                  <p>Pega la lista del delegado para crearla{planDeRegistro(registro, fechaPedida).length ? ": estas tareas salen del microciclo de ese día" : ""}.{deHoy && sesion?.fecha ? ` Debajo sigue la última sesión guardada (${fechaCortaTitular(sesion.fecha)}).` : ""}</p>
-                  <div className="mt-2">
-                    <Button
-                      icon={Plus}
-                      onClick={() => {
-                        setTexto("");
-                        setDialogo("nueva");
-                      }}
-                    >
-                      Crear la sesión
-                    </Button>
-                  </div>
-                </Notice>
+                  return (
+                    <Notice title={`${titulo} · aún sin sesión`}>
+                      {deHoy?.fecha === fechaPedida && semanaHoy ? (
+                        <p className="mb-1.5 text-white/60">
+                          Micro {semanaHoy.etiqueta}
+                          {semanaHoy.rival ? ` · ${semanaHoy.rival}` : ""}
+                          {fechaPedida === hoy ? " · hoy" : " · la próxima sesión"}
+                        </p>
+                      ) : null}
+                      {plan.length ? (
+                        <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-[13px] text-white/80">
+                          {plan.map((p, i) => (
+                            <li key={`${p.codigo}-${i}`}>
+                              <span className="font-semibold">{p.tipo || p.contenidoPrincipal || p.codigo}</span>
+                              {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).length ? (
+                                <span className="text-white/55"> · {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ")}</span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ol>
+                      ) : null}
+                      <p>
+                        Pega la lista del delegado para crearla{plan.length ? ": estas tareas salen del microciclo de ese día" : ""}.
+                        {sesion?.fecha && sesion.fecha !== fechaPedida ? ` Estás viendo la del ${fechaCortaTitular(sesion.fecha)}.` : ""}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          tone="primary"
+                          icon={Plus}
+                          onClick={() => {
+                            /* Sin sesión a la vista, el recuadro de pegar ya está debajo: se va a él. */
+                            const caja = sesion ? null : document.getElementById("lista-del-dia");
+
+                            if (caja instanceof HTMLTextAreaElement) {
+                              caja.scrollIntoView({ behavior: "smooth", block: "center" });
+                              caja.focus({ preventScroll: true });
+                              return;
+                            }
+
+                            setTexto("");
+                            setDialogo("nueva");
+                          }}
+                        >
+                          Crear la sesión
+                        </Button>
+                        {!sesion && ultimaGuardada ? (
+                          <Button icon={History} onClick={() => setSesionId(ultimaGuardada.id)}>
+                            {`Ver la última guardada${ultimaGuardada.fecha ? ` (${fechaCortaTitular(ultimaGuardada.fecha)})` : ""}`}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </Notice>
+                  );
+                })()}
               </div>
             )}
 
@@ -4056,6 +4118,7 @@ export default function JugadoresSesionPage() {
                     rows={14}
                     placeholder={EJEMPLO}
                     aria-label="Lista del día"
+                    id="lista-del-dia"
                     className="w-full resize-y rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-[13px] text-white outline-none placeholder:text-white/20 focus:border-[#C8A96B]/50"
                   />
                   <LecturaLista texto={texto} esPorteroNombre={esPorteroNombre} />
@@ -4918,14 +4981,14 @@ export default function JugadoresSesionPage() {
 
                           if (!j || !puestosAuto[j.id]) return null;
 
-                          const nombre = encodeURIComponent(limpiaJugador(j).nombre);
+                          const nombre = limpiaJugador(j).nombre;
 
                           return (
                             <span className="flex flex-wrap gap-2">
-                              <a href={`/individual?nombre=${nombre}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#C8A96B]/40 px-2 py-0.5 font-semibold hover:bg-[#C8A96B]/10">
+                              <a href={hrefJugador("ficha", { nombre })} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#C8A96B]/40 px-2 py-0.5 font-semibold hover:bg-[#C8A96B]/10">
                                 <UserRound size={12} aria-hidden /> Su ficha
                               </a>
-                              <a href={`/individual?nombre=${nombre}&pestana=seguimiento`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-0.5 font-semibold text-white/75 hover:text-white">
+                              <a href={hrefJugador("seguimiento", { nombre })} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-0.5 font-semibold text-white/75 hover:text-white">
                                 Su seguimiento
                               </a>
                             </span>

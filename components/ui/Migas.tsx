@@ -49,6 +49,21 @@ export function dondeEsta(ruta: string): { seccion: Seccion; entrada: Entrada; p
   return { seccion: mejor.seccion, entrada: mejor.entrada, pestana };
 }
 
+/** El nombre de una pantalla en el menú (01/12/2026): la entrada que la lleva (o su pestaña), o `siNo`. */
+export function nombreEnMenu(ruta: string, siNo: string): string {
+  for (const seccion of SECCIONES) {
+    for (const entrada of seccion.entradas) {
+      if (entrada.href === ruta) return entrada.label;
+
+      const pestana = entrada.pestanas?.find((p) => p.href === ruta);
+
+      if (pestana) return pestana.titulo;
+    }
+  }
+
+  return siNo;
+}
+
 /*
 | EL ANTETÍTULO (01/12/2026, experto de usabilidad): la línea dorada encima del
 | título de cada pantalla dice la sección del menú donde está, sacada de la

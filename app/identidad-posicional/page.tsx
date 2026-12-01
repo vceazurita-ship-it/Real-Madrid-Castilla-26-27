@@ -1,5 +1,6 @@
 "use client";
 
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -1241,7 +1242,7 @@ export default function IdentidadPosicionalPage() {
                           className="inline-flex items-center overflow-hidden rounded-full border border-[#C8A96B]/40 text-sm font-semibold text-gray-200"
                         >
                           <Link
-                            href={`/individual?nombre=${encodeURIComponent(uno.nombre ?? "")}&pestana=mejora`}
+                            href={`${hrefJugador("ficha", { nombre: uno.nombre ?? "" })}&pestana=mejora`}
                             title={`Área de mejora de ${uno.corto}`}
                             className={cn("inline-flex items-center gap-1 px-3 py-1 transition-colors hover:bg-[#C8A96B]/10 hover:text-white", focusRing)}
                           >
@@ -1256,7 +1257,7 @@ export default function IdentidadPosicionalPage() {
                             <span aria-hidden className="text-[color:var(--rmcf-gold-ink,#C8A96B)]">→</span>
                           </Link>
                           <Link
-                            href={`/individual?nombre=${encodeURIComponent(uno.nombre ?? "")}&pestana=seguimiento`}
+                            href={hrefJugador("seguimiento", { nombre: uno.nombre ?? "" })}
                             title={`Seguimiento de ${uno.corto}`}
                             aria-label={`Seguimiento de ${uno.corto}`}
                             className={cn("zona-dedo inline-flex items-center gap-1 border-l border-[#C8A96B]/30 px-2 py-1 text-[12px] font-medium text-gray-300 transition-colors hover:bg-[#C8A96B]/10 hover:text-white", focusRing)}
@@ -1294,7 +1295,7 @@ export default function IdentidadPosicionalPage() {
                             {prioridad.debajo.map((j) => (
                               <li key={j.nombre} className="tabular-nums text-gray-300">
                                 <Link
-                                  href={`/individual?nombre=${encodeURIComponent(j.nombre)}&pestana=mejora`}
+                                  href={`${hrefJugador("ficha", { nombre: j.nombre })}&pestana=mejora`}
                                   className="font-semibold text-white hover:underline"
                                 >
                                   {nombrePlantilla(j.nombre, quienes)}
@@ -1568,7 +1569,7 @@ function EnlacesTarea({ nombres }: { nombres: { nombre: string; corto: string }[
       {nombres.map((j) => (
         <Link
           key={j.nombre}
-          href={`/individual?nombre=${encodeURIComponent(j.nombre)}&pestana=seguimiento`}
+          href={hrefJugador("seguimiento", { nombre: j.nombre })}
           className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
         >
           {nombres.length === 1 ? "Su seguimiento →" : `Seguimiento de ${j.corto} →`}
@@ -1639,7 +1640,7 @@ function RadiografiaPuesto({
                 <th key={n} scope="col" className="px-1 text-center text-[13px] font-semibold text-gray-300 lg:text-sm">
                   {/* 20/11/2026 (marketing, ronda 5): el nombre lleva a su ficha. */}
                   <Link
-                    href={`/individual?nombre=${encodeURIComponent(n)}&pestana=mejora`}
+                    href={`${hrefJugador("ficha", { nombre: n })}&pestana=mejora`}
                     className="hover:text-white hover:underline"
                     title={`Área de mejora de ${n}`}
                   >
@@ -1808,7 +1809,7 @@ function FichaContenido({
               return (
                 <li key={j.nombre} className="grid grid-cols-[5.25rem_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto] sm:gap-3">
                   <Link
-                    href={`/individual?nombre=${encodeURIComponent(j.nombre)}&pestana=mejora`}
+                    href={`${hrefJugador("ficha", { nombre: j.nombre })}&pestana=mejora`}
                     className="min-w-0 truncate font-semibold text-gray-200 hover:text-white hover:underline"
                     title={`Área de mejora de ${nombre(j)} · ${j.minutos.toLocaleString("es-ES")}′`}
                   >

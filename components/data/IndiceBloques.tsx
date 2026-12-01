@@ -8,6 +8,10 @@
  * el índice lee del DOM los títulos (h2) de los paneles que hay dentro del
  * contenedor `#data-bloques`, les pone un ancla y marca el que está a la vista.
  * Si el área sólo tiene un panel (o ninguno) no se pinta nada.
+ *
+ * 01/12/2026 (3.ª ronda de expertos): los saltos dentro de la página van como
+ * enlaces con «↓» y sin caja, para no confundirlos con las pestañas (cajas) que
+ * cambian de vista.
  */
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -107,10 +111,12 @@ export function IndiceBloques({ clave, antes }: { clave: string; antes?: ReactNo
               type="button"
               aria-current={activo ? "true" : undefined}
               onClick={() => document.getElementById(a.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className={`min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                activo ? "bg-[#C8A96B] text-black" : "border border-white/10 text-white/55 hover:border-white/25 hover:text-white"
+              title={`Bajar a «${a.titulo}», en esta misma pantalla`}
+              className={`inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs font-medium underline decoration-dotted underline-offset-4 transition ${
+                activo ? "text-[#C8A96B] decoration-[#C8A96B]" : "text-white/55 decoration-white/25 hover:text-white hover:decoration-white/60"
               }`}
             >
+              <span aria-hidden>↓</span>
               {a.titulo}
             </button>
           );

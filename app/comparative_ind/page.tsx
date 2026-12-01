@@ -20,6 +20,7 @@
  * de porcentajes de una acción y el portero sólo contra porteros.
  */
 
+import { Antetitulo, nombreEnMenu } from "@/components/ui/Migas";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -892,10 +893,12 @@ export default function ComparativaCategoria() {
           <Topbar />
 
           <section className="px-4 pb-12 pt-6 sm:px-8 sm:pt-10">
-            <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">RMCF CASTILLA · PLANTILLA</p>
+            <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
+              <Antetitulo siNo="RMCF Castilla · Plantilla" />
+            </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <BarChart3 className="h-7 w-7 text-[#C8A96B]" />
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Comparativa con la categoría</h1>
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{nombreEnMenu("/comparative_ind", "Frente a la categoría")}</h1>
             </div>
             <p className="mt-3 max-w-3xl text-sm text-white/55">
               Cada jugador del Castilla frente a los de su puesto en la categoría —los sub-21 ({CORTE_SUB21_TEXTO}), los sub-23 o todos—: dónde

@@ -27,7 +27,7 @@ import { enlaza, nombreVisible, planDeRegistro, propuestasDeLaSesion, sesionDeFe
 import type { LucideIcon } from "lucide-react";
 import { nombreCorto as nombreCortoEquipo } from "@/lib/abp/informe-graficos";
 import { esFilaDePartido, etiquetaMicro, fechaIsoDeHoja, rivalDelMicro, separaSemanas, tipoDeTareaUnificado } from "@/lib/microciclo/cuenta";
-import { fechasDePartido, mdDelCalendario, mdDelDia, microDeHoy as microDeHoyComun } from "@/lib/microciclo/semana-de-hoy";
+import { fechasDePartido, mdDelCalendario, microDeHoy as microDeHoyComun } from "@/lib/microciclo/semana-de-hoy";
 import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, horaDelCalendarioLocal } from "@/lib/castilla/calendario";
 import {
@@ -2013,7 +2013,8 @@ export default function Page() {
     if (!selectedMicroStat || !partidoDelMicro || !partidoPorJugar) return "";
     const nuestro = comoNuestro(partidoDelMicro.p);
     const hoyIso = hoy ? isoLocal(hoy) : "";
-    const md = hoyIso && hoyIso <= partidoDelMicro.dia ? mdDelDia(hoyIso, fechasPartido) : "";
+    /* 01/12/2026 (3.ª ronda, fútbol y usabilidad): el mismo nombre que la portada y los calendarios (MD+2, no MD-5, el día después del libre). */
+    const md = hoyIso && hoyIso <= partidoDelMicro.dia ? mdDelCalendario(hoyIso, fechasPartido) : "";
     const dia = new Date(`${partidoDelMicro.dia}T12:00:00Z`);
     const fecha = `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][dia.getUTCDay()]} ${partidoDelMicro.dia.slice(8, 10)}/${partidoDelMicro.dia.slice(5, 7)}`;
     const hora = horaDelCalendarioLocal(partidoDelMicro.p.cuando);

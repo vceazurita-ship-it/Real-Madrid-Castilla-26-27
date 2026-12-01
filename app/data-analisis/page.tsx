@@ -2635,8 +2635,10 @@ export default function DataAnalisisPage() {
                                 <a
                                   key={grupo}
                                   href={`#bloque-${grupo.toLowerCase().replace(/\s+/g, "-")}`}
-                                  className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-[12px] text-white/70 transition hover:border-[#C8A96B]/50 hover:text-white"
+                                  /* 01/12/2026: salto dentro de la página: enlace con «↓», sin caja (las cajas cambian de vista). */
+                                  className="inline-flex shrink-0 items-center gap-1 px-1.5 py-1 text-[12px] text-white/70 underline decoration-white/25 decoration-dotted underline-offset-4 transition hover:text-white hover:decoration-[#C8A96B]"
                                 >
+                                  <span aria-hidden>↓</span>
                                   {grupo}
                                 </a>
                               ))}

@@ -1,4 +1,5 @@
 "use client";
+import { hrefEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { traeJson } from "@/lib/hojaCsv";
 import { nombreVisible } from "@/lib/nombreJugador";
 
@@ -476,7 +477,7 @@ export default function Calendar() {
 
   const openPlayer = (id: string) => {
     setSelectedKey(null);
-    router.push(`/individual?player=${encodeURIComponent(id)}`);
+    router.push(hrefJugador("ficha", { id, nombre: "" }));
   };
 
   return (
@@ -1012,7 +1013,7 @@ export default function Calendar() {
                         El rival: goles, ABP y su once <ArrowRight size={14} aria-hidden />
                       </Link>
                       <Link
-                        href={`/data-analisis?area=equipo&equipo=${encodeURIComponent(p.rival)}`}
+                        href={hrefEquipo(p.rival, "fuera")}
                         className="inline-flex items-center gap-1 text-sm font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
                       >
                         Cómo juega, de un vistazo <ArrowRight size={14} aria-hidden />

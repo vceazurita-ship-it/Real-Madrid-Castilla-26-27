@@ -6,6 +6,7 @@
  * viven en lib/entreno/jugador.ts; aquí sólo se pintan.
  */
 
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Film, MessageCircle, UserRound } from "lucide-react";
@@ -159,13 +160,13 @@ export function VistaJugador({
       {elegido ? (
         <div className="flex flex-wrap gap-2">
           <Link
-            href={`/individual?nombre=${encodeURIComponent(elegido.nombre)}`}
+            href={hrefJugador("ficha", { nombre: elegido.nombre })}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-3 py-1.5 text-xs font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
           >
             <UserRound size={13} aria-hidden /> Ficha de {elegido.nombre}
           </Link>
           <Link
-            href={`/individual?nombre=${encodeURIComponent(elegido.nombre)}&pestana=seguimiento`}
+            href={hrefJugador("seguimiento", { nombre: elegido.nombre })}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/75 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
           >
             <CalendarDays size={13} aria-hidden /> Su seguimiento

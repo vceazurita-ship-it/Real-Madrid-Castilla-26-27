@@ -375,18 +375,21 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
         ? {
             rotulo: `MD+${pasados}`,
             atajos: [
-              { href: "/microcycles", texto: "Informe post", title: `El informe del partido contra ${anterior.rival}, desde Microciclos` },
+              /* 01/12/2026 (3.ª ronda, fútbol): abre ya el diálogo del informe post; nombres del menú. */
+              { href: "/microcycles?informe=post", texto: "Informe post", title: `El informe del partido contra ${anterior.rival}` },
               { href: "/data-analisis?area=post", texto: "Análisis de datos", title: "El post del último partido" },
-              { href: "/collective_history", texto: "Histórico", title: "Todos los partidos de la temporada" },
+              { href: "/collective_history", texto: "Clasificación", title: "La clasificación y todos los partidos de la temporada" },
             ],
           }
         : faltan !== null && faltan <= 4
           ? {
               rotulo: `MD-${faltan}`,
               atajos: [
-                { href: conRival("/scout-rival-collective"), texto: "Cómo juega", title: `El informe colectivo de ${nombreRival}` },
-                { href: conEquipo("/scout-rival-abp"), texto: "ABP rival", title: `El balón parado de ${nombreRival}` },
-                { href: "/abp-microciclo", texto: "Microciclo ABP", title: "Qué se trabaja cada día a balón parado" },
+                /* 01/12/2026 (3.ª ronda, fútbol): también se entrena; la sesión, la primera. */
+                { href: "/jugadores-sesion", texto: "Sesión de hoy", title: "Los equipos de cada tarea del día" },
+                { href: conRival("/scout-rival-collective"), texto: "Cómo juega", title: `Cómo juega ${nombreRival}` },
+                { href: conEquipo("/scout-rival-abp"), texto: "Su balón parado", title: `El balón parado de ${nombreRival}` },
+                { href: conRival("/match-preparation"), texto: "Plan de partido", title: `El plan contra ${nombreRival}` },
               ],
             }
           : null;
@@ -690,7 +693,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
             style={{ background: "linear-gradient(90deg, #D8B45A, #C8A96B)", color: "#0B0F14", borderRadius: 16 }}
           >
             <Users className="h-[17px] w-[17px]" />
-            Plantilla del rival
+            Ficha del rival
             <ChevronRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
           </Link>
         </div>
@@ -733,7 +736,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
                 },
                 ...(proximo.lado === "fuera" ? [{ href: "/desplazamiento", texto: "Desplazamiento", title: "El viaje y el horario del desplazamiento" }] : []),
                 { href: conRival("/scout-rival-collective"), texto: "Cómo juega", title: `El informe colectivo de ${nombreRival}` },
-                { href: conEquipo("/scout-rival-abp"), texto: "ABP rival", title: `El balón parado de ${nombreRival}, a favor y en contra` },
+                { href: conEquipo("/scout-rival-abp"), texto: "Su balón parado", title: `El balón parado de ${nombreRival}, a favor y en contra` },
                 { href: conRival("/abp-pizarra"), texto: "Pizarra ABP", title: `Las diapositivas de balón parado del partido contra ${nombreRival}` },
                 { href: conAmbos("/duelos"), texto: "Duelos", title: `Nuestro once contra el de ${nombreRival}, puesto a puesto` },
                 /* 20/11/2026 (ronda 4, fútbol): fuera «Sus jugadores»; repetía la plantilla del rival (el botón azul). */

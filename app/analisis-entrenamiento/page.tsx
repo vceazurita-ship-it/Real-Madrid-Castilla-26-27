@@ -52,6 +52,7 @@
  *     y salto solo a la siguiente sin validar.
  */
 
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, ClipboardCheck, Copy, ListChecks, Loader2, Plus, RefreshCw, Target, TrendingUp, UserRound } from "lucide-react";
 import Link from "next/link";
@@ -1368,7 +1369,7 @@ function DiaSinObjetivos({
                     {o.jugadores.map((nombre, k) => (
                       <span key={`${nombre}-${k}`}>
                         {k ? ", " : ""}
-                        <Link href={`/individual?nombre=${encodeURIComponent(nombre)}`} className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
+                        <Link href={hrefJugador("ficha", { nombre })} className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
                           {nombre}
                         </Link>
                       </span>

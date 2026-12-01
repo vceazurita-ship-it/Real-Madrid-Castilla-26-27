@@ -42,7 +42,7 @@ import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe, useModoEquipo } from "
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
 
-import { BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, NavScout, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
+import { BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
 /** ¿Es el próximo rival del Castilla? (calendario de BeSoccer; nombre cruzado palabra a palabra). */
 const esProximo = (f: FichaEquipo, proximo: string) => Boolean(proximo) && !f.equipo.esCastilla && [f.equipo.nombre, f.equipo.nombreWy, f.equipo.nombreOpta].some((n) => n && mismoEquipo(n, proximo));
@@ -90,7 +90,6 @@ export function ScoutEquipos() {
         area="RMCF Castilla · Datos y liga"
         title="Equipos de la liga"
         lead="Los comportamientos colectivos que más destacan en los dos grupos de Primera RFEF —presión, salida, juego directo, centros, transiciones, balón parado…— con Wyscout y Opta, y el percentil de cada equipo frente a su grupo."
-        aside={<NavScout actual="equipos" />}
       />
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -1,5 +1,5 @@
 "use client";
-import { Antetitulo } from "@/components/ui/Migas";
+import { Antetitulo, nombreEnMenu } from "@/components/ui/Migas";
 import dynamic from "next/dynamic";
 import { nombreVisible } from "@/lib/nombreJugador";
 import { traeCsv, traeJson } from "@/lib/hojaCsv";
@@ -4121,10 +4121,15 @@ export default function IndividualPage() {
               </p>
 
               <div className="mt-4 flex min-w-0 items-center gap-4">
-                {/* El mismo nombre que su entrada del menú (07/11/2026). */}
-                <h1 className="min-w-0 truncate text-2xl font-semibold md:text-4xl">
-                  Plantilla
-                </h1>
+                {/* El mismo nombre que su entrada del menú (07/11/2026; «Ficha del jugador» desde el 01/12/2026). Lo variable, debajo. */}
+                <div className="min-w-0">
+                  <h1 className="min-w-0 truncate text-2xl font-semibold md:text-4xl">
+                    {nombreEnMenu("/individual", "Ficha del jugador")}
+                  </h1>
+                  <p className="mt-1 min-w-0 truncate text-sm text-white/55">
+                    {selected ? nombreVisible(selected.name) : "Elige un jugador de la plantilla"}
+                  </p>
+                </div>
 
                 <div className="hidden h-px min-w-0 flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent md:block" />
 
@@ -4907,7 +4912,7 @@ export default function IndividualPage() {
                           </div>
 
                           <Link
-                            href={`/data-analisis?area=individual&jugador=${encodeURIComponent(selected.name)}`}
+                            href={hrefJugador("data", { nombre: selected.name })}
                             className="ml-auto text-xs text-white/50 underline decoration-white/20 underline-offset-4 hover:text-[#F7D98B]"
                           >
                             Sus datos en Análisis de datos
