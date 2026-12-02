@@ -601,12 +601,19 @@ for (const j of elegidos) {
   /* Arriba: los clips, la carátula y el completo; lo de una pasada anterior que sobre, fuera. */
   const subidos = [];
   let bytes = 0;
+  /*
+  | 02/12/2026 (aviso de Backblaze: 75 % de las llamadas «Class C» gratis del día).
+  | Cada borraVersiones es una lista (Class C): antes, una por clip. Ahora se
+  | lista la carpeta UNA vez y sólo se limpian los nombres que ya existían.
+  */
+  const previos = await b2.lista(`${carpeta}/`).catch(() => null);
+  const limpia = (ruta) => (!previos || previos.has(ruta) ? b2.borraVersiones(ruta).catch(() => {}) : null);
   try {
     for (const [i, c] of buenos.entries()) {
       const datos = fs.readFileSync(path.join(TMP, c.fichero));
       const ruta = `${carpeta}/${String(i + 1).padStart(3, "0")}.mp4`;
       const url = await b2.sube(ruta, datos, "video/mp4");
-      await b2.borraVersiones(ruta).catch(() => {});
+      await limpia(ruta);
       bytes += datos.length;
       /* Desde el 29/11/2026 cada clip dice su tipo de Opta y sus segundos de verdad (el editor los necesita). */
       subidos.push({
@@ -617,7 +624,7 @@ for (const j of elegidos) {
     if (jpeg) {
       const ruta = `${carpeta}/caratula.jpg`;
       caratula = { url: await b2.sube(ruta, jpeg, "image/jpeg"), ruta };
-      await b2.borraVersiones(ruta).catch(() => {});
+      await limpia(ruta);
     }
   } catch (e) {
     console.log(`      no se pudo subir a B2 (${e?.message || e})`);
@@ -629,13 +636,13 @@ for (const j of elegidos) {
     const ruta = `${carpeta}/completo.mp4`;
     try {
       completo = { url: await b2.sube(ruta, datos, "video/mp4"), ruta, bytes: datos.length, segundos: Math.round((piezas[0] === "c.mp4" ? CARATULA_SEGUNDOS : 0) + buenos.reduce((s, c) => s + c.dura, 0)) };
-      await b2.borraVersiones(ruta).catch(() => {});
+      await limpia(ruta);
       bytes += datos.length;
     } catch (e) {
       console.log(`      no se pudo subir el completo (${e?.message || e})`);
     }
   }
-  for (const viejo of ya?.clips ?? []) if (viejo.n > subidos.length) await b2.borraVersiones(viejo.ruta, { todas: true }).catch(() => {});
+  for (const viejo of ya?.clips ?? []) if (viejo.n > subidos.length && (!previos || previos.has(viejo.ruta))) await b2.borraVersiones(viejo.ruta, { todas: true }).catch(() => {});
 
   const entrada = {
     playerId: j.id, nombre: j.nombre, rol, diez: j.diez || undefined, minutos: min, version: VERSION, en: new Date().toISOString(),

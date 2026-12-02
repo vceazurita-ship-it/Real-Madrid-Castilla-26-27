@@ -240,7 +240,8 @@ for (const clave of pendientes) {
     const datos = fs.readFileSync(path.join(TMP, x.fichero));
     try {
       const url = await b2.sube(ruta, datos, "video/mp4");
-      await b2.borraVersiones(ruta).catch(() => {});
+      /* Sólo si el nombre ya existía (cada borraVersiones es una llamada Class C de Backblaze). */
+      if (x.ex?.ruta) await b2.borraVersiones(ruta).catch(() => {});
       bytes += datos.length;
       const marcado = x.c.punto ? cortados.find((y) => y.x === x)?.marca?.marcado : false;
       nuevos.set(x.c.clave, {

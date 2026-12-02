@@ -99,7 +99,7 @@ async function llama(s, metodo, cuerpo) {
   });
   const j = await r.json().catch(() => ({}));
 
-  if (!r.ok) throw new Error(`${metodo}: ${j.message ?? r.status}`);
+  if (!r.ok) throw new Error(`${metodo}: ${j.code ? `${j.code} · ` : ""}${j.message ?? r.status}`);
 
   return j;
 }
@@ -191,7 +191,16 @@ async function ocupacion({ fresca = false } = {}) {
 /** Sube `datos` (Buffer) a `ruta`; devuelve la URL pública. Reintenta con otra dirección de subida. */
 async function sube(ruta, datos, tipo = "video/mp4") {
   const s = await autoriza();
-  const usado = await ocupacion();
+  /*
+  | 02/12/2026: con el tope diario de llamadas «Class C» agotado, medir falla.
+  | No se para la subida por eso: se usa la última medida (o 0) y el tope de
+  | almacenamiento de la propia cuenta de Backblaze sigue protegiendo.
+  */
+  const usado = await ocupacion().catch((e) => {
+    if (!/cap/i.test(String(e?.message))) throw e;
+    console.log(`      (Backblaze: tope diario de listas alcanzado; se sube sin medir el bucket)`);
+    return ocupado ?? 0;
+  });
   const tope = IMPRESCINDIBLE.test(ruta) ? TOPE_DURO : TOPE_B2;
 
   if (usado + datos.length > tope) {
