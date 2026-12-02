@@ -1,0 +1,71 @@
+# CLIPS DE LOS NUESTROS EN LA NUBE (02/12/2026)
+#
+# El analista: «que no vuelva a ocurrir que tras el partido no salgan los clips,
+# y si puede ser sin tener que tener encendido el ordenador del club». Opta
+# publicó el vídeo del Majadahonda tres días tarde y sólo se miraba a las 6:00
+# en el ordenador del club. Aquí se mira cada 2 horas (de 7:20 a 23:20 hora de
+# Madrid) entrando en Opta con usuario y contraseña (scripts/opta-ssql.mjs,
+# conectaOptaConClave), sin el Chrome del club.
+#
+# Gasto: el repo es público (Actions sin cuota de minutos). Si los clips del
+# último partido ya están, el script acaba en un minuto; los clips rotan solos
+# en Backblaze (PARTIDOS_GUARDADOS), así que no crece el almacén.
+#
+# Necesita, además de los secretos que ya usa «Opta en directo», B2_KEY_ID,
+# B2_APP_KEY y B2_BUCKET (Settings → Secrets and variables → Actions). Sin
+# ellos, avisa y se para sin fallar.
+name: Clips de los nuestros (Opta)
+
+on:
+  schedule:
+    - cron: "20 6-22/2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: opta-clips
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: ¿Están los secretos de Backblaze?
+        id: secretos
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+        run: |
+          if [ -z "$B2_KEY_ID" ]; then
+            echo "Faltan B2_KEY_ID, B2_APP_KEY y B2_BUCKET en los secretos de GitHub: no se hacen clips en la nube." >> "$GITHUB_STEP_SUMMARY"
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secretos.outputs.listo == 'si'
+      - uses: actions/setup-node@v4
+        if: steps.secretos.outputs.listo == 'si'
+        with:
+          node-version: 24
+      # Sólo lo que usa el script (sin el árbol entero de la web), enlazado como node_modules del repo.
+      - name: Dependencias mínimas
+        if: steps.secretos.outputs.listo == 'si'
+        run: |
+          mkdir -p "$RUNNER_TEMP/dep" && cd "$RUNNER_TEMP/dep" && npm init -y > /dev/null
+          npm install --no-audit --no-fund @supabase/supabase-js@2 postgres@3.4.5 typescript ffmpeg-static @napi-rs/canvas > /dev/null
+          ln -s "$RUNNER_TEMP/dep/node_modules" "$GITHUB_WORKSPACE/node_modules"
+      - name: Clips del último partido del Castilla
+        if: steps.secretos.outputs.listo == 'si'
+        run: node scripts/opta-clips-castilla.mjs
+        env:
+          OPTA_USUARIO: ${{ secrets.OPTA_USUARIO }}
+          OPTA_CLAVE: ${{ secrets.OPTA_CLAVE }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DATOS_PG_URL: ${{ secrets.DATOS_PG_URL }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}

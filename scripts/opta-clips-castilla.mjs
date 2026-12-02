@@ -359,7 +359,8 @@ function candidatosDe(id, clips) {
 /*  EL VÍDEO                                                           */
 /* ------------------------------------------------------------------ */
 
-const FUENTE = ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf"].find((f) => fs.existsSync(f));
+/* 02/12/2026: también en Linux (GitHub Actions), con la DejaVu del sistema. */
+const FUENTE = ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"].find((f) => fs.existsSync(f));
 /* ESCALA, SALIDA, INTERMEDIO, ffmpeg y duracion viven en scripts/clips-comun.mjs (29/11/2026), comunes con el vídeo de los rivales. */
 const corta = (t, n) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const texto = (fichero, x, y, tam, color, borde = 12) =>
