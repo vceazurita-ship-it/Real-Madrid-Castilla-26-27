@@ -1772,8 +1772,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Frente a la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): comparar con un referente",
+        filas: [
+          { que: "Dónde está", es: "Pestaña «Ficha del jugador» (?pestana=ficha), al final: bloque «Comparar con un referente»" },
+          { que: "Qué hace", es: "Se busca y elige a cualquier jugador de la categoría, de esta temporada (26/27) o de la pasada (25/26), y se pone junto al nuestro por fase (con balón, sin balón, transiciones, balón parado): un radar de percentiles y barras pareadas con la cifra por 90′ y el percentil de cada uno; en naranja, los puntos de percentil que le saca el referente, y arriba en cuántas métricas lo alcanza y las tres donde más le falta", cuenta: "app/comparative_ind/Referente.tsx" },
+          { que: "De dónde sale", es: "La descarga de jugadores de Wyscout de toda la categoría, de las dos temporadas (la misma de la pantalla; con el ajuste a la posesión puesto, la cifra ajustada)" },
+          { que: "Cómo se calcula", es: "Cada percentil es contra todos los del puesto del nuestro con 90′ o más de SU temporada, sin corte de edad (el referente suele ser mayor): así se pueden juntar dos temporadas. Por eso puede no coincidir con el percentil de la ficha, que va contra la referencia de arriba (sub-21, sub-23 o todos). Los porcentajes de muy pocas acciones salen sin percentil y no entran en el radar", cuenta: "La lista sale de mayor a menor índice en su temporada; «Incluir jugadores de otros puestos» los mide con las métricas del puesto del nuestro" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [

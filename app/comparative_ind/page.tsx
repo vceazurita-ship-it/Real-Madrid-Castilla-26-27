@@ -96,6 +96,7 @@ import { ComparativaOpta } from "./ComparativaOpta";
 import { PerfilExtremo } from "./PerfilExtremo";
 import { PorMinutos } from "./PorMinutos";
 import { PerfilPivote } from "./PerfilPivote";
+import { Referente } from "./Referente";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
 import { mismoJugador } from "@/lib/fichajes";
@@ -1435,6 +1436,12 @@ export default function ComparativaCategoria() {
                       nota={activo.nota}
                       seg={activo.seg}
                       escudoDe={escudoDe}
+                    />
+                    {/* 02/12/2026 (idea de X): frente a un referente elegido, de esta temporada o de la pasada. */}
+                    <Referente
+                      fila={activo.f}
+                      nombre={nombreVisible(activo.ficha?.nombre ?? activo.f.jugador.jugador)}
+                      jugadores={jugadores}
                     />
                   </>
                 )}
