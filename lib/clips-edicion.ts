@@ -64,6 +64,49 @@ export function extraMarca(c: { punto?: PuntoJugador | null; efectos?: EfectosCo
   return (c.efectos?.pausa === false ? CONGELADO : PAUSA_CANAL) + (c.efectos?.haz === false ? 0 : LENTA_EXTRA);
 }
 
+/**
+ * MARCAR EN CUALQUIER MOMENTO DEL CLIP (02/12/2026, el analista: «que el marcar
+ * me deje en cualquier momento del clip»). El editor enseña el clip YA MONTADO,
+ * que puede traer la marca de antes: el haz a cámara lenta ×2 (0,8 s del
+ * partido que duran 1,6) y la pausa, puestos en el instante de esa marca. Esto
+ * pasa del segundo que se ve en el clip montado a `t` (segundos del partido
+ * desde la acción) y al revés. `extra` = lo que dura el clip montado de más
+ * sobre antes + después: 0 sin marca; 1 o 2 (congelado o pausa) y 0,8 más con
+ * el haz. `tMarca` = el `t` de la marca con la que se montó.
+ */
+export type MedidaMontada = { antes: number; despues: number; dura: number; marcado: boolean; tMarca?: number };
+
+function tramosMarca(m: MedidaMontada) {
+  const extra = m.marcado ? Math.max(0, m.dura - m.antes - m.despues) : 0;
+  if (extra < 0.3) return null;
+  const lenta = Math.abs(extra - (CONGELADO + LENTA_EXTRA)) < 0.1 || extra > PAUSA_CANAL + LENTA_EXTRA / 2 ? LENTA_EXTRA : 0;
+  const marca = m.antes + (m.tMarca ?? 0);
+  return { extra, lenta, pausa: extra - lenta, marca };
+}
+
+export function tDesdeVisto(visto: number, m: MedidaMontada) {
+  const z = tramosMarca(m);
+  if (!z) return visto - m.antes;
+  const a0 = z.marca - z.lenta;
+  let real: number;
+  if (visto < a0) real = visto;
+  else if (visto < a0 + 2 * z.lenta) real = a0 + (visto - a0) / 2;
+  else if (visto < z.marca + z.lenta + z.pausa) real = z.marca;
+  else real = visto - z.extra;
+  return real - m.antes;
+}
+
+export function vistoDesdeT(t: number, m: MedidaMontada) {
+  const real = m.antes + t;
+  const z = tramosMarca(m);
+  if (!z) return real;
+  const a0 = z.marca - z.lenta;
+  if (real < a0) return real;
+  if (real < z.marca) return a0 + 2 * (real - a0);
+  if (real === z.marca) return z.marca + z.lenta;
+  return real + z.extra;
+}
+
 /** Topes razonables para acortar o alargar cada clip (segundos de verdad). */
 export const LIMITES: Record<SeccionClips, { antes: [number, number]; despues: [number, number] }> = {
   rival: { antes: [1, 12], despues: [1, 12] },

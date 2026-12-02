@@ -5952,8 +5952,9 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-02",
     bloques: [
       {
-        titulo: "Lo nuevo (02/12/2026): aviso al terminar cada vídeo",
+        titulo: "Lo nuevo (02/12/2026): marcar en cualquier momento y aviso al terminar",
         filas: [
+          { que: "Marcar en cualquier momento", es: "«Marcar» abre el clip en vídeo: se pone en marcha, se para donde se quiera (±0,1 s y ±1 s, «Instante de la acción», «Ir a la marca») y se toca al jugador; la marca sale en ese instante. «En la foto» sigue marcando en el instante de la acción. Ahí mismo se elige cómo sale: haz a cámara lenta + pausa con lupa, sólo pausa con lupa, o como antes (aro y nombre)", cuenta: "Se guarda t = segundos del partido desde la acción; si el clip montado ya traía marca, se descuentan su cámara lenta (×2) y su pausa (lib/clips-edicion.ts, tDesdeVisto). El montaje pone el haz y la pausa en ese segundo (scripts/clips-comun.mjs → scripts/vision/marca-jugador.py)" },
           { que: "Aviso al terminar", es: "Al acabar cada «Volver a montar» sale un aviso con el nombre del jugador y «Ver», también con la app en otra pestaña (aviso del sistema, si se le dio permiso) y aunque el siguiente de la cola ya haya empezado", cuenta: "components/ui/AvisoEncargos.tsx mira /api/mantenimiento cada 20 s (cada minuto con la pestaña escondida, sólo mientras hay algo en marcha) y avisa cuando cambia hechoEn del encargo clips-video; el nombre sale del RESUMEN de scripts/opta-clips-jugador.mjs" },
         ],
       },
@@ -6015,8 +6016,9 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-02",
     bloques: [
       {
-        titulo: "Lo nuevo (02/12/2026): sólo clips con certeza",
+        titulo: "Lo nuevo (02/12/2026): marcar en cualquier momento y sólo clips con certeza",
         filas: [
+          { que: "Marcar en cualquier momento", es: "«Marcar» abre el clip en vídeo: se pone en marcha, se para donde se quiera (±0,1 s y ±1 s, «Instante de la acción», «Ir a la marca») y se toca al jugador; la marca sale en ese instante. «En la foto» sigue marcando en el instante de la acción. Ahí mismo se elige cómo sale: haz a cámara lenta + pausa con lupa, sólo pausa con lupa, o como antes (aro y nombre)", cuenta: "Se guarda t = segundos del partido desde la acción; si el clip montado ya traía marca, se descuentan su cámara lenta (×2) y su pausa (lib/clips-edicion.ts, tDesdeVisto). El montaje pone el haz y la pausa en ese segundo (scripts/clips-comun.mjs → scripts/vision/marca-jugador.py)" },
           { que: "Vídeo sin marcador", es: "Si el vídeo que da Opta no lleva el reloj del marcador (cámara Veo, como en el Rayo Majadahonda), no se cortan de ahí: se cortan de nuestro vídeo de Hudl, que se mide contra lo que tiene etiquetado cada jugador en Hudl. Si no cuadra o Hudl aún no tiene el partido, sale «vídeo sin marcador» y se vuelve a mirar cada 2 horas", cuenta: "Con Opta, cada clip se cuadra con el reloj del marcador (OCR); sin reloj no se sube nada. Con Hudl, el desfase por parte es la mediana entre cada acción de Opta y la misma del jugador en el timeline de Hudl, y sólo se corta si el 70 % o más cae a ±3 s (Majadahonda: −2,5 s, 83-86 %). scripts/opta-clips-castilla.mjs" },
           { que: "Cuándo se mira", es: "Cada 2 horas de 6:00 a 23:00 (antes sólo a las 6:00): si Opta publica tarde el vídeo, los clips salen en menos de 2 horas" },
         ],

@@ -330,9 +330,10 @@ export default function JugadoresRivalPage() {
   const vistaAbierta = useMemo(() => {
     if (!abierto?.url) return null;
     let t = abierto.portada ?? 3;
-    const tramos: Record<string, { inicio: number; dura: number }> = {};
+    const tramos: Record<string, { inicio: number; dura: number; antes?: number; despues?: number; marcado?: boolean }> = {};
     for (const c of abierto.cortes ?? []) {
-      tramos[claveCorte(c)] = { inicio: t, dura: c.dura };
+      /* Con sus segundos y su marca de entonces: el editor marca sobre el vídeo en cualquier momento (02/12/2026). */
+      tramos[claveCorte(c)] = { inicio: t, dura: c.dura, antes: c.antes, despues: c.despues, marcado: Boolean(c.marcado) };
       t += c.dura;
     }
     return { completo: abierto.url.replace(/^https?:\/\/[^/]+/, ""), tramos };

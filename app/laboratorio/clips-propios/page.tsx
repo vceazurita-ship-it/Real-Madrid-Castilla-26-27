@@ -402,7 +402,11 @@ export default function ClipsPropiosPage() {
                     candidatos={jugador.candidatos ?? []}
                     edicion={edicion}
                     montaje={jugador.montaje}
-                    vista={{ clips: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, `${enApp(c.ruta)}?v=${encodeURIComponent(jugador.en ?? "")}`])) }}
+                    vista={{
+                      clips: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, `${enApp(c.ruta)}?v=${encodeURIComponent(jugador.en ?? "")}`])),
+                      /* Sin `dura`: el clip suelto se mide al cargarlo (el vídeo de verdad, con su marca). */
+                      medidas: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, { antes: c.antes, despues: c.despues, marcado: Boolean(c.marcado) }])),
+                    }}
                     onGuardado={(e) => guardaEdicion(claveEd, e)}
                     onMontado={recarga}
                     onCerrar={() => setEditando(false)}

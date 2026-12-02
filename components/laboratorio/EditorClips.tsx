@@ -15,7 +15,8 @@
  *   a poner y los segundos antes y después de la acción.
  * - El capítulo y el rótulo de cada clip, editables con el lápiz (30/11/2026);
  *   «Por defecto» vuelve a los del montaje.
- * - «Marcar al jugador»: la imagen grande; se toca al jugador y se guardan el
+ * - «Marcar al jugador»: el clip en vídeo (02/12/2026: se para en cualquier
+ *   momento) o la foto; se toca al jugador y se guardan el
  *   punto y el instante. «No se le ve» lo saca de los pendientes sin marca.
  * - «Pedir más clips»: candidatos de Opta que no entraron, para elegir.
  * - Se guarda solo (en /api/opta/clips-edicion) y «Volver a montar» deja el
@@ -50,12 +51,20 @@ import {
   type CorteEditado,
   type EdicionClips,
   type MontajeHecho,
+  type EfectosCorte,
+  type MedidaMontada,
   type PuntoJugador,
   type SeccionClips,
+  tDesdeVisto,
+  vistoDesdeT,
 } from "@/lib/clips-edicion";
 
 /** Cómo se ve cada clip montado: un trozo del vídeo completo (rival) o su propio fichero (los nuestros). */
-export type VistaClips = { completo: string; tramos: Record<string, { inicio: number; dura: number }> } | { clips: Record<string, string> };
+/* 02/12/2026: con lo que se montó de cada clip (segundos y si llevaba marca), para marcar en cualquier momento del vídeo. */
+export type MedidaVista = { antes?: number; despues?: number; marcado?: boolean };
+export type VistaClips =
+  | { completo: string; tramos: Record<string, { inicio: number; dura: number } & MedidaVista> }
+  | { clips: Record<string, string>; medidas?: Record<string, MedidaVista & { dura?: number }> };
 
 const minuto = (segundo: number) => `${Math.floor(segundo / 60) + 1}'`;
 const fechaCorta = (iso?: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
@@ -233,6 +242,19 @@ export function EditorClips({
     }
   };
   const srcVista = "completo" in vista ? vista.completo : viendo ? vista.clips[viendo] : undefined;
+
+  /* El clip montado de un corte, para marcar sobre el vídeo (02/12/2026). */
+  const clipDe = (c: CorteEditado): ClipParaMarcar | null => {
+    if ("tramos" in vista) {
+      const t = vista.tramos[c.clave];
+      if (!t) return null;
+      return { src: vista.completo, inicio: t.inicio, dura: t.dura, antes: t.antes ?? c.antes, despues: t.despues ?? c.despues, marcado: Boolean(t.marcado) };
+    }
+    const src = vista.clips[c.clave];
+    if (!src) return null;
+    const m = vista.medidas?.[c.clave];
+    return { src, inicio: 0, dura: m?.dura, antes: m?.antes ?? c.antes, despues: m?.despues ?? c.despues, marcado: Boolean(m?.marcado) };
+  };
   const enMontaje = (c: CorteEditado) => ("tramos" in vista ? Boolean(vista.tramos[c.clave]) : Boolean(vista.clips[c.clave]));
 
   const corteMarcando = lista.find((c) => c.clave === marcando) ?? null;
@@ -526,11 +548,12 @@ export function EditorClips({
           key={corteMarcando.clave}
           corte={corteMarcando}
           foto={fotos[corteMarcando.clave]}
+          clip={clipDe(corteMarcando)}
           nombre={nombre}
           quedan={faltan.filter((c) => c.clave !== corteMarcando.clave && fotos[c.clave]).length}
           onCerrar={() => setMarcando(null)}
-          onGuarda={(punto, sinJugador, siguiente) => {
-            const nueva = cambiaCorte(lista, corteMarcando.clave, { punto, sinJugador }, seccion);
+          onGuarda={(punto, sinJugador, siguiente, efectos) => {
+            const nueva = cambiaCorte(lista, corteMarcando.clave, { punto, sinJugador, ...(efectos ? { efectos } : {}) }, seccion);
             cambia(nueva);
             const otro = siguiente ? faltaMarcar(nueva).find((c) => fotos[c.clave]) : null;
             setMarcando(otro ? otro.clave : null);
@@ -560,9 +583,23 @@ export function EditorClips({
 /*  MARCAR AL JUGADOR                                                  */
 /* ------------------------------------------------------------------ */
 
+/** El clip montado sobre el que se marca: un trozo del completo (rival) o su fichero (los nuestros). */
+type ClipParaMarcar = { src: string; inicio: number; dura?: number; antes: number; despues: number; marcado: boolean };
+
+/** Los tres estilos de marca: los dos efectos del canal o el de antes (congelado con aro y nombre). */
+const ESTILOS_MARCA: { clave: string; nombre: string; efectos: EfectosCorte | undefined }[] = [
+  { clave: "canal", nombre: "Haz a cámara lenta + pausa con lupa", efectos: undefined },
+  { clave: "pausa", nombre: "Sólo pausa con lupa", efectos: { haz: false } },
+  { clave: "antes", nombre: "Como antes (aro y nombre)", efectos: { pausa: false, haz: false } },
+];
+const estiloDe = (e?: EfectosCorte) => (e?.pausa === false ? "antes" : e?.haz === false ? "pausa" : "canal");
+
+const conSigno = (t: number) => `${t > 0 ? "+" : t < 0 ? "−" : ""}${Math.abs(t).toFixed(1).replace(".", ",")} s`;
+
 function MarcaJugador({
   corte,
   foto,
+  clip,
   nombre,
   quedan,
   onCerrar,
@@ -570,45 +607,193 @@ function MarcaJugador({
 }: {
   corte: CorteEditado;
   foto: string;
+  clip: ClipParaMarcar | null;
   nombre: string;
   quedan: number;
   onCerrar: () => void;
-  onGuarda: (punto: PuntoJugador | null, sinJugador: boolean, siguiente: boolean) => void;
+  onGuarda: (punto: PuntoJugador | null, sinJugador: boolean, siguiente: boolean, efectos?: EfectosCorte) => void;
 }) {
   const [punto, setPunto] = useState<PuntoJugador | null>(corte.punto ?? null);
+  const [estilo, setEstilo] = useState(estiloDe(corte.efectos));
+  /* Con vídeo (02/12/2026): se para donde se quiera y se toca al jugador en ese instante. */
+  const [conVideo, setConVideo] = useState(Boolean(clip));
+  const video = useRef<HTMLVideoElement>(null);
+  const [visto, setVisto] = useState(0);
+  const [dura, setDura] = useState(clip?.dura ?? 0);
+  const [enMarcha, setEnMarcha] = useState(false);
+
+  /* Lo que se montó (con su marca de entonces) para pasar del segundo que se ve a `t` y al revés. */
+  const medida: MedidaMontada | null = clip ? { antes: clip.antes, despues: clip.despues, dura: dura || clip.antes + clip.despues, marcado: clip.marcado, tMarca: corte.punto?.t ?? 0 } : null;
+  const tMin = -corte.antes + 0.2;
+  const tMax = corte.despues - 0.2;
+  const tVisto = medida ? Math.round(tDesdeVisto(visto, medida) * 10) / 10 : 0;
+  const fueraDelClip = tVisto < tMin || tVisto > tMax;
+
+  const ve = (s: number) => {
+    const v = video.current;
+    if (!v || !clip) return;
+    const limite = dura || v.duration - clip.inicio || 0;
+    const x = Math.min(Math.max(0, s), Math.max(0, limite - 0.05));
+    v.currentTime = clip.inicio + x;
+    setVisto(x);
+  };
+
+  const alCargar = () => {
+    const v = video.current;
+    if (!v || !clip) return;
+    const d = clip.dura ?? Math.max(0, v.duration - clip.inicio);
+    setDura(d);
+    const m = { antes: clip.antes, despues: clip.despues, dura: d, marcado: clip.marcado, tMarca: corte.punto?.t ?? 0 };
+    const s = vistoDesdeT(corte.punto?.t ?? 0, m);
+    v.currentTime = clip.inicio + s;
+    setVisto(s);
+  };
+
+  const marcha = () => {
+    const v = video.current;
+    if (!v) return;
+    if (v.paused) void v.play().catch(() => undefined);
+    else v.pause();
+  };
 
   const toca = (e: React.MouseEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    setPunto({ x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, t: 0 });
+    const x = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 1000) / 1000;
+    const y = Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 1000) / 1000;
+    if (conVideo && clip) {
+      const v = video.current;
+      if (v && !v.paused) v.pause();
+      const t = Math.min(tMax, Math.max(tMin, tVisto));
+      setPunto({ x, y, t });
+      return;
+    }
+    setPunto({ x, y, t: punto?.t ?? 0 });
   };
+
+  const efectos = ESTILOS_MARCA.find((e) => e.clave === estilo)?.efectos;
+  const guarda = (siguiente: boolean) => onGuarda(punto, false, siguiente, efectos ?? {});
+  /* El aro se ve en el instante marcado (con vídeo) o siempre (con la foto). */
+  const aroVisible = punto && (!conVideo || Math.abs(tVisto - punto.t) < 0.15);
 
   return (
     <div className="modal-veil fixed inset-0 z-[90] flex items-center justify-center p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={`Marcar a ${nombre}`}>
-      <div className="w-full max-w-4xl rounded-2xl border border-white/10 bg-[#0B0F14] p-3 text-white shadow-2xl sm:p-4">
+      <div className="max-h-[96vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#0B0F14] p-3 text-white shadow-2xl sm:p-4">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-black">Toca a {nombre}</h3>
             <p className="text-[12px] text-white/55">
               {corte.titulo ? `${corte.titulo} · ` : ""}
-              {corte.que} · {minuto(corte.segundo)} · el instante de la acción. El vídeo se para aquí un segundo con el aro y su nombre.
+              {corte.que} · {minuto(corte.segundo)} ·{" "}
+              {conVideo ? "para el vídeo donde quieras y tócalo: la marca sale en ese instante." : "el instante de la acción."}
             </p>
           </div>
           <button type="button" onClick={onCerrar} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/15 text-white/70" aria-label="Cerrar">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <button type="button" onClick={toca} className="relative mt-3 block w-full cursor-crosshair overflow-hidden rounded-xl border border-white/10 bg-black" aria-label="Imagen del clip: toca al jugador">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enApp(foto)} alt="" className="aspect-video w-full select-none object-contain" draggable={false} />
-          {punto && (
+
+        {clip && (
+          <div className="mt-2 inline-flex rounded-lg border border-white/15 p-0.5 text-[12px]">
+            <button type="button" onClick={() => setConVideo(true)} className={`min-h-8 rounded-md px-2.5 font-semibold ${conVideo ? "bg-[#C8A96B] text-[#0B0F14]" : "text-white/70"}`}>
+              En el vídeo
+            </button>
+            <button type="button" onClick={() => setConVideo(false)} className={`min-h-8 rounded-md px-2.5 font-semibold ${!conVideo ? "bg-[#C8A96B] text-[#0B0F14]" : "text-white/70"}`}>
+              En la foto
+            </button>
+          </div>
+        )}
+
+        <div className="relative mt-2 overflow-hidden rounded-xl border border-white/10 bg-black">
+          {conVideo && clip ? (
+            <video
+              ref={video}
+              src={clip.src}
+              playsInline
+              muted
+              preload="auto"
+              className="aspect-video w-full select-none object-contain"
+              onLoadedMetadata={alCargar}
+              onPlay={() => setEnMarcha(true)}
+              onPause={() => setEnMarcha(false)}
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                const s = v.currentTime - clip.inicio;
+                if (dura && s >= dura - 0.05 && !v.paused) {
+                  v.pause();
+                  ve(dura - 0.05);
+                  return;
+                }
+                setVisto(s);
+              }}
+            />
+          ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={enApp(foto)} alt="" className="aspect-video w-full select-none object-contain" draggable={false} />
+          )}
+          <button type="button" onClick={toca} className="absolute inset-0 block cursor-crosshair" aria-label="Toca al jugador" />
+          {aroVisible && (
             <span className="pointer-events-none absolute" style={{ left: `${punto.x * 100}%`, top: `${punto.y * 100}%` }}>
               <span className="absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#C8A96B] shadow-[0_0_0_2px_rgba(0,0,0,0.6)]" />
               <span className="absolute -translate-x-1/2 -translate-y-[2.6rem] whitespace-nowrap rounded border border-[#C8A96B] bg-[#0B0F14] px-1.5 py-0.5 text-[11px] font-bold uppercase text-white">{nombre}</span>
             </span>
           )}
-        </button>
+        </div>
+
+        {conVideo && clip && (
+          <div className="mt-2 space-y-1.5">
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.1, dura)}
+              step={0.04}
+              value={Math.min(visto, dura || visto)}
+              onChange={(e) => ve(Number(e.target.value))}
+              className="w-full accent-[#C8A96B]"
+              aria-label="Momento del clip"
+            />
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+              <button type="button" onClick={marcha} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/20 px-2.5 font-semibold">
+                {enMarcha ? "Pausa" : <><Play className="h-3.5 w-3.5" /> Ver</>}
+              </button>
+              {[-1, -0.1, 0.1, 1].map((d) => (
+                <button key={d} type="button" onClick={() => ve(visto + d)} className="min-h-9 rounded-lg border border-white/15 px-2 font-semibold tabular-nums text-white/80" aria-label={`${d > 0 ? "Adelantar" : "Atrasar"} ${Math.abs(d)} s`}>
+                  {d > 0 ? "+" : "−"}
+                  {String(Math.abs(d)).replace(".", ",")}
+                </button>
+              ))}
+              <button type="button" onClick={() => medida && ve(vistoDesdeT(0, medida))} className="min-h-9 rounded-lg border border-white/15 px-2.5 font-semibold text-white/80">
+                Instante de la acción
+              </button>
+              {punto && (
+                <button type="button" onClick={() => medida && ve(vistoDesdeT(punto.t, medida))} className="min-h-9 rounded-lg border border-[#C8A96B]/50 px-2.5 font-semibold text-[#E2CB94]">
+                  Ir a la marca
+                </button>
+              )}
+              <span className={`ml-auto tabular-nums ${fueraDelClip ? "text-amber-200" : "text-white/60"}`}>
+                {fueraDelClip ? "fuera del clip: se marca en el borde" : `${conSigno(tVisto)} desde la acción`}
+                {punto ? ` · marca en ${conSigno(punto.t)}` : ""}
+              </span>
+            </div>
+            {clip.marcado && <p className="text-[11px] text-white/40">El vídeo trae la marca de antes (cámara lenta y pausa); el instante se cuenta sin ellas.</p>}
+          </div>
+        )}
+
+        {/* Cómo sale la marca en el vídeo */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="text-white/55">Cómo sale:</span>
+          {ESTILOS_MARCA.map((e) => (
+            <button
+              key={e.clave}
+              type="button"
+              onClick={() => setEstilo(e.clave)}
+              className={`min-h-9 rounded-lg border px-2.5 font-semibold ${estilo === e.clave ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#E2CB94]" : "border-white/15 text-white/70"}`}
+              aria-pressed={estilo === e.clave}
+            >
+              {e.nombre}
+            </button>
+          ))}
+        </div>
+
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => onGuarda(null, true, quedan > 0)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/20 px-3 text-sm font-semibold text-white/80">
             <EyeOff className="h-4 w-4" /> No se le ve
@@ -619,11 +804,11 @@ function MarcaJugador({
             </button>
           )}
           <div className="ml-auto flex flex-wrap gap-2">
-            <button type="button" disabled={!punto} onClick={() => onGuarda(punto, false, false)} className="inline-flex min-h-10 items-center rounded-lg border border-[#C8A96B]/60 px-3 text-sm font-bold text-[#E2CB94] disabled:opacity-40">
+            <button type="button" disabled={!punto} onClick={() => guarda(false)} className="inline-flex min-h-10 items-center rounded-lg border border-[#C8A96B]/60 px-3 text-sm font-bold text-[#E2CB94] disabled:opacity-40">
               Guardar
             </button>
             {quedan > 0 && (
-              <button type="button" disabled={!punto} onClick={() => onGuarda(punto, false, true)} className="inline-flex min-h-10 items-center rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-40">
+              <button type="button" disabled={!punto} onClick={() => guarda(true)} className="inline-flex min-h-10 items-center rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-40">
                 Guardar y siguiente ({quedan})
               </button>
             )}
