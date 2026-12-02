@@ -193,7 +193,7 @@ const EN_OBRAS = "Todavía estamos haciendo cambios"
 |   Datos y liga — consulta: datos, clasificación, scout y otras ligas.
 |   Identidad — la referencia.
 |   Club — calendario, material, tareas y lo que no es trabajo.
-|   Admin — sólo el administrador (laboratorios de clips, escudos, CSV…).
+|   Admin — sólo el administrador (laboratorios de clips, CSV…).
 |
 | Los nombres dicen lo que hay (01/12/2026, aprobado por el analista). Cada
 | entrada lleva `claves`: el nombre de antes y las palabras con que se busca
@@ -368,6 +368,8 @@ export const SECCIONES: Seccion[] = [
     entradas: [
       { href: "/calendar_general", label: "Calendario del club", icon: CalendarCog, claves: ["Calendario Operativa", "operativa"] },
       { href: "/general", label: "Material semanal", icon: Database, claves: ["Repositorio semanal", "repositorio", "documentos"] },
+      /* Los escudos son mantenimiento del club, no un laboratorio (11/10/2026); para todo el staff desde el 02/12/2026. */
+      { href: "/laboratorio/escudos", label: "Escudos de la liga", icon: Medal, claves: ["escudos", "logos"] },
       /* Las tareas con alerta, con su barra de Operativa como /general (30/10/2026). */
       { href: "/alertas", label: "Tareas y alertas", icon: AlarmClock, claves: ["tareas", "avisos", "mis tareas"] },
       { href: "/quiniela", label: "Quiniela", icon: Trophy, claves: ["Quiniela de la Semana"] },
@@ -382,8 +384,6 @@ export const SECCIONES: Seccion[] = [
          26/11/2026: «todo en zona de laboratorio de clips rivales o laboratorio de clips individuales propios». */
       { href: "/laboratorio/jugadores-rival", label: "Clips del rival", icon: Film, soloAdmin: true, claves: ["Laboratorio de clips rivales", "vídeo jugador rival"] },
       { href: "/laboratorio/clips-propios", label: "Clips propios", icon: Video, soloAdmin: true, claves: ["Laboratorio de clips individuales propios"] },
-      /* Los escudos son mantenimiento del club, no un laboratorio (11/10/2026). */
-      { href: "/laboratorio/escudos", label: "Escudos de la liga", icon: Medal, soloAdmin: true, claves: ["escudos"] },
       { href: "/data-center", label: "Subir CSV", icon: Upload, soloAdmin: true, claves: ["Centro de Datos", "CSV"] },
     ],
   },

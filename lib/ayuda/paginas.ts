@@ -6095,7 +6095,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
-          { que: "Dónde está", es: "En el menú, sección «Admin», como «Escudos de la liga». Antes estaba en «Operativa» como «Escudos de la liga». Sólo la ve el administrador. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
+          { que: "Dónde está", es: "En el menú, sección «Club», como «Escudos de la liga», para todo el staff (desde el 02/12/2026; antes, en «Admin» y sólo el administrador). El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Enlaces de cada escudo", es: "En el móvil se ven Ficha y Sus goles; ABP, Plan y Quiniela tras «Más»" },
         ],
@@ -6139,7 +6139,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si el documento del informe no está bajado al día, puede faltar algún equipo: la caja ámbar dice cuáles.",
       "Los nombres van como en la quiniela (lib/equipos/nombres.ts), no como los escribe BeSoccer.",
     ],
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
   },
 
   /* ==================== ANÁLISIS DE FALTAS (12/11/2026) ==================== */
