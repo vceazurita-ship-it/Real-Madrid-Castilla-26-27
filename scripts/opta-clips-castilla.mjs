@@ -94,6 +94,17 @@ const arg = (n) => {
 const PARTIDO = arg("partido");
 const VER = process.argv.includes("--ver");
 const REHACER = process.argv.includes("--rehacer");
+/*
+| MODO HUDL (02/12/2026, el analista: «certeza absoluta»). Cuando el vídeo de
+| Opta no sirve (el Majadahonda vino de una cámara Veo sin marcador y descuadrado),
+| los clips se cortan de NUESTRO vídeo de Hudl: HUDL_DIR=<carpeta de
+| scripts/hudl-partido.mjs> (timeline-hudl.json + hls.json). El segundo de cada
+| acción = inicio de su parte en el timeline («Periods») + segundo de Opta +
+| desfase medido. El desfase se mide aquí mismo: cada acción de Opta de los
+| nuestros contra la más cercana DEL MISMO JUGADOR etiquetada en Hudl. Si menos
+| del 70 % cuadra a ±3 s de la mediana en alguna parte, no se corta nada.
+*/
+const HUDL_DIR = process.env.HUDL_DIR || "";
 const SOLO = arg("solo");
 const RECOMPONE = process.argv.includes("--recompone");
 
@@ -400,16 +411,25 @@ const guarda = async () => {
 };
 
 const previo = doc.partidos[partido.partido];
-doc.partidos[partido.partido] = { ...partido, jugadores: previo?.jugadores ?? [], ...(previo?.sinReloj ? { sinReloj: true } : {}) };
+doc.partidos[partido.partido] = { ...partido, jugadores: previo?.jugadores ?? [], ...(previo?.sinReloj ? { sinReloj: true } : {}), ...(previo?.fuente ? { fuente: previo.fuente } : {}) };
+/* Ya se vio que el vídeo de Opta no trae marcador: no se vuelve a bajar en cada pasada, se va directo a Hudl (al final). */
+const yaSinReloj = Boolean(previo?.sinReloj) && !HUDL_DIR;
 const ficha = doc.partidos[partido.partido];
 
 TMP = fs.mkdtempSync(path.join(os.tmpdir(), "clips-castilla-"));
 if (FUENTE) fs.copyFileSync(FUENTE, path.join(TMP, "fuente.ttf"));
 
+const hudl = HUDL_DIR ? await preparaHudl() : null;
+if (hudl) {
+  ficha.fuente = "hudl";
+  delete ficha.sinReloj;
+}
+
 let hechos = 0;
 let clipsTotal = 0;
 let bytesTotal = 0;
 for (const j of elegidos) {
+  if (yaSinReloj) break;
   const ya = ficha.jugadores.find((x) => x.playerId === j.id);
   if (ya && ya.version === VERSION && !REHACER) {
     console.log(`  · ${j.nombre}: ya está (${ya.clips.length} clips)`);
@@ -476,14 +496,19 @@ for (const j of elegidos) {
   */
   let brutos;
   try {
-    brutos = await pideBrutos({ dir: TMP, cortes: clips, pide: (c, a, d) => opta.video({ partido: partido.partido, fecha: partido.fecha, parte: c.parte, segundo: c.segundo, tipo: c.tipo }, a, d) });
+    brutos = await pideBrutos({
+      dir: TMP,
+      cortes: clips,
+      pide: HUDL_DIR ? (c, a, d) => hudl.tramo(c, a, d, j.nombre) : (c, a, d) => opta.video({ partido: partido.partido, fecha: partido.fecha, parte: c.parte, segundo: c.segundo, tipo: c.tipo }, a, d),
+    });
   } catch (e) {
     if (!e.sesion) throw e;
     await guarda();
     opta.cierra();
     await fin(8, `la sesión de Opta ha caducado tras ${hechos} jugadores: entra en ProVision en el Chrome de Opta del club`);
   }
-  const salta = await saltos({ dir: TMP, brutos });
+  /* Con Hudl el tramo ya empieza donde toca (segundo exacto): sólo se quita lo pedido de más por redondear. */
+  const salta = HUDL_DIR ? Object.assign(brutos.map((b) => Math.round((Math.ceil(b.c.antes) - b.c.antes) * 100) / 100), { leidos: brutos.length }) : await saltos({ dir: TMP, brutos });
   /*
   | CERTEZA ABSOLUTA (02/12/2026, el analista: «hay muchas acciones que no son
   | del jugador»). El Majadahonda vino de una cámara Veo, sin marcador: no se
@@ -646,4 +671,118 @@ if (!VER) {
   }
 }
 await guarda();
+
+/*
+| Sin marcador en el vídeo de Opta (02/12/2026): se baja solo el timeline y el
+| vídeo de Hudl del partido y se vuelve a lanzar en modo Hudl, que mide el
+| desfase y no corta nada si no cuadra. Necesita el Chrome de Hudl del club.
+*/
+if (ficha.sinReloj && !HUDL_DIR && !VER) {
+  const { spawnSync } = await import("node:child_process");
+  const carpeta = path.join(process.cwd(), ".cache", "hudl-clips", partido.partido);
+  fs.mkdirSync(carpeta, { recursive: true });
+  console.log("Vídeo de Opta sin marcador: se cortan de nuestro vídeo de Hudl");
+  const h = spawnSync(process.execPath, ["scripts/hudl-partido.mjs", "--fecha", partido.fecha, "--salida", carpeta], { stdio: "inherit" });
+  if (h.status === 0) {
+    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--partido", partido.partido], { stdio: "inherit", env: { ...process.env, HUDL_DIR: carpeta } });
+    await fin(r.status ?? 1, `vs ${partido.rival} (${partido.fecha}): sin marcador en Opta; cortados de Hudl (código ${r.status})`);
+  }
+  await fin(0, `vs ${partido.rival} (${partido.fecha}): sin marcador en Opta y Hudl aún no tiene el partido (código ${h.status}); se vuelve a mirar en la próxima pasada`);
+}
 await fin(0, `vs ${partido.rival} (${partido.fecha}): ${hechos} jugadores, ${clipsTotal} clips, ${(bytesTotal / 1e6).toFixed(1)} MB${borrados ? `; ${borrados} ficheros de partidos viejos borrados` : ""}`);
+
+/* ------------------------------------------------------------------ */
+/*  MODO HUDL                                                          */
+/* ------------------------------------------------------------------ */
+
+async function preparaHudl() {
+  const req = createRequire(import.meta.url);
+  const { leeTimeline } = req("./partido/comun.cjs");
+  const { abreHudl, cabecerasPara } = await import("./hudl-chrome.mjs");
+  const tl = leeTimeline(HUDL_DIR);
+  const hls = JSON.parse(fs.readFileSync(path.join(HUDL_DIR, "hls.json"), "utf8"));
+  const inicios = [];
+  hls.dur.reduce((t, d, i) => ((inicios[i] = t), t + d), 0);
+  const trozoDe = (seg) => {
+    let i = 0;
+    while (i + 1 < inicios.length && inicios[i + 1] <= seg) i += 1;
+    return i;
+  };
+  const sinDorsal = (n) => llano(String(n).replace(/^\d+\.\s*/, ""));
+  const hudlJug = [...new Set(tl.acciones.map((a) => a.jug))].filter((n) => tl.esNuestro(n));
+  /* El nombre de Hudl de un jugador de Opta: el nombre entero o, si Hudl sólo pone el apellido, ése (y si hay dos, el de su nombre de pila). */
+  const enHudl = (nombre) => {
+    const full = llano(nombre);
+    const exacto = hudlJug.find((h) => sinDorsal(h) === full);
+    if (exacto) return exacto;
+    const conte = hudlJug.filter((h) => full.includes(sinDorsal(h)) || sinDorsal(h).includes(full.split(" ").slice(-1)[0]));
+    const conPila = conte.filter((h) => sinDorsal(h).includes(full.split(" ")[0]));
+    const soloApellido = conte.filter((h) => sinDorsal(h).split(" ").length === 1);
+    return conPila[0] ?? (soloApellido.length === 1 ? soloApellido[0] : conte.length === 1 ? conte[0] : null);
+  };
+  const inicio = (parte) => (parte === 2 ? tl.inicioT2 : tl.inicioT1) / 1000;
+  const base = (parte) => (parte === 2 ? 2700 : 0);
+  const enVideo = (c, desfase) => inicio(c.parte) + (c.segundo - base(c.parte)) + desfase;
+
+  /* El desfase por parte, medido con las acciones de los elegidos en el evento a evento de Opta. */
+  const deltas = { 1: [], 2: [] };
+  for (const j of elegidos) {
+    const h = enHudl(j.nombre);
+    if (!h) continue;
+    const tH = tl.acciones.filter((a) => a.jug === h).map((a) => a.t / 1000);
+    for (const c of eventos.filter((e) => String(e.jugadorId) === String(j.id))) {
+      const v = enVideo(c, 0);
+      let mejor = Infinity;
+      for (const t of tH) if (Math.abs(t - v) < Math.abs(mejor)) mejor = t - v;
+      if (Number.isFinite(mejor) && Math.abs(mejor) < 30) deltas[c.parte === 2 ? 2 : 1].push(mejor);
+    }
+  }
+  const desfase = {};
+  for (const parte of [1, 2]) {
+    const d = deltas[parte].sort((a, b) => a - b);
+    if (d.length < 10) await fin(1, `modo Hudl: sólo ${d.length} acciones para medir la parte ${parte}; no se corta sin certeza`);
+    const med = d[Math.floor(d.length / 2)];
+    const cuadran = d.filter((x) => Math.abs(x - med) <= 3).length / d.length;
+    console.log(`Hudl · parte ${parte}: desfase ${med.toFixed(1)} s · ${Math.round(cuadran * 100)} % de ${d.length} acciones a ±3 s`);
+    if (cuadran < 0.7) await fin(1, `modo Hudl: en la parte ${parte} sólo cuadra el ${Math.round(cuadran * 100)} %; no se corta sin certeza`);
+    desfase[parte] = med;
+  }
+
+  const nav = await abreHudl();
+  const cab = await cabecerasPara(nav, hls.base + (hls.init ?? hls.segs[0]));
+  const baja = async (nombre) => {
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await fetch(hls.base + nombre, { headers: cab });
+        if (r.ok) return Buffer.from(await r.arrayBuffer());
+      } catch {
+        /* reintento */
+      }
+    }
+    throw new Error(`no baja ${nombre}`);
+  };
+  const init = hls.init ? await baja(hls.init) : Buffer.alloc(0);
+  let n = 0;
+  return {
+    /* El tramo [acción − a, acción + d] del vídeo de Hudl, cortado al segundo exacto. */
+    async tramo(c, a, d) {
+      const v = enVideo(c, desfase[c.parte === 2 ? 2 : 1]);
+      const desde = Math.max(0, v - a);
+      const s0 = trozoDe(desde);
+      const s1 = trozoDe(desde + a + d);
+      try {
+        const partes = [init];
+        for (let s = s0; s <= s1; s++) partes.push(await baja(hls.segs[s]));
+        const crudo = path.join(TMP, `hudl-${n}.mp4`);
+        const exacto = path.join(TMP, `hudl-${n}-x.mp4`);
+        n += 1;
+        fs.writeFileSync(crudo, Buffer.concat(partes));
+        const error = await ffmpeg(["-ss", String(desde - inicios[s0]), "-i", crudo, "-t", String(a + d), "-an", ...INTERMEDIO, exacto], TMP);
+        fs.rmSync(crudo, { force: true });
+        return error ? { error: `Hudl: ${error.split(/\r?\n/)[0]}` } : { url: exacto };
+      } catch (e) {
+        return { error: `Hudl: ${e.message}` };
+      }
+    },
+  };
+}
