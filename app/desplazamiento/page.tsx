@@ -2677,7 +2677,8 @@ export default function DesplazamientoPage() {
 
             {/* ===================== PARTIDO ===================== */}
 
-            <div className="viaje-form mt-6 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            {/* 02/12/2026: a 1024 px la columna de botones se comía el desplegable del partido (26 px); con un mínimo, baja de línea si no cabe. */}
+            <div className="viaje-form mt-6 grid min-w-0 gap-3 xl:grid-cols-[minmax(16rem,1fr)_auto]">
               <div className="block min-w-0">
                 <span id="etiqueta-partido" className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">
                   Partido

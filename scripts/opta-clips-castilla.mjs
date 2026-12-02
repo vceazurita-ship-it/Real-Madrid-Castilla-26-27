@@ -521,6 +521,11 @@ for (const j of elegidos) {
   if (hayVision() && LUPA_AUTO) console.log(`      lupa automática: ${cortados.filter((x) => x.marca?.marcado).length} de ${cortados.length} clips marcados`);
   const buenos = [];
   for (const x of cortados) {
+    /* 02/12/2026 (Majadahonda): un clip que ffmpeg no llegó a escribir (m062) tumbaba la subida del jugador entero; se salta y siguen los demás. */
+    if (!fs.existsSync(path.join(TMP, x.m))) {
+      console.log(`      ${x.c.que ?? "clip"}: no se pudo cortar; se sigue con los demás`);
+      continue;
+    }
     const real = await duracion(TMP, x.m);
     if (real != null && real < 1) continue;
     buenos.push({ ...x.c, fichero: x.m, marcado: x.marca?.marcado ? (x.marca.quien ?? "auto") : null, dura: real != null ? Math.round(real * 100) / 100 : x.c.antes + x.c.despues });

@@ -114,7 +114,7 @@ function TextoLegible({ texto }: { texto: string }) {
     <>
       {frase}{" "}
       <details className="inline">
-        <summary className="inline cursor-pointer text-white/55 underline decoration-white/25 underline-offset-2 hover:text-white">Ver detalle</summary>
+        <summary className="inline-flex min-h-8 items-center cursor-pointer text-white/55 underline decoration-white/25 underline-offset-2 hover:text-white">Ver detalle</summary>
         <span className="mt-1 block max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-black/20 p-2 font-mono text-[11px] text-white/55 [overflow-wrap:anywhere]">
           {detalle}
         </span>

@@ -38,9 +38,10 @@ const modulos = fs.readFileSync(path.join(RAIZ, "lib", "modules.ts"), "utf8");
 const RUTAS = ["/", ...new Set([...modulos.matchAll(/href: "(\/[^"]*)"/g)].map((m) => m[1])), "/ajustes", "/jugadores", "/entrar"];
 
 /* 01/12/2026: «s23» = Samsung Galaxy S23 (360 x 780 CSS, DPR 3), el móvil del analista. --solo=s23,movil mide sólo esos. */
-const TODOS_ANCHOS = { s23: [360, 780, true], movil: [390, 844, true], tableta: [820, 1180, true], portatil: [1366, 900, false] };
+/* 02/12/2026 («que se vea bien en cualquier móvil y tableta»): también 320 (móviles pequeños), 412 (Android grandes), 768 (iPad en vertical) y 1024 (tableta en horizontal). */
+const TODOS_ANCHOS = { m320: [320, 640, true], s23: [360, 780, true], movil: [390, 844, true], a412: [412, 915, true], ipad: [768, 1024, true], tableta: [820, 1180, true], ipadh: [1024, 768, true], portatil: [1366, 900, false] };
 const SOLO = (process.argv.find((a) => a.startsWith("--solo=")) ?? "").slice(7).split(",").filter(Boolean);
-const ANCHOS = Object.fromEntries(Object.entries(TODOS_ANCHOS).filter(([k]) => (SOLO.length ? SOLO.includes(k) : k !== "s23")));
+const ANCHOS = Object.fromEntries(Object.entries(TODOS_ANCHOS).filter(([k]) => (SOLO.length ? SOLO.includes(k) : ["movil", "tableta", "portatil"].includes(k))));
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const FOTOS = process.argv.includes("--fotos");
@@ -82,7 +83,7 @@ const MIDE = `(() => {
     /* Una casilla dentro de su <label>: se pulsa toda la etiqueta, que es lo que se mide. */
     const etiqueta = el.matches("input[type=checkbox], input[type=radio]") ? el.closest("label")?.getBoundingClientRect() : null;
     const rr = etiqueta && etiqueta.width > r.width ? etiqueta : r;
-    if (pulsable && !sinToque && !enLinea && vw < 1000 && (rr.height + extra < 32 || rr.width + extra < 32) && r.width > 4) dedos.push(Math.round(r.width) + "x" + Math.round(r.height) + " " + quien(el));
+    if (pulsable && !sinToque && !enLinea && vw < 1100 && (rr.height + extra < 32 || rr.width + extra < 32) && r.width > 4) dedos.push(Math.round(r.width) + "x" + Math.round(r.height) + " " + quien(el));
     const texto = [...el.childNodes].filter((x) => x.nodeType === 3).map((x) => x.textContent.trim()).join(" ").trim();
     if (texto.length < 2) continue;
     const cs = getComputedStyle(el);
