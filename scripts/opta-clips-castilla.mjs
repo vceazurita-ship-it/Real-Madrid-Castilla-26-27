@@ -11,7 +11,7 @@
  *   node scripts/opta-clips-castilla.mjs --partido <gameId> uno en concreto
  *   node scripts/opta-clips-castilla.mjs --ver              dice qué haría, sin bajar nada
  *   node scripts/opta-clips-castilla.mjs --rehacer          vuelve a montar aunque ya esté
- *   node scripts/opta-clips-castilla.mjs --solo Cestero     sólo ese jugador (para probar)
+ *   node scripts/opta-clips-castilla.mjs --solo Cestero     sólo ese jugador (o varios: --solo "Cestero,Sergio,Roberto")
  *   node scripts/opta-clips-castilla.mjs --recompone        rehace el documento con lo que ya hay en B2 (sin cortar)
  *
  * 1. QUIÉNES. Los fijos (FIJOS: Cestero, Sergio Martínez, Roberto Martín) y
@@ -21,7 +21,9 @@
  * 2. CLIPS. TODAS sus acciones del evento a evento de ProVision (pases,
  *    regates, remates, duelos, entradas, recuperaciones, intercepciones,
  *    despejes, pérdidas). Las que van seguidas (≤ 6 s entre una y otra) van en
- *    el mismo clip: 4 s antes de la primera y 3 s después de la última.
+ *    el mismo clip: 8 s antes de la primera y 6 s después de la última
+ *    (02/12/2026, el analista: «3 o 4 segundos por delante y por detrás más»;
+ *    antes eran 4 y 3).
  *    Cada clip con su rótulo (jugador, qué hace, minuto) y su etiqueta
  *    (con balón · sin balón · pérdida) para filtrar en la página.
  * 3. CARÁTULA. La del club (lib/rivals/portada.ts, en Node con
@@ -71,10 +73,11 @@ const FIJOS = ["cestero", "sergio martinez", "roberto martin"];
 /* 02/12/2026 (el analista): 3 partidos, por el tope de 10 GB de Backblaze (~1 GB por partido antes de comprimir más). */
 const PARTIDOS_GUARDADOS = 3;
 const CARATULA_SEGUNDOS = 4;
-const ANTES = 4;
-const DESPUES = 3;
+/* 02/12/2026: 8 y 6 (eran 4 y 3) para ver la jugada entera. El tope sube lo mismo (16 → 23) para que las acciones se agrupen igual que antes. */
+const ANTES = 8;
+const DESPUES = 6;
 const JUNTA = 6;
-const TOPE_CLIP = 16;
+const TOPE_CLIP = 23;
 /* Sube cuando cambia la forma de los clips: se rehacen en la próxima pasada. */
 /*
 | c3 (26/11/2026, el analista: «no siempre son los jugadores y se marca el que no es»):
@@ -272,7 +275,7 @@ for (const [id, f] of delCastilla) {
   const nombre = String(f.jugador);
   const fijo = FIJOS.includes(llano(nombre));
   if (!fijo && !diez.has(id)) continue;
-  if (SOLO && !llano(nombre).includes(llano(SOLO))) continue;
+  if (SOLO && !SOLO.split(",").some((s) => s.trim() && llano(nombre).includes(llano(s)))) continue;
   if (!eventos.some((e) => e.jugadorId === id)) {
     console.log(`  · ${nombre}: no jugó`);
     continue;
