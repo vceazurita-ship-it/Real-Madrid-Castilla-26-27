@@ -5,7 +5,7 @@
  * scripts/faltas-datos.mjs a partir de los CSV de
  * Downloads/RMCF CASTILLA/ANALISIS FALTAS.
  *
- * Generado: 2026-11-30
+ * Generado: 2026-12-02
  */
 
 export type LadoFalta = "ofensivo" | "defensivo";
@@ -5368,14 +5368,24 @@ export const PARTIDOS: PartidoFaltas[] = [
     "id": "j14-rayo-majadahonda",
     "faltas": [
       {
+        "clip": "def-c01",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "T1 6:44 (min 7). Tras perder Aguado el balón en la frontal rival, Rober (20) derriba por detrás a Raúl Hernández (11) en la esquina del área del Rayo del lado de la cámara (su banda derecha) y el árbitro pita a las 6:46. entre = 4 del Castilla más atrás + Mestre, sacado por descarte porque 5 granates (Leiva y los que presionaban en el área) quedan por delante del balón y uno a su altura, la táctica no enseña la zona de Mestre (dudoso ±1).",
+        "minuto": ""
+      },
+      {
         "clip": "of-c01",
         "lado": "ofensivo",
         "zona": "campo propio",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 6. Mano de David del Pozo (del Rayo Majadahonda). Vídeo Hudl 5:37.",
-        "minuto": "5'39\"",
+        "entre": 2,
+        "nota": "Min 6 (TV 05:38): tras un despeje del Castilla Leiva (11) pelea el balón junto a la banda lejana con David del Pozo (6) y caen los dos, el árbitro pita falta del 6 (Hudl dice mano). Leiva coloca el balón para sacar rápido en su campo, a unos 20 m del medio campo (casi en el límite del tercio). Entre: sólo un jugador del Rayo cerca del medio campo y el portero, adelantado a unos 30 m de su portería (el resto estaba arriba tras su ataque), la parte izquierda del campo no se ve entera.",
+        "minuto": "5'39\" (táctica 5:30)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 337
@@ -5383,30 +5393,14 @@ export const PARTIDOS: PartidoFaltas[] = [
         "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j14-rayo-majadahonda-of-337.mp4"
       },
       {
-        "clip": "def-c01",
-        "lado": "defensivo",
-        "zona": "campo propio",
-        "carril": "derecha",
-        "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 7. Falta de Roberto Martín (del Castilla) sobre Raúl Hernández. Vídeo Hudl 6:41.",
-        "minuto": "6'44\"",
-        "hudl": {
-          "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
-          "seg": 402
-        },
-        "jugador": "Roberto Martín",
-        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j14-rayo-majadahonda-def-402.mp4"
-      },
-      {
         "clip": "of-c02",
         "lado": "ofensivo",
         "zona": "campo propio",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 21. Falta de Manín (del Rayo Majadahonda) sobre Jorge Cestero. Vídeo Hudl 20:10.",
-        "minuto": "20'12\"",
+        "entre": 10,
+        "nota": "Min 21 (TV 20:11-20:12): Cestero (6) protege el balón pegado a la banda lejana a la altura del área propia y Manín (19) le carga por detrás, falta. Se saca rápido en corto y el Castilla sale jugando por dentro (Rober, Ciria, Leiva). Entre: el Rayo presionaba arriba, en la táctica quedan 9 de campo claramente más cerca de su portería que el balón más el portero (no se ve, se da por hecho), no cuento al que comete ni al blanco que está a la altura del balón. Dudoso el instante exacto: el juego sigue un segundo antes del pitido.",
+        "minuto": "20'12\" (táctica 20:03)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1210
@@ -5420,9 +5414,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 23. Falta de Raúl Hernández (del Rayo Majadahonda) sobre Roberto Martín. Vídeo Hudl 22:15.",
-        "minuto": "22'17\"",
+        "entre": 10,
+        "nota": "Min 23 (TV 22:17): Rober (20) protege el balón junto a nuestro banderín de córner de la banda cercana (a pocos metros de nuestra línea de fondo) y Raúl Hernández (11) le derriba por detrás, falta. El Rayo tenía a casi todos en nuestro campo tras su ataque, en la TV no se ve el saque. Entre: 9 de campo del Rayo más cerca de su portería que el balón más el portero (no se ve en la táctica), dos de ellos (el 18 y otro) a sólo 5-8 m del balón, los cuento.",
+        "minuto": "22'17\" (táctica 22:08)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1335
@@ -5433,12 +5427,12 @@ export const PARTIDOS: PartidoFaltas[] = [
       {
         "clip": "of-c04",
         "lado": "ofensivo",
-        "zona": "campo propio",
+        "zona": "medio campo",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 24. Falta de Óscar Mesa (del Rayo Majadahonda) sobre Jorge Cestero. Vídeo Hudl 23:16.",
-        "minuto": "23'19\"",
+        "entre": 4,
+        "nota": "Min 24 (TV 23:20): Óscar Mesa (17) conduce pegado a la banda lejana y choca con Cestero (6) con Carvajal (19) encima, falta del 17 a unos 7-10 m del medio campo en nuestra mitad (no en el tercio propio como dice la propuesta). Cestero coloca el balón y Carvajal la saca en corto hacia Fortuny para seguir jugando. Entre: 3 del Rayo en su campo más el portero, dudo de un blanco de la banda cercana casi a la altura del balón (no lo cuento).",
+        "minuto": "23'19\" (táctica 23:09)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1397
@@ -5452,9 +5446,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 25. Falta de Raúl Hernández (del Rayo Majadahonda) sobre Diego Aguado. Vídeo Hudl 24:56.",
-        "minuto": "24'58\"",
+        "entre": 6,
+        "nota": "Sin TV (el tramo de Hudl no baja), vista sólo en la táctica: min 25, Raúl Hernández (11) entra con la pierna sobre Aguado (3) unos 5 m dentro de nuestro campo en el carril de la cámara y Aguado cae (1488-1490), el Castilla la pone en juego en corto unos segundos después (1497-1499). Entre: 5 blancos claramente por delante del balón hacia su portería más el portero (fuera de imagen), otro blanco a unos 5 m del balón por delante casi a su altura no lo cuento (podría ser 7), no cuento al 11.",
+        "minuto": "24'58\" (táctica 24:49)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1496
@@ -5465,11 +5459,11 @@ export const PARTIDOS: PartidoFaltas[] = [
         "clip": "of-c06",
         "lado": "ofensivo",
         "zona": "campo propio",
-        "carril": "centro",
+        "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 28. Falta de Sina (del Rayo Majadahonda) sobre Roberto Martín. Vídeo Hudl 27:01.",
-        "minuto": "27'04\"",
+        "entre": 8,
+        "nota": "Min 28 (TV 27:04): tras un saque de banda de Fortea (2) en la banda lejana, Sina (24) entra por detrás a Rober (20) a unos 30 m de nuestra portería y 10-15 m dentro de la banda lejana (carril derecho, no centro como dice Hudl), Rober queda en el suelo y Aguado (3) recoge el balón con la mano, el saque no se ve. Entre: el Rayo tenía a casi todos alrededor del balón, sólo 2 blancos más cerca de nuestra portería que el balón, cuento 7 de campo más el portero sin el 24, uno de ellos a 4-5 m casi a la altura del balón (podría ser 7), en la táctica el instante es 1611 (desfase d ≈ −15).",
+        "minuto": "27'04\" (táctica 26:54)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1622
@@ -5480,12 +5474,12 @@ export const PARTIDOS: PartidoFaltas[] = [
       {
         "clip": "of-c07",
         "lado": "ofensivo",
-        "zona": "campo rival",
+        "zona": "medio campo",
         "carril": "centro",
-        "distancia": "frontal",
-        "entre": null,
-        "nota": "T1 min 30. Falta de Manín (del Rayo Majadahonda) sobre Jorge Cestero. Vídeo Hudl 29:30.",
-        "minuto": "29'32\"",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Min 30 (TV 29:32): Cestero (6) conduce unos 10-12 m dentro del campo del Rayo y Manín (19) le entra en plancha, Cestero cae y el árbitro para el juego (no es frontal ni en el último tercio como dice la propuesta, es junto al círculo central, en la frontera entre el carril central y el derecho, el saque no se ve). Entre: los otros 9 de campo del Rayo están más cerca de su portería que el balón más el portero, dos de ellos a unos 6-8 m por delante en la banda lejana, los cuento (desfase d ≈ −14).",
+        "minuto": "29'32\" (táctica 29:23)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1770
@@ -5499,9 +5493,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 33. Falta de David del Pozo (del Rayo Majadahonda) sobre Alexis Ciria. Vídeo Hudl 32:59.",
-        "minuto": "33'01\"",
+        "entre": 5,
+        "nota": "Min 33 (TV 33:01-33:02): Ciria (17) conduce junto a la banda de la cámara unos 8 m dentro de nuestro campo y David del Pozo (6) lo agarra por detrás y lo tira, el balón se va hacia la banda y Aguado (3) saca rápido en corto (TV 33:04) para seguir la jugada con Rober y Ciria. Entre: 3 blancos en su campo más el portero, más un décimo blanco que no sale en la táctica y que por descarte está en su campo (lo cuento), el resto del Rayo estaba por delante del balón (desfase d ≈ −14).",
+        "minuto": "33'01\" (táctica 32:52)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1979
@@ -5515,9 +5509,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo rival",
         "carril": "derecha",
         "distancia": "media",
-        "entre": null,
-        "nota": "T1 min 36. Falta de Álvaro Leiva (del Castilla) sobre Ale Díez. Vídeo Hudl 35:09.",
-        "minuto": "35'11\"",
+        "entre": 1,
+        "nota": "T1 35:12 (min 36). Ale Díez (3) conduce pegado a la banda de la cámara y Leiva (11) lo derriba junto a la línea de fondo, fuera del área del Castilla cerca del banderín (falta lateral sin ángulo de tiro). entre = sólo Mestre, que está sobre la línea, el central más retrasado queda hacia el área pequeña a la altura aproximada del balón y no lo cuento (dudoso).",
+        "minuto": "35'11\" (táctica 35:02)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 2109
@@ -5531,9 +5525,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 38. Falta de David del Pozo (del Rayo Majadahonda) sobre Jesús Fortea. Vídeo Hudl 37:12.",
-        "minuto": "37'15\"",
+        "entre": 5,
+        "nota": "Min 38 (TV 37:14): tras un balón dividido de cabeza en la banda lejana, David del Pozo (6) derriba a Fortea (2) unos 8-10 m dentro del campo del Rayo, a pocos metros de la banda, el juego sigue un par de segundos hasta que el árbitro lo para (Ale Díez protesta con los brazos abiertos a las 37:17) y el saque no se ve. Entre: 4 blancos claramente más cerca de su portería que el balón (Ale Díez, el 4, el 5 y uno más en la banda lejana) más el portero, 3 blancos en el racimo a la altura del balón no los cuento, en la táctica el racimo se ve pequeño y oscuro y el instante sale por el gesto de protesta del 3 (2225, d ≈ −14, dudoso ±1).",
+        "minuto": "37'15\" (táctica 37:05)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 2233
@@ -5545,11 +5539,11 @@ export const PARTIDOS: PartidoFaltas[] = [
         "clip": "of-c10",
         "lado": "ofensivo",
         "zona": "medio campo",
-        "carril": "izquierda",
+        "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T1 min 39. Falta de Tarsi Aguado (del Rayo Majadahonda) sobre Jorge Cestero. Amarilla. Vídeo Hudl 38:46.",
-        "minuto": "38'49\"",
+        "entre": 7,
+        "nota": "Min 39 (TV 38:48-38:49): Cestero (6) pelea el balón con Tarsi Aguado (18) unos 5-10 m dentro del campo del Rayo y cae, el juego sigue un par de segundos con un blanco conduciendo y el árbitro lo para hacia las 38:52 (Hudl: amarilla al 18, no se ve en las imágenes). Entre: 6 blancos claramente más cerca de su portería que el balón más el portero (fuera de imagen), no cuento al 18 ni a los dos blancos a la altura del balón, carril entre centro e izquierda (algo hacia la banda de la cámara).",
+        "minuto": "38'49\" (táctica 38:39)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 2327
@@ -5563,9 +5557,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 46. Falta de Tarsi Aguado (del Rayo Majadahonda) sobre Jorge Cestero. Vídeo Hudl 45:50.",
-        "minuto": "45'45\"",
+        "entre": 9,
+        "nota": "Min 46 (TV 45:45): Cestero (6) recibe junto a la esquina de nuestra área por la banda lejana y Tarsi Aguado (18) le entra, Rober sigue un segundo con el balón y el árbitro señala a las 45:47, Cestero coloca el balón (Hudl: la saca en corto a Joan). Entre: por descarte, todo el Rayo menos el 18 y Manín (19, por detrás del balón) = 8 de campo más el portero, la táctica está muy lejos y no deja contar uno a uno (Jeremy Jorge, 10, casi a la altura del balón, lo cuento), seg_tactica aproximado ±2.",
+        "minuto": "45'45\" (táctica 45:37)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 2750
@@ -5579,9 +5573,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 47. Falta de Alexis Ciria (del Castilla) sobre David del Pozo. Vídeo Hudl 46:45.",
-        "minuto": "46'41\"",
+        "entre": 7,
+        "nota": "T2 46:41 (min 47). Ciria (17) derriba a David del Pozo (6) en la salida del Rayo, por el centro unos 15-20 m dentro de su campo (límite entre campo propio y medio campo). entre = 6 granates entre el balón y el medio campo (Rober y Joan entre ellos) + Mestre, que no sale en imagen, y 3 granates quedan por delante del balón.",
+        "minuto": "46'41\" (táctica 46:32)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 2806
@@ -5595,9 +5589,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 49. Falta de Raúl Hernández (del Rayo Majadahonda) sobre Diego Aguado. Vídeo Hudl 49:03.",
-        "minuto": "48'59\"",
+        "entre": 9,
+        "nota": "Min 49 (TV 48:59): Aguado (3) conduce pegado a la banda lejana y Raúl Hernández (11) lo derriba justo pasada la línea de medio campo, ya en campo del Rayo, el árbitro para el juego enseguida y Hudl la saca Ciria en corto para seguir jugando. Entre: todo el Rayo menos el 11 y Manín (19, por detrás del balón) = 8 de campo más el portero, dudoso Jeremy Jorge (10) en el círculo central sólo unos metros por delante del balón (lo cuento, sin él serían 8).",
+        "minuto": "48'59\" (táctica 48:50)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 2944
@@ -5611,9 +5605,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 52. Falta de Diego Aguado (del Castilla) sobre Sina. Vídeo Hudl 51:08.",
-        "minuto": "51'03\"",
+        "entre": 9,
+        "nota": "T2 51:03 (min 52). Tras el disparo de Fortuny que para Álvarez, Aguado (3) entra en el rechace dentro del área pequeña y arrolla a Sina (24), el árbitro pita falta en ataque y saca el Rayo desde su área. entre = todo el Castilla menos Aguado y Fortuny (que está más cerca de la portería rival), es decir 8 de campo + Mestre, por descarte porque en la táctica sólo se ve el racimo del área y el segundo exacto es aproximado (±1).",
+        "minuto": "51'03\" (táctica 50:55)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 3068
@@ -5627,15 +5621,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 53. Falta de Roberto Martín (del Castilla) sobre Jeremy Jorge. Vídeo Hudl 52:24.",
-        "minuto": "52'19\"",
-        "hudl": {
-          "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
-          "seg": 3144
-        },
-        "jugador": "Roberto Martín",
-        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j14-rayo-majadahonda-def-3144.mp4"
+        "entre": 5,
+        "nota": "T2 52:19 (min 53). Rober (20) va al suelo a por el balón ante Jeremy Jorge (10) unos 15 m dentro del campo del Rayo, en el carril de la cámara (izquierda del Rayo), el juego sigue un par de segundos con Fortea y el árbitro lo para a las 52:22-52:24, Fortea devuelve el balón. entre = Joan (5) y otros 3 granates por detrás del balón + Mestre, dos granates más quedan casi a la altura del balón y no los cuento (podría ser 6-7).",
+        "minuto": ""
       },
       {
         "clip": "of-c13",
@@ -5643,9 +5631,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 53. Falta de Manín (del Rayo Majadahonda) sobre Joan Martínez. Vídeo Hudl 52:53.",
-        "minuto": "52'49\"",
+        "entre": 8,
+        "nota": "Min 53 (TV 52:48): balón largo del Rayo a la banda lejana y Joan (5) y Manín (19) chocan en el salto a unos 30 m de nuestra portería, Joan queda en el suelo y Manín sigue con el balón hacia el área hasta que el árbitro lo para, Cestero saca la falta (Hudl). Entre: 7 blancos de campo claramente más cerca de su portería que el balón más el portero (fuera de imagen), no cuento a Manín ni a Jeremy Jorge (10, por detrás), falta uno del Rayo que no se ve (podría ser 9).",
+        "minuto": "52'49\" (táctica 52:40)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 3174
@@ -5659,9 +5647,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 56. Falta de Óscar Mesa (del Rayo Majadahonda) sobre Pol Fortuny. Vídeo Hudl 55:28.",
-        "minuto": "55'24\"",
+        "entre": 8,
+        "nota": "Min 56 (TV 55:23): Fortuny (10) recibe de Fortea junto a la banda de la cámara, unos metros pasado el medio campo ya en campo del Rayo, y Óscar Mesa (17) lo agarra y lo tira, el árbitro pita enseguida (Fortuny y otro granate protestan con los brazos en alto). Entre: 7 blancos de campo más cerca de su portería que el balón más el portero, no cuento al 17 ni a los dos que quedan por detrás, dudoso uno junto al círculo central casi a la altura del balón (lo cuento, sin él 7).",
+        "minuto": "55'24\" (táctica 55:15)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 3329
@@ -5675,9 +5663,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 60. Falta de Sina (del Rayo Majadahonda) sobre Pol Fortuny. Vídeo Hudl 59:17.",
-        "minuto": "59'13\"",
+        "entre": 4,
+        "nota": "Min 60 (TV 59:12-59:13): Fortuny (10) conduce en el círculo central, unos metros pasado el medio campo, y Sina (24) le entra y lo derriba, Fortuny queda sentado en el suelo y el árbitro pita (se para el juego antes de sacar). Entre: 3 de campo del Rayo claramente más cerca de su portería (dos hacia la banda lejana y Jeremy Jorge en la cercana) más el portero, no cuento a Sina ni al blanco que está a la altura del balón, el resto del Rayo queda por detrás tras su presión (dudoso ±1).",
+        "minuto": "59'13\" (táctica 59:04)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 3558
@@ -5691,9 +5679,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo rival",
         "carril": "izquierda",
         "distancia": "media",
-        "entre": null,
-        "nota": "T2 min 64. Falta de Ale Díez (del Rayo Majadahonda) sobre Álvaro Leiva. Amarilla. Vídeo Hudl 63:22.",
-        "minuto": "63'18\"",
+        "entre": 8,
+        "nota": "Min 64 (TV 63:17-63:18): Ciria da a Leiva (11) pegado a la banda lejana a unos 30 m de la línea de fondo y lo derriban en la disputa junto a la línea, Hudl dice Ale Díez (3) con amarilla pero en la TV en la disputa se ven Raúl Hernández (11) y otro blanco. Entre: 7 de campo del Rayo más cerca de su línea de fondo (6, 3, 18, tres en el área y Jeremy Jorge en el borde del área en la cercana) más el portero, coinciden TV y táctica, no cuento a los dos blancos de la disputa ni al 7, que queda por detrás.",
+        "minuto": "63'18\" (táctica 63:09)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 3803
@@ -5707,9 +5695,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 72. Falta de Gonzalo Calçada (del Rayo Majadahonda) sobre Daniel Yáñez. Vídeo Hudl 71:12.",
-        "minuto": "71'07\"",
+        "entre": 5,
+        "nota": "Min 72 (TV 71:06-71:07): tras despejar el Castilla un córner del Rayo, Yáñez (7) se lleva el rechace en la media luna de nuestra área y lo derriban (Hudl dice Calçada (7), en la TV en la disputa están un blanco y Jeremy Jorge (10), que se queda el balón), Yáñez queda en el suelo y el juego se para. Entre: 3 del Rayo por delante del balón a la vista más uno que se deduce atrás fuera de plano y el portero (no se ven en la táctica), los cuatro que seguían en nuestra área y los dos de la disputa no cuentan (dudoso ±1).",
+        "minuto": "71'07\" (táctica 70:59)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 4272
@@ -5723,9 +5711,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 76. Falta de Oscar Naasei (del Castilla) sobre Yuya. Vídeo Hudl 75:51.",
-        "minuto": "75'47\"",
+        "entre": 3,
+        "nota": "T2 75:45 (min 76). Tras la salida de Mestre, Óscar (21) conduce por la banda de enfrente y choca con Yuya (14), el árbitro pita falta del Castilla unos 8-10 m dentro del campo del Rayo, pegada a su banda derecha, con Yuya en el suelo. entre = 2 granates por detrás del balón (el central que se queda en el círculo de su campo y otro junto a la banda) + Mestre, un tercero queda 2-3 m por detrás del grupo casi a la altura del balón y no lo cuento (podría ser 4, segundo de la táctica ±1).",
+        "minuto": "75'47\" (táctica 75:38)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 4552
@@ -5739,9 +5727,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 77. Falta de Rachad Fettal (del Castilla) sobre Sina. Vídeo Hudl 76:46.",
-        "minuto": "76'41\"",
+        "entre": 9,
+        "nota": "T2 76:41 (min 77). Sina (24) conduce por el carril del lado de la cámara (izquierda del Rayo) y Rachad (9) lo derriba por detrás a unos 3-5 m del medio campo, dentro del campo del Rayo. entre = todo el Castilla salvo Rachad está por detrás del balón: 7 granates claros + Mestre + uno que sale de imagen por la izquierda (en el segundo anterior se ven los 10), otro granate queda casi en la línea de medio campo, pocos metros por detrás del balón, y no lo cuento (podría ser 10).",
+        "minuto": "76'41\" (táctica 76:33)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 4606
@@ -5755,9 +5743,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 82. Falta de David del Pozo (del Rayo Majadahonda) sobre Daniel Yáñez. Vídeo Hudl 81:42.",
-        "minuto": "81'37\"",
+        "entre": 4,
+        "nota": "Min 82 (TV 81:36-81:37): Fortea recupera y da a Yáñez (7), que conduce justo a la derecha del círculo central, unos 10-15 m pasado el medio campo, y David del Pozo (6) lo derriba entre dos blancos, Yáñez queda en el suelo. Hudl da el saque a Cestero unos 19 s después. Entre: 3 de campo del Rayo claramente más cerca de su portería más el portero, no cuento a los de la disputa ni a Jeremy Jorge (10), que está en la cercana a la altura del balón, dudo de un cuarto blanco en la banda lejana casi a la altura del balón (no lo cuento).",
+        "minuto": "81'37\" (táctica 81:29)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 4902
@@ -5770,10 +5758,10 @@ export const PARTIDOS: PartidoFaltas[] = [
         "lado": "ofensivo",
         "zona": "campo rival",
         "carril": "centro",
-        "distancia": "frontal",
-        "entre": null,
-        "nota": "T2 min 85. Falta de Óscar Mesa (del Rayo Majadahonda) sobre Daniel Yáñez. Vídeo Hudl 84:10.",
-        "minuto": "84'05\"",
+        "distancia": "media",
+        "entre": 5,
+        "nota": "Min 85 (TV 84:05-84:06): Joan mete el balón a Yáñez (7), que conduce de frente a unos 25-28 m de la portería del Rayo, unos metros por fuera de la media luna, y lo derriban entre Óscar Mesa (17) y David del Pozo (6), el árbitro señala a las 84:08 y Fortea (2) la saca rápido en corto a las 84:09, acaba en pérdida de Rachad y amarilla a Joan. Entre: 4 de campo del Rayo entre el balón y el área más el portero, dudo de un blanco casi a la altura del balón y de Jeremy Jorge (10) en la cercana (no los cuento), la propuesta decía frontal pero está lejos del borde del área y sin tiro claro.",
+        "minuto": "84'05\" (táctica 83:57)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5050
@@ -5787,9 +5775,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "centro",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 85. Falta de Joan Martínez (del Castilla) sobre Gonzalo Calçada. Amarilla. Vídeo Hudl 84:21.",
-        "minuto": "84'17\"",
+        "entre": 3,
+        "nota": "T2 84:17 (min 85). Tras el robo de Yuya en la frontal del Rayo, Joan (5) derriba por detrás a Gonzalo Calçada (7) unos 15 m dentro del campo del Rayo por el centro, el árbitro deja seguir (Jeremy Jorge se queda el balón y lo rodean Rachad y Martínez), para el juego a las 84:22-84:23 y saca amarilla a Joan, la TV no enseña el saque. entre = 2 granates por detrás del balón (uno cerca del círculo central y otro en el carril lejano, éste dudoso) + Mestre, en la táctica se ven los 10 de campo y uno pegado a la acción queda a la altura del balón y no lo cuento (podría ser 4).",
+        "minuto": "84'17\" (táctica 84:08)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5062
@@ -5803,9 +5791,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 87. Falta de Gonzalo Calçada (del Rayo Majadahonda) sobre Joan Martínez. Vídeo Hudl 87:01.",
-        "minuto": "86'56\"",
+        "entre": 7,
+        "nota": "Min 87 (TV 86:56): Joan (5) conduce pegado a la banda de la cámara a la altura del borde de nuestra área y Gonzalo Calçada (7) le derriba, el juego sigue unos segundos con balón del Rayo y el árbitro vuelve a señalar la falta hacia las 87:00. Entre: en la táctica (d ≈ −18) hay 5-6 blancos claramente más cerca de su portería que el balón y otros fuera de plano por la derecha, más el portero, no cuento a Calçada ni a los dos blancos a la altura del balón o más atrás (dudoso entre 6 y 8).",
+        "minuto": "86'56\" (táctica 86:48)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5221
@@ -5819,9 +5807,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo rival",
         "carril": "derecha",
         "distancia": "media",
-        "entre": null,
-        "nota": "T2 min 88. Falta de Jeremy Jorge (del Rayo Majadahonda) sobre Daniel Yáñez. Amarilla. Vídeo Hudl 87:37.",
-        "minuto": "87'33\"",
+        "entre": 9,
+        "nota": "Min 88 (TV 87:32): Yáñez (7) conduce por el carril de la cámara hacia el área del Rayo y Jeremy Jorge (10) le derriba a unos 30-33 m de la línea de fondo, fuera del área, falta con amarilla según Hudl (la tarjeta no se ve en las imágenes). Entre: 8 blancos de campo más cerca de su portería que el balón (casi todo el Rayo replegado en su área y alrededores) más el portero, sólo queda por detrás un blanco junto al círculo central, no cuento a Jeremy Jorge (dudoso 8-9 por la perspectiva).",
+        "minuto": "87'33\" (táctica 87:24)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5258
@@ -5835,9 +5823,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo propio",
         "carril": "izquierda",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 89. Falta de Jorge Cestero (del Castilla) sobre Jeremy Jorge. Vídeo Hudl 88:29.",
-        "minuto": "88'24\"",
+        "entre": 5,
+        "nota": "T2 88:24 (min 89). Con el Castilla atacando por la banda de la cámara, Óscar Mesa roba a Fortea y Jeremy Jorge (10) sale con el balón junto al lateral del área del Rayo, Cestero (6) lo derriba a la altura de la línea del área entre ésta y la banda (izquierda del Rayo) y el árbitro señala falta a favor del Rayo, la TV no enseña el saque. entre = 3 granates claramente por detrás del balón (Martínez 16 entre ellos) + uno que no sale en la táctica (se ven 9 de campo, el que falta estaría en su campo, por descarte) + Mestre, uno junto al árbitro queda a la altura de la línea del área y no lo cuento (podría ser 6).",
+        "minuto": "88'24\" (táctica 88:16)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5309
@@ -5851,9 +5839,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "medio campo",
         "carril": "derecha",
         "distancia": "lejana",
-        "entre": null,
-        "nota": "T2 min 89. Falta de Sina (del Rayo Majadahonda) sobre Rachad Fettal. Vídeo Hudl 89:06.",
-        "minuto": "89'01\"",
+        "entre": 3,
+        "nota": "Min 90 (TV 89:01): tras el saque largo de Álvarez Joan cabecea hacia Rachad (9) y Sina (24) le entra por detrás unos 10-15 m dentro de nuestro campo, en el carril de la cámara, el árbitro deja seguir (Meso pierde el balón y lo conduce Sina) y para el juego a las 89:08 señalando la falta a favor del Castilla. Entre: el Rayo estaba adelantado tras su saque, sólo 2 blancos claramente más cerca de su portería que el balón (uno pasado el medio campo y otro junto al círculo central) más el portero, Dani Ramos (4) queda a la altura del balón y no lo cuento.",
+        "minuto": "89'01\" (táctica 88:53)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5346
@@ -5867,9 +5855,9 @@ export const PARTIDOS: PartidoFaltas[] = [
         "zona": "campo rival",
         "carril": "centro",
         "distancia": "frontal",
-        "entre": null,
-        "nota": "T2 min 94. Falta de David del Pozo (del Rayo Majadahonda) sobre Jorge Cestero. Vídeo Hudl 93:45.",
-        "minuto": "90+3'41\"",
+        "entre": 7,
+        "nota": "Min 94 (TV 93:40-93:41): tras el tiro de Yáñez rebotado Cestero (6) recupera el rechace en la frontal y David del Pozo (6) le derriba justo fuera del área, a la altura de la media luna algo escorado hacia la banda de la cámara, el saque no se ve en las imágenes. Entre: 6 blancos de campo dentro del área o en su línea más el portero, contados sobre todo con la TV porque en la táctica (d ≈ −19) el racimo se ve pequeño y lejos, no cuento a del Pozo ni a otro blanco a la altura del balón y quedan por detrás el 7 y el 10 (dudoso 6-8).",
+        "minuto": "90+3'41\" (táctica 93:32)",
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 5626
