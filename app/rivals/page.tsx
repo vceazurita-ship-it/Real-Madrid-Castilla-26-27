@@ -138,6 +138,7 @@ import { useOptaLigero } from "@/hooks/useOptaLigero";
 import PerfilWyscoutCard from "@/components/rivals/PerfilWyscoutCard";
 import DefinicionDelantero from "@/components/rivals/DefinicionDelantero";
 import CambioDePapel from "@/components/rivals/CambioDePapel";
+import PorteroTirosEvitados from "@/components/rivals/PorteroTirosEvitados";
 import { pieDominante } from "@/lib/rivals/pie";
 import { lineasDelDibujo, puestoDelBloque, puestoDelRival } from "@/lib/rivals/colocacion-once";
 import { centimetros, kilos } from "@/lib/rivals/lienzo-club";
@@ -6541,6 +6542,19 @@ export default function RivalPlayersPage() {
                 {!isCreating && (editForm.NOMBRE_EQUIPO || selectedTeam) && (
                   <div className="mt-5">
                     <CambioDePapel
+                      equipo={editForm.NOMBRE_EQUIPO || selectedTeam}
+                      clave={idDeJugador(editForm)}
+                      plantilla={plantillaDelEditado}
+                      claveDe={idDeJugador}
+                    />
+                  </div>
+                )}
+
+                {/* Si es portero: remates a puerta que recibe frente a goles que evita, y desde dónde le marcan (Opta, 02/12/2026). */}
+
+                {!isCreating && (editForm.NOMBRE_EQUIPO || selectedTeam) && (
+                  <div className="mt-5">
+                    <PorteroTirosEvitados
                       equipo={editForm.NOMBRE_EQUIPO || selectedTeam}
                       clave={idDeJugador(editForm)}
                       plantilla={plantillaDelEditado}
