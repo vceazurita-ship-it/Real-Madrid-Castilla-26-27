@@ -613,6 +613,8 @@ const tmp = (TMP = fs.mkdtempSync(path.join(os.tmpdir(), "opta-jugador-")));
 if (FUENTE) fs.copyFileSync(FUENTE, path.join(tmp, "fuente.ttf"));
 
 let hechos = 0;
+/* De quién son (02/12/2026): el aviso de la app dice el nombre, no sólo «1 vídeos nuevos». */
+const nombresHechos = [];
 let iguales = 0;
 let fallos = 0;
 let sinFortaleza = 0;
@@ -776,7 +778,10 @@ async function montaYApunta(args, edicion) {
   if (edicion?.pedidoEn && doc.jugadores[args.id]) {
     doc.jugadores[args.id].montaje = { pedidoEn: edicion.pedidoEn, en: new Date().toISOString(), ok: res.ok, texto: res.texto };
   }
-  if (res.ok) hechos++;
+  if (res.ok) {
+    hechos++;
+    if (args.nombre) nombresHechos.push(args.nombre);
+  }
   else {
     fallos++;
     console.log(`      ${res.texto}`);
@@ -1002,5 +1007,5 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 await fin(
   fallos && !hechos && !iguales ? 1 : 0,
-  `${VER ? "(--ver, sin bajar nada) " : ""}${EDICION ? "vídeos editados de jugadores rivales" : rivales.map((r) => r.equipo).join(" y ")}: ${hechos} vídeos nuevos, ${iguales} sin cambios${EDICION ? "" : `, ${sinFortaleza} sin vídeo`}${fallos ? `, ${fallos} fallos` : ""}${editados && !EDICION ? `, ${editados} con la edición del analista` : ""}${marcadosTotal ? `, ${marcadosTotal} clips con el jugador marcado` : ""}${borrados ? `; ${borrados} jugadores que ya no tocan borrados` : ""}${liberados ? `; ${(liberados / 1e6).toFixed(1)} MB liberados en B2` : ""}; documento de ${(JSON.stringify(doc).length / 1024).toFixed(0)} KB`,
+  `${VER ? "(--ver, sin bajar nada) " : ""}${EDICION ? "vídeos editados de jugadores rivales" : rivales.map((r) => r.equipo).join(" y ")}: ${hechos} vídeos nuevos${EDICION && nombresHechos.length ? ` (${nombresHechos.join(", ")})` : ""}, ${iguales} sin cambios${EDICION ? "" : `, ${sinFortaleza} sin vídeo`}${fallos ? `, ${fallos} fallos` : ""}${editados && !EDICION ? `, ${editados} con la edición del analista` : ""}${marcadosTotal ? `, ${marcadosTotal} clips con el jugador marcado` : ""}${borrados ? `; ${borrados} jugadores que ya no tocan borrados` : ""}${liberados ? `; ${(liberados / 1e6).toFixed(1)} MB liberados en B2` : ""}; documento de ${(JSON.stringify(doc).length / 1024).toFixed(0)} KB`,
 );

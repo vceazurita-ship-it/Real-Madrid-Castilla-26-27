@@ -9,8 +9,13 @@
  * app para el administrador, mira el documento de encargos y, cuando uno pasa
  * de en marcha a hecho, avisa estés donde estés (`avisaHecho`).
  *
- * Mira cada 20 s mientras hay algo pedido o en marcha y cada 2 min si no, y
- * sólo con la pestaña a la vista (al volver a ella mira en el acto).
+ * Mira cada 20 s mientras hay algo pedido o en marcha y cada 2 min si no.
+ *
+ * 02/12/2026 (el analista, montando los vídeos de Keita y Marco Siverio: «me
+ * debería avisar»): con la pestaña escondida también mira, cada minuto, mientras
+ * haya algo en marcha (si no, nada: al volver mira en el acto); y el aviso sale
+ * cuando cambia `hechoEn`, aunque el siguiente encargo de la cola ya haya
+ * empezado (antes, Keita hecho + Marco empezando entre dos miradas = sin aviso).
  */
 
 import { useEffect, useRef } from "react";
@@ -41,6 +46,10 @@ export function AvisoEncargos() {
 
   const visto = useRef(false);
 
+  /* Lo que se ha visto en marcha y aún no se ha avisado, y el último `hechoEn` de cada encargo. */
+  const pendientes = useRef<Set<Tarea>>(new Set());
+  const ultimoHecho = useRef<Map<Tarea, string>>(new Map());
+
   useEffect(() => {
     if (!admin) return;
 
@@ -54,7 +63,9 @@ export function AvisoEncargos() {
 
       let hayActivos = activos.current.size > 0;
 
-      if (document.visibilityState === "visible") {
+      const aLaVista = document.visibilityState === "visible";
+
+      if (aLaVista || hayActivos) {
         try {
           const r = await fetch("/api/mantenimiento", { cache: "no-store" });
           const leido = (await r.json()) as { ok?: boolean; estado?: Mantenimiento };
@@ -66,8 +77,16 @@ export function AvisoEncargos() {
               const encargo = leido.estado[tarea];
               const estado = estadoEncargo(tarea, encargo);
 
-              if (estado === "pedido" || estado === "en-marcha") ahora.add(tarea);
-              else if (visto.current && activos.current.has(tarea) && encargo?.hechoEn) {
+              const activo = estado === "pedido" || estado === "en-marcha";
+              const hecho = encargo?.hechoEn ?? "";
+              const nuevoHecho = visto.current && hecho !== "" && hecho !== (ultimoHecho.current.get(tarea) ?? "");
+
+              if (hecho) ultimoHecho.current.set(tarea, hecho);
+              if (activo) ahora.add(tarea);
+
+              if (nuevoHecho && encargo && pendientes.current.has(tarea)) {
+                /* Si sigue activo es el siguiente de la cola: se sigue vigilando. */
+                if (!activo) pendientes.current.delete(tarea);
                 avisaHecho({
                   titulo: encargo.ok === false ? `${NOMBRE[tarea]}: no ha salido` : `${NOMBRE[tarea]}: hecho`,
                   texto: encargo.resultado?.replace(/^RESUMEN:\s*/i, "").slice(0, 160),
@@ -78,6 +97,8 @@ export function AvisoEncargos() {
                   clave: `${tarea}:${encargo.hechoEn}`,
                 });
               }
+
+              if (activo) pendientes.current.add(tarea);
             }
 
             /* Algo recién lanzado: es el momento de pedir el aviso del sistema. */
@@ -90,7 +111,10 @@ export function AvisoEncargos() {
         } catch {}
       }
 
-      reloj = window.setTimeout(mira, hayActivos ? 20_000 : 120_000);
+      /* Escondida y sin nada en marcha, no se mira: al volver a la pestaña, sí. */
+      if (!aLaVista && !hayActivos) return;
+
+      reloj = window.setTimeout(mira, !aLaVista ? 60_000 : hayActivos ? 20_000 : 120_000);
     };
 
     const alVolver = () => document.visibilityState === "visible" && void mira();

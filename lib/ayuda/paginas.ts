@@ -5949,8 +5949,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 2 minutos (la selección apunta a 2 min; con la pausa y el haz puede pasar un poco) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): aviso al terminar cada vídeo",
+        filas: [
+          { que: "Aviso al terminar", es: "Al acabar cada «Volver a montar» sale un aviso con el nombre del jugador y «Ver», también con la app en otra pestaña (aviso del sistema, si se le dio permiso) y aunque el siguiente de la cola ya haya empezado", cuenta: "components/ui/AvisoEncargos.tsx mira /api/mantenimiento cada 20 s (cada minuto con la pestaña escondida, sólo mientras hay algo en marcha) y avisa cuando cambia hechoEn del encargo clips-video; el nombre sale del RESUMEN de scripts/opta-clips-jugador.mjs" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
