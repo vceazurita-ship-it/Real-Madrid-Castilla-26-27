@@ -3842,8 +3842,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Viaje",
     resumen: "El dossier del viaje y el horario de cada día, para el cuerpo técnico y para los jugadores.",
     origen: "Se escribe aquí y se guarda solo. Fecha y hora, del calendario de BeSoccer; estadio, medidas, foto y escudo, de BeSoccer y OpenStreetMap; la distancia y el tiempo de Valdebebas al estadio, de la ruta de OSRM (o de la memoria de trayectos del analista).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): móviles y tabletas",
+        filas: [
+          { que: "En la tableta en horizontal", es: "El desplegable del partido ya no se queda estrecho junto a los botones: si no cabe, baja de línea" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -4989,8 +4995,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Entrar en la plataforma",
     resumen: "La puerta: desde el 18/11/2026 hay que entrar. El cuerpo técnico con su cuenta (la de la quiniela) y cada jugador con su usuario y su contraseña.",
     origen: "Las cuentas del staff son las de la quiniela (Supabase, secreto:quiniela-cuentas); las de los jugadores, lib/acceso/jugadores.ts; el código del staff y si el acceso de jugadores está abierto, Ajustes → Acceso (secreto:acceso). Las sesiones son cookies firmadas: 30 días.",
-    revisada: "2026-11-19",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): móviles y tabletas",
+        filas: [
+          { que: "Móvil", es: "El botón «Entrar» con el texto centrado y el fondo hasta abajo" },
+        ],
+      },
       {
         titulo: "Dos maneras de entrar",
         filas: [
@@ -5013,8 +5025,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Acceso de jugadores",
     resumen: "El inicio de los jugadores: sus pantallas en tarjetas y el botón de salir.",
     origen: "La lista de pantallas es lib/acceso/rutas.ts (PANTALLAS_JUGADOR), la misma que filtra su menú y la que hace cumplir el proxy.",
-    revisada: "2026-11-19",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): móviles y tabletas",
+        filas: [
+          { que: "Móvil", es: "El fondo llega hasta abajo (sin banda de otro tono al pie)" },
+        ],
+      },
       {
         titulo: "Qué hay",
         filas: [
@@ -5032,6 +5050,12 @@ export const AYUDAS: AyudaDePagina[] = [
     origen:
       "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas de «Actualizaciones» son las de los documentos de Supabase o las de los ficheros publicados con la web.",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): móviles y tabletas",
+        filas: [
+          { que: "Ver detalle", es: "El enlace del detalle del error tiene tamaño de dedo en el móvil" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): móvil y tableta",
         filas: [
@@ -5115,7 +5139,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */
