@@ -34,7 +34,8 @@ export { DESFASE_POR_DEFECTO, hayVision };
 
 export const ESCALA = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,fps=25,setsar=1";
 /* Calidad (27/11/2026): intermedio casi sin pérdida y UNA sola compresión al final. */
-export const SALIDA = ["-an", "-c:v", "libx264", "-preset", "medium", "-tune", "film", "-crf", "20", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
+/* 02/12/2026 (el analista, por el tope de Backblaze): 720p igual, algo más comprimido (crf 23, 1,5 Mb/s): ~40 % menos. */
+export const SALIDA = ["-an", "-c:v", "libx264", "-preset", "medium", "-tune", "film", "-crf", "23", "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
 export const INTERMEDIO = ["-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", "-video_track_timescale", "12800"];
 /* Lo que se pide de más tras el clip, para poder leer el reloj y saltar lo que adelanta Opta. */
 export const SOBRA = 12;
