@@ -780,19 +780,32 @@ async function preparaHudl() {
       const desde = Math.max(0, v - a);
       const s0 = trozoDe(desde);
       const s1 = trozoDe(desde + a + d);
-      try {
-        const partes = [init];
-        for (let s = s0; s <= s1; s++) partes.push(await baja(hls.segs[s]));
+      /*
+      | 02/12/2026: 12 de 156 tramos salían sin vídeo («Output file does not contain
+      | any stream») y el mismo tramo, repetido, sale bien. Se comprueba lo cortado
+      | (que dure lo pedido) y se reintenta bajando los trozos otra vez, hasta 3.
+      */
+      let ultimo = "";
+      for (let intento = 1; intento <= 3; intento++) {
         const crudo = path.join(TMP, `hudl-${n}.mp4`);
         const exacto = path.join(TMP, `hudl-${n}-x.mp4`);
         n += 1;
-        fs.writeFileSync(crudo, Buffer.concat(partes));
-        const error = await ffmpeg(["-ss", String(desde - inicios[s0]), "-i", crudo, "-t", String(a + d), "-an", ...INTERMEDIO, exacto], TMP);
-        fs.rmSync(crudo, { force: true });
-        return error ? { error: `Hudl: ${error.split(/\r?\n/)[0]}` } : { url: exacto };
-      } catch (e) {
-        return { error: `Hudl: ${e.message}` };
+        try {
+          const partes = [init];
+          for (let s = s0; s <= s1; s++) partes.push(await baja(hls.segs[s]));
+          fs.writeFileSync(crudo, Buffer.concat(partes));
+          /* El -ss después de -i: se decodifica hasta el segundo exacto. */
+          const error = await ffmpeg(["-i", crudo, "-ss", String(desde - inicios[s0]), "-t", String(a + d), "-an", ...INTERMEDIO, exacto], TMP);
+          const dura = error ? null : await duracion(TMP, path.basename(exacto)).catch(() => null);
+          fs.rmSync(crudo, { force: true });
+          if (!error && dura != null && dura >= a + d - 1) return { url: exacto };
+          ultimo = error ? error.split(/\r?\n/)[0] : `salió de ${dura ?? "?"} s`;
+        } catch (e) {
+          ultimo = e.message;
+        }
+        console.log(`      (Hudl ${Math.round(desde)} s, trozos ${s0}-${s1}, intento ${intento}: ${ultimo})`);
       }
+      return { error: `Hudl: ${ultimo}` };
     },
   };
 }
