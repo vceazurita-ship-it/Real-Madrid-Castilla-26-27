@@ -137,6 +137,7 @@ import { AvisoContraNosotros, FranjaContraNosotros } from "@/components/rivals/C
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import PerfilWyscoutCard from "@/components/rivals/PerfilWyscoutCard";
 import DefinicionDelantero from "@/components/rivals/DefinicionDelantero";
+import CambioDePapel from "@/components/rivals/CambioDePapel";
 import { pieDominante } from "@/lib/rivals/pie";
 import { lineasDelDibujo, puestoDelBloque, puestoDelRival } from "@/lib/rivals/colocacion-once";
 import { centimetros, kilos } from "@/lib/rivals/lienzo-club";
@@ -6527,6 +6528,19 @@ export default function RivalPlayersPage() {
                 {!isCreating && (editForm.NOMBRE_EQUIPO || selectedTeam) && (
                   <div className="mt-5">
                     <DefinicionDelantero
+                      equipo={editForm.NOMBRE_EQUIPO || selectedTeam}
+                      clave={idDeJugador(editForm)}
+                      plantilla={plantillaDelEditado}
+                      claveDe={idDeJugador}
+                    />
+                  </div>
+                )}
+
+                {/* ¿Ha cambiado de papel? Sus últimos 5 frente al resto: área, remates y xA (Opta, 02/12/2026). */}
+
+                {!isCreating && (editForm.NOMBRE_EQUIPO || selectedTeam) && (
+                  <div className="mt-5">
+                    <CambioDePapel
                       equipo={editForm.NOMBRE_EQUIPO || selectedTeam}
                       clave={idDeJugador(editForm)}
                       plantilla={plantillaDelEditado}

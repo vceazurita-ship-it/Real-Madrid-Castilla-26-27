@@ -2982,8 +2982,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): ¿ha cambiado de papel?",
+        filas: [
+          {
+            que: "«¿Ha cambiado de papel?», en la ficha de cada jugador",
+            es: "Para cualquier jugador de campo (no porteros), debajo de «Cómo define»: sus últimos 5 partidos frente al RESTO de su temporada (sin esos 5) en tres cifras: toques en el área rival/90, remates/90 y asistencias esperadas (xA)/90, con ▲▼ la diferencia. Una etiqueta avisa si «Llega más al área» (que nuestro pivote le siga en la llegada) o «Juega más atrás»; si no, «Mismo papel». Al lado, el mapa de sus remates en la mitad rival en cada tramo, con la misma escala (remates por 90 en cada zona; cada punto, un remate, más grande cuanto más xG). La parte de sus toques en el último tercio no sale: Opta no da los toques por tercios partido a partido de toda la categoría",
+            cuenta: "Opta: opta:jugadores-partidos (Min, TouchOpBox = toques en el área rival, ShtIncBl = remates con los bloqueados, xA de cada partido); últimos = sus 5 últimos partidos con minutos, ordenados por la fecha de opta:partidos (si falta, la de opta:remates); resto = los demás. Por 90 = suma ÷ minutos del tramo × 90. Sube (o baja) si cambia un 25 % o más y además al menos 0,8 toques en el área o 0,3 remates por 90. «Llega más al área» si suben los toques en el área sin que bajen los remates, o suben los remates sin que bajen los toques en el área; «Juega más atrás», al revés. Sin etiqueta con menos de 270′ en el resto o 180′ en los últimos, o con 5 partidos o menos. Mapas: opta:remates del jugador sin penaltis, rejilla de 4 × 5 sobre su mitad rival. lib/rivals/cambio-de-papel.ts y components/rivals/CambioDePapel.tsx",
+          },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
