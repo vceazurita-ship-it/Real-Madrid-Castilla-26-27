@@ -203,7 +203,11 @@
     {
       "jornada": 14,
       "fecha": "2026-11-29",
-      "partido": "Rayo Majadahonda - Real Madrid Castilla"
+      "partido": "Rayo Majadahonda - Real Madrid Castilla",
+      "hudl": {
+        "id": "VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
+        "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE="
+      }
     }
   ]
 }
