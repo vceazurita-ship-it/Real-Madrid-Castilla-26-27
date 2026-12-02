@@ -63,7 +63,8 @@ export type JugadorClipsPropios = {
   montaje?: MontajeHecho;
 };
 
-export type PartidoClipsPropios = { partido: string; fecha: string; rival: string; marcador: string; jugadores: JugadorClipsPropios[] };
+/** sinReloj (02/12/2026): el vídeo de Opta no lleva marcador y no casa con sus tiempos: sin clips, por certeza. */
+export type PartidoClipsPropios = { partido: string; fecha: string; rival: string; marcador: string; jugadores: JugadorClipsPropios[]; sinReloj?: boolean };
 
 export type DocClipsCastilla = { actualizado?: string; partidos: PartidoClipsPropios[] };
 

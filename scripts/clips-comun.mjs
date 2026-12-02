@@ -112,11 +112,14 @@ export async function saltos({ dir, brutos, log = console.log }) {
     return v.length ? v[Math.floor(v.length / 2)] : DESFASE_POR_DEFECTO;
   };
   log(`      reloj leído en ${relojes.filter((x) => x != null).length} de ${brutos.length} clips`);
-  return brutos.map((b, i) => {
+  const salida = brutos.map((b, i) => {
     const d = valido(adelanto[i]) ? adelanto[i] : medianaDe(b);
     /* El bruto arranca en (segundo − pideAntes − d); el clip bueno, en (segundo − antes). */
     return Math.max(0, Math.round((b.c.segundo - b.c.antes - (b.inicioPedido - d)) * 100) / 100);
   });
+  /* 02/12/2026 («certeza absoluta»): cuántos clips casaron con el reloj del marcador. Con 0, el corte es a ciegas. */
+  salida.leidos = adelanto.filter(valido).length;
+  return salida;
 }
 
 /** El JPG pequeño del instante de la acción (`en` = segundos dentro del bruto). */

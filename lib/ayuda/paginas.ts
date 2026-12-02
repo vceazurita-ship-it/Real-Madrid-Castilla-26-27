@@ -5996,8 +5996,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Todas las acciones de Cestero, Sergio Martínez, Roberto Martín y el que juegue de 10 en cada partido del Castilla, clip a clip, con la carátula del club y sus números del partido; se pasan con las flechas y se descargan sueltos, todos o en un vídeo completo.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): el evento a evento del partido y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-castilla.mjs tras cada partido; los números de la carátula, de opta:castilla-partidos (la descarga de Opta). Los vídeos van a B2 en la carpeta privado/ y los datos al documento opta:clips-castilla; ni el documento (vetado en /api/docs) ni los vídeos (/api/video) se sirven a quien no sea el administrador. Lo nuevo se ve sin publicar la web: la página lee el documento en cada visita. Lo editado a mano va a opta:clips-castilla-edicion (por /api/opta/clips-edicion) y lo monta el ordenador del club con el encargo clips-video (scripts/opta-clips-castilla-edicion.mjs).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/12/2026): sólo clips con certeza",
+        filas: [
+          { que: "Vídeo sin marcador", es: "Si el vídeo que da Opta no lleva el reloj del marcador (cámara Veo, como en el Rayo Majadahonda), no se puede comprobar que cada clip sea la acción del jugador y no se cortan: el partido sale «vídeo sin marcador». Si Opta sube el de la retransmisión, salen solos", cuenta: "Cada clip se cuadra con el reloj del marcador (OCR); sin ningún reloj leído en los clips de un jugador, no se sube nada (scripts/opta-clips-castilla.mjs). Comprobado el 20/11 contra el Murcia: desfase de 0 a 2 s" },
+          { que: "Cuándo se mira", es: "Cada 2 horas de 6:00 a 23:00 (antes sólo a las 6:00): si Opta publica tarde el vídeo, los clips salen en menos de 2 horas" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [

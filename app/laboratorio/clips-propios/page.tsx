@@ -185,7 +185,7 @@ export default function ClipsPropiosPage() {
                         {escudo ? <img src={escudo} alt="" className="h-5 w-5 object-contain" /> : <Film className="h-4 w-4" />}
                         vs {p.rival} · {fechaCorta(p.fecha)}
                         <span className="tabular-nums text-white/50">{p.marcador}</span>
-                        {!p.jugadores.length && <span className="text-[11px] font-normal text-amber-200/80">· vídeo pendiente</span>}
+                        {!p.jugadores.length && <span className="text-[11px] font-normal text-amber-200/80">{p.sinReloj ? "· vídeo sin marcador" : "· vídeo pendiente"}</span>}
                       </button>
                     );
                   })}
@@ -213,7 +213,14 @@ export default function ClipsPropiosPage() {
                   })}
                 </div>
 
-                {!partido.jugadores.length && (
+                {!partido.jugadores.length && partido.sinReloj && (
+                  /* 02/12/2026 («certeza absoluta»): sin reloj no se sabe dónde cae cada acción; mejor sin clips que con clips de otro. */
+                  <p className="mt-4 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] p-4 text-sm text-amber-100">
+                    El vídeo que da Opta de este partido es de una cámara sin marcador (Veo) y no casa con sus tiempos: no se pueden cortar los clips con certeza de que cada uno sea la acción del jugador, así que no se cortan. Si Opta sube el de la retransmisión, salen solos.
+                  </p>
+                )}
+
+                {!partido.jugadores.length && !partido.sinReloj && (
                   <p className="mt-4 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] p-4 text-sm text-amber-100">
                     Opta todavía no ha publicado el vídeo de este partido, así que aún no hay clips. Se vuelve a intentar solo la noche del partido y cada día a las 6:00; en cuanto Opta lo suba, aparecerán aquí.
                   </p>

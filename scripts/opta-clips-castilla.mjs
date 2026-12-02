@@ -400,7 +400,7 @@ const guarda = async () => {
 };
 
 const previo = doc.partidos[partido.partido];
-doc.partidos[partido.partido] = { ...partido, jugadores: previo?.jugadores ?? [] };
+doc.partidos[partido.partido] = { ...partido, jugadores: previo?.jugadores ?? [], ...(previo?.sinReloj ? { sinReloj: true } : {}) };
 const ficha = doc.partidos[partido.partido];
 
 TMP = fs.mkdtempSync(path.join(os.tmpdir(), "clips-castilla-"));
@@ -484,6 +484,18 @@ for (const j of elegidos) {
     await fin(8, `la sesión de Opta ha caducado tras ${hechos} jugadores: entra en ProVision en el Chrome de Opta del club`);
   }
   const salta = await saltos({ dir: TMP, brutos });
+  /*
+  | CERTEZA ABSOLUTA (02/12/2026, el analista: «hay muchas acciones que no son
+  | del jugador»). El Majadahonda vino de una cámara Veo, sin marcador: no se
+  | pudo leer el reloj y el vídeo de Opta no casaba con sus tiempos (en el 0:00
+  | no salía el saque). Sin ningún reloj leído no se sabe dónde cae cada acción:
+  | no se sube nada de ese jugador y el partido queda «sin reloj».
+  */
+  if (brutos.length && !salta.leidos) {
+    console.log("      sin reloj en el vídeo (cámara sin marcador): no se cortan clips sin certeza");
+    ficha.sinReloj = true;
+    continue;
+  }
 
   const fotos = { ...(ya?.fotos ?? {}) };
   const cortados = [];
