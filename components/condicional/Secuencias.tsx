@@ -1,0 +1,734 @@
+"use client";
+
+/*
+| JUGADAS (03/12/2026). Petición del analista: «todo lo condicional en varios
+| campogramas para ver todas las secuencias o faseadas, cada una con enlace a
+| Opta para ver su vídeo; muy visual, moderno, impactante y usable».
+|
+| Definido con los expertos (fútbol, datos y comunicación):
+|   · Secuencia = un tramo seguido de balón en juego con la misma fase. Lo corta
+|     el motor (scripts/condicional/gps-partido.mjs, apartado 9) y lo guarda en
+|     condicional:secuencias:<partido>; aquí sólo se pinta.
+|   · Tres campogramas: la jugada viva (los nuestros animados con estela, el
+|     bloque como polígono y el balón de Opta), todas las carreras rápidas de
+|     las jugadas elegidas y el camino del bloque (de dónde sale y adónde va).
+|   · Arriba, las fases con su número; una línea del partido con una marca por
+|     jugada (alto = carga); una galería de miniaturas para no perderse.
+|   · Del rival no hay GPS: no se pinta ni se adivina. Sólo el balón.
+|   · Cada jugada, su vídeo de Opta (VideoOpta, 2 s antes del arranque).
+*/
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Clapperboard, Pause, Play, Route, Shapes } from "lucide-react";
+
+import { EstadoVacio, EsqueletoPantalla } from "@/components/ui/estados";
+import { Notice, Panel, Segmented } from "@/components/abp/ui";
+import { VideoOpta } from "@/components/opta/VideoOpta";
+import { useDocsOpta } from "@/hooks/useDocsOpta";
+import { MEJOR, ORO, PEOR } from "@/components/data/graficas";
+import { fmt, nombresCortos, type PartidoCondicional } from "@/lib/condicional";
+
+type Fase = "ataqueOrg" | "transOf" | "abpOf" | "defensaOrg" | "transDef" | "abpDef";
+type Bloque = { altura: number; longitud: number; anchura: number } | null;
+type Secuencia = {
+  i: number;
+  fase: Fase;
+  parte: number;
+  minuto: number;
+  seg: number;
+  video: number;
+  dura: number;
+  desenlace: string;
+  equipo: { mMin: number; hsr: number; hmld: number; hmldMin: number; sprints: number; masExigido: string | null };
+  bloque: [Bloque, Bloque];
+  pos: Record<string, string>;
+  carga: Record<string, [number, number, number, number, number]>;
+  carreras: [string, number, number, number, number, number, number][];
+  balon: [number, number, number, string, number, string][];
+};
+type DocSecuencias = {
+  partido: string;
+  campo: { largo: number; ancho: number };
+  hz: number;
+  jugadores: Record<string, { id: string; nombre: string; dorsal: number | string | null; puesto: string | null }>;
+  secuencias: Secuencia[];
+};
+
+const FASES: Fase[] = ["ataqueOrg", "transOf", "abpOf", "defensaOrg", "transDef", "abpDef"];
+const COLOR: Record<Fase, string> = { ataqueOrg: "#4F8FE8", transOf: MEJOR, abpOf: "#8E7CF0", defensaOrg: PEOR, transDef: "#E5484D", abpDef: "#C46BD0" };
+const NOMBRE: Record<Fase, string> = {
+  ataqueOrg: "Ataque organizado",
+  transOf: "Tras robar",
+  abpOf: "ABP a favor",
+  defensaOrg: "Defensa organizada",
+  transDef: "Tras perder",
+  abpDef: "ABP en contra",
+};
+const LETRA: Record<Fase, string> = { ataqueOrg: "AO", transOf: "TO", abpOf: "AF", defensaOrg: "DO", transDef: "TD", abpDef: "AC" };
+const DESENLACE: Record<string, { t: string; c: string; bueno?: boolean; malo?: boolean }> = {
+  gol: { t: "Gol", c: ORO, bueno: true },
+  remate: { t: "Remate", c: MEJOR, bueno: true },
+  area: { t: "Llega al área", c: MEJOR, bueno: true },
+  ultimoTercio: { t: "Último tercio", c: "#7FB3F0" },
+  perdida: { t: "Pérdida", c: PEOR, malo: true },
+  golContra: { t: "Gol en contra", c: "#E5484D", malo: true },
+  remateContra: { t: "Remate en contra", c: "#E5484D", malo: true },
+  areaContra: { t: "Llegan al área", c: PEOR, malo: true },
+  robo: { t: "Robo", c: MEJOR, bueno: true },
+  parado: { t: "Balón parado", c: "#8A94A6" },
+  sigue: { t: "Sigue la jugada", c: "#8A94A6" },
+};
+const PESO_MALO: Record<string, number> = { golContra: 0, remateContra: 1, areaContra: 2, perdida: 3 };
+const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada" };
+
+/* ---------------------------------- datos ---------------------------------- */
+
+const ALFA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const IDX = new Map([...ALFA].map((c, i) => [c, i]));
+/* 3 letras por punto (el motor lo explica en «codigo»): x, y en campo de Opta (0-100, atacando a la derecha). */
+function decodifica(txt: string): ([number, number] | null)[] {
+  const out: ([number, number] | null)[] = [];
+  for (let k = 0; k + 3 <= txt.length; k += 3) {
+    if (txt[k] === "~") {
+      out.push(null);
+      continue;
+    }
+    const n = (IDX.get(txt[k]) ?? 0) * 4096 + (IDX.get(txt[k + 1]) ?? 0) * 64 + (IDX.get(txt[k + 2]) ?? 0);
+    out.push([Math.floor(n / 500) / 4 - 10, (n % 500) / 4 - 10]);
+  }
+  return out;
+}
+
+/* El campo en pantalla: 105 × 68 a 10 px por metro; arriba, la banda izquierda (atacamos a la derecha). */
+const W = 1050;
+const H = 680;
+const sx = (x: number) => (x / 100) * W;
+const sy = (y: number) => H - (y / 100) * H;
+
+function envolvente(ps: [number, number][]) {
+  if (ps.length < 3) return ps;
+  const p = [...ps].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cruz = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const abajo: [number, number][] = [];
+  for (const q of p) {
+    while (abajo.length >= 2 && cruz(abajo[abajo.length - 2], abajo[abajo.length - 1], q) <= 0) abajo.pop();
+    abajo.push(q);
+  }
+  const arriba: [number, number][] = [];
+  for (const q of [...p].reverse()) {
+    while (arriba.length >= 2 && cruz(arriba[arriba.length - 2], arriba[arriba.length - 1], q) <= 0) arriba.pop();
+    arriba.push(q);
+  }
+  return [...abajo.slice(0, -1), ...arriba.slice(0, -1)];
+}
+
+const enMinuto = (s: Secuencia) => `${s.minuto + 1}′`;
+/* «sigue» = acaba porque la jugada pasa a otra fase con el mismo dueño (p. ej. tras perder → defensa organizada). */
+const textoFin = (s: Secuencia) => (s.desenlace === "sigue" ? (["ataqueOrg", "transOf", "abpOf"].includes(s.fase) ? "Seguimos con balón" : "Seguimos sin balón") : (DESENLACE[s.desenlace]?.t ?? s.desenlace));
+const malo = (s: Secuencia) => Boolean(DESENLACE[s.desenlace]?.malo);
+
+/* --------------------------------- el campo -------------------------------- */
+
+function Cesped({ children, etiqueta, compacto = false }: { children: ReactNode; etiqueta: string; compacto?: boolean }) {
+  const linea = { stroke: "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : 2, fill: "none" };
+  return (
+    <svg viewBox={`-20 -20 ${W + 40} ${H + 40}`} className="block w-full" role="img" aria-label={etiqueta}>
+      <defs>
+        <linearGradient id="cesped-sec" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#0E3B2A" />
+          <stop offset="1" stopColor="#0A2C20" />
+        </linearGradient>
+      </defs>
+      <rect x={-20} y={-20} width={W + 40} height={H + 40} rx={18} fill="#08241A" />
+      <rect x={0} y={0} width={W} height={H} fill="url(#cesped-sec)" />
+      {!compacto && Array.from({ length: 10 }, (_, i) => (i % 2 ? <rect key={i} x={(i * W) / 10} y={0} width={W / 10} height={H} fill="rgba(255,255,255,0.025)" /> : null))}
+      <rect x={0} y={0} width={W} height={H} {...linea} />
+      <line x1={W / 2} x2={W / 2} y1={0} y2={H} {...linea} />
+      <circle cx={W / 2} cy={H / 2} r={91.5} {...linea} />
+      <rect x={0} y={H / 2 - 201.6} width={165} height={403.2} {...linea} />
+      <rect x={W - 165} y={H / 2 - 201.6} width={165} height={403.2} {...linea} />
+      <rect x={0} y={H / 2 - 91.6} width={55} height={183.2} {...linea} />
+      <rect x={W - 55} y={H / 2 - 91.6} width={55} height={183.2} {...linea} />
+      {!compacto && (
+        <text x={W - 10} y={-6} fontSize={14} textAnchor="end" fill="rgba(255,255,255,0.45)">
+          atacamos →
+        </text>
+      )}
+      {children}
+    </svg>
+  );
+}
+
+const flecha = (x1: number, y1: number, x2: number, y2: number, ancho: number) => {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  const l = Math.max(10, ancho * 3.2);
+  return `M${x2},${y2} L${x2 - l * Math.cos(a - 0.45)},${y2 - l * Math.sin(a - 0.45)} L${x2 - l * Math.cos(a + 0.45)},${y2 - l * Math.sin(a + 0.45)} Z`;
+};
+
+/* La jugada viva: los nuestros con su estela, el bloque y el balón, al segundo t. */
+function JugadaViva({ s, doc, t, nombres }: { s: Secuencia; doc: DocSecuencias; t: number; nombres: Record<string, string> }) {
+  const trazas = useMemo(() => Object.entries(s.pos).map(([id, txt]) => ({ id, ps: decodifica(txt) })), [s]);
+  const f = t * doc.hz;
+  const i0 = Math.floor(f);
+  const r = f - i0;
+  const enT = (ps: ([number, number] | null)[]) => {
+    const a = ps[Math.min(i0, ps.length - 1)];
+    const b = ps[Math.min(i0 + 1, ps.length - 1)];
+    if (!a) return b;
+    if (!b) return a;
+    return [a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r] as [number, number];
+  };
+  const kmh = (ps: ([number, number] | null)[]) => {
+    const a = ps[Math.max(0, i0 - 1)];
+    const b = ps[Math.min(i0 + 1, ps.length - 1)];
+    if (!a || !b) return 0;
+    const dx = ((b[0] - a[0]) / 100) * doc.campo.largo;
+    const dy = ((b[1] - a[1]) / 100) * doc.campo.ancho;
+    const dt = (Math.min(i0 + 1, ps.length - 1) - Math.max(0, i0 - 1)) / doc.hz || 1;
+    return (Math.hypot(dx, dy) / dt) * 3.6;
+  };
+  const ahora = trazas.map(({ id, ps }) => ({ id, p: enT(ps), v: kmh(ps), ps })).filter((x): x is { id: string; p: [number, number]; v: number; ps: ([number, number] | null)[] } => Boolean(x.p));
+  const campo = ahora.filter((x) => doc.jugadores[x.id]?.puesto !== "Goalkeeper").map((x) => x.p);
+  const casco = envolvente(campo);
+  /* El balón: los eventos de Opta hasta t, y entre dos eventos, en línea recta. */
+  const hechos = s.balon.filter((b) => b[0] <= t);
+  const sig = s.balon.find((b) => b[0] > t);
+  const ult = hechos[hechos.length - 1];
+  const balonAhora: [number, number] | null = ult && sig ? [ult[1] + ((sig[1] - ult[1]) * (t - ult[0])) / Math.max(0.1, sig[0] - ult[0]), ult[2] + ((sig[2] - ult[2]) * (t - ult[0])) / Math.max(0.1, sig[0] - ult[0])] : ult ? [ult[1], ult[2]] : null;
+  const color = COLOR[s.fase];
+  return (
+    <Cesped etiqueta={`Jugada del ${enMinuto(s)}: ${NOMBRE[s.fase]}`}>
+      {casco.length >= 3 && <polygon points={casco.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill={color} fillOpacity={0.13} stroke={color} strokeOpacity={0.7} strokeWidth={2} strokeDasharray="8 6" />}
+      {/* Carreras rápidas ya empezadas, tenues. */}
+      {s.carreras
+        .filter((c) => c[6] <= t)
+        .map((c, k) => {
+          const ancho = c[5] > 25.2 ? 4 : 2.5;
+          const col = c[5] > 25.2 ? "#FF6B6B" : ORO;
+          return (
+            <g key={k} opacity={0.55}>
+              <line x1={sx(c[1])} y1={sy(c[2])} x2={sx(c[3])} y2={sy(c[4])} stroke={col} strokeWidth={ancho} strokeLinecap="round" />
+              <path d={flecha(sx(c[1]), sy(c[2]), sx(c[3]), sy(c[4]), ancho)} fill={col} />
+            </g>
+          );
+        })}
+      {/* Estelas de 4 s. */}
+      {ahora.map(({ id, ps }) => {
+        const desde = Math.max(0, i0 - 4 * doc.hz);
+        const tramo = ps.slice(desde, i0 + 1).filter((q): q is [number, number] => Boolean(q));
+        return tramo.length > 1 ? <polyline key={`e${id}`} points={tramo.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke="#fff" strokeOpacity={0.28} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /> : null;
+      })}
+      {/* El balón de Opta. */}
+      {hechos.length > 1 && <polyline points={hechos.map((b) => `${sx(b[1])},${sy(b[2])}`).join(" ")} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="4 6" opacity={0.8} />}
+      {hechos.map((b, k) => (
+        <circle key={`b${k}`} cx={sx(b[1])} cy={sy(b[2])} r={5} fill={b[4] === 1 ? "#fff" : "#E5484D"} opacity={0.75}>
+          <title>{`${fmt(b[0], 1)} s · ${TIPO_ES[b[3]] ?? b[3]}${b[4] === 1 && b[5] ? ` de ${nombres[b[5]] ?? ""}` : " del rival"}`}</title>
+        </circle>
+      ))}
+      {/* Los nuestros: dorsal, color por velocidad. */}
+      {ahora.map(({ id, p, v }) => {
+        const j = doc.jugadores[id];
+        const fill = v > 25.2 ? "#FF6B6B" : v > 19.8 ? ORO : "#F4F6FA";
+        return (
+          <g key={id} transform={`translate(${sx(p[0])},${sy(p[1])})`}>
+            <title>{`${j?.nombre ?? id} · ${fmt(v)} km/h`}</title>
+            {v > 19.8 && <circle r={24} fill={fill} opacity={0.22} />}
+            <circle r={17} fill={j?.puesto === "Goalkeeper" ? "#36C2B4" : fill} stroke="#0B0F14" strokeWidth={2.5} />
+            <text y={6} fontSize={16} fontWeight={800} textAnchor="middle" fill="#0B0F14">
+              {j?.dorsal ?? ""}
+            </text>
+            <text y={34} fontSize={13} textAnchor="middle" fill="rgba(255,255,255,0.8)" className="max-sm:hidden" style={{ paintOrder: "stroke", stroke: "#08241A", strokeWidth: 3 }}>
+              {nombres[id]}
+            </text>
+          </g>
+        );
+      })}
+      {balonAhora && (
+        <g transform={`translate(${sx(balonAhora[0])},${sy(balonAhora[1])})`}>
+          <circle r={11} fill="none" stroke="#fff" strokeWidth={2} opacity={0.6} />
+          <circle r={6.5} fill="#fff" />
+        </g>
+      )}
+    </Cesped>
+  );
+}
+
+/* Todas las carreras rápidas (HSR y sprint) de las jugadas elegidas, de un vistazo. */
+function MapaCarreras({ lista, sel, elige, jugador }: { lista: Secuencia[]; sel: number | null; elige: (i: number) => void; jugador: string }) {
+  const todas = lista.flatMap((s) => s.carreras.filter((c) => !jugador || c[0] === jugador).map((c) => ({ s, c })));
+  return (
+    <Cesped etiqueta="Todas las carreras rápidas de las jugadas elegidas">
+      {todas.map(({ s, c }, k) => {
+        const ancho = c[5] > 25.2 ? 4.5 : 2.5;
+        const activa = s.i === sel;
+        return (
+          <g key={k} opacity={activa ? 1 : 0.6} className="cursor-pointer" onClick={() => elige(s.i)}>
+            <title>{`${enMinuto(s)} · ${NOMBRE[s.fase]} · ${fmt(c[5], 1)} km/h`}</title>
+            <line x1={sx(c[1])} y1={sy(c[2])} x2={sx(c[3])} y2={sy(c[4])} stroke={COLOR[s.fase]} strokeWidth={activa ? ancho + 2 : ancho} strokeLinecap="round" />
+            <path d={flecha(sx(c[1]), sy(c[2]), sx(c[3]), sy(c[4]), ancho)} fill={COLOR[s.fase]} />
+            <circle cx={sx(c[1])} cy={sy(c[2])} r={4} fill={COLOR[s.fase]} />
+          </g>
+        );
+      })}
+    </Cesped>
+  );
+}
+
+/* El camino del bloque: de dónde sale y adónde llega el centro de nuestros jugadores de campo en cada jugada. */
+function MapaBloque({ lista, doc, sel, elige }: { lista: Secuencia[]; doc: DocSecuencias; sel: number | null; elige: (i: number) => void }) {
+  const caminos = useMemo(
+    () =>
+      lista.map((s) => {
+        const ids = Object.keys(s.pos).filter((id) => doc.jugadores[id]?.puesto !== "Goalkeeper");
+        const ps = ids.map((id) => decodifica(s.pos[id]));
+        const n = Math.max(0, ...ps.map((x) => x.length));
+        const centro: [number, number][] = [];
+        for (let k = 0; k < n; k += 2) {
+          const q = ps.map((x) => x[k]).filter((v): v is [number, number] => Boolean(v));
+          if (q.length >= 6) centro.push([q.reduce((a, b) => a + b[0], 0) / q.length, q.reduce((a, b) => a + b[1], 0) / q.length]);
+        }
+        return { s, centro };
+      }),
+    [lista, doc],
+  );
+  return (
+    <Cesped etiqueta="El camino del bloque en cada jugada">
+      {caminos.map(({ s, centro }) =>
+        centro.length < 2 ? null : (
+          <g key={s.i} className="cursor-pointer" onClick={() => elige(s.i)} opacity={s.i === sel ? 1 : 0.55}>
+            <title>{`${enMinuto(s)} · ${NOMBRE[s.fase]} · ${textoFin(s)}`}</title>
+            <polyline points={centro.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke={DESENLACE[s.desenlace]?.c ?? "#fff"} strokeWidth={s.i === sel ? 5 : 2.5} strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx={sx(centro[0][0])} cy={sy(centro[0][1])} r={6} fill="#fff" />
+            <path d={flecha(sx(centro[centro.length - 2][0]), sy(centro[centro.length - 2][1]), sx(centro[centro.length - 1][0]), sy(centro[centro.length - 1][1]), 3)} fill={DESENLACE[s.desenlace]?.c ?? "#fff"} />
+          </g>
+        ),
+      )}
+    </Cesped>
+  );
+}
+
+/* Una miniatura: el balón y los nuestros al empezar. */
+function Miniatura({ s }: { s: Secuencia }) {
+  const inicio = useMemo(() => Object.values(s.pos).map((txt) => decodifica(txt.slice(0, 3))[0]).filter((q): q is [number, number] => Boolean(q)), [s]);
+  return (
+    <Cesped etiqueta={`Miniatura del ${enMinuto(s)}`} compacto>
+      {inicio.map(([x, y], k) => (
+        <circle key={k} cx={sx(x)} cy={sy(y)} r={16} fill="#F4F6FA" opacity={0.85} />
+      ))}
+      {s.balon.length > 1 && <polyline points={s.balon.map((b) => `${sx(b[1])},${sy(b[2])}`).join(" ")} fill="none" stroke={COLOR[s.fase]} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />}
+    </Cesped>
+  );
+}
+
+/* ----------------------------- la línea del partido ----------------------------- */
+
+function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; visibles: Set<number>; sel: number | null; elige: (i: number) => void }) {
+  const fin = Math.max(95 * 60, ...todas.map((s) => s.seg + s.dura));
+  const max = Math.max(1, ...todas.map((s) => s.equipo.hmldMin));
+  const X = (seg: number) => 10 + (seg / fin) * 980;
+  return (
+    <div className="-mx-1 overflow-x-auto px-1">
+      <svg viewBox="0 0 1000 96" className="w-full min-w-[640px]" role="img" aria-label="Las jugadas a lo largo del partido; el alto, su carga alta por minuto">
+        <line x1={10} x2={990} y1={74} y2={74} stroke="rgba(var(--rmcf-ink-rgb) / .2)" />
+        {[0, 15, 30, 45, 60, 75, 90].map((m) => (
+          <text key={m} x={X(m * 60)} y={92} fontSize={10} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .45)">{`${m}′`}</text>
+        ))}
+        <line x1={X(2700)} x2={X(2700)} y1={4} y2={74} stroke="rgb(var(--rmcf-ink-rgb) / .25)" strokeDasharray="3 3" />
+        {todas.map((s) => {
+          const h = 8 + (s.equipo.hmldMin / max) * 58;
+          return (
+            <rect
+              key={s.i}
+              x={X(s.seg)}
+              y={74 - h}
+              width={Math.max(2.5, (s.dura / fin) * 980)}
+              height={h}
+              rx={1}
+              fill={COLOR[s.fase]}
+              opacity={!visibles.has(s.i) ? 0.12 : s.i === sel ? 1 : 0.7}
+              stroke={s.i === sel ? "#fff" : "none"}
+              strokeWidth={1.5}
+              className="cursor-pointer"
+              onClick={() => elige(s.i)}
+            >
+              <title>{`${enMinuto(s)} · ${NOMBRE[s.fase]} · ${fmt(s.equipo.hmldMin, 1)} m/min de carga alta · ${textoFin(s)}`}</title>
+            </rect>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/* --------------------------------- la vista --------------------------------- */
+
+type Orden = "exigentes" | "peores" | "tiempo";
+type Mapa = "viva" | "carreras" | "bloque";
+
+export function VistaSecuencias({ p, abre }: { p: PartidoCondicional; abre: (id: string) => void }) {
+  const { docs: [doc], cargando } = useDocsOpta<[DocSecuencias]>(`condicional:secuencias:${p.partido}`);
+  if (cargando && !doc) return <EsqueletoPantalla titulo="las jugadas" />;
+  if (!doc?.secuencias?.length) return <EstadoVacio icon={Clapperboard} titulo="Las jugadas de este partido aún no están cortadas" texto="Se cortan solas la próxima vez que se procese su carpeta de CONDICIONAL." />;
+  return <Jugadas p={p} doc={doc} abre={abre} />;
+}
+
+function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; abre: (id: string) => void }) {
+  const [fases, setFases] = useState<Set<Fase>>(() => new Set(["transDef"]));
+  const [desenlace, setDesenlace] = useState<string>("");
+  const [jugador, setJugador] = useState<string>("");
+  const [orden, setOrden] = useState<Orden>("exigentes");
+  const [mapa, setMapa] = useState<Mapa>("viva");
+  const [cuantas, setCuantas] = useState(18);
+  const nombres = useMemo(() => {
+    const ids = Object.keys(doc.jugadores);
+    const cortos = nombresCortos(ids.map((id) => doc.jugadores[id].nombre));
+    return Object.fromEntries(ids.map((id) => [id, cortos.get(doc.jugadores[id].nombre) ?? doc.jugadores[id].nombre]));
+  }, [doc]);
+
+  const todas = doc.secuencias;
+  const lista = useMemo(() => {
+    const l = todas.filter((s) => fases.has(s.fase) && (!desenlace || s.desenlace === desenlace) && (!jugador || s.pos[jugador]));
+    if (orden === "exigentes") l.sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin);
+    else if (orden === "peores") l.sort((a, b) => (PESO_MALO[a.desenlace] ?? 9) - (PESO_MALO[b.desenlace] ?? 9) || a.seg - b.seg);
+    else l.sort((a, b) => a.seg - b.seg);
+    return l;
+  }, [todas, fases, desenlace, jugador, orden]);
+  const [selPedida, setSelPedida] = useState<number | null>(null);
+  const sel = selPedida != null && lista.some((s) => s.i === selPedida) ? selPedida : (lista[0]?.i ?? null);
+  const s = todas.find((x) => x.i === sel) ?? null;
+
+  /* Reproducción: t en segundos de la jugada. */
+  const [t, setT] = useState(0);
+  const [juega, setJuega] = useState(true);
+  const [vel, setVel] = useState(1);
+  const ultimo = useRef<number | null>(null);
+  const dura = s?.dura ?? 0;
+  useEffect(() => {
+    if (!juega || !s) return;
+    let id = 0;
+    const paso = (ahora: number) => {
+      const antes = ultimo.current ?? ahora;
+      ultimo.current = ahora;
+      setT((x) => {
+        const n = x + ((ahora - antes) / 1000) * vel;
+        return n > dura + 1 ? 0 : n;
+      });
+      id = requestAnimationFrame(paso);
+    };
+    id = requestAnimationFrame(paso);
+    return () => {
+      cancelAnimationFrame(id);
+      ultimo.current = null;
+    };
+  }, [juega, vel, dura, s]);
+
+  const elige = (i: number) => {
+    setSelPedida(i);
+    setT(0);
+    setJuega(true);
+  };
+  const posEnLista = lista.findIndex((x) => x.i === sel);
+  const mueve = (d: number) => {
+    if (!lista.length) return;
+    elige(lista[(posEnLista + d + lista.length) % lista.length].i);
+  };
+  /* Teclado: ← → jugada, espacio reproducir. */
+  const mueveRef = useRef(mueve);
+  useEffect(() => {
+    mueveRef.current = mueve;
+  });
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+      if (e.key === "ArrowRight") mueveRef.current(1);
+      else if (e.key === "ArrowLeft") mueveRef.current(-1);
+      else if (e.key === " ") {
+        e.preventDefault();
+        setJuega((j) => !j);
+      } else return;
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
+
+  const cuenta = (f: Fase) => todas.filter((x) => x.fase === f).length;
+  const conmuta = (f: Fase) => {
+    setFases((prev) => {
+      const n = new Set(prev);
+      if (n.has(f) && n.size > 1) n.delete(f);
+      else n.add(f);
+      return n;
+    });
+    setSelPedida(null);
+  };
+  const visibles = useMemo(() => new Set(lista.map((x) => x.i)), [lista]);
+  /* El gancho: la frase de arriba, con su cifra. */
+  const malas = lista.filter(malo).length;
+  const top = [...lista].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin)[0];
+  const faseTxt = fases.size === 1 ? NOMBRE[[...fases][0]] : `${fases.size} fases`;
+  const jugadoresDe = Object.keys(doc.jugadores).filter((id) => todas.some((x) => x.pos[id]));
+  const desenlaces = [...new Set(todas.filter((x) => fases.has(x.fase)).map((x) => x.desenlace))];
+
+  return (
+    <div className="space-y-4">
+      {/* Gancho y fases. */}
+      <section className="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Jugadas · {todas.length} tramos de balón en juego con el GPS de los nuestros</p>
+        <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
+          {faseTxt}: {lista.length} {lista.length === 1 ? "jugada" : "jugadas"}
+          {malas ? `, ${malas} con mal final (${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : ""}.{" "}
+          {top ? (
+            <span className="text-white/70">
+              La más exigente, la del {enMinuto(top)}: {fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador.
+            </span>
+          ) : null}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Fases">
+          {FASES.map((f) => {
+            const on = fases.has(f);
+            return (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={on}
+                onClick={() => conmuta(f)}
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 text-sm transition"
+                style={{ borderColor: on ? COLOR[f] : "rgba(var(--rmcf-ink-rgb) / .14)", background: on ? `color-mix(in srgb, ${COLOR[f]} 18%, transparent)` : "transparent" }}
+              >
+                <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-[#0B0F14]" style={{ background: COLOR[f] }}>
+                  {LETRA[f]}
+                </span>
+                <span className={on ? "text-white" : "text-white/60"}>{NOMBRE[f]}</span>
+                <span className="tabular-nums text-white/45">{cuenta(f)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <select value={desenlace} onChange={(e) => {
+              setDesenlace(e.target.value);
+              setSelPedida(null);
+            }} className="min-h-[36px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Desenlace">
+            <option value="">Cualquier final</option>
+            {desenlaces.map((d) => (
+              <option key={d} value={d}>
+                {DESENLACE[d]?.t ?? d}
+              </option>
+            ))}
+          </select>
+          <select value={jugador} onChange={(e) => {
+              setJugador(e.target.value);
+              setSelPedida(null);
+            }} className="min-h-[36px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Jugador">
+            <option value="">Todos los jugadores</option>
+            {jugadoresDe.map((id) => (
+              <option key={id} value={id}>
+                {doc.jugadores[id].nombre}
+              </option>
+            ))}
+          </select>
+          <Segmented
+            ariaLabel="Orden"
+            value={orden}
+            onChange={(o) => {
+              setOrden(o);
+              setSelPedida(null);
+            }}
+            options={[
+              { key: "exigentes", label: "Más exigentes" },
+              { key: "peores", label: "Peor final" },
+              { key: "tiempo", label: "Por minuto" },
+            ]}
+          />
+        </div>
+      </section>
+
+      {/* La línea del partido. */}
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 pb-2 pt-3">
+        <p className="px-1 text-xs text-white/50">Cada marca, una jugada; el alto, su carga alta por minuto. Toca una para verla.</p>
+        <LineaPartido todas={todas} visibles={visibles} sel={sel} elige={elige} />
+      </section>
+
+      {s ? (
+        <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+          <Panel
+            title={mapa === "viva" ? `${enMinuto(s)} · ${NOMBRE[s.fase]}` : mapa === "carreras" ? "Todas las carreras rápidas" : "El camino del bloque"}
+            subtitle={
+              mapa === "viva"
+                ? "Los nuestros con su estela de 4 s (oro: a más de 19,8 km/h; rojo: sprint), el bloque y el balón de Opta (rojo: toque del rival)"
+                : mapa === "carreras"
+                  ? `Las de las ${lista.length} jugadas elegidas, del color de su fase; el grosor, sprint. Toca una para abrir su jugada`
+                  : "El centro de nuestros jugadores de campo: de dónde sale (punto blanco) y adónde llega; el color, cómo acabó"
+            }
+            icon={mapa === "viva" ? Clapperboard : mapa === "carreras" ? Route : Shapes}
+            action={
+              <Segmented
+                ariaLabel="Campograma"
+                value={mapa}
+                onChange={setMapa}
+                options={[
+                  { key: "viva", label: "Jugada" },
+                  { key: "carreras", label: "Carreras" },
+                  { key: "bloque", label: "Bloque" },
+                ]}
+              />
+            }
+          >
+            {mapa === "viva" && <JugadaViva s={s} doc={doc} t={Math.min(t, s.dura)} nombres={nombres} />}
+            {mapa === "carreras" && <MapaCarreras lista={lista} sel={sel} elige={(i) => {
+                  elige(i);
+                  setMapa("viva");
+                }} jugador={jugador} />}
+            {mapa === "bloque" && <MapaBloque lista={lista} doc={doc} sel={sel} elige={(i) => {
+                  elige(i);
+                  setMapa("viva");
+                }} />}
+            {mapa === "viva" && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => mueve(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada anterior (←)">
+                  <ChevronLeft size={18} />
+                </button>
+                <button type="button" onClick={() => setJuega((j) => !j)} className="grid h-11 w-11 place-items-center rounded-full bg-[#C8A96B] text-[#0B0F14]" aria-label={juega ? "Pausa (espacio)" : "Reproducir (espacio)"}>
+                  {juega ? <Pause size={18} /> : <Play size={18} />}
+                </button>
+                <button type="button" onClick={() => mueve(1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada siguiente (→)">
+                  <ChevronRight size={18} />
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={s.dura}
+                  step={0.1}
+                  value={Math.min(t, s.dura)}
+                  onChange={(e) => {
+                    setT(Number(e.target.value));
+                    setJuega(false);
+                  }}
+                  className="min-w-[140px] flex-1 accent-[#C8A96B]"
+                  aria-label="Momento de la jugada"
+                />
+                <span className="w-16 text-right text-sm tabular-nums text-white/70">
+                  {fmt(Math.min(t, s.dura), 1)} / {fmt(s.dura, 1)} s
+                </span>
+                <div className="flex gap-1">
+                  {[0.5, 1, 2].map((v) => (
+                    <button key={v} type="button" onClick={() => setVel(v)} aria-pressed={vel === v} className={`h-9 rounded-md border px-2 text-xs ${vel === v ? "border-[#C8A96B] text-white" : "border-white/10 text-white/55"}`}>
+                      ×{String(v).replace(".", ",")}
+                    </button>
+                  ))}
+                </div>
+                <span className="hidden text-xs text-white/40 lg:inline">← → jugada · espacio pausa</span>
+              </div>
+            )}
+          </Panel>
+          <Ficha s={s} doc={doc} p={p} nombres={nombres} abre={abre} pos={posEnLista} de={lista.length} />
+        </div>
+      ) : (
+        <Notice title="Ninguna jugada con estos filtros">Quita el filtro de final o de jugador.</Notice>
+      )}
+
+      {/* La galería. */}
+      <Panel title={`Las ${lista.length} jugadas${lista.length > cuantas ? ` · se ven ${cuantas}` : ""}`} subtitle="Los nuestros al empezar y el recorrido del balón; debajo, el minuto, cómo acabó, quién más cargó y su carga alta por minuto. Toca una para verla arriba" icon={Shapes}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+          {lista.slice(0, cuantas).map((x) => (
+            <button
+              key={x.i}
+              type="button"
+              onClick={() => {
+                elige(x.i);
+                setMapa("viva");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className={`overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 ${x.i === sel ? "border-[#C8A96B]" : "border-white/10"}`}
+            >
+              <Miniatura s={x} />
+              <span className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
+                <span className="font-semibold text-white">{enMinuto(x)}</span>
+                <span style={{ color: DESENLACE[x.desenlace]?.c }}>{textoFin(x)}</span>
+                <span className="tabular-nums text-white/55">{fmt(x.equipo.hmldMin, 1)}</span>
+              </span>
+              {x.equipo.masExigido && <span className="block truncate px-2 pb-1.5 text-[11px] text-white/50">Más carga: {nombres[x.equipo.masExigido] ?? ""}</span>}
+            </button>
+          ))}
+        </div>
+        {lista.length > cuantas && (
+          <button type="button" onClick={() => setCuantas((n) => n + 24)} className="mt-3 w-full rounded-lg border border-white/10 py-2 text-sm text-white/70 hover:bg-white/[0.04]">
+            Ver {Math.min(24, lista.length - cuantas)} más ({cuantas} de {lista.length})
+          </button>
+        )}
+      </Panel>
+      <p className="text-xs text-white/45">
+        Del rival no hay GPS: sólo se pinta el balón (Opta). Jugada = tramo seguido de balón en juego con la misma fase, de 4 s o más. Las transiciones son los 10 s tras un robo o una pérdida cuya nueva posesión dura 3 s o más; por eso «Tras robar» y «Tras perder» cuadran con las recuperaciones y pérdidas en juego de arriba. Carga alta = HMLD (potencia de más de 25,5 W/kg) por jugador de campo y minuto. El GPS se equivoca unos {fmt(Math.max(...p.relojes.gpsOpta.map((r) => r.err)), 1)} m: no leas distancias de menos de 5 m.
+      </p>
+    </div>
+  );
+}
+
+function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSecuencias; p: PartidoCondicional; nombres: Record<string, string>; abre: (id: string) => void; pos: number; de: number }) {
+  const d = DESENLACE[s.desenlace];
+  const [b0, b1] = s.bloque;
+  const top = Object.entries(s.carga)
+    .filter(([id]) => doc.jugadores[id]?.puesto !== "Goalkeeper")
+    .sort((a, b) => b[1][2] - a[1][2])
+    .slice(0, 5);
+  const maxH = Math.max(1, ...top.map(([, c]) => c[2]));
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="La jugada">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: COLOR[s.fase] }}>
+            {NOMBRE[s.fase]} · {s.parte}.ª parte
+          </p>
+          <p className="font-['Barlow_Condensed_Club',sans-serif] text-4xl font-bold leading-none text-white">{enMinuto(s)}</p>
+          <p className="mt-1 text-sm" style={{ color: d?.c }}>
+            {textoFin(s)} · {fmt(s.dura, 1)} s
+          </p>
+        </div>
+        <span className="text-xs tabular-nums text-white/45">
+          {pos + 1} de {de}
+        </span>
+      </div>
+      <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: s.parte, segundo: s.video }} etiqueta="▶ Ver el vídeo en Opta" descripcion={`${NOMBRE[s.fase]}, ${enMinuto(s)}`} />
+      <div className="grid grid-cols-2 gap-2">
+        {[
+          ["Carga alta", `${fmt(s.equipo.hmldMin, 1)}`, "m/min por jugador"],
+          ["Ritmo", `${fmt(s.equipo.mMin)}`, "m/min por jugador"],
+          ["HSR", `${fmt(s.equipo.hsr)}`, "m entre todos"],
+          ["Sprints", `${fmt(s.equipo.sprints)}`, "de 25,2 km/h o más"],
+        ].map(([t, v, u]) => (
+          <div key={t} className="rounded-xl border border-white/10 px-3 py-2">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-white/45">{t}</p>
+            <p className="text-2xl font-semibold tabular-nums text-white">{v}</p>
+            <p className="text-[11px] text-white/45">{u}</p>
+          </div>
+        ))}
+      </div>
+      {b0 && b1 && (
+        <p className="text-sm text-white/65">
+          Bloque: línea más atrasada a <b className="text-white">{b0.altura}</b> → <b className="text-white">{b1.altura} m</b> de nuestra portería; largo {b0.longitud} → {b1.longitud} m; ancho {b0.anchura} → {b1.anchura} m.
+        </p>
+      )}
+      {top.length > 0 && (
+        <div>
+          <p className="mb-1 text-[11px] uppercase tracking-[0.14em] text-white/45">Quién más carga alta (m)</p>
+          <ul className="space-y-1">
+            {top.map(([id, c]) => (
+              <li key={id} className="flex items-center gap-2 text-sm">
+                <button type="button" onClick={() => abre(doc.jugadores[id]?.id ?? id)} className="w-28 shrink-0 truncate text-left text-white/80 hover:text-[#C8A96B]" title={`Abrir a ${doc.jugadores[id]?.nombre}`}>
+                  {nombres[id]}
+                </button>
+                <span className="h-2 flex-1 rounded-full bg-white/10">
+                  <span className="block h-2 rounded-full" style={{ width: `${(c[2] / maxH) * 100}%`, background: COLOR[s.fase] }} />
+                </span>
+                <span className="w-24 text-right text-xs tabular-nums text-white/60">
+                  {c[2]} m · {fmt(c[3])} km/h
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

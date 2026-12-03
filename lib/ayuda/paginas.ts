@@ -2411,10 +2411,24 @@ export const AYUDAS: AyudaDePagina[] = [
   {
     ruta: "/condicional",
     titulo: "Condicional",
-    resumen: "El GPS de cada jugador en el partido, décima a décima, repartido por lo que pasaba en el juego: con balón y sin balón del equipo, transiciones tras robar y tras perder, ataque y defensa organizados, balón parado y él en la jugada. Vista de equipo, de jugador y «Cómo se calcula».",
+    resumen: "El GPS de cada jugador en el partido, décima a décima, repartido por lo que pasaba en el juego: con balón y sin balón del equipo, transiciones tras robar y tras perder, ataque y defensa organizados, balón parado y él en la jugada. Vistas de equipo, de jugador, «Jugadas» (cada secuencia en el campo con su vídeo de Opta) y «Cómo se calcula».",
     origen: "GPS: exportación en bruto de Catapult OpenField (10 Hz) que se deja en la carpeta CONDICIONAL de cada jornada («J NN - …»). Momentos del juego: el timeline de Hudl (balón en juego, posesiones, balón parado). Acciones y cambios: Opta. Lo calcula scripts/condicional/gps-partido.mjs en el ordenador del club (documentos condicional:indice y condicional:partido:<partido>). Sólo staff.",
     revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Jugadas: cada secuencia en el campo (03/12/2026)",
+        filas: [
+          { que: "Qué es una jugada", es: "Un tramo seguido de balón en juego con la misma fase: ataque organizado, tras robar, ABP a favor, defensa organizada, tras perder, ABP en contra. De 4 s o más (3 s las transiciones). En la J14, 245", cuenta: "La fase de cada décima sale de Hudl (balón en juego, posesiones, ABP) y del reloj ya comprobado; el motor (scripts/condicional/gps-partido.mjs, apartado 9) corta los tramos y los guarda en condicional:secuencias:<partido>" },
+          { que: "Arriba", es: "Las seis fases con su número (se encienden y se apagan), el final (gol, remate, llega al área, último tercio, pérdida, robo, balón parado…), el jugador y el orden: más exigentes, peor final o por minuto. Una frase dice cuántas hay, cuántas acabaron mal y cuál fue la más exigente" },
+          { que: "La línea del partido", es: "Una marca por jugada, del color de su fase y tan alta como su carga alta por minuto; tocándola se abre" },
+          { que: "Jugada", es: "Los nuestros animados con su estela de 4 s (blanco; oro a más de 19,8 km/h; rojo en sprint), el bloque de los jugadores de campo como polígono, las carreras rápidas como flechas y el balón de Opta (punto rojo: toque del rival). Pausa, adelante y atrás, ×0,5 a ×2; en el ordenador, ← → cambian de jugada y la barra espaciadora pausa" },
+          { que: "Carreras", es: "Todas las carreras a más de 19,8 km/h de las jugadas elegidas, del color de su fase (más gruesas, los sprints). Tocando una se abre su jugada" },
+          { que: "Bloque", es: "El camino del centro de nuestros jugadores de campo en cada jugada: el punto blanco es donde empieza y el color, cómo acabó. Con «Tras perder» se ve de dónde perdemos y hacia dónde nos replegamos" },
+          { que: "La ficha", es: "Minuto, fase, final y duración; el botón «Ver el vídeo en Opta» (2 s antes del arranque); carga alta y ritmo por jugador y minuto, HSR y sprints; el bloque al empezar y al acabar (línea más atrasada, largo y ancho en metros) y los cinco con más carga alta, que llevan a su vista" },
+          { que: "Lo que no hay", es: "Del rival no hay GPS: sólo se pinta el balón. El GPS se equivoca unos 4,6 m: no se leen distancias de menos de 5 m" },
+          { que: "Peso", es: "Las posiciones van a 2 por segundo, 3 letras por punto y claves cortas: unos 410 KB por partido (≈210 KB comprimido), y sólo se bajan al abrir «Jugadas»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (03/12/2026): repaso de los expertos",
         filas: [
@@ -2431,6 +2445,9 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Lecturas de los mapas", es: "Debajo de la huella del equipo y de la de cada jugador, a cuántos metros de nuestra portería está de media con balón y sin balón y por qué carril" },
           { que: "Cuadrante con balón o sin balón", es: "Encima, quién está por encima de la media en las dos cosas; en el gráfico, el nombre de los seis que más se alejan de la media (el resto, al pasar el ratón)" },
           { que: "Jugador", es: "«Lo que pide su semana» acaba en una tarea con su referencia (la mediana de carga alta de su línea) y enlace al microciclo; la fase en que más se separa sólo sale si hay muestra (él 2′, el equipo 5′); botones «Anterior» y «Siguiente» para recorrer la plantilla, y «Pérdidas en vídeo» junto a sus 10 segundos" },
+          { que: "Cómo se calcula, primero el veredicto", es: "Arriba, una línea verde o roja: si las conclusiones se pueden usar y cuántas comprobaciones pasan. Debajo, las tres que importan con su barra; las otras seis, en un desplegable y en llano. «Qué es cada momento» y «Las medidas» van abiertas a todo el ancho, con los minutos y las cifras de este partido de ejemplo; sprints y aceleraciones enlazan a «Todos los números». En los detalles técnicos, la columna del CSV de Catapult de cada dato y la fórmula del HMLD" },
+          { que: "Referencia de su línea", es: "La mediana de los de su línea con 45′ o más; con un número par, la media de los dos del centro (antes cogía el de arriba y, con 4 centrocampistas, la referencia salía alta). Con 4 o menos, tendencia" },
+          { que: "Jugador, más claro", es: "El HSR también por minuto, en la misma unidad que su referencia; «Su minuto más exigente» dice que es un solo minuto y cuántas veces su media; debajo de las cifras, la base de «1.º de 14»; enlaces escritos a ficha, seguimiento, vídeos y comparativa con la categoría; «tras perder» cuenta las veces con él en el campo; el mapa dice cuántos metros se desplaza de carril sin balón (o que va por el mismo); la rosa, con letra más grande" },
         ],
       },
       {

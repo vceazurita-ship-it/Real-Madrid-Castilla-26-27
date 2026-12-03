@@ -1013,10 +1013,219 @@ const informe = {
   },
   jugadores: res,
 };
+
+/* ------------------------------------------------------------------ */
+/*  9. LAS SECUENCIAS, UNA A UNA (03/12/2026)                           */
+/* ------------------------------------------------------------------ */
+/*
+| Petición del analista: «todo lo condicional en varios campogramas, todas las
+| secuencias o faseadas, cada una con su vídeo de Opta». Definido con los
+| expertos (fútbol, datos y comunicación):
+|   · Secuencia = un tramo seguido de balón en juego con la misma fase (ataque
+|     organizado, transición tras robar, ABP a favor, defensa organizada,
+|     transición tras perder, ABP en contra). Mínimo 4 s (3 s las transiciones,
+|     que ya exigen una posesión de 3 s o más).
+|   · Posiciones de los nuestros con GPS fiable a 2 Hz en el campo de Opta
+|     (0-100, atacando a la derecha), codificadas en 4 letras por muestra.
+|   · Carreras HSR/sprint como vectores (calculadas a 10 Hz, no se pierde el pico).
+|   · Balón: los eventos de Opta del tramo (los del rival, girados a nuestro campo).
+|   · Desenlace en una lista cerrada, por prioridad.
+|   · Vídeo: el segundo de Opta del arranque (2 s antes), para VideoOpta.
+| Del rival no hay GPS: no se pinta ni se adivina.
+*/
+const FASE_SEQ = ["", "ataqueOrg", "transOf", "abpOf", "defensaOrg", "transDef", "abpDef"];
+const faseDe = (k) => {
+  if (fase[k] !== 2) return 0;
+  if (abp[k] === 1) return 3;
+  if (abp[k] === 2) return 6;
+  if (trans[k] === 1) return 2;
+  if (trans[k] === 2) return 5;
+  if (pos[k] === 1) return 1;
+  if (pos[k] === 2) return 4;
+  return 0;
+};
+const ALFA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+/* Un punto (x, y de -10 a 114,75) en 3 letras, a 0,25 de campo (≈25 cm; el GPS se equivoca 4,6 m). */
+const cod = (x, y) => {
+  const q = (c) => Math.max(0, Math.min(499, Math.round((c + 10) * 4)));
+  const n = q(x) * 500 + q(y);
+  return ALFA[(n >> 12) & 63] + ALFA[(n >> 6) & 63] + ALFA[n & 63];
+};
+const decod = (t) => {
+  const n = ALFA.indexOf(t[0]) * 4096 + ALFA.indexOf(t[1]) * 64 + ALFA.indexOf(t[2]);
+  return [Math.floor(n / 500) / 4 - 10, (n % 500) / 4 - 10];
+};
+const alCampo = (g, j, parte) => {
+  const A = (parte === 1 ? s1 : s2).A;
+  const det = A.ax[0] * A.ay[1] - A.ax[1] * A.ay[0];
+  const dx = g.x[j] - A.ax[2];
+  const dy = g.y[j] - A.ay[2];
+  return [(A.ay[1] * dx - A.ax[1] * dy) / det, (-A.ay[0] * dx + A.ax[0] * dy) / det];
+};
+const fiables = res.filter((r) => r.jugo && r.fiable).map((r) => ({ r, g: porId.get(r.playerId), v: enCampo.get(r.playerId) }));
+/* Cada jugador con una clave corta (j0, j1…): el documento pesa la mitad. */
+const clave = new Map(fiables.map(({ r }, k) => [r.playerId, `j${k}`]));
+const puestoDe = new Map(fiables.map(({ r }) => [clave.get(r.playerId), r.puesto]));
+const parteDeTick = (k) => (k < tick(T0[2]) ? 1 : 2);
+const optaDe = (parte, t) => Math.round(t - T0[parte] + BASE[parte]);
+const TIRO = new Set(["AttemptSaved", "Miss", "Post", "Goal"]);
+const LARGO = (s1.largo + s2.largo) / 2;
+const ANCHO = (s1.ancho + s2.ancho) / 2;
+const tramosSeq = [];
+for (let k = 0; k < N; ) {
+  const f = faseDe(k);
+  let e = k;
+  while (e + 1 < N && faseDe(e + 1) === f) e++;
+  const dura = (e - k + 1) / HZ;
+  if (f && dura >= (f === 2 || f === 5 ? 3 : 4)) tramosSeq.push({ f, a: k, b: e, dura });
+  k = e + 1;
+}
+const secuencias = [];
+for (const [i, sq] of tramosSeq.entries()) {
+  const parte = parteDeTick(sq.a);
+  const ta = t0Linea + sq.a / HZ;
+  const tb = t0Linea + sq.b / HZ;
+  const nuestra = sq.f <= 3;
+  /* El balón: eventos de Opta del tramo, con su x/y en nuestro campo. */
+  const evs = eventos.filter((ev) => ev.parte === parte && ev.x != null && horaDeOpta(ev.parte, ev.segundo) >= ta - 0.5 && horaDeOpta(ev.parte, ev.segundo) <= tb + 0.5);
+  const balon = evs.map((ev) => {
+    const nos = ev.teamId === CASTILLA;
+    return [Math.round((horaDeOpta(ev.parte, ev.segundo) - ta) * 10) / 10, Math.round(nos ? ev.x : 100 - ev.x), Math.round(nos ? ev.y : 100 - ev.y), ev.tipo, nos ? 1 : 2, nos ? (clave.get(ev.jugadorId) ?? "") : ""];
+  });
+  /* El desenlace, en lista cerrada y por prioridad. */
+  const nuestros = evs.filter((ev) => ev.teamId === CASTILLA);
+  const suyos = evs.filter((ev) => ev.teamId !== CASTILLA);
+  const enArea = (ev) => ev.x >= 83 && ev.y >= 21 && ev.y <= 79;
+  const siguiente = faseDe(Math.min(N - 1, sq.b + 1));
+  const sigueSuya = siguiente >= 4;
+  const sigueNuestra = siguiente >= 1 && siguiente <= 3;
+  let desenlace;
+  if (nuestra) {
+    if (nuestros.some((ev) => ev.tipo === "Goal")) desenlace = "gol";
+    else if (nuestros.some((ev) => TIRO.has(ev.tipo))) desenlace = "remate";
+    else if (nuestros.some(enArea)) desenlace = "area";
+    else if (nuestros.some((ev) => ev.x >= 67)) desenlace = "ultimoTercio";
+    else if (sigueSuya) desenlace = "perdida";
+    else if (!siguiente) desenlace = "parado";
+    else desenlace = "sigue";
+  } else {
+    if (suyos.some((ev) => ev.tipo === "Goal")) desenlace = "golContra";
+    else if (suyos.some((ev) => TIRO.has(ev.tipo))) desenlace = "remateContra";
+    else if (suyos.some(enArea)) desenlace = "areaContra";
+    else if (sigueNuestra) desenlace = "robo";
+    else if (!siguiente) desenlace = "parado";
+    else desenlace = "sigue";
+  }
+  /* Los jugadores: posiciones a 2 Hz, carga y carreras rápidas. */
+  const pasos = Math.floor(sq.dura * 2) + 1;
+  const pos2 = {};
+  const carga = {};
+  const carreras = [];
+  for (const { r, g, v } of fiables) {
+    if (!v || ta < v[0] || tb > v[1] + 1) continue;
+    let txt = "";
+    let vistas = 0;
+    for (let n = 0; n < pasos; n++) {
+      const j = muestra(g, ta + n / 2);
+      if (j < 0 || !g.lat[j]) {
+        txt += "~~~";
+        continue;
+      }
+      const [u, w] = alCampo(g, j, parte);
+      txt += cod(u, w);
+      vistas++;
+    }
+    if (vistas < pasos * 0.8) continue;
+    const cj = clave.get(r.playerId);
+    pos2[cj] = txt;
+    let m = 0, hsr = 0, hmld = 0, vmax = 0, sprints = 0;
+    let corre = null;
+    const cierra = (j) => {
+      if (corre && corre.n >= HZ) {
+        const [u1, w1] = alCampo(g, j, parte);
+        carreras.push([cj, Math.round(corre.u * 10) / 10, Math.round(corre.w * 10) / 10, Math.round(u1 * 10) / 10, Math.round(w1 * 10) / 10, Math.round(corre.vmax * 10) / 10, Math.round((corre.t - ta) * 10) / 10]);
+        if (corre.vmax > SPRINT) sprints++;
+      }
+      corre = null;
+    };
+    let jPrev = -1;
+    for (let k = sq.a; k <= sq.b; k++) {
+      const j = muestra(g, t0Linea + k / HZ);
+      if (j < 1) continue;
+      jPrev = j;
+      const vv = g.v[j];
+      const dm = Math.max(0, g.odo[j] - g.odo[j - 1]);
+      m += dm;
+      if (vv > HSR) hsr += dm;
+      if (potencia(vv, g.a[j]) > POT_ALTA) hmld += dm;
+      if (vv > vmax) vmax = vv;
+      if (vv > HSR) {
+        if (!corre) {
+          const [u0, w0] = alCampo(g, j, parte);
+          corre = { u: u0, w: w0, n: 0, vmax: 0, t: t0Linea + k / HZ };
+        }
+        corre.n++;
+        if (vv > corre.vmax) corre.vmax = vv;
+      } else if (corre) cierra(j);
+    }
+    if (corre && jPrev > 0) cierra(jPrev);
+    carga[cj] = [Math.round(m), Math.round(hsr), Math.round(hmld), Math.round(vmax * 10) / 10, sprints];
+  }
+  const ids = Object.keys(carga);
+  if (!ids.length) continue;
+  /* El bloque (jugadores de campo) al empezar y al acabar, en metros. */
+  const bloqueEn = (n) => {
+    const ps = ids
+      .filter((id) => puestoDe.get(id) !== "Goalkeeper")
+      .map((id) => pos2[id].slice(n * 3, n * 3 + 3))
+      .filter((c) => c.length === 3 && !c.includes("~"))
+      .map(decod);
+    if (ps.length < 6) return null;
+    const xs = ps.map((q) => q[0]).sort((a, b) => a - b);
+    const ys = ps.map((q) => q[1]).sort((a, b) => a - b);
+    return {
+      altura: Math.round((xs[0] / 100) * LARGO),
+      longitud: Math.round(((xs[xs.length - 1] - xs[0]) / 100) * LARGO),
+      anchura: Math.round(((ys[ys.length - 1] - ys[0]) / 100) * ANCHO),
+    };
+  };
+  const de = ids.filter((id) => puestoDe.get(id) !== "Goalkeeper");
+  const tot = (c) => de.reduce((acc, id) => acc + carga[id][c], 0);
+  const minJug = (sq.dura / 60) * Math.max(1, de.length);
+  const masExigido = de.slice().sort((a, b) => carga[b][2] - carga[a][2])[0];
+  secuencias.push({
+    i,
+    fase: FASE_SEQ[sq.f],
+    parte,
+    minuto: Math.floor(optaDe(parte, ta) / 60),
+    seg: optaDe(parte, ta),
+    video: Math.max(BASE[parte] + 1, optaDe(parte, ta) + 2),
+    dura: Math.round(sq.dura * 10) / 10,
+    desenlace,
+    equipo: {
+      mMin: Math.round(tot(0) / minJug),
+      hsr: tot(1),
+      hmld: tot(2),
+      hmldMin: Math.round((tot(2) / minJug) * 10) / 10,
+      sprints: tot(4),
+      masExigido: masExigido ?? null,
+    },
+    bloque: [bloqueEn(0), bloqueEn(pasos - 1)],
+    pos: pos2,
+    carga,
+    carreras,
+    balon,
+  });
+}
+const nombresSeq = Object.fromEntries(fiables.map(({ r }) => [clave.get(r.playerId), { id: r.playerId, nombre: r.nombre, dorsal: r.dorsal ?? null, puesto: r.puesto ?? null }]));
+const docSecuencias = { partido: PARTIDO, fecha: informe.fecha, rival: informe.rival, hecho: informe.hecho, version: 1, codigo: "3 letras por punto: n = x4*500 + y4 en base 64 (ALFA), x4 = (x+10)*4; ~~~ sin dato", campo: { largo: Math.round(LARGO), ancho: Math.round(ANCHO) }, hz: 2, jugadores: nombresSeq, secuencias };
+console.log(`Secuencias: ${secuencias.length} (${Object.entries(secuencias.reduce((a, x) => ((a[x.fase] = (a[x.fase] ?? 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(" · ")}) · ${Math.round(JSON.stringify(docSecuencias).length / 1024)} KB`);
+if (SALIDA) fs.writeFileSync(SALIDA.replace(/\.json$/i, "") + "-secuencias.json", JSON.stringify(docSecuencias));
 if (SALIDA) fs.writeFileSync(SALIDA, JSON.stringify(informe));
 if (VER) fin(0, `relojes cuadrados y ${res.filter((r) => r.jugo).length} jugadores calculados (sin guardar)`);
 const { guardaDoc, leeDoc } = await import("../docs-base.mjs");
 await guardaDoc(`condicional:partido:${PARTIDO}`, "condicional", informe);
+await guardaDoc(`condicional:secuencias:${PARTIDO}`, "condicional", docSecuencias);
 /* El índice de la sección: un partido por fila, el más reciente primero. */
 /* Si la base falla al leer el índice, no se pisa con un solo partido (revisión, 03/12/2026): se para. */
 let indiceLeido;
