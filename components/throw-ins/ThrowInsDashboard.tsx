@@ -19,7 +19,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Database, FileDown, LayoutDashboard, Map as MapaIcono, Workflow, ListOrdered } from "lucide-react";
+import { Database, FileDown, Film, LayoutDashboard, Map as MapaIcono, Workflow, ListOrdered } from "lucide-react";
 import { NotaBasesBanda, OptaBandaDia } from "@/components/abp/OptaDia";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
@@ -35,6 +35,8 @@ import { traeCsv } from "@/lib/hojaCsv";
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
 import { BANDA_VACIO, DOC_BANDA, accionDeFila, type BandaCortes } from "@/lib/banda/cortes";
 import { VerAccion } from "@/components/video/VerAccion";
+import { ReproductorSeguido } from "@/components/video/ReproductorSeguido";
+import { CodingAbpRival } from "@/components/abp/coding/CodingAbpRival";
 import {
   Conclusiones,
   Explicativo,
@@ -1371,7 +1373,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
   | dónde se saca y adónde va, cómo acaba, y saque a saque. Al exportar el PNG
   | se pintan todas, que la imagen es el informe entero.
   */
-  const [vista, setVista] = usePestanaUrl<"resumen" | "donde" | "como" | "lista" | "opta">("vista", ["resumen", "donde", "como", "lista", "opta"], "resumen");
+  const [vista, setVista] = usePestanaUrl<"resumen" | "donde" | "como" | "lista" | "clips" | "opta">("vista", ["resumen", "donde", "como", "lista", "clips", "opta"], "resumen");
   /*
   | VISUAL / DETALLE (16/11/2026, petición del analista). «Visual» (lo que se
   | abre): las conclusiones y las láminas de components/abp/VisualAbp.tsx
@@ -2037,6 +2039,34 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
 
   const tableRows = filtered.slice(0, MAX_TABLA);
 
+  /* El vídeo de una fila: nuestro corte (abp:banda) y, si no, el de Opta (si el saque viene de Opta o casa por minuto con uno suyo, 17/11/2026). */
+  const videoDeFila = (row: RecordRow) => {
+    const accion = accionDeFila(cortesBanda, {
+      jornada: read(row, "JORNADA"),
+      lado: isOffensive ? "of" : "def",
+      orden: ORDEN_EN_JORNADA.get(row) ?? -1,
+      tiempo: read(row, "Tiempo"),
+      minuto: read(row, "Minuto"),
+    });
+    const jornadaFila = parseJornada(read(row, "JORNADA"));
+    const opta = esDeOpta(row)
+      ? videoDeFilaOpta(row)
+      : accion?.video
+        ? null
+        : videoDeFilaOpta(
+            casaPorMinuto(
+              {
+                jornada: jornadaFila.competicion === "liga" ? jornadaFila.numero : null,
+                parte: Number(read(row, "Tiempo").match(/[12]/)?.[0] ?? 0) || null,
+                minuto: Number(read(row, "Minuto")) || null,
+                accion: "banda",
+              },
+              optaFilas,
+            ),
+          );
+    return { accion, opta };
+  };
+
   /* El minuto y el marcador van juntos y delante: sitúan la acción antes de
      leer nada más, que es para lo que se registran. */
   const tableColumns = isOffensive
@@ -2443,6 +2473,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                         /* 29/10/2026: sin la cuenta en la pestaña: en el móvil
                            se leía como un «23» suelto sobre la tabla. */
                         { clave: "lista", label: "Saque a saque", icono: ListOrdered },
+                        { clave: "clips", label: "Clips de la jornada", corto: "Clips", icono: Film },
                         { clave: "opta", label: "Categoría · Opta", corto: "Opta", icono: Database },
                       ]}
                     />
@@ -2678,6 +2709,17 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                   </>
                 )}
 
+                {/*
+                | Coding de nuestros saques de banda (03/12/2026, el analista: el coding
+                | del ABP rival «con el propio», en todas las secciones de ABP del
+                | partido): los clips de nuestra jornada (subcarpeta «… CASTILLA»).
+                */}
+                {!exporting && !enVisual && vista === "clips" && (
+                  <div className="mt-5">
+                    <CodingAbpRival equipo={null} lado="propio" carpetaInicial={isOffensive ? "SDB OF" : "SDB DEF"} />
+                  </div>
+                )}
+
                 {(exporting || (!enVisual && vista === "lista")) && (
                 <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
                   {pie({
@@ -2693,6 +2735,21 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                         : `${filtered.length} ${filtered.length === 1 ? "acción" : "acciones"} según los filtros aplicados.`}
                     </p>
                   </div>
+                  {/* 03/12/2026 (el analista): todos los saques con vídeo, uno detrás de otro. */}
+                  {!exporting && (
+                    <div className="px-5 pt-3 md:px-6">
+                      <ReproductorSeguido
+                        cortes={tableRows.flatMap((row) => {
+                          const { accion, opta } = videoDeFila(row);
+                          const v = accion?.video ?? opta?.video;
+                          if (!v) return [];
+                          const minuto = parseMinuto(row).minuto;
+                          const rival = valorDe(row, "Rival");
+                          return [{ video: v, titulo: `${minuto != null ? `${minuto}′ ` : ""}${rival ? `${rival} · ` : ""}${read(row, "Zona_Saque") || "saque"}`, detalle: parseResultado(read(row, "Resultado_Final")).label }];
+                        })}
+                      />
+                    </div>
+                  )}
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[1050px] text-left text-sm">
                       <thead className="bg-white/[0.03] text-xs uppercase tracking-wide text-slate-500">
@@ -2785,32 +2842,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                               })}
                               <td className="px-4 py-2">
                                 {(() => {
-                                  const accion = accionDeFila(cortesBanda, {
-                                    jornada: read(row, "JORNADA"),
-                                    lado: isOffensive ? "of" : "def",
-                                    orden: ORDEN_EN_JORNADA.get(row) ?? -1,
-                                    tiempo: read(row, "Tiempo"),
-                                    minuto: read(row, "Minuto"),
-                                  });
-
-                                  /* 17/11/2026: el vídeo de Opta, si el saque viene de Opta o casa por minuto con uno suyo. */
-                                  const jornadaFila = parseJornada(read(row, "JORNADA"));
-                                  const opta = esDeOpta(row)
-                                    ? videoDeFilaOpta(row)
-                                    : accion?.video
-                                      ? null
-                                      : videoDeFilaOpta(
-                                          casaPorMinuto(
-                                            {
-                                              jornada: jornadaFila.competicion === "liga" ? jornadaFila.numero : null,
-                                              parte: Number(read(row, "Tiempo").match(/[12]/)?.[0] ?? 0) || null,
-                                              minuto: Number(read(row, "Minuto")) || null,
-                                              accion: "banda",
-                                            },
-                                            optaFilas,
-                                          ),
-                                        );
-
+                                  const { accion, opta } = videoDeFila(row);
                                   return accion || opta ? <VerAccion video={accion?.video ?? opta?.video} hudl={accion?.hudl} opta={opta?.opta} que="el saque" /> : null;
                                 })()}
                               </td>

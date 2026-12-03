@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Presentation } from "lucide-react";
 
 import { VerAccion } from "@/components/video/VerAccion";
+import { ReproductorSeguido } from "@/components/video/ReproductorSeguido";
 import { desenlace, nombreDeAccion, type EnlaceAccionAbp, type FilaAbpCorte } from "@/lib/abp/cortes-abp";
 import { zonaLegible } from "@/lib/abp/accionFrase";
 import { buscaJornada, cargaJornadas } from "@/lib/abp/jornada";
@@ -162,6 +163,23 @@ export function AccionesDelPartido({
           {conHudl ? " y el minuto para abrir el partido en Hudl" : ""}.
         </p>
       )}
+
+      {/* 03/12/2026 (el analista): todas seguidas, en el orden de la lista (por minuto), cada una con su rótulo y desenlace. */}
+      <ReproductorSeguido
+        cortes={acciones.flatMap((a) => {
+          const v = a.clave ? enlaces.get(a.clave)?.video : undefined;
+          if (!v) return [];
+          const final = desenlace(a.fila);
+          return [
+            {
+              video: v,
+              titulo: `${variosPartidos ? `${a.jornada} · ` : ""}${a.fila.minuto}′ ${nombreDeAccion(a.fila)}`,
+              detalle: final,
+              tono: final === "gol en contra" ? "text-rose-400" : final === "gol" || /marcamos$/.test(final) ? "text-emerald-400" : undefined,
+            },
+          ];
+        })}
+      />
 
       {/*
       | 16/11/2026 (jueces): zona de caída y desenlace en columnas fijas (antes

@@ -228,10 +228,13 @@ export function CodingAbpRival({
   onRecoger,
   onApuntes,
   lado = "rival",
+  carpetaInicial = "CORNER OF",
 }: {
   equipo: string | null;
   /** «propio»: nuestro ABP de la jornada anterior, en /setpieces (05/11/2026). */
   lado?: "rival" | "propio";
+  /** La carpeta con la que abre (03/12/2026: ABP en contra abre en «CORNER DEF»). */
+  carpetaInicial?: CarpetaKey;
   /** «J10»: la jornada del partido contra este rival, para leer el estado sin abrir la carpeta. */
   jornadaPartido?: string | null;
   onRecoger?: () => void;
@@ -239,7 +242,7 @@ export function CodingAbpRival({
 }) {
   const [abierta, setAbierta] = useState<Abierta | null>(null);
   const [guardada, setGuardada] = useState<ConPermiso | null>(null);
-  const [carpeta, setCarpeta] = useState<CarpetaKey>("CORNER OF");
+  const [carpeta, setCarpeta] = useState<CarpetaKey>(carpetaInicial);
   const [indice, setIndice] = useState(0);
   const [url, setUrl] = useState<string | null>(null);
   const [velocidad, setVelocidad] = useState(1);

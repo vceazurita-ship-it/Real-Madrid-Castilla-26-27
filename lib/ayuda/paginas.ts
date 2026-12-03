@@ -597,8 +597,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP a favor",
     resumen: "Córners y faltas a favor, acción por acción: qué se lanza, dónde cae, quién remata y cuánto peligro deja.",
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): ver todas seguidas y el coding de nuestro ABP",
+        filas: [
+          { que: "Ver todas seguidas", es: "Encima de la lista de acciones con vídeo, «Ver las N seguidas» abre un reproductor en la propia página que pasa solo de un corte al siguiente, en el orden de la lista, con su rótulo (minuto, acción) y desenlace; anterior y siguiente, la lista para saltar, velocidad ×0,5 a ×2 y «Repetir»", cuenta: "components/video/ReproductorSeguido.tsx con los mismos cortes que «Ver la acción»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -747,8 +753,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP en contra",
     resumen: "Córners y faltas en contra, acción por acción: dónde nos atacan, quién nos hace daño y cuánto conceden.",
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): ver todas seguidas y el coding de nuestro ABP",
+        filas: [
+          { que: "Ver todas seguidas", es: "Encima de la lista de acciones con vídeo, «Ver las N seguidas» abre un reproductor en la propia página que pasa solo de un corte al siguiente, en el orden de la lista, con su rótulo (minuto, acción) y desenlace; anterior y siguiente, la lista para saltar, velocidad ×0,5 a ×2 y «Repetir»", cuenta: "components/video/ReproductorSeguido.tsx con los mismos cortes que «Ver la acción»" },
+          { que: "Clips de la jornada", es: "Pestaña nueva: el mismo coding que el del ABP del rival, con los clips de nuestra jornada (la subcarpeta «… CASTILLA» de la carpeta del rival). Criba con teclado, etiquetas, texto y «Mover a _descartados»; abre en «Córner en contra». Es la misma sesión que «Clips de la jornada» de las otras pantallas de ABP", cuenta: "components/abp/coding/CodingAbpRival.tsx con lado propio (documento abp-coding-propio:<subcarpeta>)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -858,8 +871,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda a favor",
     resumen: "Cada saque de banda a favor: dónde se saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda ofensivo, una fila por saque. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): ver todas seguidas y el coding de nuestro ABP",
+        filas: [
+          { que: "Ver todas seguidas", es: "En «Saque a saque», encima de la tabla, «Ver las N seguidas» abre un reproductor en la propia página que pasa solo de un corte al siguiente, en el orden de la lista, con su rótulo (minuto, acción) y desenlace; anterior y siguiente, la lista para saltar, velocidad ×0,5 a ×2 y «Repetir»", cuenta: "components/video/ReproductorSeguido.tsx con los mismos cortes que «Ver la acción»" },
+          { que: "Clips de la jornada", es: "Pestaña nueva: el mismo coding que el del ABP del rival, con los clips de nuestra jornada (la subcarpeta «… CASTILLA» de la carpeta del rival). Criba con teclado, etiquetas, texto y «Mover a _descartados»; abre en «Banda a favor». Es la misma sesión que «Clips de la jornada» de las otras pantallas de ABP", cuenta: "components/abp/coding/CodingAbpRival.tsx con lado propio (documento abp-coding-propio:<subcarpeta>)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -966,8 +986,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda en contra",
     resumen: "Cada saque de banda del rival: dónde saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda defensivo, una fila por saque del rival. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): ver todas seguidas y el coding de nuestro ABP",
+        filas: [
+          { que: "Ver todas seguidas", es: "En «Saque a saque», encima de la tabla, «Ver las N seguidas» abre un reproductor en la propia página que pasa solo de un corte al siguiente, en el orden de la lista, con su rótulo (minuto, acción) y desenlace; anterior y siguiente, la lista para saltar, velocidad ×0,5 a ×2 y «Repetir»", cuenta: "components/video/ReproductorSeguido.tsx con los mismos cortes que «Ver la acción»" },
+          { que: "Clips de la jornada", es: "Pestaña nueva: el mismo coding que el del ABP del rival, con los clips de nuestra jornada (la subcarpeta «… CASTILLA» de la carpeta del rival). Criba con teclado, etiquetas, texto y «Mover a _descartados»; abre en «Banda en contra». Es la misma sesión que «Clips de la jornada» de las otras pantallas de ABP", cuenta: "components/abp/coding/CodingAbpRival.tsx con lado propio (documento abp-coding-propio:<subcarpeta>)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [

@@ -17,7 +17,9 @@ import {
   Users as PestanaUsers,
   Clock as PestanaClock,
   Database as PestanaDatabase,
+  Film as PestanaFilm,
 } from "lucide-react";
+import { CodingAbpRival } from "@/components/abp/coding/CodingAbpRival";
 import { OptaAbpDia } from "@/components/abp/OptaDia";
 import ABPFlowField, { zonaRemateDelCampo } from '@/components/abp/ABPFlowField';
 import { AbpHeader, FilterDrawer, Select, TeamPicker } from '@/components/abp/ui';
@@ -2492,7 +2494,7 @@ const textosExplicativos = useTextosExplicativos();
 | paneles se esconden (no se desmontan): el filtro cruzado sigue valiendo y,
 | al descargar el PDF, se enseñan todos para que se capture cada gráfico.
 */
-const [vista, setVista] = usePestanaUrl<"resumen" | "donde" | "como" | "quien" | "cuando" | "opta">("vista", ["resumen", "donde", "como", "quien", "cuando", "opta"], "resumen");
+const [vista, setVista] = usePestanaUrl<"resumen" | "donde" | "como" | "quien" | "cuando" | "clips" | "opta">("vista", ["resumen", "donde", "como", "quien", "cuando", "clips", "opta"], "resumen");
 const [todoVisible, setTodoVisible] = useState(false);
 const oculto = (clave: string) => (todoVisible || vista === clave ? "" : "hidden");
 /*
@@ -3421,10 +3423,23 @@ const categoriasVisual: CategoriaVisual[] = [
                   { clave: "como", label: "Cómo nos atacan", icono: PestanaWorkflow },
                   { clave: "quien", label: "Quién nos hace daño", icono: PestanaUsers },
                   { clave: "cuando", label: "Cuándo", icono: PestanaClock },
+                  { clave: "clips", label: "Clips de la jornada", corto: "Clips", icono: PestanaFilm },
                   { clave: "opta", label: "Categoría · Opta", corto: "Opta", icono: PestanaDatabase },
                 ]}
               />
             </div>
+
+            {/*
+            | Coding de nuestro ABP defensivo (03/12/2026, el analista: «lo del coding
+            | de ABP rival… con el propio»): los clips de nuestra jornada (la subcarpeta
+            | «… CASTILLA»), con la misma criba, etiquetas y texto. Es la misma sesión
+            | que «Clips de la jornada» de ABP a favor; aquí abre en córner en contra.
+            */}
+            {!enVisual && vista === "clips" && (
+              <div className="mt-5 lg:px-2">
+                <CodingAbpRival equipo={null} lado="propio" carpetaInicial="CORNER DEF" />
+              </div>
+            )}
 
             {/* Opta (10/11/2026): lo que nos hacen a balón parado frente a la categoría. Sólo se monta (y se pide) en su pestaña. */}
             {!enVisual && vista === "opta" && (

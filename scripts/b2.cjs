@@ -284,6 +284,14 @@ async function borraVersiones(ruta, { todas = false } = {}) {
     }
   }
 
+  /*
+  | 03/12/2026: lo borrado se resta de la cuenta de ocupación. Antes sólo se
+  | sumaba lo subido y, al rehacer los clips de un partido (borra y sube cada
+  | fichero), la cuenta creía el bucket lleno (8,92 GB) con 8,21 de verdad y
+  | dejó sin subir el completo de Rober.
+  */
+  if (ocupado != null) ocupado = Math.max(0, ocupado - bytes);
+
   return { borradas, bytes };
 }
 
