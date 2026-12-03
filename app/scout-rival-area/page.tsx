@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { PorDondeAtaca } from "@/components/rivals/PorDondeAtaca";
+import { SuNueve } from "@/components/rivals/SuNueve";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 
 const suscribeNada = () => () => {};
@@ -193,6 +194,9 @@ export default function AreaRivalPage() {
                 de Cómo juega, con quién carga cada banda y su ficha y su vídeo a un toque.
               */}
               {equipo && <PorDondeAtaca equipo={equipo} plantilla={plantillaDelEquipo} />}
+
+              {/* Su 9 (03/12/2026, idea de X): rematador de área o referencia aérea, de dónde le llegan los balones y quién le marca. */}
+              {equipo && <SuNueve equipo={equipo} />}
 
               {equipo && (
                 <AnalisisRival

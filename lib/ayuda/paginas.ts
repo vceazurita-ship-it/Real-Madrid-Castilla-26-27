@@ -3759,9 +3759,20 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen:
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
-      "Wyscout (sus centros frente a los equipos de la liga), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-01",
+      "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): su 9, rematador de área o referencia aérea",
+        filas: [
+          { que: "Dónde está", es: "Tarjeta «Su 9 · rematador o referencia aérea», debajo de «Por dónde ataca» y encima del análisis del rival. Sale con el rival elegido; si su equipo no tiene delanteros en Wyscout, no sale.", cuenta: "components/rivals/SuNueve.tsx; las cuentas, lib/rivals/su-nueve.ts" },
+          { que: "El plano", es: "Cada punto, un delantero de la categoría con 450′ o más esta temporada (Wyscout). Horizontal: duelos aéreos ganados por 90; vertical: xG sin penaltis por 90 o, con el botón «Goles s/p», goles sin penaltis por 90. Rayas: la mediana de esos delanteros (sin los del rival). Su 9 en naranja; sus otros delanteros, círculo azul (discontinuo con menos de 450′). Tocar un punto dice quién es.", cuenta: "Duelos aéreos ganados/90 = «Duelos aéreos en los 90» × «Duelos aéreos ganados, %». xG sin penaltis/90 = (xG − 0,76 × «Penaltis a favor») / minutos × 90. Goles s/p/90 = «Goles, excepto los penaltis/90» de Wyscout" },
+          { que: "Su 9 y el titular", es: "Su 9 es su delantero con más minutos; los botones con su nombre cambian a otro. «Rematador de área»: xG sin penaltis/90 en la mediana o por encima; «referencia aérea»: duelos aéreos ganados/90 en la mediana o por encima; las dos, o ninguna. Con menos de 450′ lleva «tendencia». El puesto «N.º de M» es entre él y los delanteros de la categoría." },
+          { que: "Sus remates de cabeza", es: "Qué parte de sus remates de la temporada son de cabeza (Opta, sin penaltis), con su xG y sus goles de cabeza.", cuenta: "opta:remates; el nombre de Wyscout se cruza con los rematadores de su equipo por apellido (casaNombre)" },
+          { que: "De dónde le llegan los balones al área", es: "En sus últimos 8 partidos con evento a evento de Opta: los pases completados de su equipo que acaban en el área y recibe él, por dónde salen (córner, su banda derecha = nuestra izquierda, su banda izquierda = nuestra derecha, frontal, balón largo desde antes de los últimos 40 m, dentro del área). «r.»: los que acaban en remate suyo en los 3 s siguientes. La barra naranja, la vía más usada: ahí se corta el centro.", cuenta: "opta:directo:<partido> (receptorId del pase); la zona, con la misma regla que «Por arriba» de Cómo juega" },
+          { que: "Quién le marca", es: "Nuestro central con más % de duelos aéreos ganados (Wyscout, el Castilla, con volumen de duelos y 450′ o más si hay alguno), comparado con el % de su 9: si gana menos que él, la tarjeta dice que hay que cortar el centro antes. Debajo, los dos siguientes y el enlace a Duelos con este rival." },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
