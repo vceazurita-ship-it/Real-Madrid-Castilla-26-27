@@ -1,0 +1,324 @@
+"use client";
+
+/**
+ * DIFICULTAD DEL CALENDARIO (Clasificación, 03/12/2026, idea de X): los cinco
+ * últimos y los cinco próximos rivales de cada equipo de la liga, en un mapa
+ * de calor de azul (fácil) a blanco (50) y a rojo (difícil).
+ *
+ * - Lo jugado: los partidos de liga de BeSoccer (`goles:analisis`).
+ * - Lo que viene: el calendario de la liga (`lib/quiniela/calendario.ts`, sin
+ *   los del Castilla) más el nuestro (`castilla:calendario`); un cruce
+ *   local-visitante que ya está entre los jugados no es «próximo» (así los
+ *   aplazados siguen pendientes y salen los primeros).
+ * - La dificultad de un partido es la fuerza del rival en ese escenario:
+ *   sus puntos por partido en casa si vamos a su campo, o fuera si viene al
+ *   nuestro (encogidos hacia la media de la liga con 2 partidos), más su
+ *   diferencia de xG por partido en Opta (si falta Opta de algún equipo, la
+ *   diferencia de goles de BeSoccer para todos). Cada parte se lleva a 0-1
+ *   dentro del grupo, se suman a partes iguales y el total se reescala de 0
+ *   a 100 entre todos los escenarios del grupo.
+ * - La fuerza es la de hoy (toda la temporada), también para lo ya jugado.
+ */
+
+import { Fragment, useMemo, useState } from "react";
+
+import { EtiquetaEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
+import { TituloConclusion } from "@/components/ui/VistaVisual";
+import { useOptaLigero } from "@/hooks/useOptaLigero";
+import { clasificacionJusta } from "@/lib/data-analisis/clasificacion-justa";
+import type { PartidoGoles } from "@/lib/goles/analisis";
+import { CASTILLA_OPTA } from "@/lib/opta";
+import { casaEquipo } from "@/lib/opta-eventos";
+import { nombreEquipo } from "@/lib/equipos";
+import { mismoClub } from "@/lib/rivals/mismoClub";
+import { CALENDARIO } from "@/lib/quiniela/calendario";
+import { mismoEquipo } from "@/lib/quiniela/besoccer";
+import type { PartidoCastilla } from "@/lib/castilla/calendario";
+
+const NOSOTROS = /castilla/i;
+const TRAMO = 5;
+/** Partidos «de la media» que se suman a los puntos por partido en casa y fuera. */
+const ENCOGE = 2;
+
+type Celda = { rival: string; enCasa: boolean; jornada: number; dificultad: number };
+type Fila = { equipo: string; nuestro: boolean; pasados: Celda[]; proximos: Celda[]; mediaPasados: number | null; mediaProximos: number | null };
+
+const media = (cs: Celda[]) => (cs.length ? cs.reduce((s, c) => s + c.dificultad, 0) / cs.length : null);
+
+/** Azul (0) → blanco (50) → rojo (100). */
+function colorDe(d: number) {
+  const t = Math.max(0, Math.min(100, d)) / 50;
+  const mezcla = (a: number[], f: number) => a.map((v) => Math.round(255 + (v - 255) * f));
+  const [r, g, b] = t <= 1 ? mezcla([37, 99, 235], 1 - t) : mezcla([220, 38, 38], t - 1);
+  return { fondo: `rgb(${r} ${g} ${b})`, tinta: Math.abs(d - 50) > 32 ? "#FFFFFF" : "#0B0F14" };
+}
+
+export function DificultadCalendario({ partidos, calendario }: { partidos: PartidoGoles[]; calendario: PartidoCastilla[] }) {
+  const { opta } = useOptaLigero();
+  const escudoDe = useEscudoDe();
+
+  const datos = useMemo(() => {
+    const nombres = [...new Set(partidos.flatMap((p) => [p.local, p.visitante]))];
+    if (nombres.length < 4) return null;
+    const cache = new Map<string, string | null>();
+    const canon = (n: string) => {
+      if (cache.has(n)) return cache.get(n)!;
+      const c = nombres.includes(n)
+        ? n
+        : NOSOTROS.test(n)
+          ? nombres.find((x) => NOSOTROS.test(x)) ?? null
+          : nombres.find((x) => !NOSOTROS.test(x) && (mismoClub(x, n) || mismoClub(nombreEquipo(x), nombreEquipo(n)))) ??
+            /* «Juventud de Torremolinos CF» (quiniela) frente a «Juventud Torremolinos» (BeSoccer). */
+            nombres.find((x) => !NOSOTROS.test(x) && mismoEquipo(x, n)) ??
+            null;
+      cache.set(n, c);
+      return c;
+    };
+
+    /* Puntos por partido en casa y fuera, y diferencia de goles por partido. */
+    const casa = new Map<string, { pts: number; pj: number }>();
+    const fuera = new Map<string, { pts: number; pj: number }>();
+    const dg = new Map<string, { d: number; pj: number }>();
+    const suma = <T extends { pj: number }>(m: Map<string, T>, k: string, vacio: T, f: (x: T) => void) => {
+      const x = m.get(k) ?? { ...vacio };
+      f(x);
+      x.pj++;
+      m.set(k, x);
+    };
+    let ptsCasa = 0;
+    let ptsFuera = 0;
+    const jugado = new Set<string>();
+    for (const p of partidos) {
+      const pl = p.gl > p.gv ? 3 : p.gl === p.gv ? 1 : 0;
+      const pv = p.gv > p.gl ? 3 : p.gl === p.gv ? 1 : 0;
+      ptsCasa += pl;
+      ptsFuera += pv;
+      suma(casa, p.local, { pts: 0, pj: 0 }, (x) => (x.pts += pl));
+      suma(fuera, p.visitante, { pts: 0, pj: 0 }, (x) => (x.pts += pv));
+      suma(dg, p.local, { d: 0, pj: 0 }, (x) => (x.d += p.gl - p.gv));
+      suma(dg, p.visitante, { d: 0, pj: 0 }, (x) => (x.d += p.gv - p.gl));
+      jugado.add(`${p.local}|${p.visitante}`);
+    }
+    const mCasa = partidos.length ? ptsCasa / partidos.length : 1.5;
+    const mFuera = partidos.length ? ptsFuera / partidos.length : 1.2;
+    const ppg = (m: Map<string, { pts: number; pj: number }>, k: string, base: number) => {
+      const x = m.get(k) ?? { pts: 0, pj: 0 };
+      return (x.pts + ENCOGE * base) / (x.pj + ENCOGE);
+    };
+
+    /* La diferencia de xG por partido, de Opta y sólo dentro del grupo. */
+    let deOpta = false;
+    const diferencia = new Map<string, number>();
+    if (opta) {
+      const g = opta.grupos.get(CASTILLA_OPTA);
+      const grupo = new Set(g == null ? [] : [...opta.grupos.entries()].filter(([, k]) => k === g).map(([id]) => id));
+      const filas = grupo.size ? clasificacionJusta(opta.partidos, grupo, 999) : [];
+      const porId = new Map(filas.map((f) => [f.teamId, f]));
+      const equiposOpta = opta.equipos.map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") })).filter((e) => grupo.has(e.teamId));
+      for (const n of nombres) {
+        const id = NOSOTROS.test(n) ? CASTILLA_OPTA : casaEquipo(n, equiposOpta);
+        const f = id ? porId.get(id) : undefined;
+        if (f && f.partidos > 0) diferencia.set(n, (f.xgf - f.xgc) / f.partidos);
+      }
+      deOpta = diferencia.size === nombres.length;
+    }
+    if (!deOpta) {
+      diferencia.clear();
+      for (const n of nombres) {
+        const x = dg.get(n);
+        diferencia.set(n, x && x.pj ? x.d / x.pj : 0);
+      }
+    }
+
+    /* Cada parte a 0-1 dentro del grupo; la suma, de 0 a 100 entre todos los escenarios. */
+    const escala = (vs: number[]) => {
+      const lo = Math.min(...vs);
+      const hi = Math.max(...vs);
+      return (v: number) => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
+    };
+    const ppgCasa = new Map(nombres.map((n) => [n, ppg(casa, n, mCasa)]));
+    const ppgFuera = new Map(nombres.map((n) => [n, ppg(fuera, n, mFuera)]));
+    const ePpg = escala([...ppgCasa.values(), ...ppgFuera.values()]);
+    const eDif = escala([...diferencia.values()]);
+    /* Clave: el rival y si juega en su campo. */
+    const bruto = new Map<string, number>();
+    for (const n of nombres) {
+      bruto.set(`${n}|c`, ePpg(ppgCasa.get(n)!) + eDif(diferencia.get(n)!));
+      bruto.set(`${n}|f`, ePpg(ppgFuera.get(n)!) + eDif(diferencia.get(n)!));
+    }
+    const eTotal = escala([...bruto.values()]);
+    /** Lo difícil que es jugar contra `rival` cuando nosotros (el equipo de la fila) jugamos en casa o fuera. */
+    const dificultad = (rival: string, enCasa: boolean) => Math.round(100 * eTotal(bruto.get(`${rival}|${enCasa ? "f" : "c"}`)!));
+
+    /* Todos los cruces de la liga, con el nombre de los resultados. */
+    const cruces = new Map<string, { jornada: number; fecha: string; local: string; visitante: string }>();
+    const mete = (jornada: number, fecha: string, l: string, v: string) => {
+      const a = canon(l);
+      const b = canon(v);
+      if (!a || !b || a === b) return;
+      const k = `${a}|${b}`;
+      if (!cruces.has(k)) cruces.set(k, { jornada, fecha, local: a, visitante: b });
+    };
+    for (const p of CALENDARIO) mete(p.jornada, p.fecha, p.local, p.visitante);
+    for (const p of calendario) mete(p.jornada, p.cuando.slice(0, 10), p.local, p.visitante);
+    const pendientes = [...cruces.entries()].filter(([k]) => !jugado.has(k)).map(([, c]) => c);
+
+    const filas: Fila[] = nombres.map((equipo) => {
+      const pasados = partidos
+        .filter((p) => p.local === equipo || p.visitante === equipo)
+        .sort((a, b) => a.jornada - b.jornada || a.fecha.localeCompare(b.fecha))
+        .slice(-TRAMO)
+        .map((p) => {
+          const enCasa = p.local === equipo;
+          const rival = enCasa ? p.visitante : p.local;
+          return { rival, enCasa, jornada: p.jornada, dificultad: dificultad(rival, enCasa) };
+        });
+      const proximos = pendientes
+        .filter((c) => c.local === equipo || c.visitante === equipo)
+        .sort((a, b) => a.jornada - b.jornada || a.fecha.localeCompare(b.fecha))
+        .slice(0, TRAMO)
+        .map((c) => {
+          const enCasa = c.local === equipo;
+          const rival = enCasa ? c.visitante : c.local;
+          return { rival, enCasa, jornada: c.jornada, dificultad: dificultad(rival, enCasa) };
+        });
+      return { equipo, nuestro: NOSOTROS.test(equipo), pasados, proximos, mediaPasados: media(pasados), mediaProximos: media(proximos) };
+    });
+    filas.sort((a, b) => (b.mediaProximos ?? -1) - (a.mediaProximos ?? -1) || nombreEquipo(a.equipo).localeCompare(nombreEquipo(b.equipo), "es"));
+    if (!filas.some((f) => f.proximos.length)) return null;
+    return { filas, deOpta };
+  }, [partidos, calendario, opta]);
+
+  const [elegido, setElegido] = useState<string | null>(null);
+  if (!datos) return null;
+  const { filas, deOpta } = datos;
+  const abierto = elegido ?? filas.find((f) => f.nuestro)?.equipo ?? null;
+  const coma = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 0 });
+  const nombreDe = (n: string) => (NOSOTROS.test(n) ? "RM Castilla" : nombreEquipo(n));
+  const escudoFila = (n: string) => (NOSOTROS.test(n) ? escudoDe("Real Madrid Castilla") : undefined);
+
+  const celda = (c: Celda | undefined, k: string, borde = false) => {
+    const cls = `px-0.5 py-0.5 ${borde ? "border-l-[3px] border-l-[color:rgb(var(--rmcf-ink-rgb)/.7)]" : ""}`;
+    if (!c) return <td key={k} className={cls} />;
+    const { fondo, tinta } = colorDe(c.dificultad);
+    return (
+      <td key={k} className={cls}>
+        <span
+          className="flex h-11 w-[68px] flex-col items-center justify-center rounded-md px-1 leading-tight"
+          style={{ background: fondo, color: tinta }}
+          title={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "(L, en casa)" : "(V, fuera)"} · dificultad ${c.dificultad}`}
+        >
+          <span className="flex max-w-full items-center gap-0.5 text-[10px] font-semibold">
+            <EtiquetaEquipo nombre={nombreDe(c.rival)} escudo={escudoFila(c.rival)} corto lado={13} color={tinta} className="min-w-0" textoClassName="max-w-[40px]" />
+            <span className="shrink-0">({c.enCasa ? "L" : "V"})</span>
+          </span>
+          <span className="text-[12px] font-bold tabular-nums">{c.dificultad}</span>
+        </span>
+      </td>
+    );
+  };
+
+  /* El título dice lo que le viene al Castilla y en qué puesto de dureza está. */
+  const yo = filas.find((f) => f.nuestro);
+  const titulo = (() => {
+    if (!yo || yo.mediaProximos === null) return "Dificultad del calendario: los 5 últimos y los 5 próximos rivales";
+    const puesto = filas.findIndex((f) => f.nuestro) + 1;
+    const pr = Math.round(yo.mediaProximos);
+    const tramo = yo.mediaPasados === null ? "" : Math.round(yo.mediaProximos - yo.mediaPasados) > 0 ? "más duro" : Math.round(yo.mediaProximos - yo.mediaPasados) < 0 ? "más asequible" : "igual de exigente";
+    const frente = yo.mediaPasados === null ? "" : ` frente a ${Math.round(yo.mediaPasados)} en los ${yo.pasados.length} últimos`;
+    return `${tramo ? `Al Castilla le viene un tramo ${tramo}: ` : "Al Castilla: "}${pr} de media en los ${yo.proximos.length} próximos${frente} (${puesto}º más duro de ${filas.length})`;
+  })();
+
+  return (
+    <div className="min-w-0">
+      <TituloConclusion pregunta="¿Viene un tramo duro o asequible?" fuente={`Resultados y calendario de BeSoccer${deOpta ? " · xG de Opta" : ""} · los 5 últimos y los 5 próximos de cada equipo`}>
+        {titulo}
+      </TituloConclusion>
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/70">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-2.5 w-24 rounded-full" style={{ background: "linear-gradient(90deg, rgb(37 99 235), #fff, rgb(220 38 38))", boxShadow: "inset 0 0 0 1px rgb(var(--rmcf-ink-rgb) / .2)" }} />
+          0 fácil · 50 · 100 difícil
+        </span>
+        <span>(L) en casa · (V) fuera</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-2.5 w-4 rounded-full" style={{ background: "#C8A96B" }} /> RM Castilla
+        </span>
+      </div>
+      <div className="min-w-0 overflow-x-auto">
+        <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 940 }}>
+          <thead>
+            <tr className="text-[10px] uppercase tracking-wider text-white/60">
+              <th className="px-2 py-1 text-left font-medium">Equipo</th>
+              {[-5, -4, -3, -2, -1].map((n) => (
+                <th key={n} className="py-1 text-center font-medium tabular-nums">−{Math.abs(n)}</th>
+              ))}
+              {[1, 2, 3, 4, 5].map((n) => (
+                <th key={n} className={`py-1 text-center font-medium tabular-nums ${n === 1 ? "border-l-[3px] border-l-[color:rgb(var(--rmcf-ink-rgb)/.7)]" : ""}`}>+{n}</th>
+              ))}
+              <th className="px-2 py-1 text-right font-medium">Media +5</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((f) => {
+              const pasados = [...Array(TRAMO - f.pasados.length).fill(undefined), ...f.pasados] as (Celda | undefined)[];
+              const proximos = [...f.proximos, ...Array(TRAMO - f.proximos.length).fill(undefined)] as (Celda | undefined)[];
+              const esAbierto = abierto === f.equipo;
+              const dif = f.mediaPasados !== null && f.mediaProximos !== null ? f.mediaProximos - f.mediaPasados : null;
+              const oro = f.nuestro ? { background: "rgb(200 169 107 / .16)", boxShadow: "inset 3px 0 0 #C8A96B" } : undefined;
+              return (
+                <Fragment key={f.equipo}>
+                  <tr style={oro}>
+                    <th scope="row" className="px-2 py-0.5 text-left font-normal" style={oro}>
+                      <button
+                        type="button"
+                        onClick={() => setElegido(esAbierto ? "" : f.equipo)}
+                        aria-expanded={esAbierto}
+                        className={`flex w-[150px] min-w-0 items-center gap-1 rounded text-left underline decoration-[#C8A96B]/50 underline-offset-2 hover:opacity-80 ${f.nuestro ? "font-bold" : "text-white/85"}`}
+                        title={`Ver el tramo de ${nombreDe(f.equipo)}`}
+                      >
+                        <EtiquetaEquipo nombre={nombreDe(f.equipo)} escudo={escudoFila(f.equipo)} corto lado={14} color={f.nuestro ? "var(--rmcf-gold-ink)" : undefined} className="min-w-0" />
+                      </button>
+                    </th>
+                    {pasados.map((c, i) => celda(c, `p${i}`))}
+                    {proximos.map((c, i) => celda(c, `n${i}`, i === 0))}
+                    <td className="px-2 py-0.5 text-right text-[14px] font-bold tabular-nums" style={f.nuestro ? { color: "var(--rmcf-gold-ink)" } : undefined}>
+                      {f.mediaProximos !== null ? coma(f.mediaProximos) : ""}
+                    </td>
+                  </tr>
+                  {esAbierto ? (
+                    <tr>
+                      <td colSpan={12} className="px-2 pb-2 pt-1">
+                        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[13px] text-white/80">
+                          <b className={f.nuestro ? "" : "text-white"} style={f.nuestro ? { color: "var(--rmcf-gold-ink)" } : undefined}>{nombreDe(f.equipo)}</b>
+                          {f.mediaPasados !== null ? (
+                            <span>Últimos {f.pasados.length}: <b className="tabular-nums">{coma(f.mediaPasados)}</b></span>
+                          ) : null}
+                          {f.mediaProximos !== null ? (
+                            <span>Próximos {f.proximos.length}: <b className="tabular-nums">{coma(f.mediaProximos)}</b></span>
+                          ) : null}
+                          {dif !== null ? (
+                            <span className={`font-semibold ${Math.round(dif) > 0 ? "text-red-600" : Math.round(dif) < 0 ? "text-blue-600" : ""}`}>
+                              {Math.round(dif) > 0
+                                ? `▲ ${coma(dif)}: viene un tramo más duro`
+                                : Math.round(dif) < 0
+                                  ? `▼ ${coma(Math.abs(dif))}: viene un tramo más asequible`
+                                  : "= la misma dificultad"}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] text-white/60">
+        Dificultad = fuerza del rival en ese escenario: sus puntos por partido en su campo (si vamos nosotros) o fuera (si viene él) más su diferencia de{" "}
+        {deOpta ? "xG por partido (Opta)" : "goles por partido (BeSoccer; falta Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. Ordenado por la media de los próximos. Toca un equipo para ver su tramo.
+      </p>
+    </div>
+  );
+}

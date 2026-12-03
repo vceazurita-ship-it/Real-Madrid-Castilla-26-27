@@ -2512,8 +2512,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Clasificación",
     resumen: "Cómo va el Castilla en la liga: puesto, puntos, balance y goles, la curva de puntos frente a la media de la liga y la tabla jornada a jornada.",
     origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer). La media de la liga y el puesto de cada jornada: todos los partidos de liga de BeSoccer («goles:analisis»). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): dificultad del calendario",
+        filas: [
+          { que: "Dónde está", es: "Lámina «¿Viene un tramo duro o asequible?», justo debajo de la curva de puntos (en Visual y en Detalle)." },
+          { que: "Qué hay", es: "Un mapa de calor con una fila por equipo de la liga y diez columnas: −5…−1 (sus cinco últimos partidos) y +1…+5 (los cinco próximos), separadas por una raya gruesa. Cada celda: el rival, (L) si el equipo de la fila juega en casa o (V) si juega fuera, y la dificultad de 0 a 100, de azul (fácil) a blanco (50) y a rojo (difícil). A la derecha, la media de los cinco próximos, que ordena las filas de más duro a más asequible. El Castilla va en oro y abierto al entrar." },
+          { que: "Al tocar un equipo", es: "Se abre su tramo: la media de los últimos 5, la de los próximos 5 y la diferencia (▲ más duro, ▼ más asequible). El titular lo dice para el Castilla y en qué puesto de dureza está." },
+          { que: "De dónde sale", es: "Lo jugado: los partidos de liga de BeSoccer («goles:analisis»). Lo que viene: el calendario de la liga de la quiniela más el nuestro («castilla:calendario»); un cruce que ya está entre los jugados no cuenta como próximo, así que los aplazados salen los primeros. La diferencia de xG: Opta («opta:partidos», sólo partidos dentro del grupo)." },
+          { que: "Cómo se calcula", es: "La fuerza del rival en ese escenario: sus puntos por partido en su campo si vamos nosotros, o fuera si viene él (encogidos hacia la media de la liga con 2 partidos), más su diferencia de xG por partido. Cada parte se lleva a 0-1 dentro del grupo, se suman a partes iguales y el total se reescala de 0 a 100 entre todos los equipos y escenarios. Si a algún equipo le falta Opta, se usa la diferencia de goles de BeSoccer para todos (lo dice el pie). La fuerza es la de toda la temporada, también para los partidos ya jugados.", cuenta: "components/data/DificultadCalendario.tsx" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [

@@ -23,6 +23,7 @@ import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { SelloDeFechas } from "@/components/data/SelloJornada";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { ProyeccionTabla } from "@/components/data/ProyeccionTabla";
+import { DificultadCalendario } from "@/components/data/DificultadCalendario";
 import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 
 const coma1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -704,6 +705,19 @@ const tituloTabla = (() => {
 })();
 
 /*
+| 03/12/2026 (idea de X): dificultad del calendario, debajo de la curva de
+| puntos en las dos vistas (sólo se pinta una a la vez, así que el id no se repite).
+*/
+const laminaCalendario =
+  (golesLiga.value.partidos ?? []).length > 0 ? (
+    <Lamina>
+      <div id="x-idea-2127727489107595759-1" className="min-w-0">
+        <DificultadCalendario partidos={golesLiga.value.partidos ?? []} calendario={partidos} />
+      </div>
+    </Lamina>
+  ) : null;
+
+/*
 | 16/11/2026 (fútbol, marketing): qué hacemos con el dato. El siguiente
 | partido y lo que hay en juego: los puntos al de arriba y al de abajo, de la
 | última tabla completa, sólo si es la de nuestra última jornada.
@@ -924,6 +938,8 @@ useEffect(() => {
                         </TituloConclusion>
                         <GraficaPuntos jugados={jugados} liga={liga.acumuladaLiga} equipos={liga.equipos} />
                       </Lamina>
+                      {/* 03/12/2026 (idea de X): los 5 últimos y los 5 próximos rivales de cada equipo, en mapa de calor. */}
+                      {laminaCalendario}
                       {conPuesto && tituloPuesto ? (
                         <Lamina>
                           <TituloConclusion pregunta="¿Dónde estamos en la tabla?" fuente={`Clasificación tras cada jornada, con todos los partidos de la liga · ${jugados.length} jornadas, tendencia`}>
@@ -954,6 +970,7 @@ useEffect(() => {
                 <div className="mb-4">
                   <GraficaPuntos jugados={jugados} liga={liga.acumuladaLiga} equipos={liga.equipos} />
                 </div>
+                <div className="mb-4">{laminaCalendario}</div>
 
                 <div className="overflow-x-auto rounded-[18px] border border-white/10">
                   <table className="w-full text-sm">
