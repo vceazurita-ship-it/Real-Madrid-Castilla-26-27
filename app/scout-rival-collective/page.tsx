@@ -97,6 +97,7 @@ import { PresionSalida } from "@/components/rivals/PresionSalida";
 import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
+import { PorArriba } from "@/components/rivals/PorArriba";
 import { LineaDefensa } from "@/components/rivals/LineaDefensa";
 import { EsquemaAdversario } from "@/components/rivals/EsquemaAdversario";
 import { RepliegueParte } from "@/components/rivals/RepliegueParte";
@@ -2206,6 +2207,9 @@ export default function ScoutRivalCollective() {
 
           {/* Balón a la espalda (21/11/2026, idea de X): pases largos y en profundidad que le hacen, a sus últimos 25 m por dentro, y en qué acaban (Opta). */}
           {!modoEdicion && rivalActivo?.EQUIPO && <BalonEspalda equipo={rivalActivo.EQUIPO} />}
+
+          {/* Por arriba (03/12/2026, idea de X): remates que le hacen por parte del cuerpo, lo de cabeza contra la liga, y de dónde nacen los cabezazos y quién pierde el duelo aéreo (Opta). */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <PorArriba equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
 
           {/* Línea de 5 o línea de 4 (21/11/2026, idea de X): sus partidos partidos por el sistema de Wyscout, y el de sus últimos 3 por defecto. */}
           {!modoEdicion && rivalActivo?.EQUIPO && <LineaDefensa equipo={rivalActivo.EQUIPO} />}
