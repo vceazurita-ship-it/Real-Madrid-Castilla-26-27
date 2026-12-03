@@ -781,23 +781,31 @@ async function preparaHudl() {
       const s0 = trozoDe(desde);
       const s1 = trozoDe(desde + a + d);
       /*
-      | 02/12/2026: 12 de 156 tramos salían sin vídeo («Output file does not contain
+      | 02/12/2026: 12 de 156 tramos salían sin vídeo o cortos («Output file does not contain
       | any stream») y el mismo tramo, repetido, sale bien. Se comprueba lo cortado
       | (que dure lo pedido) y se reintenta bajando los trozos otra vez, hasta 3.
       */
       let ultimo = "";
       for (let intento = 1; intento <= 3; intento++) {
-        const crudo = path.join(TMP, `hudl-${n}.mp4`);
         const exacto = path.join(TMP, `hudl-${n}-x.mp4`);
         n += 1;
         try {
-          const partes = [init];
-          for (let s = s0; s <= s1; s++) partes.push(await baja(hls.segs[s]));
-          fs.writeFileSync(crudo, Buffer.concat(partes));
-          /* El -ss después de -i: se decodifica hasta el segundo exacto. */
-          const error = await ffmpeg(["-i", crudo, "-ss", String(desde - inicios[s0]), "-t", String(a + d), "-an", ...INTERMEDIO, exacto], TMP);
+          /*
+          | 03/12/2026: cada trozo va en su propio fichero (init + trozo) y se unen con el
+          | filtro concat, que rehace los tiempos. Pegados en un solo fichero, algunos
+          | trozos de Hudl traen el tiempo interno hacia atrás y el corte salía de 3 s.
+          */
+          const trozos = [];
+          for (let s = s0; s <= s1; s++) {
+            const f = path.join(TMP, `hudl-${n}-${s}.mp4`);
+            fs.writeFileSync(f, Buffer.concat([init, await baja(hls.segs[s])]));
+            trozos.push(f);
+          }
+          const entradas = trozos.flatMap((f) => ["-i", f]);
+          const filtro = `${trozos.map((_, i) => `[${i}:v]`).join("")}concat=n=${trozos.length}:v=1:a=0,trim=start=${(desde - inicios[s0]).toFixed(3)}:duration=${a + d},setpts=PTS-STARTPTS[v]`;
+          const error = await ffmpeg([...entradas, "-filter_complex", filtro, "-map", "[v]", "-an", ...INTERMEDIO, exacto], TMP);
           const dura = error ? null : await duracion(TMP, path.basename(exacto)).catch(() => null);
-          fs.rmSync(crudo, { force: true });
+          for (const f of trozos) fs.rmSync(f, { force: true });
           if (!error && dura != null && dura >= a + d - 1) return { url: exacto };
           ultimo = error ? error.split(/\r?\n/)[0] : `salió de ${dura ?? "?"} s`;
         } catch (e) {
