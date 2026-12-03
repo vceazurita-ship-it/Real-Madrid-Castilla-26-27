@@ -1439,6 +1439,7 @@ export default function ComparativaCategoria() {
                     />
                     {/* 02/12/2026 (idea de X): frente a un referente elegido, de esta temporada o de la pasada. */}
                     <Referente
+                      key={`${activo.f.jugador.jugador}|${activo.f.puesto}`}
                       fila={activo.f}
                       nombre={nombreVisible(activo.ficha?.nombre ?? activo.f.jugador.jugador)}
                       jugadores={jugadores}

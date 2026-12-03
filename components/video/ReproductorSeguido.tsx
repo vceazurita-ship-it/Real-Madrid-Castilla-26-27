@@ -22,7 +22,11 @@ const BOTON =
 export function ReproductorSeguido({ cortes }: { cortes: CorteSeguido[] }) {
   const lista = cortes.filter((c) => c.video && !esYoutube(c.video));
   const [abierto, setAbierto] = useState(false);
-  const [i, setI] = useState(0);
+  /* El corte en curso va con la firma de la lista: si la lista cambia (un filtro), vuelve al primero sin un efecto. */
+  const firma = lista.map((c) => c.video).join("|");
+  const [pos, setPos] = useState({ firma, i: 0 });
+  const i = pos.firma === firma ? pos.i : 0;
+  const setI = (n: number) => setPos({ firma, i: n });
   const [repetir, setRepetir] = useState(false);
   const [velocidad, setVelocidad] = useState(1);
   /* Lo que elija con el altavoz se mantiene en el siguiente corte. */
@@ -80,7 +84,7 @@ export function ReproductorSeguido({ cortes }: { cortes: CorteSeguido[] }) {
         </div>
       </div>
       <video
-        key={actual.video}
+        key={`${i}-${actual.video}`}
         ref={video}
         src={actual.video}
         controls

@@ -170,7 +170,7 @@ function Cabecera({ p }: { p: PartidoCondicional }) {
   const sens = p.relojes.pruebas?.sensibilidad;
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <Cifra titulo={`${p.jornada ? `J${p.jornada} · ` : ""}${p.campo === "Home" ? "en casa" : "fuera"}`} valor={`${p.goles.nuestros ?? "?"}-${p.goles.suyos ?? "?"}`} pie={`vs ${p.rival} · ${p.fecha}`} />
+      <Cifra titulo={`${p.jornada ? `J${p.jornada}` : "Partido"}${p.campo ? ` · ${String(p.campo).toUpperCase() === "HOME" ? "en casa" : "fuera"}` : ""}`} valor={`${p.goles.nuestros ?? "?"}-${p.goles.suyos ?? "?"}`} pie={`vs ${p.rival} · ${p.fecha}`} />
       <Cifra titulo="Balón en juego" valor={`${fmt(p.equipo.enJuegoMin)}′`} pie={`posesión nuestra ${posNuestra} % · ${p.equipo.robosEnJuego} recuperaciones y ${p.equipo.perdidasEnJuego} pérdidas en juego`} />
       <Cifra titulo="Ritmo del equipo" valor={fmt(tot.mMin)} unidad="m/min" pie={`${fmt(tot.hsrMin, 1)} m/min a más de 19,8 km/h (jugadores de campo)`} />
       <Cifra
@@ -347,7 +347,9 @@ function RelojFases({ p }: { p: PartidoCondicional }) {
   const n = Math.max(1, p.jugadores.filter(deCampo).length);
   /* Minutos de la fase para el equipo: los de un jugador medio. */
   const mins = fases.map((f) => f.min / n);
+  /* Las seis fases no se solapan (la transición se corta en un ABP); el total, el del balón en juego. */
   const total = mins.reduce((s, v) => s + v, 0) || 1;
+  const enJuego = mediaEquipo(p.jugadores, "enJuego").min / n;
   const maxI = Math.max(...fases.map((f) => f.mMin));
   /* Ángulo de inicio de cada trozo, calculado antes de pintar (nada se reasigna durante el render). */
   const inicios = mins.map((_, i) => -Math.PI / 2 + (mins.slice(0, i).reduce((s, v) => s + v, 0) / total) * Math.PI * 2);
@@ -378,7 +380,7 @@ function RelojFases({ p }: { p: PartidoCondicional }) {
             </g>
           );
         })}
-        <text x={c} y={c - 10} fontSize={34} fontWeight={700} textAnchor="middle" fill={tinta(0.92)}>{fmt(total, 0)}′</text>
+        <text x={c} y={c - 10} fontSize={34} fontWeight={700} textAnchor="middle" fill={tinta(0.92)}>{fmt(enJuego || total, 0)}′</text>
         <text x={c} y={c + 16} fontSize={12} textAnchor="middle" fill={tinta(0.55)}>en juego</text>
         <text x={c} y={c + 34} fontSize={12} textAnchor="middle" fill={AZUL}>{`${Math.round((conB / total) * 100)} % con balón`}</text>
       </svg>
@@ -452,6 +454,7 @@ function CurvasDiez({ p }: { p: PartidoCondicional }) {
   const linea = (vals: (number | null)[], lado: 0 | 1) =>
     vals.map((v, s) => (v == null ? "" : `${s === 0 || vals[s - 1] == null ? "M" : "L"}${x(lado, s)},${y(v)}`)).join(" ");
   const quien = js.find((j) => j.playerId === resalta);
+  if (!js.length || mp[1] == null || mr[1] == null) return <p className="text-sm text-white/50">No hay pérdidas y recuperaciones suficientes con GPS fiable para dibujar las curvas.</p>;
   return (
     <div className="space-y-2">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Velocidad en los 10 segundos tras perder y tras robar" onMouseLeave={() => setResalta(null)}>
@@ -498,6 +501,7 @@ function CurvasDiez({ p }: { p: PartidoCondicional }) {
 function Cuadrante({ p }: { p: PartidoCondicional }) {
   const [metrica, setMetrica] = useState<"hsrMin" | "mMin">("hsrMin");
   const js = p.jugadores.filter((j) => deCampo(j) && j.momentos!.conBalon.min >= MIN_MUESTRA * 2 && j.momentos!.sinBalon.min >= MIN_MUESTRA * 2);
+  if (!js.length) return <p className="text-sm text-white/50">Ningún jugador de campo con GPS fiable tiene tiempo suficiente con y sin balón.</p>;
   const W = 520;
   const H = 400;
   const xs = js.map((j) => j.momentos!.conBalon[metrica]);
@@ -606,7 +610,7 @@ function Matriz({ p }: { p: PartidoCondicional }) {
                   <td key={k} className="px-1 py-1 text-center">
                     <div
                       className="rounded-md py-1.5 tabular-nums"
-                      style={{ background: v == null ? "transparent" : `color-mix(in srgb, ${COLOR[k]} ${Math.round(12 + a * 78)}%, transparent)`, color: v == null ? undefined : a > 0.55 ? "#fff" : undefined }}
+                      style={{ background: v == null ? "transparent" : `color-mix(in srgb, ${COLOR[k]} ${Math.round(10 + a * 55)}%, transparent)`, fontWeight: a > 0.55 ? 700 : undefined }}
                       title={v == null ? `Muestra corta: ${fmt(j.momentos![k].min, 1)} min (${j.momentos![k].hsr} m a alta intensidad)` : `${fmt(j.momentos![k].min, 1)} min en esta fase`}
                     >
                       {v == null ? <span className="text-xs text-white/30">{fmt(j.momentos![k].min, 1)}′</span> : fmt(v, 1)}
@@ -749,7 +753,7 @@ function VistaJugador({ p }: { p: PartidoCondicional }) {
         <Cifra titulo="Alta intensidad" valor={fmt(M.total.hsr)} unidad="m" pie={`${M.total.esfAI} esfuerzos a más de 19,8 km/h${comparable ? ` · ${pHsr.puesto}.º de ${pHsr.de}` : ""}`} />
         <Cifra titulo="Sprints" valor={fmt(M.total.sprints)} pie={`${fmt(M.total.sprintM)} m a más de 25,2 km/h, 1 s o más`} />
         <Cifra titulo="Velocidad máxima" valor={fmt(M.total.vmax, 1)} unidad="km/h" pie={comparable ? `${pVmax.puesto}.º de ${pVmax.de}` : undefined} acento={ORO} />
-        <Cifra titulo="Su peor minuto" valor={fmt(j.picos?.m1)} unidad="m/min" pie={`5 minutos: ${fmt(j.picos?.m5)} m/min · AI ${fmt(j.picos?.ai1)} en 1′`} acento={ROJO} />
+        <Cifra titulo="Su peor minuto" valor={fmt(j.picos?.m1)} unidad="m/min" pie={`${j.picos?.m5 != null ? `5 minutos: ${fmt(j.picos.m5)} m/min · ` : ""}AI ${fmt(j.picos?.ai1)} m/min en 1′`} acento={ROJO} />
       </div>
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
         <Panel title="La rosa de su esfuerzo" subtitle="m/min en cada momento del juego; la línea discontinua, la media del equipo" icon={Flame}>

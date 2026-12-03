@@ -178,12 +178,12 @@ export function porteroTirosEvitados(
         ? `Encaja menos de lo que le corresponde: ${coma(ev, 1)} goles menos de los que dan los remates a puerta que recibe (${yo.encajados} encajados en ${yo.aPuerta} a puerta).`
         : `Encaja más de lo que le corresponde: ${coma(-ev, 1)} goles más de los que dan los remates a puerta que recibe (${yo.encajados} encajados en ${yo.aPuerta} a puerta).`;
 
-  /* Los goles que encaja su equipo en los partidos que juega él. */
+  /* Los goles que encaja su equipo en los partidos que juega ENTEROS (03/12/2026, revisión: en uno con cambio de portero entraban los goles del otro). */
   const suyos = new Map<string, string>();
   for (const f of jugPartidos) {
     if (String(f.playerId ?? "") !== yo.playerId) continue;
     const min = num(f.Min);
-    if (min && min > 0) suyos.set(String(f.partido ?? ""), String(f.teamId ?? ""));
+    if (min && min >= 89) suyos.set(String(f.partido ?? ""), String(f.teamId ?? ""));
   }
   const teamId = String(suya.teamId ?? "");
   const golesLiga = remates.filter((r) => r.gol);

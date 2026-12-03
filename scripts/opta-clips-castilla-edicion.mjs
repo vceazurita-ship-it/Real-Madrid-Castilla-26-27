@@ -247,7 +247,7 @@ for (const clave of pendientes) {
       nuevos.set(x.c.clave, {
         n, url, ruta, parte: x.c.parte, segundo: x.c.segundo, tipo: x.c.tipo, antes: x.c.antes, despues: x.c.despues, que: x.c.que,
         acciones: x.ex?.acciones ?? 1, cat: x.ex?.cat ?? (x.c.fortaleza || "balon"), dura: real != null ? Math.round(real * 100) / 100 : x.c.antes + x.c.despues,
-        ...(marcado ? { marcado: "analista", marca: firmaMarca(x.c) } : {}),
+        ...(marcado ? { marcado: "analista", marca: firmaMarca(x.c), tMarca: x.c.punto?.t ?? 0 } : {}),
       });
     } catch (e) {
       console.log(`      ${minuto(x.c.segundo)} ${x.c.que}: no se pudo subir (${e?.message || e})`);

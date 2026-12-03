@@ -52,6 +52,13 @@ const COLOR_CAT: Record<CategoriaClip, string> = { balon: "#3FBF9B", mixta: "#C8
 const pasa = (c: ClipPropio, f: (typeof FILTROS)[number]["key"]) =>
   f === "todos" || (f === "conBalon" ? c.cat === "balon" || c.cat === "mixta" : f === "sinBalon" ? c.cat === "sinBalon" || c.cat === "mixta" : c.cat === f);
 
+/* El t de la marca con la que se montó el clip (03/12/2026): el del montaje o, en los de antes, el tercer número de su firma «x,y,t». */
+const tMarcaDe = (c: ClipPropio) => {
+  const x = c as ClipPropio & { tMarca?: number; marca?: string };
+  if (typeof x.tMarca === "number") return x.tMarca;
+  const t = parseFloat(String(x.marca ?? "").split(",")[2] ?? "");
+  return Number.isFinite(t) ? t : 0;
+};
 const fechaCorta = (iso: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
 const limpio = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 
@@ -405,7 +412,7 @@ export default function ClipsPropiosPage() {
                     vista={{
                       clips: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, `${enApp(c.ruta)}?v=${encodeURIComponent(jugador.en ?? "")}`])),
                       /* Sin `dura`: el clip suelto se mide al cargarlo (el vídeo de verdad, con su marca). */
-                      medidas: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, { antes: c.antes, despues: c.despues, marcado: Boolean(c.marcado) }])),
+                      medidas: Object.fromEntries(jugador.clips.map((c) => [`${partido.partido}|${c.parte}|${c.segundo}`, { antes: c.antes, despues: c.despues, marcado: Boolean(c.marcado), tMarca: tMarcaDe(c) }])),
                     }}
                     onGuardado={(e) => guardaEdicion(claveEd, e)}
                     onMontado={recarga}

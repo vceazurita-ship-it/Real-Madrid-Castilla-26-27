@@ -61,7 +61,8 @@ import {
 
 /** Cómo se ve cada clip montado: un trozo del vídeo completo (rival) o su propio fichero (los nuestros). */
 /* 02/12/2026: con lo que se montó de cada clip (segundos y si llevaba marca), para marcar en cualquier momento del vídeo. */
-export type MedidaVista = { antes?: number; despues?: number; marcado?: boolean };
+/* tMarca: el t de la marca con la que se MONTÓ el clip (03/12/2026); sin él, 0 (las marcas de antes eran en el instante de la acción). */
+export type MedidaVista = { antes?: number; despues?: number; marcado?: boolean; tMarca?: number };
 export type VistaClips =
   | { completo: string; tramos: Record<string, { inicio: number; dura: number } & MedidaVista> }
   | { clips: Record<string, string>; medidas?: Record<string, MedidaVista & { dura?: number }> };
@@ -248,12 +249,12 @@ export function EditorClips({
     if ("tramos" in vista) {
       const t = vista.tramos[c.clave];
       if (!t) return null;
-      return { src: vista.completo, inicio: t.inicio, dura: t.dura, antes: t.antes ?? c.antes, despues: t.despues ?? c.despues, marcado: Boolean(t.marcado) };
+      return { src: vista.completo, inicio: t.inicio, dura: t.dura, antes: t.antes ?? c.antes, despues: t.despues ?? c.despues, marcado: Boolean(t.marcado), tMarca: t.tMarca ?? 0 };
     }
     const src = vista.clips[c.clave];
     if (!src) return null;
     const m = vista.medidas?.[c.clave];
-    return { src, inicio: 0, dura: m?.dura, antes: m?.antes ?? c.antes, despues: m?.despues ?? c.despues, marcado: Boolean(m?.marcado) };
+    return { src, inicio: 0, dura: m?.dura, antes: m?.antes ?? c.antes, despues: m?.despues ?? c.despues, marcado: Boolean(m?.marcado), tMarca: m?.tMarca ?? 0 };
   };
   const enMontaje = (c: CorteEditado) => ("tramos" in vista ? Boolean(vista.tramos[c.clave]) : Boolean(vista.clips[c.clave]));
 
@@ -584,7 +585,7 @@ export function EditorClips({
 /* ------------------------------------------------------------------ */
 
 /** El clip montado sobre el que se marca: un trozo del completo (rival) o su fichero (los nuestros). */
-type ClipParaMarcar = { src: string; inicio: number; dura?: number; antes: number; despues: number; marcado: boolean };
+type ClipParaMarcar = { src: string; inicio: number; dura?: number; antes: number; despues: number; marcado: boolean; tMarca: number };
 
 /** Los tres estilos de marca: los dos efectos del canal o el de antes (congelado con aro y nombre). */
 const ESTILOS_MARCA: { clave: string; nombre: string; efectos: EfectosCorte | undefined }[] = [
@@ -623,7 +624,7 @@ function MarcaJugador({
   const [enMarcha, setEnMarcha] = useState(false);
 
   /* Lo que se montó (con su marca de entonces) para pasar del segundo que se ve a `t` y al revés. */
-  const medida: MedidaMontada | null = clip ? { antes: clip.antes, despues: clip.despues, dura: dura || clip.antes + clip.despues, marcado: clip.marcado, tMarca: corte.punto?.t ?? 0 } : null;
+  const medida: MedidaMontada | null = clip ? { antes: clip.antes, despues: clip.despues, dura: dura || clip.antes + clip.despues, marcado: clip.marcado, tMarca: clip.tMarca } : null;
   const tMin = -corte.antes + 0.2;
   const tMax = corte.despues - 0.2;
   const tVisto = medida ? Math.round(tDesdeVisto(visto, medida) * 10) / 10 : 0;
@@ -643,7 +644,7 @@ function MarcaJugador({
     if (!v || !clip) return;
     const d = clip.dura ?? Math.max(0, v.duration - clip.inicio);
     setDura(d);
-    const m = { antes: clip.antes, despues: clip.despues, dura: d, marcado: clip.marcado, tMarca: corte.punto?.t ?? 0 };
+    const m = { antes: clip.antes, despues: clip.despues, dura: d, marcado: clip.marcado, tMarca: clip.tMarca };
     const s = vistoDesdeT(corte.punto?.t ?? 0, m);
     v.currentTime = clip.inicio + s;
     setVisto(s);
@@ -667,7 +668,8 @@ function MarcaJugador({
       setPunto({ x, y, t });
       return;
     }
-    setPunto({ x, y, t: punto?.t ?? 0 });
+    /* La foto es el fotograma del instante de la acción: t = 0 (no el t que se marcó antes en el vídeo). */
+    setPunto({ x, y, t: 0 });
   };
 
   const efectos = ESTILOS_MARCA.find((e) => e.clave === estilo)?.efectos;

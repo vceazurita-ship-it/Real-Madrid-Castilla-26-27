@@ -62,7 +62,7 @@ function fin(codigo, texto) {
 }
 if (!CARPETA || !PARTIDO) fin(1, "faltan --carpeta y --partido");
 
-const llano = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+const llano = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 
 /* ------------------------------------------------------------------ */
 /*  1. EL GPS                                                          */
@@ -307,9 +307,11 @@ function sincroniza(parte, desde, hasta) {
 const finGps = Math.min(...gps.map((g) => g.desde + g.n / HZ));
 const iniGps = Math.max(...gps.map((g) => g.desde));
 const s1 = sincroniza(1, iniGps - 600, finGps - 2700);
+if (s1.t0 == null) fin(3, s1.motivo ?? "parte 1: no se puede fijar el reloj");
 const reloj1 = `${new Date(ref0 + s1.t0 * 1000).toISOString().slice(11, 21)} UTC`;
 console.log(`Reloj parte 1: el 0:00 de Opta = ${reloj1} · error mediano ${s1.err} m en ${s1.n} acciones (${s1.dentro10} % a ≤10 m) · nitidez ×${s1.nitidez} · campo ${s1.largo}×${s1.ancho} m, ángulo ${s1.angulo}° · ${s1.ok ? "VALE" : "NO VALE"}`);
 const s2 = sincroniza(2, s1.t0 + 2700, finGps - 1500);
+if (s2.t0 == null) fin(3, s2.motivo ?? "parte 2: no se puede fijar el reloj");
 const reloj2 = `${new Date(ref0 + s2.t0 * 1000).toISOString().slice(11, 21)} UTC`;
 console.log(`Reloj parte 2: el 45:00 de Opta = ${reloj2} · error mediano ${s2.err} m en ${s2.n} acciones (${s2.dentro10} % a ≤10 m) · nitidez ×${s2.nitidez} · campo ${s2.largo}×${s2.ancho} m, ángulo ${s2.angulo}° · ${s2.ok ? "VALE" : "NO VALE"}`);
 if (!s1.ok || !s2.ok) fin(3, "los relojes del GPS y de Opta no cuadran con certeza; no se calcula nada");
@@ -494,7 +496,7 @@ for (let k = 1; k < N; k++) {
     if (pos[k] === 1) robos++;
     else perdidas++;
     cambiosDueno.push({ k, a: pos[k] === 1 ? "robo" : "perdida" });
-    for (let j = k; j < Math.min(N, k + TRANSICION * HZ) && pos[j] === pos[k] && fase[j] === 2; j++) trans[j] = pos[k];
+    for (let j = k; j < Math.min(N, k + TRANSICION * HZ) && pos[j] === pos[k] && fase[j] === 2 && !abp[j]; j++) trans[j] = pos[k];
   }
 }
 let enJuegoTicks = 0;
@@ -641,9 +643,9 @@ for (const g of gps) {
       if (trans[k] === 2) out.push("transDef");
       if (pos[k] === 1 && !trans[k] && !abp[k]) out.push("ataqueOrg");
       if (pos[k] === 2 && !trans[k] && !abp[k]) out.push("defensaOrg");
+      if (abp[k] === 1) out.push("abpOf");
+      if (abp[k] === 2) out.push("abpDef");
     } else out.push("parado");
-    if (abp[k] === 1) out.push("abpOf");
-    if (abp[k] === 2) out.push("abpDef");
     return out;
   };
   /*
@@ -654,7 +656,7 @@ for (const g of gps) {
   const episodio = (umbral, alCerrar) => {
     let dentro = false;
     let bajo = 0;
-    let t = 0;
+    let sobre = 0;
     let m = 0;
     let mom = null;
     return {
@@ -662,22 +664,17 @@ for (const g of gps) {
         if (v >= umbral) {
           if (!dentro) {
             dentro = true;
-            t = 0;
+            sobre = 0;
             m = 0;
             mom = ms;
           }
           bajo = 0;
-        } else if (dentro && ++bajo > 3) {
-          this.cierra();
-          return;
-        }
-        if (dentro) {
-          t++;
+          sobre++;
           m += dm;
-        }
+        } else if (dentro && ++bajo > 3) this.cierra();
       },
       cierra() {
-        if (dentro && t - bajo >= HZ) alCerrar(mom, m);
+        if (dentro && sobre >= HZ) alCerrar(mom, m);
         dentro = false;
         bajo = 0;
       },
@@ -770,6 +767,7 @@ for (const g of gps) {
   /* Picos: la ventana de 1 y de 5 minutos con más metros (y más metros AI), dentro de cada parte. */
   const pico = (arr, seg) => {
     const w = seg * HZ;
+    if (arr.length < w) return null;
     let suma = 0;
     let max = 0;
     for (let i = 0; i < arr.length; i++) {
@@ -779,11 +777,12 @@ for (const g of gps) {
     }
     return Math.round((max / (seg / 60)) * 10) / 10;
   };
+  const mejorDe = (a, b) => (a == null ? b : b == null ? a : Math.max(a, b));
   const picos = {
-    m1: Math.max(pico(serie[1].m, 60), pico(serie[2].m, 60)),
-    m5: Math.max(pico(serie[1].m, 300), pico(serie[2].m, 300)),
-    ai1: Math.max(pico(serie[1].ai, 60), pico(serie[2].ai, 60)),
-    ai5: Math.max(pico(serie[1].ai, 300), pico(serie[2].ai, 300)),
+    m1: mejorDe(pico(serie[1].m, 60), pico(serie[2].m, 60)),
+    m5: mejorDe(pico(serie[1].m, 300), pico(serie[2].m, 300)),
+    ai1: mejorDe(pico(serie[1].ai, 60), pico(serie[2].ai, 60)),
+    ai5: mejorDe(pico(serie[1].ai, 300), pico(serie[2].ai, 300)),
   };
   const porMin = (x, s) => (s ? Math.round((x / (s / 60)) * 10) / 10 : 0);
   const redondea = (a) => ({
@@ -928,7 +927,7 @@ const informe = {
   version: 1,
   fuentes: { gps: "Catapult OpenField, 10 Hz", opta: `opta:directo:${PARTIDO}`, hudl: "timeline-hudl.json" },
   relojes: {
-    gpsOpta: [s1, s2].map(({ A, ...r }) => ({ ...r, hora: new Date(ref0 + r.t0 * 1000).toISOString() })),
+    gpsOpta: [s1, s2].map(({ A: _A, ...r }) => ({ ...r, hora: new Date(ref0 + r.t0 * 1000).toISOString() })),
     optaHudl: desfaseHudl,
     pruebas: { ...pruebas, coherenciaPosesion: coherencia, sensibilidad, anchoS: [s1.anchoS, s2.anchoS] },
   },
@@ -949,7 +948,14 @@ if (VER) fin(0, `relojes cuadrados y ${res.filter((r) => r.jugo).length} jugador
 const { guardaDoc, leeDoc } = await import("../docs-base.mjs");
 await guardaDoc(`condicional:partido:${PARTIDO}`, "condicional", informe);
 /* El índice de la sección: un partido por fila, el más reciente primero. */
-const indice = (await leeDoc("condicional:indice").catch(() => null))?.partidos ?? [];
+/* Si la base falla al leer el índice, no se pisa con un solo partido (revisión, 03/12/2026): se para. */
+let indiceLeido;
+try {
+  indiceLeido = await leeDoc("condicional:indice");
+} catch (e) {
+  fin(1, `partido guardado, pero no se ha podido leer el índice para añadirlo (${e?.message ?? e}); se reintenta en la próxima pasada`);
+}
+const indice = indiceLeido?.partidos ?? [];
 const fila = { partido: PARTIDO, jornada, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho };
 const partidos = [fila, ...indice.filter((p) => p.partido !== PARTIDO)].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 await guardaDoc("condicional:indice", "condicional", { partidos });

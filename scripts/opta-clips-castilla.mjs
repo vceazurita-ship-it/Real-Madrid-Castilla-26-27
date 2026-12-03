@@ -414,7 +414,7 @@ const guarda = async () => {
 };
 
 const previo = doc.partidos[partido.partido];
-doc.partidos[partido.partido] = { ...partido, jugadores: previo?.jugadores ?? [], ...(previo?.sinReloj ? { sinReloj: true } : {}), ...(previo?.fuente ? { fuente: previo.fuente } : {}) };
+doc.partidos[partido.partido] = { ...partido, jugadores: previo?.jugadores ?? [], ...(previo?.sinReloj ? { sinReloj: true } : {}), ...(previo?.fuente ? { fuente: previo.fuente } : {}), ...(previo?.hudlIntento ? { hudlIntento: previo.hudlIntento } : {}) };
 /* Ya se vio que el vídeo de Opta no trae marcador: no se vuelve a bajar en cada pasada, se va directo a Hudl (al final). */
 const yaSinReloj = Boolean(previo?.sinReloj) && !HUDL_DIR;
 const ficha = doc.partidos[partido.partido];
@@ -423,10 +423,7 @@ TMP = fs.mkdtempSync(path.join(os.tmpdir(), "clips-castilla-"));
 if (FUENTE) fs.copyFileSync(FUENTE, path.join(TMP, "fuente.ttf"));
 
 const hudl = HUDL_DIR ? await preparaHudl() : null;
-if (hudl) {
-  ficha.fuente = "hudl";
-  delete ficha.sinReloj;
-}
+if (hudl) ficha.fuente = "hudl";
 
 let hechos = 0;
 let clipsTotal = 0;
@@ -680,6 +677,8 @@ if (!VER) {
     delete doc.partidos[id];
   }
 }
+/* 03/12/2026 (revisión): «sin marcador» se quita sólo cuando el modo Hudl ya ha dejado clips; si no, se seguiría bajando el vídeo de Opta en cada pasada. */
+if (hudl && ficha.jugadores.some((x) => x.clips?.length)) delete ficha.sinReloj;
 await guarda();
 
 /*
@@ -688,6 +687,12 @@ await guarda();
 | desfase y no corta nada si no cuadra. Necesita el Chrome de Hudl del club.
 */
 if (ficha.sinReloj && !HUDL_DIR && !VER) {
+  /* Un intento cada 24 h como mucho (revisión, 03/12/2026): si Hudl aún no tiene el partido o no cuadra, no se repite cada 2 h. */
+  if (ficha.hudlIntento && Date.now() - Date.parse(ficha.hudlIntento) < 24 * 3600e3 && !REHACER) {
+    await fin(0, `vs ${partido.rival} (${partido.fecha}): sin marcador en Opta; el último intento con Hudl fue a las ${ficha.hudlIntento.slice(11, 16)} UTC, se vuelve a probar a las 24 h`);
+  }
+  ficha.hudlIntento = new Date().toISOString();
+  await guarda();
   const { spawnSync } = await import("node:child_process");
   const carpeta = path.join(process.cwd(), ".cache", "hudl-clips", partido.partido);
   fs.mkdirSync(carpeta, { recursive: true });
@@ -777,7 +782,8 @@ async function preparaHudl() {
     /* El tramo [acción − a, acción + d] del vídeo de Hudl, cortado al segundo exacto. */
     async tramo(c, a, d) {
       const v = enVideo(c, desfase[c.parte === 2 ? 2 : 1]);
-      const desde = Math.max(0, v - a);
+      if (v - a < 0) return { error: "Hudl: la acción cae antes del inicio del vídeo" };
+      const desde = v - a;
       const s0 = trozoDe(desde);
       const s1 = trozoDe(desde + a + d);
       /*

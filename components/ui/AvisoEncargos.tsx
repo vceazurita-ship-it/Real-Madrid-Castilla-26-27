@@ -55,11 +55,15 @@ export function AvisoEncargos() {
 
     let parado = false;
     let reloj: number | undefined;
+    /* Una sola vuelta viva (03/12/2026, revisión): volver a la pestaña con una petición en vuelo abría un segundo bucle. */
+    let vuelta = 0;
 
     const mira = async () => {
       window.clearTimeout(reloj);
 
       if (parado) return;
+
+      const mia = ++vuelta;
 
       let hayActivos = activos.current.size > 0;
 
@@ -99,6 +103,7 @@ export function AvisoEncargos() {
               }
 
               if (activo) pendientes.current.add(tarea);
+              else if (!nuevoHecho) pendientes.current.delete(tarea);
             }
 
             /* Algo recién lanzado: es el momento de pedir el aviso del sistema. */
@@ -110,6 +115,9 @@ export function AvisoEncargos() {
           }
         } catch {}
       }
+
+      /* Otra vuelta empezó mientras ésta esperaba: la reprograma ella. */
+      if (mia !== vuelta || parado) return;
 
       /* Escondida y sin nada en marcha, no se mira: al volver a la pestaña, sí. */
       if (!aLaVista && !hayActivos) return;

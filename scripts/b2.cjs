@@ -164,6 +164,30 @@ const IMPRESCINDIBLE = /^(copias\/|2026\/informes\/video\/)/;
 let ocupado = null;
 let medidoEn = 0;
 
+/*
+| LA ÚLTIMA MEDIDA, EN DISCO (03/12/2026, revisión): cada pasada es un proceso
+| nuevo; si ese día se agota el tope de listas («Class C»), sin esto la cuenta
+| empezaba en 0 y se podía subir sin límite. Se usa la última medida guardada
+| más lo subido después; sin ninguna, sólo sube lo imprescindible.
+*/
+const FICHERO_MEDIDA = path.join(__dirname, "..", ".cache", "b2-ocupado.json");
+function apuntaMedida(bytes) {
+  try {
+    fs.mkdirSync(path.dirname(FICHERO_MEDIDA), { recursive: true });
+    fs.writeFileSync(FICHERO_MEDIDA, JSON.stringify({ bytes, en: new Date().toISOString() }));
+  } catch {
+    /* En el servidor puede no haber disco escribible: queda la de memoria. */
+  }
+}
+function ultimaMedida() {
+  try {
+    const j = JSON.parse(fs.readFileSync(FICHERO_MEDIDA, "utf8"));
+    return Number.isFinite(j.bytes) ? j.bytes : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Lo que ocupa el bucket de verdad: todas las versiones de todos los ficheros. */
 async function ocupacion({ fresca = false } = {}) {
   /* El servidor vive días: se vuelve a medir cada hora (una llamada de lista, de las 2.500 gratis al día). */
@@ -183,6 +207,7 @@ async function ocupacion({ fresca = false } = {}) {
   } while (nombre);
 
   ocupado = total;
+  apuntaMedida(total);
   medidoEn = Date.now();
 
   return total;
@@ -196,18 +221,24 @@ async function sube(ruta, datos, tipo = "video/mp4") {
   | No se para la subida por eso: se usa la última medida (o 0) y el tope de
   | almacenamiento de la propia cuenta de Backblaze sigue protegiendo.
   */
-  const usado = await ocupacion().catch((e) => {
-    if (!/cap/i.test(String(e?.message))) throw e;
-    console.log(`      (Backblaze: tope diario de listas alcanzado; se sube sin medir el bucket)`);
-    return ocupado ?? 0;
-  });
   const tope = IMPRESCINDIBLE.test(ruta) ? TOPE_DURO : TOPE_B2;
+  const usado = await ocupacion().catch((e) => {
+    if (!/cap_exceeded|transaction cap|cap reached/i.test(String(e?.message))) throw e;
+    const base = ocupado ?? ultimaMedida();
+    if (base == null) {
+      if (!IMPRESCINDIBLE.test(ruta)) throw new Error(`Backblaze: tope diario de listas alcanzado y sin medida guardada; no se sube ${ruta} hasta mañana`);
+      return 0;
+    }
+    console.log(`      (Backblaze: tope diario de listas alcanzado; se cuenta con la última medida, ${(base / 1e9).toFixed(2)} GB)`);
+    return base;
+  });
 
   if (usado + datos.length > tope) {
     throw new Error(`B2 lleno: ${(usado / 1e9).toFixed(2)} GB de ${(tope / 1e9).toFixed(1)} permitidos; no se sube ${ruta} (libera con node scripts/b2-espacio.mjs)`);
   }
 
   ocupado = usado + datos.length;
+  apuntaMedida(ocupado);
   const sha1 = crypto.createHash("sha1").update(datos).digest("hex");
 
   for (let intento = 0; intento < 4; intento += 1) {
@@ -290,7 +321,10 @@ async function borraVersiones(ruta, { todas = false } = {}) {
   | fichero), la cuenta creía el bucket lleno (8,92 GB) con 8,21 de verdad y
   | dejó sin subir el completo de Rober.
   */
-  if (ocupado != null) ocupado = Math.max(0, ocupado - bytes);
+  if (ocupado != null && bytes) {
+    ocupado = Math.max(0, ocupado - bytes);
+    apuntaMedida(ocupado);
+  }
 
   return { borradas, bytes };
 }

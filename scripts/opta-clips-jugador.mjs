@@ -707,7 +707,7 @@ async function monta({ id, nombre, teamId, equipo, partidos, ficha, cortes, firm
     buenos.push({
       partido: c.partido, parte: c.parte, segundo: c.segundo, tipo: c.tipo, fortaleza: c.fortaleza, ...(c.titulo ? { titulo: c.titulo } : {}), que: c.que,
       antes: c.antes, despues: c.despues, dura: real != null ? Math.round(real * 100) / 100 : c.antes + c.despues,
-      ...(x.marca?.marcado ? { marcado: x.marca.quien ?? "auto" } : {}),
+      ...(x.marca?.marcado ? { marcado: x.marca.quien ?? "auto", tMarca: c.punto?.t ?? 0 } : {}),
     });
   }
   const marcados = buenos.filter((c) => c.marcado).length;

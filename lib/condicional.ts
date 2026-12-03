@@ -60,7 +60,7 @@ export type JugadorCondicional = {
   /** Velocidad media (km/h) en cada segundo 0-10 tras perder y tras robar; n = cuántas veces. */
   curvas?: { perdida: { v: (number | null)[]; n: number }; robo: { v: (number | null)[]; n: number } };
   /** El peor momento: m/min y m/min AI en la mejor ventana de 1 y de 5 minutos. */
-  picos?: { m1: number; m5: number; ai1: number; ai5: number };
+  picos?: { m1: number | null; m5: number | null; ai1: number | null; ai5: number | null };
   huecosS?: number;
   /** Segundos por casilla (16×10, x de 0 a 100 atacando hacia la derecha). */
   huella?: { conBalon: number[]; sinBalon: number[] };

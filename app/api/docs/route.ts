@@ -124,7 +124,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (SOLO_LECTURA.has(key) || DEL_ADMIN.test(key)) {
+    /* 03/12/2026: lo de Condicional (GPS por momentos) sólo lo escribe su script, con la clave de servicio. */
+    if (SOLO_LECTURA.has(key) || DEL_ADMIN.test(key) || /^condicional:/i.test(key)) {
       return NextResponse.json(
         { success: false, error: "Este documento se guarda desde su pantalla." },
         { status: 403 }

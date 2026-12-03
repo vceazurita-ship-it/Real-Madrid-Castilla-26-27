@@ -2067,6 +2067,16 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
     return { accion, opta };
   };
 
+  /* «Ver todas seguidas» (03/12/2026): los saques de la tabla con vídeo, en su orden. */
+  const cortesSeguidos = tableRows.flatMap((row) => {
+    const { accion, opta } = videoDeFila(row);
+    const v = accion?.video ?? opta?.video;
+    if (!v) return [];
+    const minuto = parseMinuto(row).minuto;
+    const rival = valorDe(row, "Rival");
+    return [{ video: v, titulo: `${minuto != null ? `${minuto}′ ` : ""}${rival ? `${rival} · ` : ""}${read(row, "Zona_Saque") || "saque"}`, detalle: parseResultado(read(row, "Resultado_Final")).label }];
+  });
+
   /* El minuto y el marcador van juntos y delante: sitúan la acción antes de
      leer nada más, que es para lo que se registran. */
   const tableColumns = isOffensive
@@ -2736,18 +2746,9 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                     </p>
                   </div>
                   {/* 03/12/2026 (el analista): todos los saques con vídeo, uno detrás de otro. */}
-                  {!exporting && (
+                  {!exporting && cortesSeguidos.length >= 2 && (
                     <div className="px-5 pt-3 md:px-6">
-                      <ReproductorSeguido
-                        cortes={tableRows.flatMap((row) => {
-                          const { accion, opta } = videoDeFila(row);
-                          const v = accion?.video ?? opta?.video;
-                          if (!v) return [];
-                          const minuto = parseMinuto(row).minuto;
-                          const rival = valorDe(row, "Rival");
-                          return [{ video: v, titulo: `${minuto != null ? `${minuto}′ ` : ""}${rival ? `${rival} · ` : ""}${read(row, "Zona_Saque") || "saque"}`, detalle: parseResultado(read(row, "Resultado_Final")).label }];
-                        })}
-                      />
+                      <ReproductorSeguido cortes={cortesSeguidos} />
                     </div>
                   )}
                   <div className="overflow-x-auto">
