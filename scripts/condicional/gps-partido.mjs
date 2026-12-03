@@ -561,6 +561,23 @@ for (const g of gps) {
 /* Bandas de velocidad (km/h) y umbrales de uso común con Catapult; ajustables. */
 const BANDAS = [0, 7, 15, 19.8, 25.2];
 const HSR = 19.8;
+/*
+| HMLD Y DISTANCIA EXPLOSIVA (03/12/2026, el analista). Potencia metabólica
+| (W/kg) de cada décima con el modelo de di Prampero (2005, Osgnach 2010):
+|   ES = a/g · EM = √(a²/g² + 1) · CE = (155,4ES⁵ − 30,4ES⁴ − 43,3ES³ + 46,3ES² + 19,5ES + 3,6)·EM·1,29
+|   P = CE · v (v en m/s).
+| HMLD: metros con P > 25,5 W/kg (alta carga metabólica: correr rápido y
+| también acelerar). Distancia explosiva: la parte del HMLD por debajo de
+| 19,8 km/h (lo que el HSR no ve: arrancar, cambiar de ritmo).
+*/
+const POT_ALTA = 25.5;
+const G = 9.81;
+const potencia = (vKmh, a) => {
+  const es = a / G;
+  const em = Math.sqrt(es * es + 1);
+  const ce = (155.4 * es ** 5 - 30.4 * es ** 4 - 43.3 * es ** 3 + 46.3 * es ** 2 + 19.5 * es + 3.6) * em * 1.29;
+  return Math.max(0, ce) * (vKmh / 3.6);
+};
 const SPRINT = 25.2;
 const ACC = 3;
 const DEC = -3;
@@ -579,7 +596,7 @@ const MOMENTOS = {
   abpOf: "ABP a favor",
   abpDef: "ABP en contra",
 };
-const vacio = () => ({ s: 0, m: 0, bandas: BANDAS.map(() => 0), hsr: 0, sprintM: 0, sprints: 0, esfAI: 0, acc: 0, dec: 0, pl: 0, vmax: 0, malas: 0 });
+const vacio = () => ({ s: 0, m: 0, bandas: BANDAS.map(() => 0), hsr: 0, hmld: 0, expl: 0, sprintM: 0, sprints: 0, esfAI: 0, acc: 0, dec: 0, pl: 0, vmax: 0, malas: 0 });
 /* Por minuto de partido (para las líneas de tiempo de la página): metros y metros a alta intensidad. */
 /* El minuto de cada parte, con su parte: «p-m» (el descuento de la 1.ª no pisa el 45 de la 2.ª). */
 const minutoDe = (k) => {
@@ -714,6 +731,7 @@ for (const g of gps) {
     const dpl = Math.max(0, g.pl[j] - g.pl[j - 1]);
     const mala = g.hdop[j] > 2 || g.sats[j] < 6 || g.q[j] < 40 ? 1 : 0;
     const ms = momentosDe(k);
+    const alta = potencia(v, g.a[j]) > POT_ALTA;
     const sp = k < tick(T0[2]) ? 1 : 2;
     serie[sp].m.push(dm);
     serie[sp].ai.push(v >= HSR ? dm : 0);
@@ -727,6 +745,10 @@ for (const g of gps) {
       while (b > 0 && v < BANDAS[b]) b--;
       a.bandas[b] += dm;
       if (v >= HSR) a.hsr += dm;
+      if (alta) {
+        a.hmld += dm;
+        if (v < HSR) a.expl += dm;
+      }
       if (v > a.vmax) a.vmax = v;
     }
     const mi = minutoDe(k);
@@ -792,6 +814,10 @@ for (const g of gps) {
     bandas: a.bandas.map(Math.round),
     hsr: Math.round(a.hsr),
     hsrMin: porMin(a.hsr, a.s),
+    hmld: Math.round(a.hmld),
+    hmldMin: porMin(a.hmld, a.s),
+    expl: Math.round(a.expl),
+    explMin: porMin(a.expl, a.s),
     sprintM: Math.round(a.sprintM),
     sprints: a.sprints,
     esfAI: a.esfAI,
@@ -931,7 +957,7 @@ const informe = {
     optaHudl: desfaseHudl,
     pruebas: { ...pruebas, coherenciaPosesion: coherencia, sensibilidad, anchoS: [s1.anchoS, s2.anchoS] },
   },
-  reglas: { bandas: BANDAS, hsr: HSR, sprint: SPRINT, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: 1, accMinS: 0.5 },
+  reglas: { bandas: BANDAS, hsr: HSR, sprint: SPRINT, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: 1, accMinS: 0.5, potenciaAlta: POT_ALTA },
   momentos: MOMENTOS,
   equipo: {
     enJuegoMin: Math.round((enJuegoTicks / HZ / 60) * 10) / 10,

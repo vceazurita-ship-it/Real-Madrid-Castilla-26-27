@@ -1799,8 +1799,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Frente a la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-12-02",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): el referente se reinicia al cambiar de jugador",
+        filas: [
+          { que: "Frente a un referente", es: "Al cambiar de jugador (o de puesto) el referente elegido, el buscador y la fase vuelven a empezar: antes se seguía comparando al nuevo con el referente del anterior" },
+        ],
+      },
       {
         titulo: "Lo nuevo (02/12/2026): comparar con un referente",
         filas: [
@@ -2449,7 +2455,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Las medidas",
         filas: [
-          { que: "Umbrales", es: "Alta intensidad, más de 19,8 km/h; sprint, más de 25,2 km/h durante 1 s o más (cortes de 0,3 s no lo parten) y con su distancia entera; aceleración y frenada, más de 3 m/s² medio segundo; transición, 10 s" },
+          { que: "HSR, HMLD y distancia explosiva", es: "HSR (high speed running): metros a más de 19,8 km/h. HMLD (high metabolic load distance): metros con potencia metabólica de más de 25,5 W/kg, que recoge correr rápido y también arrancar y cambiar de ritmo. Distancia explosiva: la parte del HMLD por debajo de 19,8 km/h (el esfuerzo de acelerar que el HSR no ve). Salen en las cifras del jugador, en «Todos los números», en el cuadrante con balón/sin balón y en «La firma de cada uno» (con su selector), y «Reacción tras perder» ordena por HMLD", cuenta: "Potencia de cada décima con el modelo de di Prampero (Osgnach 2010): ES = a/g, EM = √(ES²+1), coste = (155,4ES⁵ − 30,4ES⁴ − 43,3ES³ + 46,3ES² + 19,5ES + 3,6)·EM·1,29 J/kg/m; potencia = coste × velocidad (m/s). La aceleración, la de Catapult" },
+          { que: "Umbrales", es: "HSR (alta intensidad), más de 19,8 km/h; sprint, más de 25,2 km/h durante 1 s o más (cortes de 0,3 s no lo parten) y con su distancia entera; aceleración y frenada, más de 3 m/s² medio segundo; transición, 10 s" },
           { que: "Cada jornada", es: "Se crea la carpeta «J NN - RIVAL - …» dentro de CONDICIONAL con la exportación en bruto de Catapult (un CSV por jugador) y el ordenador del club la procesa sola: busca el partido en Opta, baja el timeline de Hudl si hace falta y publica si pasan todas las pruebas" },
         ],
       },
@@ -6060,8 +6067,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 2 minutos (la selección apunta a 2 min; con la pausa y el haz puede pasar un poco) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-12-02",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): marcar sin desplazarse",
+        filas: [
+          { que: "Marca guardada sin volver a montar", es: "Al reabrir «Marcar» en un clip cuya marca se cambió pero aún no se ha vuelto a montar, el vídeo se sitúa con la marca con la que se montó, así que el instante elegido ya no se desplaza. Tocar en «En la foto» marca siempre el instante de la acción", cuenta: "El montaje guarda en cada clip el t de su marca (tMarca) y el editor convierte el segundo del vídeo con él" },
+        ],
+      },
       {
         titulo: "Lo nuevo (02/12/2026): marcar en cualquier momento y aviso al terminar",
         filas: [
@@ -6124,8 +6137,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Todas las acciones de Cestero, Sergio Martínez, Roberto Martín y el que juegue de 10 en cada partido del Castilla, clip a clip, con la carátula del club y sus números del partido; se pasan con las flechas y se descargan sueltos, todos o en un vídeo completo.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): el evento a evento del partido y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-castilla.mjs tras cada partido; los números de la carátula, de opta:castilla-partidos (la descarga de Opta). Los vídeos van a B2 en la carpeta privado/ y los datos al documento opta:clips-castilla; ni el documento (vetado en /api/docs) ni los vídeos (/api/video) se sirven a quien no sea el administrador. Lo nuevo se ve sin publicar la web: la página lee el documento en cada visita. Lo editado a mano va a opta:clips-castilla-edicion (por /api/opta/clips-edicion) y lo monta el ordenador del club con el encargo clips-video (scripts/opta-clips-castilla-edicion.mjs).",
-    revisada: "2026-12-02",
+    revisada: "2026-12-03",
     bloques: [
+      {
+        titulo: "Lo nuevo (03/12/2026): marcar sin desplazarse",
+        filas: [
+          { que: "Marca guardada sin volver a montar", es: "Al reabrir «Marcar» en un clip cuya marca se cambió pero aún no se ha vuelto a montar, el vídeo se sitúa con la marca con la que se montó, así que el instante elegido ya no se desplaza. Tocar en «En la foto» marca siempre el instante de la acción", cuenta: "El montaje guarda en cada clip el t de su marca (tMarca) y el editor convierte el segundo del vídeo con él" },
+        ],
+      },
       {
         titulo: "Lo nuevo (02/12/2026): marcar en cualquier momento y sólo clips con certeza",
         filas: [

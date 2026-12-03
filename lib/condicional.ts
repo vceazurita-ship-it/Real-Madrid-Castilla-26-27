@@ -31,8 +31,15 @@ export type Metricas = {
   m: number;
   mMin: number;
   bandas: number[];
+  /** HSR: metros a más de 19,8 km/h. */
   hsr: number;
   hsrMin: number;
+  /** HMLD: metros con potencia metabólica > 25,5 W/kg (velocidad y aceleración). */
+  hmld?: number;
+  hmldMin?: number;
+  /** Distancia explosiva: la parte del HMLD por debajo de 19,8 km/h. */
+  expl?: number;
+  explMin?: number;
   sprintM: number;
   sprints: number;
   /** Esfuerzos a más de 19,8 km/h de al menos 1 s. */
@@ -94,7 +101,7 @@ export type PartidoCondicional = {
   version: number;
   fuentes: Record<string, string>;
   relojes: { gpsOpta: RelojGpsOpta[]; optaHudl: Record<string, { s: number; cuadran: number; n: number }>; pruebas?: PruebasReloj };
-  reglas: { bandas: number[]; hsr: number; sprint: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number };
+  reglas: { bandas: number[]; hsr: number; sprint: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number; potenciaAlta?: number };
   momentos: Record<ClaveMomento, string>;
   /** linea: [parte, minuto, segundos con balón, sin balón, parado]. */
   equipo: {
@@ -123,6 +130,8 @@ export function mediaEquipo(jugadores: JugadorCondicional[], clave: ClaveMomento
   let m = 0;
   let s = 0;
   let hsr = 0;
+  let hmld = 0;
+  let expl = 0;
   let sprints = 0;
   let acc = 0;
   let dec = 0;
@@ -131,6 +140,8 @@ export function mediaEquipo(jugadores: JugadorCondicional[], clave: ClaveMomento
     m += x.m;
     s += x.min;
     hsr += x.hsr;
+    hmld += x.hmld ?? 0;
+    expl += x.expl ?? 0;
     sprints += x.sprints;
     acc += x.acc;
     dec += x.dec;
@@ -139,6 +150,8 @@ export function mediaEquipo(jugadores: JugadorCondicional[], clave: ClaveMomento
     min: s,
     mMin: s ? m / s : 0,
     hsrMin: s ? hsr / s : 0,
+    hmldMin: s ? hmld / s : 0,
+    explMin: s ? expl / s : 0,
     /* Esfuerzos por cada 10 minutos en ese momento: compara momentos que duran distinto. */
     sprints10: s ? (sprints / s) * 10 : 0,
     acc10: s ? (acc / s) * 10 : 0,
