@@ -67,7 +67,7 @@ export type JugadorCondicional = {
   /** Velocidad media (km/h) en cada segundo 0-10 tras perder y tras robar; n = cuántas veces. */
   curvas?: { perdida: { v: (number | null)[]; n: number }; robo: { v: (number | null)[]; n: number } };
   /** El peor momento: m/min y m/min AI en la mejor ventana de 1 y de 5 minutos. */
-  picos?: { m1: number | null; m5: number | null; ai1: number | null; ai5: number | null };
+  picos?: { m1: number | null; m5: number | null; ai1: number | null; ai5: number | null; donde?: { parte: number; minuto: number; con: number; sin: number; parado: number } | null };
   huecosS?: number;
   /** Segundos por casilla (16×10, x de 0 a 100 atacando hacia la derecha). */
   huella?: { conBalon: number[]; sinBalon: number[] };
@@ -111,11 +111,22 @@ export type PartidoCondicional = {
     perdidasEnJuego: number;
     linea: [number, number, number, number, number][];
     cambios?: { parte: number; minuto: number; sale: string; entra: string }[];
+    /** Minutos de cada fase en el reloj del partido. */
+    fases?: Partial<Record<ClaveMomento, number>>;
   };
   jugadores: JugadorCondicional[];
 };
 
-export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string };
+export type ResumenPartido = {
+  mMin: number | null;
+  hsrMin: number | null;
+  hmldMin: number | null;
+  conMin: number | null;
+  sinMin: number | null;
+  transDefHmld: number | null;
+  jugadores?: Record<string, { min: number; m: number; mMin: number; hsr: number; hmld?: number; sprints: number; vmax: number }>;
+};
+export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string; resumen?: ResumenPartido };
 export type IndiceCondicional = { partidos: FilaIndice[] };
 
 export const HX = 16;
@@ -193,3 +204,13 @@ export const corto = (n: string) => {
   const p = n.split(" ");
   return p.length > 1 ? p.slice(1).join(" ") : n;
 };
+
+/**
+ * Nombres cortos sin repetir (03/12/2026): con dos «Martínez» (Joan y Sergio)
+ * los dos llevan la inicial delante («J. Martínez», «S. Martínez»).
+ */
+export function nombresCortos(nombres: string[]) {
+  const veces = new Map<string, number>();
+  for (const n of nombres) veces.set(corto(n), (veces.get(corto(n)) ?? 0) + 1);
+  return new Map(nombres.map((n) => [n, (veces.get(corto(n)) ?? 0) > 1 && n.includes(" ") ? `${n.charAt(0)}. ${corto(n)}` : corto(n)]));
+}

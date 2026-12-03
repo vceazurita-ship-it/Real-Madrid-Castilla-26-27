@@ -2416,6 +2416,20 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-03",
     bloques: [
       {
+        titulo: "Lo nuevo (03/12/2026): repaso de los expertos",
+        filas: [
+          { que: "Este partido", es: "Debajo de las cifras, enlaces de un toque al informe post, al vídeo del partido, a robos, pérdidas y faltas, a nuestro ABP en vídeo y a la ficha del rival" },
+          { que: "Qué toca en el microciclo", es: "Arriba de la vista de equipo, tres lecturas con su cifra: la carga del partido (quién jugó 60′ o más y los de más HMLD, y quién menos de 45′ para compensar), lo que cuesta perder el balón (HMLD tras perder frente al ataque organizado y quién reacciona por debajo del equipo) y cuánto más se corre sin balón" },
+          { que: "Comparación con otros partidos", es: "En cuanto haya más de un partido con GPS, el ritmo del equipo y la carga de cada jugador salen frente a la media de los demás (el índice guarda un resumen de cada uno)" },
+          { que: "Nombres que llevan al jugador", es: "En el cuadrante, en «Reacción tras perder», en la firma y en la tabla, tocar un nombre abre su vista. El partido y el jugador van en la dirección (?partido= y ?jugador=) para compartirlos" },
+          { que: "Reloj de las fases", es: "Los minutos de cada fase son los del reloj del partido (suman el balón en juego); antes se repartían entre todos los jugadores y salían de menos" },
+          { que: "Tabla y firma", es: "La tabla se ordena tocando cada columna, el nombre queda fijo al desplazar en el móvil y el portero y los GPS no fiables van aparte. En la firma, las fases con menos de 2′ quedan vacías (su tiempo, al pasar el ratón)" },
+          { que: "Jugador", es: "Arriba, su nombre con enlaces a su ficha, su seguimiento y sus vídeos, y «Lo que pide su semana»: su carga frente a la mediana de su línea (defensas, centrocampistas, delanteros), frente a su media si hay más partidos y la fase en que más se separa del equipo. «Su minuto más exigente» dice desde qué minuto y qué hacía el equipo. En el móvil, el jugador se elige en un desplegable y las cifras van de dos en dos" },
+          { que: "Muestras cortas", es: "Lo que tiene menos de 2′ (o un jugador con menos de 30′) se avisa como tendencia, con su base a la vista" },
+          { que: "Cómo se calcula", es: "Empieza por «¿Nos podemos fiar de este partido?» con marca verde o roja por prueba, en llano; los detalles técnicos van plegados y cada medida enlaza al gráfico donde se usa" },
+        ],
+      },
+      {
         titulo: "Los relojes y la certeza",
         filas: [
           { que: "GPS ↔ Opta", es: "Para cada parte se busca el segundo en que las posiciones GPS de nuestros jugadores caen donde Opta sitúa sus acciones. En la J14: 4,6 y 4,5 m de error mediano en 398 y 444 acciones, con el reloj fijado al segundo", cuenta: "Por cada hora candidata, una afín campo de Opta → metros GPS por mínimos cuadrados (dos pasadas, fuera lo que pasa de 15 m) y su error mediano. Vale si ≤ 8 m, si el mínimo es 1,5 veces mejor que cualquier otro a más de 5 s y si el campo deducido es un campo real" },

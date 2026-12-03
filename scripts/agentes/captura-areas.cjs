@@ -54,6 +54,8 @@ const GRUPOS = {
   analisis: ["/coding", "/match-plans", "/laboratorio/transiciones", "/laboratorio/perdidas", "/laboratorio/faltas", "/analisis-goles", "/collective_history", "/data-analisis"],
   /* Ronda 21 (17/11/2026): las cinco pantallas a +1 (portada, plantillas, scout individual, data y apuestas). */
   cinco: ["/", "/rivals", "/scout-rival-individual", "/data-analisis", "/laboratorio/apuestas"],
+  /* 03/12/2026: Condicional (GPS por momentos), a +1. */
+  condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=metodo"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
 };
 module.exports = { GRUPOS };

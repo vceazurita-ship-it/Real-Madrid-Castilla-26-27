@@ -182,6 +182,9 @@ const jugadoresOpta = tabla(directo.jugadores).filter((j) => j.teamId === CASTIL
 const marcas = tabla(directo.marcas);
 
 /* Cada fichero con su jugador de Opta: por apellidos y nombre, sin dudas. */
+/* Erratas de Opta en el nombre que se enseña (03/12/2026: «Ávaro Leiva»). */
+const NOMBRE_BIEN = { "Ávaro Leiva": "Álvaro Leiva" };
+const visible = (n) => NOMBRE_BIEN[n] ?? n;
 const EQUIV = { "dani meso": "daniel mesonero", "avaro leiva": "alvaro leiva", "oscar naasei": "oscar nassei" };
 function emparejaNombre(nombreGps) {
   const t = llano(nombreGps).split(" ");
@@ -367,7 +370,7 @@ for (const [parte, r] of [[1, s1], [2, s2]]) {
   pruebas.saque[parte] = { enSuMitad, de: total, velMediana: Math.round(mediana(vel) * 10) / 10 };
 }
 for (const r of [s1, s2]) {
-  for (const [id, x] of Object.entries(r.errJugador)) if (x.n >= 10 && x.err > Math.max(8, r.err * 2.5)) pruebas.jugadoresFuera.push({ parte: r.parte, nombre: porId.get(id).opta.jugador, err: x.err, n: x.n });
+  for (const [id, x] of Object.entries(r.errJugador)) if (x.n >= 10 && x.err > Math.max(8, r.err * 2.5)) pruebas.jugadoresFuera.push({ parte: r.parte, playerId: id, nombre: visible(porId.get(id).opta.jugador), err: x.err, n: x.n });
 }
 const saqueOk = [1, 2].every((p) => pruebas.saque[p].de >= 8 && pruebas.saque[p].enSuMitad >= pruebas.saque[p].de - 1 && pruebas.saque[p].velMediana < 8);
 const geometriaOk = pruebas.centros <= 4 && pruebas.difLargo <= 4 && pruebas.difAncho <= 4;
@@ -501,10 +504,18 @@ for (let k = 1; k < N; k++) {
 }
 let enJuegoTicks = 0;
 let sinDueno = 0;
+/* Los minutos de cada fase en el reloj del PARTIDO (no la media de los jugadores, que con suplentes salía de menos). */
+const fasesTicks = { ataqueOrg: 0, transOf: 0, abpOf: 0, defensaOrg: 0, transDef: 0, abpDef: 0 };
 for (let k = 0; k < N; k++) {
   if (fase[k] !== 2) continue;
   enJuegoTicks++;
   if (!pos[k]) sinDueno++;
+  if (abp[k] === 1) fasesTicks.abpOf++;
+  else if (abp[k] === 2) fasesTicks.abpDef++;
+  else if (trans[k] === 1) fasesTicks.transOf++;
+  else if (trans[k] === 2) fasesTicks.transDef++;
+  else if (pos[k] === 1) fasesTicks.ataqueOrg++;
+  else if (pos[k] === 2) fasesTicks.defensaOrg++;
 }
 console.log(`Línea de tiempo: ${(enJuegoTicks / HZ / 60).toFixed(1)} min en juego · ${Math.round((sinDueno / enJuegoTicks) * 100)} % sin dueño claro · ${robos} recuperaciones y ${perdidas} pérdidas en juego (posesión nueva de 3 s o más)`);
 
@@ -644,7 +655,7 @@ for (const g of gps) {
   const id = g.opta.playerId;
   const ventana = enCampo.get(id);
   if (!ventana) {
-    res.push({ nombre: g.opta.jugador, gps: g.nombre, playerId: id, jugo: false });
+    res.push({ nombre: visible(g.opta.jugador), gps: g.nombre, playerId: id, jugo: false });
     continue;
   }
   const acum = Object.fromEntries(Object.keys(MOMENTOS).map((k) => [k, vacio()]));
@@ -711,7 +722,7 @@ for (const g of gps) {
   let accMom = null;
   let decMom = null;
   /* Para los picos (peor momento de 1 y 5 minutos): metros y metros AI de cada décima, por parte. */
-  const serie = { 1: { m: [], ai: [] }, 2: { m: [], ai: [] } };
+  const serie = { 1: { m: [], ai: [], k: [] }, 2: { m: [], ai: [], k: [] } };
   /* Huella en el campo (posición GPS en metros, cada segundo) por momento, para los mapas. */
   /* Huella: segundos en cada casilla del campo (16×10, de 0 a 100 atacando hacia la derecha), con y sin balón. */
   const HX = 16;
@@ -734,6 +745,7 @@ for (const g of gps) {
     const alta = potencia(v, g.a[j]) > POT_ALTA;
     const sp = k < tick(T0[2]) ? 1 : 2;
     serie[sp].m.push(dm);
+    serie[sp].k.push(k);
     serie[sp].ai.push(v >= HSR ? dm : 0);
     for (const nombre of ms) {
       const a = acum[nombre];
@@ -800,11 +812,42 @@ for (const g of gps) {
     return Math.round((max / (seg / 60)) * 10) / 10;
   };
   const mejorDe = (a, b) => (a == null ? b : b == null ? a : Math.max(a, b));
+  /*
+  | Dónde cae su minuto más exigente (03/12/2026, jueces): el minuto de partido
+  | en que empieza la ventana de 1′ con más metros y qué hacía el equipo en ella.
+  */
+  const dondePico = () => {
+    let mejor = null;
+    for (const sp of [1, 2]) {
+      const { m, k } = serie[sp];
+      const w = 60 * HZ;
+      if (m.length < w) continue;
+      let suma = 0;
+      for (let i = 0; i < m.length; i++) {
+        suma += m[i];
+        if (i >= w) suma -= m[i - w];
+        if (i >= w - 1 && (!mejor || suma > mejor.suma)) mejor = { suma, desde: k[i - w + 1], hasta: k[i] };
+      }
+    }
+    if (!mejor) return null;
+    let con = 0;
+    let sin = 0;
+    let parado = 0;
+    for (let kk = mejor.desde; kk <= mejor.hasta; kk++) {
+      if (fase[kk] !== 2) parado++;
+      else if (pos[kk] === 1) con++;
+      else if (pos[kk] === 2) sin++;
+    }
+    const [parte, minuto] = parteMinuto(minutoDe(mejor.desde));
+    const tot = con + sin + parado || 1;
+    return { parte, minuto, con: Math.round((con / tot) * 100), sin: Math.round((sin / tot) * 100), parado: Math.round((parado / tot) * 100) };
+  };
   const picos = {
     m1: mejorDe(pico(serie[1].m, 60), pico(serie[2].m, 60)),
     m5: mejorDe(pico(serie[1].m, 300), pico(serie[2].m, 300)),
     ai1: mejorDe(pico(serie[1].ai, 60), pico(serie[2].ai, 60)),
     ai5: mejorDe(pico(serie[1].ai, 300), pico(serie[2].ai, 300)),
+    donde: dondePico(),
   };
   const porMin = (x, s) => (s ? Math.round((x / (s / 60)) * 10) / 10 : 0);
   const redondea = (a) => ({
@@ -829,7 +872,7 @@ for (const g of gps) {
     calidad: a.s ? Math.round((1 - a.malas / (a.s * HZ)) * 1000) / 10 : null,
   });
   res.push({
-    nombre: g.opta.jugador,
+    nombre: visible(g.opta.jugador),
     gps: g.nombre,
     playerId: id,
     jugo: true,
@@ -871,7 +914,7 @@ for (const r of res.filter((x) => x.jugo)) {
     if (u >= -3 && u <= 103 && w >= -4 && w <= 104) dentro++;
   }
   r.dentroPct = n ? Math.round((dentro / n) * 1000) / 10 : 0;
-  const seVa = pruebas.jugadoresFuera.find((x) => x.nombre === r.nombre);
+  const seVa = pruebas.jugadoresFuera.find((x) => x.playerId === r.playerId);
   r.huecosS = g.faltaS;
   r.picosImposibles = g.picos;
   r.fiable = r.momentos.total.calidad >= SENAL_MIN && r.dentroPct >= 95 && !seVa && g.faltaS <= 30;
@@ -963,6 +1006,7 @@ const informe = {
     enJuegoMin: Math.round((enJuegoTicks / HZ / 60) * 10) / 10,
     sinDuenoPct: Math.round((sinDueno / enJuegoTicks) * 100),
     robosEnJuego: robos,
+    fases: Object.fromEntries(Object.entries(fasesTicks).map(([k, t]) => [k, Math.round((t / HZ / 60) * 10) / 10])),
     perdidasEnJuego: perdidas,
     linea: Object.entries(lineaEquipo).map(([mi, x]) => [...parteMinuto(mi), ...x.map((s) => Math.round(s))]),
     cambios: cambios.map((c) => ({ parte: c.parte, minuto: Math.floor((c.segundo - BASE[c.parte]) / 60) + BASE[c.parte] / 60, sale: porId.get(c.jugadorId)?.opta.jugador ?? jugadoresOpta.find((x) => x.playerId === c.jugadorId)?.jugador ?? "", entra: porId.get(c.entraId)?.opta.jugador ?? jugadoresOpta.find((x) => x.playerId === c.entraId)?.jugador ?? "" })),
@@ -982,7 +1026,27 @@ try {
   fin(1, `partido guardado, pero no se ha podido leer el índice para añadirlo (${e?.message ?? e}); se reintenta en la próxima pasada`);
 }
 const indice = indiceLeido?.partidos ?? [];
-const fila = { partido: PARTIDO, jornada, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho };
+/* El resumen de cada partido en el índice (03/12/2026): la pantalla compara este partido con la media de los demás sin bajarlos enteros. */
+const deCampoFiables = res.filter((r) => r.jugo && r.fiable && r.puesto !== "Goalkeeper");
+const sumaDe = (clave, campo) => deCampoFiables.reduce((s, r) => s + (r.momentos[clave][campo] ?? 0), 0);
+const porMinEq = (clave, campo) => {
+  const mins = sumaDe(clave, "min");
+  return mins ? Math.round((sumaDe(clave, campo) / mins) * 10) / 10 : null;
+};
+const resumen = {
+  mMin: porMinEq("total", "m"),
+  hsrMin: porMinEq("total", "hsr"),
+  hmldMin: porMinEq("total", "hmld"),
+  conMin: porMinEq("conBalon", "m"),
+  sinMin: porMinEq("sinBalon", "m"),
+  transDefHmld: porMinEq("transDef", "hmld"),
+  jugadores: Object.fromEntries(
+    res
+      .filter((r) => r.jugo && r.fiable)
+      .map((r) => [r.playerId, { min: r.momentos.total.min, m: r.momentos.total.m, mMin: r.momentos.total.mMin, hsr: r.momentos.total.hsr, hmld: r.momentos.total.hmld, sprints: r.momentos.total.sprints, vmax: r.momentos.total.vmax }]),
+  ),
+};
+const fila = { partido: PARTIDO, jornada, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho, resumen };
 const partidos = [fila, ...indice.filter((p) => p.partido !== PARTIDO)].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 await guardaDoc("condicional:indice", "condicional", { partidos });
 fin(0, `${res.filter((r) => r.jugo).length} jugadores con el GPS repartido por momentos; guardado condicional:partido:${PARTIDO}`);
