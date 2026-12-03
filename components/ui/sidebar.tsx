@@ -44,6 +44,7 @@ import {
   Gauge,
   Goal,
   HeartHandshake,
+  HeartPulse,
   History,
   Home,
   LayoutGrid,
@@ -284,6 +285,8 @@ export const SECCIONES: Seccion[] = [
       { href: "/match-plans", label: "Vídeos de partidos", icon: Clapperboard, claves: ["Vídeo Análisis Partidos", "post", "vídeo", "balance"] },
       { href: "/coding", label: "Coding", icon: Scissors, claves: ["Coding de Partido", "cortes", "clips", "etiquetar"] },
       { href: "/microcycles?informe=post", label: "Informe post", icon: FileText, claves: ["post", "informe post", "informe del partido", "correo"] },
+      /* 03/12/2026: el GPS del partido (Catapult) por momentos del juego, con Opta y Hudl. */
+      { href: "/condicional", label: "Condicional", icon: HeartPulse, claves: ["GPS", "Catapult", "físico", "carga", "preparador", "metros", "sprints", "alta intensidad"] },
       {
         href: "/laboratorio/transiciones",
         label: "Robos, pérdidas y faltas",

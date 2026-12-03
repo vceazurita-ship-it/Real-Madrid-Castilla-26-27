@@ -1,0 +1,956 @@
+/**
+ * CONDICIONAL: EL GPS DEL PARTIDO, POR MOMENTOS DEL JUEGO (03/12/2026).
+ *
+ * Petición del analista: «analizar los datos de los GPS del partido de los
+ * jugadores y, junto con Opta, Hudl, etc., discernir cuándo el equipo tiene el
+ * balón, cuándo no, cuándo ese jugador lo tiene y cuándo no… con la máxima
+ * rigurosidad y certeza de que es correcto».
+ *
+ *   node scripts/condicional/gps-partido.mjs --carpeta "<CONDICIONAL\J 14 - …>" --partido <gameId de Opta>
+ *       [--hudl <carpeta de scripts/hudl-partido.mjs>] [--ver] [--salida fichero.json]
+ *
+ * FUENTES
+ *   · GPS: exportación en bruto de Catapult OpenField, un CSV por jugador a 10 Hz
+ *     (hora, velocidad, aceleración, odómetro, lat/lon, Player Load, calidad).
+ *   · Opta (opta:directo:<partido>): evento a evento con segundo de juego y x/y.
+ *   · Hudl (timeline-hudl.json): «Ball in play», posesiones de cada equipo,
+ *     balón parado, contraataques… en tiempo de vídeo.
+ *
+ * LOS TRES RELOJES (nada se calcula si un puente no se demuestra)
+ *   1. GPS ↔ Opta. Para cada parte se busca la hora del GPS en la que arranca el
+ *      reloj de Opta: la que hace que las posiciones GPS de nuestros jugadores
+ *      caigan donde Opta sitúa sus acciones. Para cada hora candidata se ajusta
+ *      una transformación afín (campo de Opta → metros del GPS) y se mide el
+ *      error mediano. Vale si (a) el error es pequeño (≤ UMBRAL_M), (b) el
+ *      mínimo es nítido (fuera de ±5 s el error es al menos 1,5 veces mayor) y
+ *      (c) las medidas del campo que salen del ajuste son de un campo de verdad.
+ *   2. Opta ↔ Hudl. El desfase de cada parte se mide con las acciones de cada
+ *      jugador de Opta contra las etiquetadas en Hudl (como en los clips): vale
+ *      si ≥ 70 % cae a ±3 s de la mediana.
+ *   3. Con los dos, cada momento de Hudl se lleva a la hora del GPS.
+ *
+ * Termina con «RESUMEN: …». Códigos: 0 bien · 1 fallo · 3 sin certeza (no se guarda).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+require("../cargador-ts.cjs");
+const { entorno } = require("../supabase-local.cjs");
+for (const [k, v] of Object.entries(entorno() ?? {})) if (!process.env[k]) process.env[k] = v;
+
+const arg = (n) => {
+  const i = process.argv.indexOf(`--${n}`);
+  return i > 0 ? process.argv[i + 1] : null;
+};
+const CARPETA = arg("carpeta");
+const PARTIDO = arg("partido");
+const HUDL = arg("hudl");
+const SALIDA = arg("salida");
+const VER = process.argv.includes("--ver");
+const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
+
+/* Umbrales de la certeza. */
+const UMBRAL_M = 8; /* error mediano máximo entre la posición de Opta y la del GPS */
+const NITIDEZ = 1.5; /* el error a más de 5 s del mejor, al menos 1,5 veces mayor */
+const HZ = 10;
+
+function fin(codigo, texto) {
+  console.log(`RESUMEN: ${texto}`);
+  process.exit(codigo);
+}
+if (!CARPETA || !PARTIDO) fin(1, "faltan --carpeta y --partido");
+
+const llano = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+
+/* ------------------------------------------------------------------ */
+/*  1. EL GPS                                                          */
+/* ------------------------------------------------------------------ */
+
+function csvs(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...csvs(p));
+    else if (/\.csv$/i.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
+function leeGps(fichero) {
+  const texto = fs.readFileSync(fichero, "utf8").replace(/^﻿/, "");
+  const lineas = texto.split(/\r?\n/);
+  const cab = {};
+  let i = 0;
+  for (; i < lineas.length && lineas[i].startsWith("#"); i++) {
+    const m = lineas[i].match(/^#\s*([^:]+?)\s*:\s*(.*)$/);
+    if (m) cab[m[1].trim()] = m[2].trim().replace(/^"|"$/g, "");
+  }
+  const cols = lineas[i].split(",");
+  const c = (n) => cols.indexOf(n);
+  const iS = c("Seconds"), iV = c("Velocity"), iA = c("Acceleration"), iO = c("Odometer"), iLa = c("Latitude"), iLo = c("Longitude"), iPL = c("Player Load"), iQ = c("Positional Quality (%)"), iH = c("HDOP"), iSat = c("#Sats"), iHR = c("Heart Rate");
+  if ([iS, iV, iA, iO, iLa, iLo].some((x) => x < 0)) throw new Error(`${path.basename(fichero)}: faltan columnas (${cols.join(", ")})`);
+  const ref = cab["Reference time"]?.match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/);
+  if (!ref) throw new Error(`${path.basename(fichero)}: sin «Reference time»`);
+  const refMs = Date.UTC(+ref[3], +ref[2] - 1, +ref[1], +ref[4], +ref[5], +ref[6]);
+  const n = lineas.length - i - 1;
+  const g = { s: new Float64Array(n), v: new Float32Array(n), a: new Float32Array(n), odo: new Float64Array(n), lat: new Float64Array(n), lon: new Float64Array(n), pl: new Float32Array(n), q: new Float32Array(n), hdop: new Float32Array(n), sats: new Uint8Array(n), hr: new Uint16Array(n) };
+  let k = 0;
+  for (let j = i + 1; j < lineas.length; j++) {
+    if (!lineas[j]) continue;
+    const f = lineas[j].split(",");
+    g.s[k] = +f[iS]; g.v[k] = +f[iV]; g.a[k] = +f[iA]; g.odo[k] = +f[iO]; g.lat[k] = +f[iLa]; g.lon[k] = +f[iLo];
+    g.pl[k] = iPL >= 0 ? +f[iPL] : 0; g.q[k] = iQ >= 0 ? +f[iQ] : NaN; g.hdop[k] = iH >= 0 ? +f[iH] : NaN; g.sats[k] = iSat >= 0 ? +f[iSat] : 0; g.hr[k] = iHR >= 0 ? +f[iHR] : 0;
+    k++;
+  }
+  for (const key of Object.keys(g)) g[key] = g[key].subarray(0, k);
+  return { fichero, atleta: cab.Athlete ?? "", periodo: cab.Period ?? "", device: cab.DeviceId ?? "", refMs, unidades: cab["Speed Units"], n: k, ...g };
+}
+
+const ficheros = csvs(CARPETA);
+if (!ficheros.length) fin(1, `no hay CSV en ${CARPETA}`);
+const gps = ficheros.map(leeGps);
+const nombreFichero = (f) => (path.basename(f).match(/Export for (.+?) \d+\.csv$/i)?.[1] ?? "").trim();
+for (const g of gps) g.nombre = nombreFichero(g.fichero) || g.atleta;
+
+/* Todos en la misma rejilla de tiempo (misma referencia y 10 Hz), o no se sigue. */
+const ref0 = gps[0].refMs;
+for (const g of gps) {
+  if (g.unidades && !/kilometers per hour/i.test(g.unidades)) fin(1, `${g.nombre}: velocidad en ${g.unidades} (se espera km/h)`);
+  /* Huecos: el mayor salto entre muestras y cuánto tiempo falta en total (revisión del experto de datos, F1). */
+  let maxSalto = 0;
+  let falta = 0;
+  for (let k = 1; k < g.n; k++) {
+    const d = g.s[k] - g.s[k - 1];
+    if (d > maxSalto) maxSalto = d;
+    if (d > 0.15) falta += d - 0.1;
+  }
+  g.maxSalto = Math.round(maxSalto * 100) / 100;
+  g.faltaS = Math.round(falta * 10) / 10;
+  g.regular = maxSalto <= 0.11;
+  g.desde = (g.refMs - ref0) / 1000 + g.s[0];
+  /* Picos imposibles (v > 36 km/h o |a| > 8 m/s²) y calidad posicional de Catapult. */
+  let picos = 0;
+  for (let k = 0; k < g.n; k++) if (g.v[k] > 36 || Math.abs(g.a[k]) > 8) picos++;
+  g.picos = picos;
+}
+console.log(`GPS: ${gps.length} jugadores · ${(gps[0].n / HZ / 60).toFixed(1)} min a 10 Hz · referencia ${new Date(ref0).toISOString()}`);
+
+/* Metros locales (este-norte) desde el centro de todas las posiciones. */
+let lat0 = 0, lon0 = 0, cuenta = 0;
+for (const g of gps) for (let k = 0; k < g.n; k += 50) if (g.lat[k]) { lat0 += g.lat[k]; lon0 += g.lon[k]; cuenta++; }
+lat0 /= cuenta; lon0 /= cuenta;
+/* Metros por grado a esta latitud (elipsoide WGS84; 110.574 era el del ecuador). */
+const fi = (lat0 * Math.PI) / 180;
+const MY = 111132.954 - 559.822 * Math.cos(2 * fi) + 1.175 * Math.cos(4 * fi);
+const MX = 111412.84 * Math.cos(fi) - 93.5 * Math.cos(3 * fi);
+for (const g of gps) {
+  g.x = new Float32Array(g.n); g.y = new Float32Array(g.n);
+  for (let k = 0; k < g.n; k++) { g.x[k] = (g.lon[k] - lon0) * MX; g.y[k] = (g.lat[k] - lat0) * MY; }
+}
+/* La muestra de un jugador a una hora (segundos desde ref0), o -1. */
+const muestra = (g, t) => {
+  if (g.regular) {
+    const k = Math.round((t - g.desde) * HZ);
+    return k >= 0 && k < g.n ? k : -1;
+  }
+  /* Con huecos, por hora: la muestra más cercana, y nada si está a más de 0,15 s. */
+  const objetivo = t - (g.refMs - ref0) / 1000;
+  let lo = 0;
+  let hi = g.n - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (g.s[m] < objetivo) lo = m;
+    else hi = m;
+  }
+  const k = Math.abs(g.s[lo] - objetivo) <= Math.abs(g.s[hi] - objetivo) ? lo : hi;
+  return Math.abs(g.s[k] - objetivo) <= 0.15 ? k : -1;
+};
+
+/* ------------------------------------------------------------------ */
+/*  2. OPTA Y EL EMPAREJADO DE NOMBRES                                 */
+/* ------------------------------------------------------------------ */
+
+const { leeDocs } = await import("../docs-base.mjs");
+const docs = await leeDocs([`opta:directo:${PARTIDO}`]);
+const directo = docs[`opta:directo:${PARTIDO}`];
+if (!directo?.eventos) fin(1, `no está opta:directo:${PARTIDO}`);
+const tabla = (t) => (t?.cols ? t.filas.map((f) => Object.fromEntries(t.cols.map((c, i) => [c, f[i]]))) : []);
+const eventos = tabla(directo.eventos).sort((a, b) => a.parte - b.parte || a.segundo - b.segundo);
+const jugadoresOpta = tabla(directo.jugadores).filter((j) => j.teamId === CASTILLA);
+const marcas = tabla(directo.marcas);
+
+/* Cada fichero con su jugador de Opta: por apellidos y nombre, sin dudas. */
+const EQUIV = { "dani meso": "daniel mesonero", "avaro leiva": "alvaro leiva", "oscar naasei": "oscar nassei" };
+function emparejaNombre(nombreGps) {
+  const t = llano(nombreGps).split(" ");
+  const puntua = (j) => {
+    const o = llano(EQUIV[llano(j.jugador)] ?? j.jugador).split(" ");
+    const comunes = o.filter((p) => t.includes(p)).length;
+    return comunes / o.length + (t[0] === o[0] ? 0.25 : 0);
+  };
+  const orden = jugadoresOpta.map((j) => ({ j, p: puntua(j) })).sort((a, b) => b.p - a.p);
+  if (!orden.length || orden[0].p < 0.5) return null;
+  if (orden[1] && orden[1].p >= orden[0].p) return null; /* empate: no se adivina */
+  return orden[0].j;
+}
+const sinPareja = [];
+for (const g of gps) {
+  g.opta = emparejaNombre(g.nombre);
+  if (!g.opta) sinPareja.push(g.nombre);
+}
+if (sinPareja.length) fin(1, `sin pareja segura en Opta: ${sinPareja.join(", ")}`);
+const repetidos = gps.filter((g, i) => gps.findIndex((h) => h.opta.playerId === g.opta.playerId) !== i);
+if (repetidos.length) fin(1, `dos ficheros para el mismo jugador de Opta: ${repetidos.map((g) => g.nombre).join(", ")}`);
+console.log(`Emparejados: ${gps.map((g) => `${g.nombre} → ${g.opta.jugador}`).join(" · ")}`);
+const porId = new Map(gps.map((g) => [g.opta.playerId, g]));
+
+/* ------------------------------------------------------------------ */
+/*  3. RELOJ GPS ↔ OPTA                                                */
+/* ------------------------------------------------------------------ */
+
+/* Mínimos cuadrados de una afín 2D: [u v 1]·A = [x y]. */
+function ajustaAfin(pares) {
+  const S = Array.from({ length: 3 }, () => new Float64Array(3));
+  const bx = new Float64Array(3), by = new Float64Array(3);
+  for (const p of pares) {
+    const r = [p.u, p.v, 1];
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) S[i][j] += r[i] * r[j];
+      bx[i] += r[i] * p.x; by[i] += r[i] * p.y;
+    }
+  }
+  const resuelve = (b) => {
+    const M = S.map((f, i) => [...f, b[i]]);
+    for (let c = 0; c < 3; c++) {
+      let piv = c;
+      for (let f = c + 1; f < 3; f++) if (Math.abs(M[f][c]) > Math.abs(M[piv][c])) piv = f;
+      [M[c], M[piv]] = [M[piv], M[c]];
+      if (Math.abs(M[c][c]) < 1e-9) return null;
+      for (let f = 0; f < 3; f++) if (f !== c) { const k = M[f][c] / M[c][c]; for (let j = c; j < 4; j++) M[f][j] -= k * M[c][j]; }
+    }
+    return M.map((f, i) => f[3] / M[i][i]);
+  };
+  const ax = resuelve(bx), ay = resuelve(by);
+  return ax && ay ? { ax, ay } : null;
+}
+const aplica = (A, u, v) => [A.ax[0] * u + A.ax[1] * v + A.ax[2], A.ay[0] * u + A.ay[1] * v + A.ay[2]];
+const mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+
+/* Las acciones de Opta que sirven para cuadrar: de un jugador con GPS, con x/y. */
+const BASE = { 1: 0, 2: 2700 };
+const anclas = (parte) => eventos.filter((e) => e.parte === parte && e.teamId === CASTILLA && porId.has(e.jugadorId) && e.x != null && e.y != null);
+
+/* Error de una hora candidata t0 (s desde ref0 en que el reloj de Opta marca BASE[parte]). */
+function errorEn(parte, t0, lista) {
+  const pares = [];
+  for (const e of lista) {
+    const g = porId.get(e.jugadorId);
+    const k = muestra(g, t0 + (e.segundo - BASE[parte]));
+    if (k < 0 || !g.lat[k]) continue;
+    pares.push({ u: e.x, v: e.y, x: g.x[k], y: g.y[k] });
+  }
+  if (pares.length < 40) return { err: Infinity, n: pares.length };
+  let A = ajustaAfin(pares);
+  if (!A) return { err: Infinity, n: pares.length };
+  /* Dos pasadas: fuera lo que se va a más de 15 m (un evento mal colocado por Opta). */
+  const res = pares.map((p) => Math.hypot(...aplica(A, p.u, p.v).map((q, i) => q - (i ? p.y : p.x))));
+  const buenos = pares.filter((_, i) => res[i] <= 15);
+  if (buenos.length >= 30) A = ajustaAfin(buenos) ?? A;
+  const res2 = pares.map((p) => Math.hypot(...aplica(A, p.u, p.v).map((q, i) => q - (i ? p.y : p.x))));
+  return { err: mediana(res2), n: pares.length, A, dentro: res2.filter((r) => r <= 10).length / res2.length };
+}
+
+function sincroniza(parte, desde, hasta) {
+  const lista = anclas(parte);
+  let mejor = { err: Infinity };
+  const curva = [];
+  for (let t0 = desde; t0 <= hasta; t0 += 1) {
+    const r = errorEn(parte, t0, lista);
+    curva.push([t0, r.err]);
+    if (r.err < mejor.err) mejor = { ...r, t0 };
+  }
+  if (!Number.isFinite(mejor.err)) return { ok: false, motivo: `parte ${parte}: sin acciones para cuadrar` };
+  /* Afinado a 0,1 s. */
+  for (let t0 = mejor.t0 - 1; t0 <= mejor.t0 + 1; t0 += 0.1) {
+    const r = errorEn(parte, t0, lista);
+    if (r.err < mejor.err) mejor = { ...r, t0 };
+  }
+  /* Ancho: las horas con error ≤ 1,1 veces el mínimo (la precisión real del reloj). */
+  const cerca = curva.filter(([, e]) => e <= mejor.err * 1.1).map(([t]) => t);
+  const ancho1 = cerca.length ? Math.max(...cerca) - Math.min(...cerca) : 0;
+  /* El error de cada jugador con la afín de todos: si uno se va, su fichero o su emparejado fallan. */
+  const porJugador = {};
+  for (const e of lista) {
+    const g = porId.get(e.jugadorId);
+    const k = muestra(g, mejor.t0 + (e.segundo - BASE[parte]));
+    if (k < 0 || !g.lat[k]) continue;
+    const [px, py] = aplica(mejor.A, e.x, e.y);
+    (porJugador[g.opta.playerId] ??= []).push(Math.hypot(px - g.x[k], py - g.y[k]));
+  }
+  const errJugador = Object.fromEntries(Object.entries(porJugador).map(([id, xs]) => [id, { err: Math.round(mediana(xs) * 10) / 10, n: xs.length }]));
+  const lejos = curva.filter(([t]) => Math.abs(t - mejor.t0) > 5).map(([, e]) => e);
+  const segundo = Math.min(...lejos);
+  /* Las medidas del campo que salen de la afín: largo = |columna u| × 100, ancho = |columna v| × 100. */
+  const largo = Math.hypot(mejor.A.ax[0], mejor.A.ay[0]) * 100;
+  const ancho = Math.hypot(mejor.A.ax[1], mejor.A.ay[1]) * 100;
+  const coseno = (mejor.A.ax[0] * mejor.A.ax[1] + mejor.A.ay[0] * mejor.A.ay[1]) / (largo * ancho / 1e4);
+  const ok = mejor.err <= UMBRAL_M && segundo / mejor.err >= NITIDEZ && largo > 90 && largo < 125 && ancho > 55 && ancho < 85 && Math.abs(coseno) < 0.1;
+  return {
+    ok, parte, t0: Math.round(mejor.t0 * 10) / 10, err: Math.round(mejor.err * 10) / 10, n: mejor.n, dentro10: Math.round(mejor.dentro * 100), anchoS: ancho1, errJugador,
+    nitidez: Math.round((segundo / mejor.err) * 10) / 10, largo: Math.round(largo * 10) / 10, ancho: Math.round(ancho * 10) / 10, angulo: Math.round(Math.acos(Math.min(1, Math.abs(coseno))) * 1800 / Math.PI) / 10,
+    A: mejor.A,
+  };
+}
+
+const finGps = Math.min(...gps.map((g) => g.desde + g.n / HZ));
+const iniGps = Math.max(...gps.map((g) => g.desde));
+const s1 = sincroniza(1, iniGps - 600, finGps - 2700);
+const reloj1 = `${new Date(ref0 + s1.t0 * 1000).toISOString().slice(11, 21)} UTC`;
+console.log(`Reloj parte 1: el 0:00 de Opta = ${reloj1} · error mediano ${s1.err} m en ${s1.n} acciones (${s1.dentro10} % a ≤10 m) · nitidez ×${s1.nitidez} · campo ${s1.largo}×${s1.ancho} m, ángulo ${s1.angulo}° · ${s1.ok ? "VALE" : "NO VALE"}`);
+const s2 = sincroniza(2, s1.t0 + 2700, finGps - 1500);
+const reloj2 = `${new Date(ref0 + s2.t0 * 1000).toISOString().slice(11, 21)} UTC`;
+console.log(`Reloj parte 2: el 45:00 de Opta = ${reloj2} · error mediano ${s2.err} m en ${s2.n} acciones (${s2.dentro10} % a ≤10 m) · nitidez ×${s2.nitidez} · campo ${s2.largo}×${s2.ancho} m, ángulo ${s2.angulo}° · ${s2.ok ? "VALE" : "NO VALE"}`);
+if (!s1.ok || !s2.ok) fin(3, "los relojes del GPS y de Opta no cuadran con certeza; no se calcula nada");
+
+/*
+| PRUEBAS INDEPENDIENTES DEL RELOJ (revisión del experto de datos, 03/12/2026).
+|   a) Las dos partes son el mismo campo: el centro (50,50) de las dos afines debe
+|      caer en el mismo sitio y las medidas, parecidas.
+|   b) El saque: en el 0:00 de cada parte, nuestros jugadores de campo están en su
+|      mitad y casi quietos en los 2 s anteriores (nada de eso entra en el ajuste).
+|   c) Ningún jugador se va: su error con la afín de todos no pasa de 2,5 veces la mediana.
+*/
+const centro = (A) => aplica(A, 50, 50);
+const [c1x, c1y] = centro(s1.A);
+const [c2x, c2y] = centro(s2.A);
+const pruebas = {
+  centros: Math.round(Math.hypot(c1x - c2x, c1y - c2y) * 10) / 10,
+  difLargo: Math.round(Math.abs(s1.largo - s2.largo) * 10) / 10,
+  difAncho: Math.round(Math.abs(s1.ancho - s2.ancho) * 10) / 10,
+  saque: {},
+  jugadoresFuera: [],
+};
+const aCampo = (A, x, y) => {
+  const det = A.ax[0] * A.ay[1] - A.ax[1] * A.ay[0];
+  const dx = x - A.ax[2];
+  const dy = y - A.ay[2];
+  return [(A.ay[1] * dx - A.ax[1] * dy) / det, (-A.ay[0] * dx + A.ax[0] * dy) / det];
+};
+for (const [parte, r] of [[1, s1], [2, s2]]) {
+  let enSuMitad = 0;
+  let total = 0;
+  const vel = [];
+  for (const g of gps) {
+    if (g.opta.puesto === "Goalkeeper") continue;
+    /* Sólo los que estaban en el campo en ese saque (titulares o ya entrados, y no sustituidos). */
+    const cambiosNuestros = marcas.filter((m) => m.tipo === "cambio" && m.teamId === CASTILLA);
+    const antes = (m) => m.parte < parte || (m.parte === parte && m.segundo <= BASE[parte]);
+    const entro = cambiosNuestros.find((m) => m.entraId === g.opta.playerId);
+    const salio = cambiosNuestros.find((m) => m.jugadorId === g.opta.playerId);
+    const titular = !entro && Number(g.opta.Min) > 0;
+    if (!((titular || (entro && antes(entro))) && !(salio && antes(salio)))) continue;
+    const k = muestra(g, r.t0);
+    if (k < 0) continue;
+    const [u] = aCampo(r.A, g.x[k], g.y[k]);
+    if (u < -5 || u > 105) continue; /* en el banquillo */
+    total++;
+    if (u <= 52) enSuMitad++;
+    for (let d = -20; d < 0; d++) {
+      const j = muestra(g, r.t0 + d / HZ);
+      if (j >= 0) vel.push(g.v[j]);
+    }
+  }
+  pruebas.saque[parte] = { enSuMitad, de: total, velMediana: Math.round(mediana(vel) * 10) / 10 };
+}
+for (const r of [s1, s2]) {
+  for (const [id, x] of Object.entries(r.errJugador)) if (x.n >= 10 && x.err > Math.max(8, r.err * 2.5)) pruebas.jugadoresFuera.push({ parte: r.parte, nombre: porId.get(id).opta.jugador, err: x.err, n: x.n });
+}
+const saqueOk = [1, 2].every((p) => pruebas.saque[p].de >= 8 && pruebas.saque[p].enSuMitad >= pruebas.saque[p].de - 1 && pruebas.saque[p].velMediana < 8);
+const geometriaOk = pruebas.centros <= 4 && pruebas.difLargo <= 4 && pruebas.difAncho <= 4;
+pruebas.ok = saqueOk && geometriaOk;
+console.log(
+  `Pruebas del reloj: centros de las dos partes a ${pruebas.centros} m, medidas ±${pruebas.difLargo}/${pruebas.difAncho} m · saque 1.ª: ${pruebas.saque[1].enSuMitad}/${pruebas.saque[1].de} en su mitad a ${pruebas.saque[1].velMediana} km/h · saque 2.ª: ${pruebas.saque[2].enSuMitad}/${pruebas.saque[2].de} a ${pruebas.saque[2].velMediana} km/h · ancho de la curva ${s1.anchoS}/${s2.anchoS} s · ${pruebas.jugadoresFuera.length ? `se van: ${pruebas.jugadoresFuera.map((x) => `${x.nombre} (${x.err} m)`).join(", ")}` : "ningún jugador se va"} · ${pruebas.ok ? "VALE" : "NO VALE"}`,
+);
+if (!pruebas.ok) fin(3, "las pruebas independientes del reloj no pasan; no se calcula nada");
+
+if (VER && !HUDL) fin(0, `relojes cuadrados (parte 1 a ${s1.err} m, parte 2 a ${s2.err} m)`);
+const T0 = { 1: s1.t0, 2: s2.t0 };
+/* La hora GPS de un segundo de Opta. */
+const horaDeOpta = (parte, seg) => T0[parte] + (seg - BASE[parte]);
+
+/* ------------------------------------------------------------------ */
+/*  4. RELOJ OPTA ↔ HUDL Y LOS MOMENTOS DEL JUEGO                      */
+/* ------------------------------------------------------------------ */
+
+if (!HUDL) fin(1, "falta --hudl (carpeta con timeline-hudl.json)");
+const { leeTimeline, codigo, sinDorsal } = require("../partido/comun.cjs");
+const tl = leeTimeline(HUDL);
+const inicioHudl = { 1: tl.inicioT1 / 1000, 2: tl.inicioT2 / 1000 };
+const parteHudl = (ms) => (ms >= tl.inicioT2 ? 2 : 1);
+
+/* El desfase Opta↔Hudl de cada parte: cada acción de Opta de los nuestros contra la más cercana del mismo jugador en Hudl. */
+const hudlJug = [...new Set(tl.acciones.map((a) => a.jug))].filter((n) => tl.esNuestro(n));
+const enHudl = (nombre) => {
+  const full = llano(nombre);
+  const ap = full.split(" ").slice(-1)[0];
+  const cand = hudlJug.filter((h) => {
+    const s = llano(sinDorsal(h));
+    return s === full || s.includes(ap) || full.includes(s);
+  });
+  const conPila = cand.filter((h) => llano(sinDorsal(h)).includes(full.split(" ")[0]));
+  return conPila.length === 1 ? conPila[0] : cand.length === 1 ? cand[0] : null;
+};
+const desfaseHudl = {};
+for (const parte of [1, 2]) {
+  const d = [];
+  for (const g of gps) {
+    const h = enHudl(g.opta.jugador);
+    if (!h) continue;
+    const tH = tl.acciones.filter((a) => a.jug === h && parteHudl(a.t) === parte).map((a) => a.t / 1000);
+    for (const e of eventos.filter((x) => x.parte === parte && x.jugadorId === g.opta.playerId)) {
+      const v = inicioHudl[parte] + (e.segundo - BASE[parte]);
+      let mejor = Infinity;
+      for (const t of tH) if (Math.abs(t - v) < Math.abs(mejor)) mejor = t - v;
+      if (Math.abs(mejor) < 30) d.push(mejor);
+    }
+  }
+  const med = mediana(d);
+  const cuadran = d.filter((x) => Math.abs(x - med) <= 3).length / (d.length || 1);
+  console.log(`Reloj Hudl parte ${parte}: desfase ${Number(med).toFixed(1)} s · ${Math.round(cuadran * 100)} % de ${d.length} acciones a ±3 s`);
+  if (d.length < 30 || cuadran < 0.7) fin(3, `Hudl y Opta no cuadran con certeza en la parte ${parte}; no se calcula nada`);
+  desfaseHudl[parte] = { s: Math.round(med * 10) / 10, cuadran: Math.round(cuadran * 100), n: d.length };
+}
+/* La hora GPS de un instante del vídeo de Hudl. */
+const horaDeHudl = (ms) => {
+  const p = parteHudl(ms);
+  return T0[p] + (ms / 1000 - inicioHudl[p]) - desfaseHudl[p].s;
+};
+
+const NOS = "Real Madrid Castilla";
+const RIV = tl.rivalHudl;
+const tramosDe = (filtro) =>
+  tl.momentosEq
+    .filter((m) => filtro(codigo(m)))
+    .map((m) => [horaDeHudl(m.startTimeMs), horaDeHudl(m.endTimeMs)])
+    .filter(([a, b]) => b > a);
+const enJuego = tramosDe((c) => c === "Ball in play");
+const posNos = tl.momentosEq.filter((m) => codigo(m) === `${NOS} - Possessions`);
+const posRiv = tl.momentosEq.filter((m) => codigo(m) === `${RIV} - Possessions`);
+const abpNos = tramosDe((c) => c === `${NOS} - Set Pieces`);
+const abpRiv = tramosDe((c) => c === `${RIV} - Set Pieces`);
+
+/* ------------------------------------------------------------------ */
+/*  5. LA LÍNEA DE TIEMPO A 10 Hz                                      */
+/* ------------------------------------------------------------------ */
+
+const TRANSICION = 10; /* s tras cambiar la posesión en juego */
+const ultimo = (p) => Math.max(...eventos.filter((e) => e.parte === p).map((e) => e.segundo));
+const finParte = { 1: horaDeOpta(1, ultimo(1)) + 3, 2: horaDeOpta(2, ultimo(2)) + 3 };
+const t0Linea = T0[1];
+const N = Math.ceil((finParte[2] - t0Linea) * HZ) + 1;
+const tick = (t) => Math.round((t - t0Linea) * HZ);
+const recorre = (a, b, fn) => {
+  for (let k = Math.max(0, tick(a)); k <= Math.min(N - 1, tick(b)); k++) fn(k);
+};
+/* fase: 0 fuera del partido (descanso) · 1 balón parado o fuera · 2 en juego. */
+const fase = new Uint8Array(N);
+for (const p of [1, 2]) recorre(T0[p], finParte[p], (k) => (fase[k] = 1));
+for (const [a, b] of enJuego) recorre(a, b, (k) => fase[k] && (fase[k] = 2));
+/* pos: 1 nuestra, 2 suya. Si dos posesiones se pisan, manda la que empezó más tarde. */
+const pos = new Uint8Array(N);
+const inicioPos = new Float64Array(N).fill(-Infinity);
+for (const [lista, val] of [[posNos, 1], [posRiv, 2]]) {
+  for (const m of lista) {
+    const a = horaDeHudl(m.startTimeMs);
+    recorre(a, horaDeHudl(m.endTimeMs), (k) => {
+      if (fase[k] === 2 && a >= inicioPos[k]) {
+        pos[k] = val;
+        inicioPos[k] = a;
+      }
+    });
+  }
+}
+/* abp: 1 a favor, 2 en contra (la jugada entera desde el saque, como la etiqueta Hudl). */
+const abp = new Uint8Array(N);
+for (const [a, b] of abpNos) recorre(a, b, (k) => fase[k] && (abp[k] = 1));
+for (const [a, b] of abpRiv) recorre(a, b, (k) => fase[k] && (abp[k] = 2));
+/*
+| trans: los primeros TRANSICION s de una posesión que cambia de dueño en juego y
+| DURA al menos 3 s (revisión de los expertos: sin eso, cada despeje o balón
+| dividido contaba como robo). 1 ofensiva, 2 defensiva.
+*/
+const DURA_MIN = 3;
+const trans = new Uint8Array(N);
+let robos = 0;
+let perdidas = 0;
+const cambiosDueno = [];
+for (let k = 1; k < N; k++) {
+  if (pos[k] && pos[k - 1] && pos[k] !== pos[k - 1] && fase[k] === 2 && !abp[k]) {
+    let dura = 0;
+    while (k + dura < N && pos[k + dura] === pos[k] && fase[k + dura] === 2 && dura < DURA_MIN * HZ) dura++;
+    if (dura < DURA_MIN * HZ) continue;
+    if (pos[k] === 1) robos++;
+    else perdidas++;
+    cambiosDueno.push({ k, a: pos[k] === 1 ? "robo" : "perdida" });
+    for (let j = k; j < Math.min(N, k + TRANSICION * HZ) && pos[j] === pos[k] && fase[j] === 2; j++) trans[j] = pos[k];
+  }
+}
+let enJuegoTicks = 0;
+let sinDueno = 0;
+for (let k = 0; k < N; k++) {
+  if (fase[k] !== 2) continue;
+  enJuegoTicks++;
+  if (!pos[k]) sinDueno++;
+}
+console.log(`Línea de tiempo: ${(enJuegoTicks / HZ / 60).toFixed(1)} min en juego · ${Math.round((sinDueno / enJuegoTicks) * 100)} % sin dueño claro · ${robos} recuperaciones y ${perdidas} pérdidas en juego (posesión nueva de 3 s o más)`);
+
+/* El balón en los pies de cada jugador (Opta, resolución de 1 s): desde que recibe un pase bueno de un compañero hasta su acción siguiente. */
+const CON_BALON = new Set(["Pass", "TakeOn", "BallTouch", "AttemptSaved", "Miss", "Post", "Goal", "Dispossessed", "Shield", "Corner", "FreeKick", "OffsidePass", "Pickup", "DropOfBall"]);
+const balonDe = new Map(gps.map((g) => [g.opta.playerId, new Uint8Array(N)]));
+const accionesCon = new Map(gps.map((g) => [g.opta.playerId, 0]));
+for (let i = 0; i < eventos.length; i++) {
+  const e = eventos[i];
+  const arr = balonDe.get(e.jugadorId);
+  if (!arr || !CON_BALON.has(e.tipo)) continue;
+  const prev = eventos[i - 1];
+  const hasta = horaDeOpta(e.parte, e.segundo) + 0.5;
+  let desde = hasta - 1.5;
+  if (prev && prev.parte === e.parte && prev.tipo === "Pass" && prev.ok && prev.receptorId === e.jugadorId && e.segundo - prev.segundo <= 10) desde = horaDeOpta(prev.parte, prev.segundo) + 0.8;
+  recorre(desde, hasta, (k) => fase[k] && (arr[k] = 1));
+  accionesCon.set(e.jugadorId, accionesCon.get(e.jugadorId) + 1);
+}
+
+/* Prueba cruzada gratis: cuando Opta dice que uno de los nuestros toca el balón, Hudl debe decir que la posesión es nuestra. */
+let tocaNuestra = 0;
+let tocaSuya = 0;
+for (const arr of balonDe.values()) {
+  for (let k = 0; k < N; k++) {
+    if (!arr[k] || fase[k] !== 2) continue;
+    if (pos[k] === 1) tocaNuestra++;
+    else if (pos[k] === 2) tocaSuya++;
+  }
+}
+const coherencia = Math.round((tocaNuestra / Math.max(1, tocaNuestra + tocaSuya)) * 1000) / 10;
+console.log(`Prueba cruzada Opta↔Hudl: con uno de los nuestros en la jugada, Hudl da la posesión nuestra el ${coherencia} % del tiempo`);
+
+/* ------------------------------------------------------------------ */
+/*  6. QUIÉN ESTÁ EN EL CAMPO                                          */
+/* ------------------------------------------------------------------ */
+
+const cambios = marcas.filter((m) => m.tipo === "cambio" && m.teamId === CASTILLA);
+const enCampo = new Map();
+for (const g of gps) {
+  const id = g.opta.playerId;
+  const entra = cambios.find((c) => c.entraId === id);
+  const sale = cambios.find((c) => c.jugadorId === id);
+  if (!entra && !(Number(g.opta.Min) > 0)) {
+    enCampo.set(id, null);
+    continue;
+  }
+  enCampo.set(id, [entra ? horaDeOpta(entra.parte, entra.segundo) : T0[1], sale ? horaDeOpta(sale.parte, sale.segundo) : finParte[2]]);
+}
+
+/* ------------------------------------------------------------------ */
+/*  7. MÉTRICAS POR JUGADOR Y MOMENTO                                  */
+/* ------------------------------------------------------------------ */
+
+/* Bandas de velocidad (km/h) y umbrales de uso común con Catapult; ajustables. */
+const BANDAS = [0, 7, 15, 19.8, 25.2];
+const HSR = 19.8;
+const SPRINT = 25.2;
+const ACC = 3;
+const DEC = -3;
+const MOMENTOS = {
+  total: "Partido (en el campo)",
+  enJuego: "Balón en juego",
+  parado: "Balón parado o fuera",
+  conBalon: "Su equipo con el balón",
+  sinBalon: "El rival con el balón",
+  yoConBalon: "Él en la jugada (≈2 s alrededor de cada acción suya, Opta)",
+  conBalonSinMi: "Su equipo con el balón, él sin él",
+  transOf: `Transición ofensiva (${TRANSICION} s tras recuperar)`,
+  transDef: `Transición defensiva (${TRANSICION} s tras perder)`,
+  ataqueOrg: "Ataque organizado (con balón, sin transición ni ABP)",
+  defensaOrg: "Defensa organizada (sin balón, sin transición ni ABP)",
+  abpOf: "ABP a favor",
+  abpDef: "ABP en contra",
+};
+const vacio = () => ({ s: 0, m: 0, bandas: BANDAS.map(() => 0), hsr: 0, sprintM: 0, sprints: 0, esfAI: 0, acc: 0, dec: 0, pl: 0, vmax: 0, malas: 0 });
+/* Por minuto de partido (para las líneas de tiempo de la página): metros y metros a alta intensidad. */
+/* El minuto de cada parte, con su parte: «p-m» (el descuento de la 1.ª no pisa el 45 de la 2.ª). */
+const minutoDe = (k) => {
+  const t = t0Linea + k / HZ;
+  return t >= T0[2] ? `2-${45 + Math.floor((t - T0[2]) / 60)}` : `1-${Math.floor((t - T0[1]) / 60)}`;
+};
+const parteMinuto = (clave) => clave.split("-").map(Number);
+/*
+| LA CURVA DE LOS 10 SEGUNDOS (petición de los expertos, 03/12/2026): la velocidad
+| media de cada jugador en cada segundo (0 a 10) tras perder y tras robar el balón
+| en juego. Sólo cambios de dueño con él en el campo; se corta si el balón sale.
+*/
+function curvasDe(g, ventana) {
+  const out = {};
+  for (const tipo of ["perdida", "robo"]) {
+    const suma = new Array(TRANSICION + 1).fill(0);
+    const n = new Array(TRANSICION + 1).fill(0);
+    for (const c of cambiosDueno.filter((x) => x.a === tipo)) {
+      const t = t0Linea + c.k / HZ;
+      if (t < ventana[0] || t > ventana[1]) continue;
+      for (let sgd = 0; sgd <= TRANSICION; sgd++) {
+        const k = c.k + sgd * HZ;
+        if (k >= N || fase[k] !== 2) break;
+        let v = 0;
+        let cuenta = 0;
+        for (let d = 0; d < HZ; d++) {
+          const j = muestra(g, t0Linea + (k + d) / HZ);
+          if (j >= 0) {
+            v += g.v[j];
+            cuenta++;
+          }
+        }
+        if (cuenta) {
+          suma[sgd] += v / cuenta;
+          n[sgd]++;
+        }
+      }
+    }
+    out[tipo] = { v: suma.map((x, i) => (n[i] ? Math.round((x / n[i]) * 10) / 10 : null)), n: n[0] };
+  }
+  return out;
+}
+const res = [];
+for (const g of gps) {
+  const id = g.opta.playerId;
+  const ventana = enCampo.get(id);
+  if (!ventana) {
+    res.push({ nombre: g.opta.jugador, gps: g.nombre, playerId: id, jugo: false });
+    continue;
+  }
+  const acum = Object.fromEntries(Object.keys(MOMENTOS).map((k) => [k, vacio()]));
+  const balon = balonDe.get(id);
+  const porMinuto = {};
+  const momentosDe = (k) => {
+    const out = ["total"];
+    if (fase[k] === 2) {
+      out.push("enJuego");
+      if (pos[k] === 1) out.push("conBalon", balon[k] ? "yoConBalon" : "conBalonSinMi");
+      if (pos[k] === 2) out.push("sinBalon");
+      if (trans[k] === 1) out.push("transOf");
+      if (trans[k] === 2) out.push("transDef");
+      if (pos[k] === 1 && !trans[k] && !abp[k]) out.push("ataqueOrg");
+      if (pos[k] === 2 && !trans[k] && !abp[k]) out.push("defensaOrg");
+    } else out.push("parado");
+    if (abp[k] === 1) out.push("abpOf");
+    if (abp[k] === 2) out.push("abpDef");
+    return out;
+  };
+  /*
+  | Episodios (revisión del experto de datos, F4): un esfuerzo empieza al pasar el
+  | umbral y sigue mientras no baje de él más de 0,3 s; cuenta si dura ≥ 1 s, se
+  | apunta al momento en que empezó y suma su distancia entera.
+  */
+  const episodio = (umbral, alCerrar) => {
+    let dentro = false;
+    let bajo = 0;
+    let t = 0;
+    let m = 0;
+    let mom = null;
+    return {
+      paso(v, dm, ms) {
+        if (v >= umbral) {
+          if (!dentro) {
+            dentro = true;
+            t = 0;
+            m = 0;
+            mom = ms;
+          }
+          bajo = 0;
+        } else if (dentro && ++bajo > 3) {
+          this.cierra();
+          return;
+        }
+        if (dentro) {
+          t++;
+          m += dm;
+        }
+      },
+      cierra() {
+        if (dentro && t - bajo >= HZ) alCerrar(mom, m);
+        dentro = false;
+        bajo = 0;
+      },
+    };
+  };
+  const sprint = episodio(SPRINT, (mom, m) => {
+    for (const n of mom) {
+      acum[n].sprints++;
+      acum[n].sprintM += m;
+    }
+  });
+  const esfAI = episodio(HSR, (mom) => {
+    for (const n of mom) acum[n].esfAI++;
+  });
+  let enAcc = 0;
+  let enDec = 0;
+  let accMom = null;
+  let decMom = null;
+  /* Para los picos (peor momento de 1 y 5 minutos): metros y metros AI de cada décima, por parte. */
+  const serie = { 1: { m: [], ai: [] }, 2: { m: [], ai: [] } };
+  /* Huella en el campo (posición GPS en metros, cada segundo) por momento, para los mapas. */
+  /* Huella: segundos en cada casilla del campo (16×10, de 0 a 100 atacando hacia la derecha), con y sin balón. */
+  const HX = 16;
+  const HY = 10;
+  const huella = { conBalon: new Array(HX * HY).fill(0), sinBalon: new Array(HX * HY).fill(0) };
+  for (let k = Math.max(0, tick(ventana[0])); k <= Math.min(N - 1, tick(ventana[1])); k++) {
+    if (!fase[k]) {
+      enAcc = enDec = 0;
+      sprint.cierra();
+      esfAI.cierra();
+      continue;
+    }
+    const j = muestra(g, t0Linea + k / HZ);
+    if (j < 1) continue;
+    const v = g.v[j];
+    const dm = Math.max(0, g.odo[j] - g.odo[j - 1]);
+    const dpl = Math.max(0, g.pl[j] - g.pl[j - 1]);
+    const mala = g.hdop[j] > 2 || g.sats[j] < 6 || g.q[j] < 40 ? 1 : 0;
+    const ms = momentosDe(k);
+    const sp = k < tick(T0[2]) ? 1 : 2;
+    serie[sp].m.push(dm);
+    serie[sp].ai.push(v >= HSR ? dm : 0);
+    for (const nombre of ms) {
+      const a = acum[nombre];
+      a.s += 1 / HZ;
+      a.m += dm;
+      a.pl += dpl;
+      a.malas += mala;
+      let b = BANDAS.length - 1;
+      while (b > 0 && v < BANDAS[b]) b--;
+      a.bandas[b] += dm;
+      if (v >= HSR) a.hsr += dm;
+      if (v > a.vmax) a.vmax = v;
+    }
+    const mi = minutoDe(k);
+    porMinuto[mi] ??= { m: 0, hsr: 0, con: 0, sin: 0 };
+    porMinuto[mi].m += dm;
+    if (v >= HSR) porMinuto[mi].hsr += dm;
+    if (pos[k] === 1 && fase[k] === 2) porMinuto[mi].con += dm;
+    if (pos[k] === 2 && fase[k] === 2) porMinuto[mi].sin += dm;
+    if (k % HZ === 0 && fase[k] === 2 && pos[k]) {
+      const p = k < tick(T0[2]) ? 1 : 2;
+      const A = (p === 1 ? s1 : s2).A;
+      /* Del metro GPS al campo de Opta (0-100, atacando hacia la derecha): la afín al revés. */
+      const det = A.ax[0] * A.ay[1] - A.ax[1] * A.ay[0];
+      const dx = g.x[j] - A.ax[2];
+      const dy = g.y[j] - A.ay[2];
+      const u = (A.ay[1] * dx - A.ax[1] * dy) / det;
+      const w = (-A.ay[0] * dx + A.ax[0] * dy) / det;
+      if (u >= -5 && u <= 105 && w >= -5 && w <= 105) {
+        const cx = Math.min(HX - 1, Math.max(0, Math.floor((u / 100) * HX)));
+        const cy = Math.min(HY - 1, Math.max(0, Math.floor((w / 100) * HY)));
+        (pos[k] === 1 ? huella.conBalon : huella.sinBalon)[cy * HX + cx] += 1;
+      }
+    }
+    /* Esfuerzos: se cuentan una vez, en el momento en que empiezan; sprint ≥ 1 s, aceleración y frenada ≥ 0,5 s. */
+    sprint.paso(v, dm, ms);
+    esfAI.paso(v, dm, ms);
+    if (g.a[j] >= ACC) {
+      if (++enAcc === 1) accMom = ms;
+      if (enAcc === HZ / 2) for (const n of accMom) acum[n].acc++;
+    } else enAcc = 0;
+    if (g.a[j] <= DEC) {
+      if (++enDec === 1) decMom = ms;
+      if (enDec === HZ / 2) for (const n of decMom) acum[n].dec++;
+    } else enDec = 0;
+  }
+  sprint.cierra();
+  esfAI.cierra();
+  /* Picos: la ventana de 1 y de 5 minutos con más metros (y más metros AI), dentro de cada parte. */
+  const pico = (arr, seg) => {
+    const w = seg * HZ;
+    let suma = 0;
+    let max = 0;
+    for (let i = 0; i < arr.length; i++) {
+      suma += arr[i];
+      if (i >= w) suma -= arr[i - w];
+      if (i >= w - 1 && suma > max) max = suma;
+    }
+    return Math.round((max / (seg / 60)) * 10) / 10;
+  };
+  const picos = {
+    m1: Math.max(pico(serie[1].m, 60), pico(serie[2].m, 60)),
+    m5: Math.max(pico(serie[1].m, 300), pico(serie[2].m, 300)),
+    ai1: Math.max(pico(serie[1].ai, 60), pico(serie[2].ai, 60)),
+    ai5: Math.max(pico(serie[1].ai, 300), pico(serie[2].ai, 300)),
+  };
+  const porMin = (x, s) => (s ? Math.round((x / (s / 60)) * 10) / 10 : 0);
+  const redondea = (a) => ({
+    min: Math.round((a.s / 60) * 10) / 10,
+    m: Math.round(a.m),
+    mMin: porMin(a.m, a.s),
+    bandas: a.bandas.map(Math.round),
+    hsr: Math.round(a.hsr),
+    hsrMin: porMin(a.hsr, a.s),
+    sprintM: Math.round(a.sprintM),
+    sprints: a.sprints,
+    esfAI: a.esfAI,
+    acc: a.acc,
+    dec: a.dec,
+    pl: Math.round(a.pl),
+    plMin: a.s ? Math.round((a.pl / (a.s / 60)) * 100) / 100 : 0,
+    vmax: Math.round(a.vmax * 10) / 10,
+    calidad: a.s ? Math.round((1 - a.malas / (a.s * HZ)) * 1000) / 10 : null,
+  });
+  res.push({
+    nombre: g.opta.jugador,
+    gps: g.nombre,
+    playerId: id,
+    jugo: true,
+    puesto: g.opta.puesto,
+    dorsal: g.opta.dorsal,
+    minOpta: Number(g.opta.Min),
+    accionesConBalon: accionesCon.get(id),
+    momentos: Object.fromEntries(Object.entries(acum).map(([k, a]) => [k, redondea(a)])),
+    porMinuto: Object.entries(porMinuto).map(([mi, x]) => [...parteMinuto(mi), Math.round(x.m), Math.round(x.hsr), Math.round(x.con), Math.round(x.sin)]),
+    curvas: curvasDe(g, ventana),
+    picos,
+    huella,
+  });
+}
+
+/*
+| Comprobaciones por jugador (nada sale como fiable sin pasarlas):
+|   · señal: ≥ 90 % de muestras con HDOP ≤ 2 y ≥ 6 satélites;
+|   · dentro: el GPS le pone dentro del campo (con 3 m de margen) ≥ 95 % del
+|     tiempo en juego que se le cuenta (si no, los cambios o el reloj fallan).
+*/
+const SENAL_MIN = 90;
+for (const r of res.filter((x) => x.jugo)) {
+  const g = porId.get(r.playerId);
+  const [a, b] = enCampo.get(r.playerId);
+  let n = 0;
+  let dentro = 0;
+  for (let k = Math.max(0, tick(a)); k <= Math.min(N - 1, tick(b)); k += HZ) {
+    if (fase[k] !== 2) continue;
+    const j = muestra(g, t0Linea + k / HZ);
+    if (j < 0) continue;
+    const A = (k < tick(T0[2]) ? s1 : s2).A;
+    const det = A.ax[0] * A.ay[1] - A.ax[1] * A.ay[0];
+    const dx = g.x[j] - A.ax[2];
+    const dy = g.y[j] - A.ay[2];
+    const u = (A.ay[1] * dx - A.ax[1] * dy) / det;
+    const w = (-A.ay[0] * dx + A.ax[0] * dy) / det;
+    n++;
+    if (u >= -3 && u <= 103 && w >= -4 && w <= 104) dentro++;
+  }
+  r.dentroPct = n ? Math.round((dentro / n) * 1000) / 10 : 0;
+  const seVa = pruebas.jugadoresFuera.find((x) => x.nombre === r.nombre);
+  r.huecosS = g.faltaS;
+  r.picosImposibles = g.picos;
+  r.fiable = r.momentos.total.calidad >= SENAL_MIN && r.dentroPct >= 95 && !seVa && g.faltaS <= 30;
+  r.motivo = r.fiable
+    ? null
+    : r.momentos.total.calidad < SENAL_MIN
+      ? `señal GPS mala (${r.momentos.total.calidad} % buena)`
+      : seVa
+        ? `su posición no cuadra con sus acciones de Opta (${seVa.err} m)`
+        : g.faltaS > 30
+          ? `faltan ${g.faltaS} s de datos`
+          : `el GPS no le sitúa en el campo (${r.dentroPct} % dentro)`;
+}
+for (const r of res.filter((x) => x.jugo)) {
+  const t = r.momentos.total;
+  console.log(`  ${r.fiable ? "OK " : "NO "} ${r.nombre.padEnd(16)} dentro del campo ${r.dentroPct} %${r.motivo ? ` · ${r.motivo}` : ""}`);
+  console.log(
+    `  ${r.nombre.padEnd(16)} ${String(t.min).padStart(5)}' (Opta ${r.minOpta}') · ${t.m} m · ${t.mMin} m/min · HSR ${t.hsr} m · ${t.sprints} sprints · ${t.acc}/${t.dec} acel/fren · vmax ${t.vmax} · con balón ${r.momentos.conBalon.mMin} · sin balón ${r.momentos.sinBalon.mMin} m/min · él con balón ${r.momentos.yoConBalon.min}' · señal ${t.calidad} %`,
+  );
+}
+
+/*
+| PRUEBA DE SENSIBILIDAD (revisión del experto de datos): las posesiones de Hudl
+| corridas -2 s y +2 s. Si «sin balón corremos más que con balón» cambia mucho,
+| la conclusión depende del reloj y no se puede afirmar.
+*/
+function brecha(despl) {
+  let mCon = 0;
+  let sCon = 0;
+  let mSin = 0;
+  let sSin = 0;
+  for (const r of res.filter((x) => x.jugo && x.fiable && x.puesto !== "Goalkeeper")) {
+    const g = porId.get(r.playerId);
+    const [a, b] = enCampo.get(r.playerId);
+    for (let k = Math.max(1, tick(a)); k <= Math.min(N - 1, tick(b)); k++) {
+      const kk = k + despl;
+      if (kk < 0 || kk >= N || fase[kk] !== 2) continue;
+      const j = muestra(g, t0Linea + k / HZ);
+      if (j < 1) continue;
+      const dm = Math.max(0, g.odo[j] - g.odo[j - 1]);
+      if (pos[kk] === 1) {
+        mCon += dm;
+        sCon++;
+      } else if (pos[kk] === 2) {
+        mSin += dm;
+        sSin++;
+      }
+    }
+  }
+  const con = mCon / (sCon / HZ / 60);
+  const sin = mSin / (sSin / HZ / 60);
+  return { con: Math.round(con * 10) / 10, sin: Math.round(sin * 10) / 10, brecha: Math.round(((sin - con) / con) * 1000) / 10 };
+}
+const sensibilidad = { menos2: brecha(-2 * HZ), cero: brecha(0), mas2: brecha(2 * HZ) };
+console.log(`Sensibilidad (Hudl −2 s / 0 / +2 s): sin balón frente a con balón ${sensibilidad.menos2.brecha} % / ${sensibilidad.cero.brecha} % / ${sensibilidad.mas2.brecha} %`);
+
+/* La línea de tiempo del equipo, por minuto: segundos con balón, sin balón y parado (para el gráfico colectivo). */
+const lineaEquipo = {};
+for (let k = 0; k < N; k++) {
+  if (!fase[k]) continue;
+  const mi = minutoDe(k);
+  lineaEquipo[mi] ??= [0, 0, 0];
+  lineaEquipo[mi][fase[k] === 2 ? (pos[k] === 1 ? 0 : pos[k] === 2 ? 1 : 2) : 2] += 1 / HZ;
+}
+
+const equiposOpta = tabla(directo.equipos);
+const rival = equiposOpta.find((e) => e.teamId !== CASTILLA);
+const jornada = Number(path.basename(CARPETA).match(/^J\s*(\d+)/i)?.[1]) || null;
+const informe = {
+  partido: PARTIDO,
+  carpeta: path.basename(CARPETA),
+  jornada,
+  fecha: String(directo.fecha ?? "").slice(0, 10),
+  rival: rival?.equipo ?? RIV,
+  rivalId: rival?.teamId ?? null,
+  campo: equiposOpta.find((e) => e.teamId === CASTILLA)?.campo ?? null,
+  goles: { nuestros: equiposOpta.find((e) => e.teamId === CASTILLA)?.Goal ?? null, suyos: rival?.Goal ?? null },
+  hecho: new Date().toISOString(),
+  version: 1,
+  fuentes: { gps: "Catapult OpenField, 10 Hz", opta: `opta:directo:${PARTIDO}`, hudl: "timeline-hudl.json" },
+  relojes: {
+    gpsOpta: [s1, s2].map(({ A, ...r }) => ({ ...r, hora: new Date(ref0 + r.t0 * 1000).toISOString() })),
+    optaHudl: desfaseHudl,
+    pruebas: { ...pruebas, coherenciaPosesion: coherencia, sensibilidad, anchoS: [s1.anchoS, s2.anchoS] },
+  },
+  reglas: { bandas: BANDAS, hsr: HSR, sprint: SPRINT, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: 1, accMinS: 0.5 },
+  momentos: MOMENTOS,
+  equipo: {
+    enJuegoMin: Math.round((enJuegoTicks / HZ / 60) * 10) / 10,
+    sinDuenoPct: Math.round((sinDueno / enJuegoTicks) * 100),
+    robosEnJuego: robos,
+    perdidasEnJuego: perdidas,
+    linea: Object.entries(lineaEquipo).map(([mi, x]) => [...parteMinuto(mi), ...x.map((s) => Math.round(s))]),
+    cambios: cambios.map((c) => ({ parte: c.parte, minuto: Math.floor((c.segundo - BASE[c.parte]) / 60) + BASE[c.parte] / 60, sale: porId.get(c.jugadorId)?.opta.jugador ?? jugadoresOpta.find((x) => x.playerId === c.jugadorId)?.jugador ?? "", entra: porId.get(c.entraId)?.opta.jugador ?? jugadoresOpta.find((x) => x.playerId === c.entraId)?.jugador ?? "" })),
+  },
+  jugadores: res,
+};
+if (SALIDA) fs.writeFileSync(SALIDA, JSON.stringify(informe));
+if (VER) fin(0, `relojes cuadrados y ${res.filter((r) => r.jugo).length} jugadores calculados (sin guardar)`);
+const { guardaDoc, leeDoc } = await import("../docs-base.mjs");
+await guardaDoc(`condicional:partido:${PARTIDO}`, "condicional", informe);
+/* El índice de la sección: un partido por fila, el más reciente primero. */
+const indice = (await leeDoc("condicional:indice").catch(() => null))?.partidos ?? [];
+const fila = { partido: PARTIDO, jornada, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho };
+const partidos = [fila, ...indice.filter((p) => p.partido !== PARTIDO)].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+await guardaDoc("condicional:indice", "condicional", { partidos });
+fin(0, `${res.filter((r) => r.jugo).length} jugadores con el GPS repartido por momentos; guardado condicional:partido:${PARTIDO}`);

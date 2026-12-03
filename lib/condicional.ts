@@ -1,0 +1,182 @@
+/**
+ * CONDICIONAL (03/12/2026): el GPS del partido repartido por momentos del juego.
+ *
+ * Los documentos los escribe `scripts/condicional/gps-partido.mjs` (Catapult a
+ * 10 Hz + Opta + Hudl, con los relojes cuadrados y comprobados):
+ *   · `condicional:indice`             → los partidos que hay.
+ *   · `condicional:partido:<gameId>`   → un partido entero.
+ * Aquí sólo los tipos y las cuentas de la pantalla (medias de equipo, puestos).
+ */
+
+export const DOC_INDICE_CONDICIONAL = "condicional:indice";
+export const docPartidoCondicional = (partido: string) => `condicional:partido:${partido}`;
+
+export type ClaveMomento =
+  | "total"
+  | "enJuego"
+  | "parado"
+  | "conBalon"
+  | "sinBalon"
+  | "yoConBalon"
+  | "conBalonSinMi"
+  | "transOf"
+  | "transDef"
+  | "ataqueOrg"
+  | "defensaOrg"
+  | "abpOf"
+  | "abpDef";
+
+export type Metricas = {
+  min: number;
+  m: number;
+  mMin: number;
+  bandas: number[];
+  hsr: number;
+  hsrMin: number;
+  sprintM: number;
+  sprints: number;
+  /** Esfuerzos a más de 19,8 km/h de al menos 1 s. */
+  esfAI: number;
+  acc: number;
+  dec: number;
+  pl: number;
+  plMin: number;
+  vmax: number;
+  calidad: number | null;
+};
+
+export type JugadorCondicional = {
+  nombre: string;
+  gps: string;
+  playerId: string;
+  jugo: boolean;
+  puesto?: string;
+  dorsal?: number | string;
+  minOpta?: number;
+  accionesConBalon?: number;
+  momentos?: Record<ClaveMomento, Metricas>;
+  /** [parte, minuto, metros, metros a alta intensidad, metros con balón, metros sin balón] */
+  porMinuto?: [number, number, number, number, number, number][];
+  /** Velocidad media (km/h) en cada segundo 0-10 tras perder y tras robar; n = cuántas veces. */
+  curvas?: { perdida: { v: (number | null)[]; n: number }; robo: { v: (number | null)[]; n: number } };
+  /** El peor momento: m/min y m/min AI en la mejor ventana de 1 y de 5 minutos. */
+  picos?: { m1: number; m5: number; ai1: number; ai5: number };
+  huecosS?: number;
+  /** Segundos por casilla (16×10, x de 0 a 100 atacando hacia la derecha). */
+  huella?: { conBalon: number[]; sinBalon: number[] };
+  dentroPct?: number;
+  fiable?: boolean;
+  motivo?: string | null;
+};
+
+export type RelojGpsOpta = { ok: boolean; parte: number; t0: number; err: number; n: number; dentro10: number; nitidez: number; largo: number; ancho: number; angulo: number; hora: string; anchoS?: number };
+export type PruebasReloj = {
+  ok: boolean;
+  centros: number;
+  difLargo: number;
+  difAncho: number;
+  saque: Record<string, { enSuMitad: number; de: number; velMediana: number }>;
+  jugadoresFuera: { parte: number; nombre: string; err: number; n: number }[];
+  coherenciaPosesion: number;
+  sensibilidad: Record<"menos2" | "cero" | "mas2", { con: number; sin: number; brecha: number }>;
+};
+
+export type PartidoCondicional = {
+  partido: string;
+  carpeta: string;
+  jornada: number | null;
+  fecha: string;
+  rival: string;
+  rivalId: string | null;
+  campo: string | null;
+  goles: { nuestros: number | null; suyos: number | null };
+  hecho: string;
+  version: number;
+  fuentes: Record<string, string>;
+  relojes: { gpsOpta: RelojGpsOpta[]; optaHudl: Record<string, { s: number; cuadran: number; n: number }>; pruebas?: PruebasReloj };
+  reglas: { bandas: number[]; hsr: number; sprint: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number };
+  momentos: Record<ClaveMomento, string>;
+  /** linea: [parte, minuto, segundos con balón, sin balón, parado]. */
+  equipo: {
+    enJuegoMin: number;
+    sinDuenoPct: number;
+    robosEnJuego: number;
+    perdidasEnJuego: number;
+    linea: [number, number, number, number, number][];
+    cambios?: { parte: number; minuto: number; sale: string; entra: string }[];
+  };
+  jugadores: JugadorCondicional[];
+};
+
+export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string };
+export type IndiceCondicional = { partidos: FilaIndice[] };
+
+export const HX = 16;
+export const HY = 10;
+
+/** Los que cuentan para comparar: GPS fiable, de campo (sin porteros). */
+export const deCampo = (j: JugadorCondicional) => j.jugo && j.fiable && j.momentos && j.puesto !== "Goalkeeper";
+export const esPortero = (j: JugadorCondicional) => j.puesto === "Goalkeeper";
+
+/** La media del equipo en un momento: metros totales entre minutos totales (no la media de medias). */
+export function mediaEquipo(jugadores: JugadorCondicional[], clave: ClaveMomento) {
+  let m = 0;
+  let s = 0;
+  let hsr = 0;
+  let sprints = 0;
+  let acc = 0;
+  let dec = 0;
+  for (const j of jugadores.filter(deCampo)) {
+    const x = j.momentos![clave];
+    m += x.m;
+    s += x.min;
+    hsr += x.hsr;
+    sprints += x.sprints;
+    acc += x.acc;
+    dec += x.dec;
+  }
+  return {
+    min: s,
+    mMin: s ? m / s : 0,
+    hsrMin: s ? hsr / s : 0,
+    /* Esfuerzos por cada 10 minutos en ese momento: compara momentos que duran distinto. */
+    sprints10: s ? (sprints / s) * 10 : 0,
+    acc10: s ? (acc / s) * 10 : 0,
+    dec10: s ? (dec / s) * 10 : 0,
+  };
+}
+
+/** Puesto (1 = el que más) de un jugador en una métrica entre los de campo fiables. */
+export function puestoEn(jugadores: JugadorCondicional[], id: string, valor: (j: JugadorCondicional) => number) {
+  const lista = jugadores.filter(deCampo).map((j) => ({ id: j.playerId, v: valor(j) })).sort((a, b) => b.v - a.v);
+  return { puesto: lista.findIndex((x) => x.id === id) + 1, de: lista.length };
+}
+
+export const PUESTO_ES: Record<string, string> = { Goalkeeper: "Portero", Defender: "Defensa", Midfielder: "Centrocampista", Attacker: "Delantero" };
+
+export const fmt = (n: number | null | undefined, dec = 0) =>
+  n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+/* Por debajo de esto, un «por minuto» es ruido (revisión de los expertos): se enseña el absoluto. */
+export const MIN_MUESTRA = 2;
+export const MIN_MUESTRA_JUGADA = 1;
+
+/**
+ * La posición en el eje del tiempo del partido: la 2.ª parte empieza donde acaba
+ * la 1.ª (con su descuento), sin solaparse.
+ */
+export function ejeMinutos(linea: [number, number, ...number[]][]) {
+  const fin1 = Math.max(44, ...linea.filter((x) => x[0] === 1).map((x) => x[1]));
+  const fin2 = Math.max(90, ...linea.filter((x) => x[0] === 2).map((x) => x[1]));
+  const total = fin1 + 1 + (fin2 - 45 + 1) + 1;
+  const pos = (parte: number, mi: number) => (parte === 1 ? mi : fin1 + 2 + (mi - 45));
+  return { pos, total, inicio2: fin1 + 1.5, fin1 };
+}
+
+export const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
+
+/** Nombre corto para gráficos: el apellido (o el nombre si es uno). */
+export const corto = (n: string) => {
+  const p = n.split(" ");
+  return p.length > 1 ? p.slice(1).join(" ") : n;
+};

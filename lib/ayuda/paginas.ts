@@ -2376,6 +2376,59 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
   },
   {
+    ruta: "/condicional",
+    titulo: "Condicional",
+    resumen: "El GPS de cada jugador en el partido, décima a décima, repartido por lo que pasaba en el juego: con balón y sin balón del equipo, transiciones tras robar y tras perder, ataque y defensa organizados, balón parado y él en la jugada. Vista de equipo, de jugador y «Cómo se calcula».",
+    origen: "GPS: exportación en bruto de Catapult OpenField (10 Hz) que se deja en la carpeta CONDICIONAL de cada jornada («J NN - …»). Momentos del juego: el timeline de Hudl (balón en juego, posesiones, balón parado). Acciones y cambios: Opta. Lo calcula scripts/condicional/gps-partido.mjs en el ordenador del club (documentos condicional:indice y condicional:partido:<partido>). Sólo staff.",
+    revisada: "2026-12-03",
+    bloques: [
+      {
+        titulo: "Los relojes y la certeza",
+        filas: [
+          { que: "GPS ↔ Opta", es: "Para cada parte se busca el segundo en que las posiciones GPS de nuestros jugadores caen donde Opta sitúa sus acciones. En la J14: 4,6 y 4,5 m de error mediano en 398 y 444 acciones, con el reloj fijado al segundo", cuenta: "Por cada hora candidata, una afín campo de Opta → metros GPS por mínimos cuadrados (dos pasadas, fuera lo que pasa de 15 m) y su error mediano. Vale si ≤ 8 m, si el mínimo es 1,5 veces mejor que cualquier otro a más de 5 s y si el campo deducido es un campo real" },
+          { que: "Opta ↔ Hudl", es: "El desfase de cada parte con las acciones de cada jugador en las dos fuentes", cuenta: "Mediana de la diferencia entre cada acción de Opta y la del mismo jugador más cercana en Hudl; vale si ≥ 70 % cae a ±3 s" },
+          { que: "Pruebas independientes", es: "Las dos partes deben dar el mismo campo (centro y medidas), en cada saque los jugadores de campo están en su mitad y casi quietos, cuando Opta dice que uno de los nuestros toca el balón Hudl da la posesión nuestra (90,9 % en la J14) y ningún jugador se aparta de sus acciones. Si una falla, el partido no se publica" },
+          { que: "Sensibilidad", es: "Se repite «con balón / sin balón» con el reloj de Hudl movido −2 y +2 s: si la conclusión cambia, no se afirma" },
+          { que: "GPS no fiable", es: "Un jugador con menos del 90 % de señal buena, fuera del campo más del 5 % del tiempo que se le cuenta o con huecos largos sale avisado y no entra en medias, rankings ni mapas (en la J14, Leiva)" },
+        ],
+      },
+      {
+        titulo: "Equipo",
+        filas: [
+          { que: "Cifras de arriba", es: "Resultado, balón en juego y posesión, recuperaciones y pérdidas en juego, m/min del equipo, cuánto más corremos sin balón que con balón (con la prueba de ±2 s) y la certeza de los relojes", cuenta: "Medias de equipo = metros totales entre minutos totales de los jugadores de campo con GPS fiable (no la media de medias)" },
+          { que: "El pulso del partido", es: "Cada minuto, arriba los segundos con balón nuestro y abajo los del rival; la línea dorada, los m/min de cada jugador de campo; puntos, alta intensidad; rombos, los cambios; sombreado, los 5 minutos seguidos con más balón del rival" },
+          { que: "El reloj de las fases", es: "Los minutos de balón en juego por fase (de un jugador medio); el grosor de cada trozo, lo que corre el equipo en ella" },
+          { que: "Lo que cuesta cada momento", es: "m/min del equipo por momento, la parte viva a más de 19,8 km/h, y sprints por cada 10 minutos en ese momento" },
+          { que: "Los 10 segundos", es: "Velocidad media del equipo en cada segundo tras perder y tras robar; cada jugador en fino (al pasar el ratón se resalta)", cuenta: "Sólo cambios de posesión en juego cuya posesión nueva dura 3 s o más; se corta si el balón sale" },
+          { que: "Con balón o sin balón", es: "Cada jugador según lo que corre con y sin balón (alta intensidad o metros), con las medias del equipo y cuatro perfiles" },
+          { que: "Reacción tras perder", es: "m/min a más de 19,8 km/h en los 10 s tras perder, con la media del equipo" },
+          { que: "La firma de cada uno", es: "Tabla jugador × fase con su alta intensidad por minuto; en gris, las fases con menos de 2 minutos (se enseña su tiempo, no un por minuto)" },
+          { que: "Dónde está el equipo", es: "Huella de los jugadores de campo con balón y sin balón, cada segundo, en casillas de 16×10 (atacamos hacia la derecha)" },
+          { que: "Todos los números", es: "Minutos (del GPS, con descuento), metros, m/min, alta intensidad, esfuerzos AI, sprints, velocidad máxima, aceleraciones, frenadas, peor minuto y los m/min con y sin balón y tras perder" },
+        ],
+      },
+      {
+        titulo: "Jugador",
+        filas: [
+          { que: "Cifras", es: "Minutos, metros, alta intensidad y esfuerzos, sprints, velocidad máxima y su peor minuto (y de 5 minutos), con su puesto entre los de campo" },
+          { que: "La rosa de su esfuerzo", es: "m/min en cada momento del juego contra la media del equipo (línea discontinua); un momento con menos de 2 minutos no lleva pétalo" },
+          { que: "Dónde estuvo", es: "Su huella con balón y sin balón" },
+          { que: "Minuto a minuto", es: "Sus metros de cada minuto partidos en con balón, sin balón y parado, con la alta intensidad" },
+          { que: "Sus 10 segundos", es: "Su velocidad tras perder y tras robar contra la del equipo" },
+          { que: "A qué velocidad", es: "Reparto de sus metros por bandas de velocidad en el partido, ataque y defensa organizados y transiciones" },
+          { que: "Él en la jugada", es: "Unos 2 s alrededor de cada acción suya con balón según Opta (desde que recibe un pase bueno hasta su acción); no es su tiempo de conducción" },
+        ],
+      },
+      {
+        titulo: "Las medidas",
+        filas: [
+          { que: "Umbrales", es: "Alta intensidad, más de 19,8 km/h; sprint, más de 25,2 km/h durante 1 s o más (cortes de 0,3 s no lo parten) y con su distancia entera; aceleración y frenada, más de 3 m/s² medio segundo; transición, 10 s" },
+          { que: "Cada jornada", es: "Se crea la carpeta «J NN - RIVAL - …» dentro de CONDICIONAL con la exportación en bruto de Catapult (un CSV por jugador) y el ordenador del club la procesa sola: busca el partido en Opta, baja el timeline de Hudl si hace falta y publica si pasan todas las pruebas" },
+        ],
+      },
+    ],
+  },
+  {
     ruta: "/analisis-goles",
     titulo: "Sus goles",
     resumen: "Lo primero, los goles del equipo elegido (el próximo rival por defecto) en el campo y en vídeo; debajo, sus goles y los de toda la liga por tramos de minutos, en casa y fuera, con remates y xG al lado, quién marca primero, cómo llega cada gol y la ficha técnica de los nuestros.",

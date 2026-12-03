@@ -45,7 +45,7 @@ const API_VETADA_JUGADOR =
 
 /** Documentos que un jugador NO puede leer por /api/docs. */
 const DOC_VETADO_JUGADOR =
-  /^(abp-pizarra|riv-|abp-lab|abp:informe|abp-microciclo|tactics|match-board|session-board|pizarra|emotion|agenda|alertas|mantenimiento|x:|quiniela|apuestas|coding|informes|partido:|peso|rmcf:pesos|entreno|ajustes|secreto|seguimiento|valoracion|ratings|registro|notas|microciclo|plan|once-probable-staff|grupo:)/i;
+  /^(abp-pizarra|riv-|abp-lab|abp:informe|abp-microciclo|tactics|match-board|session-board|pizarra|emotion|agenda|alertas|mantenimiento|x:|quiniela|apuestas|coding|informes|partido:|peso|rmcf:pesos|entreno|ajustes|secreto|seguimiento|valoracion|ratings|registro|notas|microciclo|plan|once-probable-staff|grupo:|condicional)/i;
 
 export function apiVetadaJugador(ruta: string, metodo: string, key: string | null) {
   /* Un jugador no escribe nada, salvo entrar y salir. */
