@@ -18,7 +18,7 @@
 |   · Cada jugada, su vídeo de Opta (VideoOpta, 2 s antes del arranque).
 */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clapperboard, Pause, Play, Route, Shapes } from "lucide-react";
 
 import { EstadoVacio, EsqueletoPantalla } from "@/components/ui/estados";
@@ -37,13 +37,15 @@ type Secuencia = {
   minuto: number;
   seg: number;
   video: number;
+  videoExacto?: boolean;
+  dudosa?: boolean;
   dura: number;
   desenlace: string;
   equipo: { mMin: number; hsr: number; hmld: number; hmldMin: number; sprints: number; masExigido: string | null };
   bloque: [Bloque, Bloque];
   pos: Record<string, string>;
   carga: Record<string, [number, number, number, number, number]>;
-  carreras: [string, number, number, number, number, number, number][];
+  carreras: [string, number, number, number, number, number, number, number?][];
   balon: [number, number, number, string, number, string][];
 };
 type DocSecuencias = {
@@ -102,8 +104,9 @@ function decodifica(txt: string): ([number, number] | null)[] {
 /* El campo en pantalla: 105 × 68 a 10 px por metro; arriba, la banda izquierda (atacamos a la derecha). */
 const W = 1050;
 const H = 680;
-const sx = (x: number) => (x / 100) * W;
-const sy = (y: number) => H - (y / 100) * H;
+const ajusta = (v: number) => Math.max(-1.5, Math.min(101.5, v));
+const sx = (x: number) => (ajusta(x) / 100) * W;
+const sy = (y: number) => H - (ajusta(y) / 100) * H;
 
 function envolvente(ps: [number, number][]) {
   if (ps.length < 3) return ps;
@@ -203,8 +206,9 @@ function JugadaViva({ s, doc, t, nombres }: { s: Secuencia; doc: DocSecuencias; 
       {s.carreras
         .filter((c) => c[6] <= t)
         .map((c, k) => {
-          const ancho = c[5] > 25.2 ? 4 : 2.5;
-          const col = c[5] > 25.2 ? "#FF6B6B" : ORO;
+          const sprint = c[7] != null ? c[7] === 1 : c[5] > 25.2;
+          const ancho = sprint ? 4 : 2.5;
+          const col = sprint ? "#FF6B6B" : ORO;
           return (
             <g key={k} opacity={0.55}>
               <line x1={sx(c[1])} y1={sy(c[2])} x2={sx(c[3])} y2={sy(c[4])} stroke={col} strokeWidth={ancho} strokeLinecap="round" />
@@ -259,7 +263,7 @@ function MapaCarreras({ lista, sel, elige, jugador }: { lista: Secuencia[]; sel:
   return (
     <Cesped etiqueta="Todas las carreras rápidas de las jugadas elegidas">
       {todas.map(({ s, c }, k) => {
-        const ancho = c[5] > 25.2 ? 4.5 : 2.5;
+        const ancho = (c[7] != null ? c[7] === 1 : c[5] > 25.2) ? 4.5 : 2.5;
         const activa = s.i === sel;
         return (
           <g key={k} opacity={activa ? 1 : 0.6} className="cursor-pointer" onClick={() => elige(s.i)}>
@@ -308,7 +312,7 @@ function MapaBloque({ lista, doc, sel, elige }: { lista: Secuencia[]; doc: DocSe
 }
 
 /* Una miniatura: el balón y los nuestros al empezar. */
-function Miniatura({ s }: { s: Secuencia }) {
+const Miniatura = memo(function Miniatura({ s }: { s: Secuencia }) {
   const inicio = useMemo(() => Object.values(s.pos).map((txt) => decodifica(txt.slice(0, 3))[0]).filter((q): q is [number, number] => Boolean(q)), [s]);
   return (
     <Cesped etiqueta={`Miniatura del ${enMinuto(s)}`} compacto>
@@ -318,28 +322,32 @@ function Miniatura({ s }: { s: Secuencia }) {
       {s.balon.length > 1 && <polyline points={s.balon.map((b) => `${sx(b[1])},${sy(b[2])}`).join(" ")} fill="none" stroke={COLOR[s.fase]} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />}
     </Cesped>
   );
-}
+});
 
 /* ----------------------------- la línea del partido ----------------------------- */
 
 function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; visibles: Set<number>; sel: number | null; elige: (i: number) => void }) {
-  const fin = Math.max(95 * 60, ...todas.map((s) => s.seg + s.dura));
+  const fin1 = Math.max(2700, ...todas.filter((s) => s.parte === 1).map((s) => s.seg + s.dura));
+  const fin2 = Math.max(5400, ...todas.filter((s) => s.parte === 2).map((s) => s.seg + s.dura));
+  const fin = fin1 + 60 + (fin2 - 2700);
   const max = Math.max(1, ...todas.map((s) => s.equipo.hmldMin));
-  const X = (seg: number) => 10 + (seg / fin) * 980;
+  /* La 2.ª parte empieza un minuto después de acabar la 1.ª (con su descuento). */
+  const enEje = (parte: number, seg: number) => (parte === 1 ? seg : fin1 + 60 + (seg - 2700));
+  const X = (seg: number, parte = seg >= 2700 ? 2 : 1) => 10 + (enEje(parte, seg) / fin) * 980;
   return (
     <div className="-mx-1 overflow-x-auto px-1">
       <svg viewBox="0 0 1000 96" className="w-full min-w-[640px]" role="img" aria-label="Las jugadas a lo largo del partido; el alto, su carga alta por minuto">
         <line x1={10} x2={990} y1={74} y2={74} stroke="rgba(var(--rmcf-ink-rgb) / .2)" />
         {[0, 15, 30, 45, 60, 75, 90].map((m) => (
-          <text key={m} x={X(m * 60)} y={92} fontSize={10} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .45)">{`${m}′`}</text>
+          <text key={m} x={X(m * 60, m < 45 ? 1 : 2)} y={92} fontSize={10} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .45)">{`${m}′`}</text>
         ))}
-        <line x1={X(2700)} x2={X(2700)} y1={4} y2={74} stroke="rgb(var(--rmcf-ink-rgb) / .25)" strokeDasharray="3 3" />
+        <line x1={X(fin1 + 30, 1)} x2={X(fin1 + 30, 1)} y1={4} y2={74} stroke="rgb(var(--rmcf-ink-rgb) / .25)" strokeDasharray="3 3" />
         {todas.map((s) => {
           const h = 8 + (s.equipo.hmldMin / max) * 58;
           return (
             <rect
               key={s.i}
-              x={X(s.seg)}
+              x={X(s.seg, s.parte)}
               y={74 - h}
               width={Math.max(2.5, (s.dura / fin) * 980)}
               height={h}
@@ -360,6 +368,98 @@ function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; vis
   );
 }
 
+/* -------------------------------- el reproductor -------------------------------- */
+
+/*
+| Va aparte (revisión, 03/12/2026): el tiempo cambia 60 veces por segundo y sólo
+| debe repintarse el campo, no la galería ni la línea. Con key={jugada} empieza de
+| cero en cada una. El teclado no se mete con botones, vídeos ni diálogos.
+*/
+function Reproductor({ s, doc, nombres, mueve }: { s: Secuencia; doc: DocSecuencias; nombres: Record<string, string>; mueve: (d: number) => void }) {
+  const [t, setT] = useState(0);
+  const [juega, setJuega] = useState(true);
+  const [vel, setVel] = useState(1);
+  const ultimo = useRef<number | null>(null);
+  useEffect(() => {
+    if (!juega) return;
+    let id = 0;
+    const paso = (ahora: number) => {
+      const antes = ultimo.current ?? ahora;
+      ultimo.current = ahora;
+      setT((x) => {
+        const n = x + ((ahora - antes) / 1000) * vel;
+        return n > s.dura + 1 ? 0 : n;
+      });
+      id = requestAnimationFrame(paso);
+    };
+    id = requestAnimationFrame(paso);
+    return () => {
+      cancelAnimationFrame(id);
+      ultimo.current = null;
+    };
+  }, [juega, vel, s.dura]);
+  const mueveRef = useRef(mueve);
+  useEffect(() => {
+    mueveRef.current = mueve;
+  });
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (/^(INPUT|SELECT|TEXTAREA|BUTTON|VIDEO|A)$/.test(el.tagName) || el.closest("[role=dialog]"))) return;
+      if (document.querySelector("[role=dialog]")) return;
+      if (e.key === "ArrowRight") mueveRef.current(1);
+      else if (e.key === "ArrowLeft") mueveRef.current(-1);
+      else if (e.key === " ") {
+        e.preventDefault();
+        setJuega((j) => !j);
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
+  return (
+    <>
+      <JugadaViva s={s} doc={doc} t={Math.min(t, s.dura)} nombres={nombres} />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => mueve(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada anterior (←)">
+          <ChevronLeft size={18} />
+        </button>
+        <button type="button" onClick={() => setJuega((j) => !j)} className="grid h-11 w-11 place-items-center rounded-full bg-[#C8A96B] text-[#0B0F14]" aria-label={juega ? "Pausa (espacio)" : "Reproducir (espacio)"}>
+          {juega ? <Pause size={18} /> : <Play size={18} />}
+        </button>
+        <button type="button" onClick={() => mueve(1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada siguiente (→)">
+          <ChevronRight size={18} />
+        </button>
+        <input
+          type="range"
+          min={0}
+          max={s.dura}
+          step={0.1}
+          value={Math.min(t, s.dura)}
+          onChange={(e) => {
+            setT(Number(e.target.value));
+            setJuega(false);
+          }}
+          className="min-w-[140px] flex-1 accent-[#C8A96B]"
+          aria-label="Momento de la jugada"
+        />
+        <span className="w-20 text-right text-sm tabular-nums text-white/70">
+          {fmt(Math.min(t, s.dura), 1)} / {fmt(s.dura, 1)} s
+        </span>
+        <div className="flex gap-1">
+          {[0.5, 1, 2].map((v) => (
+            <button key={v} type="button" onClick={() => setVel(v)} aria-pressed={vel === v} className={`h-9 rounded-md border px-2 text-xs ${vel === v ? "border-[#C8A96B] text-white" : "border-white/10 text-white/55"}`}>
+              ×{String(v).replace(".", ",")}
+            </button>
+          ))}
+        </div>
+        <span className="hidden text-xs text-white/40 lg:inline">← → jugada · espacio pausa</span>
+      </div>
+    </>
+  );
+}
+
 /* --------------------------------- la vista --------------------------------- */
 
 type Orden = "exigentes" | "peores" | "tiempo";
@@ -373,7 +473,12 @@ export function VistaSecuencias({ p, abre }: { p: PartidoCondicional; abre: (id:
 }
 
 function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; abre: (id: string) => void }) {
-  const [fases, setFases] = useState<Set<Fase>>(() => new Set(["transDef"]));
+  /* Empieza por «Tras perder» (lo que más interesa al cuerpo técnico) o, si no hay, por la fase con más jugadas. */
+  const [fases, setFases] = useState<Set<Fase>>(() => {
+    const n = (f: Fase) => doc.secuencias.filter((x) => x.fase === f).length;
+    return new Set([n("transDef") ? "transDef" : [...FASES].sort((a, b) => n(b) - n(a))[0]]);
+  });
+  const [conDudosas, setConDudosas] = useState(false);
   const [desenlace, setDesenlace] = useState<string>("");
   const [jugador, setJugador] = useState<string>("");
   const [orden, setOrden] = useState<Orden>("exigentes");
@@ -387,70 +492,22 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
 
   const todas = doc.secuencias;
   const lista = useMemo(() => {
-    const l = todas.filter((s) => fases.has(s.fase) && (!desenlace || s.desenlace === desenlace) && (!jugador || s.pos[jugador]));
+    const l = todas.filter((s) => fases.has(s.fase) && (conDudosas || !s.dudosa) && (!desenlace || s.desenlace === desenlace) && (!jugador || s.pos[jugador]));
     if (orden === "exigentes") l.sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin);
     else if (orden === "peores") l.sort((a, b) => (PESO_MALO[a.desenlace] ?? 9) - (PESO_MALO[b.desenlace] ?? 9) || a.seg - b.seg);
     else l.sort((a, b) => a.seg - b.seg);
     return l;
-  }, [todas, fases, desenlace, jugador, orden]);
+  }, [todas, fases, desenlace, jugador, orden, conDudosas]);
   const [selPedida, setSelPedida] = useState<number | null>(null);
   const sel = selPedida != null && lista.some((s) => s.i === selPedida) ? selPedida : (lista[0]?.i ?? null);
   const s = todas.find((x) => x.i === sel) ?? null;
 
-  /* Reproducción: t en segundos de la jugada. */
-  const [t, setT] = useState(0);
-  const [juega, setJuega] = useState(true);
-  const [vel, setVel] = useState(1);
-  const ultimo = useRef<number | null>(null);
-  const dura = s?.dura ?? 0;
-  useEffect(() => {
-    if (!juega || !s) return;
-    let id = 0;
-    const paso = (ahora: number) => {
-      const antes = ultimo.current ?? ahora;
-      ultimo.current = ahora;
-      setT((x) => {
-        const n = x + ((ahora - antes) / 1000) * vel;
-        return n > dura + 1 ? 0 : n;
-      });
-      id = requestAnimationFrame(paso);
-    };
-    id = requestAnimationFrame(paso);
-    return () => {
-      cancelAnimationFrame(id);
-      ultimo.current = null;
-    };
-  }, [juega, vel, dura, s]);
-
-  const elige = (i: number) => {
-    setSelPedida(i);
-    setT(0);
-    setJuega(true);
-  };
+  const elige = (i: number) => setSelPedida(i);
   const posEnLista = lista.findIndex((x) => x.i === sel);
   const mueve = (d: number) => {
     if (!lista.length) return;
     elige(lista[(posEnLista + d + lista.length) % lista.length].i);
   };
-  /* Teclado: ← → jugada, espacio reproducir. */
-  const mueveRef = useRef(mueve);
-  useEffect(() => {
-    mueveRef.current = mueve;
-  });
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
-      if (e.key === "ArrowRight") mueveRef.current(1);
-      else if (e.key === "ArrowLeft") mueveRef.current(-1);
-      else if (e.key === " ") {
-        e.preventDefault();
-        setJuega((j) => !j);
-      } else return;
-    };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, []);
 
   const cuenta = (f: Fase) => todas.filter((x) => x.fase === f).length;
   const conmuta = (f: Fase) => {
@@ -461,6 +518,8 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
       return n;
     });
     setSelPedida(null);
+    /* El final elegido puede no existir en las fases nuevas: se quita para no dejar la lista vacía sin decir por qué. */
+    setDesenlace("");
   };
   const visibles = useMemo(() => new Set(lista.map((x) => x.i)), [lista]);
   /* El gancho: la frase de arriba, con su cifra. */
@@ -469,6 +528,7 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
   const faseTxt = fases.size === 1 ? NOMBRE[[...fases][0]] : `${fases.size} fases`;
   const jugadoresDe = Object.keys(doc.jugadores).filter((id) => todas.some((x) => x.pos[id]));
   const desenlaces = [...new Set(todas.filter((x) => fases.has(x.fase)).map((x) => x.desenlace))];
+  const nDudosas = todas.filter((x) => fases.has(x.fase) && x.dudosa).length;
 
   return (
     <div className="space-y-4">
@@ -541,6 +601,20 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
               { key: "tiempo", label: "Por minuto" },
             ]}
           />
+          {nDudosas > 0 && (
+            <label className="inline-flex min-h-[36px] items-center gap-2 text-white/65" title="Jugadas en las que la mayoría de acciones con balón de Opta son del otro equipo: Hudl y Opta no están de acuerdo en quién tenía el balón">
+              <input
+                type="checkbox"
+                checked={conDudosas}
+                onChange={(e) => {
+                  setConDudosas(e.target.checked);
+                  setSelPedida(null);
+                }}
+                className="accent-[#C8A96B]"
+              />
+              Incluir {nDudosas} dudosas
+            </label>
+          )}
         </div>
       </section>
 
@@ -575,7 +649,7 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
               />
             }
           >
-            {mapa === "viva" && <JugadaViva s={s} doc={doc} t={Math.min(t, s.dura)} nombres={nombres} />}
+            {mapa === "viva" && <Reproductor key={s.i} s={s} doc={doc} nombres={nombres} mueve={mueve} />}
             {mapa === "carreras" && <MapaCarreras lista={lista} sel={sel} elige={(i) => {
                   elige(i);
                   setMapa("viva");
@@ -584,48 +658,11 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
                   elige(i);
                   setMapa("viva");
                 }} />}
-            {mapa === "viva" && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => mueve(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada anterior (←)">
-                  <ChevronLeft size={18} />
-                </button>
-                <button type="button" onClick={() => setJuega((j) => !j)} className="grid h-11 w-11 place-items-center rounded-full bg-[#C8A96B] text-[#0B0F14]" aria-label={juega ? "Pausa (espacio)" : "Reproducir (espacio)"}>
-                  {juega ? <Pause size={18} /> : <Play size={18} />}
-                </button>
-                <button type="button" onClick={() => mueve(1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada siguiente (→)">
-                  <ChevronRight size={18} />
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={s.dura}
-                  step={0.1}
-                  value={Math.min(t, s.dura)}
-                  onChange={(e) => {
-                    setT(Number(e.target.value));
-                    setJuega(false);
-                  }}
-                  className="min-w-[140px] flex-1 accent-[#C8A96B]"
-                  aria-label="Momento de la jugada"
-                />
-                <span className="w-16 text-right text-sm tabular-nums text-white/70">
-                  {fmt(Math.min(t, s.dura), 1)} / {fmt(s.dura, 1)} s
-                </span>
-                <div className="flex gap-1">
-                  {[0.5, 1, 2].map((v) => (
-                    <button key={v} type="button" onClick={() => setVel(v)} aria-pressed={vel === v} className={`h-9 rounded-md border px-2 text-xs ${vel === v ? "border-[#C8A96B] text-white" : "border-white/10 text-white/55"}`}>
-                      ×{String(v).replace(".", ",")}
-                    </button>
-                  ))}
-                </div>
-                <span className="hidden text-xs text-white/40 lg:inline">← → jugada · espacio pausa</span>
-              </div>
-            )}
           </Panel>
           <Ficha s={s} doc={doc} p={p} nombres={nombres} abre={abre} pos={posEnLista} de={lista.length} />
         </div>
       ) : (
-        <Notice title="Ninguna jugada con estos filtros">Quita el filtro de final o de jugador.</Notice>
+        <Notice title="Ninguna jugada con estos filtros">Prueba con otra fase, quita el final o el jugador{nDudosas && !conDudosas ? ", o incluye las dudosas" : ""}.</Notice>
       )}
 
       {/* La galería. */}
@@ -644,7 +681,10 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
             >
               <Miniatura s={x} />
               <span className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
-                <span className="font-semibold text-white">{enMinuto(x)}</span>
+                <span className="font-semibold text-white">
+                  {enMinuto(x)}
+                  {x.dudosa ? <span className="ml-1 text-[#D9822B]" title="Dudosa: Opta y Hudl no coinciden en quién tenía el balón">?</span> : null}
+                </span>
                 <span style={{ color: DESENLACE[x.desenlace]?.c }}>{textoFin(x)}</span>
                 <span className="tabular-nums text-white/55">{fmt(x.equipo.hmldMin, 1)}</span>
               </span>
@@ -689,7 +729,8 @@ function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSe
           {pos + 1} de {de}
         </span>
       </div>
-      <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: s.parte, segundo: s.video }} etiqueta="▶ Ver el vídeo en Opta" descripcion={`${NOMBRE[s.fase]}, ${enMinuto(s)}`} />
+      {s.dudosa && <p className="rounded-lg border border-[#D9822B]/40 bg-[#D9822B]/10 px-3 py-2 text-xs text-white/75">Dudosa: la mayoría de las acciones con balón de Opta en estos segundos son del otro equipo. Hudl y Opta no coinciden en quién tenía el balón; mírala en el vídeo antes de usarla.</p>}
+      <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: s.parte, segundo: s.video }} etiqueta={s.videoExacto === false ? "▶ Vídeo en Opta (segundo aproximado)" : "▶ Ver el vídeo en Opta"} descripcion={`${NOMBRE[s.fase]}, ${enMinuto(s)}`} />
       <div className="grid grid-cols-2 gap-2">
         {[
           ["Carga alta", `${fmt(s.equipo.hmldMin, 1)}`, "m/min por jugador"],

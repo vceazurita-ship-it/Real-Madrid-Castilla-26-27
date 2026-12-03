@@ -150,6 +150,30 @@ for (const g of gps) {
   for (let k = 0; k < g.n; k++) { g.x[k] = (g.lon[k] - lon0) * MX; g.y[k] = (g.lat[k] - lat0) * MY; }
 }
 /* La muestra de un jugador a una hora (segundos desde ref0), o -1. */
+/*
+| FIABILIDAD (03/12/2026, auditoría del experto de datos):
+|   · los metros de una décima sólo cuentan si la muestra anterior está a ≤ 0,15 s
+|     (con un hueco, el salto del odómetro no se carga entero a una décima);
+|   · la velocidad punta es la media de 0,5 s (5 muestras), no un tick suelto;
+|   · una muestra a más de 36 km/h es imposible en un futbolista y no cuenta.
+*/
+const V_IMPOSIBLE = 36;
+const pasoM = (g, j) => {
+  const dt = g.s[j] - g.s[j - 1];
+  return dt > 0 && dt <= 0.15 ? Math.max(0, g.odo[j] - g.odo[j - 1]) : 0;
+};
+const vSuave = (g, j) => {
+  let suma = 0;
+  let n = 0;
+  for (let d = -2; d <= 2; d++) {
+    const i = j + d;
+    if (i >= 0 && i < g.n && g.v[i] <= V_IMPOSIBLE) {
+      suma += g.v[i];
+      n++;
+    }
+  }
+  return n ? suma / n : 0;
+};
 const muestra = (g, t) => {
   if (g.regular) {
     const k = Math.round((t - g.desde) * HZ);
@@ -423,9 +447,12 @@ for (const parte of [1, 2]) {
   }
   const med = mediana(d);
   const cuadran = d.filter((x) => Math.abs(x - med) <= 3).length / (d.length || 1);
-  console.log(`Reloj Hudl parte ${parte}: desfase ${Number(med).toFixed(1)} s · ${Math.round(cuadran * 100)} % de ${d.length} acciones a ±3 s`);
+  /* Prueba nula (auditoría, 03/12/2026): con el desfase corrido 15 y 30 s, ¿cuántas cuadrarían por azar? */
+  const alAzar = Math.max(...[15, -15, 30, -30].map((o) => d.filter((x) => Math.abs(x - (med + o)) <= 3).length / (d.length || 1)));
+  console.log(`Reloj Hudl parte ${parte}: desfase ${Number(med).toFixed(1)} s · ${Math.round(cuadran * 100)} % de ${d.length} acciones a ±3 s (al azar, ${Math.round(alAzar * 100)} %)`);
   if (d.length < 30 || cuadran < 0.7) fin(3, `Hudl y Opta no cuadran con certeza en la parte ${parte}; no se calcula nada`);
-  desfaseHudl[parte] = { s: Math.round(med * 10) / 10, cuadran: Math.round(cuadran * 100), n: d.length };
+  if (cuadran - alAzar < 0.25) fin(3, `Hudl y Opta cuadran en la parte ${parte} casi igual que por azar (${Math.round(cuadran * 100)} % frente a ${Math.round(alAzar * 100)} %); no se calcula nada`);
+  desfaseHudl[parte] = { s: Math.round(med * 10) / 10, cuadran: Math.round(cuadran * 100), n: d.length, alAzar: Math.round(alAzar * 100) };
 }
 /* La hora GPS de un instante del vídeo de Hudl. */
 const horaDeHudl = (ms) => {
@@ -722,7 +749,7 @@ for (const g of gps) {
   let accMom = null;
   let decMom = null;
   /* Para los picos (peor momento de 1 y 5 minutos): metros y metros AI de cada décima, por parte. */
-  const serie = { 1: { m: [], ai: [], k: [] }, 2: { m: [], ai: [], k: [] } };
+  const serie = { 1: { m: [], ai: [], hm: [], k: [] }, 2: { m: [], ai: [], hm: [], k: [] } };
   /* Huella en el campo (posición GPS en metros, cada segundo) por momento, para los mapas. */
   /* Huella: segundos en cada casilla del campo (16×10, de 0 a 100 atacando hacia la derecha), con y sin balón. */
   const HX = 16;
@@ -737,8 +764,10 @@ for (const g of gps) {
     }
     const j = muestra(g, t0Linea + k / HZ);
     if (j < 1) continue;
+    if (g.v[j] > V_IMPOSIBLE) continue;
     const v = g.v[j];
-    const dm = Math.max(0, g.odo[j] - g.odo[j - 1]);
+    const dm = pasoM(g, j);
+    const v5 = vSuave(g, j);
     const dpl = Math.max(0, g.pl[j] - g.pl[j - 1]);
     const mala = g.hdop[j] > 2 || g.sats[j] < 6 || g.q[j] < 40 ? 1 : 0;
     const ms = momentosDe(k);
@@ -747,6 +776,7 @@ for (const g of gps) {
     serie[sp].m.push(dm);
     serie[sp].k.push(k);
     serie[sp].ai.push(v >= HSR ? dm : 0);
+    serie[sp].hm.push(alta ? dm : 0);
     for (const nombre of ms) {
       const a = acum[nombre];
       a.s += 1 / HZ;
@@ -761,7 +791,7 @@ for (const g of gps) {
         a.hmld += dm;
         if (v < HSR) a.expl += dm;
       }
-      if (v > a.vmax) a.vmax = v;
+      if (v5 > a.vmax) a.vmax = v5;
     }
     const mi = minutoDe(k);
     porMinuto[mi] ??= { m: 0, hsr: 0, con: 0, sin: 0 };
@@ -847,6 +877,12 @@ for (const g of gps) {
     m5: mejorDe(pico(serie[1].m, 300), pico(serie[2].m, 300)),
     ai1: mejorDe(pico(serie[1].ai, 60), pico(serie[2].ai, 60)),
     ai5: mejorDe(pico(serie[1].ai, 300), pico(serie[2].ai, 300)),
+    /* Peor escenario de 3′ y de carga alta (03/12/2026, el experto de fútbol: para dar a una tarea su intensidad objetivo). */
+    m3: mejorDe(pico(serie[1].m, 180), pico(serie[2].m, 180)),
+    ai3: mejorDe(pico(serie[1].ai, 180), pico(serie[2].ai, 180)),
+    hm1: mejorDe(pico(serie[1].hm, 60), pico(serie[2].hm, 60)),
+    hm3: mejorDe(pico(serie[1].hm, 180), pico(serie[2].hm, 180)),
+    hm5: mejorDe(pico(serie[1].hm, 300), pico(serie[2].hm, 300)),
     donde: dondePico(),
   };
   const porMin = (x, s) => (s ? Math.round((x / (s / 60)) * 10) / 10 : 0);
@@ -954,7 +990,7 @@ function brecha(despl) {
       if (kk < 0 || kk >= N || fase[kk] !== 2) continue;
       const j = muestra(g, t0Linea + k / HZ);
       if (j < 1) continue;
-      const dm = Math.max(0, g.odo[j] - g.odo[j - 1]);
+      const dm = pasoM(g, j);
       if (pos[kk] === 1) {
         mCon += dm;
         sCon++;
@@ -969,6 +1005,75 @@ function brecha(despl) {
   return { con: Math.round(con * 10) / 10, sin: Math.round(sin * 10) / 10, brecha: Math.round(((sin - con) / con) * 1000) / 10 };
 }
 const sensibilidad = { menos2: brecha(-2 * HZ), cero: brecha(0), mas2: brecha(2 * HZ) };
+
+/*
+| CONTROLES DEL PARTIDO (03/12/2026, auditoría): lo que se comprueba fuera del
+| ajuste antes de escribir nada. Los «bloquea» paran el motor; los «avisa» se
+| guardan y se enseñan en «Cómo se calcula».
+|   a) odómetro frente a la velocidad integrada, por jugador (±3 %): bloquea al jugador;
+|   b) metros por 90′ dentro de lo humano (7 a 14 km, jugadores de campo con 45′+): avisa;
+|   c) robos y pérdidas de Hudl con una acción de Opta del nuevo dueño en ±5 s: avisa (< 60 % bloquea);
+|   d) Opta↔Hudl contra el azar (arriba, apartado 4): bloquea;
+|   e) jugadas en las que Opta contradice la fase de Hudl: se marcan «dudosas»;
+|   f) «sin balón corremos más»: diferencia de cada jugador con su intervalo (bootstrap).
+*/
+const controles = {};
+{
+  const filas = [];
+  for (const r of res.filter((x) => x.jugo)) {
+    const g = porId.get(r.playerId);
+    const [a, b] = enCampo.get(r.playerId);
+    let odo = 0;
+    let integ = 0;
+    for (let k = Math.max(1, tick(a)); k <= Math.min(N - 1, tick(b)); k++) {
+      if (!fase[k]) continue;
+      const j = muestra(g, t0Linea + k / HZ);
+      if (j < 1) continue;
+      const dt = g.s[j] - g.s[j - 1];
+      if (!(dt > 0 && dt <= 0.15)) continue;
+      odo += Math.max(0, g.odo[j] - g.odo[j - 1]);
+      integ += (Math.min(g.v[j], V_IMPOSIBLE) / 3.6) * dt;
+    }
+    const dif = integ ? Math.round(((odo - integ) / integ) * 1000) / 10 : 0;
+    filas.push({ playerId: r.playerId, nombre: r.nombre, dif });
+    /* El portero anda casi todo el partido: a paso lento el ruido de posición pesa más; su tolerancia, 5 %. */
+    if (r.fiable && Math.abs(dif) > (r.puesto === "Goalkeeper" ? 5 : 3)) {
+      r.fiable = false;
+      r.motivo = `el odómetro no cuadra con su velocidad (${dif > 0 ? "+" : ""}${dif} %)`;
+    }
+  }
+  controles.odometro = { tolerancia: 3, peor: filas.reduce((m, x) => (Math.abs(x.dif) > Math.abs(m) ? x.dif : m), 0), jugadores: filas };
+  controles.rango = {
+    fuera: res
+      .filter((r) => r.jugo && r.fiable && r.puesto !== "Goalkeeper" && r.momentos.total.min >= 45)
+      .map((r) => ({ nombre: r.nombre, por90: Math.round((r.momentos.total.m / r.momentos.total.min) * 90) }))
+      .filter((x) => x.por90 < 7000 || x.por90 > 14000),
+  };
+  /* c) Cada robo o pérdida de Hudl, con una acción con balón de Opta del nuevo dueño entre 2 s antes y 5 s después. */
+  const DEL_DUENO = new Set([...CON_BALON, "BallRecovery", "Interception", "Tackle", "Clearance"]);
+  let conOpta = 0;
+  for (const c of cambiosDueno) {
+    const t = t0Linea + c.k / HZ;
+    const nuevoNuestro = c.a === "robo";
+    if (eventos.some((ev) => DEL_DUENO.has(ev.tipo) && (ev.teamId === CASTILLA) === nuevoNuestro && Math.abs(horaDeOpta(ev.parte, ev.segundo) - (t + 1.5)) <= 3.5)) conOpta++;
+  }
+  controles.cambiosOpta = { n: cambiosDueno.length, conOpta, pct: cambiosDueno.length ? Math.round((conOpta / cambiosDueno.length) * 100) : null };
+  console.log(`Controles: odómetro ±${Math.abs(controles.odometro.peor)} % en el peor · ${controles.rango.fuera.length} jugadores fuera de 7-14 km/90′ · ${controles.cambiosOpta.pct} % de robos y pérdidas de Hudl con acción de Opta del nuevo dueño`);
+  if (controles.cambiosOpta.pct != null && controles.cambiosOpta.pct < 60) fin(3, `sólo el ${controles.cambiosOpta.pct} % de los robos y pérdidas de Hudl tienen una acción de Opta que lo confirme; no se calcula nada`);
+  /* f) La diferencia sin balón − con balón de cada jugador, y su intervalo del 90 % por remuestreo (semilla fija: sale siempre igual). */
+  const difs = res
+    .filter((r) => r.jugo && r.fiable && r.puesto !== "Goalkeeper" && r.momentos.conBalon.min >= 5 && r.momentos.sinBalon.min >= 5)
+    .map((r) => ((r.momentos.sinBalon.mMin - r.momentos.conBalon.mMin) / r.momentos.conBalon.mMin) * 100);
+  let semilla = 12345;
+  const azar = () => ((semilla = (semilla * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const medianas = [];
+  for (let b = 0; b < 2000 && difs.length >= 3; b++) medianas.push(mediana(Array.from({ length: difs.length }, () => difs[Math.floor(azar() * difs.length)])));
+  medianas.sort((a, b) => a - b);
+  controles.brecha = difs.length >= 3
+    ? { n: difs.length, mediana: Math.round(mediana(difs) * 10) / 10, ic90: [Math.round(medianas[100] * 10) / 10, Math.round(medianas[1899] * 10) / 10], aFavor: difs.filter((x) => x > 0).length }
+    : { n: difs.length, mediana: null, ic90: null, aFavor: difs.filter((x) => x > 0).length };
+  console.log(`Sin balón frente a con balón, jugador a jugador: mediana ${controles.brecha.mediana} % (IC 90 % ${controles.brecha.ic90?.join(" a ")}) · ${controles.brecha.aFavor} de ${controles.brecha.n} corren más sin balón`);
+}
 console.log(`Sensibilidad (Hudl −2 s / 0 / +2 s): sin balón frente a con balón ${sensibilidad.menos2.brecha} % / ${sensibilidad.cero.brecha} % / ${sensibilidad.mas2.brecha} %`);
 
 /* La línea de tiempo del equipo, por minuto: segundos con balón, sin balón y parado (para el gráfico colectivo). */
@@ -1002,6 +1107,7 @@ const informe = {
   },
   reglas: { bandas: BANDAS, hsr: HSR, sprint: SPRINT, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: 1, accMinS: 0.5, potenciaAlta: POT_ALTA },
   momentos: MOMENTOS,
+  controles,
   equipo: {
     enJuegoMin: Math.round((enJuegoTicks / HZ / 60) * 10) / 10,
     sinDuenoPct: Math.round((sinDueno / enJuegoTicks) * 100),
@@ -1081,22 +1187,37 @@ for (let k = 0; k < N; ) {
   k = e + 1;
 }
 const secuencias = [];
+/* Cada evento de Opta va a UNA sola jugada (la primera que lo contiene): un gol no puede salir en dos. */
+const usados = new Set();
+const SOLO_BALON = new Set([...CON_BALON, "Goal", "AttemptSaved", "Miss", "Post"]);
 for (const [i, sq] of tramosSeq.entries()) {
   const parte = parteDeTick(sq.a);
   const ta = t0Linea + sq.a / HZ;
   const tb = t0Linea + sq.b / HZ;
   const nuestra = sq.f <= 3;
   /* El balón: eventos de Opta del tramo, con su x/y en nuestro campo. */
-  const evs = eventos.filter((ev) => ev.parte === parte && ev.x != null && horaDeOpta(ev.parte, ev.segundo) >= ta - 0.5 && horaDeOpta(ev.parte, ev.segundo) <= tb + 0.5);
+  const evs = [];
+  for (let q = 0; q < eventos.length; q++) {
+    const ev = eventos[q];
+    if (usados.has(q) || ev.parte !== parte || ev.x == null) continue;
+    const h = horaDeOpta(ev.parte, ev.segundo) + 0.5; /* Opta da el segundo entero: el centro de ese segundo */
+    if (h >= ta && h < tb + 0.1) {
+      evs.push(ev);
+      usados.add(q);
+    }
+  }
   const balon = evs.map((ev) => {
     const nos = ev.teamId === CASTILLA;
     return [Math.round((horaDeOpta(ev.parte, ev.segundo) - ta) * 10) / 10, Math.round(nos ? ev.x : 100 - ev.x), Math.round(nos ? ev.y : 100 - ev.y), ev.tipo, nos ? 1 : 2, nos ? (clave.get(ev.jugadorId) ?? "") : ""];
   });
   /* El desenlace, en lista cerrada y por prioridad. */
-  const nuestros = evs.filter((ev) => ev.teamId === CASTILLA);
-  const suyos = evs.filter((ev) => ev.teamId !== CASTILLA);
+  /* Para el desenlace, sólo acciones con el balón (un despeje o una entrada nuestra no es «llegar al área»). */
+  const nuestros = evs.filter((ev) => ev.teamId === CASTILLA && SOLO_BALON.has(ev.tipo));
+  const suyos = evs.filter((ev) => ev.teamId !== CASTILLA && SOLO_BALON.has(ev.tipo));
   const enArea = (ev) => ev.x >= 83 && ev.y >= 21 && ev.y <= 79;
-  const siguiente = faseDe(Math.min(N - 1, sq.b + 1));
+  const kSig = Math.min(N - 1, sq.b + 1);
+  const siguiente = faseDe(kSig);
+  const seParo = fase[kSig] !== 2;
   const sigueSuya = siguiente >= 4;
   const sigueNuestra = siguiente >= 1 && siguiente <= 3;
   let desenlace;
@@ -1106,14 +1227,14 @@ for (const [i, sq] of tramosSeq.entries()) {
     else if (nuestros.some(enArea)) desenlace = "area";
     else if (nuestros.some((ev) => ev.x >= 67)) desenlace = "ultimoTercio";
     else if (sigueSuya) desenlace = "perdida";
-    else if (!siguiente) desenlace = "parado";
+    else if (seParo) desenlace = "parado";
     else desenlace = "sigue";
   } else {
     if (suyos.some((ev) => ev.tipo === "Goal")) desenlace = "golContra";
     else if (suyos.some((ev) => TIRO.has(ev.tipo))) desenlace = "remateContra";
     else if (suyos.some(enArea)) desenlace = "areaContra";
     else if (sigueNuestra) desenlace = "robo";
-    else if (!siguiente) desenlace = "parado";
+    else if (seParo) desenlace = "parado";
     else desenlace = "sigue";
   }
   /* Los jugadores: posiciones a 2 Hz, carga y carreras rápidas. */
@@ -1143,8 +1264,8 @@ for (const [i, sq] of tramosSeq.entries()) {
     const cierra = (j) => {
       if (corre && corre.n >= HZ) {
         const [u1, w1] = alCampo(g, j, parte);
-        carreras.push([cj, Math.round(corre.u * 10) / 10, Math.round(corre.w * 10) / 10, Math.round(u1 * 10) / 10, Math.round(w1 * 10) / 10, Math.round(corre.vmax * 10) / 10, Math.round((corre.t - ta) * 10) / 10]);
-        if (corre.vmax > SPRINT) sprints++;
+        carreras.push([cj, Math.round(corre.u * 10) / 10, Math.round(corre.w * 10) / 10, Math.round(u1 * 10) / 10, Math.round(w1 * 10) / 10, Math.round(corre.vmax * 10) / 10, Math.round((corre.t - ta) * 10) / 10, corre.nSprint >= HZ ? 1 : 0]);
+        if (corre.nSprint >= HZ) sprints++;
       }
       corre = null;
     };
@@ -1153,19 +1274,22 @@ for (const [i, sq] of tramosSeq.entries()) {
       const j = muestra(g, t0Linea + k / HZ);
       if (j < 1) continue;
       jPrev = j;
+      if (g.v[j] > V_IMPOSIBLE) continue;
       const vv = g.v[j];
-      const dm = Math.max(0, g.odo[j] - g.odo[j - 1]);
+      const dm = pasoM(g, j);
       m += dm;
       if (vv > HSR) hsr += dm;
       if (potencia(vv, g.a[j]) > POT_ALTA) hmld += dm;
-      if (vv > vmax) vmax = vv;
+      const v5 = vSuave(g, j);
+      if (v5 > vmax) vmax = v5;
       if (vv > HSR) {
         if (!corre) {
           const [u0, w0] = alCampo(g, j, parte);
-          corre = { u: u0, w: w0, n: 0, vmax: 0, t: t0Linea + k / HZ };
+          corre = { u: u0, w: w0, n: 0, nSprint: 0, vmax: 0, t: t0Linea + k / HZ };
         }
         corre.n++;
-        if (vv > corre.vmax) corre.vmax = vv;
+        if (vv >= SPRINT) corre.nSprint++;
+        if (v5 > corre.vmax) corre.vmax = v5;
       } else if (corre) cierra(j);
     }
     if (corre && jPrev > 0) cierra(jPrev);
@@ -1173,6 +1297,16 @@ for (const [i, sq] of tramosSeq.entries()) {
   }
   const ids = Object.keys(carga);
   if (!ids.length) continue;
+  /* Dudosa: con 2 o más acciones con balón, el 70 % o más son del equipo que NO tiene la posesión según Hudl. */
+  const delDueno = nuestra ? nuestros.length : suyos.length;
+  const delOtro = nuestra ? suyos.length : nuestros.length;
+  const dudosa = delDueno + delOtro >= 2 && delOtro / (delDueno + delOtro) >= 0.7;
+  /*
+  | El vídeo: ProVision abre el evento de ESE segundo (±1 s) con 8 s antes y 8 después.
+  | Se ata al evento real de Opta más cercano al punto que deja ver la jugada entera.
+  */
+  const ideal = optaDe(parte, ta) + Math.min(6, Math.max(1, sq.dura - 7));
+  const ancla = evs.slice().sort((x, y) => Math.abs(x.segundo - ideal) - Math.abs(y.segundo - ideal))[0];
   /* El bloque (jugadores de campo) al empezar y al acabar, en metros. */
   const bloqueEn = (n) => {
     const ps = ids
@@ -1180,13 +1314,14 @@ for (const [i, sq] of tramosSeq.entries()) {
       .map((id) => pos2[id].slice(n * 3, n * 3 + 3))
       .filter((c) => c.length === 3 && !c.includes("~"))
       .map(decod);
-    if (ps.length < 6) return null;
+    if (ps.length < 7) return null;
     const xs = ps.map((q) => q[0]).sort((a, b) => a - b);
     const ys = ps.map((q) => q[1]).sort((a, b) => a - b);
     return {
-      altura: Math.round((xs[0] / 100) * LARGO),
-      longitud: Math.round(((xs[xs.length - 1] - xs[0]) / 100) * LARGO),
-      anchura: Math.round(((ys[ys.length - 1] - ys[0]) / 100) * ANCHO),
+      /* Línea defensiva = la media de los 4 más retrasados; largo y ancho sin el más extremo de cada lado. */
+      altura: Math.round((xs.slice(0, 4).reduce((a, b) => a + b, 0) / 4 / 100) * LARGO),
+      longitud: Math.round(((xs[xs.length - 2] - xs[1]) / 100) * LARGO),
+      anchura: Math.round(((ys[ys.length - 2] - ys[1]) / 100) * ANCHO),
     };
   };
   const de = ids.filter((id) => puestoDe.get(id) !== "Goalkeeper");
@@ -1199,7 +1334,9 @@ for (const [i, sq] of tramosSeq.entries()) {
     parte,
     minuto: Math.floor(optaDe(parte, ta) / 60),
     seg: optaDe(parte, ta),
-    video: Math.max(BASE[parte] + 1, optaDe(parte, ta) + 2),
+    video: ancla ? ancla.segundo : Math.max(BASE[parte] + 1, ideal),
+    videoExacto: Boolean(ancla),
+    dudosa,
     dura: Math.round(sq.dura * 10) / 10,
     desenlace,
     equipo: {
@@ -1217,6 +1354,8 @@ for (const [i, sq] of tramosSeq.entries()) {
     balon,
   });
 }
+controles.secuencias = { n: secuencias.length, dudosas: secuencias.filter((x) => x.dudosa).length, videoExacto: secuencias.filter((x) => x.videoExacto).length };
+console.log(`Jugadas: ${controles.secuencias.dudosas} de ${controles.secuencias.n} dudosas (Opta contradice a Hudl) · ${controles.secuencias.videoExacto} con el vídeo atado a un evento de Opta`);
 const nombresSeq = Object.fromEntries(fiables.map(({ r }) => [clave.get(r.playerId), { id: r.playerId, nombre: r.nombre, dorsal: r.dorsal ?? null, puesto: r.puesto ?? null }]));
 const docSecuencias = { partido: PARTIDO, fecha: informe.fecha, rival: informe.rival, hecho: informe.hecho, version: 1, codigo: "3 letras por punto: n = x4*500 + y4 en base 64 (ALFA), x4 = (x+10)*4; ~~~ sin dato", campo: { largo: Math.round(LARGO), ancho: Math.round(ANCHO) }, hz: 2, jugadores: nombresSeq, secuencias };
 console.log(`Secuencias: ${secuencias.length} (${Object.entries(secuencias.reduce((a, x) => ((a[x.fase] = (a[x.fase] ?? 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(" · ")}) · ${Math.round(JSON.stringify(docSecuencias).length / 1024)} KB`);

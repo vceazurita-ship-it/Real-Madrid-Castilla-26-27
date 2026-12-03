@@ -2416,6 +2416,19 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-03",
     bloques: [
       {
+        titulo: "Más fiable (03/12/2026, auditoría de datos, de fútbol y de código)",
+        filas: [
+          { que: "Controles antes de guardar", es: "El motor comprueba fuera del ajuste y, si algo falla, no escribe nada: el odómetro de cada GPS frente a su velocidad (±3 %, el portero ±5 %; si no, el jugador queda fuera), los robos y pérdidas de Hudl confirmados por una acción de Opta del nuevo dueño (J14: 92 %; por debajo del 60 % no se publica), Opta↔Hudl contra el azar (85 % frente a 1 %) y distancias de futbolista (7 a 14 km por 90′). Todo se ve en «Cómo se calcula»" },
+          { que: "«Sin balón corremos más», con su intervalo", es: "Además de la media del equipo, jugador a jugador: en la J14, 11 de 11, mediana +24 % e intervalo del 90 % de +22 a +28 %. Si el intervalo tocara el 0, no se afirmaría", cuenta: "Diferencia (sin − con) / con de cada jugador de campo con 5′ o más en cada lado; intervalo por remuestreo (2.000, semilla fija)" },
+          { que: "Medidas más limpias", es: "Los metros sólo cuentan entre muestras seguidas (un hueco no carga el salto del odómetro a una décima); la velocidad máxima es la media de medio segundo; una muestra a más de 36 km/h no cuenta; un sprint en las jugadas es 1 s o más por encima de 25,2 km/h, como en el resto" },
+          { que: "Muestras y comparaciones", es: "Un «por minuto» por fase pide 5′ (antes 2′); los puestos («1.º de 11») sólo entre los de 45′ o más; la reacción tras perder se compara con los de su línea (un central que vigila no presiona como un extremo); el compensatorio dice cuánto HSR le falta a cada suplente frente a los titulares de su línea" },
+          { que: "Jugadas dudosas", es: "Si la mayoría de las acciones con balón de Opta de una jugada son del equipo que, según Hudl, no tiene el balón, la jugada sale marcada (?) y fuera por defecto (J14: 11 de 245). Cada evento de Opta va a una sola jugada y el desenlace sólo cuenta acciones con balón" },
+          { que: "El vídeo de cada jugada", es: "Se ata al evento de Opta más cercano al punto que deja ver la jugada entera (ProVision sólo abre un segundo con evento); si no hay, dice «segundo aproximado»" },
+          { que: "El peor escenario por puesto", es: "En Equipo: la ventana de 1, 3 y 5 minutos más exigente de cada línea en metros, HSR y carga alta (m/min), con quién, y la frase para una tarea de 3′. Entre los de 45′ o más", cuenta: "Ventanas móviles por parte sobre las décimas del GPS" },
+          { que: "¿Se cae el equipo?", es: "En Equipo: metros y HSR por minuto del 0′-15′ frente al 75′-90′ de los que jugaron el partido entero, con el balón en juego de cada tramo al lado (si se juega menos, se corre menos sin estar cansado), y los 5′ siguientes a su minuto más exigente frente a su media" },
+        ],
+      },
+      {
         titulo: "Jugadas: cada secuencia en el campo (03/12/2026)",
         filas: [
           { que: "Qué es una jugada", es: "Un tramo seguido de balón en juego con la misma fase: ataque organizado, tras robar, ABP a favor, defensa organizada, tras perder, ABP en contra. De 4 s o más (3 s las transiciones). En la J14, 245", cuenta: "La fase de cada décima sale de Hudl (balón en juego, posesiones, ABP) y del reloj ya comprobado; el motor (scripts/condicional/gps-partido.mjs, apartado 9) corta los tramos y los guarda en condicional:secuencias:<partido>" },

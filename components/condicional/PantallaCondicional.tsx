@@ -46,6 +46,7 @@ import {
   nombresCortos,
   pct,
   puestoEn,
+  mediana,
   type ClaveMomento,
   type FilaIndice,
   type IndiceCondicional,
@@ -277,7 +278,7 @@ function Cabecera({ p, otros }: { p: PartidoCondicional; otros: FilaIndice[] }) 
         titulo="Sin balón corremos"
         valor={`${pct(sinB.mMin, conB.mMin) > 0 ? "+" : ""}${pct(sinB.mMin, conB.mMin)} %`}
         acento={NARANJA}
-        pie={`${fmt(sinB.mMin)} m/min sin balón · ${fmt(conB.mMin)} con balón${sens ? ` · se mantiene aunque el reloj se mueva 2 s (de +${fmt(Math.min(sens.menos2.brecha, sens.mas2.brecha), 0)} a +${fmt(Math.max(sens.menos2.brecha, sens.mas2.brecha), 0)} %)` : ""}`}
+        pie={`${fmt(sinB.mMin)} m/min sin balón · ${fmt(conB.mMin)} con balón${p.controles?.brecha?.ic90 ? ` · ${p.controles.brecha.aFavor} de ${p.controles.brecha.n} jugadores; intervalo del 90 %: +${fmt(p.controles.brecha.ic90[0], 0)} a +${fmt(p.controles.brecha.ic90[1], 0)} %` : sens ? ` · se mantiene aunque el reloj se mueva 2 s (de +${fmt(Math.min(sens.menos2.brecha, sens.mas2.brecha), 0)} a +${fmt(Math.max(sens.menos2.brecha, sens.mas2.brecha), 0)} %)` : ""}`}
       />
       <Cifra titulo="Certeza de los relojes" valor={`±${fmt(Math.max(...p.relojes.gpsOpta.map((r) => r.err)), 1)} m`} acento={VERDE} pie={`GPS frente a Opta en ${p.relojes.gpsOpta.reduce((s, r) => s + r.n, 0)} acciones · reloj fijado al segundo · confianza alta`} />
     </div>
@@ -338,12 +339,22 @@ function QueToca({ p, abre }: { p: PartidoCondicional; abre: (id: string) => voi
   const cortos = p.jugadores.filter((j) => j.jugo && j.fiable && j.puesto !== "Goalkeeper" && j.momentos!.total.min < 45);
   const ataque = mediaEquipo(p.jugadores, "ataqueOrg");
   const tdef = mediaEquipo(p.jugadores, "transDef");
-  /* El mismo corte que se dice: más de un 15 % por debajo de la media del equipo en «Reacción tras perder». */
-  const lentos = campo.filter((j) => j.momentos!.transDef.min >= MIN_MUESTRA && (j.momentos!.transDef.hmldMin ?? 0) < tdef.hmldMin * 0.85);
+  /*
+  | Reacción tras perder, DENTRO DE SU LÍNEA (auditoría de fútbol, 03/12/2026): un
+  | central o un pivote que vigila no presiona como un extremo. Más de un 15 % por
+  | debajo de la mediana de los de su línea (con 3 o más de esa línea; si no, del equipo).
+  */
+  const refTdef = (j: JugadorCondicional) => {
+    const misma = campo.filter((x) => x.puesto === j.puesto && x.momentos!.transDef.min >= MIN_MUESTRA).map((x) => x.momentos!.transDef.hmldMin ?? 0);
+    return misma.length >= 3 ? (mediana(misma) ?? tdef.hmldMin) : tdef.hmldMin;
+  };
+  const lentos = campo.filter((j) => j.momentos!.transDef.min >= MIN_MUESTRA && (j.momentos!.transDef.hmldMin ?? 0) < refTdef(j) * 0.85);
   const nc = nombresCortos(p.jugadores.map((x) => x.nombre));
-  /* La referencia para compensar: la mediana de HSR de los que jugaron 60′ o más. */
-  const hsrLargos = largos.map((j) => j.momentos!.total.hsr).sort((a, b) => a - b);
-  const refHsr = hsrLargos.length ? hsrLargos[Math.floor(hsrLargos.length / 2)] : null;
+  /* Lo que le falta a cada suplente: el HSR (m) de los de su línea que jugaron 60′ o más, menos el suyo (auditoría: no mezclar centrales con extremos). */
+  const faltaHsr = (j: JugadorCondicional) => {
+    const ref = mediana(largos.filter((x) => x.puesto === j.puesto).map((x) => x.momentos!.total.hsr)) ?? mediana(largos.map((x) => x.momentos!.total.hsr));
+    return ref == null ? null : Math.max(0, ref - j.momentos!.total.hsr);
+  };
   const lista = (js: JugadorCondicional[], extra?: (j: JugadorCondicional) => string) =>
     js.map((j, i) => (
       <span key={j.playerId}>
@@ -359,12 +370,12 @@ function QueToca({ p, abre }: { p: PartidoCondicional; abre: (id: string) => voi
       texto: (
         <>
           {largos.length} jugaron 60′ o más; los de más carga alta (HMLD): {lista(largos.slice(0, 3), (j) => `${fmt(j.momentos!.total.hmld)} m`)}.
-          {cortos.length ? <> Con menos de 45′: {lista(cortos, (j) => `(${fmt(j.momentos!.total.min)}′)`)}.</> : null}
+          {cortos.length ? <> Con menos de 45′: {lista(cortos, (j) => `(${fmt(j.momentos!.total.min)}′${faltaHsr(j) != null ? `, le faltan ${fmt(faltaHsr(j))} m de HSR frente a su línea` : ""})`)}.</> : null}
         </>
       ),
       accion: (
         <>
-          MD+1: recuperación para los de 60′ o más{cortos.length && refHsr != null ? `; compensatorio para los de menos de 45′ hasta acercarse a ${fmt(refHsr)} m de HSR (la mediana de los titulares)` : ""}.{" "}
+          Primer día tras el partido: recuperación para los de 60′ o más{cortos.length ? "; compensatorio para los de menos de 45′ con lo que les falta de HSR frente a los titulares de su línea" : ""}.{" "}
           <Link href="/microcycles" className="text-[#C8A96B] underline-offset-2 hover:underline">Abrir el microciclo →</Link>
         </>
       ),
@@ -375,7 +386,7 @@ function QueToca({ p, abre }: { p: PartidoCondicional; abre: (id: string) => voi
       texto: (
         <>
           En los {p.reglas.transicion} s tras perder, la carga alta (HMLD) es {fmt(tdef.hmldMin / Math.max(0.1, ataque.hmldMin), 1)} veces la del ataque organizado ({fmt(tdef.hmldMin, 1)} frente a {fmt(ataque.hmldMin, 1)} m/min, en {p.equipo.perdidasEnJuego} pérdidas).
-          {lentos.length ? <> Más de un 15 % por debajo del equipo al reaccionar: {lista(lentos, (j) => `(${fmt(j.momentos!.transDef.hmldMin, 1)})`)}.</> : null}
+          {lentos.length ? <> Más de un 15 % por debajo de los de su línea al reaccionar: {lista(lentos, (j) => `(${fmt(j.momentos!.transDef.hmldMin, 1)} frente a ${fmt(refTdef(j), 1)})`)}.</> : null}
         </>
       ),
       accion: (
@@ -386,6 +397,7 @@ function QueToca({ p, abre }: { p: PartidoCondicional; abre: (id: string) => voi
       ),
     });
   const sens = p.relojes.pruebas?.sensibilidad;
+  const br = p.controles?.brecha;
   const conB = mediaEquipo(p.jugadores, "conBalon");
   const sinB = mediaEquipo(p.jugadores, "sinBalon");
   if (conB.min && sinB.min)
@@ -394,7 +406,7 @@ function QueToca({ p, abre }: { p: PartidoCondicional; abre: (id: string) => voi
       texto: (
         <>
           {fmt(sinB.mMin)} m/min sin balón frente a {fmt(conB.mMin)} con balón ({pct(sinB.mMin, conB.mMin) > 0 ? "+" : ""}
-          {pct(sinB.mMin, conB.mMin)} %){sens ? `, y se mantiene moviendo el reloj ±2 s (${fmt(sens.menos2.brecha, 0)} a ${fmt(sens.mas2.brecha, 0)} %)` : ""}. Con {fmt(p.equipo.enJuegoMin)}′ de balón en juego, el {Math.round((((p.equipo.fases?.ataqueOrg ?? 0) + (p.equipo.fases?.transOf ?? 0) + (p.equipo.fases?.abpOf ?? 0)) / Math.max(1, p.equipo.enJuegoMin)) * 100)} % con el balón.
+          {pct(sinB.mMin, conB.mMin)} %){br?.ic90 ? `; jugador a jugador, ${br.aFavor} de ${br.n} corren más sin balón (mediana +${fmt(br.mediana, 0)} %, intervalo del 90 % de +${fmt(br.ic90[0], 0)} a +${fmt(br.ic90[1], 0)} %)` : ""}{sens ? `, y se mantiene moviendo el reloj ±2 s` : ""}. Con {fmt(p.equipo.enJuegoMin)}′ de balón en juego, el {Math.round((((p.equipo.fases?.ataqueOrg ?? 0) + (p.equipo.fases?.transOf ?? 0) + (p.equipo.fases?.abpOf ?? 0)) / Math.max(1, p.equipo.enJuegoMin)) * 100)} % con el balón.
         </>
       ),
       accion: (
@@ -469,9 +481,183 @@ function VistaEquipo({ p, abre, otros }: { p: PartidoCondicional; abre: (id: str
         </div>
         <LecturaHuella con={sumaHuellas(p.jugadores, "conBalon")} sin={sumaHuellas(p.jugadores, "sinBalon")} largo={p.relojes.gpsOpta[0]?.largo} ancho={p.relojes.gpsOpta[0]?.ancho} quien="El equipo" />
       </Panel>
+      <div className="grid gap-5 xl:grid-cols-[1.25fr_1fr]">
+        <Panel id="peor" title="El peor escenario por puesto" subtitle="La ventana de 1, 3 y 5 minutos más exigente de cada línea (m/min): la intensidad objetivo de una tarea de esa duración" icon={Target}>
+          <PeorEscenario p={p} abre={abre} />
+        </Panel>
+        <Panel id="fatiga" title="¿Se cae el equipo?" subtitle="Los que jugaron el partido entero: el primer cuarto de hora frente al último, y los 5 minutos después de su minuto más exigente" icon={TrendingUp}>
+          <Fatiga p={p} />
+        </Panel>
+      </div>
       <Panel id="numeros" title="Todos los números" subtitle="Por jugador; el dorado, contra el resto de jugadores de campo (más intenso = más alto). Los minutos son los del GPS, con descuento." icon={Timer} bodyClassName="p-0">
         <Tabla p={p} abre={abre} />
       </Panel>
+    </div>
+  );
+}
+
+/*
+| EL PEOR ESCENARIO POR PUESTO (03/12/2026, el experto de fútbol): para dar a una
+| tarea de 1, 3 o 5 minutos su intensidad objetivo. El máximo de cada línea entre
+| los de campo con GPS fiable y 45′ o más (con menos, más ventanas = sesgo), y quién.
+*/
+const VENTANAS: { k: "m" | "ai" | "hm"; t: string; claves: ["m1" | "ai1" | "hm1", "m3" | "ai3" | "hm3", "m5" | "ai5" | "hm5"] }[] = [
+  { k: "m", t: "Metros", claves: ["m1", "m3", "m5"] },
+  { k: "ai", t: "HSR", claves: ["ai1", "ai3", "ai5"] },
+  { k: "hm", t: "HMLD", claves: ["hm1", "hm3", "hm5"] },
+];
+function PeorEscenario({ p, abre }: { p: PartidoCondicional; abre: (id: string) => void }) {
+  const js = p.jugadores.filter((j) => deCampo(j) && j.momentos!.total.min >= 45 && j.picos);
+  const nc = nombresCortos(p.jugadores.map((x) => x.nombre));
+  const lineas = ["Defender", "Midfielder", "Attacker"].map((l) => ({ l, js: js.filter((j) => j.puesto === l) })).filter((x) => x.js.length);
+  if (!lineas.length || !js.some((j) => j.picos?.m3 != null)) return <p className="text-sm text-white/55">Falta volver a procesar el partido para tener las ventanas de 3′ y de carga alta.</p>;
+  const mejor = (lista: JugadorCondicional[], c: string) => {
+    let top: { j: JugadorCondicional; v: number } | null = null;
+    for (const j of lista) {
+      const v = (j.picos as Record<string, number | null | undefined>)[c];
+      if (v != null && (!top || v > top.v)) top = { j, v };
+    }
+    return top;
+  };
+  const medios = lineas.find((x) => x.l === "Midfielder") ?? lineas[0];
+  const ej3 = mejor(medios.js, "m3");
+  const ej3h = mejor(medios.js, "ai3");
+  return (
+    <div className="space-y-3">
+      <div className="-mx-1 overflow-x-auto px-1">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="text-[11px] uppercase tracking-[0.12em] text-white/45">
+              <th className="py-1 text-left font-medium">Línea</th>
+              {VENTANAS.map((v) => (
+                <th key={v.k} colSpan={3} className="py-1 text-center font-medium">
+                  {v.t}
+                </th>
+              ))}
+            </tr>
+            <tr className="text-[11px] text-white/40">
+              <th />
+              {VENTANAS.flatMap((v) => ["1′", "3′", "5′"].map((d) => <th key={v.k + d} className="py-1 text-right font-normal">{d}</th>))}
+            </tr>
+          </thead>
+          <tbody>
+            {lineas.map(({ l, js: lj }) => (
+              <tr key={l} className="border-t border-white/[0.06]">
+                <td className="py-2 pr-2 text-white/80">
+                  {PUESTO_ES[l]}s <span className="text-xs text-white/40">({lj.length})</span>
+                </td>
+                {VENTANAS.flatMap((v) =>
+                  v.claves.map((c) => {
+                    const top = mejor(lj, c);
+                    return (
+                      <td key={c} className="py-2 text-right tabular-nums">
+                        {top ? (
+                          <button type="button" onClick={() => abre(top.j.playerId)} title={`${top.j.nombre}: ${fmt(top.v, 1)} m/min`} className="text-white hover:text-[#C8A96B]">
+                            {fmt(top.v, v.k === "m" ? 0 : 1)}
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    );
+                  }),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {ej3 && ej3h && (
+        <p className="text-sm text-white/70">
+          Una tarea de 3′ para {PUESTO_ES[medios.l]?.toLowerCase()}s que reproduzca lo peor del partido: <b className="text-white">{fmt(ej3.v)} m/min</b> ({nc.get(ej3.j.nombre)}) y <b className="text-white">{fmt(ej3h.v, 1)} m/min de HSR</b> ({nc.get(ej3h.j.nombre)}).
+        </p>
+      )}
+      <p className="text-xs text-white/45">El máximo de la línea entre los de 45′ o más (al pasar el ratón, quién; tocándolo, su vista). Con un solo partido es una foto: con las jornadas saldrá el percentil 90 de cada puesto.</p>
+    </div>
+  );
+}
+
+/*
+| ¿SE CAE EL EQUIPO? (03/12/2026, el experto de fútbol): del 0′ al 15′ frente al
+| 75′-90′, de los que jugaron el partido entero, y los 5′ siguientes a su minuto
+| más exigente frente a su media (fatiga momentánea). Con el balón en juego de
+| cada tramo al lado: si se juega menos, se corre menos sin estar cansado.
+*/
+function Fatiga({ p }: { p: PartidoCondicional }) {
+  const enteros = p.jugadores.filter((j) => deCampo(j) && j.momentos!.total.min >= 85 && j.porMinuto?.length);
+  if (enteros.length < 3) return <p className="text-sm text-white/55">Hacen falta 3 jugadores de campo con el partido entero.</p>;
+  const tramo = (j: JugadorCondicional, parte: number, desde: number, hasta: number) => {
+    const fil = j.porMinuto!.filter(([pa, mi]) => pa === parte && mi >= desde && mi < hasta);
+    return fil.length ? { m: fil.reduce((a, x) => a + x[2], 0) / fil.length, hsr: fil.reduce((a, x) => a + x[3], 0) / fil.length } : null;
+  };
+  const media = (xs: (number | null)[]) => {
+    const v = xs.filter((x): x is number => x != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const ini = enteros.map((j) => tramo(j, 1, 0, 15));
+  const fin = enteros.map((j) => tramo(j, 2, 75, 90));
+  const mIni = media(ini.map((x) => x?.m ?? null));
+  const mFin = media(fin.map((x) => x?.m ?? null));
+  const hIni = media(ini.map((x) => x?.hsr ?? null));
+  const hFin = media(fin.map((x) => x?.hsr ?? null));
+  const juego = (parte: number, desde: number, hasta: number) => {
+    const fil = p.equipo.linea.filter(([pa, mi]) => pa === parte && mi >= desde && mi < hasta);
+    const en = fil.reduce((a, x) => a + x[2] + x[3], 0);
+    const tot = fil.reduce((a, x) => a + x[2] + x[3] + x[4], 0);
+    return tot ? Math.round((en / tot) * 100) : null;
+  };
+  const jIni = juego(1, 0, 15);
+  const jFin = juego(2, 75, 90);
+  /* Tras su pico: los 5 minutos siguientes a su minuto más exigente, frente a su media del partido. */
+  const tras = enteros
+    .map((j) => {
+      const d = j.picos?.donde;
+      if (!d) return null;
+      const despues = tramo(j, d.parte, d.minuto + 1, d.minuto + 6);
+      return despues ? (despues.m - j.momentos!.total.mMin) / j.momentos!.total.mMin : null;
+    })
+    .filter((x): x is number => x != null);
+  const caidaTras = tras.length ? (tras.reduce((a, b) => a + b, 0) / tras.length) * 100 : null;
+  const dM = mIni && mFin ? Math.round(((mFin - mIni) / mIni) * 100) : null;
+  const dH = hIni && hFin ? Math.round(((hFin - hIni) / hIni) * 100) : null;
+  const filas: [string, number | null, number | null, number | null, number][] = [
+    ["Metros por minuto", mIni, mFin, dM, 0],
+    ["HSR por minuto", hIni, hFin, dH, 1],
+  ];
+  const balonCae = jIni != null && jFin != null && jFin < jIni - 10;
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 gap-y-2 text-sm">
+        <span className="text-[11px] uppercase tracking-[0.12em] text-white/45" />
+        <span className="text-right text-[11px] uppercase tracking-[0.12em] text-white/45">0′-15′</span>
+        <span className="text-right text-[11px] uppercase tracking-[0.12em] text-white/45">75′-90′</span>
+        <span className="text-right text-[11px] uppercase tracking-[0.12em] text-white/45">Cambio</span>
+        {filas.map(([t, a, b, d, dec]) => (
+          <div key={t} className="contents">
+            <span className="text-white/75">{t}</span>
+            <span className="text-right tabular-nums text-white">{fmt(a, dec)}</span>
+            <span className="text-right tabular-nums text-white">{fmt(b, dec)}</span>
+            <span className="text-right font-semibold tabular-nums" style={{ color: d == null ? undefined : d <= -10 ? ROJO : d >= 0 ? VERDE : NARANJA }}>
+              {d == null ? "—" : `${d > 0 ? "+" : ""}${d} %`}
+            </span>
+          </div>
+        ))}
+        <span className="text-white/50">Balón en juego</span>
+        <span className="text-right tabular-nums text-white/60">{jIni ?? "—"} %</span>
+        <span className="text-right tabular-nums text-white/60">{jFin ?? "—"} %</span>
+        <span />
+      </div>
+      <p className="text-sm text-white/70">
+        {dM == null
+          ? null
+          : dM <= -10
+            ? balonCae
+              ? `Se corre un ${-dM} % menos al final, pero también hay menos balón en juego (${jFin} % frente a ${jIni} %): no es sólo cansancio.`
+              : `Se corre un ${-dM} % menos al final con el mismo balón en juego: hay caída física.`
+            : `El equipo aguanta: al final se corre ${dM >= 0 ? "igual o más" : `sólo un ${-dM} % menos`} que al principio.`}{" "}
+        {caidaTras != null ? `Tras su minuto más exigente, los 5 siguientes van un ${Math.abs(Math.round(caidaTras))} % ${caidaTras < 0 ? "por debajo" : "por encima"} de su media.` : ""}
+      </p>
+      <p className="text-xs text-white/45">{enteros.length} jugadores de campo con el partido entero y GPS fiable. Un solo partido: tendencia.</p>
     </div>
   );
 }
@@ -1145,7 +1331,8 @@ function VistaJugador({ p, js, id, setId, otros }: { p: PartidoCondicional; js: 
   const pHsr = puestoEn(p.jugadores, j.playerId, (x) => x.momentos!.total.hsrMin);
   const pHmld = puestoEn(p.jugadores, j.playerId, (x) => x.momentos!.total.hmldMin ?? 0);
   const pVmax = puestoEn(p.jugadores, j.playerId, (x) => x.momentos!.total.vmax);
-  const comparable = deCampo(j);
+  /* Rankings y referencias sólo con 45′ o más (auditoría): por debajo, una foto corta. */
+  const comparable = deCampo(j) && M.total.min >= 45;
   const dif = pct(M.sinBalon.mMin, M.conBalon.mMin);
   const difEq = pct(mediaEquipo(p.jugadores, "sinBalon").mMin, mediaEquipo(p.jugadores, "conBalon").mMin);
   const enJugada = porMinutoSeguro(M.yoConBalon, "mMin", MIN_MUESTRA_JUGADA);
@@ -1228,7 +1415,7 @@ function VistaJugador({ p, js, id, setId, otros }: { p: PartidoCondicional; js: 
       </div>
       {comparable && (
         <p className="-mt-2 text-xs text-white/45">
-          «1.º de {pTot.de}»: entre los {pTot.de} jugadores de campo con GPS fiable de este partido. La referencia de su línea es la mediana de los que jugaron 45′ o más{mlM ? ` (${mlM.n}${mlM.n < 5 ? ", tendencia" : ""})` : ""}.
+          «1.º de {pTot.de}»: entre los {pTot.de} jugadores de campo con GPS fiable y 45′ o más de este partido.{otros.length ? "" : " Es un solo partido: una foto, no su perfil."} La referencia de su línea es la mediana de los que jugaron 45′ o más{mlM ? ` (${mlM.n}${mlM.n < 5 ? ", tendencia" : ""})` : ""}.
         </p>
       )}
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
@@ -1515,6 +1702,9 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
   const fuera = p.jugadores.filter((j) => j.jugo && !j.fiable);
   const conGps = p.jugadores.filter((j) => j.jugo).length;
   const fiable = relojOk && hudlOk;
+  const ct = p.controles;
+  const azares = Object.values(h).map((x) => x.alAzar).filter((x): x is number => x != null);
+  const hudlAzar = azares.length ? Math.max(...azares) : null;
   const eq = mediaEquipo(p.jugadores, "total");
   const f = p.equipo.fases;
   const enFases = f ? Object.values(f).reduce((x, y) => x + (y ?? 0), 0) : 0;
@@ -1525,6 +1715,11 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
         pr.coherenciaPosesion >= 80,
         !pr.jugadoresFuera.length,
         Math.sign(pr.sensibilidad.menos2.brecha) === Math.sign(pr.sensibilidad.mas2.brecha),
+        ...(ct?.odometro ? [ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5)] : []),
+        ...(ct?.cambiosOpta?.pct != null ? [ct.cambiosOpta.pct >= 80] : []),
+        ...(hudlAzar != null ? [hudlAzar < 20] : []),
+        ...(ct?.rango ? [!ct.rango.fuera.length] : []),
+        ...(ct?.secuencias ? [ct.secuencias.dudosas / Math.max(1, ct.secuencias.n) < 0.1] : []),
       ]
     : [];
   return (
@@ -1582,7 +1777,33 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
             </Prueba>
             <Prueba ok={pasan[pasan.length - 1]} titulo="La conclusión no depende de un segundo:">
               «sin balón corremos más» sale +{fmt(pr.sensibilidad.cero.brecha, 0)} %, y con el vídeo 2 s antes o después, entre +{fmt(Math.min(pr.sensibilidad.menos2.brecha, pr.sensibilidad.mas2.brecha), 0)} y +{fmt(Math.max(pr.sensibilidad.menos2.brecha, pr.sensibilidad.mas2.brecha), 0)} %.
+              {ct?.brecha?.ic90 ? ` Jugador a jugador: ${ct.brecha.aFavor} de ${ct.brecha.n}, mediana +${fmt(ct.brecha.mediana, 0)} % (intervalo del 90 %, +${fmt(ct.brecha.ic90[0], 0)} a +${fmt(ct.brecha.ic90[1], 0)} %; si tocara el 0, no se afirmaría).` : ""}
             </Prueba>
+            {ct?.odometro && (
+              <Prueba ok={ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5)} titulo="Los metros cuadran con la velocidad:">
+                el odómetro de cada GPS y su velocidad dan lo mismo con un {fmt(Math.abs(ct.odometro.peor), 1)} % de diferencia en el peor caso (tope: 3 %, el portero 5 %; si no, el jugador queda fuera).
+              </Prueba>
+            )}
+            {ct?.cambiosOpta?.pct != null && (
+              <Prueba ok={ct.cambiosOpta.pct >= 80} titulo="Los robos y pérdidas los confirma Opta:">
+                {ct.cambiosOpta.conOpta} de {ct.cambiosOpta.n} cambios de posesión de Hudl tienen una acción del nuevo dueño en Opta en esos segundos ({ct.cambiosOpta.pct} %; por debajo del 60 % no se publica).
+              </Prueba>
+            )}
+            {hudlAzar != null && (
+              <Prueba ok={hudlAzar < 20} titulo="No cuadran por casualidad:">
+                con el vídeo corrido 15 o 30 s, Opta y Hudl sólo coincidirían en el {hudlAzar} % (con la hora buena, {Math.min(...hudl.map((x) => x.cuadran))} %).
+              </Prueba>
+            )}
+            {ct?.rango && (
+              <Prueba ok={!ct.rango.fuera.length} titulo="Distancias de futbolista:">
+                {ct.rango.fuera.length ? `fuera de 7 a 14 km por 90′: ${ct.rango.fuera.map((x) => `${x.nombre} (${fmt(x.por90)} m)`).join(", ")}.` : "todos los de campo con 45′ o más, entre 7 y 14 km por 90′."}
+              </Prueba>
+            )}
+            {ct?.secuencias && (
+              <Prueba ok={ct.secuencias.dudosas / Math.max(1, ct.secuencias.n) < 0.1} titulo="Las jugadas cuadran con Opta:">
+                en {ct.secuencias.dudosas} de {ct.secuencias.n} jugadas la mayoría de acciones con balón son del otro equipo; salen marcadas como dudosas y fuera por defecto.
+              </Prueba>
+            )}
           </ul>
         </details>
       )}

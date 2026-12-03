@@ -67,7 +67,7 @@ export type JugadorCondicional = {
   /** Velocidad media (km/h) en cada segundo 0-10 tras perder y tras robar; n = cuántas veces. */
   curvas?: { perdida: { v: (number | null)[]; n: number }; robo: { v: (number | null)[]; n: number } };
   /** El peor momento: m/min y m/min AI en la mejor ventana de 1 y de 5 minutos. */
-  picos?: { m1: number | null; m5: number | null; ai1: number | null; ai5: number | null; donde?: { parte: number; minuto: number; con: number; sin: number; parado: number } | null };
+  picos?: { m1: number | null; m5: number | null; ai1: number | null; ai5: number | null; m3?: number | null; ai3?: number | null; hm1?: number | null; hm3?: number | null; hm5?: number | null; donde?: { parte: number; minuto: number; con: number; sin: number; parado: number } | null };
   huecosS?: number;
   /** Segundos por casilla (16×10, x de 0 a 100 atacando hacia la derecha). */
   huella?: { conBalon: number[]; sinBalon: number[] };
@@ -88,6 +88,14 @@ export type PruebasReloj = {
   sensibilidad: Record<"menos2" | "cero" | "mas2", { con: number; sin: number; brecha: number }>;
 };
 
+export type Controles = {
+  odometro?: { tolerancia: number; peor: number; jugadores: { playerId: string; nombre: string; dif: number }[] };
+  rango?: { fuera: { nombre: string; por90: number }[] };
+  cambiosOpta?: { n: number; conOpta: number; pct: number | null };
+  brecha?: { n: number; mediana: number | null; ic90: [number, number] | null; aFavor: number };
+  secuencias?: { n: number; dudosas: number; videoExacto: number };
+};
+
 export type PartidoCondicional = {
   partido: string;
   carpeta: string;
@@ -100,7 +108,9 @@ export type PartidoCondicional = {
   hecho: string;
   version: number;
   fuentes: Record<string, string>;
-  relojes: { gpsOpta: RelojGpsOpta[]; optaHudl: Record<string, { s: number; cuadran: number; n: number }>; pruebas?: PruebasReloj };
+  relojes: { gpsOpta: RelojGpsOpta[]; optaHudl: Record<string, { s: number; cuadran: number; n: number; alAzar?: number }>; pruebas?: PruebasReloj };
+  /** Controles fuera del ajuste (03/12/2026, auditoría). */
+  controles?: Controles;
   reglas: { bandas: number[]; hsr: number; sprint: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number; potenciaAlta?: number };
   momentos: Record<ClaveMomento, string>;
   /** linea: [parte, minuto, segundos con balón, sin balón, parado]. */
@@ -171,9 +181,19 @@ export function mediaEquipo(jugadores: JugadorCondicional[], clave: ClaveMomento
 }
 
 /** Puesto (1 = el que más) de un jugador en una métrica entre los de campo fiables. */
+/* Sólo entre los que jugaron 45′ o más (auditoría, 03/12/2026): un suplente de 8′ no puede ser «1.º» por minuto. Puesto 0 = sin puesto. */
+export const MIN_RANKING = 45;
 export function puestoEn(jugadores: JugadorCondicional[], id: string, valor: (j: JugadorCondicional) => number) {
-  const lista = jugadores.filter(deCampo).map((j) => ({ id: j.playerId, v: valor(j) })).sort((a, b) => b.v - a.v);
+  const lista = jugadores.filter((j) => deCampo(j) && j.momentos!.total.min >= MIN_RANKING).map((j) => ({ id: j.playerId, v: valor(j) })).sort((a, b) => b.v - a.v);
   return { puesto: lista.findIndex((x) => x.id === id) + 1, de: lista.length };
+}
+
+/** La mediana de verdad (con un número par, la media de los dos del centro). */
+export function mediana(xs: number[]) {
+  const v = [...xs].sort((a, b) => a - b);
+  if (!v.length) return null;
+  const h = Math.floor(v.length / 2);
+  return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
 }
 
 export const PUESTO_ES: Record<string, string> = { Goalkeeper: "Portero", Defender: "Defensa", Midfielder: "Centrocampista", Attacker: "Delantero" };
@@ -181,8 +201,8 @@ export const PUESTO_ES: Record<string, string> = { Goalkeeper: "Portero", Defend
 export const fmt = (n: number | null | undefined, dec = 0) =>
   n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-/* Por debajo de esto, un «por minuto» es ruido (revisión de los expertos): se enseña el absoluto. */
-export const MIN_MUESTRA = 2;
+/* Por debajo de esto, un «por minuto» es ruido: 5′ (auditoría de datos y de fútbol, 03/12/2026; antes 2′). */
+export const MIN_MUESTRA = 5;
 export const MIN_MUESTRA_JUGADA = 1;
 
 /**
