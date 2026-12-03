@@ -39,6 +39,11 @@ echo --- Video de los jugadores del proximo rival (Opta) · %DATE% %TIME% --- >>
 call node scripts\opta-clips-jugador.mjs >> "%LOG%" 2>&1
 if errorlevel 1 echo AVISO: el video de los jugadores rivales no ha terminado ^(codigo !errorlevel!^); sigue en la siguiente pasada >> "%LOG%"
 
+echo. >> "%LOG%"
+echo --- Condicional: GPS de la jornada por momentos (CONDICIONAL) · %DATE% %TIME% --- >> "%LOG%"
+call node scripts\condicionall-dia.mjs >> "%LOG%" 2>&1
+if errorlevel 1 echo AVISO: el GPS de la jornada no ha terminado ^(codigo !errorlevel!^); sigue en la siguiente pasada >> "%LOG%"
+
 echo TERMINADO · %DATE% %TIME% >> "%LOG%"
 
 rem Los registros de mas de 30 dias, fuera.
