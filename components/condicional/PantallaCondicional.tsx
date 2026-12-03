@@ -406,10 +406,14 @@ function Pulso({ p }: { p: PartidoCondicional }) {
   if (!ritmo.length) return null;
   const maxR = Math.max(170, ...ritmo.map((r) => r.m));
   const yR = (v: number) => H - 16 - (v / maxR) * (H - 44);
-  const camino = ritmo.map((r, i) => `${i && (r.parte !== ritmo[i - 1].parte || r.mi !== ritmo[i - 1].mi + 1) ? "M" : i ? "L" : "M"}${x(r.parte, r.mi) + bw / 2},${yR(r.m)}`).join(" ");
-  /* Sólo minutos enteros de juego: ni el último de cada parte (descuento a medias) ni minutos con menos de 55 s. */
+  /* La línea, sin los dos últimos minutos de cada parte: el pitido llega a mitad de minuto y caería a 0 sin que el ritmo baje. */
   const ultimoDe = (parte: number) => Math.max(...lin.filter((l) => l[0] === parte).map((l) => l[1]));
-  const llenos = ritmo.filter((r) => r.mi !== ultimoDe(r.parte) && lin.find((l) => l[0] === r.parte && l[1] === r.mi && l[2] + l[3] + l[4] >= 55));
+  const enLinea = ritmo.filter((r) => r.mi < ultimoDe(r.parte) - 1);
+  const camino = enLinea.map((r, i) => `${i && (r.parte !== enLinea[i - 1].parte || r.mi !== enLinea[i - 1].mi + 1) ? "M" : i ? "L" : "M"}${x(r.parte, r.mi) + bw / 2},${yR(r.m)}`).join(" ");
+  /* Sólo minutos enteros de juego: ni el último de cada parte (descuento a medias) ni minutos con menos de 55 s. */
+  /* Ni los dos últimos de cada parte (el pitido llega a mitad de minuto y los jugadores ya paran) ni los que tienen menos de la mitad del equipo con dato. */
+  const nMax = Math.max(...ritmo.map((r) => r.n));
+  const llenos = ritmo.filter((r) => r.mi < ultimoDe(r.parte) - 1 && r.n >= nMax / 2 && lin.find((l) => l[0] === r.parte && l[1] === r.mi && l[2] + l[3] + l[4] >= 55));
   const pico = llenos.reduce((a, b) => (b.m > a.m ? b : a), llenos[0] ?? ritmo[0]);
   const valle = llenos.reduce((a, b) => (b.m < a.m ? b : a), llenos[0] ?? ritmo[0]);
   /* El tramo de más sufrimiento: 5 minutos seguidos con más segundos del rival con el balón. */
