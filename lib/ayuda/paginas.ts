@@ -3178,8 +3178,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-02",
+    revisada: "2026-12-04",
     bloques: [
+      {
+        titulo: "Legible en cualquier pantalla (04/12/2026)",
+        filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
+      },
       {
         titulo: "Lo nuevo (02/12/2026): el portero, tiros que recibe frente a goles que evita",
         filas: [
@@ -6157,8 +6161,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 2 minutos (la selección apunta a 2 min; con la pausa y el haz puede pasar un poco) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-12-03",
+    revisada: "2026-12-04",
     bloques: [
+      {
+        titulo: "Legible en cualquier pantalla (04/12/2026)",
+        filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
+      },
       {
         titulo: "Lo nuevo (03/12/2026): marcar sin desplazarse",
         filas: [
@@ -6227,8 +6235,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Todas las acciones de Cestero, Sergio Martínez, Roberto Martín y el que juegue de 10 en cada partido del Castilla, clip a clip, con la carátula del club y sus números del partido; se pasan con las flechas y se descargan sueltos, todos o en un vídeo completo.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): el evento a evento del partido y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-castilla.mjs tras cada partido; los números de la carátula, de opta:castilla-partidos (la descarga de Opta). Los vídeos van a B2 en la carpeta privado/ y los datos al documento opta:clips-castilla; ni el documento (vetado en /api/docs) ni los vídeos (/api/video) se sirven a quien no sea el administrador. Lo nuevo se ve sin publicar la web: la página lee el documento en cada visita. Lo editado a mano va a opta:clips-castilla-edicion (por /api/opta/clips-edicion) y lo monta el ordenador del club con el encargo clips-video (scripts/opta-clips-castilla-edicion.mjs).",
-    revisada: "2026-12-03",
+    revisada: "2026-12-04",
     bloques: [
+      {
+        titulo: "Legible en cualquier pantalla (04/12/2026)",
+        filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
+      },
       {
         titulo: "Lo nuevo (03/12/2026): marcar sin desplazarse",
         filas: [
