@@ -16,12 +16,22 @@
  * haya algo en marcha (si no, nada: al volver mira en el acto); y el aviso sale
  * cuando cambia `hechoEn`, aunque el siguiente encargo de la cola ya haya
  * empezado (antes, Keita hecho + Marco empezando entre dos miradas = sin aviso).
+ *
+ * 04/12/2026 (el analista: «no sé cuándo y cómo me avisa en los cambios del
+ * clip rivales cuando tiene que volver a montar»): los vídeos editados del
+ * Laboratorio avisan por vídeo, no por encargo. Al entrar, y cada vez que el
+ * ordenador del club acaba un montaje, se leen los avisos de
+ * `opta:clips-avisos` (lib/clips-avisos.ts): lo PENDIENTE de montar y lo
+ * recién MONTADO o que no ha salido, cada estado una sola vez por aparato.
+ * Los correos salen de /api/opta/clips-edicion y de scripts/clips-montaje.mjs.
  */
 
 import { useEffect, useRef } from "react";
 
 import { useAdmin } from "@/hooks/useAdmin";
-import { avisaHecho, pidePermisoAvisos } from "@/lib/aviso-hecho";
+import { avisaHecho, avisoVisto, marcaAvisoVisto, pidePermisoAvisos } from "@/lib/aviso-hecho";
+import { aviso } from "@/lib/avisos";
+import { avisosParaVer, normalizaDocAvisos, pantallaDe, textoAviso } from "@/lib/clips-avisos";
 import { TAREAS, estadoEncargo, type Mantenimiento, type Tarea } from "@/lib/mantenimiento";
 
 const NOMBRE: Record<Tarea, string> = {
@@ -37,6 +47,53 @@ const NOMBRE: Record<Tarea, string> = {
   "hudl-clips": "Clips de Hudl de los rivales",
   "clips-video": "Vídeos editados del Laboratorio",
 };
+
+/**
+ * Los avisos de los vídeos editados que aún no se han visto en este aparato.
+ * Devuelve cuántos acabados ha enseñado (para no repetir el aviso genérico).
+ */
+async function revisaClips(): Promise<number> {
+  try {
+    const r = await fetch("/api/opta/clips-edicion?avisos=1", { cache: "no-store" });
+    const j = (await r.json()) as { ok?: boolean; avisos?: unknown };
+    if (!r.ok || !j.ok) return 0;
+    const { pendientes, acabados } = avisosParaVer(normalizaDocAvisos(j.avisos), Date.now());
+    const nuevosPend = pendientes.filter((a) => !avisoVisto(a.visto));
+    const nuevosAcab = acabados.filter((a) => !avisoVisto(a.visto));
+
+    if (nuevosAcab.length) {
+      const fallos = nuevosAcab.filter((a) => a.estado === "fallo").length;
+      nuevosAcab.forEach((a) => marcaAvisoVisto(a.visto));
+      avisaHecho({
+        titulo: fallos
+          ? `Vídeos editados: ${fallos === nuevosAcab.length ? "no han salido" : `${nuevosAcab.length - fallos} montados, ${fallos} sin salir`}`
+          : nuevosAcab.length === 1
+          ? "Vídeo editado: montado"
+          : `Vídeos editados: ${nuevosAcab.length} montados`,
+        texto: textoAviso(nuevosAcab),
+        ok: !fallos,
+        href: pantallaDe(nuevosAcab),
+      });
+    }
+
+    if (nuevosPend.length) {
+      nuevosPend.forEach((a) => marcaAvisoVisto(a.visto));
+      aviso.aviso(nuevosPend.length === 1 ? "Pendiente de volver a montar" : `${nuevosPend.length} vídeos pendientes de volver a montar`, {
+        texto: `${textoAviso(nuevosPend)}. ${
+          nuevosPend.some((a) => a.intentoEn)
+            ? `El ordenador del club no ha podido: ${nuevosPend.find((a) => a.intentoEn)?.texto ?? "sin Opta"}. Vuelve a pulsar «Volver a montar» cuando esté.`
+            : "Los monta el ordenador del club (hace falta el Chrome de Opta abierto); te aviso aquí y por correo al acabar."
+        }`,
+        duration: 20_000,
+        action: { label: "Ver", onClick: () => (window.location.href = pantallaDe(nuevosPend)) },
+      });
+    }
+
+    return nuevosAcab.length;
+  } catch {
+    return 0;
+  }
+}
 
 export function AvisoEncargos() {
   const { admin } = useAdmin();
@@ -88,7 +145,21 @@ export function AvisoEncargos() {
               if (hecho) ultimoHecho.current.set(tarea, hecho);
               if (activo) ahora.add(tarea);
 
-              if (nuevoHecho && encargo && pendientes.current.has(tarea)) {
+              /* Los vídeos editados avisan por vídeo; si no hay nada que contar por vídeo, el aviso de siempre. */
+              if (nuevoHecho && encargo && tarea === "clips-video") {
+                const vigilado = pendientes.current.has(tarea);
+                if (!activo) pendientes.current.delete(tarea);
+                const generico = {
+                  titulo: encargo.ok === false ? `${NOMBRE[tarea]}: no ha salido` : `${NOMBRE[tarea]}: hecho`,
+                  texto: encargo.resultado?.replace(/^RESUMEN:\s*/i, "").slice(0, 160),
+                  ok: encargo.ok !== false,
+                  href: encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
+                  clave: `${tarea}:${encargo.hechoEn}`,
+                };
+                void revisaClips().then((n) => {
+                  if (!n && vigilado) avisaHecho(generico);
+                });
+              } else if (nuevoHecho && encargo && pendientes.current.has(tarea)) {
                 /* Si sigue activo es el siguiente de la cola: se sigue vigilando. */
                 if (!activo) pendientes.current.delete(tarea);
                 avisaHecho({
@@ -96,8 +167,7 @@ export function AvisoEncargos() {
                   texto: encargo.resultado?.replace(/^RESUMEN:\s*/i, "").slice(0, 160),
                   ok: encargo.ok !== false,
                   /* 22/11/2026: una idea de X que ha salido lleva a verla (la pantalla, su pestaña y el elemento resaltado). */
-                  /* 29/11/2026: y un vídeo editado del Laboratorio, a su sección. */
-                  href: (tarea === "x-idea" || tarea === "clips-video") && encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
+                  href: tarea === "x-idea" && encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
                   clave: `${tarea}:${encargo.hechoEn}`,
                 });
               }
@@ -127,6 +197,8 @@ export function AvisoEncargos() {
 
     const alVolver = () => document.visibilityState === "visible" && void mira();
 
+    /* Al entrar: lo pendiente de montar y lo recién montado que aún no se ha visto. */
+    void revisaClips();
     void mira();
     document.addEventListener("visibilitychange", alVolver);
 

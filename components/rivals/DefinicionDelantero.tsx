@@ -12,10 +12,17 @@
  * Sin su fila en Opta o si no es delantero ni mediapunta, no sale nada.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Crosshair, Flame } from "lucide-react";
 
 import { COMPARADO, tinta } from "@/components/data/graficas";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
+
+/** El apellido para el rótulo del plano (el nombre entero, al pasar el ratón). */
+const apellidoDe = (n: string) => {
+  const t = n.trim().split(/\s+/);
+  return t.length > 1 ? t.slice(1).join(" ") : n;
+};
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, DOCS_OPTA, PUESTO_OPTA, type TablaOpta } from "@/lib/opta";
@@ -222,9 +229,22 @@ function Nube({ l, color }: { l: Lectura; color: string }) {
   const paso = tope > 1.2 ? 0.5 : tope > 0.6 ? 0.2 : 0.1;
   const marcas: number[] = [];
   for (let v = 0; v <= tope + 1e-9; v += paso) marcas.push(Math.round(v * 100) / 100);
+  /* Nombres (04/12/2026): Destacados = su delantero; Todos = también los de la categoría que quepan; Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const sitios = colocaRotulos(
+    [
+      { id: "·yo", x: px(l.yo.xg90), y: py(l.yo.goles90), r: 7, texto: apellidoDe(l.yo.jugador), destacado: true, letra: 12 },
+      ...l.nube.map((p) => ({ id: String(p.playerId), x: px(p.xg90), y: py(p.goles90), r: 3, texto: apellidoDe(p.jugador), destacado: false })),
+    ],
+    rotulos,
+    { ancho: W, alto: H - M.abajo + 4 },
+  );
 
   return (
     <figure className="min-w-0">
+      <div className="mb-1">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={todos.length} />
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Goles por 90 frente a xG por 90 de los delanteros de la categoría; ${l.yo.jugador}, resaltado`}>
         {marcas.map((m) => (
           <g key={m}>
@@ -253,6 +273,15 @@ function Nube({ l, color }: { l: Lectura; color: string }) {
         <circle cx={px(l.yo.xg90)} cy={py(l.yo.goles90)} r={6.5} fill={color} stroke={tinta(0.85)} strokeWidth={1.2}>
           <title>{`${l.yo.jugador}: ${coma(l.yo.goles90)} goles/90 · ${coma(l.yo.xg90)} xG/90`}</title>
         </circle>
+        {[{ id: "·yo", nombre: l.yo.jugador }, ...l.nube.map((p) => ({ id: String(p.playerId), nombre: p.jugador }))].map(({ id, nombre }) => {
+          const s = sitios.get(id);
+          const yo = id === "·yo";
+          return s ? (
+            <text key={`t${id}`} x={s.x} y={s.y} textAnchor={s.ancla} fontSize={yo ? 12 : 11} fontWeight={yo ? 700 : 500} style={{ ...FONDO_ROTULO, fill: yo ? chipInk(color) : tinta(0.7), pointerEvents: "none" }}>
+              {apellidoDe(nombre)}
+            </text>
+          ) : null;
+        })}
 
         <text x={M.izquierda + dentroW / 2} y={H - 4} textAnchor="middle" fontSize={10} fill={tinta(0.55)}>
           xG/90 (sin penaltis)

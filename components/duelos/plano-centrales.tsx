@@ -5,7 +5,10 @@
  * con la mediana de los centrales de la categoría (27/11/2026, idea de X).
  * La cuenta vive en lib/duelos-centrales.ts.
  */
+import { useState } from "react";
+
 import { ORO, tinta } from "@/components/data/graficas";
+import { InterruptorNombres, vaRotulado, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { MINUTOS_FIABLES_CENTRAL, type PlanoCentrales as Plano } from "@/lib/duelos-centrales";
 
 const coma = (v: number, d = 1) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -20,6 +23,7 @@ const H = 210;
 const M = { izq: 34, der: 10, arr: 10, aba: 30 };
 
 export function PlanoCentrales({ p, delantero, id }: { p: Plano; delantero: string; id?: string }) {
+  const [rotulos, setRotulos] = useState<ModoRotulos>("todos");
   const { puntos, objetivo } = p;
   const xs = [...puntos.map((c) => c.duelos), p.medianaDuelos];
   const ys = [...puntos.map((c) => c.ganados), p.medianaGanados];
@@ -44,6 +48,10 @@ export function PlanoCentrales({ p, delantero, id }: { p: Plano; delantero: stri
       <p className="text-[12px] font-semibold text-white/80">
         A qué central atacar · los {puntos.length} centrales de su plantilla contra la mediana de los {p.comparables} de la categoría
       </p>
+      {/* Nombres (04/12/2026): abre en Todos, como siempre; Destacados = el que más pierde y los de su once; Ninguno. */}
+      <div className="mt-2">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+      </div>
 
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
         <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe h-auto w-full" role="img" aria-label="Duelos defensivos por 90 contra porcentaje de duelos defensivos ganados de los centrales del rival">
@@ -81,18 +89,18 @@ export function PlanoCentrales({ p, delantero, id }: { p: Plano; delantero: stri
                 <title>{`${c.jugador}: ${coma(c.duelos)} duelos defensivos por 90, ${Math.round(c.ganados)} % ganados, ${coma(c.perdidos)} perdidos por 90 · ${c.minutos}′${c.poca ? ` (menos de ${MINUTOS_FIABLES_CENTRAL}′: poca muestra)` : ""}`}</title>
                 {obj && <circle className="idea-aparece" cx={x} cy={y} r={11} style={{ fill: "rgba(217,95,2,0.2)", stroke: NARANJA, strokeWidth: 2 }} />}
                 <circle cx={x} cy={y} r={obj ? 4.5 : 3.5} fill={c.titular || obj ? color : "transparent"} stroke={color} strokeWidth={1.5} strokeDasharray={c.poca ? "2 2" : undefined} />
-                <text
+                {vaRotulado(rotulos, obj || c.titular) && <text
                   x={x + (izq ? -(obj ? 14 : 6) : obj ? 14 : 6)}
                   y={y + 3.5}
                   textAnchor={izq ? "end" : "start"}
                   className={obj ? "fuente-club" : undefined}
-                  fontSize={obj ? 13 : 10}
+                  fontSize={obj ? 13 : 11}
                   fontWeight={obj ? 700 : 500}
                   style={{ fill: c.poca ? tinta(0.4) : obj ? tinta(0.92) : tinta(0.7), textTransform: obj ? "uppercase" : undefined }}
                 >
                   {apellido(c.jugador)}
                   {c.poca ? " ⚠" : ""}
-                </text>
+                </text>}
               </g>
             );
           })}

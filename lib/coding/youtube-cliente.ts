@@ -103,6 +103,8 @@ export async function subeAYoutube(opciones: {
   ficha?: { jugadorId: string; nombre: string };
   /** A qué lista va (29/11/2026: la del rival); sin ella, la de los ajustes del canal. */
   lista?: { id: string; nombre: string };
+  /** En ninguna lista (04/12/2026: «Ninguna» elegida a mano); manda sobre la de los ajustes. */
+  sinLista?: boolean;
 }): Promise<ResultadoYoutube> {
   try {
     return await subeAhora(opciones);
@@ -134,8 +136,9 @@ async function guardaParaLuego(opciones: {
   senal?: AbortSignal;
   ficha?: { jugadorId: string; nombre: string };
   lista?: { id: string; nombre: string };
+  sinLista?: boolean;
 }): Promise<ResultadoYoutube> {
-  const { blob, titulo, descripcion, onProgreso, senal, ficha, lista } = opciones;
+  const { blob, titulo, descripcion, onProgreso, senal, ficha, lista, sinLista } = opciones;
   const tipo = blob.type || "video/mp4";
   const llama = async <T,>(accion: string, cuerpo: BodyInit, extra = "", json = true): Promise<T> => {
     for (let intento = 0; ; intento++) {
@@ -161,7 +164,7 @@ async function guardaParaLuego(opciones: {
     }
   };
 
-  const { id, trozo } = await llama<{ id: string; trozo: number }>("empieza", JSON.stringify({ bytes: blob.size, tipo, titulo, descripcion, ...(lista ? { listaId: lista.id, listaNombre: lista.nombre } : {}) }));
+  const { id, trozo } = await llama<{ id: string; trozo: number }>("empieza", JSON.stringify({ bytes: blob.size, tipo, titulo, descripcion, ...(sinLista ? { sinLista: true } : lista ? { listaId: lista.id, listaNombre: lista.nombre } : {}) }));
   const partes = Math.max(1, Math.ceil(blob.size / trozo));
 
   for (let n = 1; n <= partes; n++) {
@@ -188,8 +191,9 @@ async function subeAhora(opciones: {
   onProgreso?: (fraccion: number) => void;
   senal?: AbortSignal;
   lista?: { id: string; nombre: string };
+  sinLista?: boolean;
 }): Promise<ResultadoYoutube> {
-  const { blob, titulo, descripcion, onProgreso, senal, lista } = opciones;
+  const { blob, titulo, descripcion, onProgreso, senal, lista, sinLista } = opciones;
 
   const tipo = blob.type || "video/mp4";
 
@@ -288,7 +292,7 @@ async function subeAhora(opciones: {
     listaNombre: string;
     privacidad: ResultadoYoutube["privacidad"];
     aviso?: string;
-  }>({ accion: "publica", videoId, ...(lista ? { listaId: lista.id, listaNombre: lista.nombre } : {}) });
+  }>({ accion: "publica", videoId, ...(sinLista ? { sinLista: true } : lista ? { listaId: lista.id, listaNombre: lista.nombre } : {}) });
 
   return { url: enlace, enLista, listaNombre, privacidad, aviso };
 }

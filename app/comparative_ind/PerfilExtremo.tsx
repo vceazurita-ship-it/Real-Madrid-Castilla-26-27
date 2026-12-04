@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ORO, tinta } from "@/components/data/graficas";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { chipInk } from "@/lib/theme";
 import { esNuestro, MINUTOS_MINIMOS, percentilEnPlantilla, valorDe } from "@/lib/data-analisis/individual";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
@@ -69,6 +70,7 @@ export function PerfilExtremo({
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(760);
   const [visto, setVisto] = useState<string | null>(null);
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
 
   useEffect(() => {
     const el = caja.current;
@@ -128,6 +130,13 @@ export function PerfilExtremo({
     { texto: CUADRANTES.encara, x: sx(98), y: sy(3), fin: true },
   ];
   const ordenados = [...puntos].sort((a, b) => Number(a.nuestro) - Number(b.nuestro));
+  /* Nombres (04/12/2026): Destacados = los nuestros; Todos = cada extremo que quepa sin pisarse; Ninguno. */
+  const claveDe = (p: Punto) => `${p.jugador.jugador}|${p.jugador.equipo}`;
+  const sitios = colocaRotulos(
+    [...ordenados].reverse().map((p) => ({ id: claveDe(p), x: sx(p.px), y: sy(p.py), r: p.nuestro ? (p === foco ? 8 : 6.5) : estrecho ? 4.5 : 3.8, texto: nombreDe(p.jugador), destacado: p.nuestro, letra: p === foco ? letra + 2 : p.nuestro ? letra : Math.max(11, letra - 1) })),
+    rotulos,
+    { ancho: W, alto: H - 24 },
+  );
 
   return (
     <div ref={caja} id="x-idea-2122961967682064398-2" className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
@@ -157,6 +166,10 @@ export function PerfilExtremo({
         </div>
       )}
 
+      <div className="mt-2">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+      </div>
+
       <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto mt-2 h-auto w-full max-w-[860px]" role="img" aria-label="Regates intentados frente a pases que conectan, en percentil">
         <rect x={sx(50)} y={sy(100)} width={sx(100) - sx(50)} height={sy(50) - sy(100)} fill={ORO} fillOpacity={0.08} />
         {[0, 25, 50, 75, 100].map((v) => (
@@ -175,7 +188,7 @@ export function PerfilExtremo({
         {ordenados.map((p) => {
           const esFoco = p === foco;
           const nombre = nombreDe(p.jugador);
-          const derecha = p.px > 70;
+          const sitio = sitios.get(claveDe(p));
           return (
             <g key={`${p.jugador.jugador}|${p.jugador.equipo}`} style={p.nuestro ? { cursor: "pointer" } : undefined} onClick={p.nuestro ? () => setVisto(p.jugador.jugador) : undefined}>
               <circle
@@ -188,14 +201,14 @@ export function PerfilExtremo({
               >
                 <title>{`${nombre} · ${p.jugador.equipo} · ${p.jugador.edad} años · ${num(p.regates)} regates/90 (P${p.px}) · ${num(p.conecta)} pases que conectan/90 (P${p.py})`}</title>
               </circle>
-              {p.nuestro && (
+              {sitio && (
                 <text
-                  x={sx(p.px) + (derecha ? -11 : 11)}
-                  y={sy(p.py) - 8}
-                  textAnchor={derecha ? "end" : "start"}
-                  fontSize={esFoco ? letra + 2 : letra}
-                  fontWeight={esFoco ? 800 : 600}
-                  style={{ fill: chipInk(ORO), paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 2.5, strokeLinejoin: "round" }}
+                  x={sitio.x}
+                  y={sitio.y}
+                  textAnchor={sitio.ancla}
+                  fontSize={esFoco ? letra + 2 : p.nuestro ? letra : Math.max(11, letra - 1)}
+                  fontWeight={esFoco ? 800 : p.nuestro ? 600 : 500}
+                  style={{ ...FONDO_ROTULO, fill: p.nuestro ? chipInk(ORO) : tinta(0.75), pointerEvents: "none" }}
                 >
                   {nombre}
                 </text>

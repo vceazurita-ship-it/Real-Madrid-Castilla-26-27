@@ -23,7 +23,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useEscudos } from "@/hooks/useEscudos";
-import { SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { InterruptorNombres, useEscudosVisibles, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { nombreCorto } from "@/lib/partido-frases";
 
 export type PuntoNube = { equipo: string; x: number; y: number };
@@ -60,6 +61,9 @@ export function NubeGoles({
   const escudoDe = useEscudos();
   /* Escudo · Nombre · Ambos (30/11/2026): el mando va encima del gráfico. */
   const [modo] = useModoEquipo();
+  /* Mandos (04/12/2026): nombres Destacados (como hasta ahora) · Todos (también en el móvil y con «Escudo») · Ninguno; escudos de todos o sólo los implicados. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const [conEscudos, setConEscudos] = useEscudosVisibles();
   const hay = puntos.length >= 2;
 
   /* Con menos de dos puntos no hay caja: el observador se engancha cuando aparece (antes se quedaba en 640). */
@@ -115,8 +119,8 @@ export function NubeGoles({
 
   return (
     <div ref={caja} className="min-w-0">
-      <div className="mb-2 flex justify-end">
-        <SelectorModoEquipo />
+      <div className="mb-2">
+        <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block h-auto max-w-full" role="img" aria-label={`Goles en contra frente a goles a favor por partido, un punto por equipo; ${destacado}: ${coma(puntos.find((p) => p.equipo === destacado)?.x ?? 0)} a favor y ${coma(puntos.find((p) => p.equipo === destacado)?.y ?? 0)} en contra`}>
         {/* Las esquinas: qué quiere decir cada cuadrante. */}
@@ -172,12 +176,12 @@ export function NubeGoles({
           const l = esYo || esOtro ? ladoGrande : lado;
           const cx = px(p.x);
           const cy = py(p.y);
-          const escudo = modo === "nombre" ? null : escudoDe(p.equipo);
+          const escudo = modo === "nombre" || !(conEscudos || esYo || esOtro) ? null : escudoDe(p.equipo);
           /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie.
              30/11/2026: en modo «Escudo» los extremos no llevan nombre (lo dice su escudo). */
-          const rotulo = estrecho ? esYo : esYo || esOtro || (extremos.has(p.equipo) && !(modo === "escudo" && escudo));
+          const rotulo = rotulos === "ninguno" ? false : estrecho ? esYo : esYo || esOtro || (extremos.has(p.equipo) && !(modo === "escudo" && escudo));
           /* 30/11/2026 (jueces): con «Ambos» o «Nombre» y sitio, los 20 llevan su nombre corto debajo; en el móvil, al tocar. */
-          const rotuloCorto = !rotulo && !estrecho && modo !== "escudo";
+          const rotuloCorto = !rotulo && (rotulos === "todos" || (rotulos === "destacados" && !estrecho && modo !== "escudo"));
           const ancla = cx < M.izquierda + 70 ? "start" : cx > W - M.derecha - 70 ? "end" : "middle";
           const fueraX = estrecho && esYo ? Math.max(M.izquierda + 4, Math.min(W - M.derecha - 4, cx + (cx < W / 2 ? 56 : -56))) : cx;
           const fueraY = estrecho && esYo ? Math.max(M.arriba + 14, cy - l / 2 - 44) : cy - l / 2 - 6;

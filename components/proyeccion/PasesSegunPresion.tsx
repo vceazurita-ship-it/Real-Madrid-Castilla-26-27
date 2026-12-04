@@ -12,9 +12,11 @@
  * Sin cruce o sin dato, no se pinta. Nada se pide hasta que asoma.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
+import { nombreCorto } from "@/components/data/visual/EtiquetaEquipo";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { useAsoma } from "@/hooks/useAsoma";
 import { CASTILLA_OPTA } from "@/lib/opta";
@@ -165,6 +167,8 @@ const H = 260;
 const M = { izq: 36, der: 14, arriba: 14, abajo: 36 };
 
 function Grafica({ datos }: { datos: Datos }) {
+  /* Oponente de cada punto (04/12/2026): Destacados = ninguno (como antes; los dos escenarios van siempre); Todos; Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
   const { puntos, a, b, venimos, bloqueBajo } = datos;
   const escenarios = [
     venimos ? { e: venimos, color: ORO, rotulo: "Como venimos" } : null,
@@ -190,6 +194,9 @@ function Grafica({ datos }: { datos: Datos }) {
 
   return (
     <figure className="portada-celda m-0 mt-3 min-w-0 p-3">
+      <div className="mb-1">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe block h-auto w-full" role="img" aria-label="PPDA del oponente contra pases por posesión del rival, un punto por partido, con la recta y nuestros dos escenarios">
         {marcasY.map((m, i) => (
           <g key={`y${i}`}>
@@ -235,6 +242,21 @@ function Grafica({ datos }: { datos: Datos }) {
             <title>{`${fechaCorta(q.fecha)}${q.oponente ? ` · ante ${q.oponente}` : ""}: PPDA del oponente ${dec(q.ppda)}, ${dec(q.pases)} pases por posesión`}</title>
           </circle>
         ))}
+        {(() => {
+          const sitios = colocaRotulos(
+            puntos.map((q, i) => ({ id: String(i), x: xDe(q.ppda), y: yDe(q.pases), r: 6, texto: nombreCorto(q.oponente ?? ""), destacado: false })).filter((q) => q.texto),
+            rotulos,
+            { ancho: W, alto: H },
+          );
+          return puntos.map((q, i) => {
+            const st = sitios.get(String(i));
+            return st ? (
+              <text key={`r${i}`} x={st.x} y={st.y} textAnchor={st.ancla} style={{ ...FONDO_ROTULO, stroke: "var(--portada-sup)", fill: tinta(0.75), fontSize: 12, pointerEvents: "none" }}>
+                {nombreCorto(q.oponente ?? "")}
+              </text>
+            ) : null;
+          });
+        })()}
         {escenarios.map(({ e, color, rotulo }, i) => {
           const x = xDe(e.ppda);
           const y = yDe(e.pases);

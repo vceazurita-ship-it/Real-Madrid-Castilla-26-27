@@ -13,10 +13,17 @@
  * Sólo para porteros con su fila en Opta.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Hand } from "lucide-react";
 
 import { tinta } from "@/components/data/graficas";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
+
+/** El apellido para el rótulo del plano (el nombre entero, al pasar el ratón). */
+const apellidoDe = (n: string) => {
+  const t = n.trim().split(/\s+/);
+  return t.length > 1 ? t.slice(1).join(" ") : n;
+};
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
@@ -220,9 +227,22 @@ function Plano({ l, color }: { l: LecturaPortero; color: string }) {
 
   const mx = px(l.medianaAPuerta);
   const my = py(l.medianaEvitados);
+  /* Nombres (04/12/2026): Destacados = su portero; Todos = también los de la categoría que quepan; Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const sitios = colocaRotulos(
+    [
+      { id: "·yo", x: px(l.yo.aPuerta90), y: py(l.yo.evitados90), r: 7, texto: apellidoDe(l.yo.jugador), destacado: true, letra: 12 },
+      ...l.nube.map((p) => ({ id: String(p.playerId), x: px(p.aPuerta90), y: py(p.evitados90), r: 3, texto: apellidoDe(p.jugador), destacado: false })),
+    ],
+    rotulos,
+    { ancho: W, alto: H - M.abajo + 4 },
+  );
 
   return (
     <figure className="min-w-0">
+      <div className="mb-1">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={todos.length} />
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="h-auto w-full"
@@ -278,6 +298,15 @@ function Plano({ l, color }: { l: LecturaPortero; color: string }) {
         <circle cx={px(l.yo.aPuerta90)} cy={py(l.yo.evitados90)} r={6.5} fill={color} stroke={tinta(0.85)} strokeWidth={1.2}>
           <title>{`${l.yo.jugador}: ${coma(l.yo.aPuerta90)} a puerta/90 · ${signo(l.yo.evitados90)} evitados/90`}</title>
         </circle>
+        {[{ id: "·yo", nombre: l.yo.jugador }, ...l.nube.map((p) => ({ id: String(p.playerId), nombre: p.jugador }))].map(({ id, nombre }) => {
+          const s = sitios.get(id);
+          const yo = id === "·yo";
+          return s ? (
+            <text key={`t${id}`} x={s.x} y={s.y} textAnchor={s.ancla} fontSize={yo ? 12 : 11} fontWeight={yo ? 700 : 500} style={{ ...FONDO_ROTULO, fill: yo ? chipInk(color) : tinta(0.7), pointerEvents: "none" }}>
+              {apellidoDe(nombre)}
+            </text>
+          ) : null;
+        })}
 
         <text x={M.izquierda + dentroW / 2} y={H - 4} textAnchor="middle" fontSize={10} fill={tinta(0.55)}>
           Remates a puerta recibidos/90

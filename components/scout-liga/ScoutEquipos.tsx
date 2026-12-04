@@ -38,6 +38,7 @@ import {
 } from "@/lib/scout-liga/equipos";
 
 import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { InterruptorNombres, cabeCaja, useEscudosVisibles, type CajaTexto, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
@@ -405,6 +406,38 @@ function MapaEstilos({
   const px = (v: number) => m + (v / 100) * (lado - m * 2);
   const py = (v: number) => lado - m - (v / 100) * (lado - m * 2);
   const opciones = COMPORTAMIENTOS.map((c) => ({ value: c.clave, label: c.nombre }));
+  /* Mandos (04/12/2026, «que en todos salgan las opciones»): nombres Destacados (Castilla, el próximo rival y los que caben sin pisarse) · Todos · Ninguno; escudos de todos o sólo los implicados. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const [conEscudos, setConEscudos] = useEscudosVisibles();
+  const urlDe = (f: FichaEquipo) => (modoEquipo === "nombre" || !(conEscudos || f.equipo.esCastilla || esProximo(f, proximo)) ? null : escudoDe(f.equipo.nombre));
+  const hayEscudos = modoEquipo !== "nombre" && puntos.some((p) => escudoDe(p.f.equipo.nombre));
+  const rotuloEn = new Map<string, { x: number; y: number; ancla: "middle" | "start" | "end" }>();
+  {
+    const cajas: CajaTexto[] = [];
+    const ladoDe = (f: FichaEquipo) => (urlDe(f) ? (f.equipo.esCastilla ? 22 : 18) / 2 : f.equipo.esCastilla || esProximo(f, proximo) ? 8 : 6);
+    /* Los puntos ocupan su sitio: el texto no se monta encima de un escudo. */
+    for (const { f, x, y } of puntos) cajas.push({ x0: px(x) - ladoDe(f), x1: px(x) + ladoDe(f), y0: py(y) - ladoDe(f), y1: py(y) + ladoDe(f) });
+    const prioridad = (f: FichaEquipo) => (f.equipo.esCastilla ? 2 : esProximo(f, proximo) ? 1 : 0);
+    for (const { f, x, y } of [...puntos].sort((a, b) => prioridad(b.f) - prioridad(a.f))) {
+      const fijo = prioridad(f) > 0;
+      if (rotulos === "ninguno") continue;
+      /* «Escudo»: el escudo ya dice quién es; sólo llevan nombre el Castilla y el próximo rival. */
+      if (modoEquipo === "escudo" && urlDe(f) && !fijo) continue;
+      const w = corto(f.equipo.nombre).length * 6.2 + 4;
+      const r = ladoDe(f);
+      const X = px(x);
+      const Y = py(y);
+      const sitios = [
+        { x: X, y: Y - r - 5, ancla: "middle" as const, c: { x0: X - w / 2, x1: X + w / 2, y0: Y - r - 16, y1: Y - r - 3 } },
+        { x: X, y: Y + r + 13, ancla: "middle" as const, c: { x0: X - w / 2, x1: X + w / 2, y0: Y + r + 2, y1: Y + r + 15 } },
+        { x: X + r + 4, y: Y + 4, ancla: "start" as const, c: { x0: X + r + 3, x1: X + r + 4 + w, y0: Y - 7, y1: Y + 6 } },
+        { x: X - r - 4, y: Y + 4, ancla: "end" as const, c: { x0: X - r - 4 - w, x1: X - r - 3, y0: Y - 7, y1: Y + 6 } },
+      ];
+      const bueno = sitios.find((st) => st.c.x0 >= 0 && st.c.x1 <= lado && cabeCaja(st.c, cajas));
+      if (bueno) rotuloEn.set(f.equipo.clave, bueno);
+      else if (fijo || rotulos === "todos") rotuloEn.set(f.equipo.clave, sitios[0]);
+    }
+  }
 
   return (
     <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5" aria-labelledby="titulo-mapa-eq">
@@ -419,8 +452,10 @@ function MapaEstilos({
           <Select label="Eje horizontal" value={ejeX} onChange={onX} options={opciones} />
           <Select label="Eje vertical" value={ejeY} onChange={onY} options={opciones} />
         </div>
-        <SelectorModoEquipo />
       </header>
+      <div className="mt-3">
+        <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+      </div>
       <div ref={ref} className="mt-4 min-w-0">
         {puntos.length === 0 ? (
           <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55">Ningún equipo tiene nota en {cx.nombre.toLowerCase()} y en {cy.nombre.toLowerCase()} a la vez. Elige otro eje.</p>
@@ -444,8 +479,13 @@ function MapaEstilos({
               const hueco = dosGrupos && f.equipo.grupo === 1;
               const prox = esProximo(f, proximo);
               /* «Nombre»: punto y nombre; «Escudo»: el escudo es el punto y sólo el Castilla lleva rótulo; «Ambos»: escudo y nombre. Sin escudo, punto. */
-              const url = modoEquipo === "nombre" ? null : escudoDe(f.equipo.nombre);
-              const conRotulo = !url || modoEquipo === "ambos" || f.equipo.esCastilla || prox;
+              const url = urlDe(f);
+              const sitio = rotuloEn.get(f.equipo.clave);
+              const rotulo = sitio ? (
+                <text x={sitio.x} y={sitio.y} textAnchor={sitio.ancla} fontSize={11} fontWeight={f.equipo.esCastilla ? 700 : 500} className="se-rotulo" style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.75), pointerEvents: "none" }}>
+                  {corto(f.equipo.nombre)}
+                </text>
+              ) : null;
               const abre = () => onAbre(f.equipo.clave);
               if (url) {
                 const t = f.equipo.esCastilla ? 22 : 18;
@@ -467,11 +507,7 @@ function MapaEstilos({
                     <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
                     {(f.equipo.esCastilla || hueco || prox) && <circle cx={px(x)} cy={py(y)} r={t / 2 + 3} fill="none" strokeWidth={f.equipo.esCastilla || prox ? 2 : 1.5} style={{ stroke: color }} />}
                     <image href={url} x={px(x) - t / 2} y={py(y) - t / 2} width={t} height={t} preserveAspectRatio="xMidYMid meet" />
-                    {conRotulo && (
-                      <text x={px(x)} y={py(y) - t / 2 - 6} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 500} style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.7), pointerEvents: "none" }}>
-                        {corto(f.equipo.nombre)}
-                      </text>
-                    )}
+                    {rotulo}
                   </g>
                 );
               }
@@ -497,14 +533,11 @@ function MapaEstilos({
                   >
                     <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
                   </circle>
-                  {conRotulo && (
-                    <text x={px(x)} y={py(y) - 10} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 500} style={{ fill: f.equipo.esCastilla ? ORO : tinta(0.7), pointerEvents: "none" }}>
-                      {corto(f.equipo.nombre)}
-                    </text>
-                  )}
+                  {rotulo}
                 </g>
               );
             })}
+            <style>{`.se-rotulo{paint-order:stroke;stroke:var(--rmcf-surface, #11161C);stroke-width:2.5px;stroke-linejoin:round}`}</style>
           </svg>
         )}
       </div>

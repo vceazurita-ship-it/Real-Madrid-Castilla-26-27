@@ -9,7 +9,9 @@ import {
   esCuotaAgotada,
   vaciaPendientesLista,
   dameAcceso,
+  dameAccesoConPermisos,
   dameListas,
+  permisosQueFaltan,
   esPrivacidad,
   guardaAjustes,
   leeAjustes,
@@ -83,11 +85,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const acceso = await dameAcceso(ajustes);
+    const { acceso, permisos } = await dameAccesoConPermisos(ajustes);
+    /* 04/12/2026: qué permisos de YouTube le faltan al token (sin `youtube` no hay listas). */
+    const faltanPermisos = permisos ? permisosQueFaltan(permisos).filter((p) => p.includes("/auth/youtube")) : [];
 
     return NextResponse.json({
       ok: true,
-      estado: { ...base, listas: await dameListas(acceso) },
+      estado: { ...base, listas: await dameListas(acceso), ...(faltanPermisos.length ? { faltanPermisos } : {}) },
       vuelta,
     });
   } catch (error) {
@@ -243,9 +247,12 @@ export async function POST(request: NextRequest) {
       const guardados = await leeAjustes();
 
       /* 29/11/2026: quien sube puede decir a qué lista va (la del rival); sin eso, la de los ajustes. */
-      const ajustes = cuerpo.listaId
-        ? { ...guardados, listaId: String(cuerpo.listaId), listaNombre: String(cuerpo.listaNombre ?? guardados.listaNombre) }
-        : guardados;
+      /* 04/12/2026: `sinLista` = «Ninguna» elegida a mano: no cae en la lista de los ajustes. */
+      const ajustes = cuerpo.sinLista
+        ? { ...guardados, listaId: "", listaNombre: "" }
+        : cuerpo.listaId
+          ? { ...guardados, listaId: String(cuerpo.listaId), listaNombre: String(cuerpo.listaNombre ?? guardados.listaNombre) }
+          : guardados;
 
       /*
       | La lista es lo único que puede fallar **después** de subir, y no puede

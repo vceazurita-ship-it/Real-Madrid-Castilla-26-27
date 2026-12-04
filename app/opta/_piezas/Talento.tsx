@@ -18,6 +18,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { colorPercentil, ORO, tinta } from "@/components/data/graficas";
+import { InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { CASTILLA_OPTA, PUESTO_OPTA } from "@/lib/opta";
 import { CLAVES_JUGADOR, enAmbito, type Ambito } from "@/lib/opta-analisis";
 import { defMetrica, METRICAS_OPTA, nombreMetrica } from "@/lib/opta-nombres";
@@ -105,11 +106,23 @@ function Nube({
     const x2 = Math.min(100, s);
     return { x1: X(x1), y1: Y(s - x1), x2: X(x2), y2: Y(s - x2) };
   };
+  /* Nombres (04/12/2026): Destacados = el Castilla, los resaltados y el elegido; Todos = cada jugador que quepa sin pisarse; Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const letraR = 11;
+  const textoDe = (p: PuntoTalento) => `${p.jugador}${destacados.get(p.id) && !estrecho ? ` · ${destacados.get(p.id)}` : ""}`;
+  const sitios = colocaRotulos(
+    [...orden].reverse().map((p) => ({ id: p.id, x: X(p.px), y: Y(p.py), r: r + 2, texto: textoDe(p), destacado: p.teamId === CASTILLA_OPTA || p.id === elegido || destacados.has(p.id), letra: letraR })),
+    rotulos,
+    { ancho: W, alto: M.arriba + dh },
+  );
 
   if (!ancho) return <div ref={ref} className="h-80 w-full min-w-0" />;
 
   return (
     <div ref={ref} className="w-full min-w-0">
+      <div className="mb-1">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+      </div>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Percentil en ${nx} contra percentil en ${ny}`} className="block max-w-full touch-manipulation">
         <rect x={M.izquierda} y={M.arriba} width={dw} height={dh} fill={tinta(0.02)} stroke={tinta(0.12)} />
         {/* Zona élite: suma de percentiles ≥ 160. */}
@@ -157,7 +170,7 @@ function Nube({
           const rotulo = destacados.get(p.id);
           const cx = X(p.px);
           const cy = Y(p.py);
-          const izquierda = p.px > 78;
+          const sitio = sitios.get(p.id);
           return (
             <g key={p.id} onClick={() => alElegir(activo ? null : p.id)} onPointerEnter={(e) => e.pointerType === "mouse" && alElegir(p.id)} className="cursor-pointer">
               <title>{`${p.jugador} · ${nombreDe(p.teamId, p.equipo)} · P${p.px} / P${p.py}`}</title>
@@ -172,21 +185,20 @@ function Nube({
                 stroke={nuestro || activo ? tinta(0.9) : "none"}
                 strokeWidth={1.4}
               />
-              {(rotulo || nuestro || activo) && (
+              {sitio && (
                 <text
-                  x={cx + (izquierda ? -(r + 4) : r + 4)}
-                  y={cy + 3.5}
-                  textAnchor={izquierda ? "end" : "start"}
-                  fontSize={estrecho ? 9.5 : 11}
-                  fontWeight={nuestro || activo ? 700 : 600}
-                  fill={nuestro ? ORO : tinta(0.88)}
+                  x={sitio.x}
+                  y={sitio.y}
+                  textAnchor={sitio.ancla}
+                  fontSize={letraR}
+                  fontWeight={nuestro || activo ? 700 : rotulo ? 600 : 500}
+                  fill={nuestro ? ORO : tinta(rotulo || activo ? 0.88 : 0.72)}
                   stroke="var(--background)"
                   strokeWidth={3}
                   paintOrder="stroke"
                   style={{ pointerEvents: "none" }}
                 >
-                  {p.jugador}
-                  {rotulo && !estrecho ? ` · ${rotulo}` : ""}
+                  {textoDe(p)}
                 </text>
               )}
             </g>

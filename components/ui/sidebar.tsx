@@ -345,6 +345,8 @@ export const SECCIONES: Seccion[] = [
         ],
       },
       { href: "/comparativa-ligas", label: "Otras ligas", icon: Globe, claves: ["Comparativa de ligas", "Ligue 1", "Premier", "estilo"] },
+      /* 04/12/2026: buscador de jugadores y equipos con pregunta o filtros. */
+      { href: "/buscador", label: "Buscador", icon: Sparkles, claves: ["Buscador de jugadores", "buscar jugador", "buscar equipo", "scouting", "pregunta", "ranking", "pivote", "fichajes"] },
     ],
   },
   {

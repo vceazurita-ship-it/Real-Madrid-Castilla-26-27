@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { COMPARADO, MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
@@ -218,6 +219,7 @@ const M = { izq: 40, der: 12, arr: 12, aba: 34 };
 
 function Plano({ plano, nueve, eje }: { plano: PlanoNueve; nueve: PuntoNueve; eje: Eje }) {
   const [encima, setEncima] = useState<string | null>(null);
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
   const val = (p: PuntoNueve) => (eje === "npxg" ? p.npxg : p.npg);
   const medY = eje === "npxg" ? plano.medianaNpxg : plano.medianaNpg;
   const todos = [...plano.categoria, ...plano.suyos];
@@ -236,9 +238,23 @@ function Plano({ plano, nueve, eje }: { plano: PlanoNueve; nueve: PuntoNueve; ej
     `${p.jugador} (${p.equipo}): ${coma(p.aereos)} aéreos ganados/90 (${Math.round(p.aereosPct)} %) · ${coma(p.npxg)} xG s/p/90 · ${coma(p.npg)} goles s/p/90 · ${p.minutos}′`;
   const esEl = (p: PuntoNueve) => clave(p) === clave(nueve);
   const suyos = plano.suyos.filter((p) => !esEl(p));
+  /* Nombres (04/12/2026): Destacados = su 9 y sus otros delanteros; Todos = también los de la categoría que quepan; Ninguno. */
+  const sitios = colocaRotulos(
+    [
+      { id: clave(nueve), x: sx(nueve.aereos), y: sy(val(nueve)), r: 13, texto: `${apellido(nueve.jugador)}XX`, destacado: true, letra: 14 },
+      ...suyos.map((p) => ({ id: clave(p), x: sx(p.aereos), y: sy(val(p)), r: 4, texto: apellido(p.jugador), destacado: true })),
+      ...plano.categoria.map((p) => ({ id: clave(p), x: sx(p.aereos), y: sy(val(p)), r: 3, texto: apellido(p.jugador), destacado: false })),
+    ],
+    rotulos,
+    { ancho: W, alto: H - M.aba + 4 },
+  );
+  const suNombre = sitios.get(clave(nueve));
 
   return (
     <>
+      <div className="mt-2">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={todos.length} />
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="grafico-cabe mt-2 block h-auto w-full"
@@ -287,29 +303,35 @@ function Plano({ plano, nueve, eje }: { plano: PlanoNueve; nueve: PuntoNueve; ej
           <g key={clave(p)} onMouseEnter={() => setEncima(clave(p))} onClick={() => setEncima(clave(p))} style={{ cursor: "pointer" }}>
             <title>{linea(p)}</title>
             <circle cx={sx(p.aereos)} cy={sy(val(p))} r={3.5} fill="transparent" stroke={COMPARADO} strokeWidth={1.5} strokeDasharray={p.poca ? "2 2" : undefined} />
-            <text x={sx(p.aereos) + 6} y={sy(val(p)) + 3.5} fontSize={10} style={{ fill: tinta(0.65) }}>{apellido(p.jugador)}</text>
           </g>
         ))}
+        {[...plano.categoria, ...suyos].map((p) => {
+          const s = sitios.get(clave(p));
+          return s ? (
+            <text key={`t${clave(p)}`} x={s.x} y={s.y} textAnchor={s.ancla} fontSize={11} style={{ ...FONDO_ROTULO, fill: tinta(0.7), pointerEvents: "none" }}>
+              {apellido(p.jugador)}
+            </text>
+          ) : null;
+        })}
         {(() => {
           const x = sx(nueve.aereos);
           const y = sy(val(nueve));
-          const izq = x > W - 110;
           return (
             <g>
               <title>{linea(nueve)}</title>
               <circle className="idea-aparece" cx={x} cy={y} r={11} style={{ fill: "rgba(217,95,2,0.2)", stroke: NARANJA, strokeWidth: 2 }} />
               <circle cx={x} cy={y} r={5} fill={NARANJA} />
-              <text
-                x={x + (izq ? -15 : 15)}
-                y={y + 4}
-                textAnchor={izq ? "end" : "start"}
+              {suNombre && <text
+                x={suNombre.x}
+                y={suNombre.y}
+                textAnchor={suNombre.ancla}
                 className="fuente-club"
                 fontSize={14}
                 fontWeight={700}
                 style={{ fill: tinta(0.92), textTransform: "uppercase", paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3 }}
               >
                 {apellido(nueve.jugador)}
-              </text>
+              </text>}
             </g>
           );
         })()}

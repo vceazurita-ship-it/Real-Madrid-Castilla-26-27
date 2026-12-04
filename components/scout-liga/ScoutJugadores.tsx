@@ -53,6 +53,7 @@ import {
 import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
 
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { InterruptorNombres, cabeCaja, type CajaTexto, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 
 import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
@@ -331,7 +332,10 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
   const der = 14;
   const util = Math.max(40, ancho - izq - der);
   const x = (v: number) => izq + ((v - lo) / Math.max(1, hi - lo)) * util;
-  const alto = ancho < 520 ? 92 : 84;
+  /* Rótulos (04/12/2026): Destacados (Castilla, los dos mejores y los de los avisos), Todos o Ninguno. Con «Todos», cada carril crece para que quepan. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const altoBase = ancho < 520 ? 92 : 84;
+  const alto = altoBase + (rotulos === "todos" ? 48 : 0);
   const maxMin = Math.max(...fichas.map((f) => f.minutos), 1);
   const radio = (f: FichaJugador) => 3 + 4 * Math.sqrt(f.minutos / maxMin);
   const marcas: number[] = [];
@@ -340,6 +344,9 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
 
   return (
     <div ref={ref} className="mt-4 min-w-0">
+        <div className="mb-2">
+          <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={fichas.length} />
+        </div>
         <svg width={ancho} height={altoTotal} viewBox={`0 0 ${ancho} ${altoTotal}`} role="img" aria-label="Índice de cada jugador por carril" className="block h-auto max-w-full">
           {marcas.map((v) => (
             <g key={v}>
@@ -352,20 +359,27 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
           {conGente.map((c, i) => {
             const y0 = i * alto + alto / 2 + (ancho < 520 ? 8 : 0);
             const puntos = c.de.map((f) => ({ id: f.id, x: x(f.indice ?? 0), r: radio(f), prioridad: f.equipo.esCastilla ? 3 : destacados.has(f.id) ? 2 : 0 }));
-            const dy = colocaEnjambre(puntos, alto - 22);
-            /* Rótulos sin pisarse (30/11/2026): primero los del Castilla, luego los dos mejores; arriba del punto o, si choca, debajo; si tampoco cabe, sólo al pasar el ratón. */
-            const candidatos = [...c.de.filter((f) => f.equipo.esCastilla), ...[...c.de].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0)).slice(0, 2)];
-            const cajas: { x0: number; x1: number; y0: number; y1: number }[] = [];
+            const dy = colocaEnjambre(puntos, altoBase - 22);
+            /* Rótulos sin pisarse (30/11/2026): primero los del Castilla, luego los dos mejores (y, desde el 04/12, los de los avisos); arriba del punto o, si choca, debajo; si tampoco cabe, sólo al pasar el ratón. Con «Todos», el resto detrás y con más alturas. */
+            const porIndice = [...c.de].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0));
+            const candidatos =
+              rotulos === "ninguno"
+                ? []
+                : [...c.de.filter((f) => f.equipo.esCastilla), ...porIndice.slice(0, 2), ...porIndice.filter((f) => destacados.has(f.id)), ...(rotulos === "todos" ? porIndice : [])];
+            const cajas: CajaTexto[] = [];
             const rotulados = new Map<string, number>();
+            const techo = i * alto + (ancho < 520 ? 18 : 4);
+            const suelo = (i + 1) * alto - 2;
             for (const f of candidatos) {
               if (rotulados.has(f.id)) continue;
               const cx = x(f.indice ?? 0);
               const cy = y0 + (dy.get(f.id) ?? 0);
-              const w = apellido(f.nombre).length * 5.8 + 6;
-              for (const ty of [cy - radio(f) - 4, cy + radio(f) + 11]) {
-                const caja = { x0: cx - w / 2, x1: cx + w / 2, y0: ty - 10, y1: ty + 2 };
-                if (cajas.some((b) => caja.x0 < b.x1 && caja.x1 > b.x0 && caja.y0 < b.y1 && caja.y1 > b.y0)) continue;
-                cajas.push(caja);
+              const w = apellido(f.nombre).length * 6.2 + 6;
+              const r = radio(f);
+              const alturas = rotulos === "todos" ? [cy - r - 4, cy + r + 12, cy - r - 16, cy + r + 24, cy - r - 28, cy + r + 36] : [cy - r - 4, cy + r + 12];
+              for (const ty of alturas) {
+                if (ty - 10 < techo || ty + 2 > suelo) continue;
+                if (!cabeCaja({ x0: cx - w / 2, x1: cx + w / 2, y0: ty - 10, y1: ty + 2 }, cajas)) continue;
                 rotulados.set(f.id, ty);
                 break;
               }
@@ -402,7 +416,7 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
                           <title>{`${f.nombre} · ${f.equipo.nombre} · ${f.edad ?? "?"} años · índice ${f.indice}`}</title>
                         </circle>
                         {rotulados.has(f.id) && (
-                          <text x={cx} y={rotulados.get(f.id)} textAnchor="middle" fontSize={10} fontWeight={f.equipo.esCastilla ? 700 : 600} style={{ fill: f.equipo.esCastilla ? "var(--rmcf-gold-ink, #C8A96B)" : tinta(0.8), pointerEvents: "none" }}>
+                          <text x={cx} y={rotulados.get(f.id)} textAnchor="middle" fontSize={11} fontWeight={f.equipo.esCastilla ? 700 : 600} style={{ fill: f.equipo.esCastilla ? "var(--rmcf-gold-ink, #C8A96B)" : tinta(0.8), pointerEvents: "none" }}>
                             {apellido(f.nombre)}
                           </text>
                         )}

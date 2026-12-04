@@ -18,6 +18,8 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+
+import { InterruptorNombres, vaRotulado, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import { EtiquetaEquipo, EtiquetaEquipoSvg } from "@/components/data/visual/EtiquetaEquipo";
 
@@ -81,6 +83,8 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
   const [elegido, setElegido] = useState<string | null>(null);
   /* La familia resaltada desde la leyenda (las demás se atenúan); null, todas. */
   const [foco, setFoco] = useState<number | null>(null);
+  /* Nombres (04/12/2026): abre en Todos, como siempre; Destacados = el elegido, el Castilla y los que van unidos al elegido; Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("todos");
   /* Con qué se forman las familias: grupos de partidos (partidos y equipos) y de sesiones. */
   const [gruposPartido, setGruposPartido] = useState<string[]>(GRUPOS_PARTIDO_INICIALES);
   const [gruposSesion, setGruposSesion] = useState<string[]>(GRUPOS_SESION_INICIALES);
@@ -318,6 +322,11 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
               </ol>
             ) : null}
           </MarcoGrafico>
+          {tipoRed !== "lista" && (
+            <div className="mb-2">
+              <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={red.elementos.length} />
+            </div>
+          )}
           <div className={`grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] ${tipoRed === "lista" ? "hidden" : ""}`}>
             {/* ---------------- la red (en el móvil se desliza en vez de encogerse hasta no leerse) ---------------- */}
             <div className="parecidos-red overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.02]">
@@ -344,6 +353,8 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                   const p = pos[i];
                   const sel = i === iActual;
                   const apagado = focoValido !== null && e.comunidad !== focoValido && !sel;
+                  const destacado = sel || e.id === "Real Madrid Castilla" || red.aristas.some(({ a, b }) => (a === iActual && b === i) || (b === iActual && a === i));
+                  const conNombre = vaRotulado(rotulos, destacado);
 
                   return (
                     <g
@@ -369,7 +380,7 @@ export function PanelParecidos({ partidos }: { partidos: FilaPartido[] }) {
                       <circle cx={p.x * W} cy={p.y * H} r={sel ? 10 : 7} className={claseFamilia(e.comunidad)} strokeWidth={sel ? 3 : 0} stroke="var(--rmcf-surface, #11161C)" />
                       {e.id === "Real Madrid Castilla" && <circle cx={p.x * W} cy={p.y * H} r={15} fill="none" stroke="#C8A96B" strokeWidth={2.5} />}
                       {/* Equipos: escudo, nombre o los dos según el mando del marco (30/11/2026); el punto sigue siendo el color de su familia. */}
-                      {modo === "equipos" ? (
+                      {!conNombre ? null : modo === "equipos" ? (
                         <EtiquetaEquipoSvg x={p.x * W + 11} y={p.y * H} nombre={e.etiqueta} anchor="start" lado={sel ? 20 : 16} fontSize={13} fontWeight={sel ? 700 : 500} color={sel ? "rgb(var(--rmcf-ink-rgb))" : "rgb(var(--rmcf-ink-rgb) / 0.8)"} />
                       ) : (
                         <text x={p.x * W + 11} y={p.y * H + 4} fontSize={modo === "sesiones" ? 12 : 15} fontWeight={sel ? 700 : 500} fill="currentColor" className={sel ? "text-white" : "text-white/80"}>

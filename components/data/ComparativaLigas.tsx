@@ -39,6 +39,7 @@ import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
 import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components/data/graficas";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import {
   CASTILLA,
   CORTO_GRUPO,
@@ -676,6 +677,8 @@ function Dispersion({
   const W = Math.max(300, ancho);
   const H = Math.round(Math.min(560, Math.max(340, W * 0.6)));
   const m = { l: 48, r: 18, t: 14, b: 40 };
+  /* Nombres (04/12/2026): Destacados = el Castilla y sus vecinos (como antes); Todos = cada equipo que quepa sin pisarse (primero los de la liga resaltada); Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
 
   if (!puntos.length) return <div ref={caja} className="py-10 text-center text-[13px] text-white/50">Sin datos para estos ejes.</div>;
 
@@ -701,10 +704,22 @@ function Dispersion({
   const fmt = (v: number, d: number) => v.toLocaleString("es-ES", { maximumFractionDigits: Math.min(d, 2) });
   const esYo = (p: PuntoMapa) => esNuestra(p.liga) && p.equipo.nombre === CASTILLA;
   const yo = puntos.find(esYo);
+  const claveP = (p: PuntoMapa) => `${p.liga.slug}-${p.equipo.nombre}`;
+  const esVecino = new Set(vecinos.map(claveP));
+  const sitios = colocaRotulos(
+    [...puntos]
+      .sort((a, b) => Number(esYo(b)) - Number(esYo(a)) || Number(b.liga.slug === resalta) - Number(a.liga.slug === resalta))
+      .map((p) => ({ id: claveP(p), x: sx(p.x), y: sy(p.y), r: esYo(p) ? 13 : 4.6, texto: esYo(p) ? "Castilla" : p.equipo.nombre, destacado: esYo(p) || esVecino.has(claveP(p)), letra: esYo(p) ? 12 : 11 })),
+    rotulos,
+    { ancho: W, alto: H - m.b + 2, ocupado: centros.flatMap((c) => (c.x === null || c.y === null ? [] : [{ x0: sx(c.x) - 6, x1: sx(c.x) + 10 + c.liga.corto.length * 6.5, y0: sy(c.y) - 8, y1: sy(c.y) + 8 }])) },
+  );
   const titulo = (p: PuntoMapa) => `${p.equipo.nombre} · ${p.liga.corto}${formato ? `: ${formatea(p.x, formato[0].dec, formato[0].unidad)} · ${formatea(p.y, formato[1].dec, formato[1].unidad)}` : ""} (${p.equipo.pj} partidos)`;
 
   return (
     <div ref={caja} className="min-w-0">
+      <div className="mb-2">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+      </div>
       <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mapa: ${etiquetaX}; ${etiquetaY}`} className="block overflow-visible">
         {tx.map((v) => (
           <g key={`x${v}`}>
@@ -762,11 +777,16 @@ function Dispersion({
           ),
         )}
 
-        {vecinos.map((v) => (
-          <text key={`v-${v.liga.slug}-${v.equipo.nombre}`} x={sx(v.x)} y={sy(v.y) - 7} textAnchor="middle" fontSize={10} fill={tinta(0.7)} paintOrder="stroke" stroke="var(--rmcf-page, #0B0F14)" strokeWidth={3}>
-            {v.equipo.nombre}
-          </text>
-        ))}
+        {puntos
+          .filter((p) => !esYo(p))
+          .map((p) => {
+            const st = sitios.get(claveP(p));
+            return st ? (
+              <text key={`v-${claveP(p)}`} x={st.x} y={st.y} textAnchor={st.ancla} fontSize={11} fill={p.liga.slug === resalta ? COMPARADO : tinta(0.72)} paintOrder="stroke" stroke="var(--rmcf-page, #0B0F14)" strokeWidth={3} pointerEvents="none">
+                {p.equipo.nombre}
+              </text>
+            ) : null;
+          })}
 
         {yo && (
           <g>
@@ -774,9 +794,11 @@ function Dispersion({
             <circle cx={sx(yo.x)} cy={sy(yo.y)} r={7} fill={ORO} stroke={tinta(0.95)} strokeWidth={1.5}>
               <title>{titulo(yo)}</title>
             </circle>
-            <text x={sx(yo.x)} y={sy(yo.y) + 22} textAnchor="middle" fontSize={12} fontWeight={700} fill={ORO} paintOrder="stroke" stroke="var(--rmcf-page, #0B0F14)" strokeWidth={3}>
-              Castilla
-            </text>
+            {sitios.has(claveP(yo)) && (
+              <text x={sitios.get(claveP(yo))!.x} y={sitios.get(claveP(yo))!.y} textAnchor={sitios.get(claveP(yo))!.ancla} fontSize={12} fontWeight={700} fill={ORO} paintOrder="stroke" stroke="var(--rmcf-page, #0B0F14)" strokeWidth={3}>
+                Castilla
+              </text>
+            )}
           </g>
         )}
 

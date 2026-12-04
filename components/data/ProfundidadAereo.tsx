@@ -20,6 +20,9 @@
 import { useMemo, useState } from "react";
 
 import { chipInk } from "@/lib/theme";
+import { EscudoPunto, ladoEscudo, useEscudos } from "@/components/data/graficas";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, useEscudosVisibles, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
 
@@ -49,6 +52,11 @@ function cifrasDe(filas: FilaPartido[]): Cifras | null {
 
 export function ProfundidadAereo({ id, liga, equipo }: { id?: string; liga: FilaPartido[]; equipo: string }) {
   const [encima, setEncima] = useState<string | null>(null);
+  /* Mandos (04/12/2026): nombres Destacados (el rival y el Castilla) · Todos · Ninguno; Escudo · Nombre · Ambos; escudos de todos o sólo los implicados. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const [conEscudos, setConEscudos] = useEscudosVisibles();
+  const [modoEquipo] = useModoEquipo();
+  const escudoReal = useEscudos();
 
   const modelo = useMemo(() => {
     const competicion = liga.find((f) => f.equipo === equipo)?.competicion ?? "";
@@ -101,6 +109,19 @@ export function ProfundidadAereo({ id, liga, equipo }: { id?: string; liga: Fila
   const marcado = (p: Punto) => p.id === equipo || p.id === NOSOTROS;
   const colorDe = (p: Punto) => (p.id === NOSOTROS ? ORO : p.id === equipo ? AZUL : undefined);
   const activo = puntos.find((p) => p.id === encima);
+  const rolDe = (p: Punto) => (p.id === NOSOTROS ? "nuestro" : p.id === equipo ? "comparado" : "fondo") as "nuestro" | "comparado" | "fondo";
+  const escudoDe = (p: Punto) => (modoEquipo !== "nombre" && (conEscudos || marcado(p)) ? escudoReal(p.nombre) : null);
+  const radioDe = (p: Punto) => (escudoDe(p) ? ladoEscudo(rolDe(p)) / 2 + (marcado(p) ? 4 : 2) : colorDe(p) ? radio(p) + 2 : radio(p));
+  const hayEscudos = modoEquipo !== "nombre" && puntos.some((p) => escudoReal(p.nombre));
+  const sitios = colocaRotulos(
+    [...puntos]
+      .sort((a, b) => Number(marcado(b)) - Number(marcado(a)))
+      /* «Escudo»: el escudo ya dice quién es; sólo llevan nombre el rival y el Castilla. */
+      .filter((p) => !(modoEquipo === "escudo" && escudoDe(p) && !marcado(p)))
+      .map((p) => ({ id: p.id, x: px(p.prof), y: py(p.aerPct), r: radioDe(p), texto: p.nombre, destacado: marcado(p), letra: marcado(p) ? 14 : 12 })),
+    rotulos,
+    { ancho: W, alto: H - M.b + 4 },
+  );
   const linea = (p: Punto) => `${p.nombre} · ${coma(p.prof)} pases en profundidad por partido · ${coma(p.aerPct)} % de duelos aéreos ganados (${coma(p.aer)} por partido) · ${p.partidos} partidos`;
 
   /* Su perfil frente a la liga: «±10 %» en profundidad; ±2 puntos en el % aéreo (la liga entera ronda el 50 %). */
@@ -157,6 +178,9 @@ export function ProfundidadAereo({ id, liga, equipo }: { id?: string; liga: Fila
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">
+          <div className="mb-2">
+            <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+          </div>
           <svg
             viewBox={`0 0 ${W} ${H}`}
             className="mx-auto h-auto w-full max-w-[760px] text-white"
@@ -188,11 +212,15 @@ export function ProfundidadAereo({ id, liga, equipo }: { id?: string; liga: Fila
 
             {[...puntos].sort((a, b) => Number(marcado(a)) - Number(marcado(b))).map((p) => {
               const color = colorDe(p);
-              const visto = !!color || encima === p.id;
+              const sitio = sitios.get(p.id);
+              const visto = !!sitio || encima === p.id;
               const derecha = px(p.prof) > W - 170;
+              const escudo = escudoDe(p);
               return (
                 <g key={p.id} onMouseEnter={() => setEncima(p.id)} onClick={() => setEncima(p.id)} style={{ cursor: "pointer" }}>
+                  {escudo && <EscudoPunto cx={px(p.prof)} cy={py(p.aerPct)} escudo={escudo} rol={rolDe(p)} color={color} />}
                   <circle
+                    opacity={escudo ? 0 : 1}
                     cx={px(p.prof)}
                     cy={py(p.aerPct)}
                     r={color ? radio(p) + 2 : radio(p)}
@@ -206,13 +234,13 @@ export function ProfundidadAereo({ id, liga, equipo }: { id?: string; liga: Fila
                   <circle cx={px(p.prof)} cy={py(p.aerPct)} r={14} fill="transparent" />
                   {visto && (
                     <text
-                      x={derecha ? px(p.prof) - 14 : px(p.prof) + 14}
-                      y={py(p.aerPct) < M.t + 20 ? py(p.aerPct) + 16 : py(p.aerPct) - 8}
-                      textAnchor={derecha ? "end" : "start"}
+                      x={sitio ? sitio.x : derecha ? px(p.prof) - 14 : px(p.prof) + 14}
+                      y={sitio ? sitio.y : py(p.aerPct) < M.t + 20 ? py(p.aerPct) + 16 : py(p.aerPct) - 8}
+                      textAnchor={sitio ? sitio.ancla : derecha ? "end" : "start"}
                       fontSize={color ? 14 : 12}
                       fontWeight={color ? 800 : 600}
                       fill="currentColor"
-                      style={{ paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, ...(color ? { fill: chipInk(color) } : {}) }}
+                      style={{ ...FONDO_ROTULO, pointerEvents: "none", ...(color ? { fill: chipInk(color) } : {}) }}
                     >
                       {p.nombre}
                     </text>

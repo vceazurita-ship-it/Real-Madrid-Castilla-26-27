@@ -28,6 +28,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ORO, tinta } from "@/components/data/graficas";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { chipInk } from "@/lib/theme";
 import { esNuestro, MINUTOS_MINIMOS, percentilEnPlantilla, valorDe } from "@/lib/data-analisis/individual";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
@@ -120,6 +121,7 @@ export function PerfilPivote({
   const [ancho, setAncho] = useState(760);
   const [visto, setVisto] = useState<string | null>(null);
   const [todosMinutos, setTodosMinutos] = useState(false);
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
 
   useEffect(() => {
     const el = caja.current;
@@ -132,7 +134,7 @@ export function PerfilPivote({
   const edad = REFERENCIAS.find((r) => r.key === refe)?.edad ?? 21;
   const minimo = todosMinutos ? MINUTOS_MINIMOS : MINUTOS_PIVOTE;
 
-  const { puntos, grupoN, medX, medY } = useMemo(() => {
+  const { puntos, grupoN, medX, medY, ampliado } = useMemo(() => {
     const conCifras = jugadores
       .filter((j) => j.temporada === "actual" && j.minutos >= MINUTOS_MINIMOS && esPivote(j.posicion))
       .map((j) => {
@@ -140,9 +142,17 @@ export function PerfilPivote({
         return c ? { ...c, jugador: j, nuestro: esNuestro(j) } : null;
       })
       .filter((p): p is Cifras & { jugador: FilaJugador; nuestro: boolean } => p !== null);
-    const enGrupo = (p: { jugador: FilaJugador }) => p.jugador.edad > 0 && p.jugador.edad <= edad && p.jugador.minutos >= minimo;
+    /*
+    | 04/12/2026 (enlaces de X que no llevaban a nada): con sub-21 había menos de
+    | 5 pivotes y el plano desaparecía entero, sin avisar. Ahora, si con la edad
+    | elegida no llegan a 5, se mide contra los de todas las edades y se dice.
+    */
+    const enEdad = (p: { jugador: FilaJugador }) => p.jugador.edad > 0 && p.jugador.edad <= edad && p.jugador.minutos >= minimo;
+    const enMinutos = (p: { jugador: FilaJugador }) => p.jugador.minutos >= minimo;
+    const ampliado = conCifras.filter(enEdad).length < 5 && conCifras.filter(enMinutos).length >= 5;
+    const enGrupo = ampliado ? enMinutos : enEdad;
     const grupo = conCifras.filter(enGrupo);
-    if (grupo.length < 5) return { puntos: [] as Punto[], grupoN: grupo.length, medX: 50, medY: 50 };
+    if (grupo.length < 5) return { puntos: [] as Punto[], grupoN: grupo.length, medX: 50, medY: 50, ampliado };
     const col = (k: keyof Cifras) => grupo.map((p) => p[k]);
     const g = { prog: col("progPrecisos"), prec: col("precision"), int: col("intercep"), duel: col("duelosGanados"), tap: col("tapados") };
     const pc = (v: number, arr: number[]) => percentilEnPlantilla(v, arr, true) ?? 50;
@@ -160,6 +170,7 @@ export function PerfilPivote({
     return {
       puntos: [...delGrupo, ...nuestrosFuera],
       grupoN: grupo.length,
+      ampliado,
       medX: mediana(delGrupo.map((p) => p.px)),
       medY: mediana(delGrupo.map((p) => p.py)),
     };
@@ -191,6 +202,13 @@ export function PerfilPivote({
     { texto: "sale limpio", x: sx(98), y: sy(3), fin: true },
   ];
   const ordenados = [...puntos].sort((a, b) => Number(a.nuestro) - Number(b.nuestro));
+  /* Nombres (04/12/2026): Destacados = los nuestros; Todos = cada pivote que quepa sin pisarse; Ninguno. */
+  const claveDe = (p: Punto) => `${p.jugador.jugador}|${p.jugador.equipo}`;
+  const sitios = colocaRotulos(
+    [...ordenados].reverse().map((p) => ({ id: claveDe(p), x: sx(p.px), y: sy(p.py), r: p.nuestro ? (p === foco ? 8 : 6.5) : estrecho ? 4.5 : 3.8, texto: nombreDe(p.jugador), destacado: p.nuestro, letra: p === foco ? letra + 2 : p.nuestro ? letra : Math.max(11, letra - 1) })),
+    rotulos,
+    { ancho: W, alto: H - 24 },
+  );
   const flojea = (p: Punto) => {
     const salida = p.px - medX;
     const area = p.py - medY;
@@ -206,7 +224,9 @@ export function PerfilPivote({
       </p>
       <p className="mt-0.5 text-xs text-white/45">
         {grupoN >= 5
-          ? `Percentil contra los ${grupoN} pivotes de ${refLabel.toLowerCase()} con ${minimo}′ o más. `
+          ? ampliado
+            ? `Con ${refLabel.toLowerCase()} no llegan a 5: percentil contra los ${grupoN} pivotes de todas las edades con ${minimo}′ o más. `
+            : `Percentil contra los ${grupoN} pivotes de ${refLabel.toLowerCase()} con ${minimo}′ o más. `
           : `Menos de 5 pivotes de ${refLabel.toLowerCase()} con ${minimo}′ o más: no hay plano. `}
         Derecha, salida limpia: media de pases progresivos precisos/90 y % de pases acertados. Arriba, defensa del área: media de
         interceptaciones/90, duelos defensivos ganados/90 y tiros interceptados/90. Las líneas, la mediana de los pivotes del grupo.
@@ -237,6 +257,11 @@ export function PerfilPivote({
       </div>
 
       {grupoN >= 5 && (
+        <div className="mt-2">
+          <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+        </div>
+      )}
+      {grupoN >= 5 && (
         <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto mt-2 h-auto w-full max-w-[860px]" role="img" aria-label="Salida limpia frente a defensa del área de los pivotes, en percentil">
           <rect x={sx(medX)} y={sy(100)} width={sx(100) - sx(medX)} height={sy(medY) - sy(100)} fill={ORO} fillOpacity={0.08} />
           {[0, 25, 50, 75, 100].map((v) => (
@@ -258,7 +283,7 @@ export function PerfilPivote({
           {ordenados.map((p) => {
             const esFoco = p === foco;
             const nombre = nombreDe(p.jugador);
-            const derecha = p.px > 70;
+            const sitio = sitios.get(claveDe(p));
             return (
               <g key={`${p.jugador.jugador}|${p.jugador.equipo}`} style={p.nuestro ? { cursor: "pointer" } : undefined} onClick={p.nuestro ? () => setVisto(p.jugador.jugador) : undefined}>
                 <circle
@@ -271,14 +296,14 @@ export function PerfilPivote({
                 >
                   <title>{`${nombre} · ${p.jugador.equipo} · ${p.jugador.edad} años · ${p.jugador.minutos}′ · salida P${p.px} · área P${p.py}`}</title>
                 </circle>
-                {p.nuestro && (
+                {sitio && (
                   <text
-                    x={sx(p.px) + (derecha ? -11 : 11)}
-                    y={sy(p.py) - 8}
-                    textAnchor={derecha ? "end" : "start"}
-                    fontSize={esFoco ? letra + 2 : letra}
-                    fontWeight={esFoco ? 800 : 600}
-                    style={{ fill: chipInk(ORO), paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 2.5, strokeLinejoin: "round" }}
+                    x={sitio.x}
+                    y={sitio.y}
+                    textAnchor={sitio.ancla}
+                    fontSize={esFoco ? letra + 2 : p.nuestro ? letra : Math.max(11, letra - 1)}
+                    fontWeight={esFoco ? 800 : p.nuestro ? 600 : 500}
+                    style={{ ...FONDO_ROTULO, fill: p.nuestro ? chipInk(ORO) : tinta(0.75), pointerEvents: "none" }}
                   >
                     {nombre}
                   </text>

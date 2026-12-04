@@ -3040,7 +3040,24 @@ export default function RivalPlayersPage() {
 
     const { equipo, clave } = enlaceDirecto;
 
-    if (clave) {
+    /*
+    | 04/12/2026 (el analista: «los enlaces de las ideas de X no me llevan a lo
+    | nuevo»): lo nuevo de varias ideas vive DENTRO de la ficha de un jugador
+    | (portero, cambio de papel, quién nos ganó). `jugador=@portero`,
+    | `@delantero` o `@primero` abre ese jugador del rival pedido o, sin
+    | `equipo`, del que está elegido (el próximo).
+    */
+    if (clave.startsWith("@")) {
+      const club = equipo || selectedTeam;
+      const suyos = players.filter((player) => !club || mismoClub(String(player.NOMBRE_EQUIPO ?? ""), club)).sort(ordenDelOnce);
+      const encontrado =
+        clave === "@portero"
+          ? suyos.find((player) => getSlot(player["POSICIÓN"])?.line.key === "portero")
+          : clave === "@delantero"
+            ? suyos.find((player) => getSlot(player["POSICIÓN"])?.slot.key === "dc") ?? suyos.find((player) => getSlot(player["POSICIÓN"])?.line.key === "ataque")
+            : suyos[0];
+      if (encontrado) openPlayer(encontrado);
+    } else if (clave) {
       const encontrado =
         players.find(
           (player) =>
@@ -3062,9 +3079,10 @@ export default function RivalPlayersPage() {
        copiase la barra de direcciones compartiría la de otro jugador. En la
        pantalla incrustada no: de la barra se lee que lo está. */
     if (!new URLSearchParams(window.location.search).has("incrustado")) {
-      window.history.replaceState(null, "", window.location.pathname);
+      /* Con el ancla (04/12/2026): si se quitaba, el resalte de lo nuevo no sabía adónde ir. */
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
-  }, [enlaceDirecto, players, openPlayer]);
+  }, [enlaceDirecto, players, openPlayer, selectedTeam]);
 
   const isDirty =
     editForm !== null && JSON.stringify(editForm) !== pristineForm;

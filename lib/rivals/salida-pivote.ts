@@ -29,12 +29,15 @@
  */
 
 import { esToque, type EventoDirecto, type JugadorDirecto } from "@/lib/opta-directo-mapas";
+import type { Puesto } from "@/lib/rivals/papeles-opta";
 
 export const MAX_PARTIDOS = 8;
 export const X_PRIMER_TERCIO = 33.3;
 /** Franjas «abierto a un lado» (y de Opta, 0 = su banda derecha). */
 export const Y_DERECHA: [number, number] = [15, 35];
 export const Y_IZQUIERDA: [number, number] = [65, 85];
+/** «Entre centrales» (04/12/2026): el medio que baja por dentro, en medio de los dos centrales. */
+export const Y_CENTRO: [number, number] = [35, 65];
 /** «A la altura de los centrales»: hasta esto por delante de su x media. */
 export const MARGEN_ALTURA = 6;
 export const MIN_INCRUSTADO = 8;
@@ -60,8 +63,8 @@ export type MediocentroSalida = {
   id: string;
   /** Sus toques en su primer tercio en esas posesiones. */
   toques: { x: number; y: number }[];
-  /** De ellos, a la altura de los centrales y abierto a cada lado. */
-  zona: Record<Lado, number>;
+  /** De ellos, a la altura de los centrales: abierto a cada lado o por dentro, entre centrales. */
+  zona: Record<Lado | "centro", number>;
 };
 
 export type LateralSalida = { ids: string[]; toques: number; xMedia: number | null };
@@ -75,13 +78,15 @@ export type SalidaPivote = {
   xCentrales: number;
   yCentrales: number[];
   mediocentros: MediocentroSalida[];
-  incrustado: { id: string; lado: Lado; n: number; parte: number } | null;
+  incrustado: { id: string; lado: Lado | "centro"; n: number; parte: number } | null;
+  /** Partidos en los que sale con tres centrales titulares (por su puesto de temporada). */
+  conTres: number;
   laterales: Record<Lado, LateralSalida>;
 };
 
 const enFranja = (y: number, [a, b]: [number, number]) => y >= a && y <= b;
 
-function papeles(p: PartidoSalida, teamId: string): Map<string, Papel> {
+function papeles(p: PartidoSalida, teamId: string, puestos?: Map<string, Puesto>): Map<string, Papel> {
   const suma = new Map<string, { sx: number; sy: number; n: number }>();
   for (const e of p.eventos) {
     if (e.teamId !== teamId || !toca(e)) continue;
@@ -99,6 +104,19 @@ function papeles(p: PartidoSalida, teamId: string): Map<string, Papel> {
       continue;
     }
     const a = suma.get(j.id);
+    /*
+    | 04/12/2026 (el analista, con el Jaén): el puesto de temporada de Opta manda.
+    | Con tres centrales, el de un lado ya no pasa por lateral, y el carrilero
+    | («Midfielder» en el once) no pasa por mediocentro.
+    */
+    const P = puestos?.get(j.id);
+    if (P) {
+      const yM = a?.n ? a.sy / a.n : 50;
+      if (P.clase === "central") salida.set(j.id, "central");
+      else if (P.clase === "lateral") salida.set(j.id, `lateral-${P.lado ?? (yM < 50 ? "derecha" : "izquierda")}`);
+      else if (P.clase === "mediocentro") salida.set(j.id, "mediocentro");
+      continue;
+    }
     if (!a || a.n < MIN_TOQUES) continue;
     const x = a.sx / a.n;
     const y = a.sy / a.n;
@@ -108,7 +126,8 @@ function papeles(p: PartidoSalida, teamId: string): Map<string, Papel> {
   return salida;
 }
 
-export function salidaPivote(partidos: PartidoSalida[], teamId: string): SalidaPivote | null {
+export function salidaPivote(partidos: PartidoSalida[], teamId: string, puestos?: Map<string, Puesto>): SalidaPivote | null {
+  let conTres = 0;
   const medios = new Map<string, MediocentroSalida>();
   const lat: Record<Lado, { ids: Set<string>; sx: number; n: number }> = {
     derecha: { ids: new Set(), sx: 0, n: 0 },
@@ -125,7 +144,8 @@ export function salidaPivote(partidos: PartidoSalida[], teamId: string): SalidaP
     const ev = p.eventos;
     if (!ev.some((e) => e.teamId === teamId)) continue;
     leidos += 1;
-    const papel = papeles(p, teamId);
+    const papel = papeles(p, teamId, puestos);
+    if (p.jugadores.filter((j) => j.teamId === teamId && j.titular && papel.get(j.id) === "central").length >= 3) conTres += 1;
 
     let abierta: EventoDirecto[] = [];
     const cierra = () => {
@@ -143,7 +163,7 @@ export function salidaPivote(partidos: PartidoSalida[], teamId: string): SalidaP
           cn += 1;
           yCentrales.push(e.y);
         } else if (r === "mediocentro" && e.x < X_PRIMER_TERCIO) {
-          const m = medios.get(e.jugadorId) ?? { id: e.jugadorId, toques: [], zona: { derecha: 0, izquierda: 0 } };
+          const m = medios.get(e.jugadorId) ?? { id: e.jugadorId, toques: [], zona: { derecha: 0, izquierda: 0, centro: 0 } };
           m.toques.push({ x: e.x, y: e.y });
           medios.set(e.jugadorId, m);
         } else if (r === "lateral-derecha" || r === "lateral-izquierda") {
@@ -175,13 +195,20 @@ export function salidaPivote(partidos: PartidoSalida[], teamId: string): SalidaP
       if (t.x > tope) continue;
       if (enFranja(t.y, Y_DERECHA)) m.zona.derecha += 1;
       else if (enFranja(t.y, Y_IZQUIERDA)) m.zona.izquierda += 1;
+      else if (enFranja(t.y, Y_CENTRO)) m.zona.centro += 1;
     }
   const mediocentros = [...medios.values()].sort((a, b) => b.toques.length - a.toques.length);
 
   let incrustado: SalidaPivote["incrustado"] = null;
   for (const m of mediocentros) {
-    const lado: Lado = m.zona.izquierda > m.zona.derecha ? "izquierda" : "derecha";
-    const n = m.zona[lado];
+    /*
+    | 04/12/2026 (el analista, con el Jaén: «suelen bajar un medio a la línea de
+    | los centrales»): cuenta TODO lo que toca a la altura de los centrales, por
+    | dentro o abierto; el sitio, donde más lo hace. Antes sólo contaba un lado
+    | abierto y Paz (26 de 57 a esa altura) salía «no baja».
+    */
+    const lado = (["derecha", "izquierda", "centro"] as const).reduce((a, b) => (m.zona[b] > m.zona[a] ? b : a), "derecha" as Lado | "centro");
+    const n = m.zona.derecha + m.zona.izquierda + m.zona.centro;
     const parte = m.toques.length ? n / m.toques.length : 0;
     if (n < MIN_INCRUSTADO || parte < PARTE_INCRUSTADO) continue;
     if (!incrustado || n > incrustado.n) incrustado = { id: m.id, lado, n, parte };
@@ -197,6 +224,7 @@ export function salidaPivote(partidos: PartidoSalida[], teamId: string): SalidaP
     yCentrales,
     mediocentros,
     incrustado,
+    conTres,
     laterales: { derecha: lateral("derecha"), izquierda: lateral("izquierda") },
   };
 }

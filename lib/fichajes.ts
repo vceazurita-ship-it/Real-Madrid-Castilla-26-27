@@ -37,6 +37,11 @@ type Ficha = {
    * una de ellas, NO se añade otra ficha: se completa la de la hoja.
    */
   alias?: string[];
+  /**
+   * El puesto de aquí manda sobre el de la hoja (04/12/2026, el analista:
+   * «Hugo de Llanos es mediapunta y en algunos sitios sale mal»).
+   */
+  posicionManda?: boolean;
 };
 
 /*
@@ -92,7 +97,9 @@ const FICHAS: Ficha[] = [
     id: "JUG-55",
     nombre: "Hugo de Llanos",
     apodo: "Hugo",
-    posicion: "8",
+    /* 04/12/2026 (el analista): es MEDIAPUNTA, no interior; manda sobre la hoja. */
+    posicion: "10",
+    posicionManda: true,
     licencia: "RMCF Castilla",
     dorsal: 8,
     alias: ["Hugo", "De Llanos", "Hugo Llanos"],
@@ -322,6 +329,7 @@ export function conFichajes(deLaHoja: Player[]): Player[] {
       apodo: suya.apodo && suya.apodo !== suya.nombre ? suya.apodo : ficha.apodo,
       foto: sinFoto ? pendiente.foto : suya.foto,
       fotoLejos: suya.fotoLejos ?? pendiente.fotoLejos,
+      ...(ficha.posicionManda ? { posicion: ficha.posicion } : {}),
     };
   });
 

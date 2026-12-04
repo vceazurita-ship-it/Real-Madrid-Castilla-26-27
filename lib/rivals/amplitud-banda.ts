@@ -19,6 +19,7 @@
  */
 
 import { esToque, type EventoDirecto, type JugadorDirecto } from "@/lib/opta-directo-mapas";
+import type { Puesto } from "@/lib/rivals/papeles-opta";
 
 /** Último tercio. */
 export const X_MIN = 66;
@@ -27,6 +28,8 @@ export const Y_DERECHA = 20;
 export const Y_IZQUIERDA = 80;
 /** Si el lateral se lleva más de esta parte de los toques, él da la amplitud. */
 export const UMBRAL_LATERAL = 0.5;
+/** A menos de esto (en parte del total) el uno del otro, se la reparten. */
+export const REPARTO = 0.08;
 /** Partidos más recientes que se leen (cada uno pesa ~0,3 MB). */
 export const MAX_PARTIDOS = 8;
 /** Toques mínimos en el partido para fiarse de la y media de un jugador. */
@@ -57,6 +60,8 @@ export type Banda = {
   laterales: Quien[];
   /** El lateral se lleva más de la mitad de los toques del carril. */
   daLateral: boolean;
+  /** Lateral y extremo se la reparten (a menos de 8 puntos el uno del otro). */
+  reparto: boolean;
 };
 
 export type AmplitudBanda = { partidos: number; derecha: Banda; izquierda: Banda; toques: ToqueBanda[] };
@@ -71,7 +76,7 @@ const lado = (y: number): Lado | null => (y < Y_DERECHA ? "derecha" : y > Y_IZQU
 const apertura = (yMedia: number, l: Lado) => (l === "derecha" ? TERCIO - yMedia : yMedia - (100 - TERCIO));
 
 /** Los papeles de un partido: jugadorId → (lado, rol). */
-function papeles(p: PartidoBanda, teamId: string): Map<string, { lado: Lado; rol: Exclude<Rol, "otro"> }> {
+function papeles(p: PartidoBanda, teamId: string, puestos?: Map<string, Puesto>): Map<string, { lado: Lado; rol: Exclude<Rol, "otro"> }> {
   const suma = new Map<string, { s: number; n: number }>();
   for (const e of p.eventos) {
     if (e.teamId !== teamId || !e.jugadorId || !esToque(e)) continue;
@@ -100,11 +105,35 @@ function papeles(p: PartidoBanda, teamId: string): Map<string, { lado: Lado; rol
     return null;
   };
 
+  /*
+  | 04/12/2026 (el analista: «interpretas a laterales como extremos y a centrales
+  | como laterales»): primero, quien tiene puesto de temporada en Opta. Lateral
+  | y extremo por su puesto (el lado, el de su puesto; el extremo, el de su y
+  | media si cambia de banda); centrales, medios y puntas nunca son ni lateral
+  | ni extremo. Las reglas por la y media de abajo, sólo para los que no lo tienen.
+  */
+  const conocidos = new Set<string>();
+  for (const j of [...titulares, ...suplentes]) {
+    const P = puestos?.get(j.id);
+    if (!P) continue;
+    conocidos.add(j.id);
+    const y = yDe(j.id);
+    const b = y == null ? null : bandaDe(y);
+    if (P.clase === "lateral") {
+      const l = P.lado ?? b?.l;
+      if (l) salida.set(j.id, { lado: l, rol: "lateral" });
+    } else if (P.clase === "extremo") {
+      const l = b?.l ?? P.lado;
+      if (l) salida.set(j.id, { lado: l, rol: "extremo" });
+    }
+  }
+  const hayLateralConocido = (l: Lado) => [...salida.values()].some((x) => x.lado === l && x.rol === "lateral");
   for (const l of ["derecha", "izquierda"] as Lado[]) {
     /* El lateral: el defensa titular que más abierto juega por ese lado (uno por banda). */
+    if (hayLateralConocido(l)) continue;
     let lat: { j: JugadorDirecto; a: number } | null = null;
     for (const j of titulares) {
-      if (j.puesto !== DEFENSA || salida.has(j.id)) continue;
+      if (j.puesto !== DEFENSA || salida.has(j.id) || conocidos.has(j.id)) continue;
       const y = yMedia(j.id);
       if (y == null) continue;
       const a = apertura(y, l);
@@ -121,7 +150,7 @@ function papeles(p: PartidoBanda, teamId: string): Map<string, { lado: Lado; rol
   | extremo todo titular de arriba cuya y media cae en el tercio de esa banda.
   */
   for (const j of titulares) {
-    if (!esDeArriba(j.puesto) || salida.has(j.id)) continue;
+    if (!esDeArriba(j.puesto) || salida.has(j.id) || conocidos.has(j.id)) continue;
     const y = yMedia(j.id);
     const b = y == null ? null : bandaDe(y);
     if (b) salida.set(j.id, { lado: b.l, rol: "extremo" });
@@ -129,7 +158,7 @@ function papeles(p: PartidoBanda, teamId: string): Map<string, { lado: Lado; rol
 
   /* Los cambios: el que entra abierto por una banda hace de lateral (si es defensa) o de extremo (si es de arriba), sea cual sea el puesto del que sale. */
   for (const s of suplentes) {
-    if (salida.has(s.id) || s.puesto === PORTERO) continue;
+    if (salida.has(s.id) || conocidos.has(s.id) || s.puesto === PORTERO) continue;
     const y = yDe(s.id);
     const b = y == null ? null : bandaDe(y);
     if (!b) continue;
@@ -168,15 +197,17 @@ function banda(l: Lado, toques: ToqueBanda[]): Banda {
     pctLateral: total ? lateral / total : 0,
     extremos: quienes("extremo"),
     laterales: quienes("lateral"),
-    daLateral: total > 0 && lateral / total > UMBRAL_LATERAL,
+    /* 04/12/2026: se compara el lateral con el extremo (no con el total, que lleva a los «otros»): da la amplitud el que más toca por fuera. */
+    daLateral: total > 0 && (lateral / total > UMBRAL_LATERAL || lateral / total >= extremo / total + REPARTO),
+    reparto: total > 0 && Math.abs(lateral - extremo) / total < REPARTO,
   };
 }
 
-export function amplitudBanda(partidos: PartidoBanda[], teamId: string): AmplitudBanda | null {
+export function amplitudBanda(partidos: PartidoBanda[], teamId: string, puestos?: Map<string, Puesto>): AmplitudBanda | null {
   const toques: ToqueBanda[] = [];
   let conDatos = 0;
   for (const p of partidos) {
-    const roles = papeles(p, teamId);
+    const roles = papeles(p, teamId, puestos);
     const nombres = new Map(p.jugadores.map((j) => [j.id, j.nombre]));
     let alguno = false;
     for (const e of p.eventos) {

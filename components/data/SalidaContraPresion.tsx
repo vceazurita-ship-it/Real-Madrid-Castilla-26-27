@@ -13,9 +13,11 @@
  * pinta. Nada se pide hasta que asoma.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
+import { nombreCorto } from "@/components/data/visual/EtiquetaEquipo";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useProximoRival } from "@/hooks/useAbpLigas";
@@ -167,6 +169,8 @@ const H = 260;
 const M = { izq: 36, der: 14, arriba: 14, abajo: 36 };
 
 function Grafica({ datos, nombre }: { datos: SalidaPropia; nombre: string }) {
+  /* Rival de cada punto (04/12/2026): Destacados = los partidos ante un rival que presiona como el próximo; Todos; Ninguno. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
   const { puntos, a, b, ppdaRival, esperadas, ligaTramo } = datos;
   const xs = puntos.map((q) => q.ppda);
   const ys = puntos.map((q) => q.perdidas);
@@ -193,6 +197,9 @@ function Grafica({ datos, nombre }: { datos: SalidaPropia; nombre: string }) {
 
   return (
     <figure className="portada-celda m-0 mt-3 min-w-0 p-3">
+      <div className="mb-1">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} />
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe block h-auto w-full" role="img" aria-label="PPDA del rival contra nuestras pérdidas en campo propio, un punto por partido">
         {ppdaRival != null && (
           <rect x={xDe(tramoIzq)} y={M.arriba} width={Math.max(0, xDe(tramoDer) - xDe(tramoIzq))} height={alto} style={{ fill: ORO, opacity: 0.1 }} />
@@ -252,6 +259,21 @@ function Grafica({ datos, nombre }: { datos: SalidaPropia; nombre: string }) {
             <title>{`${fechaCorta(q.fecha)}${q.oponente ? ` · ante ${q.oponente}` : ""}: PPDA del rival ${dec(q.ppda)}, ${dec(q.perdidas, 0)} pérdidas nuestras en campo propio`}</title>
           </circle>
         ))}
+        {(() => {
+          const sitios = colocaRotulos(
+            puntos.map((q, i) => ({ id: String(i), x: xDe(q.ppda), y: yDe(q.perdidas), r: 6, texto: nombreCorto(q.oponente ?? ""), destacado: Boolean(q.comoNosotros) })).filter((q) => q.texto),
+            rotulos,
+            { ancho: W, alto: H },
+          );
+          return puntos.map((q, i) => {
+            const st = sitios.get(String(i));
+            return st ? (
+              <text key={`r${i}`} x={st.x} y={st.y} textAnchor={st.ancla} style={{ ...FONDO_ROTULO, stroke: "var(--portada-sup)", fill: tinta(0.75), fontSize: 12, pointerEvents: "none" }}>
+                {nombreCorto(q.oponente ?? "")}
+              </text>
+            ) : null;
+          });
+        })()}
         {esperadas != null && ppdaRival != null && (
           <g>
             <circle cx={xDe(ppdaRival)} cy={yDe(esperadas)} r={8} style={{ fill: "none", stroke: COMPARADO, strokeWidth: 2.5 }} />

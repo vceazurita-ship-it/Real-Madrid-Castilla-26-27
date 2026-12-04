@@ -38,6 +38,8 @@ const CLAVES_VETADAS = new Set([
   "opta:clips-castilla",
   "opta:clips-jugador-edicion",
   "opta:clips-castilla-edicion",
+  /* 04/12/2026: los avisos del «Volver a montar», por /api/opta/clips-edicion?avisos=1. */
+  "opta:clips-avisos",
 ]);
 
 /**

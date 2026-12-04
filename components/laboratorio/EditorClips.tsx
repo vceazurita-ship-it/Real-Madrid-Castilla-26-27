@@ -29,6 +29,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ArrowDown, ArrowUp, Check, Crosshair, EyeOff, ImageOff, Loader2, Minus, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 import { aviso, enPalabras } from "@/lib/avisos";
+import { marcaAvisoVisto } from "@/lib/aviso-hecho";
+import { claveVisto } from "@/lib/clips-avisos";
 import { enApp } from "@/lib/opta-clips-castilla";
 import { estadoEncargo, type Mantenimiento } from "@/lib/mantenimiento";
 import {
@@ -139,14 +141,14 @@ export function EditorClips({
       const r = await fetch("/api/opta/clips-edicion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seccion, clave, cortes, ...(pedir ? { pedir: true } : {}) }),
+        body: JSON.stringify({ seccion, clave, cortes, ...(pedir ? { pedir: true, nombre, detalle: subtitulo } : {}) }),
       });
       const j = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; edicion?: EdicionClips } | null;
       if (!r.ok || !j?.ok || !j.edicion) throw new Error(j?.error ?? `El servidor respondió ${r.status}`);
       onGuardado(j.edicion);
       return j.edicion;
     },
-    [clave, onGuardado, seccion],
+    [clave, nombre, onGuardado, seccion, subtitulo],
   );
 
   const guardaYa = useCallback(async () => {
@@ -196,7 +198,9 @@ export function EditorClips({
       const e = await manda(lista, true);
       setGuardando("");
       setPedidoEn(e.pedidoEn ?? "");
-      aviso.exito("Pedido al ordenador del club", faltan.length ? `${textoFaltaMarcar(faltan.length)}: esos salen sin marca. Te aviso al acabar.` : "Te aviso al acabar; suele tardar unos minutos.");
+      /* Ya lo sabe: el aviso de «pendiente» no le vuelve a salir al entrar (04/12/2026). */
+      if (e.pedidoEn) marcaAvisoVisto(claveVisto({ seccion, clave, estado: "pendiente", pedidoEn: e.pedidoEn }));
+      aviso.exito("Pedido al ordenador del club", faltan.length ? `${textoFaltaMarcar(faltan.length)}: esos salen sin marca. Te aviso al acabar.` : "Te aviso al acabar (aquí y por correo); suele tardar unos minutos.");
     } catch (error) {
       aviso.error("No se ha podido pedir el montaje", enPalabras(error));
     } finally {

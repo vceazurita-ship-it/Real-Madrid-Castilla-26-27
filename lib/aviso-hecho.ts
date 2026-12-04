@@ -41,6 +41,22 @@ function yaAvisado(clave: string) {
   return false;
 }
 
+/** ¿Ya se enseñó este aviso en este aparato? Sin apuntarlo (04/12/2026, avisos de clips). */
+export function avisoVisto(clave: string) {
+  try {
+    return Boolean(localStorage.getItem(YA + clave));
+  } catch {
+    return false;
+  }
+}
+
+/** Lo apunta como visto: no vuelve a salir en este aparato. */
+export function marcaAvisoVisto(clave: string) {
+  try {
+    localStorage.setItem(YA + clave, String(Date.now()));
+  } catch {}
+}
+
 /** Pide permiso para la notificación del sistema (sólo si aún no se ha contestado). */
 export function pidePermisoAvisos() {
   if (typeof Notification !== "undefined" && Notification.permission === "default") {

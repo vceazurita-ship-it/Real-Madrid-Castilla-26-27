@@ -24,6 +24,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
+import { puestosDeTemporada } from "@/lib/rivals/papeles-opta";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import {
   MARGEN_ALTURA,
@@ -49,8 +50,8 @@ const pct = (v: number) => `${Math.round(v * 100)} %`;
 const metros = (x: number) => `${Math.round((x / 100) * 105)} m`;
 
 /** El rival ataca hacia la derecha: su izquierda es nuestra derecha. */
-const LADO: Record<Lado, string> = { derecha: "su derecha (nuestra izquierda)", izquierda: "su izquierda (nuestra derecha)" };
-const LADO_CORTO: Record<Lado, string> = { derecha: "su derecha", izquierda: "su izquierda" };
+const LADO: Record<Lado | "centro", string> = { derecha: "su derecha (nuestra izquierda)", izquierda: "su izquierda (nuestra derecha)", centro: "dentro, entre los centrales" };
+const LADO_CORTO: Record<Lado | "centro", string> = { derecha: "su derecha", izquierda: "su izquierda", centro: "entre los centrales" };
 const otro = (l: Lado): Lado => (l === "derecha" ? "izquierda" : "derecha");
 
 export function SalidaPivote({ equipo, nombres = [] }: { equipo: string; nombres?: string[] }) {
@@ -85,6 +86,9 @@ function Indice({ equipo, nombres }: { equipo: string; nombres: string[] }) {
 
 function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: string; ids: string[]; nombres: string[] }) {
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
+  /* 04/12/2026: el puesto de temporada de cada uno (Opta) manda sobre su sitio medio. */
+  const { docs: [tJugadores] } = useDocsOpta<[TablaOpta]>(DOCS_OPTA.jugadores);
+  const puestos = useMemo(() => puestosDeTemporada(aObjetos(tJugadores ?? null)), [tJugadores]);
 
   const datos = useMemo(() => {
     const quien = new Map<string, { nombre: string; dorsal: string }>();
@@ -96,9 +100,9 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
         return { partido: ids[i], eventos: leeEventos(d.eventos), jugadores };
       })
       .filter((p): p is NonNullable<typeof p> => p != null && p.eventos.length > 0);
-    const s = partidos.length ? salidaPivote(partidos, teamId) : null;
+    const s = partidos.length ? salidaPivote(partidos, teamId, puestos) : null;
     return s ? { s, quien } : null;
-  }, [docs, ids, teamId]);
+  }, [docs, ids, teamId, puestos]);
 
   if (!datos) {
     if (!cargando) return null;
@@ -124,28 +128,35 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
   const inc = s.incrustado;
   /* Los dos mediocentros que más tocan en su salida (el incrustado, primero). */
   const pintados = [...s.mediocentros].sort((a, b) => (a.id === inc?.id ? -1 : b.id === inc?.id ? 1 : 0)).slice(0, 2);
-  const ladoLat: Lado = inc?.lado ?? "derecha";
+  const ladoLat: Lado = inc && inc.lado !== "centro" ? inc.lado : "derecha";
+  const conTres = s.conTres >= Math.ceil(s.partidos / 2);
   const latInc = s.laterales[ladoLat];
   const latOtro = s.laterales[otro(ladoLat)];
   const hace = queHaceLateral(latInc.xMedia);
 
   const titular = inc
-    ? `Salida de 3 con pivote incrustado: ${nombreDe(inc.id)} baja a ${LADO_CORTO[inc.lado]} de los centrales`
-    : "Sale de 2: sus mediocentros no bajan a la línea de centrales";
+    ? inc.lado === "centro"
+      ? `Salida de 3: ${nombreDe(inc.id)} baja entre los centrales`
+      : `Salida de 3 con pivote incrustado: ${nombreDe(inc.id)} baja a ${LADO_CORTO[inc.lado]} de los centrales`
+    : conTres
+      ? `Sale de 3 con tres centrales (en ${s.conTres} de ${s.partidos} partidos): no le hace falta bajar al pivote`
+      : "Sale de 2: sus mediocentros no bajan a la línea de centrales";
   const frase =
     `En ${s.posesiones} posesiones que nacen del portero (${s.delPortero}) o de un central en sus últimos ${s.partidos} partidos, ` +
     (inc
-      ? `${pct(inc.parte)} de los toques de ${nombreDe(inc.id)} en su primer tercio (${inc.n}) son a la altura de los centrales y abiertos a ${LADO[inc.lado]}. `
+      ? `${pct(inc.parte)} de los toques de ${nombreDe(inc.id)} en su primer tercio (${inc.n}) son a la altura de los centrales y ${inc.lado === "centro" ? "entre ellos" : `abiertos a ${LADO[inc.lado]}`}. `
       : pintados.length
-        ? `ninguno de sus mediocentros llega a ${MIN_INCRUSTADO} toques (y el ${pct(PARTE_INCRUSTADO)} de los suyos) a la altura de los centrales y abierto a un lado. `
+        ? `ninguno de sus mediocentros llega a ${MIN_INCRUSTADO} toques (y el ${pct(PARTE_INCRUSTADO)} de los suyos) a la altura de los centrales, ni entre ellos ni abierto a un lado. `
         : "no hay toques de mediocentros en su primer tercio. ") +
     (latInc.xMedia != null && latInc.ids.length
       ? `El lateral de ${LADO_CORTO[ladoLat]} (${lista(latInc.ids)}) toca de media a ${metros(latInc.xMedia)} de su portería: ${hace}.`
       : "");
   const consejo = inc
-    ? `Con tres atrás en la salida, dos puntas no llegan: presión con tres (o dos y el extremo de ${inc.lado === "izquierda" ? "nuestra derecha" : "nuestra izquierda"} saltando a ${corto(inc.id)})` +
+    ? `Con tres atrás en la salida, dos puntas no llegan: presión con tres (o dos y ${inc.lado === "centro" ? "el mediapunta" : `el extremo de ${inc.lado === "izquierda" ? "nuestra derecha" : "nuestra izquierda"}`} saltando a ${corto(inc.id)})` +
       (hace === "se proyecta" ? `, y alguien que siga al lateral alto de ${LADO_CORTO[ladoLat]}.` : hace === "se queda" ? `; su lateral de ese lado se queda, así que el salto no deja espalda.` : ".")
-    : pintados.length
+    : conTres
+      ? `Con tres centrales en la salida, dos puntas no llegan: presión con tres arriba o dejar salir y apretar al receptor de dentro (${pintados[0] ? corto(pintados[0].id) : "su mediocentro"}).`
+      : pintados.length
       ? `Con dos centrales solos se puede apretar con dos puntas y saltar a ${corto(pintados[0].id)}, el mediocentro que más la toca en su salida.`
       : "";
 
@@ -156,7 +167,7 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
       nota: inc
         ? `${LADO_CORTO[inc.lado]} · ${inc.n} toques (${pct(inc.parte)} de los suyos en el primer tercio)`
         : pintados.length
-          ? pintados.map((m) => `${corto(m.id)} ${m.zona.derecha + m.zona.izquierda} de ${m.toques.length}`).join(" · ")
+          ? pintados.map((m) => `${corto(m.id)} ${m.zona.derecha + m.zona.izquierda + m.zona.centro} de ${m.toques.length}`).join(" · ")
           : "Sin toques de mediocentros",
     },
     {
@@ -217,9 +228,9 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
       <p className="mt-2 text-[11px] leading-5 text-white/55">
         Posesiones que nacen del portero o de un central: eventos seguidos del rival cuyo primer toque es de su portero o de un central en su primer tercio, hasta que el
         contrario se queda el balón o pasan 30 s. Se pintan los toques de sus dos mediocentros con más toques en su primer tercio (x &lt; {X_PRIMER_TERCIO} de 100) en esas
-        posesiones. La raya es la altura media de sus centrales ahí; las franjas, «a la altura de los centrales» (hasta {MARGEN_ALTURA} de 100 por delante) y abierto a un lado (y{" "}
-        {Y_DERECHA[0]}-{Y_DERECHA[1]} o {Y_IZQUIERDA[0]}-{Y_IZQUIERDA[1]}). Pivote incrustado: {MIN_INCRUSTADO} toques o más ahí por un lado y al menos el{" "}
-        {pct(PARTE_INCRUSTADO)} de los suyos. Lateral: la altura media de todos sus toques en esas posesiones; se proyecta desde {metros(X_PROYECTA)}, se queda hasta{" "}
+        posesiones. La raya es la altura media de sus centrales ahí; las franjas, «a la altura de los centrales» (hasta {MARGEN_ALTURA} de 100 por delante): abierto a un lado (y{" "}
+        {Y_DERECHA[0]}-{Y_DERECHA[1]} o {Y_IZQUIERDA[0]}-{Y_IZQUIERDA[1]}) o por dentro, entre los centrales. Baja a la línea de centrales: {MIN_INCRUSTADO} toques o más a esa altura y al menos el{" "}
+        {pct(PARTE_INCRUSTADO)} de los suyos. Quién es central, lateral o mediocentro, por su puesto en Opta esta temporada; «con tres centrales», los partidos con tres titulares de ese puesto. Lateral: la altura media de todos sus toques en esas posesiones; se proyecta desde {metros(X_PROYECTA)}, se queda hasta{" "}
         {metros(X_SE_QUEDA)}. El rival ataca hacia la derecha.
       </p>
     </section>

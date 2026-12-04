@@ -86,6 +86,7 @@ import { detectRow } from "@/lib/ratings/pitch";
 import { recordDateKey } from "@/lib/calendar";
 import { creaSeguimientos } from "@/lib/seguimiento-escribir";
 import { SeleccionJugadores } from "@/components/seguimiento/SeleccionJugadores";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos, type SitioRotulo } from "@/components/data/visual/InterruptorNombres";
 
 import { confirmar } from "@/lib/avisos";
 import { encargaDescarga } from "@/lib/trabajos/descargas";
@@ -1675,6 +1676,8 @@ function MapaAtender({
   tope: number;
   onSelect: (player: MergedPlayer) => void;
 }) {
+  /* Nombres (04/12/2026): Destacados = los de la franja «a atender» (como antes); Todos = también el resto, donde quepan; Ninguno. */
+  const [modoRot, setModoRot] = useState<ModoRotulos>("destacados");
   const puntos = filas.filter((f) => f.jugador.score > 0);
   if (puntos.length < 3) return null;
 
@@ -1731,10 +1734,28 @@ function MapaAtender({
 
   const marcasY: number[] = [];
   for (let v = yMin; v <= yMax; v += 1) marcasY.push(v);
+  /* «Todos»: el resto, alrededor de su punto y sin pisar los rótulos de los que hay que atender. */
+  const resto =
+    modoRot === "todos"
+      ? colocaRotulos(
+          puntos.filter((f) => !pasa(f.dias)).map((f) => ({ id: f.jugador.idJugador, x: x(f.dias), y: y(f.jugador.score), r: 4, texto: nombreVisible(f.jugador.name), destacado: false })),
+          "todos",
+          {
+            ancho: W,
+            alto: H - M.b + 2,
+            letra: 10.5,
+            /* Los rótulos de «a atender» ya ocupan su sitio. */
+            ocupado: rotulos.map((r) => ({ x0: r.izquierda ? r.xx - r.texto.length * 6.1 : r.xx, x1: r.izquierda ? r.xx : r.xx + r.texto.length * 6.1, y0: r.yy - 11, y1: r.yy + 2 })),
+          },
+        )
+      : new Map<string, SitioRotulo>();
 
   return (
     <figure className="min-w-0">
       <figcaption className="text-[13px] font-semibold text-white/90">{titular}</figcaption>
+      <div className="mt-1.5 max-w-[520px]">
+        <InterruptorNombres rotulos={modoRot} onRotulos={setModoRot} cuantos={puntos.length} />
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="mt-1.5 w-full max-w-[520px]"
@@ -1770,7 +1791,18 @@ function MapaAtender({
             </circle>
           );
         })}
-        {rotulos.map(({ f, texto, px, py, xx, yy, izquierda }) => (
+        {modoRot === "todos" &&
+          puntos
+            .filter((f) => !pasa(f.dias))
+            .map((f) => {
+              const s = resto.get(f.jugador.idJugador);
+              return s ? (
+                <text key={`r${f.jugador.idJugador}`} x={s.x} y={s.y} textAnchor={s.ancla} fontSize={10.5} style={{ ...FONDO_ROTULO, fill: "rgb(var(--rmcf-ink-rgb) / .72)", pointerEvents: "none" }}>
+                  {nombreVisible(f.jugador.name)}
+                </text>
+              ) : null;
+            })}
+        {modoRot !== "ninguno" && rotulos.map(({ f, texto, px, py, xx, yy, izquierda }) => (
           <g key={f.jugador.idJugador}>
             {Math.hypot(xx - px, yy - 3.5 - py) > 9 && (
               <line

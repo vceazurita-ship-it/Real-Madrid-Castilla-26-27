@@ -91,6 +91,12 @@ export type EstadoYoutube = {
   listas: { id: string; nombre: string; cuenta: number }[];
   /** Qué ha fallado al leer el canal, si es que ha fallado. */
   aviso?: string;
+  /**
+   * Los permisos de YouTube que el token conectado NO tiene (04/12/2026).
+   * Sin `.../auth/youtube` se sube pero no se pueden crear listas ni meter el
+   * vídeo en una: hay que volver a conectar la cuenta.
+   */
+  faltanPermisos?: string[];
 };
 
 const POR_DEFECTO: AjustesYoutube = {
@@ -340,19 +346,39 @@ export async function dameCanal(acceso: string) {
 
 /** Las listas de reproducción del canal, para poder elegir dónde caen los vídeos. */
 export async function dameListas(acceso: string) {
-  const datos = await llamaApi<{
-    items?: {
-      id: string;
-      snippet?: { title?: string };
-      contentDetails?: { itemCount?: number };
-    }[];
-  }>(acceso, "playlists?part=snippet,contentDetails&mine=true&maxResults=50");
+  /*
+  | TODAS, NO LAS 50 PRIMERAS (04/12/2026): con una lista por rival y otra por
+  | jornada el canal pasa de 50 en media temporada, y la del rival que quedaba
+  | fuera no se ofrecía al subir. Se encadena por `pageToken` (1 punto de
+  | cuota por página), con tope de 10 páginas.
+  */
+  const listas: { id: string; nombre: string; cuenta: number }[] = [];
+  let pagina: string | undefined;
+  let vueltas = 0;
 
-  return (datos.items ?? []).map((lista) => ({
-    id: lista.id,
-    nombre: lista.snippet?.title ?? "Lista sin nombre",
-    cuenta: lista.contentDetails?.itemCount ?? 0,
-  }));
+  do {
+    const datos = await llamaApi<{
+      nextPageToken?: string;
+      items?: {
+        id: string;
+        snippet?: { title?: string };
+        contentDetails?: { itemCount?: number };
+      }[];
+    }>(acceso, `playlists?part=snippet,contentDetails&mine=true&maxResults=50${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ""}`);
+
+    for (const lista of datos.items ?? []) {
+      listas.push({
+        id: lista.id,
+        nombre: lista.snippet?.title ?? "Lista sin nombre",
+        cuenta: lista.contentDetails?.itemCount ?? 0,
+      });
+    }
+
+    pagina = datos.nextPageToken;
+    vueltas++;
+  } while (pagina && vueltas < 10);
+
+  return listas;
 }
 
 /** Un vídeo dentro de una lista de reproducción del canal. */

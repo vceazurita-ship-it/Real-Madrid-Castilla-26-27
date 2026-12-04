@@ -23,7 +23,7 @@ import { useMemo, useState } from "react";
 
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { tinta, useEscudos } from "@/components/data/graficas";
-import { InterruptorNombres } from "@/components/data/visual/InterruptorNombres";
+import { InterruptorNombres, useEscudosVisibles, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
 import { nombreDe } from "@/app/opta/_piezas/eventos";
@@ -224,7 +224,10 @@ function Dispersion({ m, eje, rivalId, etiquetaY }: { m: NonNullable<ReturnType<
   const escudoDe = useEscudos();
   /* Escudo · Nombre · Ambos (30/11/2026) y «Destacados / Todos». */
   const [modo] = useModoEquipo();
-  const [todos, setTodos] = useState(false);
+  /* 04/12/2026: «Destacados · Todos · Ninguno» y escudos de todos o sólo los implicados (el rival y el Castilla). */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const todos = rotulos === "todos";
+  const [conEscudos, setConEscudos] = useEscudosVisibles();
   const xs = m.puntos.map((p) => p.altura);
   const ys = m.puntos.map((p) => valorY(p, eje));
   const pad = (a: number, b: number) => (b - a || 1) * 0.12;
@@ -250,7 +253,7 @@ function Dispersion({ m, eje, rivalId, etiquetaY }: { m: NonNullable<ReturnType<
 
   return (
     <div className="mt-3 min-w-0">
-      <InterruptorNombres equipos todos={todos} onCambia={setTodos} cuantos={m.puntos.length} />
+      <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={m.puntos.length} {...(modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
       <svg viewBox={`0 0 ${AN} ${AL}`} className="block h-auto w-full" style={{ maxHeight: "65vh" }} role="img" aria-label={`Altura defensiva contra ${etiquetaY}, equipo a equipo`}>
         <defs>
           <marker id="flecha-rival-x-idea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -290,12 +293,12 @@ function Dispersion({ m, eje, rivalId, etiquetaY }: { m: NonNullable<ReturnType<
           const esRival = p.teamId === rivalId;
           const esNuestro = p.teamId === CASTILLA_OPTA;
           const fuera = lejania(p, m, eje) > UMBRAL_NUBE;
-          const escudo = modo === "nombre" ? null : escudoDe(p.equipo);
+          const escudo = modo === "nombre" || !(conEscudos || esRival || esNuestro) ? null : escudoDe(p.equipo);
           const derecha = cx > AN - 170;
           /* Sin escudo, el nombre pegado al punto. */
           const tam = escudo ? (esRival || esNuestro ? ESC + 6 : ESC) : esRival || esNuestro ? 14 : 10;
           /* Lo nuestro siempre; los que se salen de la nube (o todos), salvo que su escudo ya lo diga (modo «Escudo»). */
-          const conNombre = esNuestro || ((fuera || todos) && !(modo === "escudo" && escudo));
+          const conNombre = rotulos !== "ninguno" && (esNuestro || ((fuera || todos) && !(modo === "escudo" && escudo)));
           /* La etiqueta del rival, encima; si no cabe arriba, debajo. */
           const arriba = cy - 34 > 22;
           const ly = arriba ? cy - 34 : cy + 44;
@@ -309,7 +312,7 @@ function Dispersion({ m, eje, rivalId, etiquetaY }: { m: NonNullable<ReturnType<
               ) : (
                 <circle cx={cx} cy={cy} r={esRival || esNuestro ? 7 : 5} style={{ fill: esRival ? AMARILLO : tinta(0.4) }} />
               )}
-              {esRival && (
+              {esRival && rotulos !== "ninguno" && (
                 <>
                   <line
                     x1={cx + (derecha ? -64 : 64)}
@@ -327,7 +330,7 @@ function Dispersion({ m, eje, rivalId, etiquetaY }: { m: NonNullable<ReturnType<
                   x={cx + (derecha ? -(tam / 2 + 5) : tam / 2 + 5)}
                   y={cy + 4}
                   textAnchor={derecha ? "end" : "start"}
-                  style={{ fill: tinta(esNuestro ? 0.9 : 0.6), fontSize: esNuestro ? 12 : todos && !fuera ? 9.5 : 10, fontWeight: esNuestro ? 700 : 500 }}
+                  style={{ fill: tinta(esNuestro ? 0.9 : 0.6), fontSize: esNuestro ? 12 : 11, fontWeight: esNuestro ? 700 : 500 }}
                 >
                   {p.equipo}
                 </text>

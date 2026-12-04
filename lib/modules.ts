@@ -17,6 +17,7 @@ import {
   Magnet,
   Medal,
   Swords,
+  Sparkles,
   Telescope,
   UsersRound,
   Flag,
@@ -451,6 +452,16 @@ export const MODULES: AppModule[] = [
     icon: Telescope,
     rank: 82,
     alias: ["scout liga", "scouting", "mejores jugadores", "jugadores de la liga", "otro grupo", "grupo 1", "sub-21", "sub-23", "jovenes", "jóvenes", "perfiles", "fichajes", "talento", "wyscout", "opta"],
+  },
+  {
+    /* 04/12/2026: pregunta en lenguaje normal o filtros, jugadores y equipos de todas las ligas de la app. */
+    href: "/buscador",
+    area: "RIVAL",
+    title: "Buscador",
+    desc: "Pide jugadores o equipos con tus palabras o con filtros, en todas las ligas de la app, con su ficha y su radiografía",
+    icon: Sparkles,
+    rank: 82,
+    alias: ["buscador", "buscar jugador", "buscar equipo", "ranking", "scouting", "fichajes", "mejores", "pivote", "pregunta"],
   },
   {
     href: "/scout-liga-equipos",

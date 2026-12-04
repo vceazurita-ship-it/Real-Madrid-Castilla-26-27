@@ -119,6 +119,33 @@ const DE_DONDE_SALE: BloqueAyuda = {
 };
 
 export const AYUDAS: AyudaDePagina[] = [
+  {
+    ruta: "/buscador",
+    titulo: "Buscador",
+    resumen: "Jugadores y equipos de todas las ligas que hay en la app, pidiéndolos con tus palabras («los mejores 6 de las grandes ligas», «equipos que presionan alto en LaLiga») o con filtros; con ranking, constelación y ficha de cada uno.",
+    origen: "Jugadores: los «Player Stats» de Wyscout de Premier, LaLiga y Serie A (descarga mensual de la élite) y de nuestro grupo de Primera RFEF, compactados por scripts/buscador-datos.cjs en public/data/buscador-jugadores.json (180′ o más). Equipos: public/data/ligas-comparativa.json (los «Team Stats» de Wyscout de cada liga). La pregunta la traduce /api/buscador/pregunta con Gemini 2.5 Flash (sin coste) o, si no contesta, un intérprete propio. Las cuentas, en lib/buscador/modelo.ts.",
+    revisada: "2026-12-04",
+    bloques: [
+      {
+        titulo: "Cómo se usa",
+        filas: [
+          { que: "Pregúntale", es: "Escribe lo que buscas o toca un ejemplo. La respuesta dice qué ha entendido y los tres primeros; los filtros de la izquierda se quedan puestos para retocarlos. Abajo dice si lo ha interpretado Gemini o el intérprete propio" },
+          { que: "Filtros", es: "Jugadores o equipos; ligas (ninguna = todas); puesto (portero, central, lateral, pivote, interior, mediapunta, extremo, delantero); edad, minutos y pie; qué pesa más del perfil del puesto (barras); métricas que tienen que destacar (percentil mínimo en su liga); ajustar por nivel de liga; nombre. Para equipos, el peso de cada perfil de juego (presión alta, posesión, directo, ataque, solidez, transiciones, ABP, centros)" },
+          { que: "Ranking", es: "Los primeros con su índice (0-100) y una barra por bloque del perfil; tocando uno se abre su ficha" },
+          { que: "Ficha", es: "El anillo del índice, la barra de cada bloque, la radiografía de percentiles de las métricas de su puesto (con o sin balón), «Comparar con el n.º 1» encima y los tres que más se le parecen en cualquier liga. En equipos, los perfiles de juego, su radiografía y los que juegan parecido" },
+          { que: "Constelación", es: "Cada jugador de la lista en dos ejes que eliges (dos bloques de su perfil); el tamaño es su índice y el color su liga; arriba a la derecha, los que lo hacen todo" },
+        ],
+      },
+      {
+        titulo: "Cómo se calcula",
+        filas: [
+          { que: "Percentil", es: "Cada métrica contra los de su mismo puesto en su liga con 450′ o más (los filtros eligen a quién se ve, no contra quién se mide). Faltas y xG en contra, al revés", cuenta: "Puesto: el primero que da Wyscout (DMF = pivote, LCMF/RCMF = interior, AMF = mediapunta, LW/RW/LAMF/RAMF = extremo, CF = delantero…)" },
+          { que: "Índice", es: "La media de los bloques del perfil del puesto con sus pesos (por ejemplo, pivote: defensa 38, seguridad con balón 24, progresión 38)", cuenta: "Ajustar por liga: × 1 Premier y Champions, 0,98 LaLiga, 0,95 Serie A, 0,92 Ligue 1, 0,72 Primera RFEF" },
+          { que: "Se parece a", es: "Mismo puesto, cualquier liga: el coseno de sus percentiles alrededor de la media" },
+        ],
+      },
+    ],
+  },
   /* ==================== DATA ANÁLISIS ==================== */
   {
     ruta: "/data-analisis",
@@ -131,6 +158,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno (y escudos)", es: "En «Salida contra presión», «Parecidos», «Altura y ocasiones», «Profundidad y duelo aéreo» (Un equipo de un vistazo) y la dispersión de Talento (Opta), encima del gráfico. Destacados = lo que se rotulaba (el Castilla, el rival, el elegido, sus vecinos o los resaltados); Todos = cada punto que quepa sin pisar a otro (el resto, al pasar el ratón); Ninguno = sólo puntos. En los de equipos, además «Escudo · Nombre · Ambos» y escudos de todos o sólo de los implicados (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Análisis de datos». Antes estaba en «Análisis» como «Análisis de datos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Contra quién compara el jugador", es: "El sello de la ficha individual dice la muestra entera: su puesto en los dos grupos y con 90′ o más. Otras pantallas comparan con otra (Frente a la categoría: sub-21 o sub-23; Jugadores de la liga: 270′; Perfil por puesto: 450′), por eso el mismo jugador puede salir con otro percentil", cuenta: "app/data-analisis/page.tsx (SELLOS.individual); MINUTOS_MINIMOS de lib/data-analisis/individual.ts" },
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
@@ -468,7 +496,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -1380,6 +1408,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En «A quién atender»: Destacados = los de la franja «a atender» (como antes); Todos = también el resto, donde quepa sin pisar; Ninguno = sólo puntos (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Ficha del jugador». Antes estaba en «Jugador» como «Plantilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
@@ -1531,7 +1560,7 @@ export const AYUDAS: AyudaDePagina[] = [
       },
     ],
     ojo: ["Cada evento de Opta (saque, remate, penalti, acción, gol) lleva su vídeo (18/11/2026): si el ordenador del club ya bajó su corte a B2 (opta:goles-video, los goles; opta:acciones-video, las acciones del Castilla; 10 s antes y 6 s después), se ve aquí mismo, en un pop-up y sin sesión de Opta; si no, abre el Event Log de ProVision filtrado a esa parte y ese segundo, con el vídeo abierto (8 s antes y después), y hace falta la sesión de Opta (lib/opta-cortes.ts, lib/opta-video.ts). Sin reloj no hay enlace: el segundo no se inventa. Se comprueba con node scripts/opta-clips-comprueba.mjs (sólo lectura)."],
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
   },
   {
     ruta: "/individual_proc",
@@ -1803,7 +1832,10 @@ export const AYUDAS: AyudaDePagina[] = [
     bloques: [
       {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
-        filas: [{ que: "Letra", es: "Los rótulos pequeños pasan de 10 a 11 px para leerse en el móvil" }],
+        filas: [
+          { que: "Letra", es: "Los rótulos pequeños pasan de 10 a 11 px para leerse en el móvil" },
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En la dispersión de la categoría y en los planos del extremo y del pivote: Destacados = los nuestros y los comparados; Todos = cada jugador que quepa sin pisar a otro; Ninguno = sólo puntos. El nombre entero sigue al pasar el ratón (04/12/2026)." },
+        ],
       },
       {
         titulo: "Lo nuevo (03/12/2026): el referente se reinicia al cambiar de jugador",
@@ -1925,11 +1957,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once de BeSoccer; si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En los planos de su extremo (regate) y de sus centrales: en el del extremo, Destacados = su extremo y Todos = también los de la categoría que quepan; en el de centrales abre en Todos (como siempre) y Destacados = el que más pierde y los de su once (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Duelos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "El once a medias, igual en todas", es: "Con el once del rival marcado a medias (de 1 a 10 titulares), Ficha del rival, Duelos, Sus jugadores en vídeo y los onces de la pizarra lo completan con la misma cuenta: el once sugerido con los marcados dentro. Antes Duelos completaba el hueco por minutos y el último titular podía salir distinto", cuenta: "lib/duelos-onces.ts (onceProbableDelRival, con `fijos` como onceSugeridoVivo de app/rivals/page.tsx)" },
@@ -2236,11 +2269,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Otras ligas",
     resumen: "Cómo se juega en las ligas descargadas (la cabecera y las pastillas de debajo dicen cuáles hay, con sus equipos y su fecha), con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
     origen: "Los «Team Stats» de Wyscout de cada equipo (las mismas definiciones en todas las ligas). El ordenador del club los baja (scripts/wyscout-liga.mjs --solo-equipos, a public/data/wys-ligas/<liga>; el Grupo 2 es la carpeta de DATA) y scripts/ligas-comparativa.cjs los compacta en public/data/ligas-comparativa.json: por equipo, la media por partido de la temporada en curso, sólo partidos de liga y sin amistosos (en la Champions, sólo sus partidos de Champions). «En contra» es la fila del rival en el mismo partido. Las cuentas, en lib/ligas/comparativa.ts.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En el mapa de equipos de todas las ligas: Destacados = el Castilla y sus vecinos (como antes); Todos = cada equipo que quepa sin pisar (primero los de la liga resaltada); Ninguno = sólo puntos (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», como «Otras ligas». Antes no estaba en el menú: sólo se llegaba desde la portada o con la dirección. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
           { que: "Tablas anchas y radiografía", es: "La primera columna queda fija y un fundido avisa de que hay más; la radiografía ya no sale casi transparente en el móvil" },
@@ -2295,11 +2329,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Jugadores de la liga",
     resumen: "Avisos de los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos; el mapa de cada puesto, la clasificación y la ficha de cada jugador con su radar. Su pareja, «Equipos», está en /scout-liga-equipos.",
     origen: "Wyscout: los «Search results» de jugadores de toda la categoría (public/data/analisis.json, por /api/data-analisis?scout=1), ya por 90′. Opta: los documentos opta:jugadores (totales de la temporada), opta:equipos y opta:partidos (Supabase, los baja scripts/opta-liga.mjs cada lunes). Sólo lectura. Las cuentas en lib/scout-liga/ (fuentes.ts, jugadores.ts) y se prueban con node scripts/scout-liga-prueba.cjs.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En el mapa de carriles por perfil o puesto: Destacados = el Castilla, los dos mejores de cada carril y los de los avisos (si caben); Todos = cada jugador, con los carriles más altos para que quepan (el que no cabe, al pasar el ratón); Ninguno = sólo puntos. Letra de 11 (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», dentro de «Scout de la liga», pestaña «Jugadores». Antes estaba en «Rival» como «Scout de la liga · Jugadores». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Scout de la liga» (sección «Datos y liga»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Jugadores» · «Equipos». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
@@ -2361,11 +2396,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Equipos de la liga",
     resumen: "Los comportamientos colectivos que destacan en los dos grupos de Primera RFEF —presión, posesión, juego directo, progresión, centros, transiciones, llegada, solidez, balón parado a favor y en contra, duelos— con Wyscout y Opta, el percentil frente a su grupo, la huella de cada equipo, el mapa de estilos y la ficha con su radar. Su pareja, «Jugadores», está en /scout-liga.",
     origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno (y escudos)", es: "En el mapa de estilos: «Escudo · Nombre · Ambos», escudos de todos o sólo del Castilla y el próximo rival, y nombres Destacados (el Castilla, el próximo rival y los que caben sin pisarse) · Todos · Ninguno (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Datos y liga», dentro de «Scout de la liga», pestaña «Equipos». Antes estaba en «Rival» como «Scout de la liga · Equipos». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Scout de la liga» (sección «Datos y liga»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Jugadores» · «Equipos». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
@@ -2561,11 +2597,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sus goles",
     resumen: "Lo primero, los goles del equipo elegido (el próximo rival por defecto) en el campo y en vídeo; debajo, sus goles y los de toda la liga por tramos de minutos, en casa y fuera, con remates y xG al lado, quién marca primero, cómo llega cada gol y la ficha técnica de los nuestros.",
     origen: "Goles, minutos y marcadores: BeSoccer, todos los partidos de liga. Remates, a puerta y xG por partido: Wyscout (sin minuto). Remates por minuto, tipología, corte de vídeo y enlace de cada gol: el timeline de Hudl de nuestros partidos. «En el campo»: los remates uno a uno de Opta (doc opta:remates). Lo cambiado a mano se guarda en Supabase («goles:tipologia-manual» y «goles:tecnico-manual»). Se rehace cada noche en el ordenador del club (scripts/goles-liga.mjs).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno (y escudos)", es: "En la nube de goles: Destacados = como hasta ahora (el elegido, el comparado, los extremos y, con sitio, el nombre corto del resto); Todos = el nombre corto de todos, también en el móvil; Ninguno; y escudos de todos o sólo de los implicados (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Sus goles». Antes estaba en «Análisis» como «Análisis de goles». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Con el rival de las otras", es: "Al llegar desde otra pantalla del rival (la tira de «Próximo rival» o sus accesos), abre ya con ese equipo", cuenta: "lib/rivals/rival-en-curso.ts (CON_RIVAL) y ?equipo= en components/goles/PantallaGoles.tsx" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
@@ -2825,11 +2862,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plan de partido",
     resumen: "La preparación de cada jornada: contexto, proyección del juego, plan con y sin balón, duelos, análisis del rival y recursos de vídeo.",
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En «Pases según la presión»: el nombre del oponente de cada partido; Destacados = ninguno (los dos escenarios van siempre); Todos = cada oponente que quepa; Ninguno (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Partido», como «Plan de partido». Antes estaba en «Partido» como «Plan de Partido». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "Dibujo puesto en la ficha", es: "Bajo el plan, junto al dibujo de referencia de BeSoccer, si en la ficha del rival hay puesto otro dibujo lo dice en oro («En su ficha está puesto el 3-4-3»): es el que usan Ficha del rival, Duelos y la pizarra", cuenta: "useRivalOnce(rival).doc.dibujo frente a useContrasteRival (BeSoccer)" },
@@ -3190,7 +3228,10 @@ export const AYUDAS: AyudaDePagina[] = [
     bloques: [
       {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
-        filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
+        filas: [
+          { que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" },
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En los planos de su delantero (goles contra xG) y de su portero (tiros evitados): Destacados = el suyo; Todos = también los de la categoría que quepan sin pisarse; Ninguno = sólo puntos (04/12/2026)." },
+        ],
       },
       {
         titulo: "Lo nuevo (02/12/2026): el portero, tiros que recibe frente a goles que evita",
@@ -3508,8 +3549,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Cómo juega",
     resumen: "Cómo juega el rival como equipo, según el analista y los datos de la categoría.",
     origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «¿Cambia su sistema según el rival?»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con su sistema y el del adversario, y el tablero «Once 4-2-3-1» de la pizarra táctica (sólo lectura) para nuestro dibujo. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Pases en profundidad y duelo aéreo» (dentro de «Datos del rival»): Wyscout, informes de equipo, igual que en Análisis de datos. «Por arriba»: Opta, los remates de toda la temporada (opta:remates) para las cifras, y el evento a evento (opta:directo:<partido>) de sus últimos 8 partidos para el mapa.",
-    revisada: "2026-12-03",
+    revisada: "2026-12-04",
     bloques: [
+      {
+        titulo: "Puestos de verdad (04/12/2026)",
+        filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno (y escudos)", es: "En «Cómo progresa»: Destacados = el rival y el Castilla; Todos = cada equipo que quepa; Ninguno; «Escudo · Nombre · Ambos» y escudos de todos o sólo de los implicados. En «Presión y salida», el oponente de cada partido: Destacados = los que presionan como nosotros (04/12/2026)." },
+          { que: "Quién es lateral, extremo, central o mediocentro", es: "En «Amplitud por banda» y «Salida de balón», por su puesto en Opta esta temporada («Left Back», «Right Centre Back», «Defensive Midfielder»…), no por dónde toca en un partido: un central abierto de una línea de tres ya no sale de lateral ni un carrilero de extremo. Sólo quien no tiene puesto de temporada se adivina por su sitio medio", cuenta: "lib/rivals/papeles-opta.ts con opta:jugadores" },
+          { que: "Amplitud", es: "Da la amplitud el que se lleva más toques por fuera (lateral o extremo); a menos de 8 puntos, «se la reparten», y la frase de cada banda lo dice con los dos nombres" },
+          { que: "Salida de balón", es: "Cuenta que un mediocentro baja a la línea de centrales tanto si se abre a un lado como si se mete entre ellos (antes sólo abierto), y dice en cuántos partidos sale con tres centrales titulares. Jaén: Paz, 26 de sus 57 toques de la salida a la altura de los centrales, sobre todo entre ellos; tres centrales en 4 de 8 partidos" },
+        ],
+      },
       {
         titulo: "Lo nuevo (03/12/2026): Por arriba, lo que encaja de cabeza",
         filas: [
@@ -3799,11 +3849,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
       "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno (y escudos)", es: "En «Volumen o acierto en el córner»: Destacados = el rival y el Castilla; Todos = cada equipo que quepa sin pisarse; Ninguno; «Escudo · Nombre · Ambos» y escudos de todos o sólo de los implicados (04/12/2026)." },
           { que: "Dónde está", es: "En el menú, sección «Próximo rival», como «Su balón parado». Antes estaba en «Rival» como «ABP del Rival». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Accesos del rival con nombres nuevos", es: "La fila de accesos del rival usa los nombres nuevos (Ficha, Cómo juega, Vídeos, Balón parado, Centros) y suma «Goles»: cómo marca y cómo le marcan, con el mismo rival", cuenta: "components/rivals/AccesosDelRival.tsx" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
@@ -3959,11 +4010,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-03",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (03/12/2026): su 9, rematador de área o referencia aérea",
         filas: [
+          { que: "Nombres: Destacados · Todos · Ninguno", es: "En el plano de «Su 9»: Destacados = su 9 y sus otros delanteros; Todos = también los de la categoría que quepan; Ninguno = sólo puntos (04/12/2026)." },
           { que: "Dónde está", es: "Tarjeta «Su 9 · rematador o referencia aérea», debajo de «Por dónde ataca» y encima del análisis del rival. Sale con el rival elegido; si su equipo no tiene delanteros en Wyscout, no sale.", cuenta: "components/rivals/SuNueve.tsx; las cuentas, lib/rivals/su-nueve.ts" },
           { que: "El plano", es: "Cada punto, un delantero de la categoría con 450′ o más esta temporada (Wyscout). Horizontal: duelos aéreos ganados por 90; vertical: xG sin penaltis por 90 o, con el botón «Goles s/p», goles sin penaltis por 90. Rayas: la mediana de esos delanteros (sin los del rival). Su 9 en naranja; sus otros delanteros, círculo azul (discontinuo con menos de 450′). Tocar un punto dice quién es.", cuenta: "Duelos aéreos ganados/90 = «Duelos aéreos en los 90» × «Duelos aéreos ganados, %». xG sin penaltis/90 = (xG − 0,76 × «Penaltis a favor») / minutos × 90. Goles s/p/90 = «Goles, excepto los penaltis/90» de Wyscout" },
           { que: "Su 9 y el titular", es: "Su 9 es su delantero con más minutos; los botones con su nombre cambian a otro. «Rematador de área»: xG sin penaltis/90 en la mediana o por encima; «referencia aérea»: duelos aéreos ganados/90 en la mediana o por encima; las dos, o ninguna. Con menos de 450′ lleva «tendencia». El puesto «N.º de M» es entre él y los delanteros de la categoría." },
@@ -6172,8 +6224,24 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-04",
     bloques: [
       {
+        titulo: "Lo nuevo (04/12/2026): elegir la lista al subir a YouTube",
+        filas: [
+          { que: "Las listas del canal", es: "«Subir a YouTube» abre un pop-up con todas las listas de reproducción del canal, ordenadas por nombre. Viene marcada la del rival: la casada a mano en Sus jugadores en vídeo o, si no, la que lleva su nombre", cuenta: "/api/youtube lee playlists.list?mine=true de 50 en 50 por pageToken (hasta 500). La del rival la elige lib/clips-youtube.ts (eligeLista): sin tildes ni mayúsculas, por palabras, sin las listas de jornada «J12 …»; con varias, la más parecida (buscaLista)" },
+          { que: "Ninguna o crear una", es: "En el mismo desplegable: «Ninguna» (el vídeo se sube sin lista) y «+ Crear lista», con el nombre editable (por defecto «<EQUIPO> INDIVIDUAL»). Si ninguna lista lleva el nombre del rival, viene marcada «Crear»", cuenta: "La lista se crea con playlists.insert antes de subir, con la privacidad de los vídeos (Coding → YouTube; por defecto no listada); si ya hay una con ese nombre exacto se usa ésa. Tras subir, el vídeo entra con playlistItems.insert; sin cuota, entra solo a partir de las 9:00" },
+          { que: "Si falta el permiso", es: "Si la cuenta conectada sólo puede subir vídeos (sin el permiso de gestionar YouTube), el pop-up lo dice, deja subir sin lista y pide volver a conectar la cuenta en Coding → panel de YouTube", cuenta: "/api/youtube compara los permisos del token (scope) con los que pide la app al conectar (youtube.upload y youtube)" },
+        ],
+      },
+      {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
         filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
+      },
+      {
+        titulo: "Lo nuevo (04/12/2026): aviso por correo y al entrar al volver a montar",
+        filas: [
+          { que: "Correo al pedirlo", es: "Al pulsar «Volver a montar» llega un correo al analista: qué vídeo (jugador y rival), que queda PENDIENTE de montar en el ordenador del club y el enlace a esta pantalla", cuenta: "Lo manda /api/opta/clips-edicion desde la cuenta de correo del club (lib/correo/gmail.ts) después de contestar; si no sale, el pedido sigue en pie y queda apuntado por qué en el documento opta:clips-avisos" },
+          { que: "Correo al acabar", es: "Cuando el ordenador del club acaba, otro correo con cómo ha quedado cada vídeo pedido: MONTADO, NO HA SALIDO (con el motivo) o sigue PENDIENTE (sin el Chrome de Opta o con su sesión caducada; se vuelve a pulsar «Volver a montar» cuando esté)", cuenta: "scripts/clips-montaje.mjs (encargo clips-video del vigía) compara lo pendiente antes y después de montar (la respuesta del montaje de cada vídeo a su pedido) y lo manda con scripts/aviso-correo.mjs a v.ceazurita@gmail.com (AVISO_CLIPS_PARA lo cambia)" },
+          { que: "Aviso en la app", es: "Sólo para el administrador, al entrar en la app o mientras está dentro: un aviso con los vídeos pendientes de montar y otro con los recién montados o que no han salido (de los últimos 7 días), con «Ver» para venir aquí. Cada estado sale una sola vez en cada aparato; el de «pendiente» no sale a quien lo acaba de pedir", cuenta: "components/ui/AvisoEncargos.tsx lee opta:clips-avisos (lib/clips-avisos.ts, por /api/opta/clips-edicion?avisos=1) al cargar y cada vez que acaba el encargo clips-video; lo visto queda en el navegador (localStorage)" },
+        ],
       },
       {
         titulo: "Lo nuevo (03/12/2026): marcar sin desplazarse",
@@ -6248,6 +6316,14 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
         filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
+      },
+      {
+        titulo: "Lo nuevo (04/12/2026): aviso por correo y al entrar al volver a montar",
+        filas: [
+          { que: "Correo al pedirlo", es: "Al pulsar «Volver a montar» llega un correo al analista: qué vídeo (jugador y partido), que queda PENDIENTE de montar en el ordenador del club y el enlace a esta pantalla", cuenta: "Lo manda /api/opta/clips-edicion desde la cuenta de correo del club (lib/correo/gmail.ts) después de contestar; si no sale, el pedido sigue en pie y queda apuntado por qué en el documento opta:clips-avisos" },
+          { que: "Correo al acabar", es: "Cuando el ordenador del club acaba, otro correo con cómo ha quedado cada vídeo pedido: MONTADO, NO HA SALIDO (con el motivo) o sigue PENDIENTE (sin el Chrome de Opta o con su sesión caducada; se vuelve a pulsar «Volver a montar» cuando esté)", cuenta: "scripts/clips-montaje.mjs (encargo clips-video del vigía) compara lo pendiente antes y después de montar (la respuesta del montaje de cada vídeo a su pedido) y lo manda con scripts/aviso-correo.mjs a v.ceazurita@gmail.com (AVISO_CLIPS_PARA lo cambia)" },
+          { que: "Aviso en la app", es: "Sólo para el administrador, al entrar en la app o mientras está dentro: un aviso con los vídeos pendientes de montar y otro con los recién montados o que no han salido (de los últimos 7 días), con «Ver» para venir aquí. Cada estado sale una sola vez en cada aparato; el de «pendiente» no sale a quien lo acaba de pedir", cuenta: "components/ui/AvisoEncargos.tsx lee opta:clips-avisos (lib/clips-avisos.ts, por /api/opta/clips-edicion?avisos=1) al cargar y cada vez que acaba el encargo clips-video; lo visto queda en el navegador (localStorage)" },
+        ],
       },
       {
         titulo: "Lo nuevo (03/12/2026): marcar sin desplazarse",

@@ -24,6 +24,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
+import { puestosDeTemporada } from "@/lib/rivals/papeles-opta";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import {
   amplitudBanda,
@@ -81,26 +82,45 @@ function Indice({ equipo, nombres }: { equipo: string; nombres: string[] }) {
 
 function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: string; ids: string[]; nombres: string[] }) {
   const { docs } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
+  /* 04/12/2026: el puesto de temporada de cada uno (Opta) manda: un lateral no sale de extremo ni un central de lateral. */
+  const { docs: [tJugadores] } = useDocsOpta<[TablaOpta]>(DOCS_OPTA.jugadores);
+  const puestos = useMemo(() => puestosDeTemporada(aObjetos(tJugadores ?? null)), [tJugadores]);
   const [plano, setPlano] = useState<{ lado: Lado; rol: Exclude<Rol, "otro"> } | null>(null);
 
   const datos = useMemo(() => {
     const partidos = docs
       .map((d, i) => (d ? { partido: ids[i], fecha: String(d.fecha ?? ""), eventos: leeEventos(d.eventos), jugadores: leeJugadores(d.jugadores) } : null))
       .filter((p): p is NonNullable<typeof p> => p != null && p.eventos.length > 0);
-    return partidos.length ? amplitudBanda(partidos, teamId) : null;
-  }, [docs, ids, teamId]);
+    return partidos.length ? amplitudBanda(partidos, teamId, puestos) : null;
+  }, [docs, ids, teamId, puestos]);
 
   if (!datos) return null;
   const visto = (n: string) => nombreDeRival(n, nombres) || n;
-  const conLateral = [datos.derecha, datos.izquierda].filter((b) => b.daLateral && b.laterales[0]);
-  const titular = conLateral.length
-    ? conLateral.length === 2
-      ? "Los dos laterales le dan la amplitud"
-      : `Por su ${conLateral[0].lado}, la amplitud la da el lateral`
-    : "La amplitud la dan sus extremos";
-  const explica = conLateral.length
-    ? `${conLateral.map((b) => `${visto(b.laterales[0].nombre)} (${pct(b.pctLateral)} de los toques por fuera en su ${b.lado})`).join(" y ")}: ahí su extremo se mete dentro y nuestro extremo tiene que seguir al lateral hasta abajo; nuestro lateral cierra por dentro.`
-    : `En las dos bandas el lateral se queda en la mitad o menos de los toques por fuera: nuestro extremo puede quedarse arriba para salir a la contra.`;
+  /*
+  | 04/12/2026: tres casos por banda (el lateral, el extremo o los dos a la par)
+  | y con el puesto de temporada de Opta detrás (ver lib/rivals/papeles-opta.ts).
+  */
+  const estado = (b: typeof datos.derecha) => (b.daLateral && b.laterales[0] ? "lateral" : b.reparto && b.laterales[0] && b.extremos[0] ? "reparto" : "extremo");
+  const bandas = [datos.derecha, datos.izquierda];
+  const est = bandas.map(estado);
+  const titular =
+    est[0] === est[1]
+      ? est[0] === "lateral"
+        ? "Los dos laterales le dan la amplitud"
+        : est[0] === "reparto"
+          ? "Lateral y extremo se reparten la amplitud en las dos bandas"
+          : "La amplitud la dan sus extremos"
+      : bandas
+          .map((b, k) => `por su ${b.lado}, ${est[k] === "lateral" ? "el lateral" : est[k] === "reparto" ? "lateral y extremo" : "el extremo"}`)
+          .join("; ")
+          .replace(/^p/, "P");
+  const frase = (b: typeof datos.derecha, e: string) =>
+    e === "lateral"
+      ? `Por su ${b.lado}, ${visto(b.laterales[0].nombre)} (${pct(b.pctLateral)} de los toques por fuera): su extremo se mete dentro y nuestro extremo tiene que seguir al lateral hasta abajo; nuestro lateral cierra por dentro.`
+      : e === "reparto"
+        ? `Por su ${b.lado}, ${visto(b.laterales[0].nombre)} (${pct(b.pctLateral)}) y ${visto(b.extremos[0].nombre)} (${pct(b.pctExtremo)}) se la reparten: los dos llegan por fuera, así que nuestro extremo no puede desentenderse del lateral.`
+        : `Por su ${b.lado}, el extremo (${b.extremos[0] ? visto(b.extremos[0].nombre) : "—"}, ${pct(b.pctExtremo)}) y el lateral se queda (${pct(b.pctLateral)}): nuestro extremo puede quedarse arriba para salir a la contra.`;
+  const explica = bandas.map((b, k) => frase(b, est[k])).join(" ");
 
   return (
     <section id="x-idea-2122967480457158743-1" aria-label="Amplitud por banda" className="portada-tarjeta portada-entra mt-8 min-w-0 px-4 py-4 sm:px-5">
@@ -121,8 +141,8 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
       </div>
 
       <p className="mt-2 text-[11px] leading-5 text-white/55">
-        Toques de {nombre} en el último tercio (x &gt; {X_MIN}) por el carril exterior (y &lt; {Y_DERECHA} o y &gt; {Y_IZQUIERDA}). Lateral, el defensa del once que más abierto juega por ese lado;
-        extremos, todos los de más arriba que juegan abiertos por ese lado (pueden ser dos) y los cambios que entran abiertos. «El lateral da la amplitud» si se lleva más de la mitad. Pincha una barra para ver
+        Toques de {nombre} en el último tercio (x &gt; {X_MIN}) por el carril exterior (y &lt; {Y_DERECHA} o y &gt; {Y_IZQUIERDA}). Lateral y extremo, por su puesto en Opta esta temporada
+        (un central abierto nunca es lateral ni un lateral, extremo); el lado, el de su puesto o el de su sitio medio en el partido. Da la amplitud el que se lleva más toques por fuera; a menos de 8 puntos, se la reparten. Pincha una barra para ver
         esos toques.
       </p>
 

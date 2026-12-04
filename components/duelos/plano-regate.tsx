@@ -5,7 +5,10 @@
  * con el % de duelos defensivos de nuestro lateral al lado (17/11/2026).
  * La cuenta vive en lib/duelos-regate.ts.
  */
+import { useState } from "react";
+
 import { ORO, tinta } from "@/components/data/graficas";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { LECTURA_CUADRANTE, ROTULO_CUADRANTE, type RegateDelDuelo } from "@/lib/duelos-regate";
 
 /* Rojo de alerta: se lee sobre la tarjeta clara (día) y sobre la oscura (noche). */
@@ -22,6 +25,7 @@ const H = 210;
 const M = { izq: 34, der: 10, arr: 10, aba: 30 };
 
 export function PlanoRegate({ r }: { r: RegateDelDuelo }) {
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
   const { plano, punto, cuadrante, defensa, alerta } = r;
   const quien = r.extremo.corto ?? apellido(r.extremo.nombre);
   const lateral = r.lateral ? (r.lateral.corto ?? apellido(r.lateral.nombre)) : "";
@@ -41,6 +45,16 @@ export function PlanoRegate({ r }: { r: RegateDelDuelo }) {
 
   const esElSuyo = (p: { jugador: string; equipo: string }) => Boolean(r.extremo.wyscout && p.jugador === r.extremo.wyscout.jugador && p.equipo === r.extremo.wyscout.equipo);
   const nube = plano.puntos.filter((p) => !esElSuyo(p));
+  /* Nombres (04/12/2026): Destacados = su extremo; Todos = cada extremo de la nube que quepa; Ninguno. */
+  const sitios = colocaRotulos(
+    [
+      ...(punto ? [{ id: "·suyo", x: sx(punto.intentos), y: sy(punto.completados), r: 13, texto: `${quien}XX`, destacado: true, letra: 14 }] : []),
+      ...nube.map((p) => ({ id: `${p.jugador}|${p.equipo}`, x: sx(p.intentos), y: sy(p.completados), r: 3, texto: apellido(p.jugador), destacado: false })),
+    ],
+    rotulos,
+    { ancho: W, alto: H - M.aba + 4 },
+  );
+  const suyo = sitios.get("·suyo");
 
   return (
     <div
@@ -55,6 +69,10 @@ export function PlanoRegate({ r }: { r: RegateDelDuelo }) {
             ⚠ Doblar la vigilancia en esta banda
           </span>
         )}
+      </div>
+
+      <div className="mt-2">
+        <InterruptorNombres rotulos={rotulos} onRotulos={setRotulos} cuantos={plano.puntos.length} />
       </div>
 
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
@@ -106,6 +124,14 @@ export function PlanoRegate({ r }: { r: RegateDelDuelo }) {
               <circle cx={sx(p.intentos)} cy={sy(p.completados)} r={3} fill={tinta(0.28)} />
             </g>
           ))}
+          {nube.map((p) => {
+            const s = sitios.get(`${p.jugador}|${p.equipo}`);
+            return s ? (
+              <text key={`t${p.jugador}|${p.equipo}`} x={s.x} y={s.y} textAnchor={s.ancla} fontSize={11} style={{ ...FONDO_ROTULO, fill: tinta(0.72), pointerEvents: "none" }}>
+                {apellido(p.jugador)}
+              </text>
+            ) : null;
+          })}
 
           {/* El suyo, resaltado y con su nombre. */}
           {punto && (
@@ -114,17 +140,11 @@ export function PlanoRegate({ r }: { r: RegateDelDuelo }) {
               {/* El suyo como en el original de X: un aro grande con su nombre en la letra del club. */}
               <circle className="idea-aparece" cx={sx(punto.intentos)} cy={sy(punto.completados)} r={11} style={{ fill: alerta ? `${ROJO_ALERTA}33` : "rgba(217,95,2,0.2)", stroke: alerta ? ROJO_ALERTA : "#D95F02", strokeWidth: 2 }} />
               <circle cx={sx(punto.intentos)} cy={sy(punto.completados)} r={4.5} fill={alerta ? ROJO_ALERTA : "#D95F02"} />
-              <text
-                x={sx(punto.intentos) + (sx(punto.intentos) > W - 90 ? -15 : 15)}
-                y={sy(punto.completados) + 4.5}
-                textAnchor={sx(punto.intentos) > W - 90 ? "end" : "start"}
-                className="fuente-club"
-                fontSize={14}
-                fontWeight={700}
-                style={{ fill: tinta(0.92), textTransform: "uppercase" }}
-              >
-                {quien}
-              </text>
+              {suyo && (
+                <text x={suyo.x} y={suyo.y} textAnchor={suyo.ancla} className="fuente-club" fontSize={14} fontWeight={700} style={{ ...FONDO_ROTULO, fill: tinta(0.92), textTransform: "uppercase" }}>
+                  {quien}
+                </text>
+              )}
             </g>
           )}
         </svg>

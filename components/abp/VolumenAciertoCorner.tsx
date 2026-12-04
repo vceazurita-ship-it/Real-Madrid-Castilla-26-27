@@ -27,6 +27,9 @@ import { useCallback, useMemo, useState } from "react";
 import { Target } from "lucide-react";
 
 import { Panel } from "@/components/abp/ui";
+import { EscudoPunto, ladoEscudo, useEscudos } from "@/components/data/graficas";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, useEscudosVisibles, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, DOCS_OPTA, num, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
@@ -58,6 +61,11 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
   const [equiposT, partidosT] = docs;
   const [encima, setEncima] = useState<string | null>(null);
+  /* Mandos (04/12/2026): nombres Destacados (el rival y el Castilla) · Todos · Ninguno; Escudo · Nombre · Ambos; escudos de todos o sólo los implicados. */
+  const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
+  const [conEscudos, setConEscudos] = useEscudosVisibles();
+  const [modoEquipo] = useModoEquipo();
+  const escudoReal = useEscudos();
   /* 01/12/2026 (S23): el lienzo se dibuja al ancho real de la caja; a 360 px el viewBox de 640 dejaba los textos en 6 px. */
   const [anchoCaja, setAnchoCaja] = useState(0);
   const refCaja = useCallback((el: HTMLDivElement | null) => {
@@ -117,6 +125,20 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   const ticksX = Array.from({ length: nTicks }, (_, i) => minX + ((maxX - minX) * i) / (nTicks - 1));
   const ticksY = Array.from({ length: nTicks }, (_, i) => (maxY * i) / (nTicks - 1));
   const activo = puntos.find((p) => p.id === encima);
+  const esNuestro = (p: PuntoCorner) => /castilla/i.test(p.nombre);
+  const rolDe = (p: PuntoCorner) => (p.id === rival.id ? "comparado" : esNuestro(p) ? "nuestro" : "fondo") as "comparado" | "nuestro" | "fondo";
+  const escudoDe = (p: PuntoCorner) => (modoEquipo !== "nombre" && (conEscudos || rolDe(p) !== "fondo") ? escudoReal(p.nombre) : null);
+  const radioDe = (p: PuntoCorner) => (escudoDe(p) ? ladoEscudo(rolDe(p)) / 2 + (rolDe(p) === "fondo" ? 2 : 4) : p.id === rival.id ? (compacto ? 7 : 8) : compacto ? 4 : 5);
+  const hayEscudos = modoEquipo !== "nombre" && puntos.some((p) => escudoReal(p.nombre));
+  const sitios = colocaRotulos(
+    [...puntos]
+      .sort((a, b) => Number(b.id === rival.id) - Number(a.id === rival.id))
+      /* «Escudo»: el escudo ya dice quién es; sólo llevan nombre el rival y el Castilla. */
+      .filter((p) => !(modoEquipo === "escudo" && escudoDe(p) && rolDe(p) === "fondo"))
+      .map((p) => ({ id: p.id, x: px(p.x), y: py(p.y), r: radioDe(p), texto: p.nombre, destacado: rolDe(p) !== "fondo", letra: p.id === rival.id ? 14 : compacto ? 11 : 12 })),
+    rotulos,
+    { ancho: W, alto: H - M.b + 4 },
+  );
 
   const nombre = rival.nombre;
   const cifras = `${coma(rival.x)} córners por partido (media ${coma(mediaX)}; ${puestoX}.º de ${puntos.length}) y ${coma(rival.y)} goles por cada 100 córners (media ${coma(mediaY)}; ${puestoY}.º): ${rival.goles} ${rival.goles === 1 ? "gol" : "goles"} en ${rival.corners} córners`;
@@ -158,6 +180,9 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
     <Panel id={id} title="Volumen o acierto en el córner" subtitle="Su córner a favor frente a los equipos de su grupo · Opta" icon={Target}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div ref={refCaja} className="min-w-0">
+          <div className="mb-2">
+            <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+          </div>
           <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[760px] text-white" role="img" aria-label="Córners a favor por partido frente a goles de córner por cada 100 córners" onMouseLeave={() => setEncima(null)}>
             {ticksX.map((v) => (
               <g key={`x${v}`}>
@@ -187,22 +212,24 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
 
             {[...puntos].sort((a, b) => Number(a.id === rival.id) - Number(b.id === rival.id)).map((p) => {
               const esRival = p.id === rival.id;
-              const visto = esRival || encima === p.id;
+              const sitio = sitios.get(p.id);
+              const escudo = escudoDe(p);
               return (
                 <g key={p.id} onMouseEnter={() => setEncima(p.id)} onClick={() => setEncima(p.id)} style={{ cursor: "pointer" }}>
-                  <circle cx={px(p.x)} cy={py(p.y)} r={esRival ? (compacto ? 7 : 8) : compacto ? 4 : 5} fill={esRival ? ORO : "currentColor"} fillOpacity={esRival ? 1 : encima === p.id ? 0.8 : 0.35} stroke={esRival ? "var(--background)" : "none"} strokeWidth={2}>
+                  {escudo && <EscudoPunto cx={px(p.x)} cy={py(p.y)} escudo={escudo} rol={rolDe(p)} color={esRival ? ORO : undefined} />}
+                  <circle opacity={escudo ? 0 : 1} cx={px(p.x)} cy={py(p.y)} r={esRival ? (compacto ? 7 : 8) : compacto ? 4 : 5} fill={esRival ? ORO : "currentColor"} fillOpacity={esRival ? 1 : encima === p.id ? 0.8 : 0.35} stroke={esRival ? "var(--background)" : "none"} strokeWidth={2}>
                     <title>{`${p.nombre} · ${coma(p.x)} córners por partido · ${coma(p.y)} goles por 100 córners (${p.goles} en ${p.corners})`}</title>
                   </circle>
                   <circle cx={px(p.x)} cy={py(p.y)} r={13} fill="transparent" />
-                  {visto && (
+                  {(sitio || encima === p.id) && (
                     <text
-                      x={px(p.x) > W - (compacto ? 110 : 170) ? px(p.x) - 12 : px(p.x) + 12}
-                      y={py(p.y) < M.t + 20 ? py(p.y) + 16 : py(p.y) - 8}
-                      textAnchor={px(p.x) > W - (compacto ? 110 : 170) ? "end" : "start"}
-                      fontSize={esRival ? 14 : 12}
+                      x={sitio ? sitio.x : px(p.x) > W - (compacto ? 110 : 170) ? px(p.x) - 12 : px(p.x) + 12}
+                      y={sitio ? sitio.y : py(p.y) < M.t + 20 ? py(p.y) + 16 : py(p.y) - 8}
+                      textAnchor={sitio ? sitio.ancla : px(p.x) > W - (compacto ? 110 : 170) ? "end" : "start"}
+                      fontSize={esRival ? 14 : compacto ? 11 : 12}
                       fontWeight={esRival ? 800 : 600}
                       fill="currentColor"
-                      style={{ paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, ...(esRival ? { fill: chipInk(ORO) } : {}) }}
+                      style={{ ...FONDO_ROTULO, pointerEvents: "none", ...(esRival ? { fill: chipInk(ORO) } : {}) }}
                     >
                       {p.nombre}
                     </text>

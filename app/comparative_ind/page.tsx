@@ -42,6 +42,7 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { COMPARADO, MEJOR, ORO, PEOR, tinta, useEscudos } from "@/components/data/graficas";
 import { SelectorModoEquipo, useModoEquipo, type ModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { usePlayers } from "@/hooks/usePlayers";
 import { useOrdenRivales } from "@/hooks/useOrdenRivales";
 import { ChapaJornada } from "@/components/rivals/ChapaJornada";
@@ -1895,46 +1896,22 @@ function Dispersion({
   | sitio se queda sin rótulo (el punto sigue diciendo quién es al pasar por
   | encima). El elegido va primero, para que el suyo salga siempre.
   */
-  const rotulos = (() => {
-    const puestos: { x: number; y: number; w: number; h: number }[] = [];
-    const salida = new Map<string, { x: number; y: number; ancla: "start" | "end" }>();
-    const nuestros = puntos
-      .filter((p) => p.nuestro || p.comparado)
-      .sort((a, b) => Number(b.jugador.jugador === elegido) - Number(a.jugador.jugador === elegido));
-    const choca = (r: { x: number; y: number; w: number; h: number }) =>
-      puestos.some((o) => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) ||
-      nuestros.some((p) => {
-        const cx = sx(p.x);
-        const cy = sy(p.y);
-        return cx > r.x - 3 && cx < r.x + r.w + 3 && cy > r.y - 3 && cy < r.y + r.h + 3;
-      });
-    for (const p of nuestros) {
-      const texto = p.nuestro ? apellido(nombreDe(p.jugador)) : apellido(p.jugador.jugador);
-      const w = texto.length * 5.8;
-      const h = 11;
-      const cx = sx(p.x);
-      const cy = sy(p.y);
-      const pruebas: { x: number; y: number; ancla: "start" | "end" }[] = [
-        { x: cx + 7, y: cy - 6, ancla: "start" },
-        { x: cx + 7, y: cy + 13, ancla: "start" },
-        { x: cx - 7, y: cy - 6, ancla: "end" },
-        { x: cx - 7, y: cy + 13, ancla: "end" },
-      ];
-      for (const t of pruebas) {
-        const caja = { x: t.ancla === "start" ? t.x : t.x - w, y: t.y - 9, w, h };
-        if (caja.x < 0 || caja.x + w > W || !choca(caja)) {
-          if (caja.x >= 0 && caja.x + w <= W) {
-            puestos.push(caja);
-            salida.set(`${p.jugador.jugador}|${p.jugador.equipo}`, t);
-            break;
-          }
-        }
-      }
-    }
-    return salida;
-  })();
+  /* 04/12/2026: el mismo colocador para todos los planos (InterruptorNombres) y el mando «Destacados · Todos · Ninguno»; Destacados = los nuestros y los comparados, como antes. */
+  const [modoRot, setModoRot] = useState<ModoRotulos>("destacados");
+  const textoDe = (p: PuntoJugador) => (p.nuestro ? apellido(nombreDe(p.jugador)) : apellido(p.jugador.jugador));
+  const rotulos = colocaRotulos(
+    [...puntos]
+      .sort((a, b) => Number(b.jugador.jugador === elegido) - Number(a.jugador.jugador === elegido) || Number(b.nuestro || b.comparado) - Number(a.nuestro || a.comparado))
+      .map((p) => ({ id: `${p.jugador.jugador}|${p.jugador.equipo}`, x: sx(p.x), y: sy(p.y), r: p.nuestro ? 5 : p.comparado ? 4.4 : 3.4, texto: textoDe(p), destacado: p.nuestro || p.comparado })),
+    modoRot,
+    { ancho: W, alto: H - M.b + 2 },
+  );
 
   return (
+    <>
+    <div className="mt-2">
+      <InterruptorNombres rotulos={modoRot} onRotulos={setModoRot} cuantos={puntos.length} />
+    </div>
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="mt-2 w-full"
@@ -1969,11 +1946,21 @@ function Dispersion({
 
       {puntos
         .filter((p) => !p.nuestro && !p.comparado)
-        .map((p) => (
-          <circle key={`${p.jugador.jugador}-${p.jugador.equipo}`} cx={sx(p.x)} cy={sy(p.y)} r={3.4} fill={tinta(0.28)}>
-            <title>{`${p.jugador.jugador} (${p.jugador.equipo}), ${p.jugador.edad} años · ${formatea(p.x)} · ${formatea(p.y)}`}</title>
-          </circle>
-        ))}
+        .map((p) => {
+          const r = rotulos.get(`${p.jugador.jugador}|${p.jugador.equipo}`);
+          return (
+            <g key={`${p.jugador.jugador}-${p.jugador.equipo}`}>
+              <circle cx={sx(p.x)} cy={sy(p.y)} r={3.4} fill={tinta(0.28)}>
+                <title>{`${p.jugador.jugador} (${p.jugador.equipo}), ${p.jugador.edad} años · ${formatea(p.x)} · ${formatea(p.y)}`}</title>
+              </circle>
+              {r && (
+                <text x={r.x} y={r.y} textAnchor={r.ancla} fontSize={11} style={{ ...FONDO_ROTULO, fill: tinta(0.7), pointerEvents: "none" }}>
+                  {apellido(p.jugador.jugador)}
+                </text>
+              )}
+            </g>
+          );
+        })}
       {puntos
         .filter((p) => p.comparado)
         .map((p) => {
@@ -1984,7 +1971,7 @@ function Dispersion({
                 <title>{`${p.jugador.jugador} (${p.jugador.equipo}), ${p.jugador.edad} años · ${formatea(p.x)} · ${formatea(p.y)}`}</title>
               </circle>
               {r && (
-                <text x={r.x} y={r.y} textAnchor={r.ancla} fontSize={9.5} fill={COMPARADO}>
+                <text x={r.x} y={r.y} textAnchor={r.ancla} fontSize={11} fill={COMPARADO} style={{ ...FONDO_ROTULO, pointerEvents: "none" }}>
                   {apellido(p.jugador.jugador)}
                 </text>
               )}
@@ -2005,9 +1992,10 @@ function Dispersion({
                   x={rotulos.get(`${p.jugador.jugador}|${p.jugador.equipo}`)!.x}
                   y={rotulos.get(`${p.jugador.jugador}|${p.jugador.equipo}`)!.y}
                   textAnchor={rotulos.get(`${p.jugador.jugador}|${p.jugador.equipo}`)!.ancla}
-                  fontSize={10}
+                  fontSize={11}
                   fill={ORO}
                   fontWeight={es ? 700 : 500}
+                  style={{ ...FONDO_ROTULO, pointerEvents: "none" }}
                 >
                   {apellido(nombreDe(p.jugador))}
                 </text>
@@ -2016,6 +2004,7 @@ function Dispersion({
           );
         })}
     </svg>
+    </>
   );
 }
 
