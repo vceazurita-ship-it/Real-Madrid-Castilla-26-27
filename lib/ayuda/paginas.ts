@@ -1587,11 +1587,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Seguimiento",
     resumen: "Cuánto se sigue a cada jugador de campo del Castilla, quién lo hace y de qué se le habla, en toda la temporada.",
     origen: "Hoja de seguimiento (una fila por registro, por el Apps Script) cruzada con la plantilla de la hoja JUGADORES. Cuenta toda la temporada (el corte del 21/10 es sólo de las sesiones de entrenamiento) y nada fechado después de hoy. Los filtros de estrategia leen cada parte: «VÍDEO» trae también los de «VÍDEO Y CHARLA». El de entrenador ofrece a cada autor suelto y casa por «incluye a»: «JULIÁN» trae los de «JULIÁN Y MIGUEL» y los de «TODOS» (todo el cuerpo técnico).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "En el móvil (04/12/2026)", es: "En el móvil, cada jugador de una lectura (nombre, detalle y «Registrar seguimiento») salta de línea si no cabe: la pantalla ya no se ensancha" },
           { que: "Dónde está", es: "En el menú, sección «Plantilla», dentro de «Seguimiento», pestaña «Cuadro». Antes estaba en «Jugador» como «Dashboard Seguimiento». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Seguimiento» (sección «Plantilla»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Cuadro» · «Calendario». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
@@ -4354,11 +4355,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Emocional",
     resumen: "El estado emocional del once de la pizarra táctica, línea a línea, en cuatro dimensiones de 0 a 10.",
     origen: "La hoja emocional (una fila por jugador, que se sobrescribe) y, encima, lo editado aquí en «Editar valoraciones» (documento «emotion:valoraciones» de Supabase), que manda jugador a jugador. El once, del tablero de la pizarra táctica. La flecha compara con la foto anterior guardada en este aparato.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "En el móvil (04/12/2026)", es: "En el móvil, el menú de opciones se abre hacia dentro de la pantalla (alineado a la derecha), sin salirse por el borde" },
           { que: "Dónde está", es: "En el menú, sección «Plantilla», como «Emocional». Antes estaba en «Jugador» como «Emocional». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "El jugador del enlace", es: "Abre con el jugador ya elegido venga como venga en la dirección: ?player=JUG-XX, ?jugador=Nombre o ?nombre=Nombre. Antes cada pantalla entendía sólo una y un enlace con otra la abría sin nadie elegido", cuenta: "lib/jugador-url.ts (jugadorPedido); los enlaces los arma hrefJugador" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
@@ -5272,11 +5274,12 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los equipos de cada tarea del día, a partir de la lista del delegado, listos para proyectar o mandar.",
     origen:
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
-    revisada: "2026-12-01",
+    revisada: "2026-12-04",
     bloques: [
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
+          { que: "En el móvil (04/12/2026)", es: "En el móvil, el menú de cada tarea se abre hacia dentro de la pantalla (alineado a la derecha); desde 640 px, como antes" },
           { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Sesión de hoy», pestaña «Equipos». Antes estaba en «Entrenamiento» como «Jugadores Sesión». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Pestañas", es: "Va junto a sus pantallas hermanas bajo una sola entrada del menú, «Sesión de hoy» (sección «Semana»). Arriba, debajo de la tira de la sección, una fila con sus pestañas: «Equipos» · «Disponibilidad». Cada pestaña es su pantalla de siempre y su dirección no cambia", cuenta: "components/ui/sidebar.tsx (pestanas de la entrada) y components/ui/NavSeccion.tsx (la fila de pestañas)" },
           { que: "Mismo nombre en todas partes", es: "La línea dorada de encima del título dice «RMCF Castilla · <sección del menú>» y el título de la pantalla se llama como su entrada del menú; los enlaces de otras pantallas usan ese mismo nombre", cuenta: "components/ui/Migas.tsx (seccionDeRuta, Antetitulo) en AbpHeader, CalendarShell y SeasonHeader" },
