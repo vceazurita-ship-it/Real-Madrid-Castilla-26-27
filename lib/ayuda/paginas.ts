@@ -1802,6 +1802,15 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-04",
     bloques: [
       {
+        titulo: "Lo nuevo (04/12/2026): laterales en el cuadrante ataque-defensa",
+        filas: [
+          { que: "Dónde está", es: "Pestaña «Gráficos» (?pestana=graficos), con el puesto «Laterales» o «Todos» arriba: tarjeta «Laterales · ataque contra defensa», debajo del plano de los pivotes" },
+          { que: "Qué hace", es: "Un plano con cada lateral y carrilero: a la derecha, su índice de ataque; arriba, su índice de defensa. Los nuestros en oro, con una flecha desde donde estaban al cerrar la primera vuelta (o, mientras no se cierra, a mitad de lo jugado) hasta hoy. Debajo, cada uno en texto: completo (para partidos abiertos), más de ataque, más de defensa (ante un extremo peligroso) o por debajo en las dos, y si desde entonces es más completo, se descompensa, mejora o baja (5 puntos o más)", cuenta: "app/comparative_ind/CuadranteLaterales.tsx" },
+          { que: "De dónde sale", es: "La descarga de jugadores de Wyscout de toda la categoría (con el ajuste a la posesión puesto, la cifra ajustada) y, para la flecha, las fotos semanales de la fila acumulada de los nuestros (wyscout-instantaneas, sólo lectura)" },
+          { que: "Cómo se calcula", es: "Ataque = media de sus percentiles en las métricas «con balón» del lateral; defensa = la de las «sin balón» (el índice de la pantalla partido por fase). Percentil contra los laterales del grupo elegido (sub-21, sub-23 o todos) con 630′ o más; las líneas son la mediana del grupo. La foto de partida es la última con 19 jornadas o menos (o la mitad de las jugadas si la vuelta sigue abierta), y su fila se mide contra el grupo de hoy: no hay fotos de toda la categoría" },
+        ],
+      },
+      {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
         filas: [{ que: "Letra", es: "Los rótulos pequeños pasan de 10 a 11 px para leerse en el móvil" }],
       },
