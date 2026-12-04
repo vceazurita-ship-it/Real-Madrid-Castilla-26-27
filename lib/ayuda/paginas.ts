@@ -1831,6 +1831,15 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-04",
     bloques: [
       {
+        titulo: "Lo nuevo (04/12/2026): laterales en el cuadrante ataque-defensa",
+        filas: [
+          { que: "Dónde está", es: "Pestaña «Gráficos» (?pestana=graficos), con el puesto «Laterales» o «Todos» arriba: tarjeta «Laterales · ataque contra defensa», debajo del plano de los pivotes" },
+          { que: "Qué hace", es: "Un plano con cada lateral y carrilero: a la derecha, su índice de ataque; arriba, su índice de defensa. Los nuestros en oro, con una flecha desde donde estaban al cerrar la primera vuelta (o, mientras no se cierra, a mitad de lo jugado) hasta hoy. Debajo, cada uno en texto: completo (para partidos abiertos), más de ataque, más de defensa (ante un extremo peligroso) o por debajo en las dos, y si desde entonces es más completo, se descompensa, mejora o baja (5 puntos o más)", cuenta: "app/comparative_ind/CuadranteLaterales.tsx" },
+          { que: "De dónde sale", es: "La descarga de jugadores de Wyscout de toda la categoría (con el ajuste a la posesión puesto, la cifra ajustada) y, para la flecha, las fotos semanales de la fila acumulada de los nuestros (wyscout-instantaneas, sólo lectura)" },
+          { que: "Cómo se calcula", es: "Ataque = media de sus percentiles en las métricas «con balón» del lateral; defensa = la de las «sin balón» (el índice de la pantalla partido por fase). Percentil contra los laterales del grupo elegido (sub-21, sub-23 o todos) con 630′ o más; las líneas son la mediana del grupo. La foto de partida es la última con 19 jornadas o menos (o la mitad de las jugadas si la vuelta sigue abierta), y su fila se mide contra el grupo de hoy: no hay fotos de toda la categoría" },
+        ],
+      },
+      {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
         filas: [
           { que: "Letra", es: "Los rótulos pequeños pasan de 10 a 11 px para leerse en el móvil" },
@@ -3231,6 +3240,16 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" },
           { que: "Nombres: Destacados · Todos · Ninguno", es: "En los planos de su delantero (goles contra xG) y de su portero (tiros evitados): Destacados = el suyo; Todos = también los de la categoría que quepan sin pisarse; Ninguno = sólo puntos (04/12/2026)." },
+        ],
+      },
+      {
+        titulo: "Lo nuevo (04/12/2026): sus laterales, ¿suben y defienden o dejan la espalda?",
+        filas: [
+          {
+            que: "«Sus laterales · ¿sube y defiende, o deja la espalda?»",
+            es: "Debajo de «Quién crea la amenaza» y, para un lateral o carrilero, también en su ficha (debajo de «Cómo juega»). Un plano con todos los laterales y carrileros de su grupo de Primera RFEF con 630′ o más: en horizontal, el índice de ataque; en vertical, el de defensa. Los del rival van en oro (con chips para elegir a cada uno, y su nombre abre la ficha) y las medianas del grupo (líneas discontinuas) parten cuatro cuadrantes: «completo» (sube y defiende), «ofensivo» (sube mucho y defiende poco: atacar su espalda; zona sombreada), «defensivo» y «discreto». Debajo, cada uno en texto con su cuadrante, sus dos índices y sus minutos. Si un lateral titular del once probable cae en «ofensivo», sale una etiqueta dorada en el campograma, bajo «Once probable en…»: «<nombre>: sube mucho y defiende poco: atacar su espalda» (abre su ficha). Sirve para elegir qué banda atacar en transición y a quién pedir que fije o corra a su espalda",
+            cuenta: "Wyscout (descarga de jugadores de la categoría, esta temporada), calculado en el servidor (/api/data-analisis?perfiles=). Laterales = puesto principal LB, RB, LWB, RWB o WB. Grupo = equipos de los Team Stats de Wyscout de la competición principal (el del Castilla); si el rival no está ahí, la categoría entera, y se dice. Índice de ataque = media de sus percentiles en Centros/90, Pases progresivos/90 y Toques en el área de penalti/90; índice de defensa = media de sus percentiles en Duelos defensivos/90, Duelos defensivos ganados % e Interceptaciones/90; percentiles contra los laterales del grupo con 630′ o más. Cortes de los cuadrantes = mediana de cada índice en esa referencia. Los del rival con 270′ a 629′ salen medidos contra el mismo grupo como tendencia (punto más claro). Hacen falta 8 laterales de referencia. lib/rivals/laterales-plano.ts y components/rivals/PlanoLaterales.tsx",
+          },
         ],
       },
       {

@@ -17,6 +17,7 @@ import { alertasDeData, seleccionaAlertas } from "@/lib/data-analisis/alertas";
 import { equiposConMuestra, golesAbpDeEquipo } from "@/lib/data-analisis/goles-abp";
 import { proponeTipologia } from "@/lib/rivals/tipologia-wyscout";
 import { perfilesDeEquipo } from "@/lib/rivals/perfil-wyscout";
+import { planoLaterales } from "@/lib/rivals/laterales-plano";
 import { porDondeAtaca } from "@/lib/rivals/por-donde-ataca";
 import { puestoEnPalabras } from "@/lib/informe-partido/rival-datos";
 import { readDoc } from "@/lib/docStore";
@@ -476,6 +477,8 @@ function perfilesDe(datos: Dataset, equipo: string) {
     partidos: destacados.partidos,
     /* Con qué sistema sale, partido a partido (17/11/2026): el once probable de /rivals se dibuja con el más usado. */
     sistemas: sistemasDeLaTemporada(datos, equipo),
+    /* Sus laterales en el plano ataque-defensa de su grupo (04/12/2026, idea de X). */
+    laterales: planoLaterales(datos.jugadores, equipo, partidosDeLaTemporada(datos.partidos)),
   };
 }
 

@@ -133,6 +133,8 @@ import ResumenesRival from "@/components/rivals/ResumenesRival";
 import { SeccionGolesDelRival } from "@/components/rivals/GolesDelRivalEnVideo";
 import { Revulsivos } from "@/components/rivals/Revulsivos";
 import { AmenazaXT } from "@/components/rivals/AmenazaXT";
+import { PlanoLaterales } from "@/components/rivals/PlanoLaterales";
+import { cuadranteDe, CUADRANTES } from "@/lib/rivals/laterales-plano";
 import { AvisoContraNosotros, FranjaContraNosotros } from "@/components/rivals/ContraNosotros";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import PerfilWyscoutCard from "@/components/rivals/PerfilWyscoutCard";
@@ -3701,6 +3703,42 @@ export default function RivalPlayersPage() {
     [players, selectedTeam, fichasNombreRival],
   );
 
+  /*
+  | Sus laterales en el plano ataque-defensa (04/12/2026, idea de X): el nombre
+  | de Wyscout con el de su ficha, y los titulares del once que caen en
+  | «ofensivo» («sube mucho y defiende poco: atacar su espalda»).
+  */
+  const fichaPorWyscout = useMemo(() => {
+    const m = new Map<string, RivalPlayer>();
+    for (const player of players) {
+      if (player.NOMBRE_EQUIPO !== selectedTeam) continue;
+      const perfil = perfilesPorFicha.get(idDeJugador(player));
+      if (perfil) m.set(perfil.jugador, player);
+    }
+    return m;
+  }, [players, perfilesPorFicha, selectedTeam]);
+
+  const nombreDeLateral = useCallback(
+    (wyscout: string) => {
+      const ficha = fichaPorWyscout.get(wyscout);
+      const suyo = ficha ? String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim() : "";
+      return suyo ? conTildes(nombrePropio(suyo)) : wyscout;
+    },
+    [fichaPorWyscout],
+  );
+
+  const lateralesQueSuben = useMemo(() => {
+    const plano = pitchTeam === selectedTeam ? perfilesRival?.laterales : null;
+    if (!plano) return [];
+    return plantillaCampo.flatMap((player) => {
+      if (!titularesVistosSet.has(playerKey(player))) return [];
+      const perfil = perfilesPorFicha.get(idDeJugador(player));
+      const punto = perfil ? plano.puntos.find((p) => p.suyo && p.jugador === perfil.jugador) : undefined;
+      if (!punto || cuadranteDe(punto, plano) !== "ofensivo") return [];
+      return [{ player, nombre: nombreDeLateral(punto.jugador), punto }];
+    });
+  }, [pitchTeam, selectedTeam, perfilesRival, plantillaCampo, titularesVistosSet, perfilesPorFicha, nombreDeLateral]);
+
   const avisosRival = useMemo(() => {
     const suyos = players.filter((player) => player.NOMBRE_EQUIPO === selectedTeam);
     const nombre = (player: RivalPlayer) => conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR || "");
@@ -5095,6 +5133,24 @@ export default function RivalPlayersPage() {
                           </p>
                         )}
 
+                        {/* Su lateral titular en «ofensivo» del plano ataque-defensa (04/12/2026, idea de X). */}
+                        {pitchPlayers.length > 0 && lateralesQueSuben.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {lateralesQueSuben.map(({ player, nombre, punto }) => (
+                              <button
+                                key={playerKey(player)}
+                                type="button"
+                                onClick={() => openPlayer(player)}
+                                title={`Índice de ataque P${punto.ataque} · defensa P${punto.defensa} contra los laterales de su grupo (Wyscout)`}
+                                className="min-h-[32px] rounded-full border border-[#C8A96B]/45 bg-[#C8A96B]/10 px-2.5 py-1 text-left text-[13px] font-semibold"
+                                style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}
+                              >
+                                {nombre}: {CUADRANTES.ofensivo.lectura}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {/* Sin dibujo a mano, pero el analista ve otro tras el cambio de entrenador (27/11/2026, ronda 11, fútbol). */}
                         {pitchPlayers.length > 0 && perfilesListos && dibujoSuyo && dibujoDelEquipo === dibujoSuyo && esperadoAnalista && !casaConAnalista && (
                           <p className="mt-1 text-[13px]" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
@@ -5839,6 +5895,21 @@ export default function RivalPlayersPage() {
                 />
               )}
 
+              {/* SUS LATERALES — ¿suben y defienden, o dejan la espalda? Plano ataque-defensa de su grupo (04/12/2026, idea de X). */}
+
+              {selectedTeam && !loading && perfilesListos && perfilesRival?.laterales && (
+                <PlanoLaterales
+                  id="x-idea-2128519588073591012-1"
+                  plano={perfilesRival.laterales}
+                  equipo={selectedTeam}
+                  nombreDe={nombreDeLateral}
+                  abreJugador={(wyscout) => {
+                    const ficha = fichaPorWyscout.get(wyscout);
+                    return ficha ? () => openPlayer(ficha) : null;
+                  }}
+                />
+              )}
+
               {/* RESÚMENES — el vídeo oficial de cada partido suyo (canal de la RFEF). */}
 
               {/*
@@ -6529,6 +6600,19 @@ export default function RivalPlayersPage() {
                 {perfilDelEditado && (
                   <div className="mt-5">
                     <PerfilWyscoutCard perfil={perfilDelEditado} besoccer={besoccerDelEditado} />
+                  </div>
+                )}
+
+                {/* Si es lateral o carrilero: dónde cae en el plano ataque-defensa de su grupo (04/12/2026, idea de X). */}
+
+                {perfilDelEditado?.puesto === "LAT" && perfilesRival?.laterales?.puntos.some((p) => p.suyo && p.jugador === perfilDelEditado.jugador) && (
+                  <div className="mt-5">
+                    <PlanoLaterales
+                      plano={perfilesRival.laterales}
+                      equipo={String(editForm.NOMBRE_EQUIPO || selectedTeam || "")}
+                      nombreDe={nombreDeLateral}
+                      foco={perfilDelEditado.jugador}
+                    />
                   </div>
                 )}
 

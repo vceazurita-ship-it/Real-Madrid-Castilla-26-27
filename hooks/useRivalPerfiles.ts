@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { traeJson } from "@/lib/hojaCsv";
 import type { AspectoDestacado } from "@/lib/rivals/destacados-rival";
 import type { PerfilesDeEquipo } from "@/lib/rivals/perfil-wyscout";
+import type { PlanoLaterales } from "@/lib/rivals/laterales-plano";
 
 /*
 | La plantilla rival en Wyscout (21/10/2026): cada jugador contra su puesto en
@@ -24,6 +25,8 @@ export type PerfilesRival = PerfilesDeEquipo & {
   partidos?: number;
   /** Su sistema principal partido a partido en Wyscout, de más a menos usado. Falta en respuestas viejas. */
   sistemas?: { partidos: number; lista: { sistema: string; veces: number }[] };
+  /** Sus laterales en el plano ataque-defensa de su grupo (04/12/2026). Falta en respuestas viejas o sin laterales con 270′. */
+  laterales?: PlanoLaterales | null;
 };
 
 /** Lo que se espera a Wyscout antes de pintar con lo que haya (la copia del aparato suele contestar al momento). */
@@ -56,7 +59,7 @@ export function useRivalPerfilesEstado(equipo: string): { datos: PerfilesRival |
     }, PLAZO_PERFILES_MS);
 
     traeJson<{ ok?: boolean } & Partial<PerfilesRival>>(
-      `/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=4`,
+      `/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=5`,
     )
       .then((r) => {
         if (cancelado) return;
