@@ -1799,8 +1799,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Frente a la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-12-03",
+    revisada: "2026-12-04",
     bloques: [
+      {
+        titulo: "Legible en cualquier pantalla (04/12/2026)",
+        filas: [{ que: "Letra", es: "Los rótulos pequeños pasan de 10 a 11 px para leerse en el móvil" }],
+      },
       {
         titulo: "Lo nuevo (03/12/2026): el referente se reinicia al cambiar de jugador",
         filas: [
@@ -2689,8 +2693,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Clasificación",
     resumen: "Cómo va el Castilla en la liga: puesto, puntos, balance y goles, la curva de puntos frente a la media de la liga y la tabla jornada a jornada.",
     origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer). La media de la liga y el puesto de cada jornada: todos los partidos de liga de BeSoccer («goles:analisis»). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
-    revisada: "2026-12-03",
+    revisada: "2026-12-04",
     bloques: [
+      {
+        titulo: "Legible en cualquier pantalla (04/12/2026)",
+        filas: [{ que: "Letra", es: "Los rótulos pequeños pasan de 10 a 11 px para leerse en el móvil" }],
+      },
       {
         titulo: "Lo nuevo (03/12/2026): dificultad del calendario",
         filas: [
