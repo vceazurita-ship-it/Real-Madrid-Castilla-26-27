@@ -1,5 +1,6 @@
 "use client";
 
+import { anclaPedida } from "@/lib/ancla-pedida";
 import { Antetitulo } from "@/components/ui/Migas";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -715,6 +716,11 @@ const laminaCalendario =
         <DificultadCalendario partidos={golesLiga.value.partidos ?? []} calendario={partidos} />
       </div>
     </Lamina>
+  ) : anclaPedida("x-idea-2127727489107595759-1") ? (
+    /* 04/12/2026: llegando desde la idea de X, aunque falten los marcadores de la liga, el enlace aterriza y lo dice. */
+    <p id="x-idea-2127727489107595759-1" className="mb-4 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">
+      Dificultad del calendario: aparece en cuanto cargan los marcadores de la liga (BeSoccer).
+    </p>
   ) : null;
 
 /*

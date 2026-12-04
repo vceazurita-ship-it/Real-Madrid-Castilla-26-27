@@ -178,7 +178,7 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
 
       <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
         <aside className={`${filtrosAbiertos ? "block" : "hidden"} lg:block`}>
-          <Filtros pedido={pedido} cambia={cambia} ligasEq={ligasEq} conteo={pedido.modo === "jugadores" ? jug.length : eqs.length} />
+          <Filtros pedido={pedido} cambia={cambia} ligasEq={ligasEq} ligasJug={crudo.ligas.map((l) => l.slug)} conteo={pedido.modo === "jugadores" ? jug.length : eqs.length} />
         </aside>
         <div className="min-w-0 space-y-5">
           {pedido.modo === "jugadores" ? <Jugadores res={jug} pedido={pedido} sel={sel} setSel={setSel} /> : <Equipos res={eqs} pedido={pedido} sel={sel} setSel={setSel} />}
@@ -291,8 +291,9 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-function Filtros({ pedido, cambia, ligasEq, conteo }: { pedido: Pedido; cambia: (p: Partial<Pedido>) => void; ligasEq: DatosLigas; conteo: number }) {
-  const ligas = pedido.modo === "jugadores" ? LIGAS_JUGADORES.map((l) => ({ slug: l.slug, corto: l.corto })) : ligasEq.ligas.map((l) => ({ slug: l.slug, corto: l.corto }));
+function Filtros({ pedido, cambia, ligasEq, ligasJug, conteo }: { pedido: Pedido; cambia: (p: Partial<Pedido>) => void; ligasEq: DatosLigas; ligasJug: string[]; conteo: number }) {
+  /* Sólo las ligas con datos (la Ligue 1 y la Champions entran cuando las baje la descarga mensual). */
+  const ligas = pedido.modo === "jugadores" ? LIGAS_JUGADORES.filter((l) => ligasJug.includes(l.slug)).map((l) => ({ slug: l.slug, corto: l.corto })) : ligasEq.ligas.map((l) => ({ slug: l.slug, corto: l.corto }));
   const conmuta = (s: string) => cambia({ ligas: pedido.ligas.includes(s) ? pedido.ligas.filter((x) => x !== s) : [...pedido.ligas, s] });
   const perfil = pedido.rol ? PERFILES[pedido.rol] : null;
   const input = "h-9 w-full rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white";
@@ -574,6 +575,8 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
   const [ex, setEx] = useState(0);
   const [ey, setEy] = useState(1);
   const [encima, setEncima] = useState<string | null>(null);
+  /* Nombres: los 5 primeros y el elegido, todos o ninguno (04/12/2026, el analista: «que en todos salgan las opciones»). */
+  const [nombres, setNombres] = useState<"destacados" | "todos" | "ninguno">("destacados");
   if (!mismos || ejes.length < 2) return null;
   const ix = Math.min(ex, ejes.length - 1);
   const iy = Math.min(ey, ejes.length - 1) === ix ? (ix + 1) % ejes.length : Math.min(ey, ejes.length - 1);
@@ -602,6 +605,18 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
             </option>
           ))}
         </select>
+        <span className="ml-auto">
+          <Segmented
+            ariaLabel="Nombres"
+            value={nombres}
+            onChange={setNombres}
+            options={[
+              { key: "destacados", label: "Destacados" },
+              { key: "todos", label: `Todos (${res.length})` },
+              { key: "ninguno", label: "Ninguno" },
+            ]}
+          />
+        </span>
       </div>
       <div className="-mx-1 overflow-x-auto px-1">
         <svg viewBox={`0 0 ${W} ${H}`} className="block w-full min-w-[560px]" role="img" aria-label="Constelación de jugadores">
@@ -646,7 +661,7 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
             const rad = 5 + (r.ajustado / 100) * 12;
             const c = colorLiga(r.j.liga);
             const on = foco === r.j.id;
-            const rotulo = on || res.indexOf(r) < 5;
+            const rotulo = on || (nombres === "todos" ? true : nombres === "destacados" ? res.indexOf(r) < 5 : false);
             return (
               <g key={r.j.id} style={{ cursor: "pointer" }} onClick={() => setSel(r.j.id)} onMouseEnter={() => setEncima(r.j.id)} onMouseLeave={() => setEncima(null)} opacity={foco && !on ? 0.45 : 1}>
                 <circle cx={x} cy={y} r={rad + 6} fill="transparent" />

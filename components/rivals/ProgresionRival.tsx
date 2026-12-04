@@ -232,6 +232,8 @@ function Grafica({
   const [conEscudos, setConEscudos] = useEscudosVisibles();
   const hayEscudos = modo !== "nombre" && puntos.some((p) => escudoDe(p.nombre));
   const otros = puntos.filter((p) => p.teamId !== rivalId && p.teamId !== CASTILLA_OPTA);
+  /* El lado del escudo, antes de colocar los rótulos (se usaba antes de declararlo y la pantalla se rompía). */
+  const LADO = 18;
   const urlDe = (p: { nombre: string }) => (modo !== "nombre" && conEscudos ? escudoDe(p.nombre) : null);
   const sitios = colocaRotulos(
     [
@@ -244,7 +246,6 @@ function Grafica({
     rotulos === "todos" ? "todos" : "ninguno",
     { ancho: W, alto: H - M.abajo + 4 },
   );
-  const LADO = 18;
   const anclaRival = xDe(rival.x) > W - 120 ? "end" : xDe(rival.x) < M.izq + 80 ? "start" : "middle";
 
   return (

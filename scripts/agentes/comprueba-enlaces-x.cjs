@@ -56,8 +56,11 @@ const SOLO = process.argv[3] ?? "";
   let n = 0;
   const pend = new Map();
   const envia = (method, params = {}) => new Promise((res) => { const k = ++n; pend.set(k, res); ws.send(JSON.stringify({ id: k, method, params })); });
+  let errores = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
+    if (d.method === "Runtime.exceptionThrown") errores.push("EXC " + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text).split("\n").slice(0, 3).join(" ").slice(0, 400));
+    if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errores.push("console " + d.params.args.map((a) => a.value ?? a.description).join(" ").split("\n").slice(0, 3).join(" ").slice(0, 400));
     if (d.id && pend.has(d.id)) { pend.get(d.id)(d.result ?? d.error); pend.delete(d.id); }
     if (d.method === "Fetch.requestPaused") {
       const r = d.params.request;
@@ -74,6 +77,7 @@ const SOLO = process.argv[3] ?? "";
   const malos = [];
   for (const i of ideas) {
     const ancla = `x-idea-${i.id}`;
+    errores = [];
     await envia("Page.navigate", { url: BASE + i.enlace });
     let estado = "no aparece";
     let t = 0;
@@ -88,7 +92,7 @@ const SOLO = process.argv[3] ?? "";
     }
     if (estado !== "ok") {
       const r = await envia("Runtime.evaluate", { returnByValue: true, expression: `[location.pathname + location.search + location.hash, [...document.querySelectorAll("[id^=x-idea-]")].map((e) => e.id.slice(7, 20)).join(","), (document.querySelector("main")?.innerText ?? "").slice(0, 160).replace(/\s+/g, " ")].join(" | ")` });
-      estado += ` [${r?.result?.value ?? ""}]`;
+      estado += ` [${r?.result?.value ?? ""}]` + (errores.length ? `\n      ${[...new Set(errores)].slice(0, 4).join("\n      ")}` : "");
     }
     console.log(`${estado.startsWith("ok") ? "OK " : "MAL"} ${String(t + 1).padStart(2)} s · ${i.enlace} · ${String(i.titulo ?? "").slice(0, 60)}${estado === "ok" ? "" : ` → ${estado}`}`);
     if (estado !== "ok") malos.push({ id: i.id, enlace: i.enlace, estado });

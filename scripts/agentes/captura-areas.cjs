@@ -22,6 +22,8 @@ const GRUPOS = {
   portada: ["/", "/alertas", "/general"],
   /* Ronda dirigida (03/12/2026): la portada sola, a +0,5. */
   portadaSola: ["/"],
+  /* 04/12/2026: el buscador nuevo. */
+  buscador: ["/buscador"],
   planificacion: ["/microcycles", "/micro_calendar", "/laboratorio/microciclo", "/jugadores-sesion", "/analisis-entrenamiento", "/calendar_general", "/desplazamiento"],
   rival: ["/rivals", "/scout-rival-collective", "/scout-rival-individual", "/scout-rival-abp", "/scout-rival-area", "/match-preparation", "/duelos", "/pizarra-tactica"],
   abp: ["/setpieces", "/setpieces_def", "/throw-ins", "/throw-ins-def", "/abp-microciclo", "/abp-pizarra"],

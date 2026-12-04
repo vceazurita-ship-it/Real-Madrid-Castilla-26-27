@@ -98,6 +98,7 @@ export async function POST(request: NextRequest) {
     `exige (jugadores): métricas que tienen que estar altas, con percentil mínimo en su liga (70 si dicen «que destaque», 85 si dicen «de élite» o «muy»): ${METRICAS_JUGADOR.map((m) => `${m.k} = ${m.nombre}`).join("; ")}.`,
     `perfilEquipo (equipos): pesos de 0 a 1 de estos perfiles: ${PERFILES_EQUIPO.map((p) => `${p.k} = ${p.nombre}`).join("; ")}.`,
     "edadMin/edadMax en años («sub-21» = edadMax 21; «jóvenes» = edadMax 23). minutos = mínimo de minutos jugados (600 por defecto; «con muchos minutos» = 900). pie: «izquierdo» (zurdo) o «derecho». alturaMin en cm («alto» = 186). n = cuántos resultados (por defecto 25; si dicen «dame 6», 6). nombre = sólo si buscan a un jugador o equipo concreto.",
+    "Traduce lo cualitativo SIEMPRE a pesos y exigencias: «que roben mucho / recuperen» = pesos del bloque de defensa 1 y exige accDef e interc 70; «que progrese / rompa líneas» = bloque de progresión 1 y exige progresivos 70; «buen pase / seguro» = seguridad 1 y exige pasesPct 70; «goleador» = gol 1 y exige goles_np 70; «regateador / desborde» = desborde 1 y exige regates 70; «fuerte por arriba» = exige aereosPct 70; «creativo» = creacion 1 y exige xa 70. Los bloques que no se piden, 0.4.",
     "respuesta: una o dos frases en castellano de España, como un analista de un cuerpo técnico, diciendo qué vas a buscar y con qué criterio (sin inventar nombres ni cifras: los resultados los saca la pantalla).",
     `Lo que pide: «${texto}»`,
   ].join("\n");

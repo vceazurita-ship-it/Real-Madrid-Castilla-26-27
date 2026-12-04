@@ -17,6 +17,7 @@
  * amenaza»). Las cuentas, en `lib/rivals/contra-nosotros.ts`.
  */
 
+import { anclaPedida } from "@/lib/ancla-pedida";
 import { useMemo, type ReactNode } from "react";
 
 import { useAsoma } from "@/hooks/useAsoma";
@@ -71,7 +72,7 @@ function Carga({ equipo, children }: { equipo: string; children: (d: DatosContra
     return { teamId: id, nombre, contra: String(contra.partido), fecha: String(contra.fecha ?? ""), resto };
   }, [tEquipos, archivo, equipo]);
 
-  if (!plan) return null;
+  if (!plan) return anclaPedida("x-idea-2126336488220578013-1") ? <p id="x-idea-2126336488220578013-1" className="min-w-0 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">Quién nos ganó el partido anterior: aún no hay un partido contra este rival con el evento a evento de Opta.</p> : null;
   return <Calcula key={`${plan.teamId}|${plan.contra}`} {...plan}>{children}</Calcula>;
 }
 
@@ -95,7 +96,7 @@ function Calcula({
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(DOCS_OPTA.directo(contra), ...resto.map(DOCS_OPTA.directo));
   if (cargando) return null;
   const [docContra, ...otros] = docs as (DocDirecto | null)[];
-  if (!docContra) return null;
+  if (!docContra) return anclaPedida("x-idea-2126336488220578013-1") ? <p id="x-idea-2126336488220578013-1" className="min-w-0 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">Quién nos ganó el partido anterior: falta el evento a evento de Opta de ese partido.</p> : null;
 
   const clave = `${teamId}|${resto.join(",")}|${otros.map((d) => (d ? 1 : 0)).join("")}`;
   const guardados = hechos.get(docContra) ?? new Map<string, DatosContra | null>();

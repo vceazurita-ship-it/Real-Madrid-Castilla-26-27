@@ -3236,6 +3236,12 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-04",
     bloques: [
       {
+        titulo: "Enlaces de las ideas de X (04/12/2026)",
+        filas: [
+          { que: "Ver lo nuevo", es: "Los enlaces de las ideas que viven dentro de la ficha de un jugador abren esa ficha del próximo rival: «Portero rival» la del portero, «¿Ha cambiado de papel?» la del delantero, «Quién nos ganó» la del primero del once. Si ese jugador no tiene dato, sale una línea que lo dice en vez de nada", cuenta: "?jugador=@portero, @delantero o @primero; el ancla #x-idea-… ya no se borra al abrir la ficha" },
+        ],
+      },
+      {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
         filas: [
           { que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" },

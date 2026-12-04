@@ -17,6 +17,7 @@
  */
 
 import { useEffect } from "react";
+import { aviso } from "@/lib/avisos";
 
 const PLAZO_MS = 20_000;
 const RESALTE_MS = 4_500;
@@ -47,6 +48,8 @@ export function ResaltaAncla() {
 
         if (!el) {
           if (Date.now() - empezo < PLAZO_MS) reloj = window.setTimeout(prueba, 400);
+          /* 04/12/2026: antes no hacía nada y parecía que el enlace no llevaba a ningún sitio. */
+          else aviso.info("Lo nuevo de esa idea no sale con lo que hay abierto (otro rival, jugador o filtro): la pantalla es ésta.");
           return;
         }
 

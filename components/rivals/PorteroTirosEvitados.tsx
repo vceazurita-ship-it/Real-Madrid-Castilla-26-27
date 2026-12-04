@@ -13,6 +13,7 @@
  * Sólo para porteros con su fila en Opta.
  */
 
+import { anclaPedida } from "@/lib/ancla-pedida";
 import { useMemo, useState } from "react";
 import { Hand } from "lucide-react";
 
@@ -104,7 +105,7 @@ function Bloque<T extends FichaHoja>({
     [suya, lista, jugadores, jugPartidos],
   );
 
-  if (!lectura) return null;
+  if (!lectura) return anclaPedida("x-idea-2127708027004555531-1") ? <p id="x-idea-2127708027004555531-1" className="min-w-0 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">Portero: tiros que recibe frente a goles que evita. Para este portero no hay remates suyos en Opta; abre al titular del rival.</p> : null;
   return <Tarjeta l={lectura} />;
 }
 

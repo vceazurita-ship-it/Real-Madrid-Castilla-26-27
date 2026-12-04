@@ -12,6 +12,7 @@
  * Sin su fila en Opta o si no es delantero ni mediapunta, no sale nada.
  */
 
+import { anclaPedida } from "@/lib/ancla-pedida";
 import { useMemo, useState } from "react";
 import { Crosshair, Flame } from "lucide-react";
 
@@ -133,7 +134,7 @@ function Bloque<T extends FichaHoja>({
     [lectura, lista, jugPartidos],
   );
 
-  if (!lectura) return null;
+  if (!lectura) return anclaPedida("x-idea-2125201088911757724-1") ? <p id="x-idea-2125201088911757724-1" className="min-w-0 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">Racha del delantero: para este jugador no hay remates suficientes en Opta en sus últimos partidos.</p> : null;
 
   return (
     <div className="grid min-w-0 gap-4">
