@@ -255,7 +255,9 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
     return ref ? res.filter((r) => r.j.id !== ref.j.id) : res;
   }, [todos, pre, pedido, ref]);
   const parecido = useMemo(() => (ref ? new Map(similares(ref, jug).map((x) => [x.r.j.id, x.s])) : undefined), [ref, jug]);
-  const ordenEf = orden.k === "parecido" && !parecido ? ORDEN_BASE : orden;
+  /* Revisión 04/12: un orden que ya no existe (un bloque de otro puesto) vuelve al índice, y el selector lo dice. */
+  const opcionesOrden = pedido.modo === "jugadores" ? opcionesJugador(ref?.j.rol ?? pedido.rol, Boolean(parecido)) : opcionesEquipo();
+  const ordenEf = opcionesOrden.some((o) => o.k === orden.k) ? orden : ORDEN_BASE;
   const jugOrd = useMemo(() => (ordenEf.k === "indice" && !ordenEf.asc ? jug : ordena(jug, (r) => valorJugador(r, ordenEf.k, parecido), ordenEf.asc)), [jug, ordenEf.k, ordenEf.asc, parecido]);
   /* El del Castilla de cada puesto (el de más minutos), con los mismos pesos: para comparar y para «Qué hacemos con él». */
   const castilla = useMemo(() => {
@@ -269,13 +271,14 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
     return m;
   }, [todos, pre, pedido.modo, pedido.pesos, pedido.ajusteLiga]);
   const eqs = useMemo(() => (pedido.modo === "equipos" ? buscaEquipos(ligasEq, pedido) : []), [ligasEq, pedido]);
-  const eqsOrd = useMemo(() => (orden.k === "indice" && !orden.asc ? eqs : ordena(eqs, (r) => valorEquipo(r, orden.k), orden.asc)), [eqs, orden.k, orden.asc]);
+  const eqsOrd = useMemo(() => (ordenEf.k === "indice" && !ordenEf.asc ? eqs : ordena(eqs, (r) => valorEquipo(r, ordenEf.k), ordenEf.asc)), [eqs, ordenEf.k, ordenEf.asc]);
   /* El Castilla entre los equipos (con el perfil pedido), para «Comparar con el Castilla» en la ficha de equipo. */
   const castillaEq = useMemo(() => (pedido.modo === "equipos" ? buscaEquipos(ligasEq, { ...pedido, ligas: [], nombre: "" }).find((r) => esCastilla(r.nombre)) ?? null : null), [ligasEq, pedido]);
 
   const resuelve = (id: string) => jug.find((r) => r.j.id === id) ?? resultadoDe(todos, pre, id, pedido);
   const conmutaEstrella = (j: Jugador) => {
-    const queda = conmutaGuardado(j);
+    const { guardado: queda, ok } = conmutaGuardado(j);
+    if (!ok) return aviso.error("No se ha podido guardar", "Este navegador no deja guardar (modo privado o sin sitio).");
     aviso.exito(queda ? `${j.nombre}, en Mi lista` : `${j.nombre}, fuera de Mi lista`, queda ? "Se queda guardado en este aparato. Ábrela con «Mi lista»." : undefined);
   };
   const conmutaComp = (id: string) => {
@@ -302,7 +305,7 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
       aviso.error("No se ha podido copiar el enlace", enPalabras(e) || "El navegador no deja copiar: copia la dirección de arriba.");
     }
   };
-  const herramientas = <Herramientas orden={ordenEf} setOrden={setOrden} opciones={pedido.modo === "jugadores" ? opcionesJugador(ref?.j.rol ?? pedido.rol, Boolean(parecido)) : opcionesEquipo()} exporta={exporta} />;
+  const herramientas = <Herramientas orden={ordenEf} setOrden={setOrden} opciones={opcionesOrden} exporta={exporta} />;
   const filtros = (
     <Filtros
       pedido={pedido}

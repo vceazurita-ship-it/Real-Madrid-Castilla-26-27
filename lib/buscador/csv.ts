@@ -78,4 +78,7 @@ export function csvEquipos(lista: ResultadoEquipo[]) {
 }
 
 /** El nombre del archivo con la fecha del día (en el clic). */
-export const nombreArchivo = (base: string) => `${base}-${new Date().toISOString().slice(0, 10)}.csv`;
+export const nombreArchivo = (base: string) => {
+  const d = new Date();
+  return `${base}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.csv`;
+};

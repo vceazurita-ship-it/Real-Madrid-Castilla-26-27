@@ -8,7 +8,11 @@
 |   (id) · o orden («-» delante = de menor a mayor)
 */
 
-import { PEDIDO_BASE, ROLES, type Pedido, type Rol } from "@/lib/buscador/modelo";
+import { LIGAS_JUGADORES, META, PEDIDO_BASE, ROLES, type Pedido, type Rol } from "@/lib/buscador/modelo";
+
+/* Revisión 04/12: un enlace viejo o tocado a mano no deja la lista vacía ni pesos fuera de 0-1. */
+const LIGAS_VALIDAS = new Set([...LIGAS_JUGADORES.map((l) => l.slug), "laliga", "premier-league", "serie-a", "primera-rfef-g1", "primera-rfef-g2"]);
+const entre01 = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.max(0, Math.min(1, v))]));
 import { ORDEN_BASE, type Orden } from "@/lib/buscador/orden";
 
 export type EstadoUrl = { pedido: Pedido; sel: string | null; orden: Orden };
@@ -63,19 +67,19 @@ export function deUrl(busqueda: string): EstadoUrl | null {
   const r = q.get("r");
   const rol: Rol | null = r == null ? PEDIDO_BASE.rol : r === "-" ? null : ROLES.find((x) => x.k === r)?.k ?? PEDIDO_BASE.rol;
   const pie = q.get("p") === "z" ? "izquierdo" : q.get("p") === "d" ? "derecho" : "";
-  const exige = Object.entries(dePares(q.get("x"))).map(([k, p]) => ({ k, p: Math.max(0, Math.min(99, Math.round(p))) }));
-  const pe = dePares(q.get("pe"));
+  const exige = Object.entries(dePares(q.get("x"))).filter(([k]) => META.has(k)).map(([k, p]) => ({ k, p: Math.max(0, Math.min(99, Math.round(p))) }));
+  const pe = entre01(dePares(q.get("pe")));
   const pedido: Pedido = {
     ...PEDIDO_BASE,
     modo,
-    ligas: (q.get("l") ?? "").split(",").filter(Boolean),
+    ligas: (q.get("l") ?? "").split(",").filter((l) => LIGAS_VALIDAS.has(l)),
     rol: modo === "jugadores" ? rol : PEDIDO_BASE.rol,
     edadMin: entero(q.get("e1"), 15, 45),
     edadMax: entero(q.get("e2"), 15, 45),
     minutos: entero(q.get("mi"), 0, 5000) ?? PEDIDO_BASE.minutos,
     pie,
     alturaMin: entero(q.get("a"), 150, 210),
-    pesos: dePares(q.get("w")),
+    pesos: entre01(dePares(q.get("w"))),
     exige,
     ajusteLiga: q.get("aj") !== "0",
     perfilEquipo: Object.keys(pe).length ? pe : PEDIDO_BASE.perfilEquipo,

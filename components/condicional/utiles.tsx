@@ -1,0 +1,147 @@
+"use client";
+
+/*
+|--------------------------------------------------------------------------
+| PIEZAS PEQUEÑAS DE /condicional (04/12/2026, revisión de los expertos)
+|--------------------------------------------------------------------------
+|
+| - `useEstrecho`: si la pantalla es más estrecha que `px` (móvil), sin leerla
+|   en el render del servidor (useSyncExternalStore con `false` de partida).
+| - `IndiceFijo`: el índice de una vista, pegado debajo de las pestañas al
+|   bajar, con la sección que se está viendo marcada.
+| - `Plegable`: un panel plegado en el móvil y abierto en el ordenador.
+| - `irAVista` / `EnlaceVista`: cambiar de vista con filtros en la dirección
+|   (?vista=secuencias&fase=TD…) sin recargar; la vista nueva los lee al montar.
+*/
+
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+
+/* El mismo aviso que escucha `usePestanaUrl` (components/analisis/Pestanas.tsx). */
+const EVENTO_PESTANA = "rmcf-pestana-url";
+
+export function useEstrecho(px = 640) {
+  return useSyncExternalStore(
+    (aviso) => {
+      const mq = window.matchMedia(`(max-width: ${px - 1}px)`);
+      mq.addEventListener("change", aviso);
+      return () => mq.removeEventListener("change", aviso);
+    },
+    () => window.matchMedia(`(max-width: ${px - 1}px)`).matches,
+    () => false,
+  );
+}
+
+/** Lee un parámetro de la dirección (tras hidratar) y lo sigue si cambia. */
+export function useParametro(nombre: string) {
+  return useSyncExternalStore(
+    (aviso) => {
+      window.addEventListener("popstate", aviso);
+      window.addEventListener(EVENTO_PESTANA, aviso);
+      return () => {
+        window.removeEventListener("popstate", aviso);
+        window.removeEventListener(EVENTO_PESTANA, aviso);
+      };
+    },
+    () => new URLSearchParams(window.location.search).get(nombre) ?? "",
+    () => "",
+  );
+}
+
+/** La dirección de /condicional con la vista y sus filtros (se conserva el partido). */
+export function hrefVista(partido: string, params: Record<string, string | number | null | undefined>, ancla?: string) {
+  const q = new URLSearchParams({ partido });
+  for (const [k, v] of Object.entries(params)) if (v != null && v !== "") q.set(k, String(v));
+  return `/condicional?${q.toString()}${ancla ? `#${ancla}` : ""}`;
+}
+
+/** Cambia de vista con sus filtros sin recargar; los filtros que no se pasan se quitan. */
+export function irAVista(params: Record<string, string | number | null | undefined>, ancla?: string) {
+  try {
+    const url = new URL(window.location.href);
+    for (const k of ["vista", "fase", "orden", "tipo", "familia", "final", "jugador", "secuencia"]) if (!(k in params)) url.searchParams.delete(k);
+    for (const [k, v] of Object.entries(params)) {
+      if (v == null || v === "") url.searchParams.delete(k);
+      else url.searchParams.set(k, String(v));
+    }
+    url.hash = ancla ? `#${ancla}` : "";
+    window.history.pushState(window.history.state, "", url);
+  } catch {
+    return;
+  }
+  window.dispatchEvent(new Event(EVENTO_PESTANA));
+  window.setTimeout(() => {
+    const el = ancla ? document.getElementById(ancla) : null;
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  }, 60);
+}
+
+export function EnlaceVista({ partido, params, ancla, className, title, children }: { partido: string; params: Record<string, string | number | null | undefined>; ancla?: string; className?: string; title?: string; children: ReactNode }) {
+  return (
+    <a
+      href={hrefVista(partido, params, ancla)}
+      title={title}
+      className={className ?? "text-[#C8A96B] underline-offset-2 hover:underline"}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        irAVista(params, ancla);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/*
+| EL ÍNDICE PEGADO (04/12/2026): se queda debajo de la tira de vistas al bajar y
+| marca la sección que está en pantalla (la última cuyo título ya pasó el borde).
+*/
+export function IndiceFijo({ secciones }: { secciones: [string, string][] }) {
+  const [activa, setActiva] = useState(secciones[0]?.[0] ?? "");
+  const ids = secciones.map((s) => s[0]).join("|");
+  useEffect(() => {
+    const lista = ids.split("|");
+    const mira = () => {
+      let actual = lista[0] ?? "";
+      for (const id of lista) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top < 170) actual = id;
+      }
+      setActiva((a) => (a === actual ? a : actual));
+    };
+    window.addEventListener("scroll", mira, { passive: true });
+    return () => window.removeEventListener("scroll", mira);
+  }, [ids]);
+  return (
+    <nav
+      aria-label="En esta vista"
+      style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }}
+      className="sticky z-10 -mx-4 flex gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 text-xs backdrop-blur scrollbar-none sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
+    >
+      {secciones.map(([id, t]) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          aria-current={activa === id ? "location" : undefined}
+          className={`inline-flex min-h-[32px] shrink-0 items-center rounded-full border px-2.5 transition ${activa === id ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/65 hover:border-white/25 hover:text-white"}`}
+        >
+          {t}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Plegado en el móvil, abierto en el ordenador; se puede abrir y cerrar a mano. */
+export function Plegable({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const estrecho = useEstrecho(640);
+  return (
+    <details key={estrecho ? "m" : "o"} open={!estrecho} className="group [&_summary::-webkit-details-marker]:hidden">
+      <summary className="m-3 flex min-h-[40px] cursor-pointer list-none items-center rounded-xl border border-white/10 px-3 text-sm text-white/70 group-open:hidden sm:hidden">
+        {titulo} ▾
+      </summary>
+      {children}
+    </details>
+  );
+}

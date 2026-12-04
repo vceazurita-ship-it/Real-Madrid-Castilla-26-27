@@ -26,6 +26,10 @@ import { Notice, Panel, Segmented } from "@/components/abp/ui";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { MEJOR, ORO, PEOR } from "@/components/data/graficas";
+import Link from "next/link";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
+import { useEstrecho, useParametro } from "@/components/condicional/utiles";
+import { enlaceConPartido } from "@/lib/post-partido";
 import { fmt, nombresCortos, type PartidoCondicional } from "@/lib/condicional";
 
 type Fase = "ataqueOrg" | "transOf" | "abpOf" | "defensaOrg" | "transDef" | "abpDef";
@@ -178,6 +182,9 @@ const flecha = (x1: number, y1: number, x2: number, y2: number, ancho: number) =
 
 /* La jugada viva: los nuestros con su estela, el bloque y el balón, al segundo t. */
 function JugadaViva({ s, doc, t, nombres }: { s: Secuencia; doc: DocSecuencias; t: number; nombres: Record<string, string> }) {
+  /* 04/12/2026 (expertos: «a menos de 400 px los dorsales quedan a 6 px»): en pantalla estrecha, círculo y número ×2,2 (≥ 11 px). */
+  const estrecho = useEstrecho(640);
+  const k = estrecho ? 2.2 : 1;
   const trazas = useMemo(() => Object.entries(s.pos).map(([id, txt]) => ({ id, ps: decodifica(txt) })), [s]);
   const f = t * doc.hz;
   const i0 = Math.floor(f);
@@ -244,9 +251,9 @@ function JugadaViva({ s, doc, t, nombres }: { s: Secuencia; doc: DocSecuencias; 
         return (
           <g key={id} transform={`translate(${sx(p[0])},${sy(p[1])})`}>
             <title>{`${j?.nombre ?? id} · ${fmt(v)} km/h`}</title>
-            {v > 19.8 && <circle r={24} fill={fill} opacity={0.22} />}
-            <circle r={17} fill={j?.puesto === "Goalkeeper" ? "#36C2B4" : fill} stroke="#0B0F14" strokeWidth={2.5} />
-            <text y={6} fontSize={16} fontWeight={800} textAnchor="middle" fill="#0B0F14">
+            {v > 19.8 && <circle r={24 * k} fill={fill} opacity={0.22} />}
+            <circle r={17 * k} fill={j?.puesto === "Goalkeeper" ? "#36C2B4" : fill} stroke="#0B0F14" strokeWidth={2.5 * k} />
+            <text y={6 * k} fontSize={16 * k} fontWeight={800} textAnchor="middle" fill="#0B0F14">
               {j?.dorsal ?? ""}
             </text>
             <text y={34} fontSize={13} textAnchor="middle" fill="rgba(255,255,255,0.8)" className="max-sm:hidden" style={{ paintOrder: "stroke", stroke: "#08241A", strokeWidth: 3 }}>
@@ -479,6 +486,32 @@ function Reproductor({ s, doc, nombres, mueve, grande, setGrande }: { s: Secuenc
 type Orden = "exigentes" | "peores" | "tiempo";
 type Mapa = "viva" | "carreras" | "bloque";
 
+/*
+| LA DIRECCIÓN MANDA (04/12/2026, expertos): «Ver las pérdidas →» abre
+| ?vista=secuencias&fase=TD&orden=exigente. Vale la clave larga (transDef) o la
+| corta (TD, TO, AO, DO, ABPF, ABPC), y «con» / «sin» para las tres de cada lado.
+*/
+const FASE_URL: Record<string, Fase[]> = {
+  TD: ["transDef"],
+  TO: ["transOf"],
+  AO: ["ataqueOrg"],
+  DO: ["defensaOrg"],
+  ABPF: ["abpOf"],
+  ABPC: ["abpDef"],
+  CON: ["ataqueOrg", "transOf", "abpOf"],
+  SIN: ["defensaOrg", "transDef", "abpDef"],
+  TODAS: [...FASES],
+};
+const fasesDeUrl = (t: string): Fase[] | null => (!t ? null : FASES.includes(t as Fase) ? [t as Fase] : (FASE_URL[t.toUpperCase()] ?? null));
+const ordenDeUrl = (t: string): Orden | null => (/^exigente/.test(t) ? "exigentes" : /^peor/.test(t) ? "peores" : /^(tiempo|minuto)/.test(t) ? "tiempo" : null);
+/* El desplegable de fase: cada una, o las tres con balón / sin balón, o todas. */
+const OPCIONES_FASE: { k: string; t: string; fs: Fase[] }[] = [
+  ...FASES.map((f) => ({ k: f, t: NOMBRE[f], fs: [f] })),
+  { k: "CON", t: "Con balón (las tres)", fs: FASE_URL.CON },
+  { k: "SIN", t: "Sin balón (las tres)", fs: FASE_URL.SIN },
+  { k: "TODAS", t: "Todas las fases", fs: [...FASES] },
+];
+
 export function VistaSecuencias({ p, abre }: { p: PartidoCondicional; abre: (id: string) => void }) {
   const { docs: [doc], cargando } = useDocsOpta<[DocSecuencias]>(`condicional:secuencias:${p.partido}`);
   if (cargando && !doc) return <EsqueletoPantalla titulo="las jugadas" />;
@@ -499,6 +532,23 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
   const [mapa, setMapa] = useState<Mapa>("viva");
   const [grande, setGrande] = useState(false);
   const [cuantas, setCuantas] = useState(8);
+  const [selPedida, setSelPedida] = useState<number | null>(null);
+  /* Lo que pide la dirección se aplica una vez por cada cambio de ella (patrón de «ajustar el estado al cambiar una entrada»). */
+  const faseUrl = useParametro("fase");
+  const ordenUrl = useParametro("orden");
+  const [pistaVista, setPistaVista] = useState("");
+  const pista = `${faseUrl}|${ordenUrl}`;
+  if (pista !== pistaVista) {
+    setPistaVista(pista);
+    const fu = fasesDeUrl(faseUrl);
+    const ou = ordenDeUrl(ordenUrl);
+    if (fu) {
+      setFases(new Set(fu));
+      setDesenlace("");
+    }
+    if (ou) setOrden(ou);
+    if (fu || ou) setSelPedida(null);
+  }
   const nombres = useMemo(() => {
     const ids = Object.keys(doc.jugadores);
     const cortos = nombresCortos(ids.map((id) => doc.jugadores[id].nombre));
@@ -513,7 +563,6 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
     else l.sort((a, b) => a.seg - b.seg);
     return l;
   }, [todas, fases, desenlace, jugador, orden, conDudosas]);
-  const [selPedida, setSelPedida] = useState<number | null>(null);
   const sel = selPedida != null && lista.some((s) => s.i === selPedida) ? selPedida : (lista[0]?.i ?? null);
   const s = todas.find((x) => x.i === sel) ?? null;
 
@@ -525,29 +574,33 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
   };
 
   const cuenta = (f: Fase) => todas.filter((x) => x.fase === f).length;
-  const conmuta = (f: Fase) => {
-    setFases((prev) => {
-      const n = new Set(prev);
-      if (n.has(f) && n.size > 1) n.delete(f);
-      else n.add(f);
-      return n;
-    });
-    setSelPedida(null);
-    /* El final elegido puede no existir en las fases nuevas: se quita para no dejar la lista vacía sin decir por qué. */
-    setDesenlace("");
-  };
   const visibles = useMemo(() => new Set(lista.map((x) => x.i)), [lista]);
   /* El gancho: la frase de arriba, con su cifra. */
   const malas = lista.filter(malo).length;
   const top = [...lista].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin)[0];
   const faseTxt = fases.size === 1 ? NOMBRE[[...fases][0]] : `${fases.size} fases`;
-  const jugadoresDe = Object.keys(doc.jugadores).filter((id) => todas.some((x) => x.pos[id]));
+  /* Por dorsal y sin los que quedan fuera de las cuentas (GPS no fiable) (04/12/2026, expertos). */
+  const fuera = new Set(p.jugadores.filter((j) => j.jugo && !j.fiable).map((j) => j.playerId));
+  const dorsalDe = (id: string) => Number(doc.jugadores[id]?.dorsal ?? 999) || 999;
+  const jugadoresDe = Object.keys(doc.jugadores)
+    .filter((id) => todas.some((x) => x.pos[id]) && !fuera.has(doc.jugadores[id]?.id ?? id))
+    .sort((a, b) => dorsalDe(a) - dorsalDe(b) || doc.jugadores[a].nombre.localeCompare(doc.jugadores[b].nombre, "es"));
+  const claveFase = OPCIONES_FASE.find((o) => o.fs.length === fases.size && o.fs.every((f) => fases.has(f)))?.k ?? "";
+  /* «Qué entrenamos» con objetivo y base: en «Tras perder», las pérdidas con 2 o más encima en 5 s (Hudl + GPS); en las demás, las jugadas con buen final. */
+  const unaFase = fases.size === 1 ? [...fases][0] : null;
+  const perdTp = p.acciones?.presionTrasPerdida.perdidas ?? [];
+  const objetivo =
+    unaFase === "transDef" && perdTp.length
+      ? `Se cuenta: pérdidas con 2 o más encima en 5 s · hoy ${perdTp.filter((x) => x[5].length >= 2).length} de ${perdTp.length}; objetivo, más.`
+      : lista.length
+        ? `Se cuenta: jugadas con buen final · hoy ${lista.filter((x) => DESENLACE[x.desenlace]?.bueno).length} de ${lista.length}; objetivo, más.`
+        : "";
   const desenlaces = [...new Set(todas.filter((x) => fases.has(x.fase)).map((x) => x.desenlace))];
   const nDudosas = todas.filter((x) => fases.has(x.fase) && x.dudosa).length;
 
   return (
     <div className="space-y-4">
-      {/* Gancho y fases. */}
+      {/* Gancho y fases. 04/12/2026 (expertos): dos líneas (conclusión / qué entrenamos con su objetivo y su base) y una sola barra de filtros. */}
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Jugadas · {todas.length} tramos de balón en juego con el GPS de los nuestros</p>
         <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
@@ -558,36 +611,39 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
               La más exigente, la del {enMinuto(top)}: {fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador.
             </span>
           ) : null}
-          {fases.size === 1 && (
-            <span className="mt-1 block text-sm font-normal text-white/75">
-              <b className="text-[#C8A96B]">Qué entrenamos:</b> {ENTRENAMOS[[...fases][0]]}
-            </span>
-          )}
         </p>
-        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Fases">
-          {FASES.map((f) => {
-            const on = fases.has(f);
-            return (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={on}
-                onClick={() => conmuta(f)}
-                className="inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 text-sm transition"
-                style={{ borderColor: on ? COLOR[f] : "rgba(var(--rmcf-ink-rgb) / .14)", background: on ? `color-mix(in srgb, ${COLOR[f]} 18%, transparent)` : "transparent" }}
-              >
-                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR[f] }} />
-                <span className={on ? "text-white" : "text-white/60"}>{NOMBRE[f]}</span>
-                <span className="tabular-nums text-white/45" title="Todas las de la fase, dudosas incluidas: cuadra con las pérdidas y robos de «Equipo»">{cuenta(f)}</span>
-              </button>
-            );
-          })}
-        </div>
+        {unaFase && (
+          <p className="mt-1 text-sm text-white/75">
+            <b className="text-[#C8A96B]">Qué entrenamos:</b> {ENTRENAMOS[unaFase]} {objetivo && <span className="text-white/60">{objetivo}</span>}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <select
+            value={claveFase}
+            onChange={(e) => {
+              const o = OPCIONES_FASE.find((x) => x.k === e.target.value);
+              if (!o) return;
+              setFases(new Set(o.fs));
+              setSelPedida(null);
+              /* El final elegido puede no existir en las fases nuevas: se quita para no dejar la lista vacía sin decir por qué. */
+              setDesenlace("");
+            }}
+            className="min-h-[40px] rounded-lg border bg-[#0B0F14] px-2 text-white"
+            style={{ borderColor: unaFase ? COLOR[unaFase] : "rgba(var(--rmcf-ink-rgb) / .14)" }}
+            aria-label="Fase"
+            title="Todas las de la fase, dudosas incluidas: cuadra con las pérdidas y robos de «Equipo»"
+          >
+            {!claveFase && <option value="">{fases.size} fases</option>}
+            {OPCIONES_FASE.map((o) => (
+              <option key={o.k} value={o.k}>
+                {o.t} ({o.fs.reduce((n, f) => n + cuenta(f), 0)})
+              </option>
+            ))}
+          </select>
           <select value={desenlace} onChange={(e) => {
               setDesenlace(e.target.value);
               setSelPedida(null);
-            }} className="min-h-[36px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Desenlace">
+            }} className="min-h-[40px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Final">
             <option value="">Cualquier final</option>
             {desenlaces.map((d) => (
               <option key={d} value={d}>
@@ -598,29 +654,32 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
           <select value={jugador} onChange={(e) => {
               setJugador(e.target.value);
               setSelPedida(null);
-            }} className="min-h-[36px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Jugador">
+            }} className="min-h-[40px] max-w-[220px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Jugador">
             <option value="">Todos los jugadores</option>
             {jugadoresDe.map((id) => (
               <option key={id} value={id}>
+                {doc.jugadores[id].dorsal != null && doc.jugadores[id].dorsal !== "" ? `${doc.jugadores[id].dorsal}. ` : ""}
                 {doc.jugadores[id].nombre}
               </option>
             ))}
           </select>
-          <Segmented
-            ariaLabel="Orden"
-            value={orden}
-            onChange={(o) => {
-              setOrden(o);
-              setSelPedida(null);
-            }}
-            options={[
-              { key: "exigentes", label: "Más exigentes" },
-              { key: "peores", label: "Peor final" },
-              { key: "tiempo", label: "Por minuto" },
-            ]}
-          />
+          <span className="text-xs [&_button]:!py-1 [&_button]:!text-xs">
+            <Segmented
+              ariaLabel="Orden"
+              value={orden}
+              onChange={(o) => {
+                setOrden(o);
+                setSelPedida(null);
+              }}
+              options={[
+                { key: "exigentes", label: "Más exigentes" },
+                { key: "peores", label: "Peor final" },
+                { key: "tiempo", label: "Por minuto" },
+              ]}
+            />
+          </span>
           {nDudosas > 0 && (
-            <label className="inline-flex min-h-[36px] items-center gap-2 text-white/65" title="Jugadas en las que la mayoría de acciones con balón de Opta son del otro equipo: Hudl y Opta no están de acuerdo en quién tenía el balón">
+            <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-white/65" title="Jugadas en las que la mayoría de acciones con balón de Opta son del otro equipo: Hudl y Opta no están de acuerdo en quién tenía el balón">
               <input
                 type="checkbox"
                 checked={conDudosas}
@@ -702,15 +761,15 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
         )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {lista.slice(0, cuantas).map((x) => (
+            <div key={x.i} className={`overflow-hidden rounded-xl border transition hover:-translate-y-0.5 ${x.i === sel ? "border-[#C8A96B]" : "border-white/10"}`}>
             <button
-              key={x.i}
               type="button"
               onClick={() => {
                 elige(x.i);
                 setMapa("viva");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
-              className={`overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 ${x.i === sel ? "border-[#C8A96B]" : "border-white/10"}`}
+              className="block w-full text-left"
             >
               <span className="relative block">
                 <Miniatura s={x} />
@@ -725,8 +784,14 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
                 </span>
                 <span className="tabular-nums text-white/55" title="Carga alta (HMLD) por jugador de campo y minuto">{fmt(x.equipo.hmldMin, 1)} m/min</span>
               </span>
-              {x.equipo.masExigido && <span className="block truncate px-2 pb-1.5 text-[11px] text-white/50">Más carga: {nombres[x.equipo.masExigido] ?? ""}</span>}
             </button>
+              {/* 04/12/2026 (expertos): quien más carga, tocable (abre su vista de jugador). */}
+              {x.equipo.masExigido && (
+                <button type="button" onClick={() => abre(doc.jugadores[x.equipo.masExigido!]?.id ?? x.equipo.masExigido!)} className="block w-full truncate px-2 pb-1.5 text-left text-[11px] text-white/50 hover:text-[#C8A96B]" title={`Abrir a ${doc.jugadores[x.equipo.masExigido]?.nombre ?? ""}`}>
+                  Más carga: <span className="underline decoration-white/20 underline-offset-2">{nombres[x.equipo.masExigido] ?? ""}</span>
+                </button>
+              )}
+            </div>
           ))}
         </div>
         {lista.length > cuantas && (
@@ -771,6 +836,17 @@ function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSe
       </div>
       {s.dudosa && <p className="rounded-lg border border-[#D9822B]/40 bg-[#D9822B]/10 px-3 py-2 text-xs text-white/75">Dudosa: la mayoría de las acciones con balón de Opta en estos segundos son del otro equipo. Hudl y Opta no coinciden en quién tenía el balón; mírala en el vídeo antes de usarla.</p>}
       <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: s.parte, segundo: s.video }} etiqueta={s.videoExacto === false ? "▶ Vídeo en Opta (segundo aproximado)" : "▶ Ver el vídeo en Opta"} descripcion={`${NOMBRE[s.fase]}, ${enMinuto(s)}`} />
+      {/* 04/12/2026 (expertos): junto a la jugada, las pérdidas del partido en vídeo y la ficha de quien más carga. */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <Link href={enlaceConPartido("/laboratorio/perdidas", { fecha: String(p.fecha).slice(0, 10), rival: p.rival })} className="text-[#C8A96B] underline-offset-2 hover:underline">
+          Pérdidas del partido en vídeo →
+        </Link>
+        {top[0] && doc.jugadores[top[0][0]] && (
+          <Link href={hrefJugador("ficha", { nombre: doc.jugadores[top[0][0]].nombre })} className="text-[#C8A96B] underline-offset-2 hover:underline">
+            Ficha de {nombres[top[0][0]]} (quien más carga) →
+          </Link>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-2">
         {[
           ["Carga alta", `${fmt(s.equipo.hmldMin, 1)}`, "m/min por jugador"],

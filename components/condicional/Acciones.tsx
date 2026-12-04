@@ -20,15 +20,16 @@
 */
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Crosshair, Footprints, Rocket, RotateCcw, Shield, SlidersHorizontal, Target, Undo2, Zap } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Activity, Crosshair, Footprints, Rocket, RotateCcw, Shield, SlidersHorizontal, Target, Undo2, UserRound, Zap } from "lucide-react";
 
 import { Panel, Segmented } from "@/components/abp/ui";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Cesped, H, W, sx, sy } from "@/components/condicional/Secuencias";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
-import { ACC_OPCIONALES, fmt, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
+import { EnlaceVista, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
+import { ACC_OPCIONALES, deCampo, fmt, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
 /* ------------------------------ las acciones ------------------------------ */
 
@@ -192,6 +193,15 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
   const [sel, setSel] = useState<number | null>(null);
   const [encima, setEncima] = useState<number | null>(null);
   const [selPerdida, setSelPerdida] = useState<number | null>(null);
+  /* 04/12/2026 (expertos): ?tipo= / ?familia= y ?jugador= de la dirección (enlaces desde Equipo y Jugador). */
+  const tipoUrl = useParametro("tipo");
+  const familiaUrl = useParametro("familia");
+  const jugadorUrl = useParametro("jugador");
+  useEffect(() => {
+    const f = familiaDe(tipoUrl || familiaUrl);
+    if (!f) return;
+    aplicaDireccion(f, p.jugadores.some((x) => x.playerId === jugadorUrl) ? jugadorUrl : "");
+  }, [tipoUrl, familiaUrl, jugadorUrl, p]);
 
   const todas = useMemo<Accion[]>(
     () =>
@@ -229,7 +239,8 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
   const medias = mediasEquipo(p, otros);
 
   return (
-    <div className="space-y-5">
+    /* 04/12/2026 (expertos): en el móvil, el mapa antes que los filtros (orden con flex). */
+    <div className="flex flex-col gap-5">
       {/* La tendencia, como cinta que se ve (jueces, 2.ª vuelta: «no un naranja pequeño»). */}
       {conGps === 1 ? (
         <div role="note" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3.5 py-2.5 text-sm text-white" style={{ borderColor: "color-mix(in srgb, #D95F02 55%, transparent)", background: "color-mix(in srgb, #D95F02 13%, transparent)" }}>
@@ -237,18 +248,20 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
             Tendencia
           </span>
           <b className="font-semibold">{jornada}, 1 partido con GPS: todo es tendencia.</b>
-          <span className="text-white/70">Velocidades en km/h, la punta del GPS (10 Hz); m/min = metros por minuto.</span>
+          <span className="text-white/70">Fuente: GPS 10 Hz + Opta (y Hudl en la presión tras pérdida). Velocidades en km/h, la punta del GPS; m/min = metros por minuto.</span>
         </div>
       ) : (
         <p className="text-xs text-white/55">
-          {jornada} · {conGps} partidos con GPS en la temporada. Velocidades en km/h, la punta del GPS (10 Hz); m/min = metros por minuto.
+          {jornada} · {conGps} partidos con GPS en la temporada. Fuente: GPS 10 Hz + Opta (y Hudl en la presión tras pérdida). Velocidades en km/h, la punta del GPS; m/min = metros por minuto.
         </p>
       )}
       <Familias p={p} todas={todas} delaFamilia={delaFamilia} prefs={prefs} medias={medias} jornada={jornada} cambia={(k) => { cambia({ familia: k }); setSel(null); setSelPerdida(null); }} />
 
-      <Ajustes p={p} prefs={prefs} cambia={cambia} reinicia={reinicia} n={visibles.length} />
+      <div className="max-sm:order-2">
+        <Ajustes p={p} prefs={prefs} cambia={cambia} reinicia={reinicia} n={visibles.length} />
+      </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
+      <div className="grid gap-5 max-sm:order-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
         <Panel
           title={prefs.familia === "presion" ? "Dónde perdemos y quién se echa encima" : `${fam.t}: de dónde salen y adónde llegan`}
           subtitle={prefs.familia === "presion" ? "Cada pérdida en juego: verde si robamos en 8 s; el tamaño, cuántos presionan" : "Cada flecha, una carrera de 1 s o más a más de 19,8 km/h (GPS); tócala para su ficha y su vídeo"}
@@ -273,19 +286,33 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
       </div>
 
       {prefs.familia !== "presion" && (
+        <div className="max-sm:order-3">
         <Panel title="Cuándo" subtitle="Cada acción en su minuto (izquierda a derecha) y a su velocidad punta en km/h (abajo a arriba); detrás, cuántas en cada cuarto de hora" icon={Zap}>
           {(() => {
-            const [titular, resto] = lecturaCuando(visibles);
+            const [titular, resto, seCae] = lecturaCuando(visibles);
             return (
               <div className="mb-2">
                 <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-tight text-white">{titular}</p>
-                {resto && <p className="mt-0.5 text-sm text-white/75">{resto}</p>}
+                {resto && (
+                  <p className="mt-0.5 text-sm text-white/75">
+                    {resto}
+                    {seCae && (
+                      <>
+                        {" "}
+                        <EnlaceVista partido={p.partido} params={{ vista: "equipo" }} ancla="se-cae">
+                          ¿Se cae el equipo? →
+                        </EnlaceVista>
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
             );
           })()}
           <Cuando lista={visibles} colorDe={colorDeCuando} sel={selEf} elige={setSel} setEncima={setEncima} corto={corto} />
           <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo={false} />
         </Panel>
+        </div>
       )}
     </div>
   );
@@ -322,20 +349,15 @@ function mediasEquipo(p: PartidoCondicional, otros: FilaIndice[]): Medias {
   return { n: partidos.length, por };
 }
 
-function Familias({ p, todas, delaFamilia, prefs, cambia, medias, jornada }: { p: PartidoCondicional; todas: Accion[]; delaFamilia: (f: (typeof FAMILIAS)[number]) => Accion[]; prefs: Prefs; cambia: (k: Familia) => void; medias: Medias; jornada: string }) {
-  /* El pie de cada tarjeta: base, fuente y la media del equipo. */
+function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: PartidoCondicional; todas: Accion[]; delaFamilia: (f: (typeof FAMILIAS)[number]) => Accion[]; prefs: Prefs; cambia: (k: Familia) => void; medias: Medias; jornada: string }) {
+  /*
+  | El pie de cada tarjeta: sólo la media del equipo, cuando la hay (04/12/2026,
+  | expertos: la fuente y la jornada van UNA vez junto a la cinta TENDENCIA; lo
+  | que no tiene media no se nombra).
+  */
   const pie = (f: (typeof FAMILIAS)[number]) => {
-    const fuente = f.k === "presion" ? `GPS 10 Hz + Opta + Hudl · ${jornada}` : `GPS 10 Hz + Opta · ${jornada}`;
-    const m = medias.por[f.k];
-    const media =
-      medias.n < 2
-        ? "primera jornada con GPS: sin media aún"
-        : f.k === "presion"
-          ? "sin media: las pérdidas no se guardan por partido"
-          : m
-            ? `media del equipo ${fmt(m.media, 1)} por partido (${m.partidos} con GPS)`
-            : "sin media: falta reprocesar algún partido";
-    return `${fuente} · ${media}`;
+    const m = medias.n >= 2 && f.k !== "presion" ? medias.por[f.k] : undefined;
+    return m ? `media del equipo ${fmt(m.media, 1)} por partido (${m.partidos} con GPS)` : "";
   };
   const tp = p.acciones!.presionTrasPerdida;
   const perd = tp.perdidas.length;
@@ -383,7 +405,7 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias, jornada }: { p
             </span>
             <span className="mt-1.5 block font-['Barlow_Condensed_Club',sans-serif] text-4xl font-semibold leading-none text-white tabular-nums">{n}</span>
             <span className="mt-1.5 block text-xs leading-snug text-white/60">{sub}</span>
-            <span className="mt-1.5 block border-t border-white/10 pt-1 text-[11px] leading-snug text-white/45">{pie(f)}</span>
+            {pie(f) && <span className="mt-1.5 block border-t border-white/10 pt-1 text-[11px] leading-snug text-white/45">{pie(f)}</span>}
             {activa && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full" style={{ background: f.c }} />}
           </button>
         );
@@ -561,14 +583,10 @@ function LoQueDice({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (type
             <dd>{plan.tarea[0].toUpperCase() + plan.tarea.slice(1)}</dd>
             <dt className="font-semibold text-white/80">Se cuenta</dt>
             <dd>{plan.cuenta[0].toUpperCase() + plan.cuenta.slice(1)}</dd>
-            <dt className="font-semibold text-white/80">Objetivo</dt>
+            {/* 04/12/2026 (expertos): con menos de 15 casos no es un objetivo firme, es algo «a vigilar». */}
+            <dt className="font-semibold text-white/80" style={plan.muestra < 15 ? { color: "#D95F02" } : undefined} title={plan.muestra < 15 ? "Menos de 15 casos detrás de la cifra: una referencia para vigilar, no un objetivo" : undefined}>{plan.muestra < 15 ? "A vigilar" : "Objetivo"}</dt>
             <dd>
               {plan.objetivo[0].toUpperCase() + plan.objetivo.slice(1)}
-              {plan.muestra < 15 && (
-                <span className="ml-1.5 inline-block rounded px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-[0.12em] text-white" style={{ background: "#D95F02" }} title="Menos de 15 acciones detrás de la cifra">
-                  Tendencia
-                </span>
-              )}
             </dd>
             <dt className="font-semibold text-white/80">Sale de</dt>
             <dd className="text-white/60">
@@ -582,26 +600,34 @@ function LoQueDice({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (type
   );
 }
 
-/* La lectura de «Cuándo»: un titular con la conclusión y el resto debajo. */
-function lecturaCuando(lista: Accion[]): [string, string] {
-  if (!lista.length) return ["Ninguna acción con estos filtros.", ""];
+/*
+| La lectura de «Cuándo»: un titular con la conclusión y el resto debajo. Con
+| 04/12/2026 (expertos): si un tramo de la segunda parte se queda casi vacío
+| («0 de 19 del 75′ al 90′»), se dice, y el tercer valor pide el enlace a «¿Se
+| cae el equipo?» (vista Equipo, #se-cae).
+*/
+function lecturaCuando(lista: Accion[]): [string, string, boolean] {
+  if (!lista.length) return ["Ninguna acción con estos filtros.", "", false];
   const tramos = Array.from({ length: 7 }, (_, i) => ({ i, n: lista.filter((a) => tramoDe(a) === i).length }));
   const top = [...tramos].sort((a, b) => b.n - a.n)[0];
   const p1 = lista.filter((a) => a.parte === 1).length;
   const p2 = lista.length - p1;
+  /* El tramo más vacío entre el 0′ y el 90′ (sin el descuento, que es corto). */
+  const vacio = lista.length >= 8 ? [...tramos.slice(0, 6)].sort((a, b) => a.n - b.n || b.i - a.i)[0] : null;
+  const importante = vacio && vacio.n * 10 <= lista.length ? vacio : null;
   return [
-    `${top.n} de ${lista.length} ${TRAMO_ES[top.i]}`,
+    `${top.n} de ${lista.length} ${TRAMO_ES[top.i]}${importante ? ` · ${importante.n} de ${lista.length} ${TRAMO_ES[importante.i]}` : ""}`,
     `El tramo con más: ${TRAMO_ES[top.i]}, ${top.n} de ${lista.length} (${pctDe(top.n, lista.length)} %). Primera parte ${p1}, segunda ${p2}${p2 < p1 * 0.75 ? ": caen en la segunda, mirar la carga del microciclo." : "."}`,
+    Boolean(importante && importante.i >= 3) || p2 < p1 * 0.75,
   ];
 }
-
 
 /* ------------------------------- a tu gusto ------------------------------- */
 
 function Ajustes({ p, prefs, cambia, reinicia, n }: { p: PartidoCondicional; prefs: Prefs; cambia: (x: Partial<Prefs>) => void; reinicia: () => void; n: number }) {
   const js = p.jugadores.filter((j) => j.jugo && j.fiable && j.puesto !== "Goalkeeper").sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const presion = prefs.familia === "presion";
-  /* En el móvil, los filtros plegados tras un botón (jueces: «no caben»). */
+  /* Los filtros de menos uso, plegados tras «Más filtros» (jueces: «no caben»; expertos 04/12: también en el ordenador). */
   const [abierto, setAbierto] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm">
@@ -616,13 +642,26 @@ function Ajustes({ p, prefs, cambia, reinicia, n }: { p: PartidoCondicional; pre
           </option>
         ))}
       </select>
+      {/* 04/12/2026 (expertos): a la vista, Jugador y Color (por desenlace); el resto, en «Más filtros». */}
       {!presion && (
-        <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className="inline-flex min-h-[36px] items-center rounded-lg border border-white/10 px-2.5 text-xs text-white/75 sm:hidden">
-          {abierto ? "Menos filtros ▴" : "Más filtros ▾"}
-        </button>
+        <Segmented
+          ariaLabel="Color"
+          value={prefs.color}
+          onChange={(v) => cambia({ color: v })}
+          options={[
+            { key: "desenlace", label: "Color: desenlace" },
+            { key: "velocidad", label: "Velocidad" },
+            { key: "jugador", label: "Jugador" },
+          ]}
+        />
       )}
       {!presion && (
-        <div className={`${abierto ? "flex" : "hidden"} w-full flex-wrap items-center gap-2.5 sm:flex sm:w-auto`}>
+        <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className="inline-flex min-h-[36px] items-center rounded-lg border border-white/10 px-2.5 text-xs text-white/75 hover:border-white/25">
+          {abierto ? "Menos filtros ▾" : `Más filtros ▸${prefs.parte !== "todo" || prefs.vMin > 19.8 || prefs.soloSprint ? " (con filtros)" : ""}`}
+        </button>
+      )}
+      {!presion && abierto && (
+        <div className="flex w-full flex-wrap items-center gap-2.5">
           <Segmented
             ariaLabel="Parte"
             value={prefs.parte}
@@ -631,16 +670,6 @@ function Ajustes({ p, prefs, cambia, reinicia, n }: { p: PartidoCondicional; pre
               { key: "todo", label: "Todo" },
               { key: "1", label: "1.ª" },
               { key: "2", label: "2.ª" },
-            ]}
-          />
-          <Segmented
-            ariaLabel="Color"
-            value={prefs.color}
-            onChange={(v) => cambia({ color: v })}
-            options={[
-              { key: "velocidad", label: "Color: velocidad" },
-              { key: "jugador", label: "Jugador" },
-              { key: "desenlace", label: "Desenlace" },
             ]}
           />
           <label className="inline-flex min-h-[36px] items-center gap-2 text-white/70">
@@ -836,8 +865,9 @@ function FichaAccion({ p, a, fija, destacada, corto, abre }: { p: PartidoCondici
           </span>
           {destacada && <span className="ml-2 text-[11px] text-white/40">(la más destacada; toca otra para verla)</span>}
           <button type="button" onClick={() => j && abre(j.playerId)} className="mt-0.5 block text-left text-lg font-semibold text-white hover:text-[#C8A96B]">
-            {j?.dorsal ? `${j.dorsal} · ` : ""}
+            {/* 04/12/2026 (expertos): «2 · Fortea» se leía como contador. */}
             {corto(a.j)}
+            {j?.dorsal ? <span className="ml-1.5 text-sm font-normal text-white/55">(dorsal {j.dorsal})</span> : null}
           </button>
         </div>
         {!fija && <span className="text-[11px] text-white/40">toca para fijar</span>}
@@ -1107,8 +1137,17 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
         const valor = medida === "n" ? n : medida === "p90" ? (min >= 20 ? (n / min) * 90 : 0) : medida === "vmax" ? vmax : n >= 3 ? (ok / n) * 100 : 0;
         return { id: j.playerId, nombre: corto(ji), largo: j.nombre, min, n, ok, base: n, vmax, valor, sub: `${n} · ${ok} ${EXITO_ES[fam.k]} · punta ${fmt(vmax, 1)} km/h · ${Math.round(min)}′` };
       })
-      .filter((x) => x.n > 0 && (medida !== "exito" || x.n >= 3) && (medida !== "p90" || x.min >= 20));
+      /* 04/12/2026 (expertos): para el % y la punta, 3 acciones y 20′ como mínimo; el resto, «muestra corta» aparte. */
+      .filter((x) => x.n > 0 && ((medida !== "exito" && medida !== "vmax") || (x.n >= 3 && x.min >= 20)) && (medida !== "p90" || x.min >= 20));
   }, [p, tempo, presion, fam, medida, lista, tp, corto]);
+  /* Quién se queda fuera del ranking por muestra corta (sólo en el partido y fuera de la presión). */
+  const cortas =
+    !tempo && !presion && (medida === "exito" || medida === "vmax" || medida === "p90")
+      ? p.jugadores
+          .map((j, ji) => ({ j, ji, n: lista.filter((a) => a.j === ji).length }))
+          .filter(({ j, n }) => n > 0 && j.jugo && j.fiable && j.puesto !== "Goalkeeper" && !filas.some((f) => f.id === j.playerId))
+          .map(({ j, ji, n }) => `${corto(ji)} (${n}, ${Math.round(j.momentos!.total.min)}′)`)
+      : [];
 
   const orden = [...filas].sort((a, b) => b.valor - a.valor).slice(0, 10);
   const max = Math.max(1e-9, ...orden.map((x) => x.valor));
@@ -1151,27 +1190,32 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
             <span className={`text-xs tabular-nums ${i === 0 ? "text-[#C8A96B]" : "text-white/40"}`}>{i + 1}</span>
             <span className="min-w-0">
               {/* El nombre, a su ficha individual; la barra y la cifra, a su vista de condicional. */}
-              <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Ficha individual de ${f.largo}`} className="block truncate text-sm text-white hover:text-[#C8A96B] hover:underline">
-                {f.nombre}
-              </Link>
+              {/* 04/12/2026 (expertos): «Su ficha» y «Su GPS» en dos iconos pequeños con title, en la misma fila del nombre. */}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Ficha individual de ${f.largo}`} className="min-w-0 truncate text-sm text-white hover:text-[#C8A96B] hover:underline">
+                  {f.nombre}
+                </Link>
+                <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Su ficha individual (${f.largo})`} aria-label={`Ficha individual de ${f.largo}`} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#C8A96B] hover:bg-white/[0.06]">
+                  <UserRound size={13} aria-hidden />
+                </Link>
+                {/* En «Temporada» puede salir quien no jugó esta jornada: entonces no hay vista suya aquí. */}
+                {p.jugadores.some((j) => j.playerId === f.id && j.jugo && j.momentos) && (
+                  <Link
+                    href={`/condicional?${new URLSearchParams({ partido: p.partido, vista: "jugador", jugador: f.id }).toString()}`}
+                    title={`Su GPS ${p.jornada != null ? `en J${p.jornada}` : "en este partido"}`}
+                    aria-label={`GPS de ${f.largo} ${p.jornada != null ? `en J${p.jornada}` : "en este partido"}`}
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#C8A96B] hover:bg-white/[0.06]"
+                  >
+                    <Activity size={13} aria-hidden />
+                  </Link>
+                )}
+              </span>
               <button type="button" onClick={() => abre(f.id)} aria-label={`${f.largo}: su vista de condicional`} className="block w-full text-left">
                 <span className="relative mt-1 block h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
                   <span className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500" style={{ width: `${(f.valor / max) * 100}%`, background: `linear-gradient(90deg, color-mix(in srgb, ${fam.c} 55%, transparent), ${fam.c})` }} />
                 </span>
                 <span className="mt-0.5 block truncate text-[11px] text-white/45">{f.sub}</span>
               </button>
-              {/* A un toque y con pinta de enlace (jueces, 2.ª vuelta): su ficha y su vista de jugador en esta jornada. */}
-              <span className="mt-0.5 flex flex-wrap gap-x-3 text-[11px]">
-                <Link href={hrefJugador("ficha", { nombre: f.largo })} className="text-[#C8A96B] underline-offset-2 hover:underline">
-                  Su ficha ›
-                </Link>
-                {/* En «Temporada» puede salir quien no jugó esta jornada: entonces no hay vista suya aquí. */}
-                {p.jugadores.some((j) => j.playerId === f.id && j.jugo && j.momentos) && (
-                  <Link href={`/condicional?${new URLSearchParams({ partido: p.partido, vista: "jugador", jugador: f.id }).toString()}`} className="text-[#C8A96B] underline-offset-2 hover:underline">
-                    Su GPS {p.jornada != null ? `en J${p.jornada}` : "en este partido"} ›
-                  </Link>
-                )}
-              </span>
             </span>
             <button type="button" onClick={() => abre(f.id)} className="text-right" aria-label={`${f.largo}: su vista de condicional`}>
               <span className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold text-white tabular-nums">{fmtValor(f.valor)}</span>
@@ -1181,11 +1225,12 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
         ))}
         {!orden.length && <li className="text-sm text-white/55">{medida ? "Nadie con estos filtros." : "En la temporada aún no hay datos de esta familia: falta reprocesar algún partido."}</li>}
       </ol>
+      {cortas.length > 0 && <p className="mt-2 text-xs text-white/50">Muestra corta (menos de 3 acciones o de 20′), fuera del orden: {cortas.join(", ")}.</p>}
       <p className="mt-3 text-xs text-white/45">
         {presion
           ? "«Cerca» = a 25 m o menos del balón al perderlo. Presiona = cierra 3 m y llega a 8 m en 5 s (o cierra 5 m a más de 19,8 km/h)."
-          : `Éxito = ${EXITO_ES[fam.k]} (Opta). % de éxito con 3 o más acciones; por 90′ con 20′ o más.`}{" "}
-        Toca un nombre para su ficha individual; la barra o la cifra, para su vista aquí.{" "}
+          : `Éxito = ${EXITO_ES[fam.k]} (Opta). % de éxito y punta con 3 o más acciones y 20′ o más; por 90′ con 20′ o más.`}{" "}
+        Toca un nombre (o el icono de la persona) para su ficha individual; la barra, la cifra o el icono del pulso, para su GPS aquí.{" "}
         <Link href="/match-preparation" className="text-[#C8A96B] underline-offset-2 hover:underline">
           Plan de partido de la semana ›
         </Link>
@@ -1279,7 +1324,9 @@ function Cuando({ lista, colorDe, sel, elige, setEncima, corto }: { lista: Accio
   const PAD = 56;
   const maxMin = Math.max(95, ...lista.map((a) => a.seg / 60 + 1));
   const X = (min: number) => PAD + (min / maxMin) * (AN - PAD - 8);
-  const Y = (v: number) => AL - 22 - ((Math.min(34, Math.max(19.8, v)) - 19.8) / (34 - 19.8)) * (AL - 40);
+  /* El techo del eje sube con la punta más alta (04/12/2026: con 34 fijo, una de 35 km/h se pintaba como de 34). */
+  const techo = Math.max(34, Math.ceil(Math.max(0, ...lista.map((a) => a.vmax))) + 1);
+  const Y = (v: number) => AL - 26 - ((Math.min(techo, Math.max(19.8, v)) - 19.8) / (techo - 19.8)) * (AL - 50);
   /* Siete tramos; el descuento de la 1.ª va al 30-45 (y su punto, pegado al descanso), el último llega al final. */
   const tramos = Array.from({ length: 7 }, (_, i) => lista.filter((a) => tramoDe(a) === i).length);
   const xDe = (a: Accion) => X(a.parte === 1 ? Math.min(a.seg / 60, 44.6) : Math.max(a.seg / 60, 45.4));
@@ -1342,6 +1389,29 @@ function Cuando({ lista, colorDe, sel, elige, setEncima, corto }: { lista: Accio
 
 /* ------------------------- sus acciones (vista jugador) ------------------------- */
 
+const LINEA_ES: Record<string, string> = { Defender: "defensas", Midfielder: "centrocampistas", Attacker: "delanteros" };
+
+/* «?tipo=presion» o «?tipo=Q» → la familia (04/12/2026, enlaces con filtro). */
+function familiaDe(t: string): Familia | null {
+  if (!t) return null;
+  if (FAMILIAS.some((f) => f.k === t)) return t as Familia;
+  const porCod: Record<string, Familia> = { R: "rupturas", A: "desmarques", L: "desmarques", S: "desmarques", Q: "presion", P: "repliegues", C: "conducciones" };
+  return porCod[t.toUpperCase()] ?? null;
+}
+
+/* Lo que pide la dirección pasa a lo elegido y se quita de ella (así un clic en otra familia manda). */
+function aplicaDireccion(f: Familia, jugador: string) {
+  eligeJugador(jugador, f);
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("tipo");
+    url.searchParams.delete("familia");
+    window.history.replaceState(window.history.state, "", url);
+  } catch {
+    /* sin dirección que tocar */
+  }
+}
+
 /* Deja elegido al jugador en «Acciones» (lo mismo que el desplegable de allí). */
 function eligeJugador(id: string, familia?: Familia) {
   let prev: Partial<Prefs> = {};
@@ -1368,12 +1438,33 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
   const tp = p.acciones.presionTrasPerdida.jugadores[String(ji)];
   const rup = de("R");
   const rep = de("P");
+  /*
+  | 04/12/2026 (expertos): repliegues y llegadas al área, con la mediana de su
+  | línea (jugadores de campo de su puesto con GPS fiable y 45′ o más). Con menos
+  | de 15 acciones en la línea, «tendencia» en vez de la mediana.
+  */
+  const yo = p.jugadores[ji];
+  const linea = p.jugadores
+    .map((x, i) => ({ x, i }))
+    .filter(({ x }) => deCampo(x) && x.puesto === yo.puesto && (x.momentos?.total.min ?? 0) >= 45);
+  type Fila9 = NonNullable<PartidoCondicional["acciones"]>["lista"][number];
+  const enArea = (x: Fila9) => Boolean(x[12] & B.area) && x[0] !== "P" && x[0] !== "Q";
+  const deLinea = (f: (x: Fila9) => boolean) => {
+    const cuentas = linea.map(({ i }) => p.acciones!.lista.filter((x) => x[1] === i && f(x)).length).sort((a, b) => a - b);
+    const total = cuentas.reduce((s, n) => s + n, 0);
+    if (cuentas.length < 2) return "";
+    if (total < 15) return " · tendencia";
+    const h = Math.floor(cuentas.length / 2);
+    const med = cuentas.length % 2 ? cuentas[h] : (cuentas[h - 1] + cuentas[h]) / 2;
+    return ` · mediana de los ${LINEA_ES[yo.puesto ?? ""] ?? "de su línea"}: ${fmt(med, med % 1 ? 1 : 0)}`;
+  };
+  const area = lista.filter(enArea);
   const tarjetas: { f: Familia; t: string; n: string; sub: string; c: string }[] = [
     { f: "rupturas", t: "Rupturas", n: String(rup.length), sub: rup.length ? `punta ${fmt(Math.max(...rup.map((x) => x[8])), 1)} km/h · ${rup.filter((x) => x[12] & (B.recibe | B.buscada)).length} con pase` : "ninguna", c: TIPO.R.c },
     { f: "desmarques", t: "Desmarques", n: String(lista.filter((x) => ["R", "A", "L", "S"].includes(x[0])).length), sub: `${de("R").length} rupturas · ${de("A").length} apoyos · ${de("L").length} laterales · ${de("S").length} incorporaciones`, c: TIPO.A.c },
     { f: "presion", t: "Presión tras pérdida", n: tp ? String(tp.presiona) : "—", sub: tp ? `de ${tp.cerca} pérdidas cerca de él (${Math.round((tp.presiona / Math.max(1, tp.cerca)) * 100)} %)${tp.cierra3 != null ? ` · cierra ${fmt(tp.cierra3, 1)} m en 3 s` : ""}${tp.recupera ? ` · ${tp.recupera} robos en 8 s` : ""}` : "nunca cerca al perder", c: TIPO.Q.c },
-    { f: "repliegues", t: "Repliegues", n: String(rep.length), sub: rep.length ? `${rep.filter((x) => x[12] & B.porDetras).length} acaban por detrás del balón` : "ninguno", c: TIPO.P.c },
-    { f: "area", t: "Llegadas al área", n: String(lista.filter((x) => x[12] & B.area && x[0] !== "P" && x[0] !== "Q").length), sub: `${de("C").length} conducciones rápidas`, c: MEJOR },
+    { f: "repliegues", t: "Repliegues", n: String(rep.length), sub: `${rep.length ? `${rep.filter((x) => x[12] & B.porDetras).length} acaban por detrás del balón` : "ninguno"}${deLinea((x) => x[0] === "P")}`, c: TIPO.P.c },
+    { f: "area", t: "Llegadas al área", n: String(area.length), sub: `${de("C").length} conducciones rápidas${deLinea(enArea)}`, c: MEJOR },
   ];
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
@@ -1395,23 +1486,25 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
         )}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {/* 04/12/2026 (expertos): cada tarjeta es un enlace a Acciones con él y la familia (?vista=acciones&jugador=…&tipo=…). */}
         {tarjetas.map((x) => (
-          <button
+          <a
             key={x.f}
-            type="button"
-            disabled={!ir}
-            onClick={() => {
+            href={hrefVista(p.partido, { vista: "acciones", jugador: playerId, tipo: x.f })}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
               eligeJugador(playerId, x.f);
-              ir?.();
+              irAVista({ vista: "acciones", jugador: playerId });
             }}
-            className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-left transition hover:border-white/25"
+            className="block rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-left transition hover:border-white/25"
           >
             <span className="block text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: x.c }}>
               {x.t}
             </span>
             <span className="font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold text-white tabular-nums">{x.n}</span>
             <span className="block text-[11px] leading-snug text-white/50">{x.sub}</span>
-          </button>
+          </a>
         ))}
       </div>
     </div>

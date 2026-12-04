@@ -88,7 +88,7 @@ export function Comparador({ rs, quita, abre }: { rs: Resultado[]; quita: (id: s
               <th scope="col" className="py-1.5 pr-2 text-left font-semibold text-white/55">Métrica</th>
               {rs.map((r, i) => (
                 <th key={r.j.id} scope="col" className="px-2 py-1.5 text-right font-semibold" style={{ color: COLOR_COMPARA[i] }}>
-                  <span className="text-white">{r.j.nombre.split(" ").slice(-1)[0]}</span>
+                  <span className="block max-w-[9rem] truncate text-white" title={r.j.nombre}>{r.j.nombre}</span>
                 </th>
               ))}
             </tr>

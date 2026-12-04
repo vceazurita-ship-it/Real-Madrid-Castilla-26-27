@@ -44,14 +44,23 @@ function parsea(raw: string): Guardado[] {
   }
 }
 
-function escribe(lista: Guardado[]) {
+/** Devuelve si se ha podido guardar (revisión 04/12: en modo privado o sin sitio avisaba «guardado» sin estarlo). */
+function escribe(lista: Guardado[]): boolean {
+  let ok = true;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(lista));
   } catch {
-    /* Modo privado o sin sitio: la lista no se guarda, pero la pantalla sigue. */
+    ok = false;
   }
   oyentes.forEach((o) => o());
+  return ok;
 }
+
+/** El día de aquí (no el de UTC: de 0 a 2 h salía el de ayer). */
+export const hoyLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 export function useListaCorta() {
   const raw = useSyncExternalStore(suscribe, lee, vacio);
@@ -60,15 +69,11 @@ export function useListaCorta() {
   return { lista, ids };
 }
 
-/** Pone o quita la estrella. Devuelve true si queda guardado. */
-export function conmutaGuardado(j: Jugador): boolean {
+/** Pone o quita la estrella. «guardado»: si queda en la lista; «ok»: si se ha podido escribir. */
+export function conmutaGuardado(j: Jugador): { guardado: boolean; ok: boolean } {
   const lista = parsea(lee());
-  if (lista.some((g) => g.id === j.id)) {
-    escribe(lista.filter((g) => g.id !== j.id));
-    return false;
-  }
-  escribe([...lista, { id: j.id, nombre: j.nombre, equipo: j.equipo, liga: j.liga, ligaCorto: j.ligaCorto, posicion: j.posicion, edad: j.edad, min: j.min, nota: "", anadido: new Date().toISOString().slice(0, 10) }]);
-  return true;
+  if (lista.some((g) => g.id === j.id)) return { guardado: false, ok: escribe(lista.filter((g) => g.id !== j.id)) };
+  return { guardado: true, ok: escribe([...lista, { id: j.id, nombre: j.nombre, equipo: j.equipo, liga: j.liga, ligaCorto: j.ligaCorto, posicion: j.posicion, edad: j.edad, min: j.min, nota: "", anadido: hoyLocal() }]) };
 }
 
 export function quitaGuardado(id: string) {
