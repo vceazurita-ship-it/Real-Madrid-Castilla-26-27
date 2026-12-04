@@ -88,10 +88,10 @@ const CORTE_COMPACTA = 620;
 /** Qué cifra va grande en cada cuña: el dato o el percentil (01/12/2026). */
 export type ModoCifra = "dato" | "percentil";
 
-export function RadiografiaPercentiles(props: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[] }) {
+export function RadiografiaPercentiles(props: { cunas: CunaPercentil[]; acento?: string; centro?: string; superpuestos?: Superpuesto[]; /** Siempre la compacta (columnas estrechas, p. ej. la ficha del buscador, 04/12/2026: antes de medir salía la ancha y no cabía). */ compacta?: boolean }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
   const [modo, setModo] = useState<ModoCifra>("dato");
-  const compacta = ancho > 0 && ancho < CORTE_COMPACTA;
+  const compacta = props.compacta || (ancho > 0 && ancho < CORTE_COMPACTA);
   const acento = props.acento ?? "#EC4899";
 
   return (

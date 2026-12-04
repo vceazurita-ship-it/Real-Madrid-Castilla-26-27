@@ -284,8 +284,13 @@ export type Pedido = {
   /** Equipos o jugadores que hay que destacar (por nombre). */
   nombre: string;
   n: number;
+  /**
+   * Modo «como X» (04/12/2026): el id del jugador de referencia. Con él, la
+   * lista son los de su puesto que pasan los filtros, del más parecido al menos.
+   */
+  parecidoA?: string | null;
 };
-export const PEDIDO_BASE: Pedido = { modo: "jugadores", ligas: [], rol: "pivote", edadMin: null, edadMax: null, minutos: 600, pie: "", alturaMin: null, pesos: {}, exige: [], ajusteLiga: true, perfilEquipo: { equilibrio: 1 }, nombre: "", n: 25 };
+export const PEDIDO_BASE: Pedido = { modo: "jugadores", ligas: [], rol: "pivote", edadMin: null, edadMax: null, minutos: 600, pie: "", alturaMin: null, pesos: {}, exige: [], ajusteLiga: true, perfilEquipo: { equilibrio: 1 }, nombre: "", n: 25, parecidoA: null };
 
 export type Resultado = {
   j: Jugador;
@@ -328,8 +333,39 @@ export function percentilesPorLiga(todos: Jugador[]) {
   return { pcts, tamano };
 }
 
+/** El índice y los bloques de un jugador con los pesos del pedido (lo que hace `busca` con cada uno). */
+export function puntua(j: Jugador, pcts: Record<string, number | null>, p: Pedido): Resultado | null {
+  if (!j.rol) return null;
+  const perfil = PERFILES[j.rol];
+  const bloques = perfil.map((b) => {
+    let s = 0;
+    let w = 0;
+    for (const [k, peso] of b.metricas) {
+      const x = pcts[k];
+      if (x == null) continue;
+      s += x * peso;
+      w += peso;
+    }
+    return { k: b.k, nombre: b.nombre, p: w ? s / w : null };
+  });
+  /* Un bloque sin ningún dato no es un 0: se queda fuera y los pesos se reparten entre los que tienen. */
+  const pesos = perfil.map((b, i) => (bloques[i].p == null ? 0 : p.pesos[b.k] ?? b.peso));
+  const tp = pesos.reduce((a, b) => a + b, 0) || 1;
+  const indice = bloques.reduce((a, b, i) => a + (b.p ?? 0) * pesos[i], 0) / tp;
+  return { j, bloques, indice, ajustado: p.ajusteLiga ? indice * factorLiga(j.liga) : indice, pcts };
+}
+
+/** Un jugador concreto, pase o no los filtros (la ficha abierta desde «Mi lista», un enlace o el modo «como X»). */
+export function resultadoDe(todos: Jugador[], pre: ReturnType<typeof percentilesPorLiga>, id: string, p: Pedido): Resultado | null {
+  const j = todos.find((x) => x.id === id);
+  if (!j) return null;
+  /* Con otro puesto que el filtrado, los pesos movidos no son los suyos: los de serie. */
+  return puntua(j, pre.pcts.get(j.id) ?? {}, p.rol && p.rol !== j.rol ? { ...p, pesos: {} } : p);
+}
+
 export function busca(todos: Jugador[], pre: ReturnType<typeof percentilesPorLiga>, p: Pedido): Resultado[] {
-  const nombre = llano(p.nombre);
+  /* «como Rodri» escrito en el nombre no es un nombre: lo atiende el modo parecidos. */
+  const nombre = detectaComo(p.nombre) ? "" : llano(p.nombre);
   const res: Resultado[] = [];
   for (const j of todos) {
     if (!j.rol || (p.rol && j.rol !== p.rol)) continue;
@@ -342,26 +378,24 @@ export function busca(todos: Jugador[], pre: ReturnType<typeof percentilesPorLig
     if (nombre && !llano(`${j.nombre} ${j.equipo}`).includes(nombre)) continue;
     const pcts = pre.pcts.get(j.id) ?? {};
     if (p.exige.some((e) => (pcts[e.k] ?? -1) < e.p)) continue;
-    const perfil = PERFILES[j.rol];
-    const bloques = perfil.map((b) => {
-      let s = 0;
-      let w = 0;
-      for (const [k, peso] of b.metricas) {
-        const x = pcts[k];
-        if (x == null) continue;
-        s += x * peso;
-        w += peso;
-      }
-      return { k: b.k, nombre: b.nombre, p: w ? s / w : null };
-    });
-    /* Un bloque sin ningún dato no es un 0: se queda fuera y los pesos se reparten entre los que tienen. */
-    const pesos = perfil.map((b, i) => (bloques[i].p == null ? 0 : p.pesos[b.k] ?? b.peso));
-    const tp = pesos.reduce((a, b) => a + b, 0) || 1;
-    const indice = bloques.reduce((a, b, i) => a + (b.p ?? 0) * pesos[i], 0) / tp;
-    res.push({ j, bloques, indice, ajustado: p.ajusteLiga ? indice * factorLiga(j.liga) : indice, pcts });
+    const r = puntua(j, pcts, p);
+    if (r) res.push(r);
   }
   return res.sort((a, b) => b.ajustado - a.ajustado);
 }
+
+/*
+| MUESTRA CORTA, RELATIVA A SU LIGA (04/12/2026, el analista: «casi todas las
+| filas salen atenuadas»). Con ~10 jornadas en las grandes ligas casi nadie
+| llegaba a 900′. Ahora es corta si lleva menos de la mitad de los minutos del
+| que más lleva en su liga.
+*/
+export function minutosLider(todos: Jugador[]) {
+  const m = new Map<string, number>();
+  for (const j of todos) m.set(j.liga, Math.max(m.get(j.liga) ?? 0, j.min));
+  return m;
+}
+export const muestraCorta = (j: Jugador, lider: Map<string, number>) => j.min < 0.5 * (lider.get(j.liga) ?? 0);
 
 /** Los que más se le parecen (mismo puesto, cualquier liga): coseno de los percentiles centrados. */
 export function parecidos(r: Resultado, todos: Resultado[], n = 3) {
@@ -378,6 +412,22 @@ export function parecidos(r: Resultado, todos: Resultado[], n = 3) {
     })
     .sort((x, y) => y.s - x.s)
     .slice(0, n);
+}
+
+/** Modo «como X»: todos los de la lista (sin él), del más parecido al menos. Misma distancia que «Se parece a». */
+export const similares = (ref: Resultado, res: Resultado[]) => parecidos(ref, res, res.length);
+
+/** El jugador que nombra el analista: primero el nombre exacto, luego el que lo contiene; a igualdad, el de más minutos. */
+export function buscaJugadorPorNombre(todos: Jugador[], texto: string): Jugador | null {
+  const q = llano(texto).replace(/[.]/g, "").trim();
+  if (q.length < 3) return null;
+  const nom = (j: Jugador) => llano(j.nombre).replace(/[.]/g, "");
+  const conRol = todos.filter((j) => j.rol);
+  const pal = q.split(/\s+/);
+  const exactos = conRol.filter((j) => nom(j) === q);
+  const contienen = conRol.filter((j) => pal.every((w) => nom(j).split(/\s+/).some((x) => x === w || (w.length >= 4 && x.startsWith(w)))));
+  const lista = exactos.length ? exactos : contienen;
+  return lista.sort((a, b) => b.min - a.min)[0] ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -470,11 +520,30 @@ const MET_DICE: [string, RegExp][] = [
 /* «lateral izquierdo», «extremo derecho»… son puesto, no pie. */
 const PUESTO_CON_LADO = /(laterales?|extremos?|centrales?|interior(es)?|carrileros?|mediapuntas?|pivotes?)\s+(izquierd|derech)\w*/g;
 
-/** Traduce la pregunta sin IA (si Gemini no está o no contesta). */
-export function interpretaLocal(texto: string, base: Pedido = PEDIDO_BASE): { pedido: Pedido; entendido: string[] } {
-  const t = ` ${llano(texto)} `;
-  const p: Pedido = { ...base, pesos: {}, exige: [], nombre: "", ligas: [] };
+/*
+| «COMO X» (04/12/2026): «como Rodri pero más joven», «parecidos a Rodri»,
+| «del estilo de Pedri en la Premier». Devuelve el nombre y lo que queda de la
+| frase (las ligas, la edad…), que se interpreta como siempre.
+*/
+const COMO = /(?:^|\s)(?:(?:uno|alguien|jugador(?:es)?|algo)\s+)?(?:como|parecid[oa]s?\s+a|similar(?:es)?\s+a|al estilo de|del estilo de)\s+(?:el\s+|la\s+)?([a-z][a-z.'-]*(?:\s+(?!pero\b|que\b|en\b|con\b|sub\b|y\b|mas\b|menos\b|de\s+(?:menos|mas|la|las|los|el|nuestro|nuestra|\d))[a-z][a-z.'-]*){0,3})/;
+export function detectaComo(texto: string): { nombre: string; masJoven: boolean; resto: string } | null {
+  const t = llano(texto);
+  const m = t.match(COMO);
+  if (!m) return null;
+  const nombre = m[1].trim();
+  /* «como 6», «como un 9», «como central»: es un puesto, no un nombre. */
+  if (!nombre || /^\d/.test(nombre) || /^(un|una|el|la)$/.test(nombre) || ROLES.some((r) => r.dice.some((d) => llano(d) === nombre))) return null;
+  const resto = (t.slice(0, m.index ?? 0) + " " + t.slice((m.index ?? 0) + m[0].length)).replace(/\bpero\b/g, " ").trim();
+  return { nombre, masJoven: /mas joven|mas jovenes|menor que el|menor que|mas nuevo/.test(t), resto };
+}
+
+/** Traduce la pregunta sin IA (si Gemini no está o no contesta). Con «como X», devuelve también `como` (el nombre lo resuelve la pantalla, que tiene los datos). */
+export function interpretaLocal(texto: string, base: Pedido = PEDIDO_BASE): { pedido: Pedido; entendido: string[]; como: ReturnType<typeof detectaComo> } {
+  const como = detectaComo(texto);
+  const t = ` ${llano(como ? como.resto : texto)} `;
+  const p: Pedido = { ...base, pesos: {}, exige: [], nombre: "", ligas: [], parecidoA: null };
   const entendido: string[] = [];
+  if (como) entendido.push(`parecidos a: ${como.nombre}${como.masJoven ? " (más jóvenes)" : ""}`);
   if (/\bequipo|equipos|club|clubes\b/.test(t)) p.modo = "equipos";
   for (const [slug, dice] of LIGA_DICE) if (dice.some((d) => t.includes(` ${llano(d)}`) || t.includes(llano(d)))) p.ligas.push(slug);
   if (/cinco grandes|top 5|5 grandes|grandes ligas|elite|élite/.test(t)) p.ligas = ["premier-league", "laliga", "serie-a", "ligue-1"];
@@ -491,7 +560,7 @@ export function interpretaLocal(texto: string, base: Pedido = PEDIDO_BASE): { pe
     if (menos) p.edadMax = Number(menos[1] ?? menos[2]) - 1;
     const mas = t.match(/mas de (\d{2}) anos|mayores de (\d{2})/);
     if (mas) p.edadMin = Number(mas[1] ?? mas[2]) + 1;
-    if (/joven|jovenes|promesa/.test(t) && p.edadMax == null) p.edadMax = 23;
+    if (!como?.masJoven && /joven|jovenes|promesa/.test(t) && p.edadMax == null) p.edadMax = 23;
     if (p.edadMax != null || p.edadMin != null) entendido.push(`edad: ${p.edadMin ?? "—"} a ${p.edadMax ?? "—"}`);
     const sinPuesto = t.replace(PUESTO_CON_LADO, " ");
     if (/zurd\w*|(pierna|pie)\s+izquierd/.test(sinPuesto)) p.pie = "izquierdo";
@@ -508,5 +577,5 @@ export function interpretaLocal(texto: string, base: Pedido = PEDIDO_BASE): { pe
   }
   const n = t.match(/\b(\d{1,2}) (mejores|jugadores|equipos|nombres)/);
   if (n) p.n = Math.min(50, Math.max(3, Number(n[1])));
-  return { pedido: p, entendido };
+  return { pedido: p, entendido, como };
 }
