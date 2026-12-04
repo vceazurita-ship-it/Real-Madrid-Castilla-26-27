@@ -265,7 +265,7 @@ export default function ClipsPropiosPage() {
                           {visibles.length ? actual + 1 : 0} / {visibles.length}
                         </span>
                         {clip && (
-                          <span className="min-w-0 truncate text-sm font-semibold text-[#E2CB94]">
+                          <span className="min-w-0 truncate text-sm font-semibold text-[color:var(--rmcf-gold-ink)]">
                             {minutoClip(clip.segundo)} · {clip.que}
                           </span>
                         )}
@@ -278,7 +278,7 @@ export default function ClipsPropiosPage() {
 
                       {/* Editar el vídeo completo por clips (29/11/2026). */}
                       <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <button type="button" onClick={() => setEditando(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3.5 text-sm font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
+                        <button type="button" onClick={() => setEditando(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3.5 text-sm font-semibold text-[color:var(--rmcf-gold-ink)] hover:bg-[#C8A96B]/20">
                           <Scissors className="h-4 w-4" /> Editar clips del completo
                         </button>
                         {montando ? (

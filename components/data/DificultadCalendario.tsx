@@ -208,7 +208,7 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           style={{ background: fondo, color: tinta }}
           title={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "(L, en casa)" : "(V, fuera)"} · dificultad ${c.dificultad}`}
         >
-          <span className="flex max-w-full items-center gap-0.5 text-[10px] font-semibold">
+          <span className="flex max-w-full items-center gap-0.5 text-[11px] font-semibold">
             <EtiquetaEquipo nombre={nombreDe(c.rival)} escudo={escudoFila(c.rival)} corto lado={13} color={tinta} className="min-w-0" textoClassName="max-w-[40px]" />
             <span className="shrink-0">({c.enCasa ? "L" : "V"})</span>
           </span>
@@ -247,7 +247,7 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 940 }}>
           <thead>
-            <tr className="text-[10px] uppercase tracking-wider text-white/60">
+            <tr className="text-[11px] uppercase tracking-wider text-white/60">
               <th className="px-2 py-1 text-left font-medium">Equipo</th>
               {[-5, -4, -3, -2, -1].map((n) => (
                 <th key={n} className="py-1 text-center font-medium tabular-nums">−{Math.abs(n)}</th>

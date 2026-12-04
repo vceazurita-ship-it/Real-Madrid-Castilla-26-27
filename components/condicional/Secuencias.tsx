@@ -66,7 +66,15 @@ const NOMBRE: Record<Fase, string> = {
   transDef: "Tras perder",
   abpDef: "ABP en contra",
 };
-const LETRA: Record<Fase, string> = { ataqueOrg: "AO", transOf: "TO", abpOf: "AF", defensaOrg: "DO", transDef: "TD", abpDef: "AC" };
+/* Qué entrenamos con cada fase (03/12/2026, jueces: «las jugadas dan el dato pero no dicen qué se entrena»). */
+const ENTRENAMOS: Record<Fase, string> = {
+  ataqueOrg: "circulación con desmarque de ruptura a la señal, 3′ a la carga de la jugada más exigente.",
+  transOf: "salida tras robo con finalización en 8 s, con un apoyo y una ruptura acompañando.",
+  abpOf: "repasar en el microciclo de ABP las acciones a favor que acabaron sin remate.",
+  defensaOrg: "bloque y basculación en 3′ a la carga de la defensa organizada, con salida a presionar a la señal.",
+  transDef: "rondo de transición con la regla de los 5 s tras perder: dos al balón y el resto cerrando por dentro.",
+  abpDef: "repasar en el microciclo de ABP las acciones en contra que acabaron en remate.",
+};
 const DESENLACE: Record<string, { t: string; c: string; bueno?: boolean; malo?: boolean }> = {
   gol: { t: "Gol", c: ORO, bueno: true },
   remate: { t: "Remate", c: MEJOR, bueno: true },
@@ -77,7 +85,7 @@ const DESENLACE: Record<string, { t: string; c: string; bueno?: boolean; malo?: 
   remateContra: { t: "Remate en contra", c: "#E5484D", malo: true },
   areaContra: { t: "Llegan al área", c: PEOR, malo: true },
   robo: { t: "Robo", c: MEJOR, bueno: true },
-  parado: { t: "Balón parado", c: "#8A94A6" },
+  parado: { t: "Juego detenido", c: "#8A94A6" },
   sigue: { t: "Sigue la jugada", c: "#8A94A6" },
 };
 const PESO_MALO: Record<string, number> = { golContra: 0, remateContra: 1, areaContra: 2, perdida: 3 };
@@ -102,11 +110,11 @@ function decodifica(txt: string): ([number, number] | null)[] {
 }
 
 /* El campo en pantalla: 105 × 68 a 10 px por metro; arriba, la banda izquierda (atacamos a la derecha). */
-const W = 1050;
-const H = 680;
+export const W = 1050;
+export const H = 680;
 const ajusta = (v: number) => Math.max(-1.5, Math.min(101.5, v));
-const sx = (x: number) => (ajusta(x) / 100) * W;
-const sy = (y: number) => H - (ajusta(y) / 100) * H;
+export const sx = (x: number) => (ajusta(x) / 100) * W;
+export const sy = (y: number) => H - (ajusta(y) / 100) * H;
 
 function envolvente(ps: [number, number][]) {
   if (ps.length < 3) return ps;
@@ -132,7 +140,7 @@ const malo = (s: Secuencia) => Boolean(DESENLACE[s.desenlace]?.malo);
 
 /* --------------------------------- el campo -------------------------------- */
 
-function Cesped({ children, etiqueta, compacto = false }: { children: ReactNode; etiqueta: string; compacto?: boolean }) {
+export function Cesped({ children, etiqueta, compacto = false }: { children: ReactNode; etiqueta: string; compacto?: boolean }) {
   const linea = { stroke: "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : 2, fill: "none" };
   return (
     <svg viewBox={`-20 -20 ${W + 40} ${H + 40}`} className="block w-full" role="img" aria-label={etiqueta}>
@@ -375,7 +383,7 @@ function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; vis
 | debe repintarse el campo, no la galería ni la línea. Con key={jugada} empieza de
 | cero en cada una. El teclado no se mete con botones, vídeos ni diálogos.
 */
-function Reproductor({ s, doc, nombres, mueve }: { s: Secuencia; doc: DocSecuencias; nombres: Record<string, string>; mueve: (d: number) => void }) {
+function Reproductor({ s, doc, nombres, mueve, grande, setGrande }: { s: Secuencia; doc: DocSecuencias; nombres: Record<string, string>; mueve: (d: number) => void; grande: boolean; setGrande: (f: (g: boolean) => boolean) => void }) {
   const [t, setT] = useState(0);
   const [juega, setJuega] = useState(true);
   const [vel, setVel] = useState(1);
@@ -419,7 +427,13 @@ function Reproductor({ s, doc, nombres, mueve }: { s: Secuencia; doc: DocSecuenc
     return () => window.removeEventListener("keydown", tecla);
   }, []);
   return (
-    <>
+    /* En grande (03/12/2026, jueces: «en el móvil los dorsales no se leen»): la jugada ocupa toda la pantalla; girando el móvil, el campo entero. */
+    <div className={grande ? "fixed inset-0 z-50 flex flex-col justify-center overflow-auto bg-[#0B0F14] p-2 sm:p-6" : ""}>
+      <div className="mb-2 flex justify-end">
+        <button type="button" onClick={() => setGrande((g) => !g)} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 px-2.5 text-xs text-white/80 hover:bg-white/[0.06]">
+          {grande ? "✕ Cerrar" : "⛶ Ver en grande"}
+        </button>
+      </div>
       <JugadaViva s={s} doc={doc} t={Math.min(t, s.dura)} nombres={nombres} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => mueve(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white hover:bg-white/[0.06]" aria-label="Jugada anterior (←)">
@@ -441,7 +455,7 @@ function Reproductor({ s, doc, nombres, mueve }: { s: Secuencia; doc: DocSecuenc
             setT(Number(e.target.value));
             setJuega(false);
           }}
-          className="min-w-[140px] flex-1 accent-[#C8A96B]"
+          className="h-9 min-w-[140px] flex-1 accent-[#C8A96B]"
           aria-label="Momento de la jugada"
         />
         <span className="w-20 text-right text-sm tabular-nums text-white/70">
@@ -456,7 +470,7 @@ function Reproductor({ s, doc, nombres, mueve }: { s: Secuencia; doc: DocSecuenc
         </div>
         <span className="hidden text-xs text-white/40 lg:inline">← → jugada · espacio pausa</span>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -483,7 +497,8 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
   const [jugador, setJugador] = useState<string>("");
   const [orden, setOrden] = useState<Orden>("exigentes");
   const [mapa, setMapa] = useState<Mapa>("viva");
-  const [cuantas, setCuantas] = useState(18);
+  const [grande, setGrande] = useState(false);
+  const [cuantas, setCuantas] = useState(8);
   const nombres = useMemo(() => {
     const ids = Object.keys(doc.jugadores);
     const cortos = nombresCortos(ids.map((id) => doc.jugadores[id].nombre));
@@ -536,13 +551,18 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Jugadas · {todas.length} tramos de balón en juego con el GPS de los nuestros</p>
         <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
-          {faseTxt}: {lista.length} {lista.length === 1 ? "jugada" : "jugadas"}
+          {faseTxt}: {!conDudosas && nDudosas > 0 ? `${lista.length + nDudosas} jugadas, ${lista.length} a la vista y ${nDudosas} ${nDudosas === 1 ? "dudosa" : "dudosas"} fuera` : `${lista.length} ${lista.length === 1 ? "jugada" : "jugadas"}`}
           {malas ? `, ${malas} con mal final (${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : ""}.{" "}
           {top ? (
             <span className="text-white/70">
               La más exigente, la del {enMinuto(top)}: {fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador.
             </span>
           ) : null}
+          {fases.size === 1 && (
+            <span className="mt-1 block text-sm font-normal text-white/75">
+              <b className="text-[#C8A96B]">Qué entrenamos:</b> {ENTRENAMOS[[...fases][0]]}
+            </span>
+          )}
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Fases">
           {FASES.map((f) => {
@@ -556,11 +576,9 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
                 className="inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 text-sm transition"
                 style={{ borderColor: on ? COLOR[f] : "rgba(var(--rmcf-ink-rgb) / .14)", background: on ? `color-mix(in srgb, ${COLOR[f]} 18%, transparent)` : "transparent" }}
               >
-                <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-[#0B0F14]" style={{ background: COLOR[f] }}>
-                  {LETRA[f]}
-                </span>
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR[f] }} />
                 <span className={on ? "text-white" : "text-white/60"}>{NOMBRE[f]}</span>
-                <span className="tabular-nums text-white/45">{cuenta(f)}</span>
+                <span className="tabular-nums text-white/45" title="Todas las de la fase, dudosas incluidas: cuadra con las pérdidas y robos de «Equipo»">{cuenta(f)}</span>
               </button>
             );
           })}
@@ -649,7 +667,7 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
               />
             }
           >
-            {mapa === "viva" && <Reproductor key={s.i} s={s} doc={doc} nombres={nombres} mueve={mueve} />}
+            {mapa === "viva" && <Reproductor key={s.i} s={s} doc={doc} nombres={nombres} mueve={mueve} grande={grande} setGrande={setGrande} />}
             {mapa === "carreras" && <MapaCarreras lista={lista} sel={sel} elige={(i) => {
                   elige(i);
                   setMapa("viva");
@@ -666,7 +684,22 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
       )}
 
       {/* La galería. */}
-      <Panel title={`Las ${lista.length} jugadas${lista.length > cuantas ? ` · se ven ${cuantas}` : ""}`} subtitle="Los nuestros al empezar y el recorrido del balón; debajo, el minuto, cómo acabó, quién más cargó y su carga alta por minuto. Toca una para verla arriba" icon={Shapes}>
+      <Panel title={lista.length > cuantas ? `Las ${cuantas} primeras de ${lista.length} jugadas` : `Las ${lista.length} jugadas`} subtitle="En el orden elegido arriba. Los nuestros al empezar y el recorrido del balón; arriba de cada una, cómo acabó; debajo, el minuto, quién más cargó y su carga alta por minuto. Toca una para verla arriba" icon={Shapes}>
+        {/* La conclusión de la galería (03/12/2026, jueces: «56 miniaturas sin conclusión»): cómo acabaron. */}
+        {lista.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+            {Object.entries(lista.reduce<Record<string, number>>((a, x) => ((a[textoFin(x)] = (a[textoFin(x)] ?? 0) + 1), a), {}))
+              .sort((a, b) => b[1] - a[1])
+              .map(([t, n]) => {
+                const d = Object.values(DESENLACE).find((x) => x.t === t);
+                return (
+                  <span key={t} className="rounded-full border px-2 py-0.5" style={{ borderColor: `color-mix(in srgb, ${d?.c ?? "#8A94A6"} 40%, transparent)`, color: d?.c ?? undefined }}>
+                    {t}: {n} de {lista.length} ({Math.round((n / lista.length) * 100)} %)
+                  </span>
+                );
+              })}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {lista.slice(0, cuantas).map((x) => (
             <button
@@ -679,28 +712,35 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
               }}
               className={`overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 ${x.i === sel ? "border-[#C8A96B]" : "border-white/10"}`}
             >
-              <Miniatura s={x} />
+              <span className="relative block">
+                <Miniatura s={x} />
+                <span className="absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold text-white" style={{ background: DESENLACE[x.desenlace]?.c ?? "rgba(0,0,0,0.55)" }}>
+                  {textoFin(x)}
+                </span>
+              </span>
               <span className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
                 <span className="font-semibold text-white">
                   {enMinuto(x)}
                   {x.dudosa ? <span className="ml-1 text-[#D9822B]" title="Dudosa: Opta y Hudl no coinciden en quién tenía el balón">?</span> : null}
                 </span>
-                <span style={{ color: DESENLACE[x.desenlace]?.c }}>{textoFin(x)}</span>
-                <span className="tabular-nums text-white/55">{fmt(x.equipo.hmldMin, 1)}</span>
+                <span className="tabular-nums text-white/55" title="Carga alta (HMLD) por jugador de campo y minuto">{fmt(x.equipo.hmldMin, 1)} m/min</span>
               </span>
               {x.equipo.masExigido && <span className="block truncate px-2 pb-1.5 text-[11px] text-white/50">Más carga: {nombres[x.equipo.masExigido] ?? ""}</span>}
             </button>
           ))}
         </div>
         {lista.length > cuantas && (
-          <button type="button" onClick={() => setCuantas((n) => n + 24)} className="mt-3 w-full rounded-lg border border-white/10 py-2 text-sm text-white/70 hover:bg-white/[0.04]">
-            Ver {Math.min(24, lista.length - cuantas)} más ({cuantas} de {lista.length})
+          <button type="button" onClick={() => setCuantas(lista.length)} className="mt-3 w-full rounded-lg border border-white/10 py-2 text-sm text-white/70 hover:bg-white/[0.04]">
+            Ver las {lista.length} ({cuantas} de {lista.length} a la vista)
           </button>
         )}
       </Panel>
-      <p className="text-xs text-white/45">
+      <details className="text-xs text-white/50 [&_summary::-webkit-details-marker]:hidden">
+        <summary className="cursor-pointer list-none text-white/55 hover:text-white/80">Cómo se cortan las jugadas ▾</summary>
+        <p className="mt-1.5">
         Del rival no hay GPS: sólo se pinta el balón (Opta). Jugada = tramo seguido de balón en juego con la misma fase, de 4 s o más. Las transiciones son los 10 s tras un robo o una pérdida cuya nueva posesión dura 3 s o más; por eso «Tras robar» y «Tras perder» cuadran con las recuperaciones y pérdidas en juego de arriba. Carga alta = HMLD (potencia de más de 25,5 W/kg) por jugador de campo y minuto. El GPS se equivoca unos {fmt(Math.max(...p.relojes.gpsOpta.map((r) => r.err)), 1)} m: no leas distancias de menos de 5 m.
-      </p>
+        </p>
+      </details>
     </div>
   );
 }
@@ -739,7 +779,7 @@ function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSe
           ["Sprints", `${fmt(s.equipo.sprints)}`, "de 25,2 km/h o más"],
         ].map(([t, v, u]) => (
           <div key={t} className="rounded-xl border border-white/10 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-white/45">{t}</p>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-white/45">{t}</p>
             <p className="text-2xl font-semibold tabular-nums text-white">{v}</p>
             <p className="text-[11px] text-white/45">{u}</p>
           </div>

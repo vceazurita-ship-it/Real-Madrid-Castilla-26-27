@@ -2213,14 +2213,14 @@ function Detalle({
                   // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
                   <img src={escudo} alt="" className="h-4 w-4 shrink-0 object-contain" />
                 ) : modoEquipo === "nombre" ? null : (
-                  <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/10 text-[10px] text-white/60">{m.jugador.equipo.slice(0, 1)}</span>
+                  <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/10 text-[11px] text-white/60">{m.jugador.equipo.slice(0, 1)}</span>
                 )}
                 <span className={`min-w-0 flex-1 truncate ${nuestro ? "font-semibold text-[#C8A96B]" : "text-white/80"}`}>
                   {m.jugador.jugador}
                   {/* 30/11/2026: el equipo escrito en «Nombre» (siempre), en «Ambos» con la lista entera y, sin escudo, también en «Escudo». */}
                   {!nuestro && conEquipoEscrito(modoEquipo, verTodos, Boolean(escudo)) ? <span className="ml-1.5 text-[11px] font-normal text-white/55">{m.jugador.equipo}</span> : null}
                 </span>
-                {nuestro ? <span className="rounded bg-[#C8A96B]/20 px-1 text-[10px] font-semibold tracking-wider text-[#C8A96B]">RMC</span> : null}
+                {nuestro ? <span className="rounded bg-[#C8A96B]/20 px-1 text-[11px] font-semibold tracking-wider text-[#C8A96B]">RMC</span> : null}
                 <span className="text-white/55">{m.jugador.edad}</span>
                 <span className="w-7 text-right font-semibold tabular-nums" style={{ color: colorIndice(m.indice) }}>
                   {m.indice}

@@ -110,7 +110,24 @@ function leeGps(fichero) {
 
 const ficheros = csvs(CARPETA);
 if (!ficheros.length) fin(1, `no hay CSV en ${CARPETA}`);
-const gps = ficheros.map(leeGps);
+/*
+| Cada jornada (03/12/2026): en la carpeta puede ir, además del bruto, otro CSV de
+| Catapult (el resumen por jugador). No rompe nada: lo que no es bruto a 10 Hz se
+| aparta, y si trae la distancia por jugador se cuadra con la nuestra (controles.catapult).
+*/
+const gps = [];
+const resumenesCatapult = [];
+for (const f of ficheros) {
+  try {
+    gps.push(leeGps(f));
+  } catch (e) {
+    const todas = fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/);
+    const iCab = todas.slice(0, 40).findIndex((l) => /total distance/i.test(l) && /(player|athlete)/i.test(l));
+    if (iCab >= 0) resumenesCatapult.push({ fichero: f, lineas: todas.slice(iCab) });
+    console.log(`  (se aparta ${path.basename(f)}: ${iCab >= 0 ? "resumen de Catapult, se usará para cuadrar" : e.message})`);
+  }
+}
+if (gps.length < 8) fin(1, `sólo ${gps.length} CSV en bruto de 10 Hz en ${CARPETA}`);
 const nombreFichero = (f) => (path.basename(f).match(/Export for (.+?) \d+\.csv$/i)?.[1] ?? "").trim();
 for (const g of gps) g.nombre = nombreFichero(g.fichero) || g.atleta;
 
@@ -622,7 +639,7 @@ const DEC = -3;
 const MOMENTOS = {
   total: "Partido (en el campo)",
   enJuego: "Balón en juego",
-  parado: "Balón parado o fuera",
+  parado: "Juego detenido (balón fuera o falta)",
   conBalon: "Su equipo con el balón",
   sinBalon: "El rival con el balón",
   yoConBalon: "Él en la jugada (≈2 s alrededor de cada acción suya, Opta)",
@@ -1043,6 +1060,40 @@ const controles = {};
     }
   }
   controles.odometro = { tolerancia: 3, peor: filas.reduce((m, x) => (Math.abs(x.dif) > Math.abs(m) ? x.dif : m), 0), jugadores: filas };
+  /* El resumen de Catapult, si viene: su distancia frente a la nuestra (el tramo puede no ser igual: avisa, no bloquea). */
+  if (resumenesCatapult.length) {
+    const partes = (l) => l.match(/("([^"]|"")*"|[^,;]*)([,;]|$)/g).map((x) => x.replace(/[,;]$/, "").replace(/^"|"$/g, "").trim());
+    const filasCat = [];
+    for (const rc of resumenesCatapult) {
+      const cols = partes(rc.lineas[0]);
+      const iN = cols.findIndex((c) => /^(player name|athlete|player)$/i.test(c));
+      const iD = cols.findIndex((c) => /^total distance/i.test(c));
+      const iP = cols.findIndex((c) => /^period/i.test(c));
+      for (const l of rc.lineas.slice(1)) {
+        if (!l.trim()) continue;
+        const f = partes(l);
+        if (iP >= 0 && f[iP] && !/session|total|partido|match|game/i.test(f[iP])) continue;
+        const d = Number(String(f[iD]).replace(",", "."));
+        if (f[iN] && d > 0) filasCat.push({ nombre: f[iN], m: d });
+      }
+    }
+    const cruces = [];
+    for (const fc of filasCat) {
+      const n = llano(fc.nombre);
+      const r = res.find((x) => x.jugo && [x.gps, x.nombre].some((t) => llano(t) === n)) ?? res.find((x) => x.jugo && [x.gps, x.nombre].some((t) => llano(t).split(" ").filter((w) => w.length >= 4).some((w) => n.split(" ").includes(w))));
+      if (!r) continue;
+      const nuestra = filas.find((x) => x.playerId === r.playerId);
+      const odoTotal = (() => {
+        const g = porId.get(r.playerId);
+        let m = 0;
+        for (let j = 1; j < g.n; j++) m += pasoM(g, j);
+        return m;
+      })();
+      cruces.push({ nombre: r.nombre, catapult: Math.round(fc.m), nuestra: Math.round(odoTotal), dif: Math.round(((odoTotal - fc.m) / fc.m) * 1000) / 10, enPartido: Math.round(r.momentos.total.m), odometro: nuestra?.dif ?? null });
+    }
+    controles.catapult = { n: cruces.length, peor: cruces.reduce((m, x) => (Math.abs(x.dif) > Math.abs(m) ? x.dif : m), 0), jugadores: cruces };
+    console.log(`Resumen de Catapult: ${cruces.length} jugadores cruzados · diferencia máxima ${controles.catapult.peor} % (todo el fichero frente a su total)`);
+  }
   controles.rango = {
     fuera: res
       .filter((r) => r.jugo && r.fiable && r.puesto !== "Goalkeeper" && r.momentos.total.min >= 45)
@@ -1359,6 +1410,268 @@ console.log(`Jugadas: ${controles.secuencias.dudosas} de ${controles.secuencias.
 const nombresSeq = Object.fromEntries(fiables.map(({ r }) => [clave.get(r.playerId), { id: r.playerId, nombre: r.nombre, dorsal: r.dorsal ?? null, puesto: r.puesto ?? null }]));
 const docSecuencias = { partido: PARTIDO, fecha: informe.fecha, rival: informe.rival, hecho: informe.hecho, version: 1, codigo: "3 letras por punto: n = x4*500 + y4 en base 64 (ALFA), x4 = (x+10)*4; ~~~ sin dato", campo: { largo: Math.round(LARGO), ancho: Math.round(ANCHO) }, hz: 2, jugadores: nombresSeq, secuencias };
 console.log(`Secuencias: ${secuencias.length} (${Object.entries(secuencias.reduce((a, x) => ((a[x.fase] = (a[x.fase] ?? 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(" · ")}) · ${Math.round(JSON.stringify(docSecuencias).length / 1024)} KB`);
+/* ------------------------------------------------------------------ */
+/*  10. LAS ACCIONES: RUPTURAS, DESMARQUES, PRESIÓN Y REPLIEGUES         */
+/* ------------------------------------------------------------------ */
+/*
+| Petición del analista (03/12/2026): «cuántas rupturas, en qué momentos y a qué
+| velocidad; los mejores en presión tras pérdida, los mejores repliegues, los que
+| más se desmarcan… apoyado en Opta y Catapult». Definido con los expertos:
+|   · Carrera = 1 s o más seguido por encima de 19,8 km/h (la misma regla del HSR),
+|     con el balón en juego. Sale del GPS a 10 Hz.
+|   · El balón = las acciones de Opta (al segundo), con el pase llevado a su punto
+|     final; entre dos acciones a ≤ 6 s se interpola. Sin balón a ≤ 2 s, la carrera
+|     no se clasifica por el balón (no se adivina).
+|   · Con balón nuestro (Hudl) y él sin el balón (Opta):
+|       ruptura      = hacia delante ≥ 8 m, más de frente que de lado, acaba en campo
+|                      rival y por delante del balón (ataque al espacio);
+|       apoyo        = se acerca al balón ≥ 5 m (para ofrecerse);
+|       lateral      = más de lado que de frente, ≥ 6 m (abrir, arrastrar);
+|       se suma      = hacia delante ≥ 8 m por detrás del balón (incorporación).
+|     Con él con el balón: conducción.
+|   · Con balón suyo: repliegue = hacia nuestra portería ≥ 8 m, más de frente que de
+|     lado; presión = se acerca al balón ≥ 5 m y acaba a ≤ 10 m de él.
+|   · Desenlace con Opta: recibe (pase bueno a él), le buscan (pase de un compañero
+|     que acaba a ≤ 10 m de donde termina, o a él), remata, llega al área; el
+|     repliegue acaba por detrás del balón; la presión acaba en robo nuestro.
+|   · Presión tras pérdida, pérdida a pérdida: los que estaban a ≤ 25 m del balón,
+|     si cierran ≥ 3 m y llegan a ≤ 8 m en 5 s (o cierran 5 m a alta intensidad),
+|     su tiempo de reacción y si recuperamos en 8 s.
+*/
+const ACC_COD = { ruptura: "R", apoyo: "A", lateral: "L", suma: "S", conduccion: "C", repliegue: "P", presion: "Q", otra: "O" };
+const MXU = LARGO / 100;
+const MYU = ANCHO / 100;
+const metrosEntre = (a, b) => Math.hypot((a[0] - b[0]) * MXU, (a[1] - b[1]) * MYU);
+/* La pista del balón: cada acción de Opta en nuestro campo; el pase, también en su punto final. */
+const pistaBalon = [];
+for (let q = 0; q < eventos.length; q++) {
+  const ev = eventos[q];
+  if (ev.x == null) continue;
+  const nos = ev.teamId === CASTILLA;
+  const t = horaDeOpta(ev.parte, ev.segundo) + 0.5;
+  pistaBalon.push({ t, parte: ev.parte, x: nos ? ev.x : 100 - ev.x, y: nos ? ev.y : 100 - ev.y });
+  if (ev.tipo === "Pass" && ev.finX != null) {
+    const sig = eventos.slice(q + 1).find((e2) => e2.x != null);
+    const tSig = sig && sig.parte === ev.parte ? horaDeOpta(sig.parte, sig.segundo) + 0.5 : t + 3;
+    pistaBalon.push({ t: Math.min(t + 1.2, Math.max(t + 0.3, tSig - 0.1)), parte: ev.parte, x: nos ? ev.finX : 100 - ev.finX, y: nos ? ev.finY : 100 - ev.finY });
+  }
+}
+pistaBalon.sort((a, b) => a.t - b.t);
+const balonEn = (t) => {
+  let lo = 0;
+  let hi = pistaBalon.length - 1;
+  if (hi < 0) return null;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (pistaBalon[m].t <= t) lo = m;
+    else hi = m;
+  }
+  const a = pistaBalon[lo].t <= t ? pistaBalon[lo] : null;
+  const b = pistaBalon[hi].t > t ? pistaBalon[hi] : pistaBalon[lo].t > t ? pistaBalon[lo] : null;
+  if (a && b && a.parte === b.parte && b.t - a.t <= 6) {
+    const f = (t - a.t) / Math.max(0.01, b.t - a.t);
+    return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f];
+  }
+  if (a && t - a.t <= 2) return [a.x, a.y];
+  if (b && b.t - t <= 2) return [b.x, b.y];
+  return null;
+};
+const idxRes = new Map(res.map((r, i) => [r.playerId, i]));
+const eventosT = eventos.map((ev) => ({ ev, t: horaDeOpta(ev.parte, ev.segundo) + 0.5 }));
+const eventosEntre = (a, b) => eventosT.filter((x) => x.t >= a && x.t <= b).map((x) => x.ev);
+const RECUPERA = new Set(["BallRecovery", "Interception", "Tackle"]);
+const anclaVideo = (parte, tGps) => {
+  const ideal = optaDe(parte, tGps);
+  let mejor = null;
+  for (const ev of eventos) {
+    if (ev.parte !== parte) continue;
+    const d = Math.abs(ev.segundo - ideal);
+    if (!mejor || d < mejor.d) mejor = { d, s: ev.segundo };
+  }
+  return mejor && mejor.d <= 4 ? [mejor.s, 1] : [Math.max(BASE[parte] + 1, ideal), 0];
+};
+const acciones = [];
+let carrerasTot = 0;
+let carrerasConBalon = 0;
+for (const { r, g, v } of fiables) {
+  if (r.puesto === "Goalkeeper" || !v) continue;
+  const ji = idxRes.get(r.playerId);
+  const balonMio = balonDe.get(r.playerId);
+  let corre = null;
+  const cierra = () => {
+    const c = corre;
+    corre = null;
+    if (!c || c.n < HZ) return;
+    const parte = parteDeTick(c.kA);
+    if (parteDeTick(c.kB) !== parte) return;
+    const jA = muestra(g, t0Linea + c.kA / HZ);
+    const jB = muestra(g, t0Linea + c.kB / HZ);
+    if (jA < 0 || jB < 0) return;
+    carrerasTot++;
+    const p0 = alCampo(g, jA, parte);
+    const p1 = alCampo(g, jB, parte);
+    const tA = t0Linea + c.kA / HZ;
+    const tB = t0Linea + c.kB / HZ;
+    const bA = balonEn(tA);
+    const bB = balonEn(tB);
+    if (bA && bB) carrerasConBalon++;
+    const dx = (p1[0] - p0[0]) * MXU;
+    const dy = (p1[1] - p0[1]) * MYU;
+    const nuestra = c.nos > c.suya && c.nos >= c.n * 0.6;
+    const suya = c.suya > c.nos && c.suya >= c.n * 0.6;
+    const cierraBalon = bA && bB ? metrosEntre(p0, bA) - metrosEntre(p1, bB) : null;
+    let tipo = "otra";
+    let bits = 0;
+    const evs = eventosEntre(tA - 0.5, tB + 3);
+    if (nuestra) {
+      if (c.conmigo >= c.n * 0.3) tipo = "conduccion";
+      else if (dx >= 8 && dx >= Math.abs(dy) && p1[0] >= 50 && bB && p1[0] >= bB[0] + 2) tipo = "ruptura";
+      else if (cierraBalon != null && cierraBalon >= 5 && dx < 3) tipo = "apoyo";
+      else if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) >= 6) tipo = "lateral";
+      else if (dx >= 8 && dx >= Math.abs(dy)) tipo = "suma";
+      if (evs.some((ev) => ev.tipo === "Pass" && ev.ok && ev.receptorId === r.playerId)) bits |= 1;
+      if (evs.some((ev) => ev.teamId === CASTILLA && ev.jugadorId !== r.playerId && (ev.tipo === "Pass" || ev.tipo === "OffsidePass") && (ev.receptorId === r.playerId || (ev.finX != null && metrosEntre([ev.finX, ev.finY], p1) <= 10)))) bits |= 2;
+      if (evs.some((ev) => ev.jugadorId === r.playerId && TIRO.has(ev.tipo))) bits |= 4;
+      if (p1[0] >= 83 && p1[1] >= 21 && p1[1] <= 79) bits |= 8;
+      if (evs.some((ev) => ev.tipo === "OffsidePass" && ev.teamId === CASTILLA && ev.finX != null && metrosEntre([ev.finX, ev.finY], p1) <= 10)) bits |= 128;
+    } else if (suya) {
+      if (dx <= -8 && -dx >= Math.abs(dy)) {
+        tipo = "repliegue";
+        if (bB && p1[0] < bB[0]) bits |= 16;
+      } else if (cierraBalon != null && cierraBalon >= 5 && bB && metrosEntre(p1, bB) <= 10) tipo = "presion";
+      if (evs.some((ev) => ev.jugadorId === r.playerId && RECUPERA.has(ev.tipo))) bits |= 32;
+      const kFin = Math.min(N - 1, c.kB + 5 * HZ);
+      for (let k = c.kB; k <= kFin; k++) if (pos[k] === 1 && fase[k] === 2) { bits |= 64; break; }
+    }
+    if (tipo === "otra") return;
+    const [vid, exacto] = anclaVideo(parte, tA + 1);
+    acciones.push([
+      ACC_COD[tipo],
+      ji,
+      parte,
+      optaDe(parte, tA),
+      Math.round(p0[0] * 10) / 10,
+      Math.round(p0[1] * 10) / 10,
+      Math.round(p1[0] * 10) / 10,
+      Math.round(p1[1] * 10) / 10,
+      Math.round(c.vmax * 10) / 10,
+      Math.round(c.m),
+      c.nSprint >= HZ ? 1 : 0,
+      faseDe(c.kA),
+      bits,
+      vid,
+      exacto,
+      Math.round(((c.kB - c.kA + 1) / HZ) * 10) / 10,
+    ]);
+  };
+  for (let k = Math.max(1, tick(v[0])); k <= Math.min(N - 1, tick(v[1])); k++) {
+    const j = fase[k] === 2 ? muestra(g, t0Linea + k / HZ) : -1;
+    const vv = j >= 1 && g.v[j] <= V_IMPOSIBLE ? g.v[j] : 0;
+    if (vv > HSR) {
+      corre ??= { kA: k, kB: k, n: 0, nSprint: 0, vmax: 0, m: 0, nos: 0, suya: 0, conmigo: 0 };
+      corre.kB = k;
+      corre.n++;
+      if (vv >= SPRINT) corre.nSprint++;
+      const v5 = vSuave(g, j);
+      if (v5 > corre.vmax) corre.vmax = v5;
+      corre.m += pasoM(g, j);
+      if (pos[k] === 1) corre.nos++;
+      else if (pos[k] === 2) corre.suya++;
+      if (balonMio?.[k]) corre.conmigo++;
+    } else if (corre) cierra();
+  }
+  cierra();
+}
+/* Presión tras pérdida, pérdida a pérdida. */
+const presionTP = [];
+const porJugadorTP = new Map();
+for (const c of cambiosDueno.filter((x) => x.a === "perdida")) {
+  const t = t0Linea + c.k / HZ;
+  const parte = parteDeTick(c.k);
+  const b0 = balonEn(t);
+  if (!b0) continue;
+  /* ¿Recuperamos en 8 s? El primer tick con balón nuestro sostenido 2 s. */
+  let recup = null;
+  for (let s = 0; s <= 8 * HZ && c.k + s < N; s++) {
+    const k = c.k + s;
+    if (fase[k] !== 2) break;
+    if (pos[k] === 1) {
+      let dura = 0;
+      while (k + dura < N && pos[k + dura] === 1 && dura < 2 * HZ) dura++;
+      if (dura >= 2 * HZ) {
+        recup = Math.round((s / HZ) * 10) / 10;
+        break;
+      }
+    }
+  }
+  const quien = [];
+  for (const { r, g, v } of fiables) {
+    if (r.puesto === "Goalkeeper" || !v || t < v[0] || t > v[1]) continue;
+    const j0 = muestra(g, t);
+    if (j0 < 0) continue;
+    const p0 = alCampo(g, j0, parte);
+    const d0 = metrosEntre(p0, b0);
+    if (d0 > 25) continue;
+    let dMin = d0;
+    let vPico = 0;
+    /* Llega: segundos hasta estar a ≤ 8 m del balón (0 si ya lo estaba). Cierra3: metros que cierra en los 3 primeros segundos. */
+    let llega = d0 <= 8 ? 0 : null;
+    let d3 = d0;
+    for (let s = 1; s <= 5 * HZ; s++) {
+      const k = c.k + s;
+      if (k >= N || fase[k] !== 2) break;
+      const j = muestra(g, t0Linea + k / HZ);
+      if (j < 0) continue;
+      const bb = balonEn(t0Linea + k / HZ);
+      if (!bb) continue;
+      const d = metrosEntre(alCampo(g, j, parte), bb);
+      if (d < dMin) dMin = d;
+      const vv = g.v[j] <= V_IMPOSIBLE ? vSuave(g, j) : 0;
+      if (vv > vPico) vPico = vv;
+      if (llega == null && d <= 8) llega = Math.round((s / HZ) * 10) / 10;
+      if (s <= 3 * HZ) d3 = Math.min(d3, d);
+    }
+    const cierraM = d0 - dMin;
+    const presiona = (cierraM >= 3 && dMin <= 8) || (cierraM >= 5 && vPico >= HSR);
+    const recEl = eventosEntre(t - 0.5, t + 8).some((ev) => ev.jugadorId === r.playerId && RECUPERA.has(ev.tipo));
+    const ji = idxRes.get(r.playerId);
+    const acc = porJugadorTP.get(ji) ?? { cerca: 0, presiona: 0, llegadas: [], cierres: [], recupera: 0, recuperaEl: 0, vPico: 0 };
+    acc.cerca++;
+    if (presiona) {
+      acc.presiona++;
+      if (llega != null && d0 > 8) acc.llegadas.push(llega);
+      acc.cierres.push(d0 - d3);
+      if (recup != null) acc.recupera++;
+      quien.push(ji);
+    }
+    if (recEl) acc.recuperaEl++;
+    if (vPico > acc.vPico) acc.vPico = vPico;
+    porJugadorTP.set(ji, acc);
+  }
+  const [vid, exacto] = anclaVideo(parte, t + 1);
+  presionTP.push([parte, optaDe(parte, t), Math.round(b0[0]), Math.round(b0[1]), recup, quien, vid, exacto]);
+}
+const tpJugadores = Object.fromEntries(
+  [...porJugadorTP.entries()].map(([ji, a]) => [ji, { cerca: a.cerca, presiona: a.presiona, llega: a.llegadas.length ? Math.round(mediana(a.llegadas) * 10) / 10 : null, cierra3: a.cierres.length ? Math.round(mediana(a.cierres) * 10) / 10 : null, recupera: a.recupera, recuperaEl: a.recuperaEl, vPico: Math.round(a.vPico * 10) / 10 }]),
+);
+const cuentaAcc = (cod) => acciones.filter((x) => x[0] === cod).length;
+controles.acciones = {
+  carreras: carrerasTot,
+  conBalonPct: carrerasTot ? Math.round((carrerasConBalon / carrerasTot) * 100) : null,
+  clasificadas: acciones.length,
+  perdidasConBalon: presionTP.length,
+  perdidas: cambiosDueno.filter((x) => x.a === "perdida").length,
+};
+informe.acciones = {
+  version: 1,
+  orden: ["tipo", "jugador", "parte", "seg", "x0", "y0", "x1", "y1", "vmax", "metros", "sprint", "fase", "bits", "video", "videoExacto", "dura"],
+  bits: { recibe: 1, buscada: 2, remata: 4, area: 8, porDetras: 16, recuperaEl: 32, recuperamos: 64, fueraDeJuego: 128 },
+  lista: acciones,
+  presionTrasPerdida: { perdidas: presionTP, jugadores: tpJugadores },
+};
+console.log(
+  `Acciones: ${carrerasTot} carreras a alta intensidad (${controles.acciones.conBalonPct} % con el balón de Opta al lado) · rupturas ${cuentaAcc("R")} · apoyos ${cuentaAcc("A")} · laterales ${cuentaAcc("L")} · se suma ${cuentaAcc("S")} · conducciones ${cuentaAcc("C")} · repliegues ${cuentaAcc("P")} · presiones ${cuentaAcc("Q")} · presión tras pérdida en ${presionTP.length} pérdidas (${presionTP.filter((x) => x[4] != null).length} recuperadas en 8 s)`,
+);
 if (SALIDA) fs.writeFileSync(SALIDA.replace(/\.json$/i, "") + "-secuencias.json", JSON.stringify(docSecuencias));
 if (SALIDA) fs.writeFileSync(SALIDA, JSON.stringify(informe));
 if (VER) fin(0, `relojes cuadrados y ${res.filter((r) => r.jugo).length} jugadores calculados (sin guardar)`);
@@ -1391,7 +1704,30 @@ const resumen = {
   jugadores: Object.fromEntries(
     res
       .filter((r) => r.jugo && r.fiable)
-      .map((r) => [r.playerId, { min: r.momentos.total.min, m: r.momentos.total.m, mMin: r.momentos.total.mMin, hsr: r.momentos.total.hsr, hmld: r.momentos.total.hmld, sprints: r.momentos.total.sprints, vmax: r.momentos.total.vmax }]),
+      .map((r) => {
+        /* Las acciones de la temporada (03/12/2026): se suman jornada a jornada en la pantalla. */
+        const ji = idxRes.get(r.playerId);
+        const mias = acciones.filter((x) => x[1] === ji);
+        const de = (c) => mias.filter((x) => x[0] === c);
+        const tp = tpJugadores[ji];
+        const acc = {
+          R: de("R").length,
+          Rrec: de("R").filter((x) => x[12] & 1).length,
+          A: de("A").length,
+          L: de("L").length,
+          S: de("S").length,
+          C: de("C").length,
+          P: de("P").length,
+          Pdet: de("P").filter((x) => x[12] & 16).length,
+          Q: de("Q").length,
+          area: mias.filter((x) => x[12] & 8).length,
+          vR: de("R").reduce((m, x) => Math.max(m, x[8]), 0),
+          tpCerca: tp?.cerca ?? 0,
+          tpPresiona: tp?.presiona ?? 0,
+          tpRecupera: tp?.recupera ?? 0,
+        };
+        return [r.playerId, { nombre: r.nombre, min: r.momentos.total.min, m: r.momentos.total.m, mMin: r.momentos.total.mMin, hsr: r.momentos.total.hsr, hmld: r.momentos.total.hmld, sprints: r.momentos.total.sprints, vmax: r.momentos.total.vmax, acc }];
+      }),
   ),
 };
 const fila = { partido: PARTIDO, jornada, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho, resumen };

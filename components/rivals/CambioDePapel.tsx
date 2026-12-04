@@ -135,11 +135,11 @@ function Tira({ l }: { l: Lectura }) {
   return (
     <section id="x-idea-2127719725790617772-1" className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/40">
+        <h3 className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/40">
           <Footprints size={12} className="text-[#C8A96B]" />
           ¿Ha cambiado de papel? · últimos {PARTIDOS_PAPEL} frente al resto
         </h3>
-        <span className="text-[10px] text-white/40">
+        <span className="text-[11px] text-white/40">
           Opta · {u.partidos} {u.partidos === 1 ? "partido" : "partidos"}, {u.minutos}′{tramoFechas}
         </span>
       </header>
@@ -164,7 +164,7 @@ function Tira({ l }: { l: Lectura }) {
             const hay = r.partidos > 0 && Math.abs(dif) >= (f.d === 1 ? 0.05 : 0.005);
             return (
               <div key={f.nombre} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">{f.nombre}</p>
+                <p className="text-[11px] uppercase tracking-[0.14em] text-white/40">{f.nombre}</p>
                 <div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <span className="text-lg font-semibold tabular-nums text-white">{coma(f.u, f.d)}</span>
                   {hay && (
@@ -173,11 +173,11 @@ function Tira({ l }: { l: Lectura }) {
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-white/45">últimos {u.partidos} · {f.nota(u)}</p>
+                <p className="text-[11px] text-white/45">últimos {u.partidos} · {f.nota(u)}</p>
                 {r.partidos > 0 && (
                   <p className="mt-1 text-[11px] tabular-nums text-white/60">
                     Resto <span className="font-semibold text-white/80">{coma(f.r, f.d)}</span>
-                    <span className="text-[10px] text-white/40"> · {r.partidos} partidos, {r.minutos}′ · {f.nota(r)}</span>
+                    <span className="text-[11px] text-white/40"> · {r.partidos} partidos, {r.minutos}′ · {f.nota(r)}</span>
                   </p>
                 )}
               </div>
@@ -195,7 +195,7 @@ function Tira({ l }: { l: Lectura }) {
         </div>
       </div>
 
-      <p className="mt-3 text-[10px] text-white/35">
+      <p className="mt-3 text-[11px] text-white/35">
         Últimos = los {PARTIDOS_PAPEL} últimos partidos en los que ha jugado; resto = el resto de su temporada, sin esos {PARTIDOS_PAPEL}. ▲▼ = últimos menos resto. «Llega más al área» si sus toques en el área/90 o sus remates/90 suben un {Math.round(CAMBIO_RELATIVO * 100)} % y al menos {coma(CAMBIO_MINIMO.area, 1)} toques o {coma(CAMBIO_MINIMO.remates, 1)} remates más por 90, sin que el otro caiga; «juega más atrás», al revés. Con menos de {MINUTOS_ULTIMOS_PAPEL}′ en los últimos o {MINUTOS_RESTO_PAPEL}′ en el resto no se etiqueta. Opta no da los toques por tercios partido a partido de toda la categoría: los mapas son de sus remates (sin penaltis), más intensos donde más remata por 90.
       </p>
     </section>
@@ -228,7 +228,7 @@ function Mapa({ titulo, t, celdas, tope }: { titulo: string; t: TramoPapel; celd
   const lejos = t.tiros.filter((s) => s.x < 50).length;
   return (
     <figure className="min-w-0">
-      <figcaption className="mb-1 text-[10px] uppercase tracking-[0.14em] text-white/45">{titulo}</figcaption>
+      <figcaption className="mb-1 text-[11px] uppercase tracking-[0.14em] text-white/45">{titulo}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Mapa de remates · ${titulo}`}>
         <rect x={0} y={0} width={W} height={H} fill={tinta(0.03)} stroke={tinta(0.25)} />
         {celdas.map((v, i) => {
@@ -260,7 +260,7 @@ function Mapa({ titulo, t, celdas, tope }: { titulo: string; t: TramoPapel; celd
             <circle key={i} cx={cx(s.y)} cy={cy(s.x)} r={1.2 + Math.min(2.5, s.xG * 6)} fill={tinta(0.85)} fillOpacity={0.7} />
           ))}
       </svg>
-      <p className="mt-1 text-[10px] text-white/45">
+      <p className="mt-1 text-[11px] text-white/45">
         {t.tiros.length} {t.tiros.length === 1 ? "remate" : "remates"} en {t.minutos}′{lejos ? ` · ${lejos} desde su campo` : ""}
       </p>
     </figure>

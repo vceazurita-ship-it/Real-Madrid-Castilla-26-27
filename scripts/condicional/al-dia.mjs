@@ -116,5 +116,21 @@ for (const carpeta of carpetas) {
   process.stdout.write(r.stdout ?? "");
   const linea = (r.stdout ?? "").match(/RESUMEN: (.*)/)?.[1] ?? `terminó con código ${r.status}`;
   resumen.push(`${nombre}: ${r.status === 0 ? "publicado" : r.status === 3 ? "SIN CERTEZA, no se publica" : "falló"} · ${linea}`);
+  /* Cada jornada nueva, un aviso con los enlaces (03/12/2026): lo que hay que mirar sin entrar a buscarlo. */
+  if (r.status === 0 && !previo) {
+    const salida = r.stdout ?? "";
+    const acc = salida.match(/Acciones: (.*)/)?.[1] ?? "";
+    const web = process.env.WEB_PUBLICA || "https://rmcf-castilla.onrender.com";
+    const texto = [
+      `El GPS de la jornada (${nombre}, contra ${rival}) ya está en Condicional.`,
+      acc ? `Acciones: ${acc}.` : "",
+      `Equipo: ${web}/condicional?partido=${partido}`,
+      `Acciones (rupturas, presión tras pérdida, repliegues…): ${web}/condicional?partido=${partido}&vista=acciones`,
+      `Jugadas con su vídeo: ${web}/condicional?partido=${partido}&vista=secuencias`,
+      `Cómo se calcula y sus pruebas: ${web}/condicional?partido=${partido}&vista=metodo`,
+    ].filter(Boolean).join("\n");
+    const para = process.env.AVISO_CONDICIONAL || "v.ceazurita@gmail.com";
+    spawnSync(process.execPath, ["scripts/aviso-correo.mjs", para, `Condicional: ${nombre} listo`, texto], { cwd: REPO, stdio: "inherit" });
+  }
 }
 fin(resumen.join(" | "));

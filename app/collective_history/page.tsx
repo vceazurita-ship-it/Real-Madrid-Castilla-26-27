@@ -74,7 +74,7 @@ function RachaPartidos({
               <span className="text-[11px] font-semibold">{uno.gf}-{uno.gc}</span>
             </span>
             {/* 30/11/2026 (jueces): el rival de cada casilla, según el mando Escudo · Nombre · Ambos. */}
-            <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} corto lado={16} className="max-w-full flex-col" textoClassName="max-w-[52px] text-[10px] leading-tight text-white/65" />
+            <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} corto lado={16} className="max-w-full flex-col" textoClassName="max-w-[52px] text-[11px] leading-tight text-white/65" />
             {puestos?.has(uno.jornada) ? (
               <span className="text-[11px] font-semibold tabular-nums" style={{ color: "var(--rmcf-gold-ink)" }}>
                 {puestos.get(uno.jornada)}º
@@ -983,7 +983,7 @@ useEffect(() => {
                         <th className="px-3 py-3 font-medium sm:px-4">
                           Rival
                           {conPuestoRival ? (
-                            <span className="block text-[10px] font-normal normal-case tracking-normal text-white/50">y su puesto tras esa jornada</span>
+                            <span className="block text-[11px] font-normal normal-case tracking-normal text-white/50">y su puesto tras esa jornada</span>
                           ) : null}
                         </th>
                         <th className="hidden px-4 py-3 font-medium sm:table-cell">Campo</th>
@@ -995,14 +995,14 @@ useEffect(() => {
                           <span className="sm:hidden">Pts</span>
                           <span className="hidden sm:inline">Puntos</span>
                           {/* 08/11/2026: el sentido, como en el resto de tablas. */}
-                          <span className="hidden text-[10px] font-normal normal-case tracking-normal text-white/50 sm:block">▲ más es mejor</span>
+                          <span className="hidden text-[11px] font-normal normal-case tracking-normal text-white/50 sm:block">▲ más es mejor</span>
                         </th>
                         <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">Acumulados</th>
                         {liga.acumuladaLiga.size > 0 ? (
                           <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">
                             Media liga
                             {liga.equipos > 0 ? (
-                              <span className="block text-[10px] font-normal normal-case tracking-normal text-white/50">
+                              <span className="block text-[11px] font-normal normal-case tracking-normal text-white/50">
                                 puntos acumulados de media de los {liga.equipos} equipos tras cada jornada
                               </span>
                             ) : null}

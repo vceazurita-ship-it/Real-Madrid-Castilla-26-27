@@ -4772,7 +4772,7 @@ export default function RivalPlayersPage() {
                       >
                         {gruposDeFiltro.map((group) => (
                           <div key={group.tone} className="min-w-0">
-                            <span className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-white/25">
+                            <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
                               {group.label}
                             </span>
 
@@ -4920,11 +4920,11 @@ export default function RivalPlayersPage() {
                                       {group.slot.code}
                                     </span>
 
-                                    <span className="min-w-0 truncate text-[10px] uppercase tracking-[0.18em] text-white/40">
+                                    <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.18em] text-white/40">
                                       {group.slot.label}
                                     </span>
 
-                                    <span className="ml-auto shrink-0 text-[10px] text-white/25">
+                                    <span className="ml-auto shrink-0 text-[11px] text-white/25">
                                       {group.players.length}
                                     </span>
                                   </div>
@@ -6137,7 +6137,7 @@ export default function RivalPlayersPage() {
 
                     {editForm["2º POSICIÓN"] &&
                       editForm["2º POSICIÓN"] !== "." && (
-                        <span className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-white/40">
+                        <span className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[11px] text-white/40">
                           2ª {editForm["2º POSICIÓN"]}
                         </span>
                       )}
@@ -6180,7 +6180,7 @@ export default function RivalPlayersPage() {
                 <div className="flex shrink-0 flex-col gap-3 md:w-52">
                   {onceDelJugador && (
                     <div className="rounded-2xl border border-white/10 bg-[#0B0F14] p-3">
-                      <p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-white/35">
+                      <p className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/35">
                         Once probable
                       </p>
 
@@ -6342,7 +6342,7 @@ export default function RivalPlayersPage() {
                   data-export-hide
                   className="min-w-0 border-b border-white/10 bg-[#0B0F14]/60 p-3 sm:p-4 md:p-6"
                 >
-                  <p className="mb-4 text-[10px] uppercase tracking-[0.2em] text-white/35">
+                  <p className="mb-4 text-[11px] uppercase tracking-[0.2em] text-white/35">
                     Datos del jugador
                   </p>
 
@@ -6906,7 +6906,7 @@ function EtiquetasDialog({
         {/* LO ELEGIDO */}
 
         <div className="min-w-0 overflow-y-auto p-4">
-          <span className="mb-2 block text-[10px] uppercase tracking-[0.2em] text-white/25">
+          <span className="mb-2 block text-[11px] uppercase tracking-[0.2em] text-white/25">
             Puestas
           </span>
 
@@ -6939,7 +6939,7 @@ function EtiquetasDialog({
           <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
             {catalogo.map((group) => (
               <div key={group.key}>
-                <span className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-white/25">
+                <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
                   {group.label}
                 </span>
 
@@ -7376,7 +7376,7 @@ function PlayerRow({
             {baseEtiquetas && (
               <span
                 title="Sobre cuántos partidos suyos de esta temporada se han puesto las etiquetas (BeSoccer)"
-                className="shrink-0 whitespace-nowrap text-[10px] text-white/45"
+                className="shrink-0 whitespace-nowrap text-[11px] text-white/45"
               >
                 {baseEtiquetas}
               </span>
@@ -8738,7 +8738,7 @@ function TagPicker({
           >
             {catalogo.map((group) => (
               <div key={group.key}>
-                <span className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-white/25">
+                <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
                   {group.label}
                 </span>
 
@@ -8788,7 +8788,7 @@ function TagPicker({
           Etiquetas
 
           {parsed.tags.length > 0 && (
-            <span className="rounded-full bg-white/[0.06] px-1.5 text-[10px] text-white/40">
+            <span className="rounded-full bg-white/[0.06] px-1.5 text-[11px] text-white/40">
               {parsed.tags.length}
             </span>
           )}
@@ -8815,7 +8815,7 @@ function TagPicker({
         <div className="space-y-2.5">
           {elegidasPorGrupo.map((group) => (
             <div key={group.tone}>
-              <span className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-white/25">
+              <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
                 {group.label}
               </span>
 
@@ -8854,7 +8854,7 @@ function TagPicker({
         >
           {catalogo.map((group) => (
             <div key={group.key}>
-              <span className="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-white/25">
+              <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
                 {group.label}
               </span>
 
@@ -10193,7 +10193,7 @@ function TacticalPitch({
               | salía y pisaba a la de al lado.
               */
               <span
-                className={`siempre-oscuro mt-0.5 rounded bg-black/75 px-1 text-center font-semibold leading-tight ${compact ? "text-[10px]" : "whitespace-nowrap text-[12px]"}`}
+                className={`siempre-oscuro mt-0.5 rounded bg-black/75 px-1 text-center font-semibold leading-tight ${compact ? "text-[11px]" : "whitespace-nowrap text-[12px]"}`}
                 style={compact ? { maxWidth: nameWidth } : undefined}
                 title={`Muestra corta: ${corta} en Wyscout (menos de 450′)`}
               >

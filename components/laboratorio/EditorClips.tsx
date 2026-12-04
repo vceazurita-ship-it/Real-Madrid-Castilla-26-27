@@ -457,7 +457,7 @@ export function EditorClips({
                       )}
                       <p className="truncate text-[11.5px] text-white/55">
                         {[c.rival ? `vs ${c.rival}` : "", fechaCorta(c.fecha), `${minuto(c.segundo)}`].filter(Boolean).join(" · ")}
-                        {c.nuevo && !enMontaje(c) ? <span className="ml-1.5 rounded-full border border-sky-300/40 px-1.5 text-[10px] text-sky-200">nuevo: se corta al montar</span> : null}
+                        {c.nuevo && !enMontaje(c) ? <span className="ml-1.5 rounded-full border border-sky-300/40 px-1.5 text-[11px] text-sky-200">nuevo: se corta al montar</span> : null}
                         {c.punto ? <span className="ml-1.5 text-[#E2CB94]">· jugador marcado</span> : c.sinJugador ? <span className="ml-1.5 text-white/45">· no se le ve</span> : !c.fuera ? <span className="ml-1.5 text-amber-200/90">· sin marcar</span> : null}
                       </p>
                       {/* Los efectos del vídeo del canal, sólo en los clips con el jugador marcado */}

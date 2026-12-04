@@ -94,7 +94,30 @@ export type Controles = {
   cambiosOpta?: { n: number; conOpta: number; pct: number | null };
   brecha?: { n: number; mediana: number | null; ic90: [number, number] | null; aFavor: number };
   secuencias?: { n: number; dudosas: number; videoExacto: number };
+  acciones?: { carreras: number; conBalonPct: number | null; clasificadas: number; perdidasConBalon: number; perdidas: number };
+  catapult?: { n: number; peor: number; jugadores: { nombre: string; catapult: number; nuestra: number; dif: number }[] };
 };
+
+/**
+ * Las acciones (03/12/2026): rupturas, desmarques, conducciones, presión y
+ * repliegues. Cada una, un array en el orden de `orden`:
+ * [tipo, jugador (índice en jugadores), parte, seg de Opta, x0, y0, x1, y1,
+ *  vmax, metros, sprint 0/1, fase 1-6, bits, segundo del vídeo, vídeo exacto 0/1, duración].
+ */
+export type CodAccion = "R" | "A" | "L" | "S" | "C" | "P" | "Q";
+export type AccionCruda = [CodAccion, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+export type AccionesPartido = {
+  version: number;
+  orden: string[];
+  bits: Record<string, number>;
+  lista: AccionCruda[];
+  presionTrasPerdida: {
+    /** [parte, seg, x, y, recuperamos en s | null, quiénes presionan (índices), segundo del vídeo, exacto]. */
+    perdidas: [number, number, number, number, number | null, number[], number, number][];
+    jugadores: Record<string, { cerca: number; presiona: number; llega: number | null; cierra3: number | null; recupera: number; recuperaEl: number; vPico: number }>;
+  };
+};
+export type AccTemporada = { R: number; Rrec: number; A: number; L: number; S: number; C: number; P: number; Pdet: number; Q: number; area: number; vR: number; tpCerca: number; tpPresiona: number; tpRecupera: number };
 
 export type PartidoCondicional = {
   partido: string;
@@ -111,6 +134,7 @@ export type PartidoCondicional = {
   relojes: { gpsOpta: RelojGpsOpta[]; optaHudl: Record<string, { s: number; cuadran: number; n: number; alAzar?: number }>; pruebas?: PruebasReloj };
   /** Controles fuera del ajuste (03/12/2026, auditoría). */
   controles?: Controles;
+  acciones?: AccionesPartido;
   reglas: { bandas: number[]; hsr: number; sprint: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number; potenciaAlta?: number };
   momentos: Record<ClaveMomento, string>;
   /** linea: [parte, minuto, segundos con balón, sin balón, parado]. */
@@ -134,7 +158,7 @@ export type ResumenPartido = {
   conMin: number | null;
   sinMin: number | null;
   transDefHmld: number | null;
-  jugadores?: Record<string, { min: number; m: number; mMin: number; hsr: number; hmld?: number; sprints: number; vmax: number }>;
+  jugadores?: Record<string, { min: number; m: number; mMin: number; hsr: number; hmld?: number; sprints: number; vmax: number; nombre?: string; acc?: AccTemporada }>;
 };
 export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string; resumen?: ResumenPartido };
 export type IndiceCondicional = { partidos: FilaIndice[] };

@@ -108,11 +108,11 @@ function Tarjeta({ l }: { l: LecturaPortero }) {
   return (
     <section id="x-idea-2127708027004555531-1" className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/40">
+        <h3 className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/40">
           <Hand size={12} className="text-[#C8A96B]" />
           Tiros que recibe · goles que evita · contra los porteros de la categoría
         </h3>
-        <span className="text-[10px] text-white/40">Opta · esta temporada · {yo.minutos}′</span>
+        <span className="text-[11px] text-white/40">Opta · esta temporada · {yo.minutos}′</span>
       </header>
 
       {c && (
@@ -156,14 +156,14 @@ function Tarjeta({ l }: { l: LecturaPortero }) {
               const pl = l.liga.total ? Math.round((l.liga[z.k] / l.liga.total) * 100) : 0;
               return (
                 <div key={z.k} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                  <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">{z.nombre}</p>
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-white/40">{z.nombre}</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums text-white">
                     {n} <span className="text-[11px] font-normal text-white/55">· {p} %</span>
                   </p>
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                     <div className="h-full rounded-full bg-[#C8A96B]" style={{ width: `${p}%` }} />
                   </div>
-                  <p className="mt-1 text-[10px] text-white/45">categoría {pl} %</p>
+                  <p className="mt-1 text-[11px] text-white/45">categoría {pl} %</p>
                 </div>
               );
             })}
@@ -172,7 +172,7 @@ function Tarjeta({ l }: { l: LecturaPortero }) {
         </div>
       )}
 
-      <p className="mt-3 text-[10px] text-white/35">
+      <p className="mt-3 text-[11px] text-white/35">
         Cada punto gris, un portero de la categoría con {MINUTOS_PLANO}′ o más ({l.nube.length}). Remates a puerta recibidos = paradas + goles encajados. Goles evitados = lo que dan, por el golpeo, los remates a puerta que recibe menos los goles que encaja (positivo: para más de lo esperado). Las líneas discontinuas son las medianas. Las zonas de los goles salen de los remates que acaban en gol contra su equipo en los partidos que juega él.
       </p>
     </section>
@@ -182,9 +182,9 @@ function Tarjeta({ l }: { l: LecturaPortero }) {
 function Cifra({ nombre, valor, nota }: { nombre: string; valor: string; nota: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] uppercase tracking-[0.14em] text-white/40">{nombre}</dt>
+      <dt className="text-[11px] uppercase tracking-[0.14em] text-white/40">{nombre}</dt>
       <dd className="mt-0.5 text-lg font-semibold tabular-nums text-white">{valor}</dd>
-      <dd className="text-[10px] text-white/45">{nota}</dd>
+      <dd className="text-[11px] text-white/45">{nota}</dd>
     </div>
   );
 }

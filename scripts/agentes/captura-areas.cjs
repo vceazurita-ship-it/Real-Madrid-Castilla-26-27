@@ -20,6 +20,8 @@ const BASE = "http://127.0.0.1:3124";
 
 const GRUPOS = {
   portada: ["/", "/alertas", "/general"],
+  /* Ronda dirigida (03/12/2026): la portada sola, a +0,5. */
+  portadaSola: ["/"],
   planificacion: ["/microcycles", "/micro_calendar", "/laboratorio/microciclo", "/jugadores-sesion", "/analisis-entrenamiento", "/calendar_general", "/desplazamiento"],
   rival: ["/rivals", "/scout-rival-collective", "/scout-rival-individual", "/scout-rival-abp", "/scout-rival-area", "/match-preparation", "/duelos", "/pizarra-tactica"],
   abp: ["/setpieces", "/setpieces_def", "/throw-ins", "/throw-ins-def", "/abp-microciclo", "/abp-pizarra"],
@@ -55,7 +57,7 @@ const GRUPOS = {
   /* Ronda 21 (17/11/2026): las cinco pantallas a +1 (portada, plantillas, scout individual, data y apuestas). */
   cinco: ["/", "/rivals", "/scout-rival-individual", "/data-analisis", "/laboratorio/apuestas"],
   /* 03/12/2026: Condicional (GPS por momentos), a +1. */
-  condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=secuencias", "/condicional?vista=metodo"],
+  condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=acciones", "/condicional?vista=secuencias", "/condicional?vista=metodo"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
 };
 module.exports = { GRUPOS };

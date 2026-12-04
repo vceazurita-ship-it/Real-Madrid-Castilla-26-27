@@ -1569,7 +1569,7 @@ export function CodingAbpRival({
                             className={`rounded-full px-2.5 py-1 text-xs ${puesta ? "bg-[#D8B45A] font-semibold text-[#0B0F14]" : "bg-white/5 text-white/75 hover:bg-white/10"}`}
                           >
                             {enFoco && oi < 9 && (
-                              <span className={`mr-1 hidden font-mono text-[10px] sm:inline ${puesta ? "text-[#0B0F14]/60" : "text-white/40"}`}>
+                              <span className={`mr-1 hidden font-mono text-[11px] sm:inline ${puesta ? "text-[#0B0F14]/60" : "text-white/40"}`}>
                                 {oi + 1}
                               </span>
                             )}
