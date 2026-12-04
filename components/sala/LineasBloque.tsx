@@ -16,6 +16,8 @@
  * Las cuentas, en lib/sala/lineas.ts. APROXIMADO: evento a evento, no tracking.
  */
 
+import { EstructuraEquipo } from "@/components/campo/EstructuraEquipo";
+import { estructuraDe } from "@/lib/sala/estructura";
 import { useMemo, useState } from "react";
 
 import { Lineas as LineasCampo, NombreEquipo, Panel, Pastilla, S } from "@/components/sala/piezas";
@@ -115,7 +117,40 @@ export function LineasBloque({ p, t, v, suele }: { p: Partido; t: number; v: Ven
       </div>
 
       <PorPartes p={p} partes={partes} orden={orden} fase={fase} />
+
+      <EstructuraSala p={p} t={t} v={v} orden={orden} />
     </Panel>
+  );
+}
+
+/*
+| LA ESTRUCTURA (04/12/2026, el analista): con balón, la base y los que se meten
+| entre líneas por su ubicación; sin balón, las líneas según el bloque. De uno
+| de los dos equipos (se elige), con el otro como referencia.
+*/
+function EstructuraSala({ p, t, v, orden }: { p: Partido; t: number; v: Ventana; orden: Lado[] }) {
+  const [lado, setLado] = useState<Lado>(orden[1] ?? "V");
+  const e = useMemo(() => estructuraDe(p, lado, { hasta: Math.min(v.hasta, t), parte: v.parte }), [p, lado, t, v.hasta, v.parte]);
+  const otroLado: Lado = lado === "L" ? "V" : "L";
+  const eOtro = useMemo(() => estructuraDe(p, otroLado, { hasta: Math.min(v.hasta, t), parte: v.parte }), [p, otroLado, t, v.hasta, v.parte]);
+  const nombreDe = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
+  if (!e.jugadores.length) return null;
+  return (
+    <section className="mt-5 border-t pt-4" style={{ borderColor: S.borde }} aria-label="Estructura: base, entre líneas y bloques">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: S.oro }}>
+          Estructura · base, entre líneas y bloques
+        </p>
+        <div className="ml-auto flex flex-wrap gap-1.5" role="group" aria-label="Equipo">
+          {orden.map((l) => (
+            <Pastilla key={l} activa={lado === l} onClick={() => setLado(l)} titulo={`La estructura de ${nombreDe(l)}`}>
+              {nombreDe(l)}
+            </Pastilla>
+          ))}
+        </div>
+      </div>
+      <EstructuraEquipo e={e} nombre={nombreDe(lado)} nosotros={p.nuestro === lado} contra={{ nombre: nombreDe(otroLado), e: eOtro }} />
+    </section>
   );
 }
 
@@ -127,7 +162,7 @@ function ComoSeLee({ fase, nSuele }: { fase: Fase; nSuele: number }) {
       </summary>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         <li>Cada círculo es un jugador, con su dorsal, en el punto central de sus acciones {fase === "con" ? "con balón" : "defensivas"} (la mediana: la mitad de sus acciones por delante y la mitad por detrás). Cuenta el jugador con {fase === "sin" ? 4 : 5} acciones o más. El portero no entra.</li>
-        <li>Las líneas salen del puesto de Opta. Los <b>centrales</b> son los defensas del carril central; los <b>laterales</b> (círculo con trazo) van por fuera y no cuentan para la altura de la defensa, porque con balón suben hasta la altura de los medios.</li>
+        <li>Las líneas salen de <b>dónde juega cada uno</b> en este partido, no de su puesto: ordenados de atrás adelante por el centro de todas sus acciones, se reparten en tres líneas lo más juntas posible (atrás de 3 a 6). Los <b>centrales</b> son los de la línea de atrás por el carril central; los <b>laterales</b> (círculo con trazo) van por fuera y no cuentan para la altura de la defensa.</li>
         {fase === "con" ? (
           <li>
             <b>Con balón</b>: las barras verticales son los centrales, el medio y la delantera, con su altura arriba; abajo, los metros entre ellas. «Largo del equipo» va de los centrales a la delantera. Se ve cómo se coloca para atacar.

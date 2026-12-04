@@ -41,6 +41,7 @@
 import type { ResumenPartido } from "@/lib/sala/historial";
 import { bloqueDe } from "@/lib/sala/pases";
 import { type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
+import { lineasPorUbicacion } from "@/lib/sala/ubicacion";
 
 export const LARGO = 105;
 export const ANCHO = 68;
@@ -183,8 +184,16 @@ export function lineasDe(p: Partido, lado: Lado, f: Filtro, modo: Modo, minimo =
     const r = todas.get(id) ?? a;
     pre.push({ id, puesto: porPuesto, x: (mediana(a.x) * LARGO) / 100, y: (mediana(a.y) * ANCHO) / 100, n: a.x.length, xr: (mediana(r.x) * LARGO) / 100, yr: (mediana(r.y) * ANCHO) / 100 });
   }
-  /* Sin puesto: a la línea más cercana por su altura con todas sus acciones. */
-  const linea = (q: Pre): Linea => q.puesto ?? LINEAS.reduce((b, l) => (Math.abs(q.xr - PUESTO_POR_X[l]) < Math.abs(q.xr - PUESTO_POR_X[b]) ? l : b), "med" as Linea);
+  /*
+  | 04/12/2026 (el analista: «que no esté relacionado con la etiqueta de la
+  | posición sino con sus ubicaciones en el juego»): la línea de cada uno sale
+  | de dónde juega (lib/sala/estructura.ts → lineasPorUbicacion, con todas sus
+  | acciones), no de su puesto de Opta. Con menos de 6 jugadores, por puesto.
+  */
+  const porUbicacion = pre.length >= 6 ? lineasPorUbicacion(pre.map((q) => ({ id: q.id, x: q.xr }))) : null;
+  const DE_UB = { atras: "def", medio: "med", arriba: "del" } as const;
+  const linea = (q: Pre): Linea =>
+    porUbicacion?.has(q.id) ? DE_UB[porUbicacion.get(q.id)!] : q.puesto ?? LINEAS.reduce((b, l) => (Math.abs(q.xr - PUESTO_POR_X[l]) < Math.abs(q.xr - PUESTO_POR_X[b]) ? l : b), "med" as Linea);
   /* Los centrales: defensas por el carril central y no muy por delante del más retrasado. */
   const defensas = pre.filter((q) => linea(q) === "def");
   const porDentro = defensas.filter((q) => q.yr >= CARRIL[0] && q.yr <= CARRIL[1]);

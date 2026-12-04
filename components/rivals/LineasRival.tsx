@@ -16,6 +16,8 @@
  * la segunda visita no baja nada. Nada se pide hasta que el bloque asoma.
  */
 
+import { EstructuraEquipo } from "@/components/campo/EstructuraEquipo";
+import { estructuraDe, sumaEstructuras, type Estructura } from "@/lib/sala/estructura";
 import { terminado } from "@/lib/opta-archivo";
 import { useEffect, useMemo, useState } from "react";
 
@@ -32,11 +34,12 @@ import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
 type PartidoArchivo = { partido?: string; fecha?: string; equipos?: string[] };
 type Archivo = { partidos?: PartidoArchivo[] };
 /** Lo que se guarda de cada partido: quién era local y visitante y sus líneas. */
-type Resumen = { L: string; V: string; rL: ResumenLineas; rV: ResumenLineas };
+type Resumen = { L: string; V: string; rL: ResumenLineas; rV: ResumenLineas; /** 04/12/2026: la estructura (base, entre líneas, bloques) de cada uno. */ eL?: Estructura; eV?: Estructura };
 
 const PARTIDOS = 5;
 /* v2 (30/11): centrales en vez de toda la defensa y las medidas del equipo sin balón. */
-const COPIA = "lineas:rival:v2:";
+/* v3 (04/12): líneas por ubicación y la estructura de cada partido. */
+const COPIA = "lineas:rival:v3:";
 const dec = (v: number) => `${Math.round(v)} m`;
 const signo = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.round(Math.abs(d))} m`;
 
@@ -127,7 +130,7 @@ function useResumenes(ids: string[]) {
         lote.forEach((d, k) => {
           const p = d ? partidoDe(d) : null;
           if (!p || !p.eventos.length) return;
-          const r: Resumen = { L: p.local.teamId, V: p.visitante.teamId, rL: resumenLineas(p, "L"), rV: resumenLineas(p, "V") };
+          const r: Resumen = { L: p.local.teamId, V: p.visitante.teamId, rL: resumenLineas(p, "L"), rV: resumenLineas(p, "V"), eL: estructuraDe(p, "L"), eV: estructuraDe(p, "V") };
           porId.set(faltan[i + k], r);
           if (p.acabado) guarda(faltan[i + k], r);
         });
@@ -141,6 +144,18 @@ function useResumenes(ids: string[]) {
   }, [firma]);
   const listo = estado?.firma === firma && estado.hechos >= ids.length;
   return { porId: estado?.firma === firma ? estado.porId : null, listo };
+}
+
+/** La estructura de un equipo en sus partidos (el más reciente, primero). */
+function estructuraEquipo(teamId: string, ids: string[], porId: Map<string, Resumen>) {
+  const suyas: Estructura[] = [];
+  for (const id of ids) {
+    const r = porId.get(id);
+    if (!r) continue;
+    if (r.L === teamId && r.eL) suyas.push(r.eL);
+    else if (r.V === teamId && r.eV) suyas.push(r.eV);
+  }
+  return sumaEstructuras(suyas);
 }
 
 /** La media de un equipo en sus partidos. */
@@ -181,7 +196,9 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
         liga[m][k] = xs.length >= 4 ? mediana(xs) : null;
       }
     }
-    return { rival, castilla, liga, equiposLiga: otros.length };
+    const eRival = estructuraEquipo(rivalId, suyos.get(rivalId) ?? [], porId);
+    const eCastilla = suyos.has(CASTILLA_OPTA) ? estructuraEquipo(CASTILLA_OPTA, suyos.get(CASTILLA_OPTA) ?? [], porId) : null;
+    return { rival, castilla, liga, equiposLiga: otros.length, eRival, eCastilla };
   }, [porId, rivalId, suyos]);
 
   if (!datos) {
@@ -331,7 +348,7 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
         <summary className="cursor-pointer font-semibold text-white/75">Cómo se calcula</summary>
         <ul className="mt-1 list-disc space-y-0.5 pl-5">
           <li>Aproximado, no es tracking: sale del evento a evento de Opta, es decir, de dónde toca el balón o defiende cada jugador. El portero no entra.</li>
-          <li>Las líneas salen del puesto de Opta. Los centrales son los defensas del carril central. Los laterales no cuentan para la altura de la defensa, porque con balón suben hasta la altura de los medios.</li>
+          <li>Las líneas salen de dónde juega cada uno en cada partido, no de su puesto: de atrás adelante por el centro de todas sus acciones, en tres líneas lo más juntas posible (atrás de 3 a 6). Los centrales son los de la línea de atrás por el carril central; los laterales no cuentan para la altura de la defensa.</li>
           <li>
             {modo === "con"
               ? "Con balón: cada jugador se sitúa en el punto central (la mediana) de sus pases, conducciones, regates, remates y toques; cuenta con 5 acciones o más. Cada línea es la media de sus jugadores. El largo del equipo va de los centrales a la delantera."
@@ -341,6 +358,12 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
           <li>Las cifras son la media de sus últimos partidos de Opta. La liga es la mediana de los equipos de su grupo con 3 partidos o más, sin contarle a él.</li>
         </ul>
       </details>
+      {datos.eRival && (
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Su estructura · base, entre líneas y bloques ({datos.eRival.partidos} partidos)</p>
+          <EstructuraEquipo e={datos.eRival} nombre={nombreRival} contra={datos.eCastilla ? { nombre: "Castilla", e: datos.eCastilla } : null} />
+        </div>
+      )}
     </section>
   );
 }
