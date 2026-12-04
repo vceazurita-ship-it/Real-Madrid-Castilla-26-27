@@ -3037,6 +3037,8 @@ export default function RivalPlayersPage() {
 
   useEffect(() => {
     if (enlaceAtendido.current || !enlaceDirecto || !players.length) return;
+    /* Revisión 04/12: un `@portero` sin equipo espera a que haya rival elegido (si no, abría el de cualquier equipo). */
+    if (enlaceDirecto.clave.startsWith("@") && !enlaceDirecto.equipo && !selectedTeam) return;
 
     enlaceAtendido.current = true;
 

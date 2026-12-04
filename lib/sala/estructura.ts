@@ -143,8 +143,29 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
   /* 3. La franja entre líneas del rival en este partido (dónde defiende él, en nuestro campo). */
   const defRival: number[] = [];
   for (const e of p.eventos) if (e.lado === otro(lado) && vale(e) && cuenta(e, "sin")) defRival.push(xm(e));
+  /*
+  | Revisión 04/12 (juez de fútbol: «la zona queda por delante de la punta, eso no
+  | es entre líneas»): la zona va de SU línea de medios a SU defensa, con sus
+  | jugadores puestos en línea por ubicación (como los nuestros) y la mediana de
+  | sus acciones defensivas por línea. Si no da, la franja de antes (p50-p20).
+  */
+  const rivalTodas = new Map<string, number[]>();
+  const rivalDef = new Map<string, number[]>();
+  for (const e of p.eventos) {
+    if (e.lado !== otro(lado) || !vale(e) || esPortero(e.jugador)) continue;
+    const j = p.jugadores.get(e.jugador);
+    if (j && j.lado !== otro(lado)) continue;
+    if (cuenta(e, "todas")) rivalTodas.set(e.jugador, [...(rivalTodas.get(e.jugador) ?? []), xm(e)]);
+    if (cuenta(e, "sin")) rivalDef.set(e.jugador, [...(rivalDef.get(e.jugador) ?? []), xm(e)]);
+  }
+  const lineaRival = lineasPorUbicacion([...rivalTodas.entries()].filter(([, xs]) => xs.length >= MIN_ACC).map(([id, xs]) => ({ id, x: mediana(xs) })));
+  const defDe = (l: LineaUb) => [...rivalDef.entries()].filter(([id]) => lineaRival.get(id) === l).flatMap(([, xs]) => xs);
+  const suDefensa = defDe("atras");
+  const susMedios = defDe("medio");
+  const porLineas: [number, number] | null =
+    suDefensa.length >= 8 && susMedios.length >= 8 ? [LARGO - mediana(susMedios), LARGO - mediana(suDefensa)] : null;
   const zona: [number, number] =
-    defRival.length >= 20 ? [LARGO - percentil(defRival, 0.5), LARGO - percentil(defRival, 0.2)] : ZONA_FIJA;
+    porLineas && porLineas[1] > porLineas[0] ? porLineas : defRival.length >= 20 ? [LARGO - percentil(defRival, 0.5), LARGO - percentil(defRival, 0.2)] : ZONA_FIJA;
   if (zona[1] - zona[0] < 8) zona[1] = zona[0] + 8;
 
   const entre: [number, number, string][] = [];
@@ -304,7 +325,7 @@ export type LecturaCon = {
   /** Quién recibe entre líneas: id y recepciones. */
   quien: { id: string; n: number }[];
 };
-export type LecturaBloque = { bloque: Bloque; parte: number; /** Minutos por partido defendiendo en ese bloque, su parte del tiempo (0-1), veces por partido y duración mediana de cada vez (s). Null si el partido se guardó antes del 04/12. */ minutos: number | null; parteTiempo: number | null; veces: number | null; duracion: number | null; /** El equipo entero: mediana y largo (p80 − p20) de sus acciones en ese bloque. */ altura: number | null; largoEquipo: number | null; atras: number | null; medio: number | null; arriba: number | null; atrasMedio: number | null; medioArriba: number | null; largo: number | null; acciones: number };
+export type LecturaBloque = { bloque: Bloque; parte: number; /** Minutos por partido defendiendo en ese bloque, su parte del tiempo (0-1), veces por partido y duración mediana de cada vez (s). Null si el partido se guardó antes del 04/12. */ minutos: number | null; parteTiempo: number | null; veces: number | null; duracion: number | null; /** El equipo entero: mediana y largo (p80 − p20) de sus acciones en ese bloque. */ altura: number | null; largoEquipo: number | null; atras: number | null; medio: number | null; arriba: number | null; atrasMedio: number | null; medioArriba: number | null; largo: number | null; acciones: number; /** Medio y delantera a la misma altura: una sola línea. */ fundidas?: boolean };
 export type LecturaSin = { bloques: LecturaBloque[]; total: number };
 
 const pesada = (xs: { x: number; peso: number }[]) => {
@@ -349,8 +370,12 @@ export function leeSin(e: Estructura): LecturaSin {
     const s = e.sin[b];
     const h = (xs: number[]) => (xs.length >= MIN_LINEA_BLOQUE ? r1(mediana(xs)) : null);
     const atras = h(s.atras);
-    const medio = h(s.medio);
-    const arriba = h(s.arriba);
+    /* Revisión 04/12: si la delantera queda a la altura del medio o por detrás (bloque bajo), es una sola línea. */
+    const m0 = h(s.medio);
+    const a0 = h(s.arriba);
+    const fundidas = m0 != null && a0 != null && a0 <= m0 + 2;
+    const medio = fundidas ? h([...s.medio, ...s.arriba]) : m0;
+    const arriba = fundidas ? null : a0;
     const atrasMedio = positivo(atras, medio);
     const medioArriba = positivo(medio, arriba);
     const todas = s.todas ?? [];
@@ -371,6 +396,7 @@ export function leeSin(e: Estructura): LecturaSin {
       atrasMedio,
       medioArriba,
       largo: atrasMedio != null && medioArriba != null ? r1(atrasMedio + medioArriba) : null,
+      fundidas,
       acciones: s.atras.length + s.medio.length + s.arriba.length,
     };
   });

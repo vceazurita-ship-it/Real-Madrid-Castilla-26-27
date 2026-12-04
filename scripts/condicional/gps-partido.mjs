@@ -280,7 +280,8 @@ function ajustaAfin(pares) {
   return ax && ay ? { ax, ay } : null;
 }
 const aplica = (A, u, v) => [A.ax[0] * u + A.ax[1] * v + A.ax[2], A.ay[0] * u + A.ay[1] * v + A.ay[2]];
-const mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+/* Con número par, la media de los dos del centro (revisión 04/12: devolvía el alto). */
+const mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); const h = Math.floor(s.length / 2); return !s.length ? NaN : s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 
 /* Las acciones de Opta que sirven para cuadrar: de un jugador con GPS, con x/y. */
 const BASE = { 1: 0, 2: 2700 };
@@ -1458,16 +1459,18 @@ for (let q = 0; q < eventos.length; q++) {
 }
 pistaBalon.sort((a, b) => a.t - b.t);
 const balonEn = (t) => {
+  /* El primer punto posterior a t (revisión 04/12: la búsqueda no llegaba nunca al último ni al primero). */
+  const n = pistaBalon.length;
+  if (!n) return null;
   let lo = 0;
-  let hi = pistaBalon.length - 1;
-  if (hi < 0) return null;
-  while (hi - lo > 1) {
+  let hi = n;
+  while (lo < hi) {
     const m = (lo + hi) >> 1;
-    if (pistaBalon[m].t <= t) lo = m;
+    if (pistaBalon[m].t <= t) lo = m + 1;
     else hi = m;
   }
-  const a = pistaBalon[lo].t <= t ? pistaBalon[lo] : null;
-  const b = pistaBalon[hi].t > t ? pistaBalon[hi] : pistaBalon[lo].t > t ? pistaBalon[lo] : null;
+  const a = lo > 0 ? pistaBalon[lo - 1] : null;
+  const b = lo < n ? pistaBalon[lo] : null;
   if (a && b && a.parte === b.parte && b.t - a.t <= 6) {
     const f = (t - a.t) / Math.max(0.01, b.t - a.t);
     return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f];
@@ -1722,6 +1725,16 @@ const resumen = {
           Q: de("Q").length,
           area: mias.filter((x) => x[12] & 8).length,
           vR: de("R").reduce((m, x) => Math.max(m, x[8]), 0),
+          /* 04/12: el éxito y la punta de cada familia, para que «Temporada» mida lo mismo que «Partido». */
+          Rok: de("R").filter((x) => x[12] & 3).length,
+          Dok: mias.filter((x) => "RALS".includes(x[0]) && x[12] & 3).length,
+          vD: mias.filter((x) => "RALS".includes(x[0])).reduce((m, x) => Math.max(m, x[8]), 0),
+          Cok: de("C").filter((x) => x[12] & 12).length,
+          vC: de("C").reduce((m, x) => Math.max(m, x[8]), 0),
+          vP: de("P").reduce((m, x) => Math.max(m, x[8]), 0),
+          areaN: mias.filter((x) => x[12] & 8 && "RALSC".includes(x[0])).length,
+          areaOk: mias.filter((x) => x[12] & 8 && ("RALS".includes(x[0]) ? x[12] & 3 : x[0] === "C")).length,
+          vA: mias.filter((x) => x[12] & 8 && "RALSC".includes(x[0])).reduce((m, x) => Math.max(m, x[8]), 0),
           tpCerca: tp?.cerca ?? 0,
           tpPresiona: tp?.presiona ?? 0,
           tpRecupera: tp?.recupera ?? 0,

@@ -18,6 +18,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
@@ -28,7 +29,8 @@ for (const [k, v] of Object.entries(entorno() ?? {})) if (!process.env[k]) proce
 const { leeDocs } = await import("../docs-base.mjs");
 
 const RAIZ = process.env.CONDICIONAL_DIR || "C:\\Users\\Usuario\\Downloads\\RMCF CASTILLA\\CONDICIONAL";
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, "$1")), "..", "..");
+/* fileURLToPath (revisión 04/12): con `pathname` la carpeta «RMCF CASTILLA» salía como «RMCF%20CASTILLA» y no encontraba el timeline de Hudl ni los scripts. */
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
 const REHACER = process.argv.includes("--rehacer");
 const VER = process.argv.includes("--ver");

@@ -60,6 +60,8 @@ const GRUPOS = {
   cinco: ["/", "/rivals", "/scout-rival-individual", "/data-analisis", "/laboratorio/apuestas"],
   /* 03/12/2026: Condicional (GPS por momentos), a +1. */
   condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=acciones", "/condicional?vista=secuencias", "/condicional?vista=metodo"],
+  /* 04/12/2026: revisión de lo hecho ayer y hoy (buscador, acciones del condicional, estructura en la sala y en el scout del rival), a +0,5. */
+  hoy: ["/buscador", "/condicional?vista=acciones", "/directo", "/scout-rival-collective"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
 };
 module.exports = { GRUPOS };

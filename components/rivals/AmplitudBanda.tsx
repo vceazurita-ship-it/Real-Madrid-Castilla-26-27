@@ -119,7 +119,7 @@ function Bloque({ teamId, nombre, ids, nombres }: { teamId: string; nombre: stri
       ? `Por su ${b.lado}, ${visto(b.laterales[0].nombre)} (${pct(b.pctLateral)} de los toques por fuera): su extremo se mete dentro y nuestro extremo tiene que seguir al lateral hasta abajo; nuestro lateral cierra por dentro.`
       : e === "reparto"
         ? `Por su ${b.lado}, ${visto(b.laterales[0].nombre)} (${pct(b.pctLateral)}) y ${visto(b.extremos[0].nombre)} (${pct(b.pctExtremo)}) se la reparten: los dos llegan por fuera, así que nuestro extremo no puede desentenderse del lateral.`
-        : `Por su ${b.lado}, el extremo (${b.extremos[0] ? visto(b.extremos[0].nombre) : "—"}, ${pct(b.pctExtremo)}) y el lateral se queda (${pct(b.pctLateral)}): nuestro extremo puede quedarse arriba para salir a la contra.`;
+        : `Por su ${b.lado}, el extremo (${b.extremos[0] ? `${visto(b.extremos[0].nombre)}, ` : ""}${pct(b.pctExtremo)}) y el lateral se queda (${pct(b.pctLateral)}): nuestro extremo puede quedarse arriba para salir a la contra.`;
   const explica = bandas.map((b, k) => frase(b, est[k])).join(" ");
 
   return (

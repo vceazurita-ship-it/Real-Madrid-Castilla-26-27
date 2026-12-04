@@ -180,6 +180,8 @@ const NAV = [
   { id: "ofensivo", label: "Fase ofensiva" },
   { id: "defensivo", label: "Fase defensiva" },
   { id: "conclusiones", label: "Conclusiones" },
+  /* 04/12/2026 (juez de fútbol): la estructura (base, entre líneas, bloques) sin bajar tres pantallas. */
+  { id: "estructura-rival", label: "Estructura" },
   /* 10/11/2026: Wyscout y Opta del rival juntos (components/rivals/DatosDelRival.tsx). */
   { id: "datos-rival", label: "Datos del rival" },
 ];
@@ -1120,6 +1122,7 @@ export default function ScoutRivalCollective() {
   /* ¿Se pinta esta sección? En lectura, sólo si algún campo tiene texto. */
   const seccionVisible = (id: string) => {
     if (id === "datos-rival") return !!rivalActivo?.EQUIPO;
+    if (id === "estructura-rival") return !!rivalActivo?.EQUIPO && !modoEdicion;
 
     if (modoEdicion) return true;
 

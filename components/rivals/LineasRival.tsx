@@ -39,7 +39,8 @@ type Resumen = { L: string; V: string; rL: ResumenLineas; rV: ResumenLineas; /**
 const PARTIDOS = 5;
 /* v2 (30/11): centrales en vez de toda la defensa y las medidas del equipo sin balón. */
 /* v3 (04/12): líneas por ubicación y la estructura de cada partido. */
-const COPIA = "lineas:rival:v3:";
+/* v5 (revisión 04/12): tiempo por bloque y zona entre líneas por SUS líneas (las copias de antes la traían por percentiles). */
+const COPIA = "lineas:rival:v5:";
 const dec = (v: number) => `${Math.round(v)} m`;
 const signo = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.round(Math.abs(d))} m`;
 
@@ -359,9 +360,9 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
         </ul>
       </details>
       {datos.eRival && (
-        <div className="mt-5 border-t border-white/10 pt-4">
+        <div id="estructura-rival" className="mt-5 scroll-mt-20 border-t border-white/10 pt-4">
           <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Su estructura · base, entre líneas y bloques ({datos.eRival.partidos} partidos)</p>
-          <EstructuraEquipo e={datos.eRival} nombre={nombreRival} contra={datos.eCastilla ? { nombre: "Castilla", e: datos.eCastilla } : null} />
+          <EstructuraEquipo e={datos.eRival} nombre={nombreRival} contra={datos.eCastilla ? { nombre: "Castilla", e: datos.eCastilla } : null} centrales={datos.rival.c.con.def} />
         </div>
       )}
     </section>

@@ -56,6 +56,9 @@ const movil = modo === "movil";
   await envia("Runtime.enable");
   await envia("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   await envia("Network.setCookie", { name: "admin_sesion", value: cookie, url: BASE });
+  /* Sin el aviso diario de administrador ni los avisos flotantes encima del bloque (revisión 04/12: tapaban la foto de la sala). */
+  const hoy = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 10);
+  await envia("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("rmcf:aviso-base-datos","${hoy}")}catch(e){};addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent="[data-sonner-toaster]{display:none!important}";document.head.appendChild(s)})` });
   if (movil) {
     await envia("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await envia("Emulation.setTouchEmulationEnabled", { enabled: true });

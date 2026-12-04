@@ -117,7 +117,46 @@ export type AccionesPartido = {
     jugadores: Record<string, { cerca: number; presiona: number; llega: number | null; cierra3: number | null; recupera: number; recuperaEl: number; vPico: number }>;
   };
 };
-export type AccTemporada = { R: number; Rrec: number; A: number; L: number; S: number; C: number; P: number; Pdet: number; Q: number; area: number; vR: number; tpCerca: number; tpPresiona: number; tpRecupera: number };
+export type AccTemporada = {
+  R: number;
+  Rrec: number;
+  A: number;
+  L: number;
+  S: number;
+  C: number;
+  P: number;
+  Pdet: number;
+  Q: number;
+  area: number;
+  vR: number;
+  tpCerca: number;
+  tpPresiona: number;
+  tpRecupera: number;
+  /*
+  | 04/12/2026: el éxito y la punta de cada familia, para que «Temporada» mida
+  | lo mismo que «Partido». Opcionales: los partidos procesados antes no los
+  | traen hasta reprocesarlos, y entonces esa medida no se ofrece en Temporada.
+  */
+  /** Rupturas con pase hacia él (le buscan o recibe: bits 1|2). */
+  Rok?: number;
+  /** Desmarques (R/A/L/S) con pase hacia él (bits 1|2). */
+  Dok?: number;
+  /** Punta (km/h) de los desmarques R/A/L/S. */
+  vD?: number;
+  /** Conducciones que llegan al área o rematan. */
+  Cok?: number;
+  vC?: number;
+  /** Punta (km/h) de los repliegues. */
+  vP?: number;
+  /** Llegadas al área de R/A/L/S/C. */
+  areaN?: number;
+  /** De ellas, con pase (R/A/L/S) o conduciendo (todas las C). */
+  areaOk?: number;
+  vA?: number;
+};
+/** Los campos de AccTemporada que pueden faltar en partidos viejos. */
+export const ACC_OPCIONALES = ["Rok", "Dok", "vD", "Cok", "vC", "vP", "areaN", "areaOk", "vA"] as const;
+export type AccOpcional = (typeof ACC_OPCIONALES)[number];
 
 export type PartidoCondicional = {
   partido: string;

@@ -119,6 +119,56 @@ export const rolDe = (posicion: string): Rol | null => {
   return ROLES.find((r) => r.codigos.includes(p))?.k ?? null;
 };
 
+/*
+| LOS PUESTOS DE WYSCOUT EN CASTELLANO (04/12/2026, revisión de expertos: «DMF,
+| LDMF, RCB… salen tal cual en el ranking y en la ficha»).
+*/
+const PUESTO_ES: Record<string, string> = {
+  GK: "portero",
+  CB: "central",
+  LCB: "central izquierdo",
+  RCB: "central derecho",
+  LCB3: "central izquierdo (línea de 3)",
+  RCB3: "central derecho (línea de 3)",
+  LB: "lateral izquierdo",
+  RB: "lateral derecho",
+  LB5: "lateral izquierdo (línea de 5)",
+  RB5: "lateral derecho (línea de 5)",
+  LWB: "carrilero izquierdo",
+  RWB: "carrilero derecho",
+  DMF: "pivote",
+  LDMF: "pivote, perfil izquierdo",
+  RDMF: "pivote, perfil derecho",
+  CMF: "mediocentro",
+  LCMF: "interior izquierdo",
+  RCMF: "interior derecho",
+  LCMF3: "interior izquierdo (medio de 3)",
+  RCMF3: "interior derecho (medio de 3)",
+  AMF: "mediapunta",
+  LAMF: "mediapunta por la izquierda",
+  RAMF: "mediapunta por la derecha",
+  LW: "extremo izquierdo",
+  RW: "extremo derecho",
+  LWF: "extremo izquierdo adelantado",
+  RWF: "extremo derecho adelantado",
+  CF: "delantero centro",
+  SS: "segundo delantero",
+};
+/** «LDMF» → «pivote, perfil izquierdo». Lo que no se conoce, tal cual. */
+export const puestoEs = (codigo: string) => {
+  const c = (codigo || "").trim().toUpperCase();
+  return c ? PUESTO_ES[c] ?? c : "";
+};
+/** «DMF, LCMF» → ["pivote", "interior izquierdo"] (sin repetir). */
+export const puestosEs = (posicion: string) => [...new Set((posicion || "").split(",").map(puestoEs).filter(Boolean))];
+
+/** Es del Castilla (el nombre de Wyscout en nuestro grupo). */
+export const esCastilla = (equipo: string) => /castilla/i.test(equipo || "");
+/** Ligas que son nuestro grupo (sus equipos están en Plantillas rivales). */
+export const LIGA_NUESTRA = "primera-rfef-g2";
+/** Con menos de estos minutos, la cifra se lee como tendencia. */
+export const MINUTOS_TENDENCIA = 900;
+
 export type Bloque = { k: string; nombre: string; peso: number; metricas: [string, number][] };
 /* Los perfiles por puesto: lo que hace bueno a cada uno. Los pesos se pueden mover en la pantalla. */
 export const PERFILES: Record<Rol, Bloque[]> = {
@@ -239,7 +289,8 @@ export const PEDIDO_BASE: Pedido = { modo: "jugadores", ligas: [], rol: "pivote"
 
 export type Resultado = {
   j: Jugador;
-  bloques: { k: string; nombre: string; p: number }[];
+  /** `p` es null si el bloque no tiene ninguna métrica con dato (no cuenta en el índice). */
+  bloques: { k: string; nombre: string; p: number | null }[];
   indice: number;
   ajustado: number;
   pcts: Record<string, number | null>;
@@ -301,11 +352,12 @@ export function busca(todos: Jugador[], pre: ReturnType<typeof percentilesPorLig
         s += x * peso;
         w += peso;
       }
-      return { k: b.k, nombre: b.nombre, p: w ? s / w : 0 };
+      return { k: b.k, nombre: b.nombre, p: w ? s / w : null };
     });
-    const pesos = perfil.map((b) => p.pesos[b.k] ?? b.peso);
+    /* Un bloque sin ningún dato no es un 0: se queda fuera y los pesos se reparten entre los que tienen. */
+    const pesos = perfil.map((b, i) => (bloques[i].p == null ? 0 : p.pesos[b.k] ?? b.peso));
     const tp = pesos.reduce((a, b) => a + b, 0) || 1;
-    const indice = bloques.reduce((a, b, i) => a + b.p * pesos[i], 0) / tp;
+    const indice = bloques.reduce((a, b, i) => a + (b.p ?? 0) * pesos[i], 0) / tp;
     res.push({ j, bloques, indice, ajustado: p.ajusteLiga ? indice * factorLiga(j.liga) : indice, pcts });
   }
   return res.sort((a, b) => b.ajustado - a.ajustado);
@@ -400,19 +452,23 @@ const LIGA_DICE: [string, string[]][] = [
   ["primera-rfef-g2", ["primera rfef", "1rfef", "1.ª rfef", "nuestro grupo", "nuestra liga", "grupo 2", "categoria", "categoría"]],
   ["primera-rfef-g1", ["grupo 1", "otro grupo"]],
 ];
-const MET_DICE: [string, string[]][] = [
-  ["aereosPct", ["aereo", "aéreo", "cabeza", "por arriba"]],
-  ["regates", ["regate", "desborde", "1 contra 1", "uno contra uno", "regatean"]],
-  ["progresivos", ["progres", "rompa lineas", "rompe lineas", "filtrar"]],
-  ["xa", ["asistente", "asistencias", "creativ", "ultimo pase"]],
-  ["goles_np", ["goleador", "goles", "gol"]],
-  ["interc", ["intercep", "lectura"]],
-  ["duelosDefPct", ["duelos", "duelo"]],
-  ["centros", ["centro", "centran"]],
-  ["conducciones", ["conduc"]],
-  ["pasesPct", ["seguro con balon", "buen pase", "pase seguro", "precision"]],
-  ["desmarques", ["espacio", "ruptura", "profundidad"]],
+/* Con límite de palabra sobre el texto llano (04/12/2026, revisión de código):
+   con `includes`, «mediocentros» pedía centros y «golpeo», goles. */
+const MET_DICE: [string, RegExp][] = [
+  ["aereosPct", /(aereos?|cabeza|por arriba)/],
+  ["regates", /(regat\w*|desborde\w*|1 contra 1|uno contra uno)/],
+  ["progresivos", /(progres\w*|romp[ae] lineas|filtr(ar|e|a|en))/],
+  ["xa", /(asistente\w*|asistencias?|creativ\w*|ultimo pase)/],
+  ["goles_np", /(goleador\w*|goles|gol)/],
+  ["interc", /(intercep\w*|lectura)/],
+  ["duelosDefPct", /(duelos?)/],
+  ["centros", /(centros?|centran?)/],
+  ["conducciones", /(conduc\w*)/],
+  ["pasesPct", /(seguro con balon|buen pase|pase seguro|precision)/],
+  ["desmarques", /(espacio|ruptura|profundidad)/],
 ];
+/* «lateral izquierdo», «extremo derecho»… son puesto, no pie. */
+const PUESTO_CON_LADO = /(laterales?|extremos?|centrales?|interior(es)?|carrileros?|mediapuntas?|pivotes?)\s+(izquierd|derech)\w*/g;
 
 /** Traduce la pregunta sin IA (si Gemini no está o no contesta). */
 export function interpretaLocal(texto: string, base: Pedido = PEDIDO_BASE): { pedido: Pedido; entendido: string[] } {
@@ -437,11 +493,13 @@ export function interpretaLocal(texto: string, base: Pedido = PEDIDO_BASE): { pe
     if (mas) p.edadMin = Number(mas[1] ?? mas[2]) + 1;
     if (/joven|jovenes|promesa/.test(t) && p.edadMax == null) p.edadMax = 23;
     if (p.edadMax != null || p.edadMin != null) entendido.push(`edad: ${p.edadMin ?? "—"} a ${p.edadMax ?? "—"}`);
-    if (/zurdo|izquierdo|pierna izquierda/.test(t)) p.pie = "izquierdo";
-    if (/diestro|derecho|pierna derecha/.test(t) && !/lateral derecho/.test(t)) p.pie = "derecho";
+    const sinPuesto = t.replace(PUESTO_CON_LADO, " ");
+    if (/zurd\w*|(pierna|pie)\s+izquierd/.test(sinPuesto)) p.pie = "izquierdo";
+    else if (/diestr\w*|(pierna|pie)\s+derech/.test(sinPuesto)) p.pie = "derecho";
     if (p.pie) entendido.push(`pie ${p.pie}`);
-    if (/alto|altos|torre|corpulento/.test(t)) p.alturaMin = 186;
-    for (const [k, dice] of MET_DICE) if (dice.some((d) => t.includes(llano(d)))) p.exige.push({ k, p: 70 });
+    /* Sólo como palabra y no «de alto nivel», «nivel alto» ni «salto». */
+    if (/(?<!(?:de|nivel|muy)\s)(?:altos?|torres?|corpulentos?)(?!\s+nivel)/.test(t)) p.alturaMin = 186;
+    for (const [k, re] of MET_DICE) if (re.test(t)) p.exige.push({ k, p: 70 });
     if (p.exige.length) entendido.push(`que destaquen en: ${p.exige.map((e) => META.get(e.k)?.corto).join(", ")}`);
   } else {
     const pf = PERFILES_EQUIPO.filter((x) => x.k !== "equilibrio" && x.dice.some((d) => t.includes(llano(d))));

@@ -17,8 +17,9 @@
 | Las cuentas, en lib/buscador/modelo.ts.
 */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Loader2, RotateCcw, Search, SlidersHorizontal, Sparkles, Users, Shield, X } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowUpRight, BarChart3, ExternalLink, Loader2, RotateCcw, Scale, Search, SlidersHorizontal, Sparkles, Users, Shield, UserRound, X } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -26,9 +27,13 @@ import { AbpHeader, Panel, Segmented } from "@/components/abp/ui";
 import { EsqueletoPantalla } from "@/components/ui/estados";
 import { RadiografiaPercentiles, type CunaPercentil } from "@/components/data/visual/RadiografiaPercentiles";
 import { tinta } from "@/components/data/graficas";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
+import { FONDO_ROTULO } from "@/components/data/visual/InterruptorNombres";
 import {
   LIGAS_JUGADORES,
+  LIGA_NUESTRA,
   META,
+  MINUTOS_TENDENCIA,
   METRICAS_EQUIPO,
   METRICAS_JUGADOR,
   PEDIDO_BASE,
@@ -38,11 +43,15 @@ import {
   busca,
   buscaEquipos,
   descomprime,
+  esCastilla,
   factorLiga,
   parecidos,
   percentilesPorLiga,
+  puestoEs,
+  puestosEs,
   type DatosBuscador,
   type DatosLigas,
+  type Jugador,
   type Pedido,
   type Resultado,
   type ResultadoEquipo,
@@ -126,10 +135,15 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
   const [respuesta, setRespuesta] = useState<{ texto: string; motor: string } | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  /* «Ver más» (04/12/2026, revisión de expertos): la lista crece de 25 en 25 y vuelve a su tamaño con cada búsqueda. */
+  const [extra, setExtra] = useState(0);
+  /* Móvil: la constelación va tras su botón, junto a Filtros (en escritorio se ve siempre, encima de la lista). */
+  const [verConst, setVerConst] = useState(false);
 
   const cambia = (p: Partial<Pedido>) => {
     setPedido((x) => ({ ...x, ...p }));
     setSel(null);
+    setExtra(0);
   };
   const pregunta = async (t: string) => {
     const q = t.trim();
@@ -143,6 +157,7 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
       setPedido({ ...PEDIDO_BASE, ...d.pedido });
       setRespuesta({ texto: d.respuesta, motor: d.motor });
       setSel(null);
+      setExtra(0);
     } catch (e) {
       setRespuesta({ texto: `No he podido entender la pregunta (${(e as Error).message}). Usa los filtros.`, motor: "error" });
     } finally {
@@ -151,6 +166,17 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
   };
 
   const jug = useMemo(() => (pedido.modo === "jugadores" ? busca(todos, pre, pedido) : []), [todos, pre, pedido]);
+  /* El del Castilla de cada puesto (el de más minutos), con los mismos pesos: para comparar y para «Qué hacemos con él». */
+  const castilla = useMemo(() => {
+    const m = new Map<Rol, Resultado>();
+    if (pedido.modo !== "jugadores") return m;
+    const nuestros = busca(todos, pre, { ...PEDIDO_BASE, rol: null, ligas: [LIGA_NUESTRA], minutos: 0, pesos: pedido.pesos, ajusteLiga: pedido.ajusteLiga, exige: [] }).filter((r) => esCastilla(r.j.equipo));
+    for (const r of nuestros) {
+      const ya = m.get(r.j.rol as Rol);
+      if (!ya || r.j.min > ya.j.min) m.set(r.j.rol as Rol, r);
+    }
+    return m;
+  }, [todos, pre, pedido.modo, pedido.pesos, pedido.ajusteLiga]);
   const eqs = useMemo(() => (pedido.modo === "equipos" ? buscaEquipos(ligasEq, pedido) : []), [ligasEq, pedido]);
 
   return (
@@ -171,7 +197,12 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
         <button type="button" onClick={() => setFiltrosAbiertos((x) => !x)} aria-expanded={filtrosAbiertos} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm text-white/80 hover:bg-white/[0.05] lg:hidden">
           <SlidersHorizontal size={14} aria-hidden /> {filtrosAbiertos ? "Ocultar filtros" : "Filtros"}
         </button>
-        <button type="button" onClick={() => { setPedido({ ...PEDIDO_BASE, modo: pedido.modo }); setRespuesta(null); setTexto(""); }} className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-xs text-white/55 hover:text-white">
+        {pedido.modo === "jugadores" && pedido.rol && (
+          <button type="button" onClick={() => setVerConst((x) => !x)} aria-expanded={verConst} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm text-white/80 hover:bg-white/[0.05] lg:hidden">
+            <Sparkles size={14} aria-hidden /> {verConst ? "Ocultar la constelación" : "Ver la constelación"}
+          </button>
+        )}
+        <button type="button" onClick={() => { setPedido({ ...PEDIDO_BASE, modo: pedido.modo }); setRespuesta(null); setTexto(""); setExtra(0); setSel(null); }} className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-xs text-white/55 hover:text-white">
           <RotateCcw size={13} aria-hidden /> Empezar de cero
         </button>
       </div>
@@ -181,7 +212,11 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
           <Filtros pedido={pedido} cambia={cambia} ligasEq={ligasEq} ligasJug={crudo.ligas.map((l) => l.slug)} conteo={pedido.modo === "jugadores" ? jug.length : eqs.length} />
         </aside>
         <div className="min-w-0 space-y-5">
-          {pedido.modo === "jugadores" ? <Jugadores res={jug} pedido={pedido} sel={sel} setSel={setSel} /> : <Equipos res={eqs} pedido={pedido} sel={sel} setSel={setSel} />}
+          {pedido.modo === "jugadores" ? (
+            <Jugadores res={jug} pedido={pedido} sel={sel} setSel={setSel} cuantos={pedido.n + extra} verMas={() => setExtra((x) => x + 25)} tamano={pre.tamano} castilla={castilla} verConst={verConst} />
+          ) : (
+            <Equipos res={eqs} pedido={pedido} sel={sel} setSel={setSel} cuantos={pedido.n + extra} verMas={() => setExtra((x) => x + 25)} />
+          )}
         </div>
       </div>
       <p className="text-xs text-white/45">
@@ -193,7 +228,18 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
 
 /* ------------------------------ la pregunta ------------------------------ */
 
+/* En el móvil (390 px) el ejemplo largo se cortaba: uno corto en pantalla estrecha. */
+const ESTRECHA = "(max-width: 639px)";
+const suscribeAncho = (aviso: () => void) => {
+  const m = window.matchMedia(ESTRECHA);
+  m.addEventListener("change", aviso);
+  return () => m.removeEventListener("change", aviso);
+};
+const esEstrecha = () => window.matchMedia(ESTRECHA).matches;
+
 function Pregunta({ texto, setTexto, pregunta, pensando }: { texto: string; setTexto: (t: string) => void; pregunta: (t: string) => void; pensando: boolean }) {
+  const estrecha = useSyncExternalStore(suscribeAncho, esEstrecha, () => false);
+  const listo = Boolean(texto.trim());
   return (
     <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#C8A96B]/[0.09] via-white/[0.02] to-[#4F8FE8]/[0.08] p-4 sm:p-6">
       <style>{`@keyframes bus-giro{to{transform:rotate(360deg)}}@keyframes bus-brillo{0%,100%{opacity:.35}50%{opacity:.8}}.bus-halo{animation:bus-brillo 4s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.bus-halo{animation:none}}`}</style>
@@ -215,11 +261,20 @@ function Pregunta({ texto, setTexto, pregunta, pensando }: { texto: string; setT
           <input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="«Un 6 zurdo sub-23 que robe mucho y progrese» · «equipos que presionan alto en la Premier»"
+            placeholder={estrecha ? "«Un 6 zurdo sub-23 que robe»" : "«Un 6 zurdo sub-23 que robe mucho y progrese» · «equipos que presionan alto en la Premier»"}
             className="h-14 w-full rounded-2xl border border-white/15 bg-[#0B0F14]/70 pl-11 pr-4 text-base text-white shadow-[0_0_0_1px_rgba(200,169,107,0.12),0_12px_40px_-20px_rgba(200,169,107,0.6)] outline-none backdrop-blur placeholder:text-white/35 focus:border-[#C8A96B]/70"
           />
         </label>
-        <button type="submit" disabled={pensando || !texto.trim()} className="inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#C8A96B] px-6 text-base font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={pensando || !listo}
+          title={listo ? undefined : "Escribe qué buscas"}
+          className={`inline-flex h-14 items-center justify-center gap-2 rounded-2xl px-6 text-base font-semibold transition ${
+            listo || pensando
+              ? "bg-[#C8A96B] text-[#0B0F14] shadow-[0_10px_30px_-10px_rgba(200,169,107,0.9)] ring-2 ring-[#C8A96B]/40 hover:brightness-110"
+              : "cursor-not-allowed border border-dashed border-white/20 bg-transparent text-white/45"
+          }`}
+        >
           {pensando ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <ArrowUpRight size={18} aria-hidden />}
           {pensando ? "Pensando…" : "Buscar"}
         </button>
@@ -233,6 +288,30 @@ function Pregunta({ texto, setTexto, pregunta, pensando }: { texto: string; setT
       </div>
     </section>
   );
+}
+
+/*
+| CÓMO SE HA TRADUCIDO LA PREGUNTA (04/12/2026, segunda vuelta de los jueces):
+| chips con los filtros y los pesos que quedan puestos.
+*/
+function traduccion(p: Pedido): string[] {
+  const nombreLiga = (s: string) => LIGAS_JUGADORES.find((l) => l.slug === s)?.corto ?? NOMBRE_LIGA_EQ[s] ?? s;
+  const out: string[] = [p.modo === "jugadores" ? "Jugadores" : "Equipos", p.ligas.length ? `Ligas: ${p.ligas.map(nombreLiga).join(", ")}` : "Todas las ligas"];
+  if (p.modo === "jugadores") {
+    out.push(p.rol ? `Puesto: ${ROLES.find((r) => r.k === p.rol)?.nombre}` : "Todos los puestos");
+    if (p.edadMin != null || p.edadMax != null) out.push(`Edad: ${p.edadMin ?? "—"} a ${p.edadMax ?? "—"}`);
+    if (p.pie) out.push(p.pie === "izquierdo" ? "Zurdo" : "Diestro");
+    if (p.alturaMin != null) out.push(`${p.alturaMin} cm o más`);
+    out.push(`${p.minutos}′ o más`);
+    for (const e of p.exige) out.push(`${META.get(e.k)?.nombre ?? e.k}: P${e.p}+`);
+    if (p.rol && Object.keys(p.pesos).length) out.push(`Pesos: ${pesosSobre100(p.rol, p).map((b) => `${b.nombre} ${b.pct} %`).join(" · ")}`);
+  } else {
+    const activos = Object.entries(p.perfilEquipo).filter(([, w]) => w > 0);
+    out.push(`Perfil: ${activos.map(([k, w]) => `${PERFILES_EQUIPO.find((x) => x.k === k)?.nombre ?? k}${activos.length > 1 ? ` ${Math.round(w * 100)}` : ""}`).join(" + ") || "mejor en general"}`);
+  }
+  if (p.ajusteLiga) out.push("Ajustado por liga");
+  if (p.nombre) out.push(`Nombre: ${p.nombre}`);
+  return out;
 }
 
 function Respuesta({ respuesta, pedido, jug, eqs, cierra }: { respuesta: { texto: string; motor: string }; pedido: Pedido; jug: Resultado[]; eqs: ResultadoEquipo[]; cierra: () => void }) {
@@ -255,6 +334,16 @@ function Respuesta({ respuesta, pedido, jug, eqs, cierra }: { respuesta: { texto
               "Nadie cumple todo eso a la vez: afloja algún filtro (edad, minutos o lo que se exige)."
             )}
           </p>
+        )}
+        {respuesta.motor !== "error" && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Cómo se ha traducido">
+            <span className="text-[11px] text-white/50">Así lo he traducido:</span>
+            {traduccion(pedido).map((t) => (
+              <span key={t} className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 text-[11px] text-white/80">
+                {t}
+              </span>
+            ))}
+          </div>
         )}
         <p className="mt-1 text-[11px] text-white/40">{respuesta.motor === "local" ? "Interpretado sin IA (Gemini no ha contestado)" : respuesta.motor === "error" ? "" : `Interpretado con ${respuesta.motor}`} · los filtros de la izquierda ya están puestos: retócalos a tu gusto.</p>
       </div>
@@ -426,78 +515,322 @@ function Filtros({ pedido, cambia, ligasEq, ligasJug, conteo }: { pedido: Pedido
 
 /* ------------------------------ jugadores ------------------------------ */
 
-function Jugadores({ res, pedido, sel, setSel }: { res: Resultado[]; pedido: Pedido; sel: string | null; setSel: (id: string | null) => void }) {
-  const lista = res.slice(0, pedido.n);
+/* Oro de texto que el modo día oscurece (una tinta, no un relleno). */
+const ORO_TINTA = "var(--rmcf-gold-ink, #C8A96B)";
+const cifra = (p: number | null) => (p == null ? "—" : String(Math.round(p)));
+const pluralDe = (rol: Rol | null) => (rol ? (ROLES.find((r) => r.k === rol)?.plural ?? "").toLowerCase() : "jugadores de todos los puestos");
+
+/** Los pesos de los bloques del puesto, sobre 100 (los de serie o los movidos en «Qué pesa más»). */
+function pesosSobre100(rol: Rol, pedido: Pedido) {
+  const perfil = PERFILES[rol];
+  const w = perfil.map((b) => pedido.pesos[b.k] ?? b.peso);
+  const t = w.reduce((a, b) => a + b, 0) || 1;
+  return perfil.map((b, i) => ({ k: b.k, nombre: b.nombre, pct: Math.round((w[i] / t) * 100) }));
+}
+
+/** «Tendencia»: con menos de 900′ la cifra vale, pero la muestra es corta. */
+function Tendencia({ min }: { min: number }) {
+  if (min >= MINUTOS_TENDENCIA) return null;
+  return (
+    <span title={`Menos de ${MINUTOS_TENDENCIA}′ (${min}′): muestra corta, léelo como tendencia`} className="shrink-0 rounded-full border border-white/15 px-1.5 text-[10px] font-medium text-white/60">
+      tendencia
+    </span>
+  );
+}
+
+/*
+| A UN TOQUE (04/12/2026, revisión de expertos): del Castilla, a su ficha; de
+| nuestro grupo, a Plantillas rivales (/rivals lee ?equipo= y ?jugador= y casa
+| por nombre); de Primera RFEF, al Scout de la liga (que aún no lee un jugador
+| en la dirección: abre la pantalla y allí se busca). Los datos de Wyscout de
+| nuestro grupo, en Data análisis.
+*/
+type Enlace = { href: string; texto: string; titulo: string; icono: ReactNode };
+function enlacesDe(j: Jugador): Enlace[] {
+  const out: Enlace[] = [];
+  const nuestro = j.liga === LIGA_NUESTRA;
+  if (nuestro && esCastilla(j.equipo)) out.push({ href: hrefJugador("ficha", { nombre: j.nombre }), texto: "Su ficha", titulo: `Ficha de ${j.nombre} en Individual`, icono: <UserRound size={12} aria-hidden /> });
+  else if (nuestro) out.push({ href: `/rivals?${new URLSearchParams({ equipo: j.equipo, jugador: j.nombre }).toString()}`, texto: "Plantillas rivales", titulo: `${j.nombre} en la plantilla de ${j.equipo}`, icono: <Shield size={12} aria-hidden /> });
+  if (nuestro) out.push({ href: hrefJugador("data", { nombre: j.nombre }), texto: "Sus datos", titulo: `Wyscout y Opta de ${j.nombre} en Data análisis`, icono: <BarChart3 size={12} aria-hidden /> });
+  if (j.liga.startsWith("primera-rfef")) out.push({ href: "/scout-liga", texto: "Scout de la liga", titulo: "El Scout de la liga (Primera RFEF): allí se busca por nombre", icono: <ExternalLink size={12} aria-hidden /> });
+  return out;
+}
+
+/** Con menos de estos comparables en su puesto y liga, el percentil se lee como tendencia. */
+const BASE_CORTA = 25;
+const sinParentesis = (t: string) => t.replace(/\s*\(.*?\)\s*/g, " ").trim();
+const nombreRol = (rol: Rol | null) => (rol ? sinParentesis(ROLES.find((r) => r.k === rol)?.nombre ?? "").toLowerCase() : "jugador");
+
+/* «Pivote · pivote, perfil derecho» repetía: se quita el que ya va dentro de otro. */
+function puestosLimpios(posicion: string) {
+  const ps = puestosEs(posicion);
+  const limpios = ps.filter((p) => !ps.some((q) => q !== p && q.startsWith(p)));
+  return limpios.map((p, i) => (i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p));
+}
+
+/** La línea común de población (ranking y ficha). */
+function lineaPoblacion(minutos: number, bases: number[]) {
+  const n = [...new Set(bases)].sort((a, b) => a - b);
+  const cuantos = !n.length ? "" : n.length === 1 ? ` (${n[0]} en su liga)` : ` (entre ${n[0]} y ${n[n.length - 1]} según la liga)`;
+  return `La lista enseña a los de ${minutos}′ o más; cada uno se mide contra todos los de su puesto y liga con 450′ o más${cuantos}.`;
+}
+
+/*
+| LA CONCLUSIÓN DE ARRIBA (04/12/2026, segunda vuelta de los jueces): una
+| frase con los datos — quién es el mejor de lo pedido, en qué destaca y cuánto
+| le saca al segundo.
+*/
+function conclusion(res: Resultado[], pedido: Pedido) {
+  const a = res[0];
+  if (!a) return "";
+  const que = [nombreRol(pedido.rol), pedido.pie === "izquierdo" ? "zurdo" : pedido.pie === "derecho" ? "diestro" : "", pedido.edadMax != null ? `de ${pedido.edadMax} años o menos` : "", pedido.edadMin != null ? `de ${pedido.edadMin} años o más` : ""].filter(Boolean).join(" ");
+  const ligas = pedido.ligas.length ? ` en ${pedido.ligas.map((s) => res.find((r) => r.j.liga === s)?.j.ligaCorto ?? LIGAS_JUGADORES.find((l) => l.slug === s)?.corto ?? s).join(", ")}` : "";
+  const bs = a.bloques.filter((b) => b.p != null).sort((x, y) => y.p! - x.p!);
+  const alto = bs[0];
+  const bajo = bs.length > 1 ? bs[bs.length - 1] : null;
+  const b = res[1];
+  const ventaja = b ? Math.round(a.ajustado - b.ajustado) : 0;
+  return [
+    `El mejor ${que}${ligas}: ${a.j.nombre} (${a.j.equipo}, ${a.j.ligaCorto}), índice ${Math.round(a.ajustado)}.`,
+    alto ? `Lo más alto, ${alto.nombre.toLowerCase()} (P${Math.round(alto.p!)})${bajo && bajo.p! < 60 ? `; lo más flojo, ${bajo.nombre.toLowerCase()} (P${Math.round(bajo.p!)})` : ""}.` : "",
+    b ? (ventaja >= 3 ? `Le saca ${ventaja} puntos al n.º 2 (${b.j.nombre}).` : `El n.º 2, ${b.j.nombre}, está a ${Math.max(0, ventaja)}: casi empatados.`) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/* La tira de los 5 primeros con su anillo (cuando hay varios puestos y no hay constelación). */
+function TiraTop({ res, setSel }: { res: Resultado[]; setSel: (id: string) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+      {res.slice(0, 5).map((r, i) => (
+        <button key={r.j.id} type="button" onClick={() => setSel(r.j.id)} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2 text-left transition hover:border-white/25">
+          <span className="w-16 shrink-0">
+            <Anillo valor={r.ajustado} color={colorLiga(r.j.liga)} rotulo={`n.º ${i + 1}`} pequeno />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-white">{r.j.nombre}</span>
+            <span className="block truncate text-[11px] text-white/55">{r.j.equipo}</span>
+            <span className="block truncate text-[11px] text-white/45">{puestoEs(r.j.posicion.split(",")[0])}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Jugadores({ res, pedido, sel, setSel, cuantos, verMas, tamano, castilla, verConst }: { res: Resultado[]; pedido: Pedido; sel: string | null; setSel: (id: string | null) => void; cuantos: number; verMas: () => void; tamano: Map<string, number>; castilla: Map<Rol, Resultado>; verConst: boolean }) {
+  const lista = res.slice(0, cuantos);
   const elegido = res.find((r) => r.j.id === sel) ?? lista[0] ?? null;
+  const [conCastilla, setConCastilla] = useState(false);
   if (!lista.length) return <Panel title="Nadie cumple todo" icon={Search}><p className="text-sm text-white/60">Afloja algún filtro: edad, minutos, ligas o lo que se exige.</p></Panel>;
+  const poblacion = `${lista.length} de ${res.length} · ${pluralDe(pedido.rol)} con ${pedido.minutos}′ o más · percentil contra su puesto en su liga (450′+)${pedido.ajusteLiga ? " · ajustado por liga" : ""}`;
+  const pesos = pedido.rol ? pesosSobre100(pedido.rol, pedido) : null;
+  const baseDe = (r: Resultado) => tamano.get(`${r.j.liga}|${r.j.rol}`) ?? 0;
+  const linea = lineaPoblacion(pedido.minutos, lista.map(baseDe));
+  const rol = lista[0]?.j.rol;
+  const hayConstelacion = Boolean(rol && lista.every((r) => r.j.rol === rol) && PERFILES[rol!].length >= 2);
+  /* Abrir la ficha de otro y llevar la vista a ella (desde «Se parece a», la tira o el icono de comparar). */
+  const abre = (id: string) => {
+    setSel(id);
+    if (typeof document !== "undefined") document.getElementById("buscador-ficha")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const comparaConCastilla = (id: string) => {
+    setConCastilla(true);
+    abre(id);
+  };
   return (
     <>
+      <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/85">
+        <Sparkles size={14} aria-hidden className="mr-1.5 inline align-[-2px]" style={{ color: ORO_TINTA }} />
+        {conclusion(res, pedido)}
+      </p>
+      {/* Lo primero que se ve, visual: la constelación (en el móvil, tras su botón) o, con varios puestos, la tira de los 5 primeros. */}
+      {hayConstelacion ? (
+        <div className={`${verConst ? "block" : "hidden"} lg:block`}>
+          <Constelacion res={lista} sel={elegido?.j.id ?? null} setSel={setSel} poblacion={poblacion} />
+        </div>
+      ) : (
+        <TiraTop res={lista} setSel={abre} />
+      )}
       <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <Panel title={`Los ${lista.length} primeros`} subtitle={`${pedido.rol ? ROLES.find((r) => r.k === pedido.rol)?.plural : "Todos los puestos"} · índice de 0 a 100${pedido.ajusteLiga ? ", ajustado por liga" : ""}`} icon={Users} bodyClassName="p-2 sm:p-3">
-          <ol className="max-h-[720px] space-y-1 overflow-y-auto pr-1">
+        <Panel title={`Los ${lista.length} primeros`} subtitle={poblacion} icon={Users} bodyClassName="p-2 sm:p-3">
+          <div className="mb-2 space-y-1 px-2 text-[11px] text-white/55">
+            <p className="text-white/70">{linea}</p>
+            {pesos ? (
+              <>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-white/45">Barras:</span>
+                  {pesos.map((b, i) => (
+                    <span key={b.k} className="inline-flex items-center gap-1.5">
+                      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: COLOR_BLOQUE[i] }} />
+                      {b.nombre}
+                    </span>
+                  ))}
+                  <span className="text-white/45">· la cifra, su percentil (0-100)</span>
+                </p>
+                <p>
+                  Índice = {pesos.map((b) => `${b.nombre} ${b.pct} %`).join(" · ")} (la media de los bloques con esos pesos; se mueven en «Qué pesa más»).
+                </p>
+              </>
+            ) : (
+              <p>Barras: los bloques del puesto de cada uno, en su orden (pasa el ratón por la barra para ver cuál); la cifra, su percentil. El índice pondera los bloques con los pesos de su puesto.</p>
+            )}
+            <p>
+              <span className="text-white/40">En gris</span>: menos de {MINUTOS_TENDENCIA}′, muestra corta (léelo como tendencia). «Percentil sobre N»: menos de {BASE_CORTA} comparables en su liga.
+            </p>
+          </div>
+          <ol className="space-y-1">
             {lista.map((r, i) => (
               <li key={r.j.id}>
-                <FilaJugador r={r} i={i} on={elegido?.j.id === r.j.id} onClick={() => setSel(r.j.id)} />
+                <FilaJugador r={r} i={i} on={elegido?.j.id === r.j.id} onClick={() => setSel(r.j.id)} base={baseDe(r)} comparar={castilla.has(r.j.rol as Rol) && !esCastilla(r.j.equipo) ? () => comparaConCastilla(r.j.id) : null} />
               </li>
             ))}
           </ol>
+          {res.length > lista.length && (
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 px-2 pt-2">
+              <span className="text-xs text-white/50">
+                Faltan {res.length - lista.length}
+              </span>
+              <button type="button" onClick={verMas} className="min-h-[36px] rounded-xl border border-white/10 px-3 text-xs font-semibold text-white/75 transition hover:bg-white/[0.06] hover:text-white">
+                Ver {Math.min(25, res.length - lista.length)} más
+              </button>
+            </div>
+          )}
         </Panel>
-        {elegido && <FichaJugador r={elegido} todos={res} primero={lista[0]} setSel={setSel} />}
+        {elegido && (
+          <FichaJugador
+            key={elegido.j.id}
+            r={elegido}
+            todos={res}
+            primero={lista[0]}
+            setSel={abre}
+            pedido={pedido}
+            tamano={tamano}
+            puesto={res.indexOf(elegido) + 1}
+            nuestro={castilla.get(elegido.j.rol as Rol) ?? null}
+            conCastilla={conCastilla}
+            setConCastilla={setConCastilla}
+          />
+        )}
       </div>
-      <Constelacion res={lista} sel={elegido?.j.id ?? null} setSel={setSel} />
     </>
   );
 }
 
-function FilaJugador({ r, i, on, onClick }: { r: Resultado; i: number; on: boolean; onClick: () => void }) {
+function FilaJugador({ r, i, on, onClick, base, comparar }: { r: Resultado; i: number; on: boolean; onClick: () => void; base: number; comparar: (() => void) | null }) {
   const perfil = r.j.rol ? PERFILES[r.j.rol] : [];
+  const atajo = enlacesDe(r.j)[0];
+  const directo = atajo && atajo.texto !== "Scout de la liga" && atajo.texto !== "Sus datos" ? atajo : null;
+  /* Menos de 900′: la fila, en gris (una sola leyenda arriba en vez de una píldora por fila). */
+  const corta = r.j.min < MINUTOS_TENDENCIA;
   return (
-    <button type="button" onClick={onClick} className={`group grid w-full grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2 py-2 text-left transition ${on ? "bg-white/[0.07] ring-1 ring-[#C8A96B]/50" : "hover:bg-white/[0.04]"}`}>
-      <span className={`text-center font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold tabular-nums ${i < 3 ? "text-[#C8A96B]" : "text-white/40"}`}>{i + 1}</span>
-      <span className="min-w-0">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-sm font-semibold text-white">{r.j.nombre}</span>
-          <span className="shrink-0 rounded-full px-1.5 text-[11px] font-medium" style={{ background: `color-mix(in srgb, ${colorLiga(r.j.liga)} 20%, transparent)`, color: colorLiga(r.j.liga) }}>
-            {r.j.ligaCorto}
+    <span className="flex items-center gap-1">
+      <button type="button" onClick={onClick} title={corta ? `${r.j.min}′: muestra corta, léelo como tendencia` : undefined} className={`group grid min-w-0 flex-1 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2 py-2 text-left transition ${on ? "bg-white/[0.07] ring-1 ring-[#C8A96B]/50" : "hover:bg-white/[0.04]"} ${corta && !on ? "opacity-60" : ""}`}>
+        <span className={`text-center font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold tabular-nums ${i < 3 ? "text-[#C8A96B]" : "text-white/40"}`}>{i + 1}</span>
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold text-white">{r.j.nombre}</span>
+            <span className="shrink-0 rounded-full px-1.5 text-[11px] font-medium" style={{ background: `color-mix(in srgb, ${colorLiga(r.j.liga)} 20%, transparent)`, color: colorLiga(r.j.liga) }}>
+              {r.j.ligaCorto}
+            </span>
+          </span>
+          <span className="block truncate text-xs text-white/50">
+            {r.j.equipo} · {r.j.edad ?? "?"} años · {r.j.min}′{corta ? <span className="sr-only"> (muestra corta)</span> : null}
+          </span>
+          <span className="block truncate text-xs text-white/50">
+            {puestoEs(r.j.posicion.split(",")[0])}
+            {base > 0 && base < BASE_CORTA ? ` · percentil sobre ${base}: tendencia` : ""}
+          </span>
+          <span className="mt-1 flex items-center gap-1.5">
+            {r.bloques.map((b, k) => (
+              <span key={b.k} className="flex min-w-0 items-center gap-1" style={{ flex: `${perfil[k]?.peso ?? 0.3} 1 0` }} title={`${b.nombre}: ${b.p == null ? "sin dato" : `percentil ${Math.round(b.p)}`}`}>
+                <span aria-hidden className="h-1.5 min-w-[12px] flex-1 rounded-full" style={{ background: b.p == null ? "rgb(var(--rmcf-ink-rgb) / .08)" : `linear-gradient(90deg, ${COLOR_BLOQUE[k]} ${b.p}%, rgb(var(--rmcf-ink-rgb) / .08) ${b.p}%)` }} />
+                <span className="shrink-0 text-[10px] font-semibold tabular-nums text-white/70">
+                  <span className="sr-only">{b.nombre} </span>
+                  {cifra(b.p)}
+                </span>
+              </span>
+            ))}
           </span>
         </span>
-        <span className="block truncate text-xs text-white/50">
-          {r.j.equipo} · {r.j.edad ?? "?"} años · {r.j.min}′ · {r.j.posicion.split(",")[0]}
+        <span className="text-right">
+          <span className="block font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold leading-none text-white tabular-nums">{Math.round(r.ajustado)}</span>
+          <span className="text-[11px] text-white/40">índice</span>
         </span>
-        <span className="mt-1 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-          {r.bloques.map((b, k) => (
-            <span key={b.k} className="h-full rounded-full" style={{ width: `${(perfil[k]?.peso ?? 0.3) * 100}%`, background: `linear-gradient(90deg, ${COLOR_BLOQUE[k]} ${b.p}%, rgb(var(--rmcf-ink-rgb) / .08) ${b.p}%)` }} />
-          ))}
-        </span>
+      </button>
+      <span className="flex shrink-0 flex-col">
+        {directo && (
+          <Link href={directo.href} title={directo.titulo} aria-label={`${directo.texto}: ${r.j.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg text-white/50 transition hover:bg-white/[0.05] hover:text-white">
+            {directo.icono}
+          </Link>
+        )}
+        {comparar && (
+          <button type="button" onClick={comparar} title={`Compararlo con el Castilla (${r.j.nombre})`} aria-label={`Comparar a ${r.j.nombre} con el del Castilla`} className="grid h-9 w-9 place-items-center rounded-lg text-white/50 transition hover:bg-white/[0.05] hover:text-white">
+            <Scale size={13} aria-hidden />
+          </button>
+        )}
       </span>
-      <span className="text-right">
-        <span className="block font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold leading-none text-white tabular-nums">{Math.round(r.ajustado)}</span>
-        <span className="text-[11px] text-white/40">índice</span>
-      </span>
-    </button>
+    </span>
   );
 }
 
 /* El anillo del índice: el arco crece al aparecer. */
-function Anillo({ valor, color, rotulo }: { valor: number; color: string; rotulo: string }) {
+function Anillo({ valor, color, rotulo, pequeno = false }: { valor: number; color: string; rotulo: string; pequeno?: boolean }) {
   const R = 52;
   const C = 2 * Math.PI * R;
   return (
-    <svg viewBox="0 0 130 130" className="h-28 w-28 shrink-0" role="img" aria-label={`${rotulo}: ${Math.round(valor)} de 100`}>
+    <svg viewBox="0 0 130 130" className={pequeno ? "h-16 w-16 shrink-0" : "h-28 w-28 shrink-0"} role="img" aria-label={`${rotulo}: ${Math.round(valor)} de 100`}>
       <style>{`@keyframes bus-arco{from{stroke-dashoffset:${C}}}`}</style>
       <circle cx={65} cy={65} r={R} fill="none" stroke={tinta(0.1)} strokeWidth={10} />
       <circle cx={65} cy={65} r={R} fill="none" stroke={color} strokeWidth={10} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - valor / 100)} transform="rotate(-90 65 65)" style={{ animation: "bus-arco 1s cubic-bezier(.2,.7,.2,1)", filter: `drop-shadow(0 0 6px ${color})` }} />
       <text x={65} y={68} textAnchor="middle" fontSize={34} fontWeight={700} fill={tinta(0.95)}>
         {Math.round(valor)}
       </text>
-      <text x={65} y={88} textAnchor="middle" fontSize={11} fill={tinta(0.55)}>
+      <text x={65} y={88} textAnchor="middle" fontSize={pequeno ? 16 : 11} fill={tinta(0.55)}>
         {rotulo}
       </text>
     </svg>
   );
 }
 
-function FichaJugador({ r, todos, primero, setSel }: { r: Resultado; todos: Resultado[]; primero: Resultado; setSel: (id: string) => void }) {
+/* Glosario corto (04/12/2026, revisión de expertos): sólo de lo que sale en la ficha. */
+const GLOSARIO: Record<string, string> = {
+  xg: "xG (goles esperados): lo que valían los remates por la calidad de cada ocasión.",
+  xa: "xA (asistencias esperadas): el xG de los remates que salen de sus pases.",
+  xgContra: "xG en contra: el xG de los remates que recibe; cuanto menos, mejor.",
+};
+function Glosario({ claves }: { claves: string[] }) {
+  const hay = Object.keys(GLOSARIO).filter((k) => claves.includes(k));
+  if (!hay.length) return null;
+  return <p className="mt-2 text-[11px] leading-snug text-white/50">{hay.map((k) => GLOSARIO[k]).join(" ")}</p>;
+}
+
+/*
+| «QUÉ HACEMOS CON ÉL» (04/12/2026, segunda vuelta): una línea de encaje con
+| los datos. Si hay un Castilla del mismo puesto (el de más minutos), sus dos
+| bloques más altos frente a los de él; si es nuestro, fuerte y a mejorar; si
+| no, sus fuertes y su flojo.
+*/
+function queHacemos(r: Resultado, nuestro: Resultado | null) {
+  const bs = r.bloques.filter((b) => b.p != null).sort((x, y) => y.p! - x.p!);
+  if (!bs.length) return "";
+  const fuertes = bs.slice(0, 2);
+  const flojo = bs.length > 2 ? bs[bs.length - 1] : null;
+  const txt = (b: { nombre: string; p: number | null }) => `${b.nombre.toLowerCase()} (P${Math.round(b.p!)})`;
+  if (esCastilla(r.j.equipo)) return `Es nuestro. Lo que más da: ${fuertes.map(txt).join(" y ")}${flojo ? `; a trabajar: ${txt(flojo)}` : ""}.`;
+  if (nuestro) {
+    const dif = fuertes.map((b) => {
+      const n = nuestro.bloques.find((x) => x.k === b.k)?.p;
+      return n == null ? `${txt(b)}` : `${txt(b)}, ${b.p! - n >= 0 ? `+${Math.round(b.p! - n)}` : Math.round(b.p! - n)} sobre ${nuestro.j.nombre}`;
+    });
+    const gana = fuertes.some((b) => (nuestro.bloques.find((x) => x.k === b.k)?.p ?? 100) < b.p!);
+    return `Sus dos fuertes: ${dif.join(" · ")} (nuestro ${nombreRol(r.j.rol)} con más minutos; cada uno contra su liga). ${gana ? "Aportaría justo ahí." : "En lo suyo no supera a lo que ya tenemos."}${flojo ? ` Ojo con ${txt(flojo)}.` : ""}`;
+  }
+  return `Puntos fuertes: ${fuertes.map(txt).join(" y ")}${flojo ? `; lo más flojo: ${txt(flojo)}` : ""}.`;
+}
+
+function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuestro, conCastilla, setConCastilla }: { r: Resultado; todos: Resultado[]; primero: Resultado; setSel: (id: string) => void; pedido: Pedido; tamano: Map<string, number>; puesto: number; nuestro: Resultado | null; conCastilla: boolean; setConCastilla: (v: boolean) => void }) {
   const [compara, setCompara] = useState(false);
   const perfil = PERFILES[r.j.rol as Rol];
   const claves = [...new Set(perfil.flatMap((b) => b.metricas.map(([k]) => k)))];
@@ -507,56 +840,112 @@ function FichaJugador({ r, todos, primero, setSel }: { r: Resultado; todos: Resu
     return { nombre: m.corto, valor: v == null ? "—" : `${num(v, m.dec)}${m.pct ? " %" : ""}`, percentil: Math.round(r.pcts[k] ?? 0), lado: m.lado, ayuda: m.nombre, clave: k };
   });
   const otro = compara && primero.j.id !== r.j.id ? primero : null;
+  const delCastilla = conCastilla && nuestro && nuestro.j.id !== r.j.id ? nuestro : null;
+  const superpuestos = [
+    ...(otro ? [{ nombre: otro.j.nombre, color: "#C8A96B", percentiles: claves.map((k) => (otro.pcts[k] == null ? null : Math.round(otro.pcts[k]!))) }] : []),
+    ...(delCastilla ? [{ nombre: `${delCastilla.j.nombre} (Castilla)`, color: "#8E7CF0", percentiles: claves.map((k) => (delCastilla.pcts[k] == null ? null : Math.round(delCastilla.pcts[k]!))) }] : []),
+  ];
   const gemelos = parecidos(r, todos, 3);
   const color = colorLiga(r.j.liga);
+  const base = tamano.get(`${r.j.liga}|${r.j.rol}`) ?? 0;
+  const subtitulo = `${lineaPoblacion(pedido.minutos, [base])}${r.j.min < 450 ? ` Él lleva ${r.j.min}′: se mide contra ellos, pero no entra en la base.` : ""}`;
+  const pesos = pesosSobre100(r.j.rol as Rol, pedido);
+  const puestos = puestosLimpios(r.j.posicion);
+  const enlaces = enlacesDe(r.j);
+  const esNuestro = r.j.liga === LIGA_NUESTRA && esCastilla(r.j.equipo);
+  /* Los nuestros: ficha, seguimiento y área de mejora (ya están en `enlaces` la ficha y sus datos). */
+  const masNuestros: Enlace[] = esNuestro
+    ? [
+        { href: hrefJugador("seguimiento", { nombre: r.j.nombre }), texto: "Seguimiento", titulo: `Seguimientos de ${r.j.nombre}`, icono: <UserRound size={12} aria-hidden /> },
+        { href: `${hrefJugador("ficha", { nombre: r.j.nombre })}&pestana=mejora`, texto: "Área de mejora", titulo: `Área de mejora de ${r.j.nombre}`, icono: <ArrowUpRight size={12} aria-hidden /> },
+      ]
+    : [];
+  /* Para cualquiera: abrir al Castilla del mismo puesto en Individual (la ficha nunca acaba sin salida). */
+  const alCastilla: Enlace[] = nuestro && !esNuestro ? [{ href: hrefJugador("ficha", { nombre: nuestro.j.nombre }), texto: `Nuestro ${nombreRol(r.j.rol)}: ${nuestro.j.nombre}`, titulo: `Ficha de ${nuestro.j.nombre} en Individual`, icono: <UserRound size={12} aria-hidden /> }] : [];
+  const todosEnlaces = [...enlaces, ...masNuestros, ...alCastilla];
+  const encaje = queHacemos(r, nuestro && nuestro.j.id !== r.j.id ? nuestro : null);
   return (
-    <Panel title="La ficha" subtitle="Percentil contra los de su puesto en su liga (450′ o más)" icon={Sparkles}>
+    <Panel id="buscador-ficha" title="La ficha" subtitle={subtitulo} icon={Sparkles}>
       <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-transparent p-4">
         <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-40 blur-3xl" style={{ background: color }} />
         <div className="relative flex flex-wrap items-center gap-4">
           <Anillo valor={r.ajustado} color={color} rotulo="índice" />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color }}>
-              {r.j.ligaCorto} · {ROLES.find((x) => x.k === r.j.rol)?.nombre}
+              {r.j.ligaCorto} · n.º {puesto} de {todos.length}
             </p>
-            <h3 className="truncate text-2xl font-semibold text-white">{r.j.nombre}</h3>
+            <h3 className="flex items-center gap-2 text-2xl font-semibold text-white">
+              <span className="truncate">{r.j.nombre}</span>
+              <Tendencia min={r.j.min} />
+            </h3>
+            {puestos.length > 0 && <p className="text-sm font-medium text-white/75">{puestos.join(" · ")}</p>}
             <p className="text-sm text-white/60">
               {r.j.equipo} · {r.j.edad ?? "?"} años · {r.j.pie || "pie ?"}
               {r.j.altura ? ` · ${r.j.altura} cm` : ""} · {r.j.min}′ en {r.j.pj ?? "?"} partidos
             </p>
+            {base > 0 && base < BASE_CORTA && <p className="text-xs text-white/55">Percentil sobre {base}: tendencia (pocos comparables en su liga).</p>}
             <div className="mt-2 space-y-1">
               {r.bloques.map((b, i) => (
                 <div key={b.k} className="grid grid-cols-[120px_1fr_32px] items-center gap-2 text-xs">
                   <span className="truncate text-white/70">{b.nombre}</span>
                   <span className="h-2 overflow-hidden rounded-full bg-white/[0.07]">
-                    <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${b.p}%`, background: COLOR_BLOQUE[i], boxShadow: `0 0 10px ${COLOR_BLOQUE[i]}` }} />
+                    <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${b.p ?? 0}%`, background: COLOR_BLOQUE[i], boxShadow: `0 0 10px ${COLOR_BLOQUE[i]}` }} />
                   </span>
-                  <span className="text-right tabular-nums text-white">{Math.round(b.p)}</span>
+                  <span className="text-right tabular-nums text-white">{cifra(b.p)}</span>
                 </div>
               ))}
             </div>
+            <p className="mt-1.5 text-[11px] text-white/45">
+              Índice = {pesos.map((b) => `${b.nombre} ${b.pct} %`).join(" · ")}
+              {r.bloques.some((b) => b.p == null) ? " (el bloque sin datos no cuenta)" : ""}.
+            </p>
           </div>
         </div>
         {r.j.liga !== "premier-league" && r.j.liga !== "champions" && <p className="relative mt-2 text-[11px] text-white/45">Sin ajustar, {Math.round(r.indice)}; su liga pesa {factorLiga(r.j.liga).toLocaleString("es-ES")}.</p>}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {encaje && (
+        <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/80">
+          <b className="font-semibold" style={{ color: ORO_TINTA }}>Qué hacemos con él · </b>
+          {encaje}
+        </p>
+      )}
+      {todosEnlaces.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {todosEnlaces.map((e) => (
+            <Link key={e.href} href={e.href} title={e.titulo} className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 text-xs font-semibold text-white/75 transition hover:bg-white/[0.06] hover:text-white">
+              {e.icono} {e.texto}
+            </Link>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         {primero.j.id !== r.j.id && (
           <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-white/75">
             <input type="checkbox" checked={compara} onChange={(e) => setCompara(e.target.checked)} className="accent-[#C8A96B]" />
             Comparar con el n.º 1 ({primero.j.nombre})
           </label>
         )}
+        {nuestro && nuestro.j.id !== r.j.id && (
+          <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-white/75">
+            <input type="checkbox" checked={conCastilla} onChange={(e) => setConCastilla(e.target.checked)} className="accent-[#8E7CF0]" />
+            Compararlo con el Castilla ({nuestro.j.nombre})
+          </label>
+        )}
       </div>
-      <RadiografiaPercentiles cunas={cunas} acento={color} centro={r.j.nombre.split(" ").slice(-1)[0]} superpuestos={otro ? [{ nombre: otro.j.nombre, color: "#C8A96B", percentiles: claves.map((k) => (otro.pcts[k] == null ? null : Math.round(otro.pcts[k]!))) }] : undefined} />
+      <RadiografiaPercentiles cunas={cunas} acento={color} centro={r.j.nombre.split(" ").slice(-1)[0]} superpuestos={superpuestos.length ? superpuestos : undefined} />
+      {delCastilla && <p className="mt-1 text-[11px] text-white/45">Cada uno, en percentil contra su propia liga: compara perfiles, no niveles.</p>}
+      <Glosario claves={claves} />
       {gemelos.length > 0 && (
         <div className="mt-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">Se parece a</p>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">Se parece a · toca para abrir su ficha</p>
           <div className="flex flex-wrap gap-2">
             {gemelos.map(({ r: g, s }) => (
-              <button key={g.j.id} type="button" onClick={() => setSel(g.j.id)} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-xs hover:border-white/25">
-                <span className="block font-semibold text-white">{g.j.nombre}</span>
+              <button key={g.j.id} type="button" onClick={() => setSel(g.j.id)} title={`Abrir la ficha de ${g.j.nombre}`} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-xs hover:border-white/25">
+                <span className="flex items-center gap-1 font-semibold text-white">
+                  {g.j.nombre} <ArrowUpRight size={12} aria-hidden className="text-white/45" />
+                </span>
                 <span className="text-white/55">
-                  {g.j.equipo} · {g.j.ligaCorto} · {Math.round(s * 100)} % parecido
+                  {g.j.equipo} · {g.j.ligaCorto} · n.º {todos.indexOf(g) + 1} · {Math.round(s * 100)} % parecido
                 </span>
               </button>
             ))}
@@ -567,15 +956,61 @@ function FichaJugador({ r, todos, primero, setSel }: { r: Resultado; todos: Resu
   );
 }
 
+/*
+| Los nombres de la constelación sin pisarse (04/12/2026, revisión de expertos:
+| «E. Anderson/Mainoo, Rodri/Palacios»). En «Destacados» van los 8 primeros y
+| el elegido; prueban a la derecha, a la izquierda, arriba y abajo y, si no
+| caben, se desplazan en vertical con una línea guía hasta su punto. En «Todos»,
+| el resto sólo si cabe junto a su punto (si no, su nombre sale al pasar).
+*/
+type SitioNombre = { x: number; y: number; ancla: "start" | "middle" | "end"; guia?: { x1: number; y1: number; x2: number; y2: number } };
+type Caja = { x0: number; x1: number; y0: number; y1: number };
+const choca = (a: Caja, cajas: Caja[]) => cajas.some((b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0);
+function colocaNombres(puntos: { id: string; x: number; y: number; r: number; texto: string; destacado: boolean; letra: number }[], modo: "destacados" | "todos" | "ninguno", ancho: number, alto: number) {
+  const fuera = new Map<string, SitioNombre>();
+  if (modo === "ninguno") return fuera;
+  const circulos = puntos.map((p) => ({ id: p.id, c: { x0: p.x - p.r, x1: p.x + p.r, y0: p.y - p.r, y1: p.y + p.r } }));
+  const rotulos: Caja[] = [];
+  const orden = [...puntos.filter((p) => p.destacado), ...(modo === "todos" ? puntos.filter((p) => !p.destacado) : [])];
+  for (const p of orden) {
+    const w = p.texto.length * p.letra * 0.56 + 4;
+    const h = p.letra + 2;
+    const g = p.r + 4;
+    const obst = [...rotulos, ...circulos.filter((c) => c.id !== p.id).map((c) => c.c)];
+    const sitios: (SitioNombre & { c: Caja })[] = [
+      { x: p.x + g, y: p.y + p.letra * 0.35, ancla: "start", c: { x0: p.x + g, x1: p.x + g + w, y0: p.y - h / 2, y1: p.y + h / 2 } },
+      { x: p.x - g, y: p.y + p.letra * 0.35, ancla: "end", c: { x0: p.x - g - w, x1: p.x - g, y0: p.y - h / 2, y1: p.y + h / 2 } },
+      { x: p.x, y: p.y - g - 2, ancla: "middle", c: { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - g - h, y1: p.y - g } },
+      { x: p.x, y: p.y + g + p.letra - 1, ancla: "middle", c: { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y + g, y1: p.y + g + h } },
+    ];
+    if (p.destacado) {
+      for (let k = 1; k <= 6; k++) {
+        for (const signo of [-1, 1]) {
+          const dy = signo * k * (h + 2);
+          const yc = p.y + dy;
+          sitios.push({ x: p.x + g + 10, y: yc + p.letra * 0.35, ancla: "start", c: { x0: p.x + g + 10, x1: p.x + g + 10 + w, y0: yc - h / 2, y1: yc + h / 2 }, guia: { x1: p.x + p.r, y1: p.y, x2: p.x + g + 8, y2: yc } });
+          sitios.push({ x: p.x - g - 10, y: yc + p.letra * 0.35, ancla: "end", c: { x0: p.x - g - 10 - w, x1: p.x - g - 10, y0: yc - h / 2, y1: yc + h / 2 }, guia: { x1: p.x - p.r, y1: p.y, x2: p.x - g - 8, y2: yc } });
+        }
+      }
+    }
+    const dentro = sitios.filter((s) => s.c.x0 >= 0 && s.c.x1 <= ancho && s.c.y0 >= 0 && s.c.y1 <= alto);
+    const elegido = dentro.find((s) => !choca(s.c, obst)) ?? (p.destacado ? dentro[0] ?? sitios[0] : undefined);
+    if (!elegido) continue;
+    rotulos.push(elegido.c);
+    fuera.set(p.id, { x: elegido.x, y: elegido.y, ancla: elegido.ancla, guia: elegido.guia });
+  }
+  return fuera;
+}
+
 /* La constelación: cada uno en dos ejes que se eligen; el tamaño, su índice. */
-function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | null; setSel: (id: string) => void }) {
+function Constelacion({ res, sel, setSel, poblacion }: { res: Resultado[]; sel: string | null; setSel: (id: string) => void; poblacion: string }) {
   const rol = res[0]?.j.rol;
   const mismos = rol && res.every((r) => r.j.rol === rol);
   const ejes = mismos ? PERFILES[rol!].map((b) => ({ k: b.k, nombre: b.nombre })) : [];
   const [ex, setEx] = useState(0);
   const [ey, setEy] = useState(1);
   const [encima, setEncima] = useState<string | null>(null);
-  /* Nombres: los 5 primeros y el elegido, todos o ninguno (04/12/2026, el analista: «que en todos salgan las opciones»). */
+  /* Nombres: los 8 primeros y el elegido, todos o ninguno (04/12/2026, el analista: «que en todos salgan las opciones»). */
   const [nombres, setNombres] = useState<"destacados" | "todos" | "ninguno">("destacados");
   if (!mismos || ejes.length < 2) return null;
   const ix = Math.min(ex, ejes.length - 1);
@@ -586,8 +1021,16 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
   const X = (p: number) => P + (p / 100) * (W - P - 20);
   const Y = (p: number) => H - P - (p / 100) * (H - P - 20);
   const foco = encima ?? sel;
+  /* Sin dato en uno de los dos ejes, no hay sitio donde ponerlo. */
+  const conSitio = res.filter((r) => r.bloques[ix].p != null && r.bloques[iy].p != null);
+  const sitios = colocaNombres(
+    conSitio.map((r) => ({ id: r.j.id, x: X(r.bloques[ix].p!), y: Y(r.bloques[iy].p!), r: 5 + (r.ajustado / 100) * 12, texto: r.j.nombre, destacado: r.j.id === sel || res.indexOf(r) < 8, letra: r.j.id === sel ? 15 : 13 })),
+    nombres,
+    W,
+    H - P + 6,
+  );
   return (
-    <Panel title="La constelación" subtitle="Cada punto, un jugador de la lista; el tamaño, su índice; el color, su liga. Arriba a la derecha, los que lo hacen todo" icon={Sparkles}>
+    <Panel title="La constelación" subtitle={`${poblacion}. Cada punto, un jugador de la lista; el tamaño, su índice; el color, su liga. En los dos ejes, más es mejor: arriba a la derecha, los que lo hacen todo`} icon={Sparkles}>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-white/55">Eje horizontal</span>
         <select value={ix} onChange={(e) => setEx(Number(e.target.value))} className="h-9 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Eje horizontal">
@@ -646,31 +1089,44 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
               </text>
             </g>
           ))}
-          <text x={W - 24} y={Y(100) + 18} textAnchor="end" fontSize={14} fontWeight={700} fill="#C8A96B">
+          <text x={W - 24} y={Y(100) + 18} textAnchor="end" fontSize={14} fontWeight={700} style={{ fill: ORO_TINTA }}>
             LO HACEN TODO
           </text>
           <text x={X(50)} y={H - 10} textAnchor="middle" fontSize={14} fill={tinta(0.65)}>
-            {ejes[ix].nombre} →
+            {ejes[ix].nombre} → más es mejor
           </text>
           <text x={16} y={Y(50)} textAnchor="middle" fontSize={14} fill={tinta(0.65)} transform={`rotate(-90 16 ${Y(50)})`}>
-            {ejes[iy].nombre} →
+            {ejes[iy].nombre} → más es mejor
           </text>
-          {[...res].reverse().map((r, k) => {
-            const x = X(r.bloques[ix].p);
-            const y = Y(r.bloques[iy].p);
+          {[...conSitio].reverse().map((r, k) => {
+            const x = X(r.bloques[ix].p!);
+            const y = Y(r.bloques[iy].p!);
             const rad = 5 + (r.ajustado / 100) * 12;
             const c = colorLiga(r.j.liga);
             const on = foco === r.j.id;
-            const rotulo = on || (nombres === "todos" ? true : nombres === "destacados" ? res.indexOf(r) < 5 : false);
             return (
               <g key={r.j.id} style={{ cursor: "pointer" }} onClick={() => setSel(r.j.id)} onMouseEnter={() => setEncima(r.j.id)} onMouseLeave={() => setEncima(null)} opacity={foco && !on ? 0.45 : 1}>
+                <title>{`${r.j.nombre} (${r.j.equipo}) · ${ejes[ix].nombre} ${cifra(r.bloques[ix].p)} · ${ejes[iy].nombre} ${cifra(r.bloques[iy].p)} · índice ${Math.round(r.ajustado)}`}</title>
                 <circle cx={x} cy={y} r={rad + 6} fill="transparent" />
                 <circle cx={x} cy={y} r={rad} fill={c} fillOpacity={0.75} stroke={on ? tinta(0.95) : c} strokeWidth={on ? 3 : 1.5} filter={on || res.indexOf(r) < 3 ? "url(#bus-luz)" : undefined} style={{ transition: "all .3s", animation: `bus-entra .6s ${Math.min(k * 15, 600)}ms both` }} />
-                {rotulo && (
-                  <text x={x + rad + 5} y={y + 4} fontSize={on ? 15 : 13} fontWeight={on ? 700 : 500} fill={tinta(on ? 0.95 : 0.75)} pointerEvents="none">
-                    {r.j.nombre}
-                  </text>
-                )}
+              </g>
+            );
+          })}
+          {/* Los nombres, encima de todos los puntos (si no, un punto posterior tapaba el rótulo de otro). */}
+          {conSitio.map((r) => {
+            const s = sitios.get(r.j.id);
+            const on = foco === r.j.id;
+            const x = X(r.bloques[ix].p!);
+            const y = Y(r.bloques[iy].p!);
+            const rad = 5 + (r.ajustado / 100) * 12;
+            const sitio = s ?? (on ? { x: x + rad + 5, y: y + 4, ancla: "start" as const } : null);
+            if (!sitio) return null;
+            return (
+              <g key={`n-${r.j.id}`} pointerEvents="none" opacity={foco && !on ? 0.55 : 1}>
+                {"guia" in sitio && sitio.guia && <line x1={sitio.guia.x1} y1={sitio.guia.y1} x2={sitio.guia.x2} y2={sitio.guia.y2} stroke={tinta(0.35)} strokeWidth={1} />}
+                <text x={sitio.x} y={sitio.y} textAnchor={sitio.ancla} fontSize={on ? 15 : 13} fontWeight={on ? 700 : 500} fill={tinta(on ? 0.95 : 0.78)} style={FONDO_ROTULO}>
+                  {r.j.nombre}
+                </text>
               </g>
             );
           })}
@@ -683,6 +1139,7 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
             <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: colorLiga(l) }} /> {res.find((r) => r.j.liga === l)?.j.ligaCorto}
           </span>
         ))}
+        {conSitio.length < res.length && <span className="text-white/45">{res.length - conSitio.length} sin dato en uno de los dos ejes: no salen.</span>}
       </div>
     </Panel>
   );
@@ -692,16 +1149,19 @@ function Constelacion({ res, sel, setSel }: { res: Resultado[]; sel: string | nu
 
 const CUNAS_EQUIPO = ["xg", "tiros", "toquesArea", "posesion", "pasesPct", "progresivos", "ppda", "recAltas", "duelosPct", "xgContra", "tirosContra", "abpRemate"];
 
-function Equipos({ res, pedido, sel, setSel }: { res: ResultadoEquipo[]; pedido: Pedido; sel: string | null; setSel: (id: string | null) => void }) {
-  const lista = res.slice(0, pedido.n);
+function Equipos({ res, pedido, sel, setSel, cuantos, verMas }: { res: ResultadoEquipo[]; pedido: Pedido; sel: string | null; setSel: (id: string | null) => void; cuantos: number; verMas: () => void }) {
+  const lista = res.slice(0, cuantos);
   const idDe = (r: ResultadoEquipo) => `${r.liga}|${r.nombre}`;
   const elegido = res.find((r) => idDe(r) === sel) ?? lista[0] ?? null;
   const activos = Object.entries(pedido.perfilEquipo).filter(([, w]) => w > 0).map(([k]) => PERFILES_EQUIPO.find((p) => p.k === k)?.nombre).filter(Boolean);
   if (!lista.length) return <Panel title="Ningún equipo" icon={Shield}><p className="text-sm text-white/60">Elige otra liga o quita el nombre.</p></Panel>;
   return (
     <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <Panel title={`Los ${lista.length} primeros`} subtitle={`Perfil: ${activos.join(" + ") || "mejor en general"}${pedido.ajusteLiga ? " · ajustado por liga" : ""}`} icon={Shield} bodyClassName="p-2 sm:p-3">
-        <ol className="max-h-[720px] space-y-1 overflow-y-auto pr-1">
+      <Panel title={`Los ${lista.length} primeros`} subtitle={`${lista.length} de ${res.length} equipos · perfil: ${activos.join(" + ") || "mejor en general"} · percentil contra los equipos de su liga${pedido.ajusteLiga ? " · ajustado por liga" : ""}`} icon={Shield} bodyClassName="p-2 sm:p-3">
+        <p className="mb-2 px-2 text-[11px] text-white/55">
+          Barras, en este orden: {PERFILES_EQUIPO.slice(1, 7).map((p) => p.nombre).join(" · ")} (pasa el ratón para ver cada percentil).
+        </p>
+        <ol className="space-y-1">
           {lista.map((r, i) => (
             <li key={idDe(r)}>
               <button type="button" onClick={() => setSel(idDe(r))} className={`grid w-full grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-2 py-2 text-left transition ${elegido && idDe(elegido) === idDe(r) ? "bg-white/[0.07] ring-1 ring-[#C8A96B]/50" : "hover:bg-white/[0.04]"}`}>
@@ -727,6 +1187,14 @@ function Equipos({ res, pedido, sel, setSel }: { res: ResultadoEquipo[]; pedido:
             </li>
           ))}
         </ol>
+        {res.length > lista.length && (
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 px-2 pt-2">
+            <span className="text-xs text-white/50">Faltan {res.length - lista.length}</span>
+            <button type="button" onClick={verMas} className="min-h-[36px] rounded-xl border border-white/10 px-3 text-xs font-semibold text-white/75 transition hover:bg-white/[0.06] hover:text-white">
+              Ver {Math.min(25, res.length - lista.length)} más
+            </button>
+          </div>
+        )}
       </Panel>
       {elegido && <FichaEquipo r={elegido} todos={res} setSel={(id) => setSel(id)} />}
     </div>
@@ -779,6 +1247,7 @@ function FichaEquipo({ r, todos, setSel }: { r: ResultadoEquipo; todos: Resultad
       </div>
       <div className="mt-3">
         <RadiografiaPercentiles cunas={cunas} acento={color} centro={r.nombre.split(" ")[0]} />
+        <Glosario claves={CUNAS_EQUIPO} />
       </div>
       <div className="mt-3">
         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">Juega parecido</p>

@@ -127,7 +127,8 @@ function papeles(p: PartidoBanda, teamId: string, puestos?: Map<string, Puesto>)
       if (l) salida.set(j.id, { lado: l, rol: "extremo" });
     }
   }
-  const hayLateralConocido = (l: Lado) => [...salida.values()].some((x) => x.lado === l && x.rol === "lateral");
+  /* Sólo cuenta el lateral conocido que ha tocado balón (revisión 04/12: un suplente sin minutos dejaba sin lateral la banda del titular). */
+  const hayLateralConocido = (l: Lado) => [...salida.entries()].some(([id, x]) => x.lado === l && x.rol === "lateral" && yDe(id) != null);
   for (const l of ["derecha", "izquierda"] as Lado[]) {
     /* El lateral: el defensa titular que más abierto juega por ese lado (uno por banda). */
     if (hayLateralConocido(l)) continue;
@@ -198,8 +199,9 @@ function banda(l: Lado, toques: ToqueBanda[]): Banda {
     extremos: quienes("extremo"),
     laterales: quienes("lateral"),
     /* 04/12/2026: se compara el lateral con el extremo (no con el total, que lleva a los «otros»): da la amplitud el que más toca por fuera. */
-    daLateral: total > 0 && (lateral / total > UMBRAL_LATERAL || lateral / total >= extremo / total + REPARTO),
-    reparto: total > 0 && Math.abs(lateral - extremo) / total < REPARTO,
+    /* Revisión 04/12: además, un mínimo propio (con un extremo que no toca nada y un 10 % del lateral, la frase decía que la amplitud era suya). */
+    daLateral: total > 0 && (lateral / total > UMBRAL_LATERAL || (lateral / total >= extremo / total + REPARTO && lateral / total >= 0.25)),
+    reparto: total > 0 && Math.abs(lateral - extremo) / total < REPARTO && lateral / total >= 0.15 && extremo / total >= 0.15,
   };
 }
 
