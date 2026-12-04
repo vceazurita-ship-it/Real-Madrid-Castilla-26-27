@@ -41,3 +41,8 @@ const suma = E.sumaEstructuras(todos);
 const s = E.leeSin(suma);
 console.log(`\nTODOS (${n} partidos): ${s.bloques.map((b) => `${b.bloque} ${Math.round(b.parte * 100)}%: ${f(b.atras)}${f(b.medio)}${f(b.arriba)} largo${f(b.largo)}`).join(" · ")}`);
 console.log(`RESUMEN: ${n} partidos sin cifras imposibles`);
+/* 04/12/2026: el tiempo de cada bloque (minutos por partido, veces y duración mediana). */
+const sT = E.leeSin(suma);
+console.log(`TIEMPO por partido: ${sT.bloques.map((b) => `${b.bloque} ${b.minutos} min (${Math.round((b.parteTiempo ?? 0) * 100)} %) · ${b.veces} veces · ${b.duracion} s cada vez`).join(" | ")}`);
+const minTot = sT.bloques.reduce((a, b) => a + (b.minutos ?? 0), 0);
+assert(minTot > 10 && minTot < 60, `minutos defendiendo imposibles: ${minTot}`);

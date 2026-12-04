@@ -73,7 +73,8 @@ export type Estructura = {
     punta: { x: number; peso: number }[];
   };
   /** Sin balón: por bloque, las x de las acciones defensivas de cada línea (redondeadas) y el reparto. */
-  sin: Record<Bloque, { atras: number[]; medio: number[]; arriba: number[]; todas: number[]; rival: number }>;
+  /** `segundos`: tiempo defendiendo en ese bloque; `tramos`: las veces que entra en él (cada tramo seguido del rival en ese tercio). */
+  sin: Record<Bloque, { atras: number[]; medio: number[]; arriba: number[]; todas: number[]; rival: number; segundos?: number; tramos?: number[] }>;
   /** Los jugadores del último partido (para pintar): su línea por ubicación, su sitio con balón, si está en la base y cuántas recibe entre líneas. */
   jugadores: JugadorUb[];
   /** id → nombre de todos los que salen (también los que reciben entre líneas en otros partidos). */
@@ -95,7 +96,7 @@ const percentil = (xs: number[], p: number) => {
 };
 const otro = (l: Lado): Lado => (l === "L" ? "V" : "L");
 
-const vacioSin = () => ({ atras: [] as number[], medio: [] as number[], arriba: [] as number[], todas: [] as number[], rival: 0 });
+const vacioSin = () => ({ atras: [] as number[], medio: [] as number[], arriba: [] as number[], todas: [] as number[], rival: 0, segundos: 0, tramos: [] as number[] });
 
 /** La estructura de `lado` en un partido (hasta el minuto `hasta`, opcionalmente una parte). */
 export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; parte?: number } = {}): Estructura {
@@ -162,14 +163,61 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
   const sin = { alto: vacioSin(), medio: vacioSin(), bajo: vacioSin() };
   const bloqueDeX = (xRival: number): Bloque => (xRival < LARGO / 3 ? "alto" : xRival < (2 * LARGO) / 3 ? "medio" : "bajo");
   let ultimoRival: { seg: number; parte: number; x: number } | null = null;
+  /*
+  | 04/12/2026 (el analista: «tiempo de duración en cada bloque defensivo»).
+  | Posesión del rival = sus acciones con balón seguidas (sin cortes de más de
+  | 10 s, sin que lo toquemos con balón, en la misma parte). Cada intervalo
+  | entre dos acciones suyas suma al bloque del tercio donde estaba el balón.
+  | «Cada vez»: los tramos seguidos en un mismo bloque dentro de una posesión;
+  | un paso de menos de 3 s por otro tercio no corta el tramo.
+  */
+  let posesion: [Bloque, number][] = [];
+  let previo: { seg: number; parte: number; b: Bloque } | null = null;
+  const cierraPosesion = () => {
+    /* Del último toque del rival a que pierde el balón o se para: 2 s, en el bloque de ese toque. */
+    if (previo) {
+      sin[previo.b].segundos = (sin[previo.b].segundos ?? 0) + 2;
+      posesion.push([previo.b, 2]);
+    }
+    if (posesion.length) {
+      const juntos: [Bloque, number][] = [];
+      for (const [b, d] of posesion) {
+        if (juntos.length && juntos[juntos.length - 1][0] === b) juntos[juntos.length - 1][1] += d;
+        else juntos.push([b, d]);
+      }
+      /* Lo de menos de 3 s, al tramo de antes (o al de después, si es el primero). */
+      const limpios: [Bloque, number][] = [];
+      juntos.forEach(([b, d], k) => {
+        if (d < 3 && juntos.length > 1) {
+          if (limpios.length) limpios[limpios.length - 1][1] += d;
+          else if (juntos[k + 1]) juntos[k + 1][1] += d;
+          return;
+        }
+        if (limpios.length && limpios[limpios.length - 1][0] === b) limpios[limpios.length - 1][1] += d;
+        else limpios.push([b, d]);
+      });
+      for (const [b, d] of limpios) if (d >= 1) sin[b].tramos!.push(Math.round(d));
+    }
+    posesion = [];
+    previo = null;
+  };
   for (const e of p.eventos) {
     if (!vale(e)) continue;
     const seg = e.min * 60;
     if (e.lado === otro(lado) && cuenta(e, "con")) {
       ultimoRival = { seg, parte: e.parte, x: xm(e) };
-      sin[bloqueDeX(xm(e))].rival += 1;
+      const b = bloqueDeX(xm(e));
+      sin[b].rival += 1;
+      if (previo && (previo.parte !== e.parte || seg - previo.seg > VENTANA_S)) cierraPosesion();
+      if (previo) {
+        const d = seg - previo.seg;
+        sin[previo.b].segundos = (sin[previo.b].segundos ?? 0) + d;
+        posesion.push([previo.b, d]);
+      }
+      previo = { seg, parte: e.parte, b };
       continue;
     }
+    if (e.lado === lado && cuenta(e, "con")) cierraPosesion();
     if (e.lado !== lado || !cuenta(e, "sin") || !suyos(e) || esPortero(e.jugador)) continue;
     if (!ultimoRival || ultimoRival.parte !== e.parte || seg - ultimoRival.seg > VENTANA_S) continue;
     const b = bloqueDeX(ultimoRival.x);
@@ -177,6 +225,7 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
     const l = lineaDe.get(e.jugador);
     if (l) sin[b][l].push(Math.round(xm(e)));
   }
+  cierraPosesion();
 
   const jugadores: JugadorUb[] = conSitio.map((q) => ({
     id: q.id,
@@ -214,6 +263,8 @@ export function sumaEstructuras(lista: Estructura[]): Estructura | null {
       sin[b].arriba.push(...e.sin[b].arriba);
       sin[b].todas.push(...(e.sin[b].todas ?? []));
       sin[b].rival += e.sin[b].rival;
+      sin[b].segundos = (sin[b].segundos ?? 0) + (e.sin[b].segundos ?? 0);
+      sin[b].tramos!.push(...(e.sin[b].tramos ?? []));
     }
   return {
     partidos: lista.reduce((a, e) => a + e.partidos, 0),
@@ -253,7 +304,7 @@ export type LecturaCon = {
   /** Quién recibe entre líneas: id y recepciones. */
   quien: { id: string; n: number }[];
 };
-export type LecturaBloque = { bloque: Bloque; parte: number; /** El equipo entero: mediana y largo (p80 − p20) de sus acciones en ese bloque. */ altura: number | null; largoEquipo: number | null; atras: number | null; medio: number | null; arriba: number | null; atrasMedio: number | null; medioArriba: number | null; largo: number | null; acciones: number };
+export type LecturaBloque = { bloque: Bloque; parte: number; /** Minutos por partido defendiendo en ese bloque, su parte del tiempo (0-1), veces por partido y duración mediana de cada vez (s). Null si el partido se guardó antes del 04/12. */ minutos: number | null; parteTiempo: number | null; veces: number | null; duracion: number | null; /** El equipo entero: mediana y largo (p80 − p20) de sus acciones en ese bloque. */ altura: number | null; largoEquipo: number | null; atras: number | null; medio: number | null; arriba: number | null; atrasMedio: number | null; medioArriba: number | null; largo: number | null; acciones: number };
 export type LecturaSin = { bloques: LecturaBloque[]; total: number };
 
 const pesada = (xs: { x: number; peso: number }[]) => {
@@ -293,6 +344,7 @@ export const MIN_LINEA_BLOQUE = 4;
 
 export function leeSin(e: Estructura): LecturaSin {
   const total = BLOQUES.reduce((a, b) => a + e.sin[b].rival, 0);
+  const totalSeg = BLOQUES.reduce((a, b) => a + (e.sin[b].segundos ?? 0), 0);
   const bloques = BLOQUES.map((b) => {
     const s = e.sin[b];
     const h = (xs: number[]) => (xs.length >= MIN_LINEA_BLOQUE ? r1(mediana(xs)) : null);
@@ -302,8 +354,14 @@ export function leeSin(e: Estructura): LecturaSin {
     const atrasMedio = positivo(atras, medio);
     const medioArriba = positivo(medio, arriba);
     const todas = s.todas ?? [];
+    const tramos = s.tramos ?? [];
+    const conTiempo = totalSeg > 0;
     return {
       bloque: b,
+      minutos: conTiempo ? Math.round(((s.segundos ?? 0) / 60 / Math.max(1, e.partidos)) * 10) / 10 : null,
+      parteTiempo: conTiempo ? (s.segundos ?? 0) / totalSeg : null,
+      veces: conTiempo ? Math.round((tramos.length / Math.max(1, e.partidos)) * 10) / 10 : null,
+      duracion: tramos.length ? Math.round(mediana(tramos)) : null,
       parte: total ? s.rival / total : 0,
       altura: todas.length >= 8 ? r1(mediana(todas)) : null,
       largoEquipo: todas.length >= 8 ? r1(percentil(todas, 0.8) - percentil(todas, 0.2)) : null,

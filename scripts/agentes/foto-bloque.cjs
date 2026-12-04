@@ -63,13 +63,20 @@ const movil = modo === "movil";
   await envia("Page.navigate", { url: BASE + ruta });
   await espera(6000);
   let hay = false;
-  for (let k = 0; k < 40 && !hay; k++) {
+  for (let k = 0; k < 90 && !hay; k++) {
     hay = (await envia("Runtime.evaluate", { returnByValue: true, expression: `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (el) { el.scrollIntoView({ block: "start" }); return true; } window.scrollBy(0, 900); return false; })()` }))?.result?.value;
     await espera(1200);
   }
   if (!hay) {
-    console.log("NO APARECE", selector);
+    const info = (await envia("Runtime.evaluate", { returnByValue: true, expression: `[document.documentElement.scrollHeight, scrollY, [...document.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label")).join(" | ").slice(0, 900), /se ha roto/i.test(document.body.innerText)].join(" · ")` }))?.result?.value;
+    console.log("NO APARECE", selector, "·", info);
     process.exit(1);
+  }
+  /* Que termine de cargar (el bloque «Leyendo…» mide poco): hasta 3 minutos. */
+  for (let k = 0; k < 90; k++) {
+    const alto = (await envia("Runtime.evaluate", { returnByValue: true, expression: `document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect().height ?? 0` }))?.result?.value ?? 0;
+    if (alto > 300) break;
+    await espera(2000);
   }
   if (boton) {
     await envia("Runtime.evaluate", { expression: `(() => { const el = document.querySelector(${JSON.stringify(selector)}); const b = [...el.querySelectorAll("button")].find((x) => x.textContent.includes(${JSON.stringify(boton)})); b?.click(); })()` });

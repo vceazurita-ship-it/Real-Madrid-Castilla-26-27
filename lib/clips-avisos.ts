@@ -194,7 +194,9 @@ export function htmlCorreo(t: string) {
 
 /** El texto corto del aviso en la app. */
 export function textoAviso(avisos: AvisoClip[], tope = 4) {
-  const nombres = avisos.slice(0, tope).map((a) => `${a.nombre}${a.estado === "fallo" ? " (no ha salido)" : ""}`);
+  /* Un pedido de antes del 04/12 no trae el nombre, sólo el id de Opta: se dice «un vídeo de clips» en vez del id. */
+  const visible = (n: string) => (!n || /^[a-z0-9]{18,}$/i.test(n) ? "un vídeo de clips" : n);
+  const nombres = avisos.slice(0, tope).map((a) => `${visible(a.nombre)}${a.estado === "fallo" ? " (no ha salido)" : ""}`);
   return `${nombres.join(", ")}${avisos.length > tope ? ` y ${avisos.length - tope} más` : ""}`;
 }
 

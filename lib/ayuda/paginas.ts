@@ -2136,6 +2136,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Líneas por ubicación", es: "Cada jugador va a su línea por dónde juega, no por su puesto: de atrás adelante por el centro de todas sus acciones, en tres líneas lo más juntas posible (atrás de 3 a 6). Un lateral que vive arriba va con el medio" },
           { que: "Sin balón: por bloque", es: "Tres campos: presión alta (el rival tiene el balón en su primer tercio), bloque medio (en el central) y bloque bajo (en el nuestro). En cada uno, lo que juega el rival ahí, las tres líneas a la altura donde intervienen sus jugadores, los metros entre ellas y la franja del equipo entero (6 de cada 10 acciones). Con menos de 12 acciones en un bloque, «tendencia»" },
           { que: "Nombres", es: "Destacados (la base y los que más reciben entre líneas) · Todos · Ninguno" },
+          { que: "Tiempo en cada bloque", es: "En cada bloque, los minutos (por partido en «Cómo juega», del partido en la sala), las veces que entra en él y cuánto dura cada vez (mediana, en segundos); y su parte del tiempo sin balón", cuenta: "Posesión del rival = sus acciones con balón seguidas (sin cortes de más de 10 s ni balón nuestro, en la misma parte). Cada intervalo entre dos acciones suma al bloque del tercio donde estaba el balón, más 2 s al final de cada posesión; un paso de menos de 3 s por otro tercio no corta el tramo. Tiempo con el balón en juego, sin paradas" },
+          { que: "Sin bajar y en grande", es: "Con balón, la frase y las cifras a la izquierda y el campo a la derecha, con su alto ajustado a la pantalla. «⛶ Pantalla completa» lo pone todo a pantalla entera (también en el móvil); «✕ Cerrar» o Esc vuelve" },
         ],
       },
       {
@@ -3594,6 +3596,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Líneas por ubicación", es: "Cada jugador va a su línea por dónde juega, no por su puesto: de atrás adelante por el centro de todas sus acciones, en tres líneas lo más juntas posible (atrás de 3 a 6). Un lateral que vive arriba va con el medio" },
           { que: "Sin balón: por bloque", es: "Tres campos: presión alta (el rival tiene el balón en su primer tercio), bloque medio (en el central) y bloque bajo (en el nuestro). En cada uno, lo que juega el rival ahí, las tres líneas a la altura donde intervienen sus jugadores, los metros entre ellas y la franja del equipo entero (6 de cada 10 acciones). Con menos de 12 acciones en un bloque, «tendencia»" },
           { que: "Nombres", es: "Destacados (la base y los que más reciben entre líneas) · Todos · Ninguno" },
+          { que: "Tiempo en cada bloque", es: "En cada bloque, los minutos (por partido en «Cómo juega», del partido en la sala), las veces que entra en él y cuánto dura cada vez (mediana, en segundos); y su parte del tiempo sin balón", cuenta: "Posesión del rival = sus acciones con balón seguidas (sin cortes de más de 10 s ni balón nuestro, en la misma parte). Cada intervalo entre dos acciones suma al bloque del tercio donde estaba el balón, más 2 s al final de cada posesión; un paso de menos de 3 s por otro tercio no corta el tramo. Tiempo con el balón en juego, sin paradas" },
+          { que: "Sin bajar y en grande", es: "Con balón, la frase y las cifras a la izquierda y el campo a la derecha, con su alto ajustado a la pantalla. «⛶ Pantalla completa» lo pone todo a pantalla entera (también en el móvil); «✕ Cerrar» o Esc vuelve" },
         ],
       },
       {

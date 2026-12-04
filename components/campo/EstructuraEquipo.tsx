@@ -17,7 +17,7 @@
 | Nombres: Destacados · Todos · Ninguno (como el resto de gráficos).
 */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Segmented } from "@/components/abp/ui";
 import { BLOQUES, NOMBRE_BLOQUE, leeCon, leeSin, type Bloque, type Estructura, type LineaUb } from "@/lib/sala/estructura";
@@ -95,9 +95,18 @@ export function EstructuraEquipo({ e, nombre, nosotros = false, contra }: { e: E
   const sinRef = useMemo(() => (contra ? leeSin(contra.e) : null), [contra]);
   const nombreDe = (id: string) => corto(e.nombres?.[id] ?? "");
   const varios = e.partidos > 1;
+  /* Pantalla completa (04/12/2026, el analista): todo a la vista sin bajar; también en el móvil (no usa la API de pantalla completa, que el iPhone no deja). */
+  const [grande, setGrande] = useState(false);
+  useEffect(() => {
+    if (!grande) return;
+    const tecla = (ev: KeyboardEvent) => ev.key === "Escape" && setGrande(false);
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [grande]);
 
   return (
-    <div className="space-y-3">
+    <div className={grande ? "fixed inset-0 z-50 space-y-3 overflow-auto bg-[#0B0F14] p-3 sm:p-5" : "space-y-3"} role={grande ? "dialog" : undefined} aria-label={grande ? `Estructura de ${nombre}` : undefined}>
+      {grande && <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Estructura · {nombre}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
           ariaLabel="Fase"
@@ -108,6 +117,9 @@ export function EstructuraEquipo({ e, nombre, nosotros = false, contra }: { e: E
             { key: "sin", label: "Sin balón" },
           ]}
         />
+        <button type="button" onClick={() => setGrande((g) => !g)} className="order-last inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs text-white/85 hover:bg-white/[0.06] sm:order-none">
+          {grande ? "✕ Cerrar" : "⛶ Pantalla completa"}
+        </button>
         {fase === "con" && (
           <span className="ml-auto">
             <Segmented
@@ -123,7 +135,7 @@ export function EstructuraEquipo({ e, nombre, nosotros = false, contra }: { e: E
           </span>
         )}
       </div>
-      {fase === "con" ? <ConBalon e={e} c={con} ref_={conRef} nombreRef={contra?.nombre} nombre={nombre} nosotros={nosotros} nombreDe={nombreDe} nombres={nombres} varios={varios} /> : <SinBalon s={sin} ref_={sinRef} nombreRef={contra?.nombre} nombre={nombre} nosotros={nosotros} varios={varios} partidos={e.partidos} />}
+      {fase === "con" ? <ConBalon e={e} c={con} ref_={conRef} nombreRef={contra?.nombre} nombre={nombre} nosotros={nosotros} nombreDe={nombreDe} nombres={nombres} varios={varios} grande={grande} /> : <SinBalon s={sin} ref_={sinRef} nombreRef={contra?.nombre} nombre={nombre} nosotros={nosotros} varios={varios} partidos={e.partidos} />}
     </div>
   );
 }
@@ -140,7 +152,7 @@ function Cifra({ t, v, sub, color }: { t: string; v: string; sub?: string; color
   );
 }
 
-function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, varios }: { e: Estructura; c: ReturnType<typeof leeCon>; ref_: ReturnType<typeof leeCon> | null; nombreRef?: string; nombre: string; nosotros: boolean; nombreDe: (id: string) => string; nombres: Nombres; varios: boolean }) {
+function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, varios, grande }: { e: Estructura; c: ReturnType<typeof leeCon>; ref_: ReturnType<typeof leeCon> | null; nombreRef?: string; nombre: string; nosotros: boolean; nombreDe: (id: string) => string; nombres: Nombres; varios: boolean; grande: boolean }) {
   const top = c.quien.slice(0, 3);
   const sujeto = nosotros ? "Salimos" : `${nombre} sale`;
   const frase =
@@ -152,10 +164,12 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
           : "Casi no recibe entre líneas. ") +
         (c.baseEntre != null ? `De la base a esa zona hay ${m(c.baseEntre)}${c.largo != null ? `; de la base a la punta, ${m(c.largo)}` : ""}.` : "");
   const destacadosIds = new Set([...e.jugadores.filter((j) => j.base).map((j) => j.id), ...top.map((q) => q.id)]);
+  /* Sin bajar (04/12/2026): en pantallas anchas, la frase y las cifras a la izquierda y el campo a la derecha, con su alto tope a la pantalla. */
   return (
-    <div className="space-y-3">
+    <div className="grid gap-3 lg:grid-cols-[minmax(260px,330px)_minmax(0,1fr)] lg:items-start">
+      <div className="space-y-2">
       {frase && <p className="text-sm leading-relaxed text-white/85">{frase}</p>}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
         <Cifra t="Altura de la base" v={m(c.base)} sub={ref_?.base != null && nombreRef ? `${nombreRef}: ${m(ref_.base)}` : "desde su portería"} color={ORO} />
         <Cifra t="En la base" v={c.nBase != null ? `Salida de ${c.nBase}` : "—"} sub={c.anchoBase != null ? `${m(c.anchoBase)} de ancho` : undefined} />
         <Cifra t="Entre líneas" v={c.recepciones ? `${c.porPartido.toLocaleString("es-ES")}` : "0"} sub={`recepciones${varios ? " por partido" : ""} · ${pct(c.parte)} de las de campo rival`} color={ENTRE} />
@@ -163,7 +177,9 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
         <Cifra t="Entre líneas → punta" v={m(c.entrePunta)} />
         <Cifra t="Base → punta" v={m(c.largo)} sub={ref_?.largo != null && nombreRef ? `${nombreRef}: ${m(ref_.largo)}` : "largo del equipo"} />
       </div>
-      <div className="overflow-hidden rounded-2xl">
+      </div>
+      <div className="min-w-0 space-y-2">
+      <div className={`mx-auto overflow-hidden rounded-2xl ${grande ? "max-w-[calc((100vh-150px)*1.45)]" : "max-w-[calc((100vh-260px)*1.45)]"}`}>
         <Campo etiqueta="Estructura con balón: base, entre líneas y punta">
           <defs>
             <marker id="est-punta" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">
@@ -227,16 +243,17 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
           <span key={l} className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR_LINEA[l] }} /> {NOMBRE_LINEA[l].toLowerCase()} (por dónde juega)</span>
         ))}
       </div>
+      </div>
     </div>
   );
 }
 
 function SinBalon({ s, ref_, nombreRef, nombre, nosotros, varios, partidos }: { s: ReturnType<typeof leeSin>; ref_: ReturnType<typeof leeSin> | null; nombreRef?: string; nombre: string; nosotros: boolean; varios: boolean; partidos: number }) {
-  const principal = [...s.bloques].sort((a, b) => b.parte - a.parte)[0];
+  const principal = [...s.bloques].sort((a, b) => (b.parteTiempo ?? b.parte) - (a.parteTiempo ?? a.parte))[0];
   const alto = s.bloques.find((b) => b.bloque === "alto");
   const sujeto = nosotros ? "Defendemos" : `${nombre} defiende`;
   const frase = principal
-    ? `${sujeto} sobre todo en ${NOMBRE_BLOQUE[principal.bloque].toLowerCase()} (el rival juega ahí el ${pct(principal.parte)} del tiempo)${principal.atras != null && principal.medio != null && principal.arriba != null ? `: sus líneas intervienen a ${m(principal.atras)}, ${m(principal.medio)} y ${m(principal.arriba)} de su portería` : ""}${principal.largoEquipo != null ? `, con el equipo en ${m(principal.largoEquipo)}` : ""}.` +
+    ? `${sujeto} sobre todo en ${NOMBRE_BLOQUE[principal.bloque].toLowerCase()} (${principal.minutos != null ? `${principal.minutos.toLocaleString("es-ES")} minutos ${varios ? "por partido" : "en el partido"}, el ${pct(principal.parteTiempo)} del tiempo sin balón, ${principal.duracion ?? "?"} s cada vez` : `el rival juega ahí el ${pct(principal.parte)} del tiempo`})${principal.atras != null && principal.medio != null && principal.arriba != null ? `: sus líneas intervienen a ${m(principal.atras)}, ${m(principal.medio)} y ${m(principal.arriba)} de su portería` : ""}${principal.largoEquipo != null ? `, con el equipo en ${m(principal.largoEquipo)}` : ""}.` +
       (alto && alto.bloque !== principal.bloque && alto.largoEquipo != null ? ` Cuando presiona arriba se estira a ${m(alto.largoEquipo)}.` : "")
     : null;
   return (
@@ -259,9 +276,28 @@ function SinBalon({ s, ref_, nombreRef, nombre, nosotros, varios, partidos }: { 
                   {NOMBRE_BLOQUE[b]}
                 </p>
                 <p className="text-xs text-white/60">
-                  <b className="text-base text-white tabular-nums">{pct(d.parte)}</b> del juego del rival
+                  <b className="text-base text-white tabular-nums">{pct(d.parteTiempo ?? d.parte)}</b> del tiempo
                 </p>
               </div>
+              {/* El tiempo en ese bloque (04/12/2026, el analista): minutos, veces y cuánto dura cada una. */}
+              {d.minutos != null && (
+                <div className="mb-2 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/20 px-2 py-1.5 text-center">
+                  <div>
+                    <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-none tabular-nums" style={{ color: col }}>
+                      {d.minutos.toLocaleString("es-ES")}′
+                    </p>
+                    <p className="text-[11px] text-white/50">{varios ? "por partido" : "en el partido"}</p>
+                  </div>
+                  <div>
+                    <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-none text-white tabular-nums">{d.veces != null ? Math.round(d.veces) : "—"}</p>
+                    <p className="text-[11px] text-white/50">veces</p>
+                  </div>
+                  <div>
+                    <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-none text-white tabular-nums">{d.duracion != null ? `${d.duracion} s` : "—"}</p>
+                    <p className="text-[11px] text-white/50">cada vez</p>
+                  </div>
+                </div>
+              )}
               <Campo alto={200} etiqueta={`${NOMBRE_BLOQUE[b]}: líneas sin balón`}>
                 {/* La franja del equipo entero (p20-p80) en ese bloque. */}
                 {d.altura != null && d.largoEquipo != null && <rect x={Math.max(0, d.altura - d.largoEquipo / 2)} y={0} width={d.largoEquipo} height={A} fill={col} fillOpacity={0.12} />}
@@ -304,7 +340,7 @@ function SinBalon({ s, ref_, nombreRef, nombre, nosotros, varios, partidos }: { 
         })}
       </div>
       <p className="text-[11px] leading-5 text-white/50">
-        Sin tracking: las líneas son dónde intervienen sus jugadores (entradas, recuperaciones, intercepciones, despejes) según dónde tenía el balón el rival: en su primer tercio, presión alta; en el central, bloque medio; en el nuestro, bloque bajo. Cada jugador va a su línea por dónde juega
+        Tiempo: cada intervalo entre dos acciones seguidas del rival (misma posesión: sin cortes de más de 10 s ni balón nuestro) suma al bloque del tercio donde estaba el balón, más 2 s al final de cada posesión; «cada vez» es la mediana de los tramos seguidos en un bloque (un paso de menos de 3 s por otro tercio no corta). Es tiempo con el balón en juego, sin las paradas. Sin tracking: las líneas son dónde intervienen sus jugadores (entradas, recuperaciones, intercepciones, despejes) según dónde tenía el balón el rival: en su primer tercio, presión alta; en el central, bloque medio; en el nuestro, bloque bajo. Cada jugador va a su línea por dónde juega
         (no por su puesto). La franja, donde pasan 6 de cada 10 acciones del equipo entero.{varios ? ` ${partidos} partidos juntos.` : " Un partido: tendencia."}
       </p>
     </div>
