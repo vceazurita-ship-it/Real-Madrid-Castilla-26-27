@@ -3202,6 +3202,16 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
       },
       {
+        titulo: "Lo nuevo (04/12/2026): sus laterales, ¿suben y defienden o dejan la espalda?",
+        filas: [
+          {
+            que: "«Sus laterales · ¿sube y defiende, o deja la espalda?»",
+            es: "Debajo de «Quién crea la amenaza» y, para un lateral o carrilero, también en su ficha (debajo de «Cómo juega»). Un plano con todos los laterales y carrileros de su grupo de Primera RFEF con 630′ o más: en horizontal, el índice de ataque; en vertical, el de defensa. Los del rival van en oro (con chips para elegir a cada uno, y su nombre abre la ficha) y las medianas del grupo (líneas discontinuas) parten cuatro cuadrantes: «completo» (sube y defiende), «ofensivo» (sube mucho y defiende poco: atacar su espalda; zona sombreada), «defensivo» y «discreto». Debajo, cada uno en texto con su cuadrante, sus dos índices y sus minutos. Si un lateral titular del once probable cae en «ofensivo», sale una etiqueta dorada en el campograma, bajo «Once probable en…»: «<nombre>: sube mucho y defiende poco: atacar su espalda» (abre su ficha). Sirve para elegir qué banda atacar en transición y a quién pedir que fije o corra a su espalda",
+            cuenta: "Wyscout (descarga de jugadores de la categoría, esta temporada), calculado en el servidor (/api/data-analisis?perfiles=). Laterales = puesto principal LB, RB, LWB, RWB o WB. Grupo = equipos de los Team Stats de Wyscout de la competición principal (el del Castilla); si el rival no está ahí, la categoría entera, y se dice. Índice de ataque = media de sus percentiles en Centros/90, Pases progresivos/90 y Toques en el área de penalti/90; índice de defensa = media de sus percentiles en Duelos defensivos/90, Duelos defensivos ganados % e Interceptaciones/90; percentiles contra los laterales del grupo con 630′ o más. Cortes de los cuadrantes = mediana de cada índice en esa referencia. Los del rival con 270′ a 629′ salen medidos contra el mismo grupo como tendencia (punto más claro). Hacen falta 8 laterales de referencia. lib/rivals/laterales-plano.ts y components/rivals/PlanoLaterales.tsx",
+          },
+        ],
+      },
+      {
         titulo: "Lo nuevo (02/12/2026): el portero, tiros que recibe frente a goles que evita",
         filas: [
           {
