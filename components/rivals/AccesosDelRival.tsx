@@ -307,7 +307,7 @@ export function AccesosDelRival({
               {videosEnMas ? "Ir a…" : "Más"}
               <span aria-hidden className="text-[11px] transition group-open:rotate-180">▾</span>
             </summary>
-            <div className="mt-1.5 grid grid-cols-2 gap-0.5 rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-xl sm:absolute sm:left-0 sm:z-40 sm:w-64 sm:grid-cols-1">
+            <div className="mt-1.5 grid grid-cols-2 gap-0.5 rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-xl sm:absolute sm:right-0 lg:right-auto lg:left-0 sm:z-40 sm:w-64 sm:grid-cols-1">
               {videosEnMas && videos && <div className="col-span-2 flex flex-wrap gap-1.5 border-b sm:col-span-1 border-white/[0.08] px-1 pb-2 pt-1">{videos}</div>}
               {nombre && !esAncho && <AccesoClipsHudl equipo={nombre} className={MENU_MAS} />}
               {enMas.map((d) => enlace(d, true))}

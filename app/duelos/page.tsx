@@ -738,7 +738,7 @@ export default function DuelosPage() {
             {equipoVisto && <AccesosDelRival equipo={equipoVisto} aqui="/duelos" className="mt-4" />}
 
             {/* A todo lo ancho también en el móvil (20/11/2026, jueces de fútbol): la sección deja hueco a la derecha para el botón flotante y la barra se quedaba corta. */}
-            <div className="sticky top-[81px] z-20 -ml-4 -mr-12 mt-6 flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-[#0B0F14]/95 pb-3 pl-4 pr-12 pt-3 backdrop-blur sm:-ml-8 sm:-mr-20 sm:pl-8 sm:pr-20 md:top-[97px]">
+            <div className="sticky top-[81px] z-20 -ml-4 -mr-4 mt-6 flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-[#0B0F14]/95 pb-3 pl-4 pr-4 pt-3 backdrop-blur sm:-ml-8 sm:-mr-20 sm:pl-8 sm:pr-20 md:top-[97px]">
               <span className="text-xs uppercase tracking-wider text-white/55">Rival</span>
               {escudo && (
                 // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
@@ -2186,7 +2186,7 @@ function Tarjeta({
     <div
       id={`duelo-${d.def.clave}`}
       onClick={onElige}
-      className={`scroll-mt-48 cursor-pointer rounded-2xl border bg-white/[0.03] p-4 transition ${activo ? "border-white/40" : "border-white/10"}`}
+      className={`min-w-0 scroll-mt-48 cursor-pointer rounded-2xl border bg-white/[0.03] p-4 transition ${activo ? "border-white/40" : "border-white/10"}`}
       style={{ borderLeftColor: color, borderLeftWidth: 4 }}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">

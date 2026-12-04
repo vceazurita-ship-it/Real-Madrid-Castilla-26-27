@@ -2771,3 +2771,14 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
     pointer-events: none;
   }
 }
+
+/* TEXTOS SÓLO PARA LECTORES DE PANTALLA (04/12/2026).
+   `sr-only` es `position: absolute` sin `left`/`top`: se queda donde caería el
+   texto y, dentro de una tabla con scroll lateral, escapa del recorte (su
+   bloque contenedor está fuera) y ensancha la página en el móvil (/ratings a
+   631 px, /condicional a 773 px en el iPad). Anclado arriba a la izquierda de
+   su bloque ya no se sale. `not-sr-only` lo vuelve `static` y esto no cuenta. */
+.sr-only {
+  left: 0;
+  top: 0;
+}

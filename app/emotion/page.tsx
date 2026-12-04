@@ -664,7 +664,7 @@ export default function EmotionPage() {
                     </summary>
                     {/* 10/11/2026: fondo y letra del tema de día (antes, fondo
                         oscuro fijo con letra oscura del modo día: contraste 1,05). */}
-                    <div className="absolute left-0 z-30 mt-2 flex w-56 flex-col sm:left-auto sm:right-0 gap-1 rounded-2xl border border-white/10 bg-[#0B1622] p-2 shadow-xl [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white">
+                    <div className="absolute right-0 z-30 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-white/10 bg-[#0B1622] p-2 shadow-xl [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white">
                       <button
                         type="button"
                         onClick={openVideo}

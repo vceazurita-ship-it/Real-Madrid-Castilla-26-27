@@ -1171,7 +1171,7 @@ export function TeamPanel({
         icon={ArrowDownWideNarrow}
         bodyClassName="p-0"
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <SegmentedControl
               options={[
                 { key: "1", label: "Todos" },
@@ -1200,7 +1200,8 @@ export function TeamPanel({
           </div>
         }
       >
-        <div className="min-w-0 overflow-x-auto">
+        {/* relative (04/12/2026): los sr-only de «Ir a» escapaban del scroll y ensanchaban el móvil a 631 px. */}
+        <div className="relative min-w-0 overflow-x-auto">
           <table className={`w-full border-collapse text-sm ${todasCols ? "min-w-[960px]" : ""}`}>
             <thead>
               <tr className="border-b border-white/10 text-[11px] uppercase tracking-[0.14em] text-white/55">

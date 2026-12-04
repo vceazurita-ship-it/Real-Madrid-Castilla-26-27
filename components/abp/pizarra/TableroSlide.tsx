@@ -3271,7 +3271,7 @@ export function TableroSlide({
                         );
 
                         const filaClase =
-                          "flex w-full min-w-0 items-center gap-2.5 rounded px-1.5 py-0.5 text-left transition hover:bg-white/10";
+                          "zona-dedo flex w-full min-w-0 items-center gap-2.5 rounded px-1.5 py-0.5 text-left transition hover:bg-white/10";
 
                         const contenido = (
                           <>

@@ -4672,7 +4672,7 @@ export default function JugadoresSesionPage() {
                           >
                             <MoreHorizontal size={13} /> Tarea
                           </summary>
-                          <div className="absolute left-0 top-full z-30 mt-1 flex w-60 flex-col gap-1 rounded-xl border border-white/15 bg-[#11161C] p-1.5 shadow-2xl">
+                          <div className="absolute right-0 top-full z-30 mt-1 flex w-60 sm:left-0 sm:right-auto flex-col gap-1 rounded-xl border border-white/15 bg-[#11161C] p-1.5 shadow-2xl">
                             {(
                               [
                                 { clave: "vaciar", icono: Eraser, texto: "Vaciar la tarea", titulo: "Saca a todos de los equipos y los comodines de esta tarea (se puede deshacer)", apagado: enTarea === 0 },
