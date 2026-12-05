@@ -13,6 +13,8 @@ import { aObjetos, type TablaOpta } from "@/lib/opta";
 import { gruposDeOpta, cruzaJugadores, equiposDeLaLiga, type EquipoLiga, type JugadorLiga } from "./fuentes";
 import { fichasDe, poblacionDe, type FichaJugador, type Poblacion } from "./jugadores";
 import { fichasEquipos, partidosDeLaTemporada, type FichaEquipo } from "./equipos";
+import type { PartidoCastilla } from "./familias";
+import { METRICA_POR_KEY, valorEnGrupo } from "@/lib/data-analisis/metricas";
 
 export type CrudoScout = {
   wy: { jugadores: FilaJugador[]; partidos: FilaPartido[]; leidoEn?: string } | null;
@@ -33,6 +35,8 @@ export type Scout = {
   optaHasta: string;
   /** Hasta qué día llegan los Team Stats de Wyscout. */
   wyHasta: string;
+  /** Los partidos del Castilla de esta temporada (Team Stats de Wyscout), para el balance contra cada familia de estilo. */
+  partidosCastilla: PartidoCastilla[];
 };
 
 export function montaScout(c: CrudoScout): Scout {
@@ -49,6 +53,21 @@ export function montaScout(c: CrudoScout): Scout {
     delGrupoWy,
   );
   const jugadores = cruzaJugadores(wyJug, opJug, equipos);
+  const nombreCastilla = equipos.find((e) => e.esCastilla)?.nombreWy ?? null;
+  const defXg = METRICA_POR_KEY.get("xg");
+  const defXgC = METRICA_POR_KEY.get("xgContra");
+  const partidosCastilla: PartidoCastilla[] = nombreCastilla
+    ? wyPar
+        .filter((p) => p.equipo === nombreCastilla)
+        .map((p) => ({
+          fecha: p.fecha,
+          rival: p.rival,
+          golesFavor: p.golesFavor,
+          golesContra: p.golesContra,
+          xg: defXg ? valorEnGrupo(defXg, [p]) : null,
+          xgContra: defXgC ? valorEnGrupo(defXgC, [p]) : null,
+        }))
+    : [];
   return {
     equipos,
     jugadores,
@@ -59,5 +78,6 @@ export function montaScout(c: CrudoScout): Scout {
     hayOpta: opJug.length > 0,
     optaHasta: opPar.reduce((m, f) => (String(f.fecha ?? "") > m ? String(f.fecha ?? "") : m), "").slice(0, 10),
     wyHasta: wyPar.reduce((m, p) => (p.fecha > m ? p.fecha : m), ""),
+    partidosCastilla,
   };
 }

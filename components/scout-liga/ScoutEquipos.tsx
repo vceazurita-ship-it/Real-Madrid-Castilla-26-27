@@ -12,7 +12,8 @@
 |   1. Avisos: quién lidera cada comportamiento en su grupo y quién se sale
 |      en una métrica concreta.
 |   2. Huella colectiva: equipo × comportamiento, ordenable.
-|   3. Mapa de estilos: dos comportamientos en los ejes.
+|   3. Mapa de estilos: dos comportamientos en los ejes, con las familias de
+|      estilo (k-means) y cómo le va al Castilla contra cada una (05/12/2026).
 |   4. La ficha de cada equipo con su radar.
 |
 | Las cuentas en lib/scout-liga/equipos.ts; lo común con la de jugadores en
@@ -25,7 +26,8 @@ import { BellRing, ExternalLink, Grid3x3, Map as MapaIcono, Shield, Zap } from "
 
 import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
-import { COMPARADO, ORO, colorPercentil, tinta } from "@/components/data/graficas";
+import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components/data/graficas";
+import { agrupaFamilias, balanceContra, envolvente, pearson, type BalanceFamilia, type Familia, type PartidoCastilla } from "@/lib/scout-liga/familias";
 import { CORTO_GRUPO, NOMBRE_GRUPO, pasaGrupo, type FiltroGrupo } from "@/lib/scout-liga/fuentes";
 import {
   COMPORTAMIENTOS,
@@ -167,7 +169,7 @@ export function ScoutEquipos() {
 
       <Huella fichas={visibles} orden={orden} onOrden={setOrden} onAbre={setAbierto} proximo={proximo} />
 
-      <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} proximo={proximo} />
+      <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} proximo={proximo} partidosCastilla={scout.partidosCastilla} />
 
       {ficha && <FichaEquipoDialogo ficha={ficha} onClose={() => setAbierto(null)} />}
     </Marco>
@@ -378,6 +380,7 @@ function MapaEstilos({
   onAbre,
   dosGrupos,
   proximo,
+  partidosCastilla,
 }: {
   fichas: FichaEquipo[];
   ejeX: string;
@@ -387,6 +390,7 @@ function MapaEstilos({
   onAbre: (clave: string) => void;
   dosGrupos: boolean;
   proximo: string;
+  partidosCastilla: PartidoCastilla[];
 }) {
   /* 30/11/2026: salía vacío (sólo cabecera y selectores). El ancho llegaba sólo
      por un ResizeObserver montado en un efecto y, sin aviso, se quedaba en 0 y no
@@ -406,6 +410,49 @@ function MapaEstilos({
   const px = (v: number) => m + (v / 100) * (lado - m * 2);
   const py = (v: number) => lado - m - (v / 100) * (lado - m * 2);
   const opciones = COMPORTAMIENTOS.map((c) => ({ value: c.clave, label: c.nombre }));
+
+  /* FAMILIAS DE ESTILO (05/12/2026): k-means sobre las dos notas del mapa,
+     contorno (envolvente convexa) por familia, medias de cada eje, r y R², y el
+     balance del Castilla contra los rivales de cada familia. Las cuentas, en
+     lib/scout-liga/familias.ts. */
+  const [kElegido, setKElegido] = useState<"auto" | "4" | "5">("auto");
+  const k = kElegido === "auto" ? (puntos.length >= 16 ? 5 : 4) : Number(kElegido);
+  const { familias, de: familiaDe } = agrupaFamilias(
+    puntos.map((p) => ({ id: p.f.equipo.clave, x: p.x, y: p.y })),
+    k,
+  );
+  const [elegida, setElegida] = useState<number | null>(null);
+  const sel = elegida != null && elegida < familias.length ? elegida : null;
+  const colorFam = (i: number | undefined) => COLORES_FAMILIA[(i ?? 0) % COLORES_FAMILIA.length];
+  const apagado = (clave: string) => sel != null && familiaDe.get(clave) !== sel;
+  const mediaX = puntos.length ? puntos.reduce((s, p) => s + p.x, 0) / puntos.length : 50;
+  const mediaY = puntos.length ? puntos.reduce((s, p) => s + p.y, 0) / puntos.length : 50;
+  const r = pearson(puntos);
+  const fichaDe = new Map(puntos.map((p) => [p.f.equipo.clave, p.f]));
+  const balances = familias.map((fam) => balanceContra(partidosCastilla, new Set(fam.ids.map((id) => fichaDe.get(id)?.equipo.nombreWy).filter((n): n is string => Boolean(n)))));
+  const balanceLiga = balanceContra(partidosCastilla, new Set(puntos.map((p) => p.f.equipo.nombreWy).filter((n): n is string => Boolean(n))));
+  const famProximo = puntos.find((p) => esProximo(p.f, proximo));
+  const famDelProximo = famProximo ? familiaDe.get(famProximo.f.equipo.clave) : undefined;
+  const nivel = (v: number, nombre: string) => (v >= 55 ? `mucha ${nombre}` : v <= 45 ? `poca ${nombre}` : `${nombre} media`);
+  const queEs = (cxF: number, cyF: number) => `${nivel(cxF, cx.nombre.toLowerCase())} · ${nivel(cyF, cy.nombre.toLowerCase())}`;
+
+  /* Castilla y próximo rival: etiqueta con escudo, nombre y X/Y, unida al punto con una flecha discontinua. */
+  const anchoC = lado < 380 ? 128 : 156;
+  const altoC = 34;
+  const tope = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+  const llamadas = puntos
+    .filter((p) => p.f.equipo.esCastilla || esProximo(p.f, proximo))
+    .map((p) => {
+      const X = px(p.x);
+      const Y = py(p.y);
+      const bx = tope(X > lado / 2 ? X - 40 - anchoC : X + 40, 2, lado - anchoC - 2);
+      const by = tope(Y < lado / 2 ? Y + 34 : Y - 34 - altoC, 2, lado - altoC - 2);
+      return { p, X, Y, bx, by };
+    });
+  if (llamadas.length === 2) {
+    const [a, b] = llamadas;
+    if (Math.abs(a.bx - b.bx) < anchoC + 4 && Math.abs(a.by - b.by) < altoC + 4) b.by = tope(a.by > lado / 2 ? a.by - altoC - 8 : a.by + altoC + 8, 2, lado - altoC - 2);
+  }
   /* Mandos (04/12/2026, «que en todos salgan las opciones»): nombres Destacados (Castilla, el próximo rival y los que caben sin pisarse) · Todos · Ninguno; escudos de todos o sólo los implicados. */
   const [rotulos, setRotulos] = useState<ModoRotulos>("destacados");
   const [conEscudos, setConEscudos] = useEscudosVisibles();
@@ -417,10 +464,12 @@ function MapaEstilos({
     const ladoDe = (f: FichaEquipo) => (urlDe(f) ? (f.equipo.esCastilla ? 22 : 18) / 2 : f.equipo.esCastilla || esProximo(f, proximo) ? 8 : 6);
     /* Los puntos ocupan su sitio: el texto no se monta encima de un escudo. */
     for (const { f, x, y } of puntos) cajas.push({ x0: px(x) - ladoDe(f), x1: px(x) + ladoDe(f), y0: py(y) - ladoDe(f), y1: py(y) + ladoDe(f) });
+    /* Ni encima de las etiquetas del Castilla y del próximo rival. */
+    for (const l of llamadas) cajas.push({ x0: l.bx, x1: l.bx + anchoC, y0: l.by, y1: l.by + altoC });
     const prioridad = (f: FichaEquipo) => (f.equipo.esCastilla ? 2 : esProximo(f, proximo) ? 1 : 0);
     for (const { f, x, y } of [...puntos].sort((a, b) => prioridad(b.f) - prioridad(a.f))) {
       const fijo = prioridad(f) > 0;
-      if (rotulos === "ninguno") continue;
+      if (rotulos === "ninguno" || fijo) continue;
       /* «Escudo»: el escudo ya dice quién es; sólo llevan nombre el Castilla y el próximo rival. */
       if (modoEquipo === "escudo" && urlDe(f) && !fijo) continue;
       const w = corto(f.equipo.nombre).length * 6.2 + 4;
@@ -453,10 +502,27 @@ function MapaEstilos({
           <Select label="Eje vertical" value={ejeY} onChange={onY} options={opciones} />
         </div>
       </header>
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap items-end gap-3">
         <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+        <div className="min-w-0">
+          <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">Familias</span>
+          <Segmented<"auto" | "4" | "5">
+            ariaLabel="Cuántas familias de estilo"
+            value={kElegido}
+            onChange={(v) => {
+              setKElegido(v);
+              setElegida(null);
+            }}
+            options={[
+              { key: "auto", label: "Auto" },
+              { key: "4", label: "4" },
+              { key: "5", label: "5" },
+            ]}
+          />
+        </div>
       </div>
-      <div ref={ref} className="mt-4 min-w-0">
+      <div id="x-idea-2128818202532565460-1" className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+      <div ref={ref} className="min-w-0">
         {puntos.length === 0 ? (
           <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/55">Ningún equipo tiene nota en {cx.nombre.toLowerCase()} y en {cy.nombre.toLowerCase()} a la vez. Elige otro eje.</p>
         ) : (
@@ -474,8 +540,46 @@ function MapaEstilos({
             <text x={12} y={py(100)} fontSize={11} fontWeight={600} transform={`rotate(-90 12 ${py(100)})`} textAnchor="end" style={{ fill: tinta(0.65) }}>
               más {cy.nombre.toLowerCase()} →
             </text>
+            {/* Contorno de cada familia: la envolvente convexa, engordada con un trazo redondo del mismo color (opacidad del grupo, para no sumar). */}
+            {familias.map((fam) => {
+              const casco = envolvente(fam.ids.map((id) => puntos.find((p) => p.f.equipo.clave === id)!).map((p) => ({ x: px(p.x), y: py(p.y) })));
+              const c = colorFam(fam.indice);
+              const op = sel == null ? 0.16 : sel === fam.indice ? 0.28 : 0.05;
+              return (
+                <g key={`fam-${fam.letra}`} opacity={op} style={{ pointerEvents: "none" }}>
+                  {casco.length >= 3 ? (
+                    <polygon points={casco.map((q) => `${q.x},${q.y}`).join(" ")} strokeWidth={26} strokeLinejoin="round" style={{ fill: c, stroke: c }} />
+                  ) : casco.length === 2 ? (
+                    <line x1={casco[0].x} y1={casco[0].y} x2={casco[1].x} y2={casco[1].y} strokeWidth={26} strokeLinecap="round" style={{ stroke: c }} />
+                  ) : (
+                    <circle cx={casco[0].x} cy={casco[0].y} r={13} style={{ fill: c }} />
+                  )}
+                </g>
+              );
+            })}
+            {familias.map((fam) => (
+              <text key={`letra-${fam.letra}`} x={px(fam.cx)} y={py(fam.cy) + 4} textAnchor="middle" fontSize={13} fontWeight={800} opacity={sel == null || sel === fam.indice ? 0.55 : 0.15} style={{ fill: colorFam(fam.indice), pointerEvents: "none" }}>
+                {fam.letra}
+              </text>
+            ))}
+            {/* Media de cada eje con los equipos del mapa. */}
+            {puntos.length > 1 && (
+              <g style={{ pointerEvents: "none" }}>
+                <line x1={px(mediaX)} x2={px(mediaX)} y1={py(0)} y2={py(100)} strokeWidth={1.2} strokeDasharray="6 4" style={{ stroke: tinta(0.55) }} />
+                <line x1={px(0)} x2={px(100)} y1={py(mediaY)} y2={py(mediaY)} strokeWidth={1.2} strokeDasharray="6 4" style={{ stroke: tinta(0.55) }} />
+                <text x={px(mediaX) + 4} y={py(100) + 11} fontSize={10} fontWeight={700} className="se-rotulo" style={{ fill: tinta(0.8) }}>
+                  X {coma1(mediaX)}
+                </text>
+                <text x={px(100) - 2} y={py(mediaY) - 4} textAnchor="end" fontSize={10} fontWeight={700} className="se-rotulo" style={{ fill: tinta(0.8) }}>
+                  Y {coma1(mediaY)}
+                </text>
+              </g>
+            )}
             {puntos.map(({ f, x, y }) => {
-              const color = f.equipo.esCastilla ? ORO : COMPARADO;
+              const fam = familiaDe.get(f.equipo.clave);
+              const color = colorFam(fam);
+              const borde = f.equipo.esCastilla ? ORO : tinta(0.95);
+              const gris = apagado(f.equipo.clave);
               const hueco = dosGrupos && f.equipo.grupo === 1;
               const prox = esProximo(f, proximo);
               /* «Nombre»: punto y nombre; «Escudo»: el escudo es el punto y sólo el Castilla lleva rótulo; «Ambos»: escudo y nombre. Sin escudo, punto. */
@@ -503,16 +607,17 @@ function MapaEstilos({
                       }
                     }}
                     className="cursor-pointer outline-none"
+                    opacity={gris ? 0.25 : 1}
                   >
                     <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
-                    {(f.equipo.esCastilla || hueco || prox) && <circle cx={px(x)} cy={py(y)} r={t / 2 + 3} fill="none" strokeWidth={f.equipo.esCastilla || prox ? 2 : 1.5} style={{ stroke: color }} />}
+                    <circle cx={px(x)} cy={py(y)} r={t / 2 + 3} fill="none" strokeWidth={f.equipo.esCastilla || prox ? 3.5 : hueco ? 1.5 : 2} strokeDasharray={hueco && !(f.equipo.esCastilla || prox) ? "3 2" : undefined} style={{ stroke: f.equipo.esCastilla || prox ? borde : color }} />
                     <image href={url} x={px(x) - t / 2} y={py(y) - t / 2} width={t} height={t} preserveAspectRatio="xMidYMid meet" />
                     {rotulo}
                   </g>
                 );
               }
               return (
-                <g key={f.equipo.clave}>
+                <g key={f.equipo.clave} opacity={gris ? 0.25 : 1}>
                   <circle
                     cx={px(x)}
                     cy={py(y)}
@@ -528,8 +633,8 @@ function MapaEstilos({
                       }
                     }}
                     className="cursor-pointer outline-none"
-                    strokeWidth={hueco ? 2 : 1}
-                    style={{ fill: hueco ? "var(--rmcf-surface, #11161C)" : mezcla(color, 85), stroke: hueco ? color : "var(--rmcf-surface, #11161C)" }}
+                    strokeWidth={f.equipo.esCastilla || prox ? 3.5 : hueco ? 2 : 1}
+                    style={{ fill: hueco ? "var(--rmcf-surface, #11161C)" : mezcla(color, 85), stroke: f.equipo.esCastilla || prox ? borde : hueco ? color : "var(--rmcf-surface, #11161C)" }}
                   >
                     <title>{`${f.equipo.nombre} · ${cx.nombre} ${x} · ${cy.nombre} ${y}`}</title>
                   </circle>
@@ -537,15 +642,202 @@ function MapaEstilos({
                 </g>
               );
             })}
+            {/* Etiquetas del Castilla y del próximo rival, con flecha discontinua al punto. */}
+            <defs>
+              <marker id="se-flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" style={{ fill: tinta(0.7) }} />
+              </marker>
+            </defs>
+            {llamadas.map(({ p, X, Y, bx, by }) => {
+              const ax = tope(X, bx, bx + anchoC);
+              const ay = tope(Y, by, by + altoC);
+              const d = Math.hypot(X - ax, Y - ay) || 1;
+              const radio = urlDe(p.f) ? (p.f.equipo.esCastilla ? 11 : 9) + 5 : 11;
+              const ex = X - ((X - ax) / d) * radio;
+              const ey = Y - ((Y - ay) / d) * radio;
+              const esc = escudoDe(p.f.equipo.nombre);
+              const c = p.f.equipo.esCastilla ? ORO : tinta(0.85);
+              return (
+                <g key={`llamada-${p.f.equipo.clave}`} style={{ pointerEvents: "none" }}>
+                  {d > radio + 4 && <line x1={ax} y1={ay} x2={ex} y2={ey} strokeWidth={1.3} strokeDasharray="4 3" markerEnd="url(#se-flecha)" style={{ stroke: tinta(0.7) }} />}
+                  <rect x={bx} y={by} width={anchoC} height={altoC} rx={7} strokeWidth={2} style={{ fill: "var(--rmcf-surface, #11161C)", stroke: c }} />
+                  {esc && <image href={esc} x={bx + 6} y={by + 7} width={20} height={20} preserveAspectRatio="xMidYMid meet" />}
+                  <text x={bx + (esc ? 31 : 8)} y={by + 14} fontSize={11} fontWeight={700} style={{ fill: c }}>
+                    {corto(p.f.equipo.nombre)}
+                    {!p.f.equipo.esCastilla ? " · próx." : ""}
+                  </text>
+                  <text x={bx + (esc ? 31 : 8)} y={by + 27} fontSize={10} fontWeight={600} style={{ fill: tinta(0.7) }}>
+                    X {p.x} · Y {p.y}
+                  </text>
+                </g>
+              );
+            })}
             <style>{`.se-rotulo{paint-order:stroke;stroke:var(--rmcf-surface, #11161C);stroke-width:2.5px;stroke-linejoin:round}`}</style>
           </svg>
         )}
+        {r != null && (
+          <p className="mt-2 text-center text-[11px] tabular-nums text-white/60">
+            Relación entre los dos ejes: <b className="text-white/80">r = {coma2(r)}</b> · <b className="text-white/80">R² = {coma2(r * r)}</b>
+            <span className="text-white/45"> ({Math.abs(r) < 0.3 ? "casi independientes" : r > 0 ? "suelen ir juntos" : "uno sube cuando baja el otro"}; {puntos.length} equipos)</span>
+          </p>
+        )}
+      </div>
+      <TablaFamilias
+        familias={familias}
+        balances={balances}
+        balanceLiga={balanceLiga}
+        sel={sel}
+        onSel={(i) => setElegida(sel === i ? null : i)}
+        delProximo={famDelProximo}
+        proximoNombre={famProximo?.f.equipo.nombre ?? null}
+        queEs={queEs}
+        fichaDe={fichaDe}
+        onAbre={onAbre}
+        colorFam={colorFam}
+        hayPartidos={partidosCastilla.length > 0}
+      />
       </div>
       <p className="mt-2 text-[11px] text-white/45">
-        Cada eje es la nota del comportamiento frente a su grupo (50 = la media del grupo). Arriba a la derecha, los que hacen mucho de las dos cosas. Con nombre siempre: el Castilla (oro) y el próximo rival (con aro).
+        Cada eje es la nota del comportamiento frente a su grupo (50 = la media del grupo). Arriba a la derecha, los que hacen mucho de las dos cosas. El color y el contorno son la familia de estilo (k-means sobre las dos notas); las rayas discontinuas, la media de cada eje. El Castilla (oro) y el próximo rival llevan borde grueso y su etiqueta.
         {dosGrupos ? " Punto relleno (o escudo suelto): nuestro grupo; aro: el otro." : ""}
       </p>
     </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  FAMILIAS DE ESTILO: RECUENTO Y CÓMO NOS VA (05/12/2026)            */
+/* ------------------------------------------------------------------ */
+
+/** Colores de las familias: se leen en día y en noche y no chocan con el oro del Castilla. */
+const COLORES_FAMILIA = ["#4F8FE8", "#14B8A6", "#E8743B", "#A26BE0", "#D6487E"];
+const coma1 = (v: number) => v.toFixed(1).replace(".", ",");
+const coma2 = (v: number) => v.toFixed(2).replace(".", ",");
+
+function TablaFamilias({
+  familias,
+  balances,
+  balanceLiga,
+  sel,
+  onSel,
+  delProximo,
+  proximoNombre,
+  queEs,
+  fichaDe,
+  onAbre,
+  colorFam,
+  hayPartidos,
+}: {
+  familias: Familia[];
+  balances: BalanceFamilia[];
+  balanceLiga: BalanceFamilia;
+  sel: number | null;
+  onSel: (i: number) => void;
+  delProximo: number | undefined;
+  proximoNombre: string | null;
+  queEs: (x: number, y: number) => string;
+  fichaDe: Map<string, FichaEquipo>;
+  onAbre: (clave: string) => void;
+  colorFam: (i: number | undefined) => string;
+  hayPartidos: boolean;
+}) {
+  const ppp = (b: BalanceFamilia) =>
+    b.puntosPorPartido == null ? <span className="text-white/40">no jugado</span> : <b style={{ color: b.puntosPorPartido >= 2 ? MEJOR : b.puntosPorPartido < 1 ? PEOR : undefined }}>{coma2(b.puntosPorPartido)}</b>;
+  const dxg = (b: BalanceFamilia) =>
+    b.difXg == null ? null : <span style={{ color: b.difXg > 0.05 ? MEJOR : b.difXg < -0.05 ? PEOR : undefined }}>{`${b.difXg > 0 ? "+" : ""}${coma2(b.difXg)}`}</span>;
+  if (!familias.length) return null;
+  return (
+    <div className="min-w-0">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">Familias de estilo · cómo nos va</p>
+      <div className="mt-2 overflow-x-auto rounded-xl border border-white/10">
+        <table className="w-full min-w-[280px] text-left text-[12px] tabular-nums">
+          <thead className="bg-white/[0.04] text-[10px] uppercase tracking-[0.12em] text-white/50">
+            <tr>
+              <th className="px-2 py-1.5 font-semibold">Familia</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="Equipos de la familia en el mapa">Eq.</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="Partidos del Castilla contra equipos de la familia">PJ</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="Puntos por partido del Castilla contra la familia">Pts/PJ</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="xG a favor menos xG en contra del Castilla, por partido">Dif. xG</th>
+            </tr>
+          </thead>
+          <tbody>
+            {familias.map((fam, i) => {
+              const b = balances[i];
+              const activa = sel === fam.indice;
+              return (
+                <tr
+                  key={fam.letra}
+                  tabIndex={0}
+                  aria-pressed={activa}
+                  onClick={() => onSel(fam.indice)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSel(fam.indice);
+                    }
+                  }}
+                  className={`cursor-pointer border-t border-white/10 align-top outline-none transition hover:bg-white/[0.05] focus-visible:bg-white/[0.06] ${activa ? "bg-white/[0.07]" : ""} ${sel != null && !activa ? "opacity-50" : ""}`}
+                >
+                  <td className="px-2 py-1.5">
+                    <span className="flex items-center gap-1.5 font-bold text-white">
+                      <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorFam(fam.indice) }} />
+                      {fam.letra}
+                      {delProximo === fam.indice && <span className="rounded-full border border-white/20 px-1.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-white/70">próx. rival</span>}
+                    </span>
+                    <span className="block text-[10px] leading-tight text-white/45">{queEs(fam.cx, fam.cy)}</span>
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-white/80">{fam.ids.length}</td>
+                  <td className="px-2 py-1.5 text-right text-white/70">{b.partidos}</td>
+                  <td className="px-2 py-1.5 text-right">{ppp(b)}</td>
+                  <td className="px-2 py-1.5 text-right">{dxg(b)}</td>
+                </tr>
+              );
+            })}
+            <tr className="border-t border-white/15 bg-white/[0.03] text-white/70">
+              <td className="px-2 py-1.5 font-semibold">Todo el mapa</td>
+              <td className="px-2 py-1.5 text-right">{familias.reduce((s, f) => s + f.ids.length, 0)}</td>
+              <td className="px-2 py-1.5 text-right">{balanceLiga.partidos}</td>
+              <td className="px-2 py-1.5 text-right">{ppp(balanceLiga)}</td>
+              <td className="px-2 py-1.5 text-right">{dxg(balanceLiga)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1.5 text-[10px] leading-snug text-white/45">
+        {hayPartidos
+          ? "Pts/PJ y Dif. xG: los partidos del Castilla de esta temporada (Team Stats de Wyscout) contra los equipos de cada familia. Pincha una familia para resaltarla."
+          : "Aún no han llegado los Team Stats de Wyscout del Castilla de esta temporada: el recuento de familias sí vale; los puntos y el xG saldrán con ellos."}
+        {proximoNombre && delProximo != null && balances[delProximo]?.puntosPorPartido != null
+          ? ` ${proximoNombre} cae en la familia ${familias[delProximo].letra}: ${coma2(balances[delProximo].puntosPorPartido!)} puntos por partido contra ella (${coma2(balanceLiga.puntosPorPartido ?? 0)} en todo el mapa).`
+          : ""}
+      </p>
+      <ul className="mt-3 space-y-2" aria-label="Equipos por familia">
+        {familias.map((fam) => (
+          <li key={fam.letra} className={`transition ${sel != null && sel !== fam.indice ? "opacity-35" : ""}`}>
+            <span className="text-[10px] font-bold" style={{ color: colorFam(fam.indice) }}>
+              {fam.letra}
+            </span>
+            <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
+              {fam.ids
+                .map((id) => fichaDe.get(id))
+                .filter((f): f is FichaEquipo => Boolean(f))
+                .sort((a, b) => a.equipo.nombre.localeCompare(b.equipo.nombre, "es"))
+                .map((f) => (
+                  <button
+                    key={f.equipo.clave}
+                    type="button"
+                    onClick={() => onAbre(f.equipo.clave)}
+                    className={`rounded-full border px-2 py-0.5 text-[11px] transition hover:bg-white/[0.08] ${sel === fam.indice ? "text-white" : "text-white/70"} ${f.equipo.esCastilla ? "font-bold" : ""}`}
+                    style={{ borderColor: mezcla(colorFam(fam.indice), sel === fam.indice ? 80 : 40), ...(f.equipo.esCastilla ? { color: ORO } : {}) }}
+                  >
+                    {corto(f.equipo.nombre)}
+                  </button>
+                ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

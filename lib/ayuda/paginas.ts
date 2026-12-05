@@ -2444,8 +2444,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Equipos de la liga",
     resumen: "Los comportamientos colectivos que destacan en los dos grupos de Primera RFEF —presión, posesión, juego directo, progresión, centros, transiciones, llegada, solidez, balón parado a favor y en contra, duelos— con Wyscout y Opta, el percentil frente a su grupo, la huella de cada equipo, el mapa de estilos y la ficha con su radar. Su pareja, «Jugadores», está en /scout-liga.",
     origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
-    revisada: "2026-12-04",
+    revisada: "2026-12-05",
     bloques: [
+      {
+        titulo: "Lo nuevo (05/12/2026): familias de estilo y cómo nos va contra cada una",
+        filas: [
+          { que: "Familias en el mapa", es: "Los equipos del mapa de estilos se agrupan en 4 o 5 familias (Auto: 5 con 16 equipos o más, si no 4; se puede fijar con «Familias: 4 · 5»). Cada familia tiene su color, su letra (A, B… de izquierda a derecha) y un contorno relleno y semitransparente alrededor de sus puntos", cuenta: "k-means sobre las dos notas del mapa (0-100, ya normalizadas contra su grupo), arranque determinista (el más cercano al centro y luego el más lejano a los ya elegidos), así que da siempre lo mismo; el contorno es la envolvente convexa. Cambian al cambiar los ejes o el grupo. lib/scout-liga/familias.ts" },
+          { que: "Medias de los ejes", es: "Dos rayas discontinuas con la media de cada eje de los equipos del mapa, rotuladas «X 49,8» y «Y 46,7»" },
+          { que: "Castilla y próximo rival", es: "Borde grueso (oro el Castilla) y una etiqueta unida al punto con una flecha discontinua: escudo, nombre y sus valores de X e Y. El próximo rival sale del calendario de BeSoccer" },
+          { que: "r y R²", es: "Al pie del gráfico, la correlación de Pearson entre los dos ejes y su cuadrado, con los equipos del mapa", cuenta: "|r| menor que 0,3: casi independientes" },
+          { que: "Familias · cómo nos va", es: "A la derecha (debajo en el móvil): por familia, cuántos equipos tiene, los partidos del Castilla contra ellos (PJ), los puntos por partido (Pts/PJ) y la diferencia de xG por partido; y la fila «Todo el mapa» para comparar. Se marca la familia del próximo rival", cuenta: "Partidos del Castilla de esta temporada en la competición principal (Team Stats de Wyscout): 3 la victoria, 1 el empate; Dif. xG = media de (xG a favor − xG en contra). Verde: 2 o más puntos o xG a favor; naranja: menos de 1 punto o xG en contra" },
+          { que: "Pinchar una familia", es: "Resalta sus equipos en el gráfico y en la lista de equipos por familia; los demás se apagan. Otro clic la suelta. Cada equipo de la lista abre su ficha" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -2475,7 +2486,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Líder", es: "El primero de su grupo en un comportamiento, con nota 75 o más; con su puesto y las tres métricas que más lo sostienen" },
           { que: "Extremo", es: "Una métrica en P95 o más de su grupo en algo que no lidera; una por equipo" },
           { que: "Huella colectiva", es: "Equipo × comportamiento con la nota en cada celda; más intenso, más alto. Pulsar una columna ordena; un equipo abre su ficha. El Castilla, en oro" },
-          { que: "Mapa de estilos", es: "Dos comportamientos en los ejes (posesión y presión al entrar); 50 = la media de su grupo. Con los dos grupos, punto relleno = el nuestro y aro = el otro" },
+          { que: "Mapa de estilos", es: "Dos comportamientos en los ejes (posesión y presión al entrar); 50 = la media de su grupo. El color del punto es su familia de estilo. Con los dos grupos, punto relleno = el nuestro y aro (o aro discontinuo en el escudo) = el otro" },
           { que: "Ficha", es: "Lo que le define (sus comportamientos de 70 o más), radar de los once, y cada comportamiento con su puesto en el grupo y sus métricas (valor, percentil y fuente). Enlaces a DATA (?area=equipo), a Plantillas rivales (los del grupo del Castilla), a la sala de partido (?equipo=) y al scout de jugadores" },
         ],
       },
@@ -2493,6 +2504,7 @@ export const AYUDAS: AyudaDePagina[] = [
     ojo: [
       "En el otro grupo no hay Team Stats de Wyscout: allí cada comportamiento sale sólo con Opta.",
       "Es estilo y rasgo, no nivel: liderar el juego directo no es bueno ni malo, es cómo juega.",
+      "Las familias salen sólo de los dos ejes elegidos: con otros ejes, otras familias. Contra pocas familias hay pocos partidos: mira la columna PJ antes de sacar conclusiones.",
       "Opta va con la temporada entera hasta su último partido bajado; Wyscout, con los informes que hay en la carpeta.",
     ],
   },
