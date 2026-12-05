@@ -2599,7 +2599,9 @@ export default function IndividualPage() {
               setShowTrackingForm(true);
             }
 
-            window.history.replaceState({}, "", "/individual");
+            /* 05/12/2026: con un enlace de «Partido a partido» (?ppj, ppm, ppa…) se conservan el jugador, la pestaña y esos parámetros, para que el Área de mejora abra con lo compartido. */
+            const conservar = [...new URLSearchParams(window.location.search)].filter(([k]) => k.startsWith("pp") || ["nombre", "player", "jugador", "pestana"].includes(k));
+            window.history.replaceState({}, "", conservar.some(([k]) => k.startsWith("pp")) ? `/individual?${new URLSearchParams(conservar).toString()}` : "/individual");
           }
         })
         .catch(falla("la ficha de los jugadores"))

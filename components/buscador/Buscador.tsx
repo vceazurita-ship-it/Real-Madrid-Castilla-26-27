@@ -1613,30 +1613,36 @@ function FichaEquipo({ r, todos, setSel, castilla }: { r: ResultadoEquipo; todos
     <Panel title="La ficha del equipo" subtitle="Percentil en su liga (en defensa, más alto = concede menos)" icon={Sparkles}>
       <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-transparent p-4">
         <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-40 blur-3xl" style={{ background: color }} />
-        <div className="relative flex flex-wrap items-center gap-4">
+        {/* 05/12/2026 (el analista: «se solapan textos»): la ficha vive en una columna de ~400 px; las familias van debajo, a todo el ancho, y en dos columnas sólo si el hueco (no la pantalla) da para ello. */}
+        <div className="relative flex items-center gap-4">
           <Anillo valor={r.ajustado} color={color} rotulo="índice" />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color }}>
               {NOMBRE_LIGA_EQ[r.liga] ?? r.ligaCorto} · {r.pj} partidos
             </p>
-            <h3 className="truncate text-2xl font-semibold text-white">{r.nombre}</h3>
-            <div className="mt-2 grid gap-1 sm:grid-cols-2">
-              {r.perfiles.map((p, i) => (
-                <div key={p.k} className="grid grid-cols-[110px_1fr_28px] items-center gap-2 text-xs">
-                  <span className="truncate text-white/70">{p.nombre}</span>
-                  <span className="relative h-2 rounded-full bg-white/[0.07]">
+            <h3 className="text-2xl font-semibold leading-tight text-white [overflow-wrap:anywhere]">{r.nombre}</h3>
+          </div>
+        </div>
+        <div className="@container relative mt-3">
+          <div className="grid gap-x-5 gap-y-2 @[480px]:grid-cols-2">
+            {r.perfiles.map((p, i) => {
+              const suyo = encima ? Math.round(encima.perfiles.find((x) => x.k === p.k)?.p ?? 0) : null;
+              return (
+                <div key={p.k} className="min-w-0 text-xs">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-white/70" title={p.nombre}>{p.nombre}</span>
+                    <span className="shrink-0 tabular-nums text-white">
+                      <b className="font-semibold">{Math.round(p.p)}</b>
+                      {suyo != null && <span className="ml-1.5 text-[#8E7CF0]">Castilla {suyo}</span>}
+                    </span>
+                  </div>
+                  <span className="relative mt-1 block h-2 rounded-full bg-white/[0.07]">
                     <span className="block h-full rounded-full" style={{ width: `${p.p}%`, background: COLOR_BLOQUE[i % 4] }} />
-                    {encima && (
-                      <span aria-hidden title={`Castilla: ${Math.round(encima.perfiles.find((x) => x.k === p.k)?.p ?? 0)}`} className="absolute -top-0.5 h-3 w-1 -translate-x-1/2 rounded-full" style={{ left: `${encima.perfiles.find((x) => x.k === p.k)?.p ?? 0}%`, background: "#8E7CF0" }} />
-                    )}
-                  </span>
-                  <span className="text-right tabular-nums text-white">
-                    {Math.round(p.p)}
-                    {encima && <span className="sr-only"> (Castilla {Math.round(encima.perfiles.find((x) => x.k === p.k)?.p ?? 0)})</span>}
+                    {suyo != null && <span aria-hidden title={`Castilla: ${suyo}`} className="absolute -top-0.5 h-3 w-1 -translate-x-1/2 rounded-full" style={{ left: `${suyo}%`, background: "#8E7CF0" }} />}
                   </span>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>

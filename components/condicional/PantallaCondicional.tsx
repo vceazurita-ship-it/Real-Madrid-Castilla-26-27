@@ -19,7 +19,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, CheckCircle2, Clapperboard, ClipboardList, Film, Flame, Gauge, Grid3x3, Map as MapaIcono, PieChart, Rocket, ShieldCheck, Swords, Target, Timer, TrendingUp, Users, XCircle, Zap } from "lucide-react";
+import { Activity, CheckCircle2, Clapperboard, ClipboardList, Film, Flame, Gauge, Grid3x3, Map as MapaIcono, PieChart, Presentation, Rocket, ShieldCheck, Swords, Target, Timer, TrendingUp, Users, XCircle, Zap } from "lucide-react";
 
 import { EnlacesJugador, hrefJugador } from "@/components/individual/EnlacesJugador";
 
@@ -30,6 +30,7 @@ import { AbpHeader, Notice, Panel, Segmented } from "@/components/abp/ui";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { reintentaDocsOpta, useDocsOpta } from "@/hooks/useDocsOpta";
 import { VistaSecuencias } from "@/components/condicional/Secuencias";
+import { VistaPost } from "@/components/condicional/PostPartido";
 import { SusAcciones, VistaAcciones } from "@/components/condicional/Acciones";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
 import { EnlaceVista, IndiceFijo, Plegable, useEstrecho } from "@/components/condicional/utiles";
@@ -85,7 +86,7 @@ const CORTOS: Partial<Record<ClaveMomento, string>> = {
 const MOMENTOS_JUEGO: ClaveMomento[] = ["ataqueOrg", "transOf", "abpOf", "defensaOrg", "transDef", "abpDef", "parado"];
 const FASES_ANILLO: ClaveMomento[] = ["ataqueOrg", "transOf", "abpOf", "abpDef", "transDef", "defensaOrg"];
 
-const VISTAS = ["equipo", "jugador", "acciones", "secuencias", "metodo"] as const;
+const VISTAS = ["equipo", "jugador", "acciones", "secuencias", "post", "metodo"] as const;
 type Vista = (typeof VISTAS)[number];
 
 /** Un «por minuto» con su muestra: si es corta, null (y se enseña el absoluto). */
@@ -111,6 +112,7 @@ export function PantallaCondicional() {
   */
   const pista = useSyncExternalStore(sinSuscripcion, leePista, () => null);
   const partidoId = elegido || partidos[0]?.partido || (cargando ? pista : null);
+  const otros = useMemo(() => (indice?.partidos ?? []).filter((x) => x.partido !== partidoId), [indice, partidoId]);
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -130,7 +132,7 @@ export function PantallaCondicional() {
             ) : !partidoId ? (
               <EstadoVacio icon={Activity} titulo="Aún no hay partidos con GPS" texto="Deja la exportación en bruto de Catapult en la carpeta CONDICIONAL de la jornada y se procesa sola." />
             ) : (
-              <Partido key={partidoId} id={partidoId} otros={partidos.filter((x) => x.partido !== partidoId)} />
+              <Partido key={partidoId} id={partidoId} otros={otros} />
             )}
           </div>
         </section>
@@ -219,7 +221,8 @@ function Partido({ id, otros }: { id: string; otros: FilaIndice[] }) {
     }
   }, [p, id]);
   const [vista, setVista] = usePestanaUrl<Vista>("vista", VISTAS, "equipo");
-  const orden = (p?.jugadores ?? []).filter((j) => j.jugo && j.momentos).sort((a, b) => Number(Boolean(b.fiable)) - Number(Boolean(a.fiable)) || b.momentos!.total.min - a.momentos!.total.min);
+  /* useMemo (05/12/2026, revisión): con un array nuevo en cada render, el Post partido rehacía sus cuentas y sus oyentes con cada flecha. */
+  const orden = useMemo(() => (p?.jugadores ?? []).filter((j) => j.jugo && j.momentos).sort((a, b) => Number(Boolean(b.fiable)) - Number(Boolean(a.fiable)) || b.momentos!.total.min - a.momentos!.total.min), [p]);
   /* El jugador, en la dirección (?jugador=ID): desde cualquier nombre de la vista de equipo se abre el suyo. */
   const [jugadorId, setJugadorId] = usePestanaUrl<string>("jugador", orden.map((j) => j.playerId), orden[0]?.playerId ?? "");
   const abre = (pid: string) => {
@@ -270,6 +273,7 @@ function Partido({ id, otros }: { id: string; otros: FilaIndice[] }) {
           { clave: "jugador", label: "Jugador", icono: Gauge },
           { clave: "acciones", label: "Acciones", icono: Rocket },
           { clave: "secuencias", label: "Jugadas", icono: Clapperboard },
+          { clave: "post", label: "Post partido", icono: Presentation },
           { clave: "metodo", label: "Cómo se calcula", icono: ShieldCheck },
         ]}
       />
@@ -277,6 +281,7 @@ function Partido({ id, otros }: { id: string; otros: FilaIndice[] }) {
       {vista === "jugador" && <VistaJugador p={p} js={orden} id={jugadorId} setId={setJugadorId} otros={otros} ir={() => { setVista("acciones"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       {vista === "acciones" && <VistaAcciones p={p} abre={abre} otros={otros} />}
       {vista === "secuencias" && <VistaSecuencias p={p} abre={abre} />}
+      {vista === "post" && <VistaPost p={p} js={orden} otros={otros} />}
       {vista === "metodo" && <VistaMetodo p={p} ir={setVista} />}
     </div>
   );
@@ -395,7 +400,8 @@ function Cifra({ titulo, valor, unidad, pie, acento, sentido }: { titulo: string
 /*  ESTE PARTIDO: a un toque, lo que lo completa (03/12/2026, jueces)  */
 /* ------------------------------------------------------------------ */
 
-const ENLACE = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white";
+/* shrink-0 (05/12/2026): en la fila con desplazamiento del móvil se aplastaban y los textos se montaban. */
+const ENLACE = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white";
 
 function EstePartido({ p }: { p: PartidoCondicional }) {
   const rival = encodeURIComponent(p.rival);

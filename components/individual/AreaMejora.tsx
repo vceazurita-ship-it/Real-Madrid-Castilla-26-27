@@ -75,6 +75,7 @@ import type { RatingsSeason } from "@/lib/ratings/types";
 import { RadiografiaPercentiles } from "@/components/data/visual/RadiografiaPercentiles";
 import { ComparaElite, cunasDe, idElite, type JugadorElite } from "@/components/individual/ComparaElite";
 import { OptaPuesto } from "@/components/individual/OptaPuesto";
+import { PartidoAPartido } from "@/components/individual/PartidoAPartido";
 import { ComoComparamos, Pastillas, percentilEnPalabras } from "@/components/individual/CompararCon";
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
 import { MarcoGrafico, usePesos, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
@@ -503,6 +504,7 @@ export function AreaMejora({
               <li><b className="text-white/85">Mapa de su puesto</b>: frente a los {analisis.nPuesto} de la categoría en su puesto (con el filtro de edad que elijas).</li>
               <li><b className="text-white/85">Momentos del juego</b>: la barra, frente a los de su edad; las marcas de color, frente a la categoría entera y a cada liga de élite (sólo los de su edad ±3 de esas ligas).</li>
               <li><b className="text-white/85">Frente a la élite y Cara a cara</b>: los de su puesto y edad (±3) en LaLiga, Premier, Serie A y Champions.</li>
+              <li><b className="text-white/85">Partido a partido</b> (abajo, con Opta): un partido suyo frente a otro o frente a su temporada, o él frente a otro jugador en un partido concreto; cada cifra por 90′ y su percentil contra los de su puesto en Primera RFEF con 270′ o más. Wyscout sólo da la temporada acumulada, así que aquí no entra.</li>
             </ul>
             <p className="mt-1.5 text-white/55">Con una liga de élite, sus números siguen siendo de Primera RFEF: dicen dónde caerían allí, no que fuera a hacer lo mismo contra rivales de ese nivel. Abajo, el bloque de Opta hace lo mismo con los datos de Opta (y además con la Ligue 1).</p>
           </details>
@@ -865,6 +867,9 @@ export function AreaMejora({
 
       {/* Opta (09/11/2026): su puesto en Primera RFEF, sumado a lo de Wyscout y con la fuente escrita. */}
       <OptaPuesto nombre={nombre} apodo={apodo} />
+
+      {/* Partido a partido (05/12/2026, el analista: «compararle a él mismo contra él en otro partido y a nuestro jugador contra otros jugadores en partidos concretos»): con Opta, que es lo que tiene el partido suelto. */}
+      <PartidoAPartido key={nombre} nombre={nombre} apodo={apodo} />
 
       {notas.length >= 2 && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">

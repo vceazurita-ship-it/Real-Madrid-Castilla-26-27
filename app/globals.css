@@ -2782,3 +2782,9 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
   left: 0;
   top: 0;
 }
+
+/* Partido a partido (05/12/2026): rosa y cian del texto, con su versión legible en modo día. */
+:root { --pap-rosa: #EC4899; --pap-cian: #22D3EE; }
+:root[data-theme="light"] { --pap-rosa: #BE185D; --pap-cian: #0E7490; }
+/* El morado del Castilla como texto en el buscador (ficha de equipo), legible en modo día. */
+:root[data-theme="light"] [class~="text-[#8E7CF0]"] { color: #5B47C9; }
