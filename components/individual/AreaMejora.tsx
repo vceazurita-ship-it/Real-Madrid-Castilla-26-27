@@ -74,6 +74,7 @@ import { indiceDe, percentilesDe, type Percentil } from "@/lib/comparativa-u21";
 import type { RatingsSeason } from "@/lib/ratings/types";
 import { RadiografiaPercentiles } from "@/components/data/visual/RadiografiaPercentiles";
 import { ComparaElite, cunasDe, idElite, type JugadorElite } from "@/components/individual/ComparaElite";
+import { DatosDePartido, usePartidoElegido } from "@/components/individual/DatosDePartido";
 import { OptaPuesto } from "@/components/individual/OptaPuesto";
 import { PartidoAPartido } from "@/components/individual/PartidoAPartido";
 import { ComoComparamos, Pastillas, percentilEnPalabras } from "@/components/individual/CompararCon";
@@ -186,6 +187,8 @@ export function AreaMejora({
   idJugador: string;
   ratings: RatingsSeason | null;
 }) {
+  /* 05/12/2026 (el analista: «no veo cómo hacer de un partido en lugar del sumatorio de todos»): el partido elegido arriba manda en los bloques de Opta. */
+  const partidoElegido = usePartidoElegido(nombre, apodo);
   const [jugadores, setJugadores] = useState<FilaJugador[] | null>(null);
   const [elite, setElite] = useState<Elite | null>(null);
   const [sinDatos, setSinDatos] = useState(false);
@@ -488,6 +491,7 @@ export function AreaMejora({
 
   return (
     <div className="space-y-5 pb-10">
+      <DatosDePartido {...partidoElegido} />
       <style>{`.am-capa{transform-origin:center;animation:am-entra .7s cubic-bezier(.2,.8,.2,1) both}@keyframes am-entra{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}`}</style>
 
       {analisis ? (
@@ -804,6 +808,7 @@ export function AreaMejora({
           {/* Cara a cara con la élite (07/11/2026): elegir jugadores de LaLiga, Premier, Serie A, Ligue 1 o Champions y verlos encima de su radiografía; con Opta, Wyscout o las dos (01/12/2026). */}
           {eliteJugadores.length > 0 && (
             <ComparaElite
+              partido={partidoElegido.elegido}
               fila={analisis.fila}
               puesto={analisis.puesto}
               nombre={nombre}
@@ -866,7 +871,7 @@ export function AreaMejora({
       )}
 
       {/* Opta (09/11/2026): su puesto en Primera RFEF, sumado a lo de Wyscout y con la fuente escrita. */}
-      <OptaPuesto nombre={nombre} apodo={apodo} />
+      <OptaPuesto nombre={nombre} apodo={apodo} partido={partidoElegido.elegido} />
 
       {/* Partido a partido (05/12/2026, el analista: «compararle a él mismo contra él en otro partido y a nuestro jugador contra otros jugadores en partidos concretos»): con Opta, que es lo que tiene el partido suelto. */}
       <PartidoAPartido key={nombre} nombre={nombre} apodo={apodo} />

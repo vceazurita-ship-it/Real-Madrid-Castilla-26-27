@@ -38,6 +38,7 @@
 | mensual (wyscout-semanal.cmd) y aparece sola en cuanto hay carpeta.
 */
 
+import type { PartidoElegido } from "@/components/individual/DatosDePartido";
 import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 
@@ -180,7 +181,9 @@ export function ComparaElite({
   todos = [],
   sugeridos,
   actualizado,
+  partido = null,
 }: {
+  partido?: PartidoElegido | null;
   fila: FilaJugador;
   puesto: Puesto;
   /** Para buscarle en Opta. */
@@ -232,9 +235,11 @@ export function ComparaElite({
   /* ---- La vara de Opta: los de su puesto de Opta en LaLiga, Premier, Serie A y Ligue 1, con 450′ y su edad (±3). ---- */
   const varaO = useMemo(() => {
     if (!opta || opta === "falta" || !opta.yo) return null;
-    const yo = opta.yo;
+    /* 05/12/2026: con un partido elegido arriba («Datos de»), sus cifras de ese partido contra la misma vara. */
+    const base = opta.yo;
+    const yo: FilaOpta = partido ? ({ ...partido.fila, jugador: base.jugador, playerId: base.playerId, equipo: base.equipo, Age: base.Age, puesto: base.puesto, teamId: base.teamId } as FilaOpta) : base;
     const puestoO = puestoOpta(yo.puesto);
-    if (!puestoO || minO(yo) < MIN_OPTA_YO) return { yo, puestoO, corto: true as const };
+    if (!puestoO || (!partido && minO(yo) < MIN_OPTA_YO)) return { yo, puestoO, corto: true as const };
     const edadYo = num(yo.Age) ?? fila.edad;
     const filtra = (lista: FilaO[], minimo: number) => {
       const delPuesto = lista.filter((f) => minO(f) >= minimo && puestoOpta(f.puesto) === puestoO);
@@ -248,13 +253,15 @@ export function ComparaElite({
     const muestras = new Map(metricas.map((m) => [m.a, enLigas.lista.map((f) => valorFicha(m, f)).filter((v): v is number => v != null)]));
     const ligas = [...new Set(enLigas.lista.map((f) => LIGA_OPTA_A_W[f._liga] ?? f._liga))].sort(ordenLiga).map(nombreLiga);
     return { yo, puestoO, corto: false as const, ...enLigas, elegibles, metricas: metricas.filter((m) => (muestras.get(m.a)?.length ?? 0) >= 10), muestras, ligas: listaDe(ligas) };
-  }, [opta, fila.edad]);
+  }, [opta, fila.edad, partido]);
 
   const hayW = varaW.lista.length >= 5;
   const hayO = Boolean(varaO && !varaO.corto && varaO.lista.length >= 5);
   const optaCargando = opta === null;
   /* La fuente que de verdad se pinta: si a una le faltan datos, la otra. */
-  const efectiva: Fuente = fuente === "ambas" ? (hayW && hayO ? "ambas" : hayW ? "wyscout" : "opta") : fuente === "opta" && !hayO ? "wyscout" : fuente === "wyscout" && !hayW ? "opta" : fuente;
+  /* Con un partido sólo vale Opta: Wyscout no da partidos sueltos. */
+  const pedida: Fuente = partido ? "opta" : fuente;
+  const efectiva: Fuente = pedida === "ambas" ? (hayW && hayO ? "ambas" : hayW ? "wyscout" : "opta") : pedida === "opta" && !hayO ? "wyscout" : pedida === "wyscout" && !hayW ? "opta" : pedida;
   const usaW = efectiva !== "opta" && hayW;
   const usaO = efectiva !== "wyscout" && hayO;
 
@@ -342,12 +349,13 @@ export function ComparaElite({
         return { p, base: m.modo === "p90" ? `${textoFicha(m, v)} (≈ ${Math.round(total)} en ${min}′)` : textoFicha(m, v), acciones: m.modo === "p90" ? total : null };
       };
       /* ¿Se puede juzgar en SUS minutos? La regla de la ficha de Opta: 10 acciones (con la mediana) o 15 intentos. */
+      /* Con un partido elegido (05/12/2026): la regla de «Partido a partido», 5 intentos o 3 acciones; un partido no llega a 15. */
       const juzgable = (m: MetricaFicha, v: number) => {
-        if (m.modo === "pct") return (intentosO(m, yo) ?? 0) >= 15;
+        if (m.modo === "pct") return (intentosO(m, yo) ?? 0) >= (partido ? 5 : 15);
         if (m.modo === "p90") {
           const mu = [...(varaO.muestras.get(m.a) ?? [])].sort((a, b) => a - b);
           const med = mu.length ? mu[Math.floor(mu.length / 2)] : 0;
-          return (Math.max(med, v) * minYo) / 90 >= 10;
+          return (Math.max(med, v) * minYo) / 90 >= (partido ? 3 : 10);
         }
         return true;
       };
@@ -364,7 +372,7 @@ export function ComparaElite({
       indiceO = media(juzgables.map((m) => mio.get(`O:${m.a}`)!.p));
       for (const g of GRUPOS_FICHA) {
         if (g === "Portería" && varaO.puestoO !== "POR") continue;
-        for (const m of juzgables.filter((x) => x.grupo === g).slice(0, marca ? 1 : 2)) {
+        for (const m of juzgables.filter((x) => x.grupo === g).slice(0, partido ? 6 : marca ? 1 : 2)) {
           const d = mio.get(`O:${m.a}`)!;
           cunas.push({ nombre: `${m.nombre}${m.mejorAlto ? "" : " ↓"}`, valor: `${textoFicha(m, valorFicha(m, yo))}${marca ? " · O" : ""}`, percentil: d.p, lado: CON_BALON_O.has(g) ? "con" : "sin", clave: `O:${m.a}`, ayuda: `Opta · ${g}` });
         }
@@ -379,7 +387,8 @@ export function ComparaElite({
       });
     }
 
-    if (cunas.length < 6) return null;
+    /* Un partido trae pocas métricas de Opta: con 3 ya se ve; la temporada, 6. */
+    if (cunas.length < (partido ? 3 : 6)) return null;
     return { medidas, cunas, mio, suyos, indiceW, indiceO, indicesW, indicesO };
   })();
 
@@ -415,7 +424,7 @@ export function ComparaElite({
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white sm:p-5">
         <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: ROSA }}>Cara a cara con la élite</h4>
         <div className="mt-2">{pastillas}</div>
-        <p className="mt-2 text-[12px] text-white/60" role="status">{motivoSinOpta ?? "Con estos datos no salen métricas suficientes para la radiografía."}</p>
+        <p className="mt-2 text-[12px] text-white/60" role="status">{partido ? `De ${partido.corto}, Opta no da métricas suficientes de su puesto para la radiografía (hacen falta 3 con volumen). Con «Toda la temporada», arriba, sale completa.` : (motivoSinOpta ?? "Con estos datos no salen métricas suficientes para la radiografía.")}</p>
       </div>
     );
   }
@@ -488,10 +497,10 @@ export function ComparaElite({
         {efectiva === "ambas"
           ? "La cifra de cada cuña lleva «· W» si es de Wyscout y «· O» si es de Opta: cada una mide contra la élite de su propia fuente (sus cifras de Primera RFEF colocadas entre las de ellos). Si un jugador sólo está en una fuente, sus arcos de la otra salen vacíos."
           : efectiva === "opta"
-            ? `Sus cifras de Opta en Primera RFEF (${varaO && !varaO.corto ? `${minO(varaO.yo)}′` : ""}) colocadas entre las de los ${nVara}, con ${MIN_OPTA_VARA}′ o más esta temporada en su liga · Opta.`
+            ? `Sus cifras de Opta ${partido ? `en ${partido.corto}` : "en Primera RFEF"} (${varaO && !varaO.corto ? `${minO(varaO.yo)}′` : ""}${partido?.corta ? ", muestra corta" : ""}) colocadas entre las de los ${nVara}, con ${MIN_OPTA_VARA}′ o más esta temporada en su liga · Opta.`
             : `Todos medidos contra los mismos ${nVara}, con 450′ o más esta temporada en su liga · Wyscout${actualizado ? ` · descarga del ${actualizado.split("-").reverse().join("/")}` : ""}.`}{" "}
         Los de la Champions League se pueden elegir (con 270′ o más, sólo sus partidos de Champions) y se miden contra esa misma vara; no entran en ella para no contar dos veces a quien ya está en su liga.
-        {fuente !== efectiva && motivoSinOpta ? ` ${motivoSinOpta}` : ""}
+        {partido ? " Con un partido elegido arriba sólo va Opta: Wyscout no da partidos sueltos." : fuente !== efectiva && motivoSinOpta ? ` ${motivoSinOpta}` : ""}
       </p>
 
       {/* Quién sale: los elegidos y el buscador */}

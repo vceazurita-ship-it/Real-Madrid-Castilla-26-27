@@ -34,6 +34,7 @@
 |   un ejemplo con su propio dato.
 */
 
+import type { PartidoElegido } from "@/components/individual/DatosDePartido";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, BarChart3 } from "lucide-react";
 
@@ -126,7 +127,7 @@ function Tarjeta({ l, bien, quienes }: { l: Linea; bien: boolean; quienes: strin
   );
 }
 
-export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }) {
+export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; apodo?: string; partido?: PartidoElegido | null }) {
   const [tabla, setTabla] = useState<TablaOpta | null>(null);
   const [todas, setTodas] = useState(false);
   const [vara, setVara] = useState<Vara>("rfef");
@@ -166,9 +167,11 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
     if (!yo) return null;
 
     const puesto = puestoOpta(yo.puesto);
-    const minutos = num(yo.Min) ?? 0;
+    /* 05/12/2026: con un partido elegido arriba («Datos de»), sus cifras de ese partido; la población, la de siempre. */
+    const fuente: FilaOpta = partido ? ({ ...partido.fila, jugador: yo.jugador, playerId: yo.playerId, equipo: yo.equipo, Age: yo.Age, puesto: yo.puesto, teamId: yo.teamId } as FilaOpta) : yo;
+    const minutos = partido ? partido.min : (num(yo.Min) ?? 0);
     if (!puesto) return null;
-    if (minutos < MINUTOS_OPTA) return { corto: true as const, minutos, jugador: String(yo.jugador ?? "") };
+    if (!partido && minutos < MINUTOS_OPTA) return { corto: true as const, minutos, jugador: String(yo.jugador ?? "") };
 
     /* Con quién: los de su puesto en la vara elegida, con sus minutos mínimos. */
     if (!tablaVara || tablaVara === "falta") return { corto: false as const, cargando: true as const, falta: tablaVara === "falta", jugador: String(yo.jugador ?? ""), puesto, minutos };
@@ -179,7 +182,7 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
     const enFase = (m: MetricaFicha) => datosFase.grupos.includes(m.grupo);
     const lineas: Linea[] = [];
     for (const m of metricasDelPuesto(puesto)) {
-      const valor = valorFicha(m, yo);
+      const valor = valorFicha(m, fuente);
       if (valor == null) continue;
       const muestra = pares.map((f) => valorFicha(m, f)).filter((v): v is number => v != null);
       if (muestra.length < 10) continue;
@@ -190,8 +193,8 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
       /* ¿Se puede juzgar? Volumen en SUS minutos. */
       let juzgable = true;
       if (m.modo === "p90") juzgable = (Math.max(mediana ?? 0, valor) * minutos) / 90 >= VOLUMEN_MIN;
-      if (m.modo === "pct" && m.base) juzgable = (num(yo[m.base]) ?? 0) >= INTENTOS_MIN;
-      else if (m.modo === "pct" && m.intentos) juzgable = (m.intentos(yo) ?? 0) >= INTENTOS_MIN;
+      if (m.modo === "pct" && m.base) juzgable = (num(fuente[m.base]) ?? 0) >= INTENTOS_MIN;
+      else if (m.modo === "pct" && m.intentos) juzgable = (m.intentos(fuente) ?? 0) >= INTENTOS_MIN;
 
       const mejores = muestra.filter((v) => (m.mejorAlto ? v > valor : v < valor)).length;
       lineas.push({ m, valor, mediana, p, juzgable, puesto: mejores + 1, de: muestra.length });
@@ -227,7 +230,7 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
         }
         return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
       };
-      const conEl = pares.includes(yo) ? pares : [...pares, yo];
+      const conEl = [...pares.filter((f) => f !== yo), fuente];
       const crudos = conEl
         .map((f) => ({ f, x: ejeDe(f, ejes.gx), y: ejeDe(f, ejes.gy) }))
         .filter((c): c is { f: FilaOpta; x: number; y: number } => c.x != null && c.y != null);
@@ -241,7 +244,7 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
           nombre: String(c.f.jugador ?? ""),
           x: rx(c.x),
           y: ry(c.y),
-          propio: c.f === yo || (vara === "rfef" && c.f.teamId === CASTILLA_OPTA),
+          propio: c.f === fuente || (vara === "rfef" && c.f.teamId === CASTILLA_OPTA),
           detalle: `${String(c.f.equipo ?? "")} · ${num(c.f.Age) ?? "?"} años · ${num(c.f.Min) ?? 0}′`,
         })),
       };
@@ -263,7 +266,7 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
       mejora: unoPorGrupo([...juzgables].reverse()).filter((l) => l.p < 40).slice(0, 3),
       indice: juzgables.length ? Math.round(juzgables.reduce((s, l) => s + l.p, 0) / juzgables.length) : null,
     };
-  }, [tabla, tablaVara, vara, datosVara, datosFase, fase, nombre, apodo]);
+  }, [tabla, tablaVara, vara, datosVara, datosFase, fase, nombre, apodo, partido]);
 
   if (!analisis) return null;
 
@@ -335,9 +338,16 @@ export function OptaPuesto({ nombre, apodo }: { nombre: string; apodo?: string }
       <ComoComparamos
         ahora={
           <>
-            sus cifras de Primera RFEF esta temporada ({analisis.jugador}, {analisis.minutos}′) colocadas entre las de los <b className="text-white">{analisis.n} {quienes}</b> con {datosVara.minimo}′ o más
-            {fase !== "general" ? <>, sólo en <b className="text-white">{datosFase.nombre.toLowerCase()}</b> ({datosFase.titulo.toLowerCase()})</> : ", en todas las métricas de su puesto"}. Todo por 90′ salvo los porcentajes. Percentil medio:{" "}
+            {partido ? (
+              <>
+                sus cifras de <b className="text-white">{partido.corto}</b> ({analisis.jugador}, {analisis.minutos}′{partido.corta ? ", muestra corta" : ""}) colocadas
+              </>
+            ) : (
+              <>sus cifras de Primera RFEF esta temporada ({analisis.jugador}, {analisis.minutos}′) colocadas</>
+            )} entre las de los <b className="text-white">{analisis.n} {quienes}</b> con {datosVara.minimo}′ o más
+            {fase !== "general" ? <>, sólo en <b className="text-white">{datosFase.nombre.toLowerCase()}</b> ({datosFase.titulo.toLowerCase()})</> : partido ? `, en las ${analisis.lineas.length} métricas de su puesto que Opta da de cada partido (el resto sólo existe por temporada)` : ", en todas las métricas de su puesto"}. Todo por 90′ salvo los porcentajes. Percentil medio:{" "}
             <b className="tabular-nums" style={{ color: analisis.indice != null ? colorDe(analisis.indice) : undefined }}>{analisis.indice ?? "—"}</b> (50 = justo en la mitad).
+            {partido ? " Un partido suelto contra temporadas enteras cae a los extremos: un buen partido sale cerca de 100 y uno flojo cerca de 0. Sirve para ver en qué destacó ese día, no para su nivel." : ""}
           </>
         }
         ejemplo={
