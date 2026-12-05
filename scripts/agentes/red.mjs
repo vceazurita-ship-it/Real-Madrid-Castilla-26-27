@@ -39,7 +39,7 @@ const valor = (n) => {
 };
 const FORZAR = bandera("forzar");
 const PLAZO_MS = 25 * 60_000;
-const PARALELO = 3;
+const PARALELO = Number(process.env.RED_PARALELO) || 3;
 
 /* El mismo Claude Code que usa el análisis del partido en el ordenador del club. */
 const CLAUDE = [
@@ -443,6 +443,7 @@ async function main() {
       nuevo: ["experto-analisis", "experto-marketing"],
       informes: ["experto-futbol", "experto-analisis", "experto-marketing"],
       mejora: ["experto-futbol", "experto-analisis", "experto-marketing"],
+      ficha: ["experto-futbol", "experto-analisis", "experto-marketing"],
       partidomenu: ["experto-futbol", "experto-analisis", "experto-marketing"],
       balonparado: ["experto-futbol", "experto-analisis", "experto-marketing"],
       analisis: ["experto-futbol", "experto-analisis", "experto-marketing"],

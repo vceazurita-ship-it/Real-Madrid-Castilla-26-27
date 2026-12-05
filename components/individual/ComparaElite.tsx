@@ -489,10 +489,16 @@ export function ComparaElite({
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white sm:p-5">
       <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: ROSA }}>
         Cara a cara con la élite{" "}
-        <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· la misma vara para todos: {varaTxt}</span>
+        {/* 05/12/2026 (expertos): la población en el título con el mismo formato que el resto; la vara entera, en «Cómo se lee». */}
+        <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">
+          · frente a {efectiva === "ambas" ? `${varaW.lista.length} de élite (Wyscout) y ${varaO && !varaO.corto ? varaO.lista.length : 0} de élite (Opta)` : `${nVara} de élite (${efectiva === "opta" ? "Opta" : "Wyscout"})`}
+        </span>
       </h4>
       <div className="mt-2">{pastillas}</div>
-      <p className="mt-2 text-[12px] text-white/60">
+      <details className="mt-2 text-[12px] text-white/60">
+        <summary className="cursor-pointer text-white/65">Cómo se lee</summary>
+      <p className="mt-1.5">
+        La misma vara para todos: {varaTxt}.{" "}
         Su radiografía (cuñas rosas) con hasta {MAX} jugadores encima, cada uno con su color: el arco marca su percentil en esa métrica.{" "}
         {efectiva === "ambas"
           ? "La cifra de cada cuña lleva «· W» si es de Wyscout y «· O» si es de Opta: cada una mide contra la élite de su propia fuente (sus cifras de Primera RFEF colocadas entre las de ellos). Si un jugador sólo está en una fuente, sus arcos de la otra salen vacíos."
@@ -502,6 +508,7 @@ export function ComparaElite({
         Los de la Champions League se pueden elegir (con 270′ o más, sólo sus partidos de Champions) y se miden contra esa misma vara; no entran en ella para no contar dos veces a quien ya está en su liga.
         {partido ? " Con un partido elegido arriba sólo va Opta: Wyscout no da partidos sueltos." : fuente !== efectiva && motivoSinOpta ? ` ${motivoSinOpta}` : ""}
       </p>
+      </details>
 
       {/* Quién sale: los elegidos y el buscador */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -622,16 +629,18 @@ export function ComparaElite({
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/55">
                 Dónde le saca <span style={{ color: COLORES[0] }}>{primero.nombre}</span>
               </p>
+              {/* 05/12/2026 («textos cortados»): la explicación, una vez aquí y no en cada fila; el nombre de la métrica, entero. */}
+              <p className="mt-0.5 text-[11px] text-white/45">Percentil de él → el de {primero.nombre.split(" ").slice(-1)[0]}, cada uno frente a {deLaVara === "de élite de cada fuente" ? "la élite de su fuente" : `los ${deLaVara}`}.</p>
               <ul className="mt-1.5 space-y-1.5">
                 {leSaca.map(({ m, mio, suyo }) => (
                   <li key={m.clave} className="text-[13px]" title={m.ayuda}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-white/85">
+                    <div className="flex items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="min-w-0 text-white/85">
                         {m.nombre}
                         {etiquetaFuente(m)}
                       </span>
-                      <span className="shrink-0 tabular-nums text-[12px] text-white/55">
-                        p{Math.round(mio.p)} → p{Math.round(suyo.p)} <span className="text-white/40">(él → {primero.nombre.split(" ").slice(-1)[0]}, frente a {deLaVara})</span>
+                      <span className="shrink-0 tabular-nums text-[12px] font-semibold">
+                        <span style={{ color: ROSA }}>p{Math.round(mio.p)}</span> <span className="text-white/40">→</span> <span style={{ color: COLORES[0] }}>p{Math.round(suyo.p)}</span>
                       </span>
                     </div>
                     <p className="text-[12px] text-white/60">
@@ -649,16 +658,17 @@ export function ComparaElite({
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/55">
                 Donde <span style={{ color: ROSA }}>{nombreCorto}</span> ya está por delante
               </p>
+              <p className="mt-0.5 text-[11px] text-white/45">Percentil de él frente al de {primero.nombre.split(" ").slice(-1)[0]}, cada uno frente a {deLaVara === "de élite de cada fuente" ? "la élite de su fuente" : `los ${deLaVara}`}.</p>
               <ul className="mt-1.5 space-y-1.5">
                 {leGana.map(({ m, mio, suyo }) => (
                   <li key={m.clave} className="text-[13px]" title={m.ayuda}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-white/85">
+                    <div className="flex items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="min-w-0 text-white/85">
                         {m.nombre}
                         {etiquetaFuente(m)}
                       </span>
-                      <span className="shrink-0 tabular-nums text-[12px] text-white/55">
-                        p{Math.round(mio.p)} frente a p{Math.round(suyo.p)} <span className="text-white/40">(frente a {deLaVara})</span>
+                      <span className="shrink-0 tabular-nums text-[12px] font-semibold">
+                        <span style={{ color: ROSA }}>p{Math.round(mio.p)}</span> <span className="text-white/40">frente a</span> <span style={{ color: COLORES[0] }}>p{Math.round(suyo.p)}</span>
                       </span>
                     </div>
                     <p className="text-[12px] text-white/60">

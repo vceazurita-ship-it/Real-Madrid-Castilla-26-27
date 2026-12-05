@@ -70,6 +70,7 @@ import { useSaveGuard } from "@/hooks/useSaveGuard";
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock";
 import { PlayerRatingsTab } from "@/components/ratings/PlayerRatingsTab";
 import { useRatingsSeason } from "@/hooks/useRatings";
+import { ClipsOptaJugador, DeUnVistazo, ResumenSeguimiento, borradorInforme } from "@/components/individual/FichaPiezas";
 import { AreaMejora } from "@/components/individual/AreaMejora";
 import { Tendencia } from "@/components/individual/Tendencia";
 import { OptaFicha } from "@/components/individual/OptaFicha";
@@ -3271,6 +3272,10 @@ export default function IndividualPage() {
     );
   }, [sheetData, selected]);
 
+  /* Vídeos (05/12/2026): cuántos clips de Opta y cortes del coding tiene, para un solo estado vacío. */
+  const [cuentaClipsOpta, setCuentaClipsOpta] = useState<number | null>(null);
+  const [cuentaCortes, setCuentaCortes] = useState<number | null>(null);
+
   const playerRatings = useMemo(
     () => (selected ? playerEntries(ratingsSeason, selected.idJugador) : []),
     [ratingsSeason, selected],
@@ -4071,8 +4076,8 @@ export default function IndividualPage() {
           </p>
 
           {selected.score > 0 && (
-            <p className="text-xs text-white/40">
-              Sobre las competencias valoradas, no es la nota de partido
+            <p className="text-xs text-white/55">
+              Media de las {METRICS.filter((m) => Number(selected[m.key] || 0) > 0).length} competencias que le ha puesto el cuerpo técnico en su ficha (0-10); no es la nota de partido
             </p>
           )}
         </div>
@@ -4087,7 +4092,7 @@ export default function IndividualPage() {
           return (
             <div key={metric.key}>
               <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]">
-                <span className="truncate text-white/50">{metric.label}</span>
+                <span className="min-w-0 text-white/60">{metric.label}</span>
 
                 <span className="shrink-0 tabular-nums text-white/70">
                   {value}
@@ -4108,13 +4113,20 @@ export default function IndividualPage() {
           );
         })}
       </div>
+      {/* 05/12/2026 (expertos: «rojo/verde sin explicación»). */}
+      <p className="mt-3 flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] text-white/55">
+        <span><b style={{ color: "var(--rmcf-rate-good)" }}>■</b> 8 o más</span>
+        <span><b style={{ color: "var(--rmcf-gold-ink)" }}>■</b> 6,5 a 8</span>
+        <span><b style={{ color: "var(--rmcf-rate-mid)" }}>■</b> 5 a 6,5</span>
+        <span><b style={{ color: "var(--rmcf-rate-low)" }}>■</b> menos de 5</span>
+      </p>
     </Panel>
   );
 
   /* 05/11/2026: sólo las que tienen dato («Vídeos 0» e «Informe —» no decían nada). */
   const hechos = selected
     ? [
-        { icon: ClipboardList, label: "Seguimientos", value: selected.sessions ?? 0 },
+        /* 05/12/2026: los seguimientos ya van en la pestaña y en «De un vistazo»: no se repiten aquí. */
         { icon: Video, label: "Vídeos", value: selected.videos ?? 0 },
         { icon: FileText, label: "Informe", value: selected.hasReport ? "Sí" : 0 },
       ].filter((h) => h.value !== 0)
@@ -4939,6 +4951,8 @@ export default function IndividualPage() {
 
                     {ver("perfil") && (
                       <div data-ficha-seccion="perfil" className="min-w-0 space-y-5">
+                        {/* 05/12/2026 (expertos: «el primer pantallazo es texto plano»): lo esencial de un vistazo, cada cifra con su base y a un toque de su pestaña. */}
+                        <DeUnVistazo entradas={playerRatings} sesiones={playerTracking} hoy={HOY_ISO} alTab={(t) => setActiveTab(t)} />
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <h3 className="text-lg font-semibold sm:text-xl">
@@ -5057,19 +5071,24 @@ export default function IndividualPage() {
                             }
                           />
                         ) : (
-                          trackingGroups.map((group) => (
-                            <div key={group.key} className="min-w-0 space-y-3">
-                              <div className="flex min-w-0 items-center gap-3">
-                                <span className="shrink-0 text-[10px] uppercase tracking-[0.25em] text-white/30">
+                          <>
+                          {/* 05/12/2026 (expertos): arriba, lo trabajado de un vistazo; los meses antiguos, plegados. */}
+                          <ResumenSeguimiento sesiones={playerTracking} />
+                          {trackingGroups.map((group, gi) => (
+                            <details key={group.key} open={gi < 2} className="group/mes min-w-0 space-y-3 [&_summary::-webkit-details-marker]:hidden">
+                              <summary className="flex min-h-[32px] min-w-0 cursor-pointer list-none items-center gap-3">
+                                <span className="shrink-0 text-[10px] uppercase tracking-[0.25em] text-white/55">
                                   {group.label}
                                 </span>
 
                                 <div className="h-px min-w-0 flex-1 bg-white/10" />
 
-                                <span className="shrink-0 text-[10px] tabular-nums text-white/20">
-                                  {group.items.length}
+                                <span className="shrink-0 text-[10px] tabular-nums text-white/50">
+                                  {group.items.length} {group.items.length === 1 ? "sesión" : "sesiones"}
+                                  <span className="ml-1 group-open/mes:hidden">▾</span>
+                                  <span className="ml-1 hidden group-open/mes:inline">▴</span>
                                 </span>
-                              </div>
+                              </summary>
 
                               {group.items.map((item, indice) => (
                                 <article
@@ -5090,7 +5109,7 @@ export default function IndividualPage() {
                                         {formatDate(item.FECHA)}
                                       </span>
 
-                                      <span className="truncate text-[11px] text-white/25">
+                                      <span className="truncate text-[11px] text-white/50">
                                         {relativeFrom(parseDate(item.FECHA))}
                                       </span>
                                     </div>
@@ -5170,8 +5189,9 @@ export default function IndividualPage() {
                                   )}
                                 </article>
                               ))}
-                            </div>
-                          ))
+                            </details>
+                          ))}
+                          </>
                         )}
                       </div>
                     )}
@@ -5186,10 +5206,8 @@ export default function IndividualPage() {
                               Biblioteca de vídeos
                             </h3>
 
-                            <p className="text-xs text-white/35">
-                              {playerVideos.length}{" "}
-                              {playerVideos.length === 1 ? "clip" : "clips"} del
-                              jugador
+                            <p className="text-xs text-white/55">
+                              Sus partidos en vídeo, los cortes del coding y lo que se añade a mano
                             </p>
                           </div>
 
@@ -5207,7 +5225,10 @@ export default function IndividualPage() {
                           Desde aquí se eligen y se bajan pegados en un solo
                           vídeo con la carátula del club delante.
                         */}
-                        <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                        {/* 05/12/2026 (expertos): sus clips de Opta primero; los cortes del coding sólo si los hay; un solo estado vacío. */}
+                        <ClipsOptaJugador key={`opta-${selected.idJugador}`} nombres={nombresSeleccionado} onCuenta={setCuentaClipsOpta} />
+
+                        <section className={`min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4 ${cuentaCortes === 0 ? "hidden" : ""}`}>
                           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
                               <h4 className="text-sm font-semibold text-white/85">
@@ -5243,6 +5264,8 @@ export default function IndividualPage() {
                             jugadorId={selected.idJugador}
                             nombres={nombresSeleccionado}
                             ambito="partido"
+                            vacio={null}
+                            onCuenta={setCuentaCortes}
                             caratula={{
                               equipo: "RMCF Castilla",
                               escudo: "/logo.png",
@@ -5273,7 +5296,20 @@ export default function IndividualPage() {
                           </div>
                         )}
 
-                        {shownVideos.length === 0 ? (
+                        {playerVideos.length === 0 ? (
+                          cuentaClipsOpta === 0 && cuentaCortes === 0 ? (
+                            <EmptyState
+                              icon={Video}
+                              title="Aún no hay vídeos suyos"
+                              hint="Sus partidos en vídeo salen solos cuando Opta publica el partido; los cortes, al codificarlo en Coding de partido. Aquí también se pueden añadir clips de Drive o YouTube."
+                              action={
+                                <GoldButton icon={Plus} onClick={() => openVideoForm()}>
+                                  Añadir vídeo
+                                </GoldButton>
+                              }
+                            />
+                          ) : null
+                        ) : shownVideos.length === 0 ? (
                           <EmptyState
                             icon={Video}
                             title="Sin vídeos en esta vista"
@@ -5388,7 +5424,7 @@ export default function IndividualPage() {
                     {/* Tendencia (07/11/2026): la nota y Wyscout semana a semana, y esta temporada frente a la pasada. */}
                     {ver("tendencia") && (
                       <div data-ficha-seccion="tendencia" className="min-w-0">
-                        <Tendencia nombre={selected.name} idJugador={selected.idJugador} ratings={ratingsSeason ?? null} />
+                        <Tendencia nombre={selected.name} idJugador={selected.idJugador} ratings={ratingsSeason ?? null} alIr={exportando ? undefined : setActiveTab} />
                       </div>
                     )}
 
@@ -5458,22 +5494,49 @@ export default function IndividualPage() {
                             </p>
                           </div>
 
-                          <GoldButton icon={Pencil} onClick={openReportForm}>
-                            {playerReport ? "Editar informe" : "Crear informe"}
-                          </GoldButton>
+                          {playerReport && (
+                            <GoldButton icon={Pencil} onClick={openReportForm}>
+                              Editar informe
+                            </GoldButton>
+                          )}
                         </div>
 
                         {!playerReport ? (
-                          <EmptyState
-                            icon={FileText}
-                            title="Este jugador no tiene informe"
-                            hint="Redacta el resumen ejecutivo, fortalezas, aspectos de mejora y objetivos."
-                            action={
-                              <GoldButton icon={Plus} onClick={openReportForm}>
-                                Crear informe
-                              </GoldButton>
-                            }
-                          />
+                          /* 05/12/2026 (expertos): sin informe, un borrador con lo que ya hay en la ficha y un solo botón para usarlo. */
+                          (() => {
+                            const borrador = borradorInforme({ nombre: nombreVisible(selected.name), puesto: selected.puesto, entradas: playerRatings, sesiones: playerTracking, conBalon: selected.conBalon, sinBalon: selected.sinBalon, mental: selected.mental });
+                            const apartados = [
+                              { titulo: "Resumen", texto: borrador.RESUMEN_EJECUTIVO, de: "Valoraciones y Seguimiento" },
+                              { titulo: "Aspectos de mejora", texto: borrador.ASPECTOS_MEJORA_INFORME, de: "su Perfil" },
+                              { titulo: "Objetivos", texto: borrador.OBJETIVOS, de: "sus últimas sesiones de seguimiento" },
+                            ].filter((a) => hayTexto(a.texto));
+                            return (
+                              <section className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.05] p-4">
+                                <p className="text-sm font-semibold text-white">Borrador con lo que ya hay en su ficha</p>
+                                <p className="mt-0.5 text-[12px] text-white/60">Se abre para editarlo y guardarlo; las fortalezas y los datos de Wyscout y Opta están en Área de mejora. Para mandarlo, el botón «PDF» de arriba saca la ficha entera o una pestaña.</p>
+                                <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-2">
+                                  {apartados.map((a) => (
+                                    <div key={a.titulo} className={`min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${a.titulo === "Resumen" ? "lg:col-span-2" : ""}`}>
+                                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">{a.titulo} <span className="normal-case tracking-normal text-white/45">· de {a.de}</span></p>
+                                      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-white/80">{a.texto}</p>
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="mt-3">
+                                  <GoldButton
+                                    icon={Pencil}
+                                    onClick={() => {
+                                      setFotoReport({ RESUMEN_EJECUTIVO: "", FORTALEZAS_INFORME: "", ASPECTOS_MEJORA_INFORME: "", OBJETIVOS: "", OBSERVACIONES_FINALES: "" });
+                                      setReportForm(borrador);
+                                      setShowReportForm(true);
+                                    }}
+                                  >
+                                    {apartados.length ? "Usar este borrador" : "Escribir el informe"}
+                                  </GoldButton>
+                                </div>
+                              </section>
+                            );
+                          })()
                         ) : (
                           <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                             {/* Sólo los apartados escritos (07/11/2026). */}

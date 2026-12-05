@@ -15,6 +15,15 @@
 |   abrir su bloque, y se queda en memoria para la pestaña del navegador.
 |
 | Si Opta no le tiene, no se pinta nada. Cuentas en `lib/opta-jugador.ts`.
+|
+| 05/12/2026 (expertos, ficha r0): abre con lo visual. Arriba, una frase con
+| sus goles frente a sus goles esperados y sus asistencias frente a las
+| esperadas, y la base (sus minutos de Opta y contra cuántos se mide). Después
+| «Sus remates» y «En el campo», ya abiertos; si no hay nada que pintar, el
+| bloque no sale. La tabla partido a partido, debajo: primera columna fija en
+| el móvil, cada celda sombreada si queda por encima o por debajo de la mediana
+| de su puesto (ajustada a sus minutos), el rival enlaza al análisis de ese
+| partido y cada gol a su vídeo.
 */
 
 import { useMemo, useState, type ReactNode } from "react";
@@ -22,8 +31,8 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
 
 import { Botonera, Cifra, Panel, fmt } from "@/app/opta/_piezas/comun";
-import { useAcciones } from "@/app/opta/_piezas/eventos";
-import { RematesJugador } from "@/app/opta/_piezas/Remates";
+import { useAcciones, useRemates } from "@/app/opta/_piezas/eventos";
+import { MapaRemates } from "@/app/opta/_piezas/Remates";
 import { TemporadasJugador } from "@/app/opta/_piezas/Temporadas";
 import type { DatosOpta } from "@/app/opta/_piezas/useOpta";
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
@@ -44,7 +53,9 @@ import {
   valorEnPartido,
   type ModoCampo,
 } from "@/lib/opta-jugador";
-import { cortoMetrica, defMetrica, nombreMetrica } from "@/lib/opta-nombres";
+import { cortoMetrica, defMetrica, nombreMetrica, type DefMetrica } from "@/lib/opta-nombres";
+import type { AccionCastilla, Remate } from "@/lib/opta-eventos";
+import { urlPostDelPartido } from "@/lib/post-partido";
 
 const ORO = "var(--rmcf-gold-ink, #C8A96B)";
 
@@ -86,8 +97,37 @@ const Cargando = ({ que }: { que: string }) => <div className="h-40 animate-puls
 /*  PARTIDO A PARTIDO                                                  */
 /* ------------------------------------------------------------------ */
 
-function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
+/** Minutos por debajo de los cuales una fila no se sombrea: un gol en 10′ no dice nada. */
+const MIN_SOMBRA = 30;
+
+/**
+ * Una celda frente a la mediana de su puesto, ajustada a sus minutos en ese
+ * partido: «bien», «mal» o nada (cerca de la mediana, estilo sin mejor ni
+ * peor, o menos de MIN_SOMBRA′). Porcentajes: ±10 puntos. Cuentas: la mediana
+ * por 90′ × sus minutos ÷ 90; por encima con 1,5 veces eso (y al menos una
+ * acción entera), por debajo con la mitad (si se esperaba al menos una).
+ */
+function frenteAMediana(v: number | null, mediana: number | undefined, min: number, d: DefMetrica): "bien" | "mal" | null {
+  if (v == null || mediana == null || d.mejor == null || min < MIN_SOMBRA) return null;
+  let arriba: boolean | null;
+  if (d.tasa) {
+    const margen = d.unidad === "porcentaje" ? 10 : Math.abs(mediana) * 0.25;
+    arriba = v >= mediana + margen ? true : v <= mediana - margen ? false : null;
+  } else {
+    const esperado = (mediana * min) / 90;
+    const entero = d.unidad === "entero";
+    arriba = v >= Math.max(entero ? 1 : 0.1, esperado * 1.5) ? true : esperado >= (entero ? 1 : 0.15) && v <= esperado * 0.5 ? false : null;
+  }
+  if (arriba == null) return null;
+  return arriba === d.mejor ? "bien" : "mal";
+}
+
+const SOMBRA = { bien: "rgba(27,158,119,0.18)", mal: "rgba(229,72,77,0.16)" } as const;
+
+function PartidoAPartido({ datos, yo, remates }: { datos: DatosOpta; yo: Fila; remates: Remate[] }) {
   const { docs, cargando } = useDocsOpta<[TablaOpta]>(DOCS_OPTA.jugadoresPartidos);
+  /* El vídeo de cada gol (nuestro corte de B2 o ProVision en ese segundo). */
+  const clip = useEnlaceClipOpta();
   const id = String(yo.playerId ?? "");
   const [tJugadoresPartidos] = docs;
   const filasGs = useMemo(() => (tJugadoresPartidos ? aObjetos(tJugadoresPartidos) : null), [tJugadoresPartidos]);
@@ -106,6 +146,8 @@ function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
   const titular = conGs.filter((p) => p.titular).length;
   const n = referencias.find(Boolean)?.n ?? 0;
   const unidad = (a: string) => defMetrica(a, datos.catalogo).unidad;
+  const golesDe = (partido: string) => remates.filter((r) => r.partido === partido && r.gol).sort((a, b) => a.minuto - b.minuto);
+  const conSombra = comparable && n > 0;
 
   return (
     <div className="min-w-0">
@@ -123,7 +165,7 @@ function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
         <table className="w-full min-w-[560px] text-left text-[12px] tabular-nums">
           <thead>
             <tr className="border-b border-white/10 text-[11px] text-white/55">
-              <th className="py-1.5 pr-3 font-semibold">Partido</th>
+              <th className="sticky left-0 z-10 bg-[#11161D] py-1.5 pr-3 font-semibold">Partido</th>
               <th className="py-1.5 pr-3 font-semibold" title="Titular o suplente">T/S</th>
               <th className="py-1.5 pr-3 text-right font-semibold">Min</th>
               {cols.map((a) => (
@@ -134,25 +176,54 @@ function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
             </tr>
           </thead>
           <tbody>
-            {partidos.map((p) => (
-              <tr key={p.partido} className="border-b border-white/[0.06]">
-                <td className="max-w-[11rem] truncate py-1.5 pr-3 text-white/80">
-                  <span className="text-white/50">{fechaCorta(p.fecha)}</span> · {p.rival}
-                </td>
-                <td className="py-1.5 pr-3 text-white/70">{p.titular == null ? "" : p.titular ? "T" : "S"}</td>
-                <td className="py-1.5 pr-3 text-right text-white/75">{p.min}</td>
-                {cols.map((a) => (
-                  <td key={a} className="py-1.5 pr-3 text-right text-white/80">
-                    {fmt(valorEnPartido(p, a), unidad(a))}
+            {partidos.map((p) => {
+              const goles = golesDe(p.partido);
+              return (
+                <tr key={p.partido} className="border-b border-white/[0.06]">
+                  {/* Fija en el móvil (05/12/2026): al desplazar las cifras se sigue sabiendo qué partido es. Parte en dos renglones, sin «…». */}
+                  <td className="sticky left-0 z-10 min-w-[8.5rem] max-w-[11rem] bg-[#11161D] py-1.5 pr-3 align-top leading-snug text-white/80">
+                    <span className="text-white/50">{fechaCorta(p.fecha)}</span> ·{" "}
+                    {p.rival ? (
+                      <a href={urlPostDelPartido(p.fecha, p.rival)} className="underline decoration-white/25 underline-offset-2 hover:decoration-current" title={`Análisis del partido contra ${p.rival}`}>
+                        {p.rival}
+                      </a>
+                    ) : null}
+                    {goles.map((g) => {
+                      const href = clip(g, "shots");
+                      return href ? (
+                        <a
+                          key={`${g.parte}-${g.segundo}`}
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-1 inline-block whitespace-nowrap rounded-full border border-white/15 px-1.5 text-[10.5px] font-semibold"
+                          style={{ color: ORO }}
+                          title={`Su gol del ${g.minuto}′: vídeo`}
+                        >
+                          ▶ gol {g.minuto}′
+                        </a>
+                      ) : null;
+                    })}
                   </td>
-                ))}
-              </tr>
-            ))}
+                  <td className="py-1.5 pr-3 align-top text-white/70">{p.titular == null ? "" : p.titular ? "T" : "S"}</td>
+                  <td className="py-1.5 pr-3 text-right align-top text-white/75">{p.min}</td>
+                  {cols.map((a, i) => {
+                    const v = valorEnPartido(p, a);
+                    const marca = conSombra ? frenteAMediana(v, referencias[i]?.mediana, p.min, defMetrica(a, datos.catalogo)) : null;
+                    return (
+                      <td key={a} className="py-1.5 pr-3 text-right align-top text-white/80" style={marca ? { background: SOMBRA[marca] } : undefined}>
+                        {fmt(v, unidad(a))}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
           {comparable && (
             <tfoot>
               <tr className="border-t border-white/20 font-semibold">
-                <td colSpan={3} className="py-1.5 pr-3 text-white/85">
+                <td colSpan={3} className="sticky left-0 z-10 bg-[#11161D] py-1.5 pr-3 text-white/85">
                   Su temporada <span className="font-normal text-white/50">por 90′</span>
                 </td>
                 {cols.map((a) => (
@@ -163,7 +234,7 @@ function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
               </tr>
               {n > 0 && (
                 <tr>
-                  <td colSpan={3} className="py-1.5 pr-3 text-white/60">
+                  <td colSpan={3} className="sticky left-0 z-10 bg-[#11161D] py-1.5 pr-3 text-white/60">
                     Mediana de los {familia.toLowerCase()} <span className="text-white/45">por 90′</span>
                   </td>
                   {referencias.map((r, i) => (
@@ -178,7 +249,10 @@ function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
         </table>
       </div>
       <p className="mt-2 text-[11px] leading-snug text-white/45">
-        Cada fila, lo que hizo en ese partido (los porcentajes, en ese partido).
+        Cada fila, lo que hizo en ese partido (los porcentajes, en ese partido); el rival abre el análisis de ese partido y «▶ gol», el vídeo de su gol.
+        {conSombra
+          ? ` En verde, mejor que la mediana de su puesto para sus minutos de ese partido; en rojo, peor (sin color: cerca de la mediana, o menos de ${MIN_SOMBRA}′).`
+          : ""}
         {comparable
           ? ` Abajo, su temporada por 90′ y la mediana por 90′ de los ${n} ${familia.toLowerCase()} de toda la categoría con ${MINUTOS_REFERENCIA}′ o más (los porcentajes, tal cual).`
           : ` Con ${minutos}′ aún no se compara por 90′: hacen falta ${MINUTOS_REFERENCIA}′.`}
@@ -191,8 +265,7 @@ function PartidoAPartido({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
 /*  EN EL CAMPO                                                        */
 /* ------------------------------------------------------------------ */
 
-function EnElCampo({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
-  const { acciones, cargando } = useAcciones(datos);
+function EnElCampo({ yo, acciones }: { yo: Fila; acciones: AccionCastilla[] }) {
   /* 18/11/2026: cada acción abre su vídeo (nuestro corte de B2 o ProVision en ese segundo). */
   const clip = useEnlaceClipOpta();
   const id = String(yo.playerId ?? "");
@@ -200,7 +273,6 @@ function EnElCampo({ datos, yo }: { datos: DatosOpta; yo: Fila }) {
   const porModo = useMemo(() => MODOS_CAMPO.map((m) => ({ ...m, c: campoJugador(acciones, id, m.clave) })), [acciones, id]);
   const minutos = num(yo.Min) ?? 0;
 
-  if (cargando) return <Cargando que="sus acciones en el campo" />;
   const disponibles = porModo.filter((m) => m.c.acciones.length > 0);
   if (!disponibles.length) return null;
   const visto = disponibles.find((m) => m.clave === elegido) ?? disponibles[0];
@@ -339,6 +411,12 @@ export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: str
     [meta, tJugadores, tCastilla, tCastillaPartidos],
   );
   const yo = useMemo(() => casaOpta(nombre, apodo, datos.jugadores.filter((f) => f.teamId === CASTILLA_OPTA)), [nombre, apodo, datos.jugadores]);
+  /* 05/12/2026: se piden aquí (y no al abrir el bloque) para saber si hay algo que pintar; si no, el bloque no sale. */
+  const { remates: todosRemates, cargando: cargaRemates } = useRemates(datos);
+  const { acciones, cargando: cargaAcciones } = useAcciones(datos);
+  const idYo = String(yo?.playerId ?? "");
+  const susRemates = useMemo(() => (idYo ? todosRemates.filter((r) => r.tiradorId === idYo) : []), [todosRemates, idYo]);
+  const conCampo = useMemo(() => (idYo ? MODOS_CAMPO.some((m) => campoJugador(acciones, idYo, m.clave).acciones.length > 0) : false), [acciones, idYo]);
 
   if (cargando) return <Cargando que="los datos de Opta" />;
   if (!yo || !(num(yo.Min) ?? 0)) return null;
@@ -348,14 +426,38 @@ export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: str
   const hasta = dia(meta?.temporada?.ultimoPartido);
   const fuente = `Fuente: Opta${hasta ? ` · hasta el partido del ${hasta}` : ""}`;
   const remates = num(yo.ShtIncBl) ?? 0;
+  const familia = familiaDe(yo);
+  /* La base: contra cuántos de su puesto se mide (la misma regla que la mediana de la tabla). */
+  const comparables = datos.jugadores.filter((f) => f.playerId !== yo.playerId && familiaDe(f) === familia && (num(f.Min) ?? 0) >= MINUTOS_REFERENCIA).length;
+  const partidosJugados = num(yo.GM);
+  const base = `Base de Opta: ${minutos}′${partidosJugados ? ` en ${partidosJugados} partidos` : ""}${minutos >= MINUTOS_REFERENCIA && comparables >= 10 ? `, frente a ${comparables} ${familia.toLowerCase()} de Primera RFEF con ${MINUTOS_REFERENCIA}′ o más` : ""}. Wyscout cuenta sus minutos a su manera: en Área de mejora salen otros.`;
+
+  /* La conclusión de arriba, sólo con dato (05/12/2026, expertos). */
+  const goles = num(yo.Goal);
+  const xG = num(yo.ExpG);
+  const asis = num(yo.Ast);
+  const xA = num(yo.xA);
+  const frases: string[] = [];
+  if (!esPortero && goles != null && xG != null && (goles > 0 || xG >= 0.5)) {
+    const d = goles - xG;
+    frases.push(
+      `${goles} ${goles === 1 ? "gol" : "goles"} con ${coma(xG)} goles esperados (xG: los goles que suelen salir de remates como los suyos): ${d >= 1 ? "marca más de lo que le llega" : d <= -1 ? "le llegan ocasiones para marcar más" : "marca lo que le llega"}.`,
+    );
+  }
+  if (!esPortero && asis != null && xA != null && (asis > 0 || xA >= 0.5)) {
+    const d = asis - xA;
+    frases.push(
+      `${asis} ${asis === 1 ? "asistencia" : "asistencias"} con ${coma(xA)} esperadas (xA: los goles que suelen salir de pases como los suyos): ${d >= 1 ? "sus compañeros convierten más de lo normal sus pases" : d <= -1 ? "a sus pases les falta el remate de los compañeros" : "sus pases dan lo que se espera"}.`,
+    );
+  }
   const cifras = esPortero
     ? [
         { rotulo: "Paradas", valor: num(yo.Saves), detalle: "" },
         { rotulo: "Goles encajados", valor: num(yo.GAg), detalle: num(yo.ExpGAg) != null ? `xG en contra ${coma(num(yo.ExpGAg) ?? 0)}` : "" },
       ]
     : [
-        { rotulo: "Goles", valor: num(yo.Goal), detalle: num(yo.ExpG) != null ? `xG ${coma(num(yo.ExpG) ?? 0, 2)}` : "" },
-        { rotulo: "Asistencias", valor: num(yo.Ast), detalle: num(yo.xA) != null ? `xA ${coma(num(yo.xA) ?? 0, 2)}` : "" },
+        { rotulo: "Goles", valor: num(yo.Goal), detalle: num(yo.ExpG) != null ? `xG ${coma(num(yo.ExpG) ?? 0, 2)} (goles esperados)` : "" },
+        { rotulo: "Asistencias", valor: num(yo.Ast), detalle: num(yo.xA) != null ? `xA ${coma(num(yo.xA) ?? 0, 2)} (asistencias esperadas)` : "" },
       ];
 
   return (
@@ -367,7 +469,12 @@ export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: str
             <span className="text-sm font-normal text-white/55">{[PUESTO_OPTA[String(yo.puesto ?? "")] ?? "", "Primera RFEF"].filter(Boolean).join(" · ")}</span>
           </span>
         }
-        subtitulo={`${fuente}. Liga, esta temporada.`}
+        subtitulo={
+          <>
+            {fuente}. Liga, esta temporada.
+            <span className="mt-0.5 block text-white/60">{base}</span>
+          </>
+        }
         derecha={
           <Link
             href="/data-analisis?area=plantilla"
@@ -377,6 +484,13 @@ export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: str
           </Link>
         }
       >
+        {frases.length > 0 && (
+          <div className="mb-3 space-y-1 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-3 py-2 text-[13px] leading-snug text-white/85">
+            {frases.map((f) => (
+              <p key={f}>{f}</p>
+            ))}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Cifra rotulo="Minutos" valor={String(minutos)} detalle={num(yo.GM) ? `${num(yo.GM)} partidos` : ""} />
           {cifras
@@ -401,21 +515,26 @@ export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: str
         )}
       </Panel>
 
+      {/* 05/12/2026 (expertos): lo visual, primero y abierto; si no carga, su estado; si no hay nada, fuera. */}
+      {!esPortero && remates > 0 && (cargaRemates || susRemates.length > 0) && (
+        <Bloque titulo="Sus remates" detalle={`Los ${remates} remates, uno a uno, con su xG (la probabilidad de gol de cada remate). ${fuente}, evento a evento.`} abierto>
+          {cargaRemates ? (
+            <Cargando que="sus remates" />
+          ) : (
+            <MapaRemates remates={susRemates} conTirador={false} ariaLabel={`Mapa de remates de ${String(yo.jugador ?? "")}`} maxAlto={380} />
+          )}
+        </Bloque>
+      )}
+
+      {!esPortero && (cargaAcciones || conCampo) && (
+        <Bloque titulo="En el campo" detalle={`Dónde hace sus pases progresivos, dónde corta y dónde pierde el balón. ${fuente}, evento a evento.`} abierto>
+          {cargaAcciones ? <Cargando que="sus acciones en el campo" /> : <EnElCampo yo={yo} acciones={acciones} />}
+        </Bloque>
+      )}
+
       <Bloque titulo="Partido a partido" detalle="Titular o suplente, sus minutos y lo principal de su puesto en cada partido; abajo, su temporada frente a la mediana de su puesto." abierto>
-        <PartidoAPartido datos={datos} yo={yo} />
+        <PartidoAPartido datos={datos} yo={yo} remates={susRemates} />
       </Bloque>
-
-      {!esPortero && remates > 0 && (
-        <Bloque titulo="Sus remates" detalle={`Los ${remates} remates, uno a uno, con su xG. ${fuente}, evento a evento.`}>
-          <RematesJugador datos={datos} jugador={yo} />
-        </Bloque>
-      )}
-
-      {!esPortero && (
-        <Bloque titulo="En el campo" detalle={`Dónde hace sus pases progresivos, dónde corta y dónde pierde el balón. ${fuente}, evento a evento.`}>
-          <EnElCampo datos={datos} yo={yo} />
-        </Bloque>
-      )}
 
       <Bloque titulo="Temporada a temporada" detalle="Equipo, minutos y lo principal de cada temporada, con su percentil. Si Opta no tiene entera la temporada pasada, se completa con Wyscout.">
         <Temporadas datos={datos} yo={yo} nombre={nombre} apodo={apodo} />

@@ -6,10 +6,9 @@
 | La pestaña de la ficha individual que responde a «¿cómo va?»: la evolución
 | del jugador con lo que ya hay, sin escribir nada.
 |
-| - Valoraciones del cuerpo técnico: la nota partido a partido, su media móvil
-|   de tres, la media del curso, el mejor y el peor partido y los tres últimos
-|   frente a los anteriores; las notas por área (sólo las que se han puesto) y
-|   los minutos apuntados en cada partido.
+| - Valoraciones del cuerpo técnico: desde el 05/12/2026 NO se repiten aquí
+|   (la nota partido a partido, las áreas y los minutos ya están en la pestaña
+|   Valoraciones); queda un enlace a esa pestaña.
 | - Wyscout, fotos semanales (`wyscout-instantaneas`, por /api/docs, sólo
 |   lectura): la descarga es acumulada y la resta de dos fotos es lo que hizo
 |   entre medias. La resta es la de lib/data-analisis/instantaneas.ts, no otra:
@@ -24,7 +23,7 @@
 */
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, CalendarClock, History, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, History } from "lucide-react";
 
 import { traeJson } from "@/lib/hojaCsv";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
@@ -45,8 +44,7 @@ import {
 } from "@/lib/data-analisis/individual";
 import { tipoDeColumna, tramoEntre, type Instantanea } from "@/lib/data-analisis/instantaneas";
 import { useInstantaneas } from "@/hooks/useInstantaneas";
-import { AREA_KEYS, AREA_LABELS, type AreaKey, type RatingsSeason } from "@/lib/ratings/types";
-import { BarrasMedia } from "@/components/data/visual/VistasData";
+import type { RatingsSeason } from "@/lib/ratings/types";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import { OptaTendencia } from "@/components/individual/OptaTendencia";
 
@@ -57,8 +55,12 @@ const VERDE = "#1B9E77";
 
 /** Minutos que tiene que sumar «las últimas semanas» para compararlas con el curso: tres partidos. */
 const MINUTOS_RECIENTE = 270;
-/** Un porcentaje de menos intentos que esto en un tramo es una tendencia, no un dato. */
+/** Un tramo de menos intentos o acciones que esto es una tendencia, no un dato: su cambio va en gris. */
 const INTENTOS_FIRMES = 10;
+/** Un porcentaje de menos intentos que esto ni se enseña («100 % con 0 intentos»). */
+const INTENTOS_MINIMOS = 5;
+/** Las métricas que se enseñan de entrada en «Semana a semana». */
+const VISIBLES_DE_ENTRADA = 6;
 
 const media = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const coma = (n: number, d = 1) => n.toFixed(d).replace(".", ",").replace(/^-/, "−");
@@ -73,52 +75,12 @@ const valorCon = (v: number, porcentaje: boolean) =>
   porcentaje ? `${coma(v, 1)} %` : `${coma(v, Math.abs(v) >= 10 ? 1 : 2)} por 90′`;
 const valorCorto = (v: number, porcentaje: boolean) => (porcentaje ? `${coma(v, 1)} %` : coma(v, Math.abs(v) >= 10 ? 1 : 2));
 
-const colorNota = (n: number) => (n >= 7 ? VERDE : n >= 5.5 ? AZUL : ROJO);
+/** «1 intento», «4 intentos». */
+const recuento = (n: number, porcentaje: boolean) => `${n} ${porcentaje ? (n === 1 ? "intento" : "intentos") : n === 1 ? "acción" : "acciones"}`;
 
 /* ------------------------------------------------------------------ */
 /*  GRÁFICOS                                                           */
 /* ------------------------------------------------------------------ */
-
-type PuntoNota = { clave: string; fecha: string; rival: string; nota: number; minutos: number; titular: boolean };
-
-/** La nota de cada partido, su media móvil de tres y la media del curso. */
-function GraficoNotas({ puntos, mediaCurso }: { puntos: PuntoNota[]; mediaCurso: number }) {
-  const an = 420;
-  const al = 170;
-  const notas = puntos.map((p) => p.nota);
-  const bajo = Math.max(0, Math.floor(Math.min(...notas)) - 1);
-  const alto = Math.min(10, Math.ceil(Math.max(...notas)) + 1);
-  const x = (i: number) => 30 + (i * (an - 50)) / Math.max(1, puntos.length - 1);
-  const y = (v: number) => al - 26 - ((v - bajo) / Math.max(1, alto - bajo)) * (al - 46);
-  const movil = puntos.map((_, i) => media(notas.slice(Math.max(0, i - 2), i + 1)));
-  const paso = alto - bajo > 5 ? 2 : 1;
-  const marcas: number[] = [];
-  for (let v = bajo; v <= alto; v += paso) marcas.push(v);
-  const cadaCuanto = Math.max(1, Math.ceil(puntos.length / 6));
-
-  return (
-    <svg viewBox={`0 0 ${an} ${al}`} className="grafico-cabe h-auto w-full" role="img" aria-label="Nota por partido, media móvil de tres y media del curso">
-      {marcas.map((v) => (
-        <g key={v}>
-          <line x1={24} x2={an - 12} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={0.1} />
-          <text x={2} y={y(v)} fontSize="11" dominantBaseline="middle" fill="currentColor" fillOpacity={0.55}>{v}</text>
-        </g>
-      ))}
-      <line x1={24} x2={an - 12} y1={y(mediaCurso)} y2={y(mediaCurso)} stroke="currentColor" strokeOpacity={0.45} strokeDasharray="4 4" />
-      <polyline points={movil.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke={ORO} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-      {puntos.map((p, i) => (
-        <circle key={p.clave} cx={x(i)} cy={y(p.nota)} r={4.5} fill={colorNota(p.nota)}>
-          <title>{`${p.fecha} · ${p.rival}: ${coma(p.nota)}${p.minutos > 0 ? ` · ${p.minutos}′` : ""}${p.titular ? " · titular" : ""}`}</title>
-        </circle>
-      ))}
-      {puntos.map((p, i) =>
-        i === 0 || i === puntos.length - 1 || i % cadaCuanto === 0 ? (
-          <text key={`e-${p.clave}`} x={x(i)} y={al - 8} textAnchor="middle" fontSize="11" fill="currentColor" fillOpacity={0.55}>{p.fecha}</text>
-        ) : null,
-      )}
-    </svg>
-  );
-}
 
 /** Un mini gráfico de línea: cada punto, con la referencia discontinua; los débiles, huecos. */
 function Chispa({ valores, referencia, debiles, color = ORO, alto = 56 }: { valores: (number | null)[]; referencia: number | null; debiles?: boolean[]; color?: string; alto?: number }) {
@@ -160,7 +122,15 @@ function Chispa({ valores, referencia, debiles, color = ORO, alto = 56 }: { valo
 }
 
 /** Flecha y color de un cambio según el sentido de la métrica. */
-function Cambio({ delta, umbral, mejorAlto, texto }: { delta: number; umbral: number; mejorAlto: boolean | null; texto: string }) {
+function Cambio({ delta, umbral, mejorAlto, texto, debil }: { delta: number; umbral: number; mejorAlto: boolean | null; texto: string; debil?: string }) {
+  /* Poca muestra: el número en gris, sin flecha ni color, y el recuento al lado (05/12/2026). */
+  if (debil) {
+    return (
+      <span className="tabular-nums text-white/50">
+        {texto} <span className="text-white/40">({debil}, tendencia)</span>
+      </span>
+    );
+  }
   const quieto = Math.abs(delta) < umbral;
   const bueno = mejorAlto === false ? delta < 0 : delta > 0;
   const color = quieto ? undefined : bueno ? VERDE : ROJO;
@@ -195,18 +165,20 @@ export function Tendencia({
   apodo,
   idJugador,
   ratings,
+  alIr,
 }: {
   nombre: string;
   apodo?: string;
   idJugador: string;
   ratings: RatingsSeason | null;
+  /** Cambia de pestaña en la ficha; sin él se pulsa la pestaña por su `data-pestana-ficha`. */
+  alIr?: (pestana: "valoraciones") => void;
 }) {
   const [jugadores, setJugadores] = useState<FilaJugador[] | null>(null);
   const { historial, cargando: cargandoFotos } = useInstantaneas();
   const [tarda, setTarda] = useState(false);
   const [vuelta, setVuelta] = useState(0);
   const [todas, setTodas] = useState(false);
-  const [tipoNotas, setTipoNotas] = useTipoGrafico("tendencia-nota", "linea", ["linea", "media", "tabla"] as const);
   const [tipoTramos, setTipoTramos] = useTipoGrafico("tendencia-tramos", "chispas", ["chispas", "tabla"] as const);
   const [tipoTemporadas, setTipoTemporadas] = useTipoGrafico("tendencia-temporadas", "grupos", ["grupos", "metricas"] as const);
 
@@ -238,60 +210,24 @@ export function Tendencia({
     };
   }, [vuelta]);
 
-  /* ---------------- Valoraciones ---------------- */
+  /* ---------------- Valoraciones: sólo cuántas hay, para el enlace ---------------- */
 
-  const partidos = useMemo(() => {
-    if (!ratings) return [];
+  const conValoraciones = useMemo(() => {
+    if (!ratings) return 0;
     const ocultos = new Set(ratings.ocultos ?? []);
-    return Object.values(ratings.matches)
-      .filter((m) => m.match.date && !ocultos.has(m.match.id))
-      .map((m) => ({ m, r: m.players[idJugador] }))
-      .filter((x): x is { m: typeof x.m; r: NonNullable<typeof x.r> } => Boolean(x.r))
-      .sort((a, b) => a.m.match.date.localeCompare(b.m.match.date));
+    return Object.values(ratings.matches).filter((m) => {
+      const r = m.players[idJugador];
+      return Boolean(r) && !ocultos.has(m.match.id) && ((r.rating > 0 && !r.unrated) || r.minutes > 0);
+    }).length;
   }, [ratings, idJugador]);
 
-  const notas = useMemo<PuntoNota[]>(
-    () =>
-      partidos
-        .filter(({ r }) => r.rating > 0 && !r.unrated)
-        .map(({ m, r }) => ({ clave: m.match.id, fecha: diaMes(m.match.date), rival: m.match.opponent, nota: r.rating, minutos: r.minutes, titular: r.starter })),
-    [partidos],
-  );
-
-  const resumenNotas = useMemo(() => {
-    if (!notas.length) return null;
-    const valores = notas.map((n) => n.nota);
-    const mejor = notas.reduce((a, b) => (b.nota > a.nota ? b : a));
-    const peor = notas.reduce((a, b) => (b.nota < a.nota ? b : a));
-    const ultimas = notas.length >= 4 ? media(valores.slice(-3)) : null;
-    const antes = notas.length >= 4 ? media(valores.slice(0, -3)) : null;
-    return { mediaCurso: media(valores), mejor, peor, ultimas, antes };
-  }, [notas]);
-
-  /* Las notas por área: sólo las que se han puesto en dos partidos o más. */
-  const areas = useMemo(
-    () =>
-      AREA_KEYS.map((k: AreaKey) => {
-        const serie = partidos
-          .filter(({ r }) => !r.unrated && (r.areas?.[k] ?? 0) > 0)
-          .map(({ m, r }) => ({ clave: m.match.id, fecha: diaMes(m.match.date), rival: m.match.opponent, nota: r.areas[k] as number }));
-        const vals = serie.map((s) => s.nota);
-        return {
-          k,
-          serie,
-          mediaCurso: media(vals),
-          ultimas: vals.length >= 4 ? media(vals.slice(-3)) : null,
-          antes: vals.length >= 4 ? media(vals.slice(0, -3)) : null,
-        };
-      }).filter((a) => a.serie.length >= 2),
-    [partidos],
-  );
-
-  /* Los minutos apuntados en Valoraciones, partido a partido. */
-  const minutos = useMemo(
-    () => partidos.filter(({ r }) => r.minutes > 0).map(({ m, r }) => ({ clave: m.match.id, fecha: diaMes(m.match.date), rival: m.match.opponent, minutos: r.minutes, titular: r.starter })),
-    [partidos],
-  );
+  const irAValoraciones = () => {
+    if (alIr) return alIr("valoraciones");
+    if (typeof document === "undefined") return;
+    const boton = document.querySelector<HTMLElement>('[data-pestana-ficha="valoraciones"]');
+    boton?.click();
+    boton?.scrollIntoView({ block: "nearest" });
+  };
 
   /* ---------------- Wyscout ---------------- */
 
@@ -352,13 +288,23 @@ export function Tendencia({
           const v = t.datos[m.columna];
           /* Una corrección de Wyscout entre fotos puede dar negativo: eso no es un dato. */
           if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
+          /*
+          | 05/12/2026 (expertos): la resta de fotos da recuentos con decimales
+          | («50,3 % con 4 intentos», «0,03 faltas por 90′ en 80′»). Se
+          | redondea al recuento entero del tramo y el valor se rehace con él:
+          | 2 de 4 = 50 %; 0 faltas en 80′ = 0 por 90′. Un porcentaje de menos
+          | de 5 intentos no se enseña.
+          */
           if (porcentaje) {
             const vol = VOLUMEN_DEL_PORCENTAJE[m.columna];
-            const intentos = ((t.datos[vol.columna] ?? 0) * t.minutos) / 90;
-            if (intentos <= 0) return null;
-            return { valor: v, acciones: Math.round(intentos), corta: intentos < INTENTOS_FIRMES || t.minutos < MINUTOS_MINIMOS };
+            const intentos = Math.round(((t.datos[vol.columna] ?? 0) * t.minutos) / 90);
+            if (intentos < INTENTOS_MINIMOS) return null;
+            const aciertos = Math.min(intentos, Math.max(0, Math.round((v / 100) * intentos)));
+            return { valor: (aciertos / intentos) * 100, acciones: intentos, aciertos, corta: intentos < INTENTOS_FIRMES || t.minutos < MINUTOS_MINIMOS };
           }
-          return { valor: v, acciones: Math.round((v * t.minutos) / 90), corta: t.minutos < MINUTOS_MINIMOS };
+          if (t.minutos <= 0) return null;
+          const acciones = Math.round((v * t.minutos) / 90);
+          return { valor: (acciones * 90) / t.minutos, acciones, aciertos: null as number | null, corta: acciones < INTENTOS_FIRMES || t.minutos < MINUTOS_MINIMOS };
         });
         const curso = valorDe(temporada, m.columna);
         return { m, porcentaje, puntos, curso, n: puntos.filter(Boolean).length };
@@ -456,31 +402,58 @@ export function Tendencia({
   }, [historial, jugadores, nombre, apodo]);
 
   const cargandoWyscout = jugadores === null || cargandoFotos;
-  const hayNotas = notas.length > 0;
   const hayTramos = Boolean(wys && wys.tramos.length >= 2 && wys.series.length > 0);
   const hayAlgoWyscout = Boolean(wys && (hayTramos || wys.ultimasSemanas || wys.temporadas));
   const etiquetaPuesto = wys ? PUESTOS.find((p) => p.key === wys.puesto)?.label ?? wys.puesto : "";
 
-  /* Las métricas que se enseñan de entrada: dos por grupo, en el orden de la ficha. */
-  const seriesVisibles = useMemo(() => {
+  /*
+  | Las métricas por lo que se mueven en el último tramo frente a su temporada
+  | (en proporción a la temporada), primero las de muestra suficiente. De
+  | entrada, las 6 primeras; el resto tras «Ver las N» (05/12/2026: en el móvil
+  | salían 15 tarjetas seguidas).
+  */
+  const seriesOrdenadas = useMemo(() => {
     if (!wys) return [];
-    if (todas) return wys.series;
-    const cuenta = new Map<string, number>();
-    return wys.series.filter((s) => {
-      const n = cuenta.get(s.m.grupo) ?? 0;
-      cuenta.set(s.m.grupo, n + 1);
-      return n < 2;
-    });
-  }, [wys, todas]);
+    return wys.series
+      .map((s) => {
+        const ultimo = [...s.puntos].reverse().find((p) => p !== null) ?? null;
+        const mueve = ultimo && s.curso !== null ? Math.abs(ultimo.valor - s.curso) / Math.max(Math.abs(s.curso), s.porcentaje ? 5 : 0.1) : 0;
+        return { s, firme: Boolean(ultimo && !ultimo.corta), mueve };
+      })
+      .sort((a, b) => Number(b.firme) - Number(a.firme) || b.mueve - a.mueve)
+      .map((x) => x.s);
+  }, [wys]);
+  const seriesVisibles = todas ? seriesOrdenadas : seriesOrdenadas.slice(0, VISIBLES_DE_ENTRADA);
 
-  const nada = !cargandoWyscout && !hayNotas && minutos.length < 2 && areas.length === 0 && !hayAlgoWyscout;
+  /* La conclusión del bloque: en el último tramo, cuántas con muestra van por encima o por debajo de su temporada. */
+  const resumenTramos = useMemo(() => {
+    if (!wys || !wys.series.length) return null;
+    let arriba = 0;
+    let abajo = 0;
+    let firmes = 0;
+    const ultimoTramo = wys.tramos.length - 1;
+    for (const s of wys.series) {
+      const p = s.puntos[ultimoTramo];
+      if (!p || p.corta || s.curso === null) continue;
+      firmes++;
+      const umbral = Math.max(Math.abs(s.curso) * 0.1, s.porcentaje ? 3 : 0.05);
+      const d = p.valor - s.curso;
+      if (Math.abs(d) < umbral) continue;
+      const mejor = s.m.mejorAlto === false ? d < 0 : d > 0;
+      if (mejor) arriba++;
+      else abajo++;
+    }
+    return { firmes, arriba, abajo, tramo: wys.tramos[ultimoTramo] };
+  }, [wys]);
+
+  const nada = !cargandoWyscout && conValoraciones === 0 && !hayAlgoWyscout;
 
   if (nada) {
     return (
       <div className="min-w-0 space-y-5 pb-10">
         <OptaTendencia nombre={nombre} apodo={apodo} />
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/65">
-          Aquí saldrá su evolución: la nota de cada partido en cuanto el cuerpo técnico le valore en Valoraciones, y sus datos de Wyscout semana a semana desde la siguiente descarga semanal en la que tenga minutos.
+          Aquí saldrá su evolución en Wyscout semana a semana desde la siguiente descarga semanal en la que tenga minutos.
         </p>
       </div>
     );
@@ -490,144 +463,14 @@ export function Tendencia({
     <div className="min-w-0 space-y-5 pb-10">
       {/* Opta (09/11/2026): cada partido de liga, con la métrica que se elija. */}
       <OptaTendencia nombre={nombre} apodo={apodo} />
-      {/* ================= VALORACIONES ================= */}
-      {hayNotas && resumenNotas && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
-          <h4 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">
-            <TrendingUp size={15} /> Nota partido a partido
-          </h4>
-          <p className="mb-3 text-[12px] text-white/55">Valoraciones del cuerpo técnico · 0-10 por partido · {notas.length} {notas.length === 1 ? "partido valorado" : "partidos valorados"}{notas.length < 5 ? " (pocos: tendencia)" : ""}.</p>
-
-          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-              <p className="text-[11px] text-white/55">Media del curso</p>
-              <p className="text-2xl font-black tabular-nums" style={{ color: colorNota(resumenNotas.mediaCurso) }}>{coma(resumenNotas.mediaCurso, 2)}</p>
-              <p className="text-[11px] text-white/50">en {notas.length} partidos</p>
-            </div>
-            {resumenNotas.ultimas !== null && resumenNotas.antes !== null && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                <p className="text-[11px] text-white/55">Los 3 últimos</p>
-                <p className="text-2xl font-black tabular-nums text-white">{coma(resumenNotas.ultimas, 2)}</p>
-                <p className="text-[11px]">
-                  <Cambio delta={resumenNotas.ultimas - resumenNotas.antes} umbral={0.2} mejorAlto texto={`${conSigno(resumenNotas.ultimas - resumenNotas.antes, 2)} sobre los ${notas.length - 3} anteriores`} />
-                </p>
-              </div>
-            )}
-            {notas.length >= 2 && (
-              <>
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                  <p className="text-[11px] text-white/55">Mejor partido</p>
-                  <p className="text-2xl font-black tabular-nums" style={{ color: VERDE }}>{coma(resumenNotas.mejor.nota)}</p>
-                  <p className="truncate text-[11px] text-white/50">{resumenNotas.mejor.fecha} · {resumenNotas.mejor.rival}</p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                  <p className="text-[11px] text-white/55">Peor partido</p>
-                  <p className="text-2xl font-black tabular-nums" style={{ color: ROJO }}>{coma(resumenNotas.peor.nota)}</p>
-                  <p className="truncate text-[11px] text-white/50">{resumenNotas.peor.fecha} · {resumenNotas.peor.rival}</p>
-                </div>
-              </>
-            )}
-          </div>
-
-          {notas.length >= 2 && (
-            <MarcoGrafico
-              tipos={[
-                { clave: "linea", nombre: "Línea" },
-                { clave: "media", nombre: "Frente a su media" },
-                { clave: "tabla", nombre: "Tabla" },
-              ]}
-              tipo={tipoNotas}
-              onTipo={(t) => setTipoNotas(t as "linea" | "media" | "tabla")}
-            >
-              {tipoNotas === "linea" && (
-                <>
-                  <div className="text-white"><GraficoNotas puntos={notas} mediaCurso={resumenNotas.mediaCurso} /></div>
-                  <p className="mt-1 text-[12px] text-white/55">
-                    Puntos: cada partido (verde 7 o más, azul 5,5 a 7, rojo por debajo) · <span style={{ color: ORO }}>línea dorada</span>: media de los tres últimos en cada partido · discontinua: media del curso ({coma(resumenNotas.mediaCurso, 2)}).
-                  </p>
-                </>
-              )}
-              {tipoNotas === "media" && <BarrasMedia serie={notas.map((n) => ({ etiqueta: `${n.fecha} ${n.rival}`, valor: n.nota }))} unidad="decimal" media={resumenNotas.mediaCurso} />}
-              {tipoNotas === "tabla" && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[12px]">
-                    <thead>
-                      <tr className="text-left text-white/50">
-                        <th className="px-2 py-1 font-semibold">Fecha</th>
-                        <th className="px-2 py-1 font-semibold">Rival</th>
-                        <th className="px-2 py-1 text-right font-semibold">Nota</th>
-                        <th className="px-2 py-1 text-right font-semibold">Media de 3</th>
-                        <th className="px-2 py-1 text-right font-semibold">Minutos</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {notas.map((n, i) => (
-                        <tr key={n.clave} className="border-t border-white/10">
-                          <td className="px-2 py-1 tabular-nums text-white/70">{n.fecha}</td>
-                          <td className="max-w-[9rem] truncate px-2 py-1 text-white/80">{n.rival}</td>
-                          <td className="px-2 py-1 text-right font-semibold tabular-nums" style={{ color: colorNota(n.nota) }}>{coma(n.nota)}</td>
-                          <td className="px-2 py-1 text-right tabular-nums text-white/75">{coma(media(notas.slice(Math.max(0, i - 2), i + 1).map((x) => x.nota)), 2)}</td>
-                          <td className="px-2 py-1 text-right tabular-nums text-white/70">{n.minutos > 0 ? `${n.minutos}′${n.titular ? " · titular" : ""}` : n.titular ? "titular" : ""}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </MarcoGrafico>
-          )}
-        </section>
-      )}
-
-      {/* Notas por área: sólo las que el cuerpo técnico ha puesto */}
-      {areas.length > 0 && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
-          <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Notas por área</h4>
-          <p className="mb-3 text-[12px] text-white/55">Valoraciones del cuerpo técnico · 0-10 · cada área con los partidos en los que se puso. Discontinua: su media del curso.</p>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {areas.map((a) => (
-              <li key={a.k} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-white/85">{AREA_LABELS[a.k]}</span>
-                  <span className="shrink-0 tabular-nums text-[13px]">
-                    <b style={{ color: colorNota(a.mediaCurso) }}>{coma(a.mediaCurso, 2)}</b> <span className="text-[11px] text-white/50">en {a.serie.length} partidos{a.serie.length < 5 ? " · tendencia" : ""}</span>
-                  </span>
-                </div>
-                <div className="mt-1 text-white"><Chispa valores={a.serie.map((s) => s.nota)} referencia={a.mediaCurso} /></div>
-                <p className="text-[11px] text-white/50">
-                  {a.serie[0].fecha} {a.serie[0].rival} → {a.serie[a.serie.length - 1].fecha} {a.serie[a.serie.length - 1].rival}
-                  {a.ultimas !== null && a.antes !== null && (
-                    <>
-                      {" · "}
-                      <Cambio delta={a.ultimas - a.antes} umbral={0.2} mejorAlto texto={`3 últimos ${coma(a.ultimas, 2)} (${conSigno(a.ultimas - a.antes, 2)})`} />
-                    </>
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Minutos por partido */}
-      {minutos.length >= 2 && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
-          <h4 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]"><CalendarClock size={15} /> Minutos por partido</h4>
-          <p className="mb-3 text-[12px] text-white/55">
-            Valoraciones · minutos apuntados · {minutos.reduce((s, m) => s + m.minutos, 0)}′ en {minutos.length} partidos, {minutos.filter((m) => m.titular).length} de titular. Barra dorada: titular; gris: entró desde el banquillo.
-          </p>
-          <div className="flex h-24 items-end gap-1">
-            {minutos.map((m) => (
-              <div key={m.clave} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${m.fecha} · ${m.rival}: ${m.minutos}′${m.titular ? " · titular" : ""}`}>
-                <span className="block rounded-t-sm" style={{ height: `${Math.min(100, (m.minutos / 95) * 100)}%`, background: m.titular ? ORO : "rgb(var(--rmcf-ink-rgb) / 0.35)" }} />
-              </div>
-            ))}
-          </div>
-          <div className="mt-1 flex justify-between text-[11px] text-white/50">
-            <span>{minutos[0].fecha} · {minutos[0].rival}</span>
-            <span>{minutos[minutos.length - 1].fecha} · {minutos[minutos.length - 1].rival}</span>
-          </div>
-        </section>
+      {/* Valoraciones (05/12/2026): la nota, las áreas y los minutos están en su pestaña; aquí, sólo el enlace. */}
+      {conValoraciones > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] text-white/65">
+          <span className="min-w-0">La nota del cuerpo técnico partido a partido, por áreas y los minutos de cada partido ({conValoraciones} {conValoraciones === 1 ? "partido" : "partidos"}) están en Valoraciones.</span>
+          <button type="button" onClick={irAValoraciones} className="inline-flex items-center gap-1 font-semibold text-[#D8B45A] underline underline-offset-2">
+            Ver Valoraciones <ArrowRight size={13} />
+          </button>
+        </p>
       )}
 
       {/* ================= WYSCOUT ================= */}
@@ -661,8 +504,17 @@ export function Tendencia({
         <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
           <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Semana a semana en Wyscout</h4>
           <p className="mb-3 text-[12px] text-white/55">
-            Wyscout · fotos semanales de su fila acumulada · {wys.tramos.length} tramos entre fotos. Cada punto es lo que hizo en ese tramo, por 90′ (los porcentajes, con los intentos del tramo); la discontinua es su temporada ({wys.temporada.minutos}′ en {wys.temporada.partidos} partidos). Punto hueco: tramo de menos de {MINUTOS_MINIMOS}′ o porcentaje de menos de {INTENTOS_FIRMES} intentos, es tendencia. {wys.tramos[0].inicial ? `El primer tramo junta las primeras jornadas: cuando empezaron las fotos ya venían sumadas. ` : ""}Las marcadas con ↓: menos es mejor. Métricas de {etiquetaPuesto.toLowerCase()}.
+            Wyscout · fotos semanales de su fila acumulada · {wys.tramos.length} tramos entre fotos. Cada punto es lo que hizo en ese tramo, por 90′ (los porcentajes, con los intentos del tramo), redondeado al recuento entero de acciones; la discontinua es su temporada ({wys.temporada.minutos}′ en {wys.temporada.partidos} partidos). Los porcentajes de menos de {INTENTOS_MINIMOS} intentos no se pintan. Punto hueco y cambio en gris: tramo de menos de {MINUTOS_MINIMOS}′ o de menos de {INTENTOS_FIRMES} intentos o acciones, es tendencia. {wys.tramos[0].inicial ? `El primer tramo junta las primeras jornadas: cuando empezaron las fotos ya venían sumadas. ` : ""}Las marcadas con ↓: menos es mejor. Métricas de {etiquetaPuesto.toLowerCase()}.
           </p>
+
+          {resumenTramos && resumenTramos.firmes > 0 && (
+            <p className="mb-3 text-[13px] font-semibold text-white/85">
+              En el último tramo ({resumenTramos.tramo.etiqueta}, {resumenTramos.tramo.minutos}′), de {resumenTramos.firmes} {resumenTramos.firmes === 1 ? "métrica" : "métricas"} con muestra suficiente,{" "}
+              {resumenTramos.arriba === 0 && resumenTramos.abajo === 0
+                ? "todas están en lo de su temporada."
+                : `${resumenTramos.arriba} ${resumenTramos.arriba === 1 ? "mejora" : "mejoran"} su temporada y ${resumenTramos.abajo} ${resumenTramos.abajo === 1 ? "queda" : "quedan"} por debajo.`}
+            </p>
+          )}
 
           {/* Minutos de cada tramo: la base de todo lo de abajo */}
           <div className="mb-4">
@@ -699,10 +551,12 @@ export function Tendencia({
                   const tramo = wys.tramos[iUltimo];
                   const delta = ultimo && s.curso !== null ? ultimo.valor - s.curso : null;
                   const umbral = s.curso !== null ? Math.max(Math.abs(s.curso) * 0.1, s.porcentaje ? 3 : 0.05) : 0;
+                  const mejor = delta !== null && (s.m.mejorAlto === false ? delta < 0 : delta > 0);
+                  const juicio = delta === null ? "" : ultimo?.corta ? "Frente a su temporada" : Math.abs(delta) < umbral ? "Como en su temporada" : mejor ? "Mejor que su temporada" : "Peor que su temporada";
                   return (
                     <li key={s.m.columna} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3" title={s.m.comoLeer}>
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-[13px] font-semibold text-white/85">{nombreDe(s.m)}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-[13px] font-semibold text-white/85">{nombreDe(s.m)}</span>
                         <span className="shrink-0 text-[11px] text-white/45">{s.m.grupo}</span>
                       </div>
                       <div className="mt-1 text-white">
@@ -710,18 +564,18 @@ export function Tendencia({
                       </div>
                       {ultimo && tramo && (
                         <p className="text-[11px] leading-snug text-white/60">
-                          <b className="text-white/85">{valorCon(ultimo.valor, s.porcentaje)}</b> en {tramo.etiqueta} ({tramo.minutos}′{s.porcentaje ? `, ${ultimo.acciones} intentos` : ""}{ultimo.corta ? ", tendencia" : ""})
-                          {s.curso !== null && (
-                            <>
-                              {" · temporada "}
-                              {valorCorto(s.curso, s.porcentaje)}
-                              {delta !== null && (
-                                <>
-                                  {" "}
-                                  <Cambio delta={delta} umbral={umbral} mejorAlto={s.m.mejorAlto} texto={conSigno(delta, s.porcentaje || Math.abs(delta) >= 10 ? 1 : 2)} />
-                                </>
-                              )}
-                            </>
+                          <b className="text-white/85">{valorCon(ultimo.valor, s.porcentaje)}</b> en {tramo.etiqueta} ({tramo.minutos}′, {s.porcentaje && ultimo.aciertos !== null ? `${ultimo.aciertos} de ${recuento(ultimo.acciones, true)}` : recuento(ultimo.acciones, false)})
+                          {s.curso !== null && delta !== null && (
+                            <span className="block">
+                              {juicio} ({valorCorto(s.curso, s.porcentaje)}):{" "}
+                              <Cambio
+                                delta={delta}
+                                umbral={umbral}
+                                mejorAlto={s.m.mejorAlto}
+                                texto={conSigno(delta, s.porcentaje || Math.abs(delta) >= 10 ? 1 : 2)}
+                                debil={ultimo.corta ? recuento(ultimo.acciones, s.porcentaje) : undefined}
+                              />
+                            </span>
                           )}
                         </p>
                       )}
@@ -749,7 +603,7 @@ export function Tendencia({
                       <tr key={s.m.columna} className="border-t border-white/10">
                         <td className="sticky left-0 max-w-[11rem] truncate bg-[var(--rmcf-surface,#0B0F14)] px-2 py-1 text-white/80">{nombreDe(s.m)}{s.porcentaje ? "" : " /90′"}</td>
                         {s.puntos.map((p, i) => (
-                          <td key={wys.tramos[i].clave} className={`px-2 py-1 text-right tabular-nums ${p?.corta ? "text-white/40" : "text-white/80"}`} title={p ? (s.porcentaje ? `${p.acciones} intentos` : `≈ ${p.acciones} en ${wys.tramos[i].minutos}′`) : undefined}>
+                          <td key={wys.tramos[i].clave} className={`px-2 py-1 text-right tabular-nums ${p?.corta ? "text-white/40" : "text-white/80"}`} title={p ? (s.porcentaje ? `${p.aciertos ?? 0} de ${recuento(p.acciones, true)}` : `${recuento(p.acciones, false)} en ${wys.tramos[i].minutos}′`) : undefined}>
                             {p ? valorCorto(p.valor, s.porcentaje) : ""}
                           </td>
                         ))}
@@ -758,14 +612,14 @@ export function Tendencia({
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-1 text-[11px] text-white/45">En gris: tramo corto o porcentaje de pocos intentos (tendencia).</p>
+                <p className="mt-1 text-[11px] text-white/45">En gris: tramo corto o de menos de {INTENTOS_FIRMES} intentos o acciones (tendencia).</p>
               </div>
             )}
           </MarcoGrafico>
 
-          {wys.series.length > seriesVisibles.length || todas ? (
+          {wys.series.length > VISIBLES_DE_ENTRADA ? (
             <button type="button" onClick={() => setTodas((v) => !v)} className="mt-3 text-[12px] font-semibold text-[#D8B45A] underline underline-offset-2">
-              {todas ? "Ver sólo dos por grupo" : `Ver las ${wys.series.length} métricas de su puesto`}
+              {todas ? `Ver sólo las ${VISIBLES_DE_ENTRADA} que más se mueven` : `Ver las ${wys.series.length} métricas de su puesto`}
             </button>
           ) : null}
         </section>
@@ -812,7 +666,7 @@ export function Tendencia({
                         {b.lista.map((f) => (
                           <li key={f.m.columna} className="text-[13px]" title={f.m.comoLeer}>
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="min-w-0 truncate text-white/85">{nombreDe(f.m)}</span>
+                              <span className="min-w-0 [overflow-wrap:anywhere] text-white/85">{nombreDe(f.m)}</span>
                               <span className="shrink-0 tabular-nums font-semibold" style={{ color: b.color }}>p{f.pCurso} → p{f.pReciente}</span>
                             </div>
                             <p className="text-[11px] text-white/55">{valorCon(f.reciente, f.porcentaje)} en las últimas semanas · {valorCon(f.curso, f.porcentaje)} en la temporada</p>
@@ -860,7 +714,7 @@ export function Tendencia({
                   return (
                     <li key={g.grupo} className="text-[13px]">
                       <div className="mb-0.5 flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-white/80">{g.grupo} <span className="text-[11px] text-white/45">· {g.n} {g.n === 1 ? "métrica" : "métricas"}</span></span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-white/80">{g.grupo} <span className="text-[11px] text-white/45">· {g.n} {g.n === 1 ? "métrica" : "métricas"}</span></span>
                         <span className="shrink-0 font-semibold tabular-nums" style={{ color: g.salto > 2 ? VERDE : g.salto < -2 ? ROJO : undefined }}>{g.salto > 0 ? "+" : g.salto < 0 ? "−" : ""}{Math.abs(g.salto)}</span>
                       </div>
                       <span className="relative block h-2.5 rounded-full bg-white/10">
@@ -878,7 +732,7 @@ export function Tendencia({
                   return (
                     <li key={f.metrica.columna} className="text-[13px]" title={f.metrica.comoLeer}>
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-white/85">{nombreDe(f.metrica)}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-white/85">{nombreDe(f.metrica)}</span>
                         <span className="shrink-0 tabular-nums">
                           <span className="text-white/60">p{f.percentilAntes} → p{f.percentilAhora} </span>
                           <b style={{ color: f.salto > 2 ? VERDE : f.salto < -2 ? ROJO : undefined }}>{f.salto > 0 ? "+" : f.salto < 0 ? "−" : ""}{Math.abs(f.salto)}</b>

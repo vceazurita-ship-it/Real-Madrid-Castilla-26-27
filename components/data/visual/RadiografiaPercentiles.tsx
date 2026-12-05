@@ -140,8 +140,9 @@ function RadiografiaCompacta({ cunas, acento = "#EC4899", centro = "/90′", sup
   const izq = cunas.filter((c) => c.lado === "sin");
   const filas = Math.max(der.length, izq.length);
   /* Un rótulo por cuña a cada lado, a alturas fijas (cifra y hasta dos renglones de nombre). */
-  const PASO = 104;
-  const ALTO_C = Math.max(2 * C_R_C + 90, filas * PASO + 50);
+  /* Con superpuestos, un renglón más por rótulo (05/12/2026: «● 81 ● 63» detrás del nombre se salía del gráfico). */
+  const PASO = superpuestos.length ? 128 : 104;
+  const ALTO_C = Math.max(2 * C_R_C + 90, filas * PASO + 68);
   const cy0 = ALTO_C / 2 + 10;
   const colocadas = [
     ...der.map((c, i) => ({ c, fila: i, total: der.length, a0: (Math.PI * i) / der.length, a1: (Math.PI * (i + 1)) / der.length })),
@@ -173,7 +174,8 @@ function RadiografiaCompacta({ cunas, acento = "#EC4899", centro = "/90′", sup
           const [ax, ay] = pc(medio, C_R_C + 4);
           /* La columna de rótulos de cada lado, pegada al borde del dibujo. */
           const lx = dch ? 600 - 4 : 4;
-          const ly = total < 2 ? cy0 : 60 + (fila * (ALTO_C - 60 - 46)) / Math.max(1, total - 1);
+          /* La primera fila, por debajo de «CON BALÓN →» (05/12/2026: su cifra se montaba en el rótulo). */
+          const ly = total < 2 ? cy0 : 78 + (fila * (ALTO_C - 78 - (superpuestos.length ? 92 : 46))) / Math.max(1, total - 1);
           const codo = dch ? C_CX + C_R_C + 16 : C_CX - C_R_C - 16;
           const lineas = dosLineas(c.nombre, 13).slice(0, 2);
           const { grande, chica } = cifras(c, modo);
@@ -199,13 +201,16 @@ function RadiografiaCompacta({ cunas, acento = "#EC4899", centro = "/90′", sup
               {lineas.map((l, k) => (
                 <text key={k} x={lx} y={ly + 16 + k * 24} textAnchor={dch ? "end" : "start"} fontSize="22" fontWeight="700" fill="currentColor" fillOpacity={0.75}>
                   {l}
-                  {k === lineas.length - 1 &&
-                    superpuestos.map((s) => {
-                      const sp = pct(c, s);
-                      return sp == null ? null : <tspan key={s.nombre} fill={s.color} fillOpacity={1} fontWeight="800">{` ● ${Math.round(sp)}`}</tspan>;
-                    })}
                 </text>
               ))}
+              {superpuestos.some((s) => pct(c, s) != null) && (
+                <text x={lx} y={ly + 16 + lineas.length * 24} textAnchor={dch ? "end" : "start"} fontSize="22" fontWeight="800">
+                  {superpuestos.map((s, k) => {
+                    const sp = pct(c, s);
+                    return sp == null ? null : <tspan key={s.nombre} fill={s.color}>{`${k ? "  " : ""}● ${Math.round(sp)}`}</tspan>;
+                  })}
+                </text>
+              )}
             </g>
           );
         })}
@@ -244,8 +249,25 @@ function RadiografiaAncha({ cunas, acento = "#EC4899", centro = "/90′", superp
 
   if (colocadas.length < 4) return null;
 
+  /*
+  | 05/12/2026 (el analista: «textos cortados, letras o números unos encima de
+  | otros»): cada rótulo es cifra + nombre (1-2 renglones) + un renglón propio
+  | para el percentil y los superpuestos («P14 ● 81 ● 63»), que antes iba
+  | detrás del nombre y lo sacaba del gráfico. Cada lado se reparte con el alto
+  | que necesitan sus rótulos: con muchas métricas el gráfico crece en vez de
+  | montarlas.
+  */
+  const nombres = new Map(colocadas.map(({ c }) => [c, dosLineas(c.nombre.toUpperCase(), 18)]));
+  const altoRotulo = (c: CunaPercentil) => 40 + (nombres.get(c)!.length + 1) * 21 + 12;
+  const tramo = (lista: CunaPercentil[]) => (lista.length < 2 ? 0 : Math.max(2 * R + 30, (lista.length - 1) * Math.max(...lista.map(altoRotulo))));
+  const tramos = { con: tramo(der), sin: tramo(izq) };
+  const alturaDe = (fila: number, total: number, lado: "con" | "sin") => (total < 2 ? CY : CY - tramos[lado] / 2 + (fila * tramos[lado]) / (total - 1));
+  const ys = colocadas.map(({ c, fila, total }) => ({ c, y: alturaDe(fila, total, c.lado === "con" ? "con" : "sin") }));
+  const yMin = Math.min(CY - R - 40, ...ys.map((x) => x.y - 46));
+  const yMax = Math.max(CY + R + 24, ...ys.map((x) => x.y + 20 + nombres.get(x.c)!.length * 21 + 14));
+
   return (
-    <svg viewBox={`-40 100 ${ANCHO + 80} ${ALTO - 180}`} className="grafico-cabe-alto h-auto w-full" role="img" aria-label={`Radiografía de percentiles: ${cunas.map((c) => `${c.nombre} p${Math.round(c.percentil)}`).join(", ")}`}>
+    <svg viewBox={`-110 ${yMin} ${ANCHO + 220} ${yMax - yMin}`} className="grafico-cabe-alto h-auto w-full" role="img" aria-label={`Radiografía de percentiles: ${cunas.map((c) => `${c.nombre} p${Math.round(c.percentil)}`).join(", ")}`}>
       <defs>
         <radialGradient id="rp-halo">
           <stop offset="55%" stopColor={acento} stopOpacity="0.10" />
@@ -265,9 +287,9 @@ function RadiografiaAncha({ cunas, acento = "#EC4899", centro = "/90′", superp
         const ax = CX + Math.sin(medio) * (R + 6);
         const ay = CY - Math.cos(medio) * (R + 6);
         const lx = dch ? CX + R + 62 : CX - R - 62;
-        /* Alturas fijas por lado (05/11/2026): por el coseno, los de arriba y abajo se pisaban. */
-        const ly = total < 2 ? CY : CY - R - 6 + (fila * (2 * R + 30)) / (total - 1);
-        const lineas = dosLineas(c.nombre.toUpperCase(), 18);
+        /* Alturas por lado, con el alto de cada rótulo (05/12/2026; el 05/11 eran fijas y con muchas se pisaban). */
+        const ly = alturaDe(fila, total, dch ? "con" : "sin");
+        const lineas = nombres.get(c)!;
 
         return (
           <g key={c.nombre} className="rp-cuna" style={{ animationDelay: `${i * 45}ms` }}>
@@ -289,23 +311,20 @@ function RadiografiaAncha({ cunas, acento = "#EC4899", centro = "/90′", superp
               {modo === "dato" ? c.valor : `P${Math.round(c.percentil)}`}
             </text>
             {lineas.map((l, k) => (
-              <text key={k} x={lx} y={ly + 20 + k * 20} textAnchor={dch ? "start" : "end"} fontSize="18" fontWeight="700" letterSpacing="0.02em" fill="currentColor" fillOpacity={0.6}>
+              <text key={k} x={lx} y={ly + 20 + k * 21} textAnchor={dch ? "start" : "end"} fontSize="18" fontWeight="700" letterSpacing="0.02em" fill="currentColor" fillOpacity={0.6}>
                 {l}
-                {k === lineas.length - 1 && (
-                  <tspan fill={modo === "dato" ? acento : "currentColor"} fillOpacity={1} fontWeight="800">{modo === "dato" ? ` · P${Math.round(c.percentil)}` : ` · ${c.valor}`}</tspan>
-                )}
-                {/* Los superpuestos, en la misma línea (una línea aparte se montaba sobre la cifra de la métrica siguiente). */}
-                {/* Con uno solo: con dos o tres el rótulo se saldría del gráfico (se leen en el arco y en el título). */}
-                {k === lineas.length - 1 &&
-                  superpuestos.length === 1 &&
-                  superpuestos.map((s) => {
-                    const sp = s.percentiles[indice.get(c) ?? -1];
-                    return sp == null ? null : (
-                      <tspan key={s.nombre} fill={s.color} fillOpacity={1} fontWeight="800">{`  ● ${Math.round(sp)}`}</tspan>
-                    );
-                  })}
               </text>
             ))}
+            {/* Su percentil (o su dato) y el de cada superpuesto, en su renglón. */}
+            <text x={lx} y={ly + 20 + lineas.length * 21} textAnchor={dch ? "start" : "end"} fontSize="18" fontWeight="800">
+              <tspan fill={modo === "dato" ? acento : "currentColor"}>{modo === "dato" ? `P${Math.round(c.percentil)}` : c.valor}</tspan>
+              {superpuestos.map((s) => {
+                const sp = s.percentiles[indice.get(c) ?? -1];
+                return sp == null ? null : (
+                  <tspan key={s.nombre} fill={s.color}>{`  ● ${Math.round(sp)}`}</tspan>
+                );
+              })}
+            </text>
           </g>
         );
       })}

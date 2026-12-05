@@ -63,6 +63,7 @@ const GRUPOS = {
   /* 04/12/2026: revisión de lo hecho ayer y hoy (buscador, acciones del condicional, estructura en la sala y en el scout del rival), a +0,5. */
   hoy: ["/buscador", "/condicional?vista=acciones", "/directo", "/scout-rival-collective"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
+  ficha: ["/individual (ficha completa del jugador: Perfil, Seguimiento, Valoraciones, Área de mejora, Tendencia, Opta, Vídeos e Informe; captura propia scripts/agentes/captura-ficha.cjs)"],
 };
 module.exports = { GRUPOS };
 if (require.main !== module) return;

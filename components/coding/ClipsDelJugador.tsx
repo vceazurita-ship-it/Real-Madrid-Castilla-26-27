@@ -66,7 +66,10 @@ export function ClipsDelJugador({
   caratula,
   ambito,
   vacio,
+  onCuenta,
 }: {
+  /** Cuántos cortes tiene, al terminar de buscar (05/12/2026: la ficha decide si enseña un solo estado vacío). */
+  onCuenta?: (n: number) => void;
   /**
    * Lo que se pinta sin cortes. Por defecto, el aviso de cómo se crean; la
    * ficha del rival pasa una marca para esconder el bloque entero, porque allí
@@ -89,6 +92,10 @@ export function ClipsDelJugador({
 
   const [cargando, setCargando] = useState(true);
   const [elegidos, setElegidos] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!cargando) onCuenta?.(clips.length);
+  }, [cargando, clips.length, onCuenta]);
 
   /* En texto para el efecto: un array nuevo en cada render lo relanzaría. */
   const nombresClave = (nombres ?? [])

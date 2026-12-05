@@ -101,7 +101,7 @@ export function usePartidoElegido(nombre: string, apodo?: string) {
 export function DatosDePartido({ partidos, elegido, elige }: Pick<ReturnType<typeof usePartidoElegido>, "partidos" | "elegido" | "elige">) {
   if (!partidos.length) return null;
   return (
-    <section className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] p-3 sm:p-4" data-export-hide>
+    <section className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] px-3 py-2.5 sm:px-4" data-export-hide>
       <label className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-white">
           <CalendarRange size={16} className="text-[#C8A96B]" aria-hidden /> Datos de
@@ -109,7 +109,7 @@ export function DatosDePartido({ partidos, elegido, elige }: Pick<ReturnType<typ
         <select
           value={elegido?.partido ?? ""}
           onChange={(e) => elige(e.target.value)}
-          className="min-h-[40px] w-full min-w-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 text-sm text-white sm:max-w-md"
+          className="min-h-[38px] w-full min-w-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 text-sm text-white sm:max-w-md"
         >
           <option value="">Toda la temporada (suma de todos sus partidos)</option>
           {partidos.map((p) => (
@@ -119,7 +119,7 @@ export function DatosDePartido({ partidos, elegido, elige }: Pick<ReturnType<typ
           ))}
         </select>
       </label>
-      <p className="mt-2 text-[12px] leading-snug text-white/60">
+      <p className="mt-1.5 text-[12px] leading-snug text-white/60">
         {elegido?.sinMuestra ? (
           <>
             En <b className="text-white">{elegido.corto}</b> jugó {elegido.min}′: con tan pocos minutos no hay muestra para compararle (una sola acción haría de él el mejor o el peor). Los bloques siguen con <b className="text-white">toda la temporada</b>. Elige un partido de {MIN_PARTIDO}′ o más.
@@ -130,7 +130,7 @@ export function DatosDePartido({ partidos, elegido, elige }: Pick<ReturnType<typ
             {elegido.corta ? " Menos de 45′: muestra corta, una acción mueve mucho la cifra." : ""} Lo de Wyscout (la radiografía de arriba, lo que le distingue y la élite de su edad) sigue siendo de toda la temporada: Wyscout no da partidos sueltos.
           </>
         ) : (
-          <>Elige un partido para ver el bloque de Opta y el cara a cara con la élite sólo con ese partido. Para comparar dos partidos suyos o con otro jugador en un partido concreto, el bloque «Partido a partido», más abajo.</>
+          <>Con un partido, el bloque de Opta y el cara a cara usan sólo ese partido; lo de Wyscout sigue con la temporada.</>
         )}
       </p>
     </section>

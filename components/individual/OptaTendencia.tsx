@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LineChart } from "lucide-react";
 
 import { DOCS_OPTA, aObjetos, num, traeOpta, type TablaOpta } from "@/lib/opta";
+import { urlPostDelPartido } from "@/lib/post-partido";
 import { METRICAS_PARTIDO, casaOpta, type FilaOpta } from "@/lib/opta-ficha";
 
 const ORO = "#D8B45A";
@@ -28,6 +29,19 @@ const diaMes = (iso: string) => {
   const [, mes, resto] = iso.split("-");
   return mes && resto ? `${resto.slice(0, 2)}/${mes}` : iso;
 };
+
+/**
+ * El rival en el eje, sin cortar (05/12/2026, «textos cortados»: salía
+ * «Juventud Torr…»). Sin siglas de club; si sigue largo, la palabra que lo
+ * distingue: «Torremolinos», «Majadahonda», «Atlético B».
+ */
+function rivalCorto(nombre: string) {
+  const ps = nombre.split(/\s+/).filter((w) => !/^(CD|UD|CF|SD|FC|SAD|CE|AD|RCD|Club|de|del)$/i.test(w));
+  const limpio = ps.join(" ") || nombre;
+  if (limpio.length <= 14) return limpio;
+  const ultima = ps[ps.length - 1] ?? limpio;
+  return ultima.length <= 3 && ps.length > 1 ? `${ps[0]} ${ultima}` : ultima;
+}
 
 export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: string }) {
   const [tabla, setTabla] = useState<TablaOpta | null>(null);
@@ -67,7 +81,8 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
     const crudo = num(f[m.a]);
     const min = num(f.Min) ?? 0;
     const v = crudo == null ? null : m.pct ? crudo * 100 : normaliza ? (min > 0 ? (crudo / min) * 90 : null) : crudo;
-    return { rival: String(f.rival ?? ""), fecha: diaMes(String(f.fecha ?? "")), min, v };
+    const iso = String(f.fecha ?? "").slice(0, 10);
+    return { rival: String(f.rival ?? ""), fecha: diaMes(iso), iso, min, v };
   });
   const conValor = puntos.filter((p): p is typeof p & { v: number } => p.v != null);
   if (conValor.length < 2) return null;
@@ -79,6 +94,11 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
   });
   const mediaCurso = media(conValor.map((p) => p.v));
   const ultimos3 = media(conValor.slice(-3).map((p) => p.v));
+  /* La unidad, para el título y la conclusión: «Toques, en el partido», «por 90′», «%». */
+  const unidad = m.pct ? "%" : m.a === "Min" ? "por partido" : normaliza ? "por 90′" : "en el partido";
+  /* La conclusión en una frase: los 3 últimos frente a su media del curso (±5 % es «como siempre»). */
+  const dif = ultimos3 - mediaCurso;
+  const quieto = Math.abs(dif) <= Math.max(Math.abs(mediaCurso) * 0.05, m.pct ? 1 : 0.01);
 
   const decimales = m.pct ? 1 : Math.max(...conValor.map((p) => Math.abs(p.v))) >= 10 ? 1 : 2;
   const texto = (v: number) => `${coma(v, Number.isInteger(v) && !m.pct ? 0 : decimales)}${m.pct ? " %" : ""}`;
@@ -89,7 +109,7 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
   const izq = 36;
   const der = 12;
   const arriba = 14;
-  const abajo = 58;
+  const abajo = 72;
   const vals = conValor.map((p) => p.v);
   const maxV = m.pct ? 100 : Math.max(...vals) * 1.1 || 1;
   const minV = m.pct ? Math.max(0, Math.min(...vals) - 10) : 0;
@@ -103,12 +123,15 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
 
   return (
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
-      <h4 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">
-        <LineChart size={15} /> Opta · partido a partido
+      <h4 className="flex items-start gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A] [overflow-wrap:anywhere]">
+        <LineChart size={15} className="mt-0.5 shrink-0" /> Opta · {m.nombre} ({unidad}), partido a partido
       </h4>
+      <p className="mt-1 text-[13px] font-semibold text-white/85">
+        {quieto ? "Como en su curso" : dif > 0 ? "Sube" : "Baja"}: {texto(ultimos3)} de media en los 3 últimos partidos frente a {texto(mediaCurso)} de media del curso
+        {m.pct ? "" : ` (${m.nombre.toLowerCase()}, ${unidad})`}.
+      </p>
       <p className="mb-3 mt-1 text-[12px] text-white/55">
-        Fuente: Opta, liga. {conValor.length} partidos jugados. Media del curso, <b className="tabular-nums text-white/80">{texto(mediaCurso)}</b>; los 3 últimos, <b className="tabular-nums text-white/80">{texto(ultimos3)}</b>
-        {normaliza ? " (por 90′)" : ""}. Línea dorada: media móvil de 3 partidos; raya: su media del curso.
+        Fuente: Opta, liga. {conValor.length} partidos jugados. Línea dorada: media móvil de 3 partidos; raya: media del curso de {m.nombre.toLowerCase()} ({unidad}), {texto(mediaCurso)}. Cada punto abre el análisis de ese partido.
       </p>
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
@@ -162,22 +185,30 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
           <polyline points={tramo} fill="none" stroke={ORO} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           {puntos.map((p, i) => (
             <g key={`${p.rival}-${p.fecha}`}>
+              {/* Cada punto lleva al «Post del partido» de Data (por fecha y rival, como el resto de la app). */}
               {p.v != null && (
-                <circle cx={x(i)} cy={y(p.v)} r={4.5} fill="currentColor" fillOpacity={0.85}>
-                  <title>{`${p.fecha} · ${p.rival} · ${p.min}′: ${texto(p.v)}${movil[i] != null ? ` · media de 3: ${texto(movil[i] as number)}` : ""}`}</title>
-                </circle>
+                <a href={p.iso ? urlPostDelPartido(p.iso, p.rival) : undefined} aria-label={`Análisis del partido contra ${p.rival} (${p.fecha})`}>
+                  <title>{`${p.fecha} · ${p.rival} · ${p.min}′: ${texto(p.v)}${movil[i] != null ? ` · media de 3: ${texto(movil[i] as number)}` : ""} · abre el análisis del partido`}</title>
+                  {/* Diana más grande que el punto, para el dedo. */}
+                  <circle cx={x(i)} cy={y(p.v)} r={11} fill="transparent" />
+                  <circle cx={x(i)} cy={y(p.v)} r={4.5} fill="currentColor" fillOpacity={0.85} className="cursor-pointer" />
+                </a>
               )}
-              <text
-                x={x(i)}
-                y={al - abajo + 12}
-                fontSize="10"
-                textAnchor="end"
-                fill="currentColor"
-                fillOpacity={0.65}
-                transform={`rotate(-35 ${x(i)} ${al - abajo + 12})`}
-              >
-                {p.rival.length > 14 ? `${p.rival.slice(0, 13)}…` : p.rival}
-              </text>
+              {/* El <title> fuera del <text> (dentro salía el nombre dos veces: «TeruelTeruel»). */}
+              <g>
+                <title>{`${p.rival} · ${p.fecha}`}</title>
+                <text
+                  x={x(i)}
+                  y={al - abajo + 12}
+                  fontSize="10"
+                  textAnchor="end"
+                  fill="currentColor"
+                  fillOpacity={0.65}
+                  transform={`rotate(-50 ${x(i)} ${al - abajo + 12})`}
+                >
+                  {rivalCorto(p.rival)}
+                </text>
+              </g>
             </g>
           ))}
         </svg>

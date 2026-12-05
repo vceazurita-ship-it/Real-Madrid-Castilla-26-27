@@ -53,6 +53,7 @@ import { fechaCorta, partidosDe } from "@/lib/opta-analisis";
 import { partidosJugador } from "@/lib/opta-jugador";
 import { GRUPOS_FICHA, NOMBRE_PUESTO, casaOpta, metricasDelPuesto, puestoOpta, textoFicha, valorFicha, type FilaOpta, type MetricaFicha } from "@/lib/opta-ficha";
 import { normalizePlayerName } from "@/lib/playerImages";
+import { urlPostDelPartido } from "@/lib/post-partido";
 
 /** La vara: los de su puesto en Primera RFEF con estos minutos (la misma del bloque de Opta). */
 const MIN_VARA = 270;
@@ -518,7 +519,7 @@ export function PartidoAPartido({ nombre, apodo }: { nombre: string; apodo?: str
   const itemDif = (l: Linea, sube: boolean) => (
     <li key={l.m.a} className="text-[13px]" title={`${l.m.nombre}: p${l.pa} → p${l.pb}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-white/85">
+        <span className="min-w-0 [overflow-wrap:anywhere] text-white/85">
           {l.m.nombre}
           {!l.m.mejorAlto && <span className="ml-1 text-[10px] text-white/45">(menos es mejor)</span>}
         </span>
@@ -535,7 +536,10 @@ export function PartidoAPartido({ nombre, apodo }: { nombre: string; apodo?: str
   return (
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white sm:p-5">
       <h4 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em]" style={{ color: TXT_ROSA }}>
-        <CalendarRange size={15} /> Partido a partido <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· Opta</span>
+        <CalendarRange size={15} className="shrink-0" />{" "}
+        <span>
+          Partido a partido <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a {vara.length} de Primera RFEF (Opta)</span>
+        </span>
       </h4>
       <div className="mt-2">
         <Pastillas
@@ -554,8 +558,32 @@ export function PartidoAPartido({ nombre, apodo }: { nombre: string; apodo?: str
 
       {misPartidos.length === 0 && <p className="mt-3 text-[12px] text-white/60">Opta aún no tiene ningún partido suyo con minutos: sólo se puede usar su temporada.</p>}
 
+      {/* 05/12/2026 (expertos): el análisis de cada partido elegido, en el «Post del partido» de Análisis de datos (sólo los del Castilla). */}
+      {(() => {
+        const enlaces = [
+          { sel: selA, color: TXT_ROSA, quien: "A" },
+          ...(estado.modo === "el" ? [{ sel: selB, color: TXT_CIAN, quien: "B" }] : []),
+        ]
+          .map((x) => ({ ...x, p: x.sel === "t" ? null : misPartidos.find((p) => p.partido === x.sel) }))
+          .filter((x): x is typeof x & { p: Partido } => Boolean(x.p && x.p.fecha && x.p.rival));
+        if (!enlaces.length || mismo) return null;
+        return (
+          <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px]" data-export-hide>
+            {enlaces.map((x) => (
+              <a key={x.quien} href={urlPostDelPartido(x.p.fecha, x.p.rival)} className="inline-flex items-center gap-1 font-semibold underline underline-offset-2" style={{ color: x.color }}>
+                Análisis del partido {x.p.jornada ? `J${x.p.jornada} · ` : ""}{x.p.rival} <ArrowUpRight size={12} aria-hidden />
+              </a>
+            ))}
+          </p>
+        );
+      })()}
+
       {ladoA && ladoB && !mismo && (
-        <div className="mt-3">
+        <details className="mt-3 text-[12px]">
+          <summary className="cursor-pointer text-white/65">
+            Cómo se lee · {ladoA.que} ({ladoA.min}′) frente a {ladoB.quien !== ladoA.quien ? `${ladoB.quien} · ` : ""}{ladoB.que} ({ladoB.min}′), por 90′
+          </summary>
+        <div className="mt-1.5">
           <ComoComparamos
             ahora={
               <>
@@ -575,6 +603,7 @@ export function PartidoAPartido({ nombre, apodo }: { nombre: string; apodo?: str
             }
           />
         </div>
+        </details>
       )}
 
       {mismo && <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[12.5px] text-white/65">A y B son lo mismo: elige otro partido o su temporada en uno de los dos.</p>}
@@ -628,8 +657,8 @@ export function PartidoAPartido({ nombre, apodo }: { nombre: string; apodo?: str
                 <ul className="mt-2 space-y-2">
                   {lineas.map((l) => (
                     <li key={l.m.a} className="min-w-0 text-[12.5px]">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-white/85">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span className="min-w-0 text-white/85">
                           {l.m.nombre}
                           {!l.m.mejorAlto && <span className="ml-1 text-[10px] text-white/45">(menos es mejor)</span>}
                           {l.pocos && <span className="ml-1 text-[10px] text-white/45">(pocos intentos)</span>}

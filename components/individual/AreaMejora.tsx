@@ -75,6 +75,7 @@ import type { RatingsSeason } from "@/lib/ratings/types";
 import { RadiografiaPercentiles } from "@/components/data/visual/RadiografiaPercentiles";
 import { ComparaElite, cunasDe, idElite, type JugadorElite } from "@/components/individual/ComparaElite";
 import { DatosDePartido, usePartidoElegido } from "@/components/individual/DatosDePartido";
+import { EnlacesDeTrabajo } from "@/components/individual/EnlacesDeTrabajo";
 import { OptaPuesto } from "@/components/individual/OptaPuesto";
 import { PartidoAPartido } from "@/components/individual/PartidoAPartido";
 import { ComoComparamos, Pastillas, percentilEnPalabras } from "@/components/individual/CompararCon";
@@ -429,17 +430,21 @@ export function AreaMejora({
     const puestoTxt = (PUESTOS.find((p) => p.key === puesto)?.label ?? String(puesto)).toLowerCase();
     let pares: FilaJugador[];
     let quienes: string;
+    let corto: string;
     let minimo = analisis.minimo;
     if (varaW === "categoria") {
       pares = analisis.delPuesto;
       quienes = `${puestoTxt} de la categoría (los dos grupos de Primera RFEF)`;
+      corto = "de la categoría";
     } else if (varaW === "edad") {
       pares = analisis.deSuEdad;
       quienes = `${puestoTxt} de la categoría de ${Math.max(15, fila.edad - 3)} a ${fila.edad + 3} años`;
+      corto = "de su edad";
     } else {
       const liga = elite?.todos?.find((l) => l.liga === varaW);
       minimo = varaW === "Champions" ? 270 : MINUTOS_COMPARA;
       pares = (liga?.jugadores ?? []).filter((j) => j.minutos >= minimo && puestoDe(j.posicion) === puesto);
+      corto = `de ${varaW === "Champions" ? "la Champions" : varaW === "Primera" ? "LaLiga" : `la ${varaW}`}`;
       quienes = `${puestoTxt} de ${varaW === "Champions" ? "la Champions League" : varaW === "Primera" ? "LaLiga" : varaW === "Premier" ? "la Premier League" : `la ${varaW}`}`;
     }
     const todas = percentilesDe(fila, pares, puesto).filter((p) => !/penalti/i.test(p.metrica.nombre));
@@ -450,6 +455,7 @@ export function AreaMejora({
       n: pares.length,
       minimo,
       quienes,
+      corto,
       cunas: cunasDe(ps),
       ps,
       indice: indiceDe(ps),
@@ -497,8 +503,11 @@ export function AreaMejora({
       {analisis ? (
         <>
           {/* Con qué se compara: una sola línea fija para toda la pestaña */}
-          <details className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12.5px] leading-relaxed text-white/70" open>
-            <summary className="cursor-pointer font-semibold text-white/90">Cómo comparamos (Wyscout) · con quién se mide cada parte</summary>
+          {/* 05/12/2026 (expertos, ficha r0): plegado y con una sola línea; ocupaba una pantalla antes del primer gráfico. */}
+          <details className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12.5px] leading-relaxed text-white/70">
+            <summary className="cursor-pointer text-white/75">
+              <b className="text-white/90">Cómo comparamos</b> · frente a los {analisis.nEdad} de su edad (±3), {analisis.minimo}′ o más · Wyscout
+            </summary>
             <p className="mt-1.5">
               Sus cifras de esta temporada en Primera RFEF ({analisis.fila.minutos}′), <b className="text-white/85">por 90′</b> (sus acciones entre sus minutos, por 90: así se compara igual a quien juega mucho y a quien juega poco). El <b className="text-white/85">percentil</b> dice cuántos de cada 100 tienen una cifra peor que la suya: p50 es justo la mitad, p90 que sólo 10 de cada 100 están por encima.
             </p>
@@ -511,6 +520,7 @@ export function AreaMejora({
               <li><b className="text-white/85">Partido a partido</b> (abajo, con Opta): un partido suyo frente a otro o frente a su temporada, o él frente a otro jugador en un partido concreto; cada cifra por 90′ y su percentil contra los de su puesto en Primera RFEF con 270′ o más. Wyscout sólo da la temporada acumulada, así que aquí no entra.</li>
             </ul>
             <p className="mt-1.5 text-white/55">Con una liga de élite, sus números siguen siendo de Primera RFEF: dicen dónde caerían allí, no que fuera a hacer lo mismo contra rivales de ese nivel. Abajo, el bloque de Opta hace lo mismo con los datos de Opta (y además con la Ligue 1).</p>
+            <p className="mt-1.5 text-white/55">Cada bloque dice en su título contra cuántos se mide. Por eso una misma métrica puede salir con percentiles distintos en dos bloques: no se contradicen, se miden contra grupos distintos (Opta, además, cuenta sus propios minutos).</p>
           </details>
 
           {/* En tres líneas, lo que importa (05/11/2026): estaba al final, tras tres pantallas. */}
@@ -521,6 +531,177 @@ export function AreaMejora({
               {tareaDe(analisis.mejora[0].p.metrica.nombre) && <p><b className="text-white">Esta semana entrenamos:</b> {tareaDe(analisis.mejora[0].p.metrica.nombre)!.tarea.split(":")[0]}.</p>}
             </div>
           )}
+
+          {/* Radiografía de percentiles: cada métrica, su valor por 90 y su percentil */}
+          {radiografia && (
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white sm:p-5">
+              <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: "#EC4899" }}>Radiografía de percentiles <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a {radiografia.n} {radiografia.corto} (Wyscout)</span></h4>
+              <div className="mb-3 mt-2 space-y-2">
+                <Pastillas
+                  rotulo="Comparar con"
+                  acento="#EC4899"
+                  valor={varaW}
+                  onCambio={setVaraW}
+                  opciones={[
+                    { clave: "categoria", nombre: "Toda la categoría", titulo: "Los de su puesto en los dos grupos de Primera RFEF" },
+                    { clave: "edad", nombre: "Su edad (±3)", titulo: "Los de su puesto y su edad, ±3 años, en la categoría" },
+                    ...(elite?.todos ?? []).map((l) => ({ clave: l.liga, nombre: l.liga === "Primera" ? "LaLiga" : l.liga, titulo: `Los de su puesto en ${l.liga === "Primera" ? "LaLiga" : l.liga}, todas las edades, con ${l.liga === "Champions" ? 270 : MINUTOS_COMPARA}′ o más` })),
+                  ]}
+                />
+                <Pastillas
+                  rotulo="Fase del juego"
+                  acento="#22D3EE"
+                  valor={faseW}
+                  onCambio={setFaseW}
+                  opciones={FASES_W.filter((f) => f.clave !== "porteria" || analisis.puesto === "POR").map((f) => ({ clave: f.clave, nombre: f.nombre, titulo: f.titulo, apagada: !radiografia.fasesConDatos.has(f.clave) }))}
+                />
+              </div>
+              {/* 05/12/2026 (expertos): la explicación, plegada; a la vista, el gráfico y su conclusión. */}
+              <details className="text-[12px]">
+                <summary className="cursor-pointer text-white/65">Cómo se lee</summary>
+                <div className="mt-1.5">
+              <ComoComparamos
+                ahora={
+                  <>
+                    sus cifras ({analisis.fila.edad} años, {analisis.fila.minutos}′, {analisis.fila.partidos} partidos) frente a los <b className="text-white">{radiografia.n} {radiografia.quienes}</b> con {radiografia.minimo}′ o más
+                    {faseW !== "general" ? <>, sólo en <b className="text-white">{FASES_W.find((f) => f.clave === faseW)!.nombre.toLowerCase()}</b></> : ", en todas las métricas de su puesto"}. Percentil medio:{" "}
+                    <b className="tabular-nums">{radiografia.indice ?? "—"}</b> (50 = la mitad).
+                  </>
+                }
+                ejemplo={
+                  radiografia.arriba[0] || radiografia.abajo[0] ? (
+                    (() => {
+                      const p = (radiografia.arriba[0] ?? radiografia.abajo[0])!;
+                      return (
+                        <>
+                          «{p.metrica.nombre.replace(/ %$/, "")}» <b style={{ color: "#EC4899" }}>p{Math.round(p.percentil)}</b>: {percentilEnPalabras(p.percentil, radiografia.quienes, p.metrica.mejorAlto === false)}. En el gráfico, la cuña llega hasta su percentil (la discontinua es el 50); a la derecha con balón, a la izquierda sin balón; las de ↓ (menos es mejor) ya van dadas la vuelta.
+                        </>
+                      );
+                    })()
+                  ) : undefined
+                }
+              />
+                </div>
+              </details>
+              {(radiografia.arriba.length > 0 || radiografia.abajo.length > 0) && (
+                <div className={`mt-3 grid gap-2 text-[12.5px] ${radiografia.arriba.length && radiografia.abajo.length ? "sm:grid-cols-2" : ""}`}>
+                  {radiografia.arriba.length > 0 && (
+                    <p><b style={{ color: VERDE }}>Por encima:</b> {radiografia.arriba.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
+                  )}
+                  {radiografia.abajo.length > 0 && (
+                    <p><b style={{ color: ROJO }}>Por debajo:</b> {radiografia.abajo.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
+                  )}
+                </div>
+              )}
+              {/* La misma métrica con otro percentil en «Lo que le distingue / Qué trabajar» (05/12/2026, expertos): se dice por qué. */}
+              {(() => {
+                if (varaW === "edad") return null;
+                const otros = [...analisis.fuertes, ...analisis.mejora];
+                const distintos = [...radiografia.arriba, ...radiografia.abajo]
+                  .map((p) => ({ p, q: otros.find((o) => o.p.metrica.columna === p.metrica.columna) }))
+                  .filter((x): x is { p: Percentil; q: (typeof otros)[number] } => Boolean(x.q) && Math.round(x.q!.p.percentil) !== Math.round(x.p.percentil));
+                if (!distintos.length) return null;
+                const { p, q } = distintos[0];
+                const donde = analisis.fuertes.includes(q) ? "Lo que le distingue" : "Qué trabajar";
+                return (
+                  <p className="mt-1.5 text-[11.5px] leading-snug text-white/50">
+                    «{p.metrica.nombre.replace(/ %$/, "")}» sale p{Math.round(p.percentil)} aquí y p{Math.round(q.p.percentil)} en «{donde}»: aquí frente a {radiografia.n} {radiografia.corto}, allí frente a {analisis.nEdad} de su edad. Otra población, otro puesto en la lista.
+                  </p>
+                );
+              })()}
+              {radiografia.n < 10 ? (
+                <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-[13px] text-white/65">Con esa comparación sólo hay {radiografia.n} {radiografia.quienes} con {radiografia.minimo}′: pocos para ordenar. Elige otra.</p>
+              ) : radiografia.cunas.length < 3 ? (
+                <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-[13px] text-white/65">En esta fase no hay métricas suyas con dato que pintar.</p>
+              ) : (
+              <div className="mt-3">
+              <MarcoGrafico tipos={[{ clave: "pizza", nombre: "Radiografía" }, { clave: "barras", nombre: "Barras" }]} tipo={tipoRadiografia} onTipo={(t) => setTipoRadiografia(t as "pizza" | "barras")}>
+              {/* La radiografía también en el móvil y la tablet (18/11/2026): por debajo de 620 px se dibuja la compacta. */}
+              {tipoRadiografia === "pizza" && <RadiografiaPercentiles cunas={radiografia.cunas} />}
+              {tipoRadiografia === "barras" && (
+              <ul className="mt-3 space-y-2 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0">
+                {(["con", "sin"] as const).map((lado) => (
+                  <li key={lado}>
+                    <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">{lado === "con" ? "Con balón" : "Sin balón"}</p>
+                    <ul className="space-y-1.5">
+                      {radiografia.cunas.filter((c) => c.lado === lado).map((c) => (
+                        <li key={c.nombre} className="text-[13px]">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="min-w-0 [overflow-wrap:anywhere] text-white/80">{c.nombre}</span>
+                            <span className="shrink-0 tabular-nums"><b className="text-white">{c.valor}</b> <span style={{ color: "#EC4899" }}>P{Math.round(c.percentil)}</span> <span className="text-[11px] text-white/45">de {radiografia.n}</span></span>
+                          </div>
+                          <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.percentil}%`, background: "#EC4899" }} /></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              )}
+              </MarcoGrafico>
+              </div>
+              )}
+            </div>
+          )}
+
+          {/* Lo que le distingue y lo que tiene que mejorar: arriba, antes de los gráficos (07/11/2026, jueces: el plan de trabajo llegaba tras dos pantallas). */}
+          <div className="grid gap-3 md:grid-cols-2">
+            {[
+              { t: "Lo que le distingue", icono: Sparkles, color: VERDE, lista: analisis.fuertes, entrenar: false },
+              /* «Qué trabajar»: no repite el nombre de la pestaña (07/11/2026). */
+              { t: "Qué trabajar", icono: Crosshair, color: ROJO, lista: analisis.mejora, entrenar: true },
+            ].map((b) => (
+              <div key={b.t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <h4 className="mb-2 flex items-center gap-2 text-sm font-bold" style={{ color: b.color }}>
+                  <b.icono size={15} className="shrink-0" /> <span>{b.t} <span className="text-[11px] font-semibold text-white/55">· frente a {analisis.nEdad} de su edad</span></span>
+                </h4>
+                {b.entrenar && b.lista.length === 0 && (
+                  <p className="text-[12px] text-white/65">
+                    Ninguna métrica queda por debajo del percentil {P_CARENCIA} con {MUESTRA_MIN} acciones o más: está en la media de su edad y no hay tarea que programar por datos.
+                  </p>
+                )}
+                <ul className="space-y-2">
+                  {b.lista.map(({ p, mediana, base, puesto }) => (
+                    <li key={p.metrica.columna} className="text-[13px]" title={p.metrica.comoLeer}>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-white/85">{p.metrica.nombre}</span>
+                        <span className="shrink-0 tabular-nums font-semibold" style={{ color: b.color }}>p{Math.round(p.percentil)} <span className="text-[11px] font-normal text-white/50">· {puesto}º de {analisis.nEdad}</span></span>
+                      </div>
+                      <p className="text-[12px] text-white/55">
+                        {p.metrica.unidad === "porcentaje"
+                          ? `${coma(p.valor, 1)} %${base?.aciertos !== null && base ? ` (≈ ${base.aciertos} de ${base.total}${base.total < MUESTRA_MIN ? ", pocas: tendencia" : ""})` : ""}`
+                          : base && base.total === 0
+                            ? `0 por 90′ (ninguno en ${analisis.fila.minutos}′)`
+                            : `${coma(p.valor, Math.abs(p.valor) >= 10 ? 1 : 2)} por 90′${base ? ` (≈ ${base.total} en ${analisis.fila.minutos}′${base.total < MUESTRA_MIN ? ", pocas: tendencia" : ""})` : ""}`}
+                        {mediana !== null ? ` · mediana de su edad: ${p.metrica.unidad === "porcentaje" ? `${coma(mediana, 1)} %` : coma(mediana, Math.abs(mediana) >= 10 ? 1 : 2)}` : ""}
+                      </p>
+                      {b.entrenar && tareaDe(p.metrica.nombre) && (
+                        <p className="mt-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[12px] text-white/75">
+                          <b className="text-white/90">Qué entrenamos:</b> {tareaDe(p.metrica.nombre)!.tarea}.
+                          <span className="mt-1 block text-white/70"><b className="text-white/85">Qué medir en la tarea:</b> {tareaDe(p.metrica.nombre)!.medir}, para ver si se acerca al objetivo de partido.</span>
+                          {mediana !== null && <span className="block text-white/60"><b className="text-white/75">Objetivo de partido:</b> acercarse a {p.metrica.unidad === "porcentaje" ? `${coma(mediana, 1)} %` : `${coma(mediana, Math.abs(mediana) >= 10 ? 1 : 2)} por 90′`}{p.metrica.mejorAlto === false ? " o menos" : ""}, la mediana de los {analisis.nEdad} de su edad (Wyscout).</span>}
+                        </p>
+                      )}
+                      {b.entrenar && <EnlacesDeTrabajo nombre={nombre} apodo={apodo} idJugador={idJugador} metrica={p.metrica.nombre} />}
+                    </li>
+                  ))}
+                </ul>
+                {b.entrenar && analisis.vigilar.length > 0 && (
+                  <div className="mt-3 border-t border-white/10 pt-2">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">A vigilar · muestra corta, sin tarea</p>
+                    <ul className="mt-1 space-y-1">
+                      {analisis.vigilar.map(({ p, base }) => (
+                        <li key={p.metrica.columna} className="flex items-baseline justify-between gap-2 text-[12px] text-white/65" title={p.metrica.comoLeer}>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{p.metrica.nombre.replace(/ %$/, "")}</span>
+                          <span className="shrink-0 tabular-nums">p{Math.round(p.percentil)} · ≈ {base!.total} en {analisis.fila.minutos}′</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
 
           <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-transparent p-3 sm:p-4">
@@ -552,159 +733,11 @@ export function AreaMejora({
             )}
           </div>
 
-          {/* Lo que le distingue y lo que tiene que mejorar: arriba, antes de los gráficos (07/11/2026, jueces: el plan de trabajo llegaba tras dos pantallas). */}
-          <div className="grid gap-3 md:grid-cols-2">
-            {[
-              { t: "Lo que le distingue", icono: Sparkles, color: VERDE, lista: analisis.fuertes, entrenar: false },
-              /* «Qué trabajar»: no repite el nombre de la pestaña (07/11/2026). */
-              { t: "Qué trabajar", icono: Crosshair, color: ROJO, lista: analisis.mejora, entrenar: true },
-            ].map((b) => (
-              <div key={b.t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                <h4 className="mb-2 flex items-center gap-2 text-sm font-bold" style={{ color: b.color }}>
-                  <b.icono size={15} /> {b.t}
-                </h4>
-                {b.entrenar && b.lista.length === 0 && (
-                  <p className="text-[12px] text-white/65">
-                    Ninguna métrica queda por debajo del percentil {P_CARENCIA} con {MUESTRA_MIN} acciones o más: está en la media de su edad y no hay tarea que programar por datos.
-                  </p>
-                )}
-                <ul className="space-y-2">
-                  {b.lista.map(({ p, mediana, base, puesto }) => (
-                    <li key={p.metrica.columna} className="text-[13px]" title={p.metrica.comoLeer}>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-white/85">{p.metrica.nombre}</span>
-                        <span className="shrink-0 tabular-nums font-semibold" style={{ color: b.color }}>p{Math.round(p.percentil)} <span className="text-[11px] font-normal text-white/50">· {puesto}º de {analisis.nEdad}</span></span>
-                      </div>
-                      <p className="text-[12px] text-white/55">
-                        {p.metrica.unidad === "porcentaje"
-                          ? `${coma(p.valor, 1)} %${base?.aciertos !== null && base ? ` (≈ ${base.aciertos} de ${base.total}${base.total < MUESTRA_MIN ? ", pocas: tendencia" : ""})` : ""}`
-                          : base && base.total === 0
-                            ? `0 por 90′ (ninguno en ${analisis.fila.minutos}′)`
-                            : `${coma(p.valor, Math.abs(p.valor) >= 10 ? 1 : 2)} por 90′${base ? ` (≈ ${base.total} en ${analisis.fila.minutos}′${base.total < MUESTRA_MIN ? ", pocas: tendencia" : ""})` : ""}`}
-                        {mediana !== null ? ` · mediana de su edad: ${p.metrica.unidad === "porcentaje" ? `${coma(mediana, 1)} %` : coma(mediana, Math.abs(mediana) >= 10 ? 1 : 2)}` : ""}
-                      </p>
-                      {b.entrenar && tareaDe(p.metrica.nombre) && (
-                        <p className="mt-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[12px] text-white/75">
-                          <b className="text-white/90">Qué entrenamos:</b> {tareaDe(p.metrica.nombre)!.tarea}.
-                          <span className="mt-1 block text-white/70"><b className="text-white/85">Qué medir en la tarea:</b> {tareaDe(p.metrica.nombre)!.medir}, para ver si se acerca al objetivo de partido.</span>
-                          {mediana !== null && <span className="block text-white/60"><b className="text-white/75">Objetivo de partido:</b> acercarse a {p.metrica.unidad === "porcentaje" ? `${coma(mediana, 1)} %` : `${coma(mediana, Math.abs(mediana) >= 10 ? 1 : 2)} por 90′`}{p.metrica.mejorAlto === false ? " o menos" : ""}, la mediana de los {analisis.nEdad} de su edad (Wyscout).</span>}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {b.entrenar && analisis.vigilar.length > 0 && (
-                  <div className="mt-3 border-t border-white/10 pt-2">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">A vigilar · muestra corta, sin tarea</p>
-                    <ul className="mt-1 space-y-1">
-                      {analisis.vigilar.map(({ p, base }) => (
-                        <li key={p.metrica.columna} className="flex items-baseline justify-between gap-2 text-[12px] text-white/65" title={p.metrica.comoLeer}>
-                          <span className="min-w-0 truncate">{p.metrica.nombre.replace(/ %$/, "")}</span>
-                          <span className="shrink-0 tabular-nums">p{Math.round(p.percentil)} · ≈ {base!.total} en {analisis.fila.minutos}′</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* Radiografía de percentiles: cada métrica, su valor por 90 y su percentil */}
-          {radiografia && (
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white sm:p-5">
-              <h4 className="text-sm font-bold uppercase tracking-[0.18em]" style={{ color: "#EC4899" }}>Radiografía de percentiles <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· Wyscout</span></h4>
-              <div className="mb-3 mt-2 space-y-2">
-                <Pastillas
-                  rotulo="Comparar con"
-                  acento="#EC4899"
-                  valor={varaW}
-                  onCambio={setVaraW}
-                  opciones={[
-                    { clave: "categoria", nombre: "Toda la categoría", titulo: "Los de su puesto en los dos grupos de Primera RFEF" },
-                    { clave: "edad", nombre: "Su edad (±3)", titulo: "Los de su puesto y su edad, ±3 años, en la categoría" },
-                    ...(elite?.todos ?? []).map((l) => ({ clave: l.liga, nombre: l.liga === "Primera" ? "LaLiga" : l.liga, titulo: `Los de su puesto en ${l.liga === "Primera" ? "LaLiga" : l.liga}, todas las edades, con ${l.liga === "Champions" ? 270 : MINUTOS_COMPARA}′ o más` })),
-                  ]}
-                />
-                <Pastillas
-                  rotulo="Fase del juego"
-                  acento="#22D3EE"
-                  valor={faseW}
-                  onCambio={setFaseW}
-                  opciones={FASES_W.filter((f) => f.clave !== "porteria" || analisis.puesto === "POR").map((f) => ({ clave: f.clave, nombre: f.nombre, titulo: f.titulo, apagada: !radiografia.fasesConDatos.has(f.clave) }))}
-                />
-              </div>
-              <ComoComparamos
-                ahora={
-                  <>
-                    sus cifras ({analisis.fila.edad} años, {analisis.fila.minutos}′, {analisis.fila.partidos} partidos) frente a los <b className="text-white">{radiografia.n} {radiografia.quienes}</b> con {radiografia.minimo}′ o más
-                    {faseW !== "general" ? <>, sólo en <b className="text-white">{FASES_W.find((f) => f.clave === faseW)!.nombre.toLowerCase()}</b></> : ", en todas las métricas de su puesto"}. Percentil medio:{" "}
-                    <b className="tabular-nums">{radiografia.indice ?? "—"}</b> (50 = la mitad).
-                  </>
-                }
-                ejemplo={
-                  radiografia.arriba[0] || radiografia.abajo[0] ? (
-                    (() => {
-                      const p = (radiografia.arriba[0] ?? radiografia.abajo[0])!;
-                      return (
-                        <>
-                          «{p.metrica.nombre.replace(/ %$/, "")}» <b style={{ color: "#EC4899" }}>p{Math.round(p.percentil)}</b>: {percentilEnPalabras(p.percentil, radiografia.quienes, p.metrica.mejorAlto === false)}. En el gráfico, la cuña llega hasta su percentil (la discontinua es el 50); a la derecha con balón, a la izquierda sin balón; las de ↓ (menos es mejor) ya van dadas la vuelta.
-                        </>
-                      );
-                    })()
-                  ) : undefined
-                }
-              />
-              {(radiografia.arriba.length > 0 || radiografia.abajo.length > 0) && (
-                <div className={`mt-3 grid gap-2 text-[12.5px] ${radiografia.arriba.length && radiografia.abajo.length ? "sm:grid-cols-2" : ""}`}>
-                  {radiografia.arriba.length > 0 && (
-                    <p><b style={{ color: VERDE }}>Por encima:</b> {radiografia.arriba.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
-                  )}
-                  {radiografia.abajo.length > 0 && (
-                    <p><b style={{ color: ROJO }}>Por debajo:</b> {radiografia.abajo.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
-                  )}
-                </div>
-              )}
-              {radiografia.n < 10 ? (
-                <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-[13px] text-white/65">Con esa comparación sólo hay {radiografia.n} {radiografia.quienes} con {radiografia.minimo}′: pocos para ordenar. Elige otra.</p>
-              ) : radiografia.cunas.length < 3 ? (
-                <p className="mt-3 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-[13px] text-white/65">En esta fase no hay métricas suyas con dato que pintar.</p>
-              ) : (
-              <div className="mt-3">
-              <MarcoGrafico tipos={[{ clave: "pizza", nombre: "Radiografía" }, { clave: "barras", nombre: "Barras" }]} tipo={tipoRadiografia} onTipo={(t) => setTipoRadiografia(t as "pizza" | "barras")}>
-              {/* La radiografía también en el móvil y la tablet (18/11/2026): por debajo de 620 px se dibuja la compacta. */}
-              {tipoRadiografia === "pizza" && <RadiografiaPercentiles cunas={radiografia.cunas} />}
-              {tipoRadiografia === "barras" && (
-              <ul className="mt-3 space-y-2 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:space-y-0">
-                {(["con", "sin"] as const).map((lado) => (
-                  <li key={lado}>
-                    <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">{lado === "con" ? "Con balón" : "Sin balón"}</p>
-                    <ul className="space-y-1.5">
-                      {radiografia.cunas.filter((c) => c.lado === lado).map((c) => (
-                        <li key={c.nombre} className="text-[13px]">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="min-w-0 truncate text-white/80">{c.nombre}</span>
-                            <span className="shrink-0 tabular-nums"><b className="text-white">{c.valor}</b> <span style={{ color: "#EC4899" }}>P{Math.round(c.percentil)}</span> <span className="text-[11px] text-white/45">de {radiografia.n}</span></span>
-                          </div>
-                          <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.percentil}%`, background: "#EC4899" }} /></span>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-              )}
-              </MarcoGrafico>
-              </div>
-              )}
-            </div>
-          )}
-
           {/* Mapa de su puesto: dos ejes, zona de élite y su sitio */}
           {analisis.mapa && (
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
               <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">
-                {analisis.mapa.ejes.y} frente a {analisis.mapa.ejes.x.toLowerCase()} <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a los {analisis.mapa.n}{textoEdad ? ` ${textoEdad}` : ""} de la categoría{analisis.mapa.elFuera ? ` (y él, con ${analisis.fila.edad})` : ""}</span>
+                {analisis.mapa.ejes.y} frente a {analisis.mapa.ejes.x.toLowerCase()} <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a {analisis.mapa.n}{textoEdad ? ` ${textoEdad}` : ""} de la categoría{analisis.mapa.elFuera ? ` (y él, con ${analisis.fila.edad})` : ""}</span>
               </h4>
               <FiltroEdad
                 valor={edadMapa}
@@ -765,17 +798,20 @@ export function AreaMejora({
 
           {/* Momentos del juego: barras (frente a su edad) con marcas para la categoría y la élite (05/11/2026: el radar salía diminuto y repetía las barras). */}
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-white">
-            <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Momentos del juego <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a los {analisis.nEdad} de su edad{analisis.nEdad < 25 ? " (pocos: tendencia)" : ""}</span></h4>
+            <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Momentos del juego <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a {analisis.nEdad} de su edad</span></h4>
             <p className="mb-3 text-[12px] text-white/55">
-              Percentil medio por grupo de métricas (50 es la mitad): la barra, frente a los de su edad; las marcas, frente a otras muestras:{" "}
+              Percentil medio por grupo de métricas (50 es la mitad), de lo más bajo a lo más alto: la barra, frente a los de su edad; las marcas, frente a otras muestras:{" "}
               <span style={{ color: AZUL }}>▮</span> toda la categoría ({analisis.nPuesto})
               {contraElite.map((e) => (
                 <span key={e.liga}> · <span style={{ color: colorLiga(e.liga) }}>▮</span> {e.liga} ({e.n}{e.n < 25 ? ", pocos" : ""})</span>
               ))}
             </p>
             <ul className="grid gap-x-8 gap-y-2.5 md:grid-cols-2">
-              {analisis.grupos.map((g) => {
-                const v = Math.round(media(g.edad.length ? g.edad : g.todos));
+              {/* 05/12/2026 (expertos): lo más bajo primero, y «pocos» en la barra que se mide contra menos de 25. */}
+              {analisis.grupos
+                .map((g) => ({ g, v: Math.round(media(g.edad.length ? g.edad : g.todos)), n: g.edad.length ? analisis.nEdad : analisis.nPuesto }))
+                .sort((a, b) => a.v - b.v)
+                .map(({ g, v, n }) => {
                 const marcas = [
                   { color: AZUL, valor: media(g.todos), nombre: "Categoría" },
                   ...contraElite.map((e) => ({ color: colorLiga(e.liga), valor: e.grupos[GRUPOS_JUGADOR.indexOf(g.grupo)] || 0, nombre: e.liga })),
@@ -783,8 +819,8 @@ export function AreaMejora({
                 return (
                   <li key={g.grupo} className="text-[13px]" title={marcas.map((m) => `${m.nombre}: ${Math.round(m.valor)}`).join(" · ")}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-white/80">{g.grupo}</span>
-                      <span className="shrink-0 tabular-nums"><span className="text-[11px] text-white/50">Su edad </span><b style={{ color: v >= 66 ? VERDE : v >= 40 ? ORO : ROJO }}>{v}</b></span>
+                      <span className="min-w-0 [overflow-wrap:anywhere] text-white/80">{g.grupo}</span>
+                      <span className="shrink-0 tabular-nums"><span className="text-[11px] text-white/50">{g.edad.length ? "Su edad" : "Categoría"}{n < 25 ? ` · pocos (${n})` : ""} </span><b style={{ color: v >= 66 ? VERDE : v >= 40 ? ORO : ROJO }}>{v}</b></span>
                     </div>
                     {/* Las otras muestras en palabras y en su propia línea (07/11/2026): «Cat./1.ª/Prem.» no se leían y a 390 px se salían. */}
                     {marcas.length > 0 && (
@@ -805,25 +841,10 @@ export function AreaMejora({
             </ul>
           </div>
 
-          {/* Cara a cara con la élite (07/11/2026): elegir jugadores de LaLiga, Premier, Serie A, Ligue 1 o Champions y verlos encima de su radiografía; con Opta, Wyscout o las dos (01/12/2026). */}
-          {eliteJugadores.length > 0 && (
-            <ComparaElite
-              partido={partidoElegido.usado}
-              fila={analisis.fila}
-              puesto={analisis.puesto}
-              nombre={nombre}
-              apodo={apodo}
-              nombreCorto={apodo || nombre}
-              elite={eliteJugadores}
-              todos={eliteTodos}
-              sugeridos={contraElite.flatMap((e) => e.parecidos.filter((x) => x.sim >= 0.4).slice(0, 1).map((x) => idElite({ ...x.j, liga: e.liga })))}
-              actualizado={elite?.actualizado}
-            />
-          )}
-
+          {/* 05/12/2026 (expertos): el resumen de la élite antes del cara a cara, sin repetir su radiografía. */}
           {contraElite.length > 0 && (
             <div className="rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(27,158,119,.10),transparent_45%,rgba(229,72,77,.08))] p-4">
-              <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Frente a la élite de su edad</h4>
+              <h4 className="text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">Frente a la élite de su edad <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">· frente a {contraElite.reduce((s, e) => s + e.n, 0)} de élite de su edad (Wyscout)</span></h4>
               <p className="mb-3 text-[12px] text-white/55">
                 Mismo puesto y ±3 años, con 450′ o más esta temporada en su liga
                 {contraElite.some((e) => e.liga === "Champions") ? " (en la Champions, 270′ o más en la Champions: sólo cuentan sus partidos de Champions)" : ""} · Wyscout
@@ -849,8 +870,8 @@ export function AreaMejora({
                     {e.parecidos.filter((x) => x.sim >= 0.4).length > 0 && (
                       <ul className="mt-1 space-y-1">
                         {e.parecidos.filter((x) => x.sim >= 0.4).map(({ j, sim }) => (
-                          <li key={j.jugador + j.equipo} className="flex items-center justify-between gap-2 text-[13px]">
-                            <span className="min-w-0 truncate text-white/85">{j.jugador} <span className="text-white/45">· {j.equipo} · {j.edad} años</span></span>
+                          <li key={j.jugador + j.equipo} className="flex flex-wrap items-baseline justify-between gap-x-2 text-[13px]">
+                            <span className="min-w-0 text-white/85">{j.jugador} <span className="text-white/45">· {j.equipo} · {j.edad} años</span></span>
                             <span className="shrink-0 tabular-nums text-white/60">{Math.round(sim * 100)} %{sim < 0.6 ? " · parecido moderado" : ""}</span>
                           </li>
                         ))}
@@ -861,6 +882,22 @@ export function AreaMejora({
               </div>
             </div>
           )}
+          {/* Cara a cara con la élite (07/11/2026): elegir jugadores de LaLiga, Premier, Serie A, Ligue 1 o Champions y verlos encima de su radiografía; con Opta, Wyscout o las dos (01/12/2026). */}
+          {eliteJugadores.length > 0 && (
+            <ComparaElite
+              partido={partidoElegido.usado}
+              fila={analisis.fila}
+              puesto={analisis.puesto}
+              nombre={nombre}
+              apodo={apodo}
+              nombreCorto={apodo || nombre}
+              elite={eliteJugadores}
+              todos={eliteTodos}
+              sugeridos={contraElite.flatMap((e) => e.parecidos.filter((x) => x.sim >= 0.4).slice(0, 1).map((x) => idElite({ ...x.j, liga: e.liga })))}
+              actualizado={elite?.actualizado}
+            />
+          )}
+
         </>
       ) : (
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/65">

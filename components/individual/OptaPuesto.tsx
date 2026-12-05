@@ -310,9 +310,19 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
     </div>
   );
 
+  /* 05/12/2026 (expertos): la población en el título, con el mismo formato que los bloques de Wyscout. */
+  const nPob = "n" in analisis && typeof analisis.n === "number" ? analisis.n : null;
   const cabecera = (
-    <h4 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">
-      <BarChart3 size={15} /> Opta · frente a su puesto{esElite ? ` en ${datosVara.nombre === "Champions" ? "la Champions" : datosVara.nombre}` : " en Primera RFEF"}
+    <h4 className="flex items-start gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#D8B45A]">
+      <BarChart3 size={15} className="mt-0.5 shrink-0" />
+      <span>
+        Opta · frente a su puesto{" "}
+        {nPob != null && (
+          <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55">
+            · frente a {nPob} {esElite ? `de ${datosVara.nombre === "Champions" ? "la Champions" : datosVara.nombre}` : "de Primera RFEF"} (Opta)
+          </span>
+        )}
+      </span>
     </h4>
   );
 
@@ -340,6 +350,12 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
       {cabecera}
       <div className="mt-2">{selectores}</div>
 
+      {/* 05/12/2026 (expertos): «Cómo se lee», plegado; a la vista, sus puntos fuertes y lo que tiene que mejorar. */}
+      <details className="text-[12px]">
+        <summary className="cursor-pointer text-white/65">
+          Cómo se lee · {partido ? `${partido.corto}, ` : ""}{analisis.minutos}′ en Opta, por 90′
+        </summary>
+        <div className="mt-1.5">
       <ComoComparamos
         ahora={
           <>
@@ -368,6 +384,8 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
             : "Por 90′: sus acciones entre sus minutos, por 90, para que quien juega mucho y quien juega poco se comparen igual. Una métrica con muy pocas acciones en sus minutos sale como «poco volumen» y no cuenta."
         }
       />
+        </div>
+      </details>
 
       {(analisis.fuertes.length > 0 || analisis.mejora.length > 0) && (
         <div className="mb-4 mt-4 grid gap-3 md:grid-cols-2">
@@ -417,8 +435,8 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
             <ul className="space-y-1.5">
               {ls.map((l) => (
                 <li key={l.m.a} className="text-[12px]" title={`${l.puesto}º de ${l.de}${l.mediana != null ? ` · mediana de los ${quienes}: ${textoFicha(l.m, l.mediana)}` : ""}${l.juzgable ? "" : " · poco volumen: tendencia"}`}>
-                  <div className="mb-0.5 flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate text-white/80">
+                  <div className="mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className="min-w-0 text-white/80">
                       {l.m.nombre}
                       {!l.m.mejorAlto && <span className="ml-1 text-[10px] text-white/40">(menos es mejor)</span>}
                       {!l.juzgable && <span className="ml-1 text-[10px] text-white/40">(poco volumen)</span>}

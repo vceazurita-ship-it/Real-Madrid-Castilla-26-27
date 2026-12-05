@@ -1,6 +1,6 @@
 "use client";
 
-import { LecturaGrafico } from "@/components/ui/LecturaGrafico";
+import Link from "next/link";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
 import { useMemo } from "react";
 import {
@@ -18,7 +18,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Clock, Gauge, MessageSquareText, Star, Timer } from "lucide-react";
+import { ArrowUpRight, Clock, Gauge, MessageSquareText, Star, Timer } from "lucide-react";
 
 import {
   PlayerSummary,
@@ -34,6 +34,8 @@ import {
   matchOutcome,
 } from "@/lib/ratings/matches";
 import { AREA_KEYS, AREA_LABELS, RatingsSeason } from "@/lib/ratings/types";
+import { VENTANA_ULTIMOS, ventanaUltimos } from "@/lib/ratings/ventana";
+import { urlPostDelPartido } from "@/lib/post-partido";
 
 import { AXIS, ChartTooltip, GRID_STROKE } from "./charts";
 import { EmptyState, Panel, RatingBadge, StatCard, TrendPill } from "./ui";
@@ -46,11 +48,40 @@ const OUTCOME_TONE = {
 
 const OUTCOME_SHORT = { W: "V", D: "E", L: "D" } as const;
 
+/** Con menos áreas que esto un radar no es una figura: se ponen en lista. */
+const AREAS_PARA_RADAR = 3;
+
+const coma = (n: number, d = 1) => n.toFixed(d).replace(".", ",").replace(/^-/, "−");
+const conSigno = (n: number, d = 1) => `${n >= 0 ? "+" : "−"}${coma(Math.abs(n), d)}`;
+const partidos = (n: number) => `${n} ${n === 1 ? "partido" : "partidos"}`;
+
+/** La lectura de un panel, con la misma cara que `LecturaGrafico`. */
+function Lectura({ children }: { children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#C8A96B]">Lectura</p>
+      <p className="mt-1.5 text-[12px] leading-relaxed text-white/60">{children}</p>
+    </div>
+  );
+}
+
 /**
  * Valoraciones de partido de un jugador.
  *
  * Se usa tal cual dentro de la ficha individual y como panel de detalle en la
  * página de equipo, así que no depende de nada más que del histórico y del id.
+ *
+ * 05/12/2026 (expertos, ronda de la ficha):
+ * - Una sola ventana de «últimos» en toda la ficha: los 3 últimos partidos con
+ *   nota frente a todos los anteriores (`lib/ratings/ventana.ts`). La tarjeta,
+ *   la «Progresión» y la lectura de Evolución usan esa misma cuenta y lo dicen.
+ * - Radar y raya de la media con la tinta del tema (`currentColor` dentro de
+ *   un `text-white`, que el modo día traduce): con blanco fijo salía vacío.
+ * - Las áreas sin ninguna nota no se dibujan ni se citan; con menos de tres
+ *   áreas puntuadas, lista en vez de radar.
+ * - Cada partido enlaza a su «Post del partido» (`urlPostDelPartido`, que el
+ *   panel resuelve por fecha ±4 días y rival) y a la ficha del rival
+ *   (`/rivals?equipo=`).
  */
 export function PlayerRatingsTab({
   season,
@@ -85,16 +116,27 @@ export function PlayerRatingsTab({
     [entries]
   );
 
+  /* Los 3 últimos con nota frente a todos los anteriores (los «sin valorar» fuera, como en Tendencia). */
+  const ventana = useMemo(
+    () =>
+      ventanaUltimos(
+        entries
+          .filter((item) => item.entry.rating > 0 && !item.entry.unrated)
+          .map((item) => item.entry.rating)
+      ),
+    [entries]
+  );
+
+  /* Sólo las áreas con alguna nota, con en cuántos partidos se puso. */
   const radar = useMemo(
     () =>
       AREA_KEYS.map((key) => ({
         area: AREA_LABELS[key],
         value: summary.areas[key],
-      })),
-    [summary]
+        n: entries.filter((item) => (item.entry.areas?.[key] ?? 0) > 0).length,
+      })).filter((item) => item.value > 0 && item.n > 0),
+    [summary, entries]
   );
-
-  const hasAreas = radar.some((item) => item.value > 0);
 
   if (entries.length === 0) {
     return (
@@ -106,36 +148,48 @@ export function PlayerRatingsTab({
     );
   }
 
+  const radarOrdenado = [...radar].sort((a, b) => b.value - a.value);
+
   return (
     <div className="min-w-0 space-y-4">
       {/* INDICADORES */}
 
       <div className="grid min-w-0 gap-3 grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Media"
-          value={formatRating(summary.avg)}
-          hint={`${summary.played} partidos valorados`}
-          accent={ratingColor(summary.avg)}
-        />
+        {summary.avg > 0 && (
+          <StatCard
+            label="Media"
+            value={formatRating(summary.avg)}
+            hint={`${partidos(summary.played)} valorados`}
+            accent={ratingColor(summary.avg)}
+          />
+        )}
 
-        <StatCard
-          label="Últimos 5"
-          value={formatRating(summary.form)}
-          hint="Estado de forma"
-          accent={ratingColor(summary.form)}
-        />
+        {ventana && (
+          <StatCard
+            label={`Últimos ${ventana.n}`}
+            value={coma(ventana.ultimos)}
+            hint={
+              ventana.anteriores !== null
+                ? `${coma(ventana.anteriores)} en los ${ventana.nAnteriores} anteriores`
+                : "Estado de forma"
+            }
+            accent={ratingColor(ventana.ultimos)}
+          />
+        )}
 
-        <StatCard
-          label="Mejor partido"
-          value={formatRating(summary.best?.entry.rating ?? 0)}
-          hint={summary.best ? matchLabel(summary.best.match) : undefined}
-          accent="var(--rmcf-rate-top)"
-        />
+        {summary.best && (
+          <StatCard
+            label="Mejor partido"
+            value={formatRating(summary.best.entry.rating)}
+            hint={matchLabel(summary.best.match)}
+            accent="var(--rmcf-rate-top)"
+          />
+        )}
 
         <StatCard
           label="Minutos"
-          value={summary.minutes}
-          hint={`${summary.starts} como titular`}
+          value={`${summary.minutes}′`}
+          hint={`Apuntados por el cuerpo técnico en Valoraciones · ${summary.starts} como titular`}
         />
       </div>
 
@@ -150,11 +204,16 @@ export function PlayerRatingsTab({
           title="Evolución"
           subtitle="Nota partido a partido"
           lectura={
-            <LecturaGrafico
-              serie={series.map((punto) => ({ etiqueta: punto.name, valor: punto.rating }))}
-              sentido="mas-es-mejor"
-              unidadSerie="de nota"
-            />
+            ventana && ventana.anteriores !== null && ventana.delta !== null && series.length >= VENTANA_ULTIMOS + 1 ? (
+              <Lectura>
+                {Math.abs(ventana.delta) < 0.25
+                  ? "Estable: "
+                  : ventana.delta > 0
+                    ? "Mejora: "
+                    : "Baja: "}
+                {coma(ventana.ultimos)} de nota en los {ventana.n} últimos partidos frente a {coma(ventana.anteriores)} en los {ventana.nAnteriores} anteriores ({conSigno(ventana.delta)}). Media del curso, {formatRating(summary.avg)} (la raya discontinua).
+              </Lectura>
+            ) : undefined
           }
           icon={Gauge}
           bodyClassName="p-3 sm:p-4"
@@ -162,11 +221,12 @@ export function PlayerRatingsTab({
           {series.length === 0 ? (
             <EmptyState title="Sin notas registradas" />
           ) : (
-            <div className="h-[240px] w-full min-w-0">
+            /* text-white: la raya de la media y el cursor van con currentColor, que el modo día traduce. */
+            <div className="h-[260px] w-full min-w-0 text-white">
               <ResponsiveConVistas width="100%" height="100%">
                 <ComposedChart
                   data={series}
-                  margin={{ top: 10, right: 10, bottom: 0, left: -18 }}
+                  margin={{ top: 14, right: 12, bottom: 0, left: -18 }}
                 >
                   <defs>
                     <linearGradient
@@ -183,12 +243,17 @@ export function PlayerRatingsTab({
 
                   <CartesianGrid stroke={GRID_STROKE} vertical={false} />
 
+                  {/* Todos los partidos en el eje (el último se perdía): girados para que quepan en el móvil. */}
                   <XAxis
                     dataKey="name"
                     stroke={AXIS.stroke}
-                    tick={AXIS.tick}
+                    tick={{ ...AXIS.tick, fontSize: 10 }}
                     tickLine={false}
                     axisLine={false}
+                    interval={0}
+                    angle={-45}
+                    textAnchor="end"
+                    height={46}
                   />
 
                   <YAxis
@@ -200,14 +265,24 @@ export function PlayerRatingsTab({
                     axisLine={false}
                   />
 
-                  <ReferenceLine
-                    y={summary.avg}
-                    stroke="rgba(255,255,255,0.25)"
-                    strokeDasharray="4 4"
-                  />
+                  {summary.avg > 0 && (
+                    <ReferenceLine
+                      y={summary.avg}
+                      stroke="currentColor"
+                      strokeOpacity={0.55}
+                      strokeDasharray="4 4"
+                      label={{
+                        value: `media ${formatRating(summary.avg)}`,
+                        position: "insideTopLeft",
+                        fill: "currentColor",
+                        fillOpacity: 0.75,
+                        fontSize: 10,
+                      }}
+                    />
+                  )}
 
                   <Tooltip
-                    cursor={{ stroke: "rgba(255,255,255,0.15)" }}
+                    cursor={{ stroke: "currentColor", strokeOpacity: 0.2 }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
 
@@ -222,7 +297,7 @@ export function PlayerRatingsTab({
                               value: formatRating(point.rating),
                               color: ratingColor(point.rating),
                             },
-                            { label: "Minutos", value: point.minutes },
+                            ...(point.minutes > 0 ? [{ label: "Minutos", value: `${point.minutes}′` }] : []),
                             ...(point.result
                               ? [{ label: "Resultado", value: point.result }]
                               : []),
@@ -254,82 +329,100 @@ export function PlayerRatingsTab({
         </Panel>
 
         <div className="min-w-0 space-y-4">
-          <Panel
-            title="Perfil por áreas"
-            subtitle="Media de la temporada"
-            lectura={
-              <LecturaGrafico
-                ranking={radar.map((punto) => ({ nombre: punto.area, valor: punto.value }))}
-                unidadSerie="de nota"
-              />
-            }
-            icon={Star}
-            bodyClassName="p-3 sm:p-4"
-          >
-            {!hasAreas ? (
-              <EmptyState
-                title="Sin notas por área"
-                description="Despliega el detalle del jugador al valorar un partido para puntuar técnica, táctica, física y mental."
-              />
-            ) : (
-              <div className="h-[220px] w-full min-w-0">
-                <ResponsiveConVistas width="100%" height="100%">
-                  <RadarChart data={radar} outerRadius="72%">
-                    <PolarGrid stroke="rgba(255,255,255,0.12)" />
+          {radar.length > 0 && (
+            <Panel
+              title="Perfil por áreas"
+              subtitle="Media de las notas por área"
+              lectura={
+                radarOrdenado.length >= 2 ? (
+                  <Lectura>
+                    Arriba, {radarOrdenado[0].area} ({coma(radarOrdenado[0].value)} en {partidos(radarOrdenado[0].n)}); abajo,{" "}
+                    {radarOrdenado[radarOrdenado.length - 1].area} ({coma(radarOrdenado[radarOrdenado.length - 1].value)} en{" "}
+                    {partidos(radarOrdenado[radarOrdenado.length - 1].n)}).
+                  </Lectura>
+                ) : undefined
+              }
+              icon={Star}
+              bodyClassName="p-3 sm:p-4"
+            >
+              {radar.length < AREAS_PARA_RADAR ? (
+                /* Con una o dos áreas puntuadas, un radar no dibuja nada: lista. */
+                <ul className="space-y-2">
+                  {radarOrdenado.map((item) => (
+                    <li key={item.area} className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 text-white/80 [overflow-wrap:anywhere]">
+                        {item.area}{" "}
+                        <span className="text-[11px] text-white/45">· nota en {partidos(item.n)}</span>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums" style={{ color: ratingColor(item.value) }}>
+                        {coma(item.value)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="h-[220px] w-full min-w-0 text-white">
+                  <ResponsiveConVistas width="100%" height="100%">
+                    <RadarChart data={radar} outerRadius="72%">
+                      <PolarGrid stroke="currentColor" strokeOpacity={0.18} />
 
-                    <PolarAngleAxis
-                      dataKey="area"
-                      tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
-                    />
+                      <PolarAngleAxis
+                        dataKey="area"
+                        tick={{ fill: "currentColor", fillOpacity: 0.7, fontSize: 11 }}
+                      />
 
-                    <PolarRadiusAxis
-                      domain={[0, 10]}
-                      tick={false}
-                      axisLine={false}
-                    />
+                      <PolarRadiusAxis
+                        domain={[0, 10]}
+                        tick={false}
+                        axisLine={false}
+                      />
 
-                    <Radar
-                      dataKey="value"
-                      stroke="#C8A96B"
-                      fill="#C8A96B"
-                      fillOpacity={0.28}
-                    />
+                      <Radar
+                        dataKey="value"
+                        stroke="#C8A96B"
+                        fill="#C8A96B"
+                        fillOpacity={0.35}
+                      />
 
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (!active || !payload?.length) return null;
+                      <Tooltip
+                        content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
 
-                        const point = payload[0].payload as (typeof radar)[number];
+                          const point = payload[0].payload as (typeof radar)[number];
 
-                        return (
-                          <ChartTooltip
-                            title={point.area}
-                            rows={[
-                              {
-                                label: "Media",
-                                value: formatRating(point.value),
-                                color: ratingColor(point.value),
-                              },
-                            ]}
-                          />
-                        );
-                      }}
-                    />
-                  </RadarChart>
-                </ResponsiveConVistas>
-              </div>
-            )}
-          </Panel>
+                          return (
+                            <ChartTooltip
+                              title={point.area}
+                              rows={[
+                                {
+                                  label: "Media",
+                                  value: formatRating(point.value),
+                                  color: ratingColor(point.value),
+                                },
+                                { label: "Partidos con nota", value: point.n },
+                              ]}
+                            />
+                          );
+                        }}
+                      />
+                    </RadarChart>
+                  </ResponsiveConVistas>
+                </div>
+              )}
+            </Panel>
+          )}
 
           <Panel title="Aportación" icon={Timer}>
             <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm">
               <Metric label="Goles" value={summary.goals} />
               <Metric label="Asistencias" value={summary.assists} />
               <Metric label="Titularidades" value={summary.starts} />
-              <Metric
-                label="Progresión"
-                value={<TrendPill value={summary.trend} />}
-              />
+              {ventana && ventana.delta !== null && (
+                <Metric
+                  label={`Progresión: ${ventana.n} últimos vs ${ventana.nAnteriores} anteriores`}
+                  value={<TrendPill value={Math.round(ventana.delta * 10) / 10} />}
+                />
+              )}
               <Metric label="Amarillas" value={summary.yellow} />
               <Metric label="Rojas" value={summary.red} />
             </dl>
@@ -348,66 +441,67 @@ export function PlayerRatingsTab({
         <ul className="min-w-0 divide-y divide-white/5">
           {[...entries].reverse().map((item) => {
             const outcome = matchOutcome(item.match);
+            const areas = AREA_KEYS.filter((key) => (item.entry.areas?.[key] ?? 0) > 0);
 
             return (
               <li key={item.match.id} className="min-w-0 px-4 py-3 sm:px-5">
-                <div className="flex min-w-0 flex-wrap items-center gap-3">
+                {/* 05/12/2026 («textos cortados»): en el móvil el rival se cortaba («@ Rayo Majadaho…») por los distintivos en la misma línea; ahora van debajo y el nombre, entero. */}
+                <div className="flex min-w-0 items-start gap-3">
                   <RatingBadge value={item.entry.rating} />
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-white">
-                      {matchLabel(item.match)}
-                    </p>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white [overflow-wrap:anywhere]">
+                        {matchLabel(item.match)}
+                      </p>
 
-                    <p className="truncate text-[11px] text-white/30">
-                      {formatMatchDate(item.match)} · {item.match.competition}
-                    </p>
+                      <p className="text-[11px] text-white/45">
+                        {formatMatchDate(item.match)} · {item.match.competition}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                      {outcome && (
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${OUTCOME_TONE[outcome]}`}
+                        >
+                          {OUTCOME_SHORT[outcome]} {item.match.result}
+                        </span>
+                      )}
+
+                      {item.entry.minutes > 0 && (
+                        <span className="shrink-0 text-[11px] tabular-nums text-white/55">
+                          {item.entry.minutes}′
+                        </span>
+                      )}
+
+                      {item.entry.starter && (
+                        <span className="shrink-0 rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#C8A96B]">
+                          Titular
+                        </span>
+                      )}
+
+                      {(item.entry.goals > 0 || item.entry.assists > 0) && (
+                        <span className="shrink-0 text-[11px] tabular-nums text-white/55">
+                          {item.entry.goals}G · {item.entry.assists}A
+                        </span>
+                      )}
+                    </div>
                   </div>
-
-                  {outcome && (
-                    <span
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${OUTCOME_TONE[outcome]}`}
-                    >
-                      {OUTCOME_SHORT[outcome]} {item.match.result}
-                    </span>
-                  )}
-
-                  <span className="shrink-0 text-[11px] tabular-nums text-white/40">
-                    {item.entry.minutes}′
-                  </span>
-
-                  {item.entry.starter && (
-                    <span className="shrink-0 rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#C8A96B]">
-                      Titular
-                    </span>
-                  )}
-
-                  {(item.entry.goals > 0 || item.entry.assists > 0) && (
-                    <span className="shrink-0 text-[11px] tabular-nums text-white/45">
-                      {item.entry.goals}G · {item.entry.assists}A
-                    </span>
-                  )}
                 </div>
 
-                {/* ÁREAS DEL PARTIDO */}
+                {/* ÁREAS DEL PARTIDO: con su rótulo, para que «Mental 9,5» no se lea como otra cosa. */}
 
-                {AREA_KEYS.some((key) => (item.entry.areas?.[key] ?? 0) > 0) && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {AREA_KEYS.map((key) => {
-                      const value = item.entry.areas?.[key] ?? 0;
-
-                      if (!value) return null;
-
-                      return (
-                        <span
-                          key={key}
-                          className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] tabular-nums text-white/50"
-                        >
-                          {AREA_LABELS[key]} {formatRating(value)}
-                        </span>
-                      );
-                    })}
-                  </div>
+                {areas.length > 0 && (
+                  <p className="mt-2 text-[11px] text-white/55">
+                    <span className="font-semibold text-white/65">Notas por área: </span>
+                    {areas.map((key, i) => (
+                      <span key={key} className="tabular-nums">
+                        {i > 0 ? " · " : ""}
+                        {AREA_LABELS[key]} {formatRating(item.entry.areas?.[key] ?? 0)}
+                      </span>
+                    ))}
+                  </p>
                 )}
 
                 {item.entry.note.trim() && (
@@ -421,6 +515,26 @@ export function PlayerRatingsTab({
                       {item.entry.note}
                     </span>
                   </p>
+                )}
+
+                {/* Al análisis de ese partido (Post del partido de Data, por fecha y rival) y al rival. */}
+                {item.match.opponent && (
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold">
+                    {item.match.date && (
+                      <Link
+                        href={urlPostDelPartido(item.match.date, item.match.opponent)}
+                        className="inline-flex items-center gap-0.5 text-[#C8A96B] underline-offset-2 hover:underline"
+                      >
+                        Análisis del partido <ArrowUpRight size={12} />
+                      </Link>
+                    )}
+                    <Link
+                      href={`/rivals?equipo=${encodeURIComponent(item.match.opponent)}`}
+                      className="inline-flex items-center gap-0.5 text-[#C8A96B] underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+                    >
+                      Ficha de {item.match.opponent} <ArrowUpRight size={12} />
+                    </Link>
+                  </div>
                 )}
               </li>
             );
@@ -440,11 +554,11 @@ function Metric({
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-[#0B0F14] px-3 py-2">
-      <dt className="truncate text-[10px] uppercase tracking-[0.16em] text-white/30">
+      <dt className="text-[10px] uppercase leading-snug tracking-[0.16em] text-white/30 [overflow-wrap:anywhere]">
         {label}
       </dt>
 
-      <dd className="mt-0.5 truncate text-base font-semibold tabular-nums text-white">
+      <dd className="mt-0.5 text-base font-semibold tabular-nums text-white [overflow-wrap:anywhere]">
         {value}
       </dd>
     </div>
