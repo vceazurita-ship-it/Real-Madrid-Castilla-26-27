@@ -21,7 +21,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, Crosshair, Footprints, Rocket, RotateCcw, Shield, SlidersHorizontal, Target, Undo2, UserRound, Zap } from "lucide-react";
+import { Activity, Crosshair, Film, Footprints, Rocket, RotateCcw, Shield, SlidersHorizontal, Target, Undo2, UserRound, Zap } from "lucide-react";
 
 import { Panel, Segmented } from "@/components/abp/ui";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
@@ -255,6 +255,7 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
           {jornada} · {conGps} partidos con GPS en la temporada. Fuente: GPS 10 Hz + Opta (y Hudl en la presión tras pérdida). Velocidades en km/h, la punta del GPS; m/min = metros por minuto.
         </p>
       )}
+      <Titular p={p} fam={fam} lista={delaFamilia(fam)} corto={corto} />
       <Familias p={p} todas={todas} delaFamilia={delaFamilia} prefs={prefs} medias={medias} jornada={jornada} cambia={(k) => { cambia({ familia: k }); setSel(null); setSelPerdida(null); }} />
 
       <div className="max-sm:order-2">
@@ -363,6 +364,7 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
   const perd = tp.perdidas.length;
   const conDos = tp.perdidas.filter((x) => x[5].length >= 2).length;
   const robadas = tp.perdidas.filter((x) => x[4] != null).length;
+  const robDos = tp.perdidas.filter((x) => x[5].length >= 2 && x[4] != null).length;
   const frase = (f: (typeof FAMILIAS)[number]): [string, string] => {
     const l = delaFamilia(f);
     const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
@@ -374,7 +376,8 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
       case "desmarques":
         return [String(l.length), `${l.filter((a) => a.tipo === "R").length} rupturas · ${l.filter((a) => a.tipo === "A").length} apoyos · ${l.filter((a) => a.tipo === "L").length} laterales · ${l.filter((a) => a.tipo === "S").length} incorporaciones`];
       case "presion":
-        return [`${conDos} de ${perd}`, `pérdidas con 2 o más encima (${pct(conDos, perd)} %) · ${robadas} robos en 8 s (${pct(robadas, perd)} %)`];
+        /* 05/12/2026 (expertos): la ventana (5 s) y los robos separados, con la misma definición que Equipo y Jugadas. */
+        return [`${conDos} de ${perd}`, `pérdidas con 2 o más encima en 5 s (${pct(conDos, perd)} %) · robo en 8 s: ${robDos} de ${conDos} con 2 o más, ${robadas - robDos} de ${perd - conDos} con menos`];
       case "repliegues":
         return [String(l.length), `${l.filter(exito).length} de ${l.length} acaban por detrás del balón (${pct(l.filter(exito).length, l.length)} %)`];
       case "conducciones":
@@ -412,6 +415,54 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
       })}
       <span className="sr-only">{todas.length} acciones en el partido</span>
     </div>
+  );
+}
+
+/*
+| EL TITULAR DE ARRIBA (05/12/2026, expertos: «abre con seis tarjetas de números y
+| ningún gráfico-conclusión»): una frase con la cifra y su base, y una barra.
+| Con la familia elegida y sin filtros (todo el partido).
+*/
+function Titular({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string }) {
+  let frase = "";
+  let barras: { t: string; a: number; b: number; c: string }[] = [];
+  if (fam.k === "presion") {
+    const perd = p.acciones!.presionTrasPerdida.perdidas;
+    const dos = perd.filter((x) => x[5].length >= 2);
+    const rc = dos.filter((x) => x[4] != null).length;
+    const rs = perd.filter((x) => x[5].length < 2 && x[4] != null).length;
+    if (!perd.length) return null;
+    frase = `Presión tras pérdida: con 2 o más encima en 5 s robamos en 8 s el ${pctDe(rc, dos.length)} % (${rc} de ${dos.length}); con menos, el ${pctDe(rs, perd.length - dos.length)} % (${rs} de ${perd.length - dos.length})`;
+    barras = [
+      { t: "2 o más encima", a: rc, b: dos.length, c: MEJOR },
+      { t: "Menos encima", a: rs, b: perd.length - dos.length, c: tinta(0.45) },
+    ];
+  } else {
+    if (!lista.length) return null;
+    const ok = lista.filter(exito).length;
+    const porJ = new Map<number, number>();
+    for (const a of lista) porJ.set(a.j, (porJ.get(a.j) ?? 0) + 1);
+    const [topJ, topN] = [...porJ.entries()].sort((a, b) => b[1] - a[1])[0];
+    frase = `${fam.t}: ${ok} de ${lista.length} (${pctDe(ok, lista.length)} %) ${EXITO_ES[fam.k]}; ${corto(topJ)}, ${topN} de ${lista.length}`;
+    barras = [{ t: `Éxito: ${EXITO_ES[fam.k]}`, a: ok, b: lista.length, c: fam.c }];
+  }
+  return (
+    <section aria-label="La conclusión" className="rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] px-4 py-3">
+      <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-tight text-white sm:text-2xl">{frase}.</p>
+      <div className="mt-2 space-y-1 text-xs">
+        {barras.map((x) => (
+          <div key={x.t} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2">
+            <span className="text-white/70 [overflow-wrap:anywhere]">{x.t}</span>
+            <span className="relative h-2 rounded-full bg-white/10" aria-hidden>
+              <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pctDe(x.a, x.b)}%`, background: x.c }} />
+            </span>
+            <span className="tabular-nums text-white/70">
+              {pctDe(x.a, x.b)} % · {x.a} de {x.b}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -510,18 +561,17 @@ function LoQueDice({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (type
             base: mejorPct && pctDe(mejorPct.ok, mejorPct.n) > pctDe(ok, n) ? `${J}: ${mejorPct.ok} de ${mejorPct.n} con pase ${porEl(mejorPct.c)}` : `${J}: ${ok} de ${n} con pase`,
             muestra: mejorPct && pctDe(mejorPct.ok, mejorPct.n) > pctDe(ok, n) ? mejorPct.n : n,
           };
-        } else if (fuerte.n > debil.n) {
+        } else if (fuerte.n > debil.n && fuerte.n + debil.n >= 15) {
+          /* 05/12/2026 (expertos): una tarea por carril sólo con 15 casos o más entre los dos carriles; el objetivo, en % con su base. */
           plan = {
             tarea: `ataque 7×6 con el carril ${adj(debil.c)} obligatorio para finalizar, con superioridad en ese lado.`,
             cuenta: `${nombreFam} con pase ${porEl(debil.c)}.`,
-            objetivo:
-              fuerte.ok > debil.ok
-                ? `≥ ${fuerte.ok} con pase ${porEl(debil.c)} (hoy ${debil.ok} de ${debil.n}), como ${porEl(fuerte.c)} ${enJ} (${fuerte.ok} de ${fuerte.n}).`
-                : `≥ ${fuerte.n} ${porEl(debil.c)} (hoy ${debil.n}), como ${porEl(fuerte.c)} ${enJ}, sin bajar de ${debil.ok} con pase.`,
+            objetivo: `≥ ${pctDe(fuerte.ok, fuerte.n)} % con pase ${porEl(debil.c)} (hoy ${pctDe(debil.ok, debil.n)} % · ${debil.ok} de ${debil.n}), como ${porEl(fuerte.c)} ${enJ} (${pctDe(fuerte.ok, fuerte.n)} % · ${fuerte.ok} de ${fuerte.n}).`,
             base: `${J}: ${fuerte.ok} de ${fuerte.n} con pase ${porEl(fuerte.c)}; ${debil.ok} de ${debil.n} ${porEl(debil.c)}`,
-            muestra: fuerte.n,
+            muestra: fuerte.n + debil.n,
           };
         } else {
+          /* Pocos casos por carril: se apoya en el total, no en un carril. */
           plan = {
             tarea: "mantener la tarea de pase al espacio, alternando el carril de finalización en cada serie.",
             cuenta: `${nombreFam} con pase hacia él, por carril.`,
@@ -584,8 +634,10 @@ function LoQueDice({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (type
             <dt className="font-semibold text-white/80">Se cuenta</dt>
             <dd>{plan.cuenta[0].toUpperCase() + plan.cuenta.slice(1)}</dd>
             {/* 04/12/2026 (expertos): con menos de 15 casos no es un objetivo firme, es algo «a vigilar». */}
-            <dt className="font-semibold text-white/80" style={plan.muestra < 15 ? { color: "#D95F02" } : undefined} title={plan.muestra < 15 ? "Menos de 15 casos detrás de la cifra: una referencia para vigilar, no un objetivo" : undefined}>{plan.muestra < 15 ? "A vigilar" : "Objetivo"}</dt>
-            <dd>
+            <dt className="font-semibold text-white/80" title={plan.muestra < 15 ? "Menos de 15 casos detrás de la cifra: una referencia para vigilar, no un objetivo" : undefined}>{plan.muestra < 15 ? "A vigilar" : "Objetivo"}</dt>
+            {/* 05/12/2026 (expertos): con menos de 15 casos, en gris y con la marca de tendencia (no como una orden). */}
+            <dd className={plan.muestra < 15 ? "text-white/50" : undefined}>
+              {plan.muestra < 15 ? <span className="mr-1.5 rounded-full border border-white/20 px-1.5 text-[11px] text-white/55">tendencia</span> : null}
               {plan.objetivo[0].toUpperCase() + plan.objetivo.slice(1)}
             </dd>
             <dt className="font-semibold text-white/80">Sale de</dt>
@@ -1209,6 +1261,21 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
                     <Activity size={13} aria-hidden />
                   </Link>
                 )}
+                {/* 05/12/2026 (expertos): sus acciones con su vídeo, a un toque (deja elegido al jugador y sube al campo). */}
+                {!temporada && p.jugadores.some((j) => j.playerId === f.id && j.jugo && j.momentos) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cambia({ jugador: f.id });
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    title={`Sus ${fam.t.toLowerCase()} en el campo, con su vídeo`}
+                    aria-label={`${fam.t} de ${f.largo} en el campo, con su vídeo`}
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#C8A96B] hover:bg-white/[0.06]"
+                  >
+                    <Film size={13} aria-hidden />
+                  </button>
+                )}
               </span>
               <button type="button" onClick={() => abre(f.id)} aria-label={`${f.largo}: su vista de condicional`} className="block w-full text-left">
                 <span className="relative mt-1 block h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
@@ -1220,6 +1287,9 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
             <button type="button" onClick={() => abre(f.id)} className="text-right" aria-label={`${f.largo}: su vista de condicional`}>
               <span className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold text-white tabular-nums">{fmtValor(f.valor)}</span>
               {unidad && <span className="ml-0.5 text-[11px] text-white/45">{unidad}</span>}
+              {/* 05/12/2026 (expertos): la base al lado del % y del «por 90′», no sólo en el pie. */}
+              {medida === "exito" && f.base ? <span className="block text-[11px] tabular-nums text-white/50">{presion ? f.n : (f.ok ?? 0)} de {f.base}</span> : null}
+              {medida === "p90" && !presion ? <span className="block text-[11px] tabular-nums text-white/50">{f.n} en {Math.round(f.min)}′</span> : null}
             </button>
           </li>
         ))}
@@ -1230,7 +1300,7 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
         {presion
           ? "«Cerca» = a 25 m o menos del balón al perderlo. Presiona = cierra 3 m y llega a 8 m en 5 s (o cierra 5 m a más de 19,8 km/h)."
           : `Éxito = ${EXITO_ES[fam.k]} (Opta). % de éxito y punta con 3 o más acciones y 20′ o más; por 90′ con 20′ o más.`}{" "}
-        Toca un nombre (o el icono de la persona) para su ficha individual; la barra, la cifra o el icono del pulso, para su GPS aquí.{" "}
+        Toca un nombre (o el icono de la persona) para su ficha individual; la barra, la cifra o el icono del pulso, para su GPS aquí; el de la película, para ver sus acciones en el campo con su vídeo.{" "}
         <Link href="/match-preparation" className="text-[#C8A96B] underline-offset-2 hover:underline">
           Plan de partido de la semana ›
         </Link>
@@ -1449,22 +1519,33 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
     .filter(({ x }) => deCampo(x) && x.puesto === yo.puesto && (x.momentos?.total.min ?? 0) >= 45);
   type Fila9 = NonNullable<PartidoCondicional["acciones"]>["lista"][number];
   const enArea = (x: Fila9) => Boolean(x[12] & B.area) && x[0] !== "P" && x[0] !== "Q";
-  const deLinea = (f: (x: Fila9) => boolean) => {
-    const cuentas = linea.map(({ i }) => p.acciones!.lista.filter((x) => x[1] === i && f(x)).length).sort((a, b) => a - b);
-    const total = cuentas.reduce((s, n) => s + n, 0);
-    if (cuentas.length < 2) return "";
-    if (total < 15) return " · tendencia";
-    const h = Math.floor(cuentas.length / 2);
-    const med = cuentas.length % 2 ? cuentas[h] : (cuentas[h - 1] + cuentas[h]) / 2;
-    return ` · mediana de los ${LINEA_ES[yo.puesto ?? ""] ?? "de su línea"}: ${fmt(med, med % 1 ? 1 : 0)}`;
+  /*
+  | 05/12/2026 (expertos: «compara 6 en total con una mediana de 12,5 de minutos
+  | distintos»): todo por 90′, el suyo y la mediana de su línea, con n y la marca
+  | de tendencia (menos de 5 en la línea o menos de 15 acciones entre todos).
+  */
+  const minYo = yo.momentos?.total.min ?? 0;
+  const p90 = (n: number, min: number) => (min > 0 ? (n / min) * 90 : 0);
+  const deLinea = (f: (x: Fila9) => boolean, n: number) => {
+    const suyo = minYo >= 20 ? ` · ${fmt(p90(n, minYo), 1)} por 90′ (${n} en ${Math.round(minYo)}′)` : ` · en ${Math.round(minYo)}′`;
+    const cuentas = linea.map(({ x, i }) => ({ n: p.acciones!.lista.filter((y) => y[1] === i && f(y)).length, min: x.momentos?.total.min ?? 0 }));
+    if (cuentas.length < 2) return suyo;
+    const total = cuentas.reduce((s, c) => s + c.n, 0);
+    const v = cuentas.map((c) => p90(c.n, c.min)).sort((a, b) => a - b);
+    const h = Math.floor(v.length / 2);
+    const med = v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
+    return `${suyo} · ${LINEA_ES[yo.puesto ?? ""] ?? "su línea"} ${fmt(med, 1)} por 90′ · n=${v.length}${v.length < 5 || total < 15 ? ", tendencia" : ""}`;
   };
   const area = lista.filter(enArea);
+  const cond = de("C");
   const tarjetas: { f: Familia; t: string; n: string; sub: string; c: string }[] = [
     { f: "rupturas", t: "Rupturas", n: String(rup.length), sub: rup.length ? `punta ${fmt(Math.max(...rup.map((x) => x[8])), 1)} km/h · ${rup.filter((x) => x[12] & (B.recibe | B.buscada)).length} con pase` : "ninguna", c: TIPO.R.c },
     { f: "desmarques", t: "Desmarques", n: String(lista.filter((x) => ["R", "A", "L", "S"].includes(x[0])).length), sub: `${de("R").length} rupturas · ${de("A").length} apoyos · ${de("L").length} laterales · ${de("S").length} incorporaciones`, c: TIPO.A.c },
     { f: "presion", t: "Presión tras pérdida", n: tp ? String(tp.presiona) : "—", sub: tp ? `de ${tp.cerca} pérdidas cerca de él (${Math.round((tp.presiona / Math.max(1, tp.cerca)) * 100)} %)${tp.cierra3 != null ? ` · cierra ${fmt(tp.cierra3, 1)} m en 3 s` : ""}${tp.recupera ? ` · ${tp.recupera} robos en 8 s` : ""}` : "nunca cerca al perder", c: TIPO.Q.c },
-    { f: "repliegues", t: "Repliegues", n: String(rep.length), sub: `${rep.length ? `${rep.filter((x) => x[12] & B.porDetras).length} acaban por detrás del balón` : "ninguno"}${deLinea((x) => x[0] === "P")}`, c: TIPO.P.c },
-    { f: "area", t: "Llegadas al área", n: String(area.length), sub: `${de("C").length} conducciones rápidas${deLinea(enArea)}`, c: MEJOR },
+    { f: "repliegues", t: "Repliegues", n: String(rep.length), sub: `${rep.length ? `${rep.filter((x) => x[12] & B.porDetras).length} acaban por detrás del balón` : "ninguno"}${deLinea((x) => x[0] === "P", rep.length)}`, c: TIPO.P.c },
+    { f: "area", t: "Llegadas al área", n: String(area.length), sub: `carreras que acaban en el área rival${deLinea(enArea, area.length)}`, c: MEJOR },
+    /* 05/12/2026 (expertos): las conducciones, en su propia tarjeta (antes, mezcladas con las llegadas). */
+    { f: "conducciones", t: "Conducciones", n: String(cond.length), sub: cond.length ? `${cond.filter((x) => x[12] & (B.area | B.remata)).length} de ${cond.length} llegan al área o rematan` : "ninguna a alta intensidad", c: TIPO.C.c },
   ];
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
@@ -1485,7 +1566,7 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
           </button>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {/* 04/12/2026 (expertos): cada tarjeta es un enlace a Acciones con él y la familia (?vista=acciones&jugador=…&tipo=…). */}
         {tarjetas.map((x) => (
           <a
@@ -1503,7 +1584,7 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
               {x.t}
             </span>
             <span className="font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold text-white tabular-nums">{x.n}</span>
-            <span className="block text-[11px] leading-snug text-white/50">{x.sub}</span>
+            <span className="block text-xs leading-snug text-white/55 [overflow-wrap:anywhere]">{x.sub}</span>
           </a>
         ))}
       </div>

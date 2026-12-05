@@ -167,6 +167,22 @@ export function PanelVisual({
   const marcas = Array.from({ length: Math.floor(duracion / 900) + 1 }, (_, i) => i * 900).filter((s) => s <= duracion);
   const sinMirar = tramosSinMirar(dia.analisis.avisos).filter((t) => t.desde < duracion);
   const finTramo = (i: number) => Math.min((i + 1) * tramo, duracion);
+  /*
+  | 05/12/2026 (jueces): bajo el gráfico por tramos, su conclusión con la base:
+  | el tramo con más mejorables (3 acciones o más en el tramo). Si en él queda
+  | algo sin revisar, se dice que cuenta lo propuesto.
+  */
+  const tramoFlojo = [...tramos].filter((t) => t.piezas.length >= 3 && t.mal > 0).sort((a, b) => b.mal / b.piezas.length - a.mal / a.piezas.length || b.mal - a.mal)[0] ?? null;
+  const conclusionTramos = tramoFlojo
+    ? `Donde más cuesta: del ${mmss(tramoFlojo.i * tramo)} al ${mmss(finTramo(tramoFlojo.i))}, ${tramoFlojo.mal} de ${tramoFlojo.piezas.length} acciones mejorables${tramoFlojo.piezas.some((p) => !val?.[p.accion.id]) ? " (cuenta lo propuesto sin revisar)" : ""}.`
+    : "";
+  /*
+  | LO PENDIENTE MANDA (05/12/2026, jueces): con menos de 15 acciones revisadas
+  | el titular era «1 de 1 correctas», una cifra sin base. Ahora el titular es
+  | la tarea («04/11 · 124 de 125 acciones por revisar») y lo revisado baja a
+  | la línea de base.
+  */
+  const pendiente = total.total < MINIMO_PORCENTAJE && sinValidar.length > 0;
 
   /* Por tarea: sólo los objetivos atados a una tarea, y sólo si hay dos o más tareas. */
   /* A mano y no con Map.groupBy: los iPad con Safari anterior a 17.4 no lo tienen. */
@@ -205,7 +221,27 @@ export function PanelVisual({
       {/* 1. El titular */}
       <header className="space-y-1.5">
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">El entrenamiento del {ddmm(fecha)} de un vistazo</p>
-        {provisional ? (
+        {pendiente ? (
+          <>
+            <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-3xl">
+              <span className="min-w-0 tabular-nums [overflow-wrap:anywhere]">
+                {ddmm(fecha)} · {sinValidar.length} de {todas.length} {todas.length === 1 ? "acción" : "acciones"} por revisar
+              </span>
+              <button
+                type="button"
+                onClick={() => abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" })}
+                className={`rounded-lg border border-[#C8A96B]/40 px-3 py-1.5 text-sm font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10 ${FOCO}`}
+              >
+                Revisarlas →
+              </button>
+            </h2>
+            <p className="text-sm text-white/70">
+              {total.total > 0
+                ? `Lo revisado: ${total.correctas} de ${total.total} correctas · menos de ${MINIMO_PORCENTAJE}, tendencia sin porcentaje.`
+                : `${principal && filas.length > 1 ? `${principal.f.objetivo.objetivo}: ${principal.bien} de ${principal.n} bien` : `${propuestasBien} de ${todas.length} bien`} en la propuesta del análisis; va rayada y no cuenta hasta que la valides.`}
+            </p>
+          </>
+        ) : provisional ? (
           <>
             {/* 01/12/2026 (S23): el objetivo entero, sin «…» a media frase; a 20 px en el móvil. */}
             <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-3xl">
@@ -279,6 +315,54 @@ export function PanelVisual({
 
       <Leyenda conMeta={filas.some((f) => f.objetivo.meta)} />
 
+      {/* 05/12/2026 (jueces): la evolución entre sesiones, encima del detalle del día (antes iba la última). */}
+      {evolucion.length >= 2 ? (
+        <Bloque titulo="Evolución entre sesiones" nota={`Acierto de cada entrenamiento analizado (correctas ÷ acciones que cuentan). Columna rayada = menos de ${MINIMO_PORCENTAJE} acciones: tendencia.`}>
+          <div className="relative">
+            {/* Las líneas del 0, 50 y 100 %, para leer la altura sin adivinar. */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-6 top-5" aria-hidden>
+              {[100, 50, 0].map((p) => (
+                <span key={p} className="absolute inset-x-0 flex items-center gap-1" style={{ bottom: `${p}%` }}>
+                  <span className="w-7 shrink-0 text-right text-[9px] tabular-nums text-white/40">{p} %</span>
+                  <span className="h-px flex-1 bg-white/[0.06]" />
+                </span>
+              ))}
+            </div>
+            <div className="relative flex gap-2 overflow-x-auto pl-8 scrollbar-none" role="group" aria-label="Acierto por sesión">
+              {evolucion.map((x) => {
+                const esHoy = x.dia.fecha === fecha;
+                const pct = x.c.pctBruto ?? 0;
+                const color = esHoy ? "var(--rmcf-gold-ink)" : "rgb(var(--rmcf-ink-rgb) / .35)";
+
+                return (
+                  <div key={x.dia.fecha} className="flex min-w-[48px] flex-1 flex-col items-center gap-1">
+                    <span className="h-4 text-[11px] font-semibold tabular-nums text-white/85">{acierto(x.c)}</span>
+                    <div className="flex h-32 w-full items-end justify-center">
+                      <button
+                        type="button"
+                        onClick={() => abre(`Entrenamiento del ${ddmm(x.dia.fecha)}`, piezasDe(x.dia, x.filas), `${x.c.correctas} de ${x.c.total} correctas`)}
+                        title={`${ddmm(x.dia.fecha)}: ${x.c.correctas} de ${x.c.total} correctas`}
+                        aria-label={`${ddmm(x.dia.fecha)}: ${x.c.correctas} de ${x.c.total} correctas. Ver sus clips`}
+                        className={`w-full max-w-[44px] rounded-t-[4px] transition-opacity hover:opacity-80 ${FOCO}`}
+                        style={{ height: `${Math.max(3, pct)}%`, background: x.c.muestraCorta ? rayado(color) : color }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => !esHoy && onIrAlDia(x.dia.fecha)}
+                      disabled={esHoy}
+                      className={`h-5 rounded text-[10px] tabular-nums ${FOCO} ${esHoy ? "font-semibold text-[#C8A96B]" : "text-white/55 hover:text-white hover:underline"}`}
+                      title={esHoy ? undefined : "Abrir ese día"}
+                    >
+                      {ddmm(x.dia.fecha)}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </Bloque>
+      ) : null}
       {/* 3. Cumplimiento por objetivo */}
       {/* 27/11/2026 (jueces): la raya de la meta sólo se nombra si algún objetivo tiene meta guardada. */}
       <Bloque titulo="Cumplimiento por objetivo" nota={`Reparto de sus acciones${filas.some((f) => f.objetivo.meta) ? "; la raya dorada es la meta del objetivo" : ""}. Porcentaje con ${MINIMO_PORCENTAJE} acciones o más; por debajo, la cuenta.`}>
@@ -390,6 +474,7 @@ export function PanelVisual({
               Tramo sombreado = el análisis no pudo mirarlo: ahí no hay acciones porque no se vieron, no porque no las hubiera.
             </p>
           ) : null}
+          {conclusionTramos ? <p className="text-sm text-white/75">{conclusionTramos}</p> : null}
         </div>
       </Bloque>
 
@@ -466,54 +551,6 @@ export function PanelVisual({
         </div>
       ) : null}
 
-      {/* 6. Evolución entre sesiones */}
-      {evolucion.length >= 2 ? (
-        <Bloque titulo="Evolución entre sesiones" nota={`Acierto de cada entrenamiento analizado (correctas ÷ acciones que cuentan). Columna rayada = menos de ${MINIMO_PORCENTAJE} acciones: tendencia.`}>
-          <div className="relative">
-            {/* Las líneas del 0, 50 y 100 %, para leer la altura sin adivinar. */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-6 top-5" aria-hidden>
-              {[100, 50, 0].map((p) => (
-                <span key={p} className="absolute inset-x-0 flex items-center gap-1" style={{ bottom: `${p}%` }}>
-                  <span className="w-7 shrink-0 text-right text-[9px] tabular-nums text-white/40">{p} %</span>
-                  <span className="h-px flex-1 bg-white/[0.06]" />
-                </span>
-              ))}
-            </div>
-            <div className="relative flex gap-2 overflow-x-auto pl-8 scrollbar-none" role="group" aria-label="Acierto por sesión">
-              {evolucion.map((x) => {
-                const esHoy = x.dia.fecha === fecha;
-                const pct = x.c.pctBruto ?? 0;
-                const color = esHoy ? "var(--rmcf-gold-ink)" : "rgb(var(--rmcf-ink-rgb) / .35)";
-
-                return (
-                  <div key={x.dia.fecha} className="flex min-w-[48px] flex-1 flex-col items-center gap-1">
-                    <span className="h-4 text-[11px] font-semibold tabular-nums text-white/85">{acierto(x.c)}</span>
-                    <div className="flex h-32 w-full items-end justify-center">
-                      <button
-                        type="button"
-                        onClick={() => abre(`Entrenamiento del ${ddmm(x.dia.fecha)}`, piezasDe(x.dia, x.filas), `${x.c.correctas} de ${x.c.total} correctas`)}
-                        title={`${ddmm(x.dia.fecha)}: ${x.c.correctas} de ${x.c.total} correctas`}
-                        aria-label={`${ddmm(x.dia.fecha)}: ${x.c.correctas} de ${x.c.total} correctas. Ver sus clips`}
-                        className={`w-full max-w-[44px] rounded-t-[4px] transition-opacity hover:opacity-80 ${FOCO}`}
-                        style={{ height: `${Math.max(3, pct)}%`, background: x.c.muestraCorta ? rayado(color) : color }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => !esHoy && onIrAlDia(x.dia.fecha)}
-                      disabled={esHoy}
-                      className={`h-5 rounded text-[10px] tabular-nums ${FOCO} ${esHoy ? "font-semibold text-[#C8A96B]" : "text-white/55 hover:text-white hover:underline"}`}
-                      title={esHoy ? undefined : "Abrir ese día"}
-                    >
-                      {ddmm(x.dia.fecha)}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </Bloque>
-      ) : null}
     </section>
   );
 }
@@ -554,9 +591,10 @@ function Leyenda({ conMeta }: { conMeta: boolean }) {
 function Cifra({ valor, base, rotulo, color, nota, onClick, className = "" }: { valor: number; base: number; rotulo: string; color?: string; nota?: string; onClick: () => void; className?: string }) {
   return (
     <button type="button" onClick={onClick} className={`group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left transition hover:bg-white/[0.06] sm:px-3.5 sm:py-2.5 ${FOCO} ${className}`} title="Ver los clips">
-      <p className="flex items-start gap-1.5 text-[10px] font-semibold uppercase leading-tight tracking-wide text-white/55 sm:tracking-wider">
+      {/* 05/12/2026 (jueces): a 390 px «CORRECTAS» y «MEJORABLES» se partían a media palabra; en el móvil van sin versales ni espaciado y sólo saltan entre palabras. */}
+      <p className="flex items-start gap-1.5 text-[10px] font-semibold normal-case leading-tight tracking-normal text-white/55 sm:uppercase sm:tracking-wider">
         {color ? <span className="mt-[3px] h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden /> : null}
-        <span className="min-w-0 break-words">{rotulo}</span>
+        <span className="min-w-0 break-normal [overflow-wrap:normal] [hyphens:none]">{rotulo}</span>
       </p>
       <p className="mt-0.5 tabular-nums text-white">
         <span className="text-xl font-semibold sm:text-2xl">{valor}</span>
@@ -636,12 +674,9 @@ function FilaBarra({
           {meta ? <span className="pointer-events-none absolute -bottom-1 -top-1 w-0.5 rounded-full" style={{ left: `calc(${meta}% - 1px)`, background: "var(--rmcf-gold-ink)" }} aria-hidden title={`Meta ${meta} %`} /> : null}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-white/65">
-          <span className="font-semibold text-white/90">{c.pct !== null ? `${c.pct} %` : c.total ? "Tendencia" : "Propuesto"}</span>
-          {!c.total ? (
-            <span>
-              {porRevisar.filter((a) => a.veredicto === "correcta").length} bien · {porRevisar.filter((a) => a.veredicto === "mejorable").length} a mejorar
-            </span>
-          ) : c.correctas ? (
+          {/* 05/12/2026 (jueces): con 0 validadas no sale ninguna cifra de la propuesta, sólo «N por revisar». */}
+          {c.total ? <span className="font-semibold text-white/90">{c.pct !== null ? `${c.pct} %` : "Tendencia"}</span> : null}
+          {!c.total ? null : c.correctas ? (
             <button type="button" onClick={() => onAbre("correcta")} className={`rounded hover:text-white hover:underline ${FOCO}`}>
               {c.correctas} de {c.total} bien
             </button>

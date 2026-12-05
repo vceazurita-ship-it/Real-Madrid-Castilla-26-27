@@ -1397,8 +1397,26 @@ export default function AbpMicrocicloPage() {
   | dato de la temporada (las mismas acciones que /setpieces, /setpieces_def y
   | las de banda). De sus aspectos y lados, el más urgente con 3 acciones o más.
   */
+  /*
+  | 05/12/2026 (jueces): «córner directo en contra 9 de 84» superaba a los 76
+  | córners de /setpieces_def, que por defecto va sin pretemporada. El dato de
+  | cada ficha sale ahora de la misma muestra: partidos oficiales (liga y copa).
+  */
+  const filasOficiales = useMemo(
+    () =>
+      construyeCruce({
+        events: (competicion?.events ?? []).filter((event) => event.contexto.jornada.competicion !== "amistoso"),
+        partidos: partidos.filter((uno) => uno.competicion !== "amistoso"),
+        minutosMicro,
+        minutosTemporada,
+        trabajoPrevio,
+      }),
+    [competicion, partidos, minutosMicro, minutosTemporada, trabajoPrevio],
+  );
+
   const datoDeTrabajo = useCallback(
     (trabajo: Trabajo): DatoTrabajo | null => {
+      const filas = filasOficiales;
       const suyas = filas.filter(
         (fila) => trabajo.aspectos.includes(fila.aspecto.key) && trabajo.lados.includes(fila.lado) && fila.stats.acciones >= 3,
       );
@@ -1415,20 +1433,27 @@ export default function AbpMicrocicloPage() {
       | mismo lado (sin ésta), y se dice así; y con menos de 15 casos no es ni
       | fortaleza ni carencia: «Tendencia, N casos».
       */
+      /*
+      | 05/12/2026 (jueces): la media del resto era la media de los porcentajes
+      | sin pesar. Ahora se suman las acciones (gol u ocasión del resto entre
+      | acciones del resto) y se da la base.
+      */
       const resto = filas.filter((otra) => otra.lado === fila.lado && otra !== fila && otra.stats.acciones >= 3);
-      const media = resto.length ? resto.reduce((suma, otra) => suma + otra.stats.peligroPct, 0) / resto.length : peligroPct;
+      const restoPeligro = resto.reduce((suma, otra) => suma + otra.stats.peligro, 0);
+      const restoAcciones = resto.reduce((suma, otra) => suma + otra.stats.acciones, 0);
+      const media = restoAcciones ? (restoPeligro / restoAcciones) * 100 : peligroPct;
       const carencia = fila.lado === "ofensivo" ? peligroPct < media : peligroPct > media;
       const pocos = acciones < 15;
       return {
         rotulo: pocos ? "Tendencia" : carencia ? "Ataca" : "Mantiene",
         texto: `${aspectoLabelLado(fila.aspecto, fila.lado)} ${fila.lado === "ofensivo" ? "a favor" : "en contra"}: ${
-          fila.lado === "ofensivo" ? "peligro en" : "nos crean peligro en"
+          fila.lado === "ofensivo" ? "gol u ocasión en" : "nos hacen gol u ocasión en"
         } ${peligro} de ${acciones} (${Math.round(peligroPct)} %)${pocos ? `, ${acciones} casos` : ""}${
-          resto.length ? `; media de las demás acciones ${fila.lado === "ofensivo" ? "a favor" : "en contra"}, ${Math.round(media)} %` : ""
-        }`,
+          restoAcciones ? `; frente al ${Math.round(media)} % del resto (${restoPeligro} de ${restoAcciones})` : ""
+        }. Partidos oficiales, sin pretemporada.`,
       };
     },
-    [filas],
+    [filasOficiales],
   );
 
   /* El día de hoy dentro del microciclo, si cae en él (resaltado y atajo en el móvil). */

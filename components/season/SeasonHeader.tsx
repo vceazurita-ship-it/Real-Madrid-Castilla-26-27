@@ -281,29 +281,66 @@ export default function SeasonHeader({
           está completo, rojo si le falta algo— y, plegada, la lista de los
           partidos a los que les falta algo, cada uno abriendo su semana.
         */}
+        {/*
+          05/12/2026 (análisis y marketing): una fila por documento con cuántos
+          partidos lo tienen —la conclusión—, en vez de una barra de tramos
+          rojos iguales que sólo decía «falta todo». La base se dice: son
+          semanas con partido ya jugado (una semana con dos partidos cuenta una),
+          por eso puede no coincidir con los partidos de la portada.
+        */}
         {cumplimiento && general ? (
           <div className="mt-3 max-w-3xl">
             <p className="text-[13.5px] text-white/80">
               <span className="font-semibold tabular-nums text-white/90">
                 {cumplimiento.completas} de {cumplimiento.total}
               </span>{" "}
-              partidos jugados con sus tres documentos (convocatoria, horario y plan)
-              {cumplimiento.ultima ? <span className="text-white/65">{` · el último completo, en la ${cumplimiento.ultima.toLowerCase()}`}</span> : null}
+              semanas con partido ya jugado tienen sus tres documentos
+              {cumplimiento.ultima ? <span className="text-white/65">{` · la última completa, la ${cumplimiento.ultima.toLowerCase()}`}</span> : null}
             </p>
-            <div
-              className="mt-1.5 flex h-2.5 w-full gap-[3px]"
-              role="img"
-              aria-label={`${cumplimiento.completas} de ${cumplimiento.total} partidos jugados tienen convocatoria, horario y plan`}
-            >
-              {(cumplimiento.partidos ?? []).map((p) => (
-                <span
-                  key={p.id}
-                  title={`${p.nombre}${p.partido ? ` · ${p.partido}` : ""}${p.faltan.length ? ` · falta: ${p.faltan.join(", ")}` : " · completa"}`}
-                  className="h-full min-w-0 flex-1 rounded-[3px]"
-                  style={{ background: p.faltan.length ? "rgba(220,80,70,0.85)" : "#C8A96B" }}
-                />
-              ))}
-            </div>
+            {(() => {
+              const partidos = cumplimiento.partidos ?? [];
+              const total = partidos.length;
+              if (!total) return null;
+              const filas = [
+                { clave: "convocatoria", rotulo: "Convocatoria" },
+                { clave: "horario", rotulo: "Horario" },
+                { clave: "plan", rotulo: "Plan de partido" },
+              ].map((f) => {
+                const con = partidos.filter((p) => !p.faltan.includes(f.clave));
+                return { ...f, n: con.length, ultimo: con[con.length - 1] };
+              });
+              return (
+                <ul className="mt-2 grid gap-1.5" aria-label="Cada documento, en cuántas semanas con partido está">
+                  {filas.map((f) => (
+                    <li key={f.clave} className="grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 text-[13px] sm:grid-cols-[8rem_10rem_minmax(0,1fr)]">
+                      <span className="min-w-0 font-medium text-white/85">{f.rotulo}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
+                          <span
+                            className="block h-full rounded-full"
+                            style={{ width: `${Math.round((f.n / total) * 100)}%`, background: "#C8A96B" }}
+                          />
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums text-white/90">{`${f.n} de ${total}`}</span>
+                      </span>
+                      <span className="col-span-2 min-w-0 text-[12px] text-white/65 [overflow-wrap:anywhere] sm:col-span-1">
+                        {f.ultimo ? (
+                          <button
+                            type="button"
+                            onClick={() => { if (f.ultimo) onSelectWeek?.(f.ultimo.id); }}
+                            className="underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]"
+                          >
+                            {`el último, ${f.ultimo.partido ? f.ultimo.partido.split(" ")[0] : f.ultimo.nombre.toLowerCase()}`}
+                          </button>
+                        ) : (
+                          "ninguno subido con ese nombre"
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
             {(() => {
               const incompletos = (cumplimiento.partidos ?? []).filter((p) => p.faltan.length);
               if (!incompletos.length) return null;
@@ -319,13 +356,15 @@ export default function SeasonHeader({
                         <button
                           type="button"
                           onClick={() => onSelectWeek?.(p.id)}
+                          title="Abre esa semana para subir lo que falta"
                           className="flex min-h-9 w-full min-w-0 items-baseline gap-2 rounded-lg border border-white/10 px-2.5 py-1.5 text-left text-[12.5px] text-white/80 hover:border-[#C8A96B]/50"
                         >
                           <span className="shrink-0 font-semibold text-white/90">{p.nombre}</span>
-                          <span className="min-w-0 flex-1">
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                             {p.partido ? <span className="text-white/70">{`${p.partido} · `}</span> : null}
                             {`falta ${p.faltan.length === 3 ? "todo" : p.faltan.join(" y ")}`}
                           </span>
+                          <span className="shrink-0 text-[12px] font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>Subir →</span>
                         </button>
                       </li>
                     ))}
@@ -572,10 +611,11 @@ export default function SeasonHeader({
             {/* 27/11/2026 (análisis y marketing, ronda 11): la conclusión de la tira, en palabras, antes de las casillas. */}
             {general ? (
               <p className="mt-5 text-[13.5px] font-medium text-white/85">
-                {`${tiraSemanas.length - conMaterial} de ${tiraSemanas.length} semanas sin material`}
+                {/* 05/12/2026 (análisis y marketing): «16 de 23 semanas sin material» repetía la línea de arriba; ahora la base de la tira, las semanas con partido. */}
+                {`${tiraSemanas.filter((s) => s.conPartido).length} de ${tiraSemanas.length} semanas con partido`}
                 {ultimaCon >= 0 && sinSubir >= 2 ? (
                   <span className="font-normal text-white/65">
-                    : sin subidas desde la{" "}
+                    ; sin subidas desde la{" "}
                     <button
                       type="button"
                       onClick={() => onSelectWeek?.(tiraSemanas[ultimaCon].id)}

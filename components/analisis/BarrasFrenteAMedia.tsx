@@ -96,7 +96,9 @@ export function BarrasFrenteAMedia({
           /* 20/11/2026 (ronda 4, marketing): la fila con pocos casos (p. ej. 4 faltas en nuestro campo) también dice «tendencia». */
           const esTendencia = tendencia || Boolean(m.tendencia) || (b != null && b < UMBRAL_MUESTRA);
           const fuerte = j.palabra === "mejor" || j.palabra === "peor";
-          const palabra = j.palabra ? `${j.palabra}${esTendencia ? ", tendencia" : ""}` : "";
+          /* 05/12/2026 (jueces, marketing): «tendencia» en la propia fila también cuando la cifra queda en lo normal, no sólo al pie. */
+          const palabra = j.palabra ? `${j.palabra}${esTendencia ? ", tendencia" : ""}` : esTendencia ? "tendencia" : "";
+          const conBase = b != null && (fuerte || b < UMBRAL_MUESTRA);
           const sentido = m.mejorAlto === true ? "▲ más es mejor" : m.mejorAlto === false ? "▼ menos es mejor" : "estilo, sin veredicto";
 
           return (
@@ -123,11 +125,11 @@ export function BarrasFrenteAMedia({
               </span>
               {/* 20/11/2026 (ronda 4, análisis): la regla junto a cada cifra, no
                   sólo al pie: dentro de la franja de los anteriores es lo normal. */}
-              {rango || (fuerte && b != null) ? (
+              {rango || conBase ? (
                 <span className="text-[11px] leading-snug text-white/60 sm:col-start-2 sm:col-end-5">
                   {rango ? `${fuerte ? "Fuera de lo normal" : "Lo normal"}: de ${f(rango[0])} a ${f(rango[1])} en los ${anteriores} anteriores` : ""}
-                  {rango && fuerte && b != null ? " · " : ""}
-                  {fuerte && b != null ? `sobre ${b} acciones de este partido` : ""}
+                  {rango && conBase ? " · " : ""}
+                  {conBase ? `sobre ${b} ${b === 1 ? "acción" : "acciones"} de este partido${b < UMBRAL_MUESTRA ? " (menos de 15)" : ""}` : ""}
                 </span>
               ) : null}
             </li>

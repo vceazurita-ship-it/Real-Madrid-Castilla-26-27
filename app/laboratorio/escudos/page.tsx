@@ -387,25 +387,39 @@ export default function EscudosPage() {
   | que tienen partido, con sus accesos.
   */
   const [filtro, setFiltro] = useState<"todos" | "jornada" | "rival">("todos");
+  /* El Plan de partido sólo existe contra nuestros rivales: con su ID de la hoja RIVALES. */
+  const jornadasRivales = useJornadasRivales();
+  const planDeGrupo = (equipo: string, fecha?: string) => {
+    const href = enlacesDelRival(jornadasRivales, equipo, fecha).find((e) => e.texto === "Plan de partido")?.href ?? "";
+    return href.includes("?rival=") ? href : "";
+  };
+  /*
+  | 05/12/2026 (marketing): la quiniela va sin el partido del Castilla, así
+  | que nuestro rival de la jornada no salía en ella y su tarjeta quedaba sin
+  | píldora ni «Quiniela», como si fallase. Con la jornada completa (9
+  | partidos, 18 equipos), el único equipo de nuestro grupo (con fila en
+  | RIVALES) que no la juega es el que juega contra nosotros; si hay más de
+  | uno (aplazados), no se adivina.
+  */
+  const partidosJornada = partidosDe(jornada.numero);
+  const fechaJornada = partidosJornada[0]?.fecha ?? "";
   const nuestroNombre = [...jornada.partidos.keys()].find(esNuestro) ?? "";
-  const proximoRival = nuestroNombre ? jornada.partidos.get(nuestroNombre)?.rival ?? "" : "";
+  const deducido = (() => {
+    if (nuestroNombre || partidosJornada.length !== 9) return "";
+    const fuera = escudos.filter((e) => !esNuestro(e.equipo) && !jornada.partidos.has(e.equipo) && planDeGrupo(e.equipo));
+    return fuera.length === 1 ? fuera[0].equipo : "";
+  })();
+  const proximoRival = nuestroNombre ? jornada.partidos.get(nuestroNombre)?.rival ?? "" : deducido;
   const enJornada = escudos.filter((e) => jornada.partidos.has(e.equipo));
   const filtrados =
     filtro === "jornada" ? enJornada : filtro === "rival" ? escudos.filter((e) => e.equipo === proximoRival) : escudos;
   const encontrados = consulta ? filtrados.filter((e) => plano(`${e.equipo} ${nombreOficial(e.equipo)}`).includes(consulta)) : filtrados;
   const conFiltro = Boolean(consulta) || filtro !== "todos";
 
-  /* El Plan de partido sólo existe contra nuestros rivales: con su ID de la hoja RIVALES. */
-  const jornadasRivales = useJornadasRivales();
-  const hrefPlan = proximoRival
-    ? enlacesDelRival(jornadasRivales, proximoRival).find((e) => e.texto === "Plan de partido")?.href ?? "/match-preparation"
-    : "";
+  /* El plan del próximo rival, el de la fila de esta jornada (por su fecha), no la de la otra vuelta. */
+  const hrefPlan = proximoRival ? planDeGrupo(proximoRival, fechaJornada || undefined) || planDeGrupo(proximoRival) || "/match-preparation" : "";
   /* 20/11/2026 (ronda 5): el plan de cualquier rival de nuestro grupo (el que tiene fila en la hoja RIVALES, con su ?rival=ID). */
-  const planDe = (equipo: string) => {
-    if (equipo === proximoRival) return hrefPlan;
-    const href = enlacesDelRival(jornadasRivales, equipo).find((e) => e.texto === "Plan de partido")?.href ?? "";
-    return href.includes("?rival=") ? href : "";
-  };
+  const planDe = (equipo: string) => (equipo === proximoRival ? hrefPlan : planDeGrupo(equipo));
 
   /**
    * Arma el documento.
@@ -802,6 +816,16 @@ export default function EscudosPage() {
                                   >
                                     J{jornada.numero} · {jornada.partidos.get(uno.equipo)?.cuando} · vs {rivalCorto(jornada.partidos.get(uno.equipo)?.rival ?? "")}
                                   </Link>
+                                ) : !esNuestro(uno.equipo) && (uno.equipo === proximoRival || planDe(uno.equipo)) ? (
+                                  /* 05/12/2026 (marketing): donde falta la píldora, el porqué; si no, parecía un fallo. */
+                                  <span
+                                    style={{ color: "#9CC3E6" }}
+                                    className="-mt-1 block max-w-full text-center text-[11.5px] leading-tight opacity-80"
+                                  >
+                                    {uno.equipo === proximoRival
+                                      ? `J${jornada.numero} · vs Castilla: fuera de la quiniela`
+                                      : `No juega la J${jornada.numero} de la quiniela`}
+                                  </span>
                                 ) : null}
                                 {/* 17/11/2026 (marketing): de su partido a su análisis, a un toque. */}
                                 {/* 20/11/2026 (ronda 4, marketing): a 12 px y en oro claro; y su ABP y, si es nuestro rival, el plan. */}

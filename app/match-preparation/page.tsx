@@ -44,7 +44,7 @@ import { comoNombre } from "@/lib/duelos-onces";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { sinErratas } from "@/lib/rivals/erratas";
 import { useAdmin } from "@/hooks/useAdmin";
-import { DUELOS, UMBRAL_DUELO, dueloQueDecide, fraseRecuentoPartes, pesoDelDuelo } from "@/lib/duelos";
+import { DUELOS, UMBRAL_DUELO, dueloQueDecide, fraseRecuentoPartes, pesoDelDuelo, sentidoDeLaConsigna } from "@/lib/duelos";
 import { cargaOrdenRivales } from "@/lib/rivals/orden-calendario";
 import { DESDE, comoNuestro, jornadaProxima, ordenaPartidos, type PartidoCastilla } from "@/lib/castilla/calendario";
 import { cargaCalendario } from "@/hooks/useCalendario";
@@ -1650,9 +1650,17 @@ export default function MatchPreparation() {
         );
 
         const buscado = idPreferido.current ?? enlazado ?? undefined;
+        /* Con sólo `?equipo=` (la Pizarra táctica, 05/12/2026): su partido que viene; si ya se jugó, el último. */
+        const equipoEnlazado = new URLSearchParams(window.location.search).get("equipo") ?? "";
+        const delEquipo = equipoEnlazado && !buscado ? lista.filter((r) => mismoClub(String(r.EQUIPO ?? ""), equipoEnlazado)) : [];
+        const porEquipo =
+          delEquipo.find((r) => {
+            const dias = diasHasta(fechaDe(r), ahoraMismo);
+            return dias !== null && dias >= 0;
+          }) ?? delEquipo[delEquipo.length - 1];
 
         const elegido =
-          lista.find((r) => String(r.ID) === String(buscado)) ?? proximo ?? null;
+          lista.find((r) => String(r.ID) === String(buscado)) ?? porEquipo ?? proximo ?? null;
 
         /* El `?rival=` se queda en la barra y se mantiene al día (ver el
            efecto de abajo): un plan se puede guardar en marcadores y mandar. */
@@ -1832,6 +1840,20 @@ export default function MatchPreparation() {
           ...(rivalActivo ? [{ href: enlacePizarraAbp(rivalActivo), texto: "La rutina en la Pizarra ABP →" }] : []),
         ],
       });
+    } else if (extremosRival?.flojo && /presi[óo]n|ppda/i.test(extremosRival.flojo) && proyeccionJuego?.presion) {
+      /*
+      | UNA FUENTE PARA LA PRESIÓN (05/12/2026, jueces de análisis y fútbol): aquí
+      | salía el PPDA de Wyscout (14,3) y en «Tipo de partido» el de Opta (12,8).
+      | Ahora es el de Opta, el mismo de abajo, y la orden se puede entrenar.
+      */
+      const p = proyeccionJuego.presion;
+      const ppda = p.valor.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+      ideas.push({
+        titulo: "Su punto débil",
+        texto: `Salir jugando desde atrás con calma: nos deja dar ${ppda} pases antes de presionar`,
+        base: `PPDA ${ppda} (pases que deja dar por cada acción defensiva; menos es más presión), ${p.puesto}.º de ${p.de} que más aprieta (${p.proveedor}, temporada); la misma cifra que «Tipo de partido».`,
+        enlaces: [{ href: `/rivals${equipoQ}`, texto: "Cómo llega, en Plantillas →" }],
+      });
     } else if (extremosRival?.flojo)
       ideas.push({
         titulo: "Su punto débil",
@@ -1841,9 +1863,16 @@ export default function MatchPreparation() {
       });
     const duelo = dueloQueDecide(duelosClave?.grupos);
     if (duelo) {
-      const v = Math.abs(duelo.sinBalon ?? 0) > Math.abs(duelo.conBalon ?? 0) ? duelo.sinBalon : duelo.conBalon;
+      /*
+      | UNA CIFRA (05/12/2026, jueces de análisis y fútbol): aquí salía la más
+      | despegada (−33, con nuestro balón) y en la sección Duelos, en /duelos y en
+      | la Pizarra la del momento de la consigna (−21, con su balón). Ahora es la
+      | misma en las cuatro: la del momento de la consigna (`sentidoDeLaConsigna`).
+      */
+      const sentido = sentidoDeLaConsigna(duelo);
+      const v = sentido === "sin" ? duelo.sinBalon : duelo.conBalon;
       const firma = v == null ? "" : ` (${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}: diferencia de percentil; ${v < 0 ? "negativo, ventaja suya" : "positivo, ventaja nuestra"})`;
-      const momento = Math.abs(duelo.sinBalon ?? 0) > Math.abs(duelo.conBalon ?? 0) ? "con su balón" : "con nuestro balón";
+      const momento = sentido === "sin" ? "con su balón" : "con nuestro balón";
       ideas.push({
         titulo: "El duelo que decide",
         texto: duelo.consigna.split(" (")[0],

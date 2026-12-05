@@ -620,7 +620,8 @@ function queHacemosConCentros(
           : bien
             ? ["centra poco pero bien", "cuando centre, tapar al rematador del segundo palo", "defensa del centro con marca al rematador del segundo palo; objetivo: ningún remate suyo en el segundo palo"]
             : ["su peligro no llega por fuera", "cerrar el pase interior antes que el centro", /* 27/11/2026 (ronda 9): el objetivo era su propia media; ahora, la referencia de la liga. */
-              `bloque medio con los pasillos interiores cerrados; objetivo: que no llegue a la mediana de la liga (${cifra1(volumen.mediana, volumen.unidad)} centros por partido; hoy hace ${cifra1(volumen.valor, volumen.unidad)}) sin abrirle el pase por dentro`];
+              /* 05/12/2026 (fútbol): «que no llegue a la mediana» ya estaba cumplido; el objetivo es sostenerlo con lo de dentro cerrado. */
+              `bloque medio con los pasillos interiores cerrados; objetivo: que siga por debajo de la mediana de la liga (${cifra1(volumen.mediana, volumen.unidad)} centros por partido; hoy hace ${cifra1(volumen.valor, volumen.unidad)}) sin que el balón le llegue por dentro`];
 
   const nosCentran: BloqueCentros = {
     rotulo: "Su ataque · cuando nos centran",
@@ -1315,17 +1316,31 @@ export function AbpWyscoutRival({
     | las demás pantallas; el puesto en el mapa se queda como dato.
     */
     const comun = veredictoCentros(aspectos.flatMap((a) => a.filas));
+    /*
+    | 05/12/2026 (jueces de fútbol): «acierto normal» con el 6.º de 20 (P74) y el
+    | punto en «centran poco pero bien» se leía como una contradicción. Si la
+    | regla común no lo da por bueno ni por malo, se dice de qué lado de la
+    | mediana queda (el puesto del mapa) sin llamarlo «bueno».
+    */
+    const pctAcierto = py[con.indexOf(suyo ?? con[0])];
+    const muchos = comun ? comun.muchos : px[con.indexOf(suyo ?? con[0])] >= 50;
+    const arriba = comun ? comun.bien || (!comun.mal && pctAcierto >= 50) : pctAcierto >= 50;
     const deAcierto = comun
       ? comun.bien
         ? "con buen acierto"
         : comun.mal
           ? "con poco acierto"
-          : "con acierto normal"
-      : py[con.indexOf(suyo ?? con[0])] >= 50
+          : pctAcierto >= 67
+            ? "con acierto por encima de la mediana"
+            : pctAcierto <= 33
+              ? "con acierto por debajo de la mediana"
+              : "con acierto normal"
+      : pctAcierto >= 50
         ? "bien"
         : "mal";
+    const enlace = muchos !== arriba ? "pero" : "y";
     const conclusion = suyo
-      ? `${nombreEquipo(suyo.equipo)} centra ${(comun ? comun.muchos : px[con.indexOf(suyo)] >= 50) ? "mucho" : "poco"} y ${deAcierto}: ${puestoEn(suyo.x, con.map((p) => p.x))}.º de ${con.length} en volumen y ${puestoEn(suyo.y, con.map((p) => p.y))}.º en acierto${baseAcierto}`
+      ? `${nombreEquipo(suyo.equipo)} centra ${muchos ? "mucho" : "poco"} ${enlace} ${deAcierto}: ${puestoEn(suyo.x, con.map((p) => p.x))}.º de ${con.length} en volumen y ${puestoEn(suyo.y, con.map((p) => p.y))}.º en acierto${baseAcierto}`
       : `Cuánto centra y con qué acierto, frente a los ${con.length} de la liga`;
     return (
       <div className="mb-4 min-w-0 border-b border-white/10 pb-4">
@@ -1375,6 +1390,7 @@ export function AbpWyscoutRival({
                   {b.rotulo.startsWith("Su ataque") && colectivo && contraste && (
                     <div className="mt-1 space-y-0.5 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-1.5 text-[13px] text-white/75">
                       {/* 27/11/2026 (ronda 9): dos líneas cortas y un veredicto; las citas, plegadas. */}
+                      {/* 05/12/2026 (jueces de análisis y marketing): una línea con la decisión; lo que dice cada uno, plegado. */}
                       <p>
                         <span aria-hidden className="mr-1 font-bold" style={{ color: contraste.coincide === true ? "var(--rmcf-rate-good, #15803D)" : contraste.coincide === false ? "var(--rmcf-rate-low, #DC2626)" : undefined }}>
                           {contraste.coincide === true ? "✓" : contraste.coincide === false ? "≠" : "·"}
@@ -1382,11 +1398,12 @@ export function AbpWyscoutRival({
                         <b className="text-white/85">
                           {contraste.coincide === true ? "El vídeo y Wyscout coinciden" : contraste.coincide === false ? "El vídeo y Wyscout no coinciden" : "Vídeo y Wyscout"}
                         </b>
+                        {contraste.coincide === false ? ": mirar en vídeo desde dónde centra." : "."}
                       </p>
-                      {contraste.scoutDice && <p>«Cómo juega» (vídeo) dice {contraste.scoutDice}.</p>}
-                      <p>Wyscout: {contraste.wyscoutDice}.{contraste.coincide === false ? " Mirar en vídeo desde dónde centra." : ""}</p>
                       <details className="text-[12px] text-white/60">
-                        <summary className="cursor-pointer select-none text-[var(--rmcf-gold-ink,#C8A96B)]">El texto de «Cómo juega»</summary>
+                        <summary className="cursor-pointer select-none text-[var(--rmcf-gold-ink,#C8A96B)]">Qué dice cada uno</summary>
+                        {contraste.scoutDice && <p className="mt-1">«Cómo juega» (vídeo) dice {contraste.scoutDice}.</p>}
+                        <p className="mt-1">Wyscout: {contraste.wyscoutDice}.</p>
                         <p className="mt-1">{colectivo.lineas.map((l) => `${l.rotulo}: «${l.texto}»`).join("; ")}</p>
                       </details>
                       <Link
@@ -1443,6 +1460,9 @@ export function AbpWyscoutRival({
             </div>
           )}
 
+          {/* El mapa y su conclusión, lo primero (05/12/2026, jueces de análisis): antes se abría con dos tarjetas de texto. */}
+          {mapaCentros}
+
           {centros && centros.bloques.length > 0 && (
             /*
             | Arriba del todo (30/10/2026): la acción antes que las cifras.
@@ -1453,17 +1473,18 @@ export function AbpWyscoutRival({
               {/* Con el mapa debajo, un solo titular: el del mapa, con esta base (17/11/2026, ronda 19, jueces de fútbol). */}
               {centros.titular && !mapaCentros && <p className="text-base font-semibold text-white md:text-lg">{centros.titular}</p>}
               {/* 20/11/2026 (jueces, ronda 5): «Qué hacemos» de los centros encima del mapa de dos ejes. */}
-              {centros.bloques.map((b) => (
-                <div key={b.rotulo} className="rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] px-3 py-2">
-                  {pintaBloque(b)}
-                </div>
-              ))}
+              {/* Dos columnas, cada una con su rótulo (05/12/2026, jueces de análisis): «cuando nos centran» y «cuando les centramos» se leían al revés. */}
+              <div className={`grid gap-3 ${centros.bloques.length > 1 ? "md:grid-cols-2" : ""}`}>
+                {centros.bloques.map((b) => (
+                  <div key={b.rotulo} className="min-w-0 rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] px-3 py-2">
+                    {pintaBloque(b)}
+                  </div>
+                ))}
+              </div>
               <p className="text-[12px] text-white/55">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</p>
             </div>
           )}
 
-          {/* El mapa, lo primero que se ve (16/11/2026, ronda 18): antes iba al final del panel. */}
-          {mapaCentros}
 
           {defensaCorner && lado !== "ofensivo" && (
             <p className="mb-4 border-b border-white/10 pb-3 text-sm text-white/85">

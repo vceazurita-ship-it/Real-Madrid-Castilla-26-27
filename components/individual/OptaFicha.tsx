@@ -26,7 +26,7 @@
 | partido y cada gol a su vídeo.
 */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
 
@@ -393,7 +393,8 @@ function Temporadas({ datos, yo, nombre, apodo }: { datos: DatosOpta; yo: Fila; 
 /*  LA PESTAÑA                                                         */
 /* ------------------------------------------------------------------ */
 
-export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: string; alIr?: (pestana: "mejora" | "tendencia") => void }) {
+/** Lo de Opta del Castilla y su fila (la pestaña Opta y sus goles en Vídeos). */
+function useOptaJugador(nombre: string, apodo?: string) {
   const { docs, cargando } = useDocsOpta<[MetaOpta, TablaOpta, TablaOpta, TablaOpta]>(DOCS_OPTA.meta, DOCS_OPTA.jugadores, DOCS_OPTA.castilla, DOCS_OPTA.castillaPartidos);
   const [meta, tJugadores, tCastilla, tCastillaPartidos] = docs;
 
@@ -411,6 +412,59 @@ export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: str
     [meta, tJugadores, tCastilla, tCastillaPartidos],
   );
   const yo = useMemo(() => casaOpta(nombre, apodo, datos.jugadores.filter((f) => f.teamId === CASTILLA_OPTA)), [nombre, apodo, datos.jugadores]);
+  return { cargando, meta, datos, yo };
+}
+
+/**
+ * SUS GOLES EN VÍDEO (05/12/2026, expertos r1: «incluir aquí el vídeo de sus
+ * goles»). Arriba de la pestaña Vídeos: cada gol suyo de Opta con su rival,
+ * su minuto y su xG, a un toque del vídeo (nuestro corte de B2 o ProVision en
+ * ese segundo), y cuántos partidos suyos tiene Opta. Sin goles, no sale.
+ */
+export function GolesEnVideo({ nombre, apodo, onCuenta }: { nombre: string; apodo?: string; onCuenta?: (n: number) => void }) {
+  const { cargando, datos, yo } = useOptaJugador(nombre, apodo);
+  const { remates, cargando: cargaRemates } = useRemates(datos);
+  const clip = useEnlaceClipOpta();
+  const id = String(yo?.playerId ?? "");
+  const goles = useMemo(
+    () => (id ? remates.filter((r) => r.tiradorId === id && r.gol).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.parte - a.parte || b.segundo - a.segundo) : []),
+    [remates, id],
+  );
+  const conVideo = goles.map((g) => ({ g, href: clip(g, "shots") })).filter((x): x is { g: Remate; href: string } => Boolean(x.href));
+  const listo = !cargando && !cargaRemates;
+  const cuenta = listo ? conVideo.length : null;
+  useEffect(() => {
+    if (cuenta != null) onCuenta?.(cuenta);
+  }, [cuenta, onCuenta]);
+  if (!listo || !conVideo.length) return null;
+  const jugados = new Set(datos.castillaPartidos.filter((f) => String(f.playerId ?? "") === id && (num(f.Min) ?? 0) > 0).map((f) => String(f.partido ?? ""))).size;
+
+  return (
+    <section className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.05] p-4">
+      <h4 className="text-sm font-semibold text-white">
+        Sus goles en vídeo · {conVideo.length}
+        {jugados ? <span className="font-normal text-white/60"> en {jugados} partidos con Opta</span> : null}
+      </h4>
+      <p className="text-[11px] text-white/55">Cada gol, con el minuto y su xG (la probabilidad de gol del remate). Fuente: Opta.</p>
+      <ul className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {conVideo.map(({ g, href }) => (
+          <li key={`${g.partido}-${g.parte}-${g.segundo}`} className="min-w-0">
+            <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] min-w-0 items-center gap-2 rounded-xl border border-white/12 bg-black/10 px-3 py-2 transition hover:border-[#C8A96B]/60">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold text-black" style={{ background: ORO }} aria-hidden>▶</span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-semibold text-white [overflow-wrap:anywhere]">{g.rival || "Gol"} · {g.minuto}′</span>
+                <span className="block text-[11px] text-white/55">{fechaCorta(g.fecha)} · xG {coma(g.xG, 2)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function OptaFicha({ nombre, apodo, alIr }: { nombre: string; apodo?: string; alIr?: (pestana: "mejora" | "tendencia") => void }) {
+  const { cargando, meta, datos, yo } = useOptaJugador(nombre, apodo);
   /* 05/12/2026: se piden aquí (y no al abrir el bloque) para saber si hay algo que pintar; si no, el bloque no sale. */
   const { remates: todosRemates, cargando: cargaRemates } = useRemates(datos);
   const { acciones, cargando: cargaAcciones } = useAcciones(datos);

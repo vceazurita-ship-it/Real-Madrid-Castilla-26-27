@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { ChevronRight, History, Trophy, Users } from "lucide-react";
 
 import { EscudoDeTira, EscudoEquipo } from "@/components/rivals/EscudoEquipo";
+import { useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 import { CuentaAtras } from "@/components/portada/CuentaAtras";
 import { DiaRapido } from "@/components/portada/DiaRapido";
 import { VideosDelRival } from "@/components/portada/VideosDelRival";
@@ -526,6 +527,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
                 <div key={i} className="h-[69px] min-w-0 animate-pulse rounded-xl border border-white/[0.08] bg-white/[0.03]" />
               ))}
             </div>
+            <div className="mt-1.5 h-4" />
             <div className="mt-3 h-[33px]" />
           </div>
         )}
@@ -605,6 +607,11 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
               })}
             </div>
             </div>
+
+            {/* 05/12/2026 (análisis): la leyenda de la tira, en una línea. */}
+            <p className="mt-1.5 text-[12px] leading-snug text-white/60">
+              MD = día de partido · MD-2, dos días antes · MD+1, el día después · toca un día para su sesión o un seguimiento
+            </p>
 
             {/* 30/10/2026 (fútbol): el botón dice qué toca —«Hoy MD-1 ·
                 Activación + ABP ofensivo»— con lo escrito en la hoja de
@@ -838,6 +845,21 @@ function Escudos({
   escudoRival?: string;
   cargando: boolean;
 }) {
+  /*
+  | 05/12/2026 (análisis y fútbol): sin escudo en la jornada salía una «R»
+  | suelta (la de «Real Jaén»). Ahora se busca en la tabla de escudos de la
+  | categoría y, si tampoco está, van las iniciales del club («RJ»).
+  */
+  const escudoDe = useEscudoDe();
+  const rival = proximo?.rival ?? "";
+  const escudo = escudoRival || (rival ? escudoDe(rival) ?? undefined : undefined);
+  const iniciales = rival
+    .split(/\s+/)
+    .filter((p) => p && !/^(de|del|la|el|y|c\.?f\.?|c\.?d\.?|u\.?d\.?|s\.?d\.?|f\.?c\.?|club)$/i.test(p))
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join("");
+
   return (
     <div className="flex shrink-0 items-center gap-3">
       <span className="flex h-[72px] w-[72px] items-center justify-center rounded-2xl border border-[#D8B45A]/30 bg-white/[0.04] shadow-[0_0_56px_rgba(216,180,90,0.22)] sm:h-[96px] sm:w-[96px]">
@@ -851,13 +873,17 @@ function Escudos({
       <span className="flex h-[72px] w-[72px] items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] sm:h-[96px] sm:w-[96px]">
         {cargando ? (
           <span className="h-12 w-12 animate-pulse rounded-full bg-white/10" />
-        ) : (
+        ) : escudo ? (
           <EscudoEquipo
-            nombre={proximo?.rival ?? "?"}
-            escudo={escudoRival}
+            nombre={rival || "?"}
+            escudo={escudo}
             lado={52}
             className="!border-0 !bg-transparent text-[22px]"
           />
+        ) : (
+          <span aria-hidden className="fuente-club text-[26px] font-bold tracking-wide text-white/70">
+            {iniciales || "?"}
+          </span>
         )}
       </span>
     </div>

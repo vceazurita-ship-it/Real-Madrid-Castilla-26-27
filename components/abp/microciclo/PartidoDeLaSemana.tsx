@@ -254,15 +254,16 @@ export function PartidoDeLaSemana({
           )}
         </p>
 
+        {/* 05/12/2026 (jueces): la base del objetivo, a la vista y con la cuenta
+            (90-100′ × 4/6 = 60-67′); lo demás sigue plegado. */}
         {objetivo.diasEntreno ? (
-          <details className="mt-0.5 text-[11px] text-white/50">
-            <summary className="cursor-pointer select-none underline-offset-2 hover:underline">De dónde sale el objetivo</summary>
-            <p className="mt-1 leading-snug">
-              Lo fija el cuerpo técnico: 90-100′ de balón parado en una semana de 6 días de sesión
-              {objetivo.diasEntreno < 6 ? `; con ${objetivo.diasEntreno} ${objetivo.diasEntreno === 1 ? "día" : "días"}, su parte: ${objetivo.minimo}-${objetivo.maximo}′` : ""}.
-              {mediaMinutos ? ` Media de ${mediaMinutos.n} ${mediaMinutos.n === 1 ? "micro anterior" : "micros anteriores"}: ${mediaMinutos.valor}′.` : ""}
-            </p>
-          </details>
+          <p className="mt-0.5 text-[11px] leading-snug tabular-nums text-white/55 [overflow-wrap:anywhere]">
+            Base: 90-100′ en 6 días de sesión (cuerpo técnico)
+            {objetivo.diasEntreno < 6
+              ? ` × ${objetivo.diasEntreno}/6 = ${objetivo.minimo}-${objetivo.maximo}′`
+              : ""}
+            {mediaMinutos ? ` · media de ${mediaMinutos.n} ${mediaMinutos.n === 1 ? "micro anterior" : "micros anteriores"}: ${mediaMinutos.valor}′` : ""}
+          </p>
         ) : null}
 
         <div

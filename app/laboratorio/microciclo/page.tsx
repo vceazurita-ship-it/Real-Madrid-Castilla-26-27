@@ -219,7 +219,8 @@ function BarrasSemana({
   if (!cargaMd || !dias.length) return null;
 
   const filas = dias.map((d) => {
-    const c = !d.esPartido ? cargaMd.get(normalizaMd(d.md)) : undefined;
+    /* 05/12/2026: el MD+1 con la media de los MD+1 (la misma que su tarjeta). */
+    const c = !d.esPartido ? cargaMd.get(normalizaMd(d.fecha === fechaPost ? "MD+1" : d.md)) : undefined;
 
     return { ...d, libre: libres.has(d.fecha), ua: c && !libres.has(d.fecha) ? c.ua : 0, base: c?.ua ?? 0, n: c?.n ?? 0 };
   });
@@ -500,7 +501,9 @@ function TiraDias({
     <div className={`${plegadas ? "hidden sm:grid" : "grid"} w-full grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}>
       {dias.map((uno) => {
         const libre = libres.has(uno.fecha);
-        const carga = !uno.esPartido ? cargaMd?.get(normalizaMd(uno.md)) : undefined;
+        /* 05/12/2026 (jueces): el día después del partido lleva la media de los MD+1, no la del MD que tenga en la hoja («≈ 295 UA · 4 MD-5» en un MD+1). */
+        const mdCarga = uno.fecha === fechaPost ? "MD+1" : uno.md;
+        const carga = !uno.esPartido ? cargaMd?.get(normalizaMd(mdCarga)) : undefined;
         const maxCarga = Math.max(1, ...[...(cargaMd?.values() ?? [])].map((c) => c.ua));
 
         return (
@@ -531,7 +534,7 @@ function TiraDias({
             </p>
             {/* La carga media de ese MD en la temporada; atenuada si el día va libre. */}
             {carga ? (
-              <div className={`mt-1.5 ${libre ? "opacity-40" : ""}`} title={`${uno.md}: ${carga.ua} UA de media en ${carga.n} días de la temporada`}>
+              <div className={`mt-1.5 ${libre ? "opacity-40" : ""}`} title={`${mdCarga}: ${carga.ua} UA de media en ${carga.n} días de la temporada`}>
                 <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-[#C8A96B]" style={{ width: `${(100 * carga.ua) / maxCarga}%` }} />
                 </div>
@@ -539,7 +542,7 @@ function TiraDias({
                 <p className="mt-0.5 text-[12px] tabular-nums text-white/60">
                   {/* 27/11/2026 (jueces): «19 de 19» y «media de 20 MD-1» no son la misma población; se dice cuál es cada una. */}
                   {/* 27/11/2026 (marketing, ronda 9): la base, una vez debajo de la rejilla; aquí sólo la cifra y cuántos días. */}
-                  ≈ {carga.ua} UA <span className="text-white/50">· {carga.n} {uno.md}</span>
+                  ≈ {carga.ua} UA <span className="text-white/50">· {carga.n} {mdCarga}{carga.n < 5 ? " · tendencia" : ""}</span>
                 </p>
               </div>
             ) : null}
@@ -1900,6 +1903,20 @@ export default function EditorMicrocicloPage() {
   */
   const cargaMd = useMemo(() => {
     const porDia = new Map<string, DiaConCarga>();
+    /* 05/12/2026 (jueces): el día siguiente a un partido cuenta como MD+1, para que la barra del MD+1 tenga su propia media. */
+    const partidos = new Set<string>();
+
+    for (const t of registro?.tareas ?? []) {
+      if (esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal })) {
+        const f = fechaIsoDeHoja(t.fecha);
+        if (f) partidos.add(f);
+      }
+    }
+    const despuesDePartido = (fecha: string) => {
+      if (!fecha) return false;
+      const antes = new Date(Date.parse(`${fecha}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+      return partidos.has(antes);
+    };
 
     for (const t of registro?.tareas ?? []) {
       if (!t.md.trim() || !(t.carga > 0)) continue;
@@ -1907,7 +1924,7 @@ export default function EditorMicrocicloPage() {
 
       const fecha = fechaIsoDeHoja(t.fecha);
       const clave = `${t.micro}|${fecha || t.fecha}`;
-      const uno = porDia.get(clave) ?? { fecha, md: normalizaMd(t.md), ua: 0 };
+      const uno = porDia.get(clave) ?? { fecha, md: despuesDePartido(fecha) ? "MD+1" : normalizaMd(t.md), ua: 0 };
 
       uno.ua += t.carga;
       porDia.set(clave, uno);
@@ -1920,9 +1937,11 @@ export default function EditorMicrocicloPage() {
   /* La carga de la semana con los días marcados de entreno, a la media de su MD. */
   const cargaSemana = useMemo(() => {
     const entreno = diasPlan.filter((d) => !d.esPartido && !libresMarcados.has(d.fecha));
-    const conCifra = entreno.filter((d) => cargaMd.has(normalizaMd(d.md)));
+    /* 05/12/2026: el MD+1 con la media de los MD+1, como en su tarjeta. */
+    const mdDe = (d: (typeof diasPlan)[number]) => normalizaMd(d.postPartido ? "MD+1" : d.md);
+    const conCifra = entreno.filter((d) => cargaMd.has(mdDe(d)));
 
-    return conCifra.length ? { ua: conCifra.reduce((s, d) => s + (cargaMd.get(normalizaMd(d.md))?.ua ?? 0), 0), dias: conCifra.length, de: entreno.length } : null;
+    return conCifra.length ? { ua: conCifra.reduce((s, d) => s + (cargaMd.get(mdDe(d))?.ua ?? 0), 0), dias: conCifra.length, de: entreno.length } : null;
   }, [diasPlan, libresMarcados, cargaMd]);
 
   /* La frase de la propuesta, con su base: «entrenar MD-4, MD-3, MD-2 y MD-1, como en la mayoría de 21 semanas de liga». */

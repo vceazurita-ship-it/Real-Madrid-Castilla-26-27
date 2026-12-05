@@ -651,6 +651,31 @@ export default function MicroCalendar() {
   }, [sessionDays, tasksByDay, active]);
 
   /*
+  | LA FASE DEL MES (05/12/2026, jueces): con un mes sin minutos en la hoja el
+  | titular decía «0′» y «0 UA». Ahora dice lo que sí hay: la fase que más
+  | días colorea («sobre todo ofensiva, 2 de 4 días»), con la misma regla del
+  | fondo de la casilla. Con un solo día no hay «sobre todo».
+  */
+  const faseMes = useMemo(() => {
+    const cuenta = new Map<string, number>();
+    let dias = 0;
+
+    sessionDays.forEach((key) => {
+      const date = parseDateKey(key);
+      if (date.getMonth() !== active.month || date.getFullYear() !== active.year) return;
+      const tareas = (tasksByDay.get(key) ?? []).filter((t) => !esFilaDePartido(filaDeCuenta(t)));
+      if (!tareas.length) return;
+      dias += 1;
+      const tema = faseDelDia(tareas);
+      if (tema) cuenta.set(tema.label, (cuenta.get(tema.label) ?? 0) + 1);
+    });
+
+    const [label, n] = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+
+    return dias >= 2 && n >= 2 ? `sobre todo ${label.toLowerCase()} (${n} de ${dias} días)` : "";
+  }, [sessionDays, tasksByDay, active]);
+
+  /*
   | LA CARGA DEL MES, PRIMERO EN BARRAS (17/11/2026, jueces): una barra por
   | entreno hecho del mes (UA = suma de la «Carga Ponderada» de sus tareas,
   | sin el partido), coloreada por su MD, con la marca de la media de ese MD en
@@ -894,9 +919,14 @@ export default function MicroCalendar() {
 
       return `${MONTHS[active.month]}: ${fisica}${cognitiva} que ${mesAntes}${pocos ? " · tendencia" : ""}`;
     }
+    /* 05/12/2026 (jueces): sin carga que comparar, lo que hay: entrenos hechos, tareas y la fase que más se trabajó. */
+    const n = monthStats.hechosVista > 0 ? monthStats.hechosVista : monthStats.sesiones;
+    const que = monthStats.hechosVista > 0 ? (n === 1 ? "entreno hecho" : "entrenos hechos") : n === 1 ? "entreno planificado" : "entrenos planificados";
     return [
-      `${MONTHS[active.month]}: ${monthStats.sesiones} ${monthStats.sesiones === 1 ? "entreno" : "entrenos"}`,
+      `${MONTHS[active.month]}: ${n} ${que}`,
+      monthStats.tareas > 0 ? `${monthStats.tareas} ${monthStats.tareas === 1 ? "tarea" : "tareas"}` : "",
       monthStats.minutos > 0 ? formatMinutes(monthStats.minutos) : "",
+      faseMes,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -910,7 +940,7 @@ export default function MicroCalendar() {
     /* 27/11/2026 (jueces): la base real, también cuando hay entrenos hechos que la hoja aún no tiene con minutos («12 hechos, 8 con minutos»). */
     const partesEntrenos = [
       monthStats.planificados > 0 || monthStats.hechosVista > monthStats.hechos ? `${monthStats.hechosVista} ${monthStats.hechosVista === 1 ? "hecho" : "hechos"}` : "",
-      monthStats.hechosVista > monthStats.hechos ? `${monthStats.hechos} con minutos en la hoja` : "",
+      monthStats.hechosVista > monthStats.hechos && monthStats.hechos > 0 ? `${monthStats.hechos} con minutos en la hoja` : "",
       monthStats.planificados > 0 ? `${monthStats.planificados} ${monthStats.planificados === 1 ? "planificado" : "planificados"}` : "",
     ].filter(Boolean);
     const entrenos = `${monthStats.sesiones} ${monthStats.sesiones === 1 ? "entreno" : "entrenos"}${partesEntrenos.length ? ` (${partesEntrenos.join(", ")})` : ""}`;
@@ -925,6 +955,26 @@ export default function MicroCalendar() {
         : "";
     return [entrenos, volumen, base].filter(Boolean).join(" · ");
   })();
+
+  /*
+  | UN SOLO «PLANIFICAR LA SEMANA» (05/12/2026, marketing): salía en cada
+  | semana vacía. Ahora sólo en el primer día, desde hoy, de una semana de
+  | partido sin tareas en la hoja.
+  */
+  const primerDiaPorPlanificar = useMemo(() => {
+    if (!hoyComun) return "";
+    const d = parseDateKey(hoyComun);
+
+    for (let i = 0; i < 120; i += 1) {
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const md = mdALaVista(key, fechasPartido, hoyComun);
+
+      if (md && md !== "MD+1" && !(tasksByDay.get(key)?.length) && !partidoDelDia.get(key)?.rival) return key;
+      d.setDate(d.getDate() + 1);
+    }
+
+    return "";
+  }, [hoyComun, fechasPartido, tasksByDay, partidoDelDia]);
 
   const selectedDate = selectedKey ? parseDateKey(selectedKey) : null;
   const selectedIndex = selectedKey ? sessionDays.indexOf(selectedKey) : -1;
@@ -1034,8 +1084,11 @@ export default function MicroCalendar() {
           <CalendarStat
             label="Entrenos"
             value={monthStats.sesiones}
-            hint={`${monthStats.planificados > 0 ? `${monthStats.hechosVista} ${monthStats.hechosVista === 1 ? "hecho" : "hechos"} y ${monthStats.planificados} ${monthStats.planificados === 1 ? "planificado" : "planificados"} · ` : ""}${monthStats.hechosVista > monthStats.hechos ? `${monthStats.hechos} con minutos en la hoja · ` : ""}${monthStats.partidos ? `+ ${monthStats.partidos} ${monthStats.partidos === 1 ? "partido" : "partidos"} · ` : ""}${monthStats.tareas} tareas de entreno en ${MONTHS[active.month].toLowerCase()}`}
+            hint={`${monthStats.planificados > 0 ? `${monthStats.hechosVista} ${monthStats.hechosVista === 1 ? "hecho" : "hechos"} y ${monthStats.planificados} ${monthStats.planificados === 1 ? "planificado" : "planificados"} · ` : ""}${monthStats.hechosVista > monthStats.hechos && monthStats.hechos > 0 ? `${monthStats.hechos} con minutos en la hoja · ` : ""}${monthStats.partidos ? `+ ${monthStats.partidos} ${monthStats.partidos === 1 ? "partido" : "partidos"} · ` : ""}${monthStats.tareas} tareas de entreno en ${MONTHS[active.month].toLowerCase()}`}
           />
+          {/* 05/12/2026 (jueces): sin minutos en la hoja no hay volumen ni carga que enseñar; «0′» y «0 UA» no se pintan. */}
+          {monthStats.hechos > 0 ? (
+          <>
           <CalendarStat
             label="Volumen"
             value={formatMinutes(monthStats.minutos)}
@@ -1055,6 +1108,8 @@ export default function MicroCalendar() {
             value={<>{monthStats.cognitivaMedia} <span className="text-sm font-medium text-white/55">UA</span></>}
             hint={`UA = minutos × demanda cognitiva (1-10) · media de ${baseDelMes}${frente(monthStats.cognitivaMedia, mesPrevio.stats.cognitivaMedia)}`}
           />
+          </>
+          ) : null}
         </>
       }
       renderDay={({ key }) => {
@@ -1121,14 +1176,7 @@ export default function MicroCalendar() {
           | tienen tareas no se quedan mudos: el primero de ellos (desde hoy)
           | lleva «Planificar la semana →» al creador de microciclos.
           */
-          const ayer = (() => {
-            const d = parseDateKey(key);
-            d.setDate(d.getDate() - 1);
-
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          })();
-          const ayerVacioEnSemana = !(tasksByDay.get(ayer)?.length) && ayer >= (hoyComun || "") && Boolean(mdALaVista(ayer, fechasPartido, hoyComun)) && mdALaVista(ayer, fechasPartido, hoyComun) !== "MD+1";
-          const planificar = enSemana && Boolean(hoyComun) && key >= (hoyComun || "") && !ayerVacioEnSemana;
+          const planificar = enSemana && key === primerDiaPorPlanificar;
 
           return libre || enSemana || trasPartido
             ? {
@@ -1799,7 +1847,7 @@ function EnlacesRivalCasilla({
   fecha: string;
   onClick: (e: { stopPropagation: () => void }) => void;
 }) {
-  const enlaces = enlacesDelRival(jornadas, rival, fecha).filter((e) => e.texto === "Su balón parado" || e.texto === "Sus goles en vídeo");
+  const enlaces = enlacesDelRival(jornadas, rival, fecha).filter((e) => e.texto === "Su balón parado" || e.texto === "Sus goles en vídeo" || e.texto === "Ficha del rival");
 
   if (!enlaces.length) return null;
 

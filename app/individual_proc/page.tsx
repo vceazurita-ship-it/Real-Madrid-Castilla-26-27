@@ -1648,7 +1648,8 @@ export default function DashboardSeguimiento() {
               <div className="mt-7 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
                 <StatCard
                   icon={MessageSquareText}
-                  title="Seguimientos"
+                  /* 05/12/2026 (análisis): el periodo en el título de cada tarjeta. */
+                  title={`Seguimientos · ${filters.month || filters.week ? "periodo elegido" : "temporada"}`}
                   value={totalSessions}
                   /* 29/10/2026: una sola base por tarjeta: aquí registros (y
                      cuántos de ellos llevan feedback); los jugadores van en
@@ -1675,7 +1676,7 @@ export default function DashboardSeguimiento() {
 
                 <StatCard
                   icon={Users}
-                  title="Con seguimiento"
+                  title={`Con seguimiento · ${filters.month || filters.week ? "periodo elegido" : "temporada"}`}
                   value={`${cubiertos} de ${squadSize}`}
                   /* 27/11/2026 (marketing, ronda 10): una línea; la media, al pasar el ratón. */
                   base={`mediana de ${cm(medianaPorJugador)} registros por jugador`}
@@ -1717,7 +1718,7 @@ export default function DashboardSeguimiento() {
 
                 <StatCard
                   icon={Target}
-                  title="Individualización"
+                  title={`Individualización · ${filters.month || filters.week ? "periodo elegido" : "temporada"}`}
                   value={`${cm(individualShare)} %`}
                   /* 30/10/2026: es la MODALIDAD (individual frente a grupal), no
                      el foco del objetivo; podía coincidir con «Defensivo». */
@@ -2761,6 +2762,9 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
       {/* 04/12/2026 (S23): el detalle largo («ninguno de sus 3 últimos registros…») ensanchaba la página a 547 px: ahora salta de línea. */}
       <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {!comun && <span className="min-w-0 text-[11px] tabular-nums text-white/60">{j.detalle}</span>}
+        {/* 05/12/2026 (análisis y marketing): también su calendario de
+            seguimiento, con él ya elegido; el nombre sigue abriendo la ficha. */}
+        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["calendario"]} compacto />
         <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["registrar"]} />
       </span>
     </li>

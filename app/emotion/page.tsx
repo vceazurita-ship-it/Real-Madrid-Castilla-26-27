@@ -572,6 +572,13 @@ export default function EmotionPage() {
                       cómo ha cambiado desde la evaluación anterior. Más abajo
                       se cambia quién entra en cada radar.
                     </p>
+                    {caducada && (
+                      <p className="mt-1.5 leading-relaxed">
+                        Con la valoración de hace 14 días o más, el resumen de la plantilla
+                        y los perfiles por línea van atenuados y sus cifras se leen como
+                        referencia; el once del campo sigue en color para leerlo de un vistazo.
+                      </p>
+                    )}
                   </details>
 
                   {/* 10/11/2026: la conclusión antes de los radares: línea más alta,
@@ -583,21 +590,21 @@ export default function EmotionPage() {
                   {/* 27/11/2026 (ronda 9, los tres jueces): con la valoración
                       caducada, un banner arriba con el día límite y «Valorar
                       ahora» como acción principal. */}
+                  {/* 05/12/2026 (análisis y marketing): una franja fina, no un
+                      bloque rojo que domina el primer pantallazo; el detalle de
+                      la base va en «Cómo leerlo» y el once sigue en color. */}
                   {caducada && (
-                    <div className={`mt-3 flex max-w-2xl flex-col gap-2 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${limiteValorar?.vencida ? "border-red-500/60 bg-red-500/10" : "border-amber-500/50 bg-amber-500/10"}`}>
-                      <p className={`min-w-0 text-sm leading-snug ${limiteValorar?.vencida ? "text-red-200 [:root[data-theme=light]_&]:text-red-900" : "text-amber-200 [:root[data-theme=light]_&]:text-amber-900"}`}>
-                        {/* 27/11/2026 (marketing, ronda 10): una línea, con el día límite. */}
-                        <span className="font-semibold">A revisar: valoración del {fechaCorta}, hace {diasDesdeValoracion} días.</span>{" "}
-                        {limiteValorar ? limiteValorar.texto : "Valorar de nuevo antes del próximo partido."}
-                        {/* 27/11/2026 (los dos jueces, ronda 11): el único sitio con la fecha; los gráficos, en gris hasta renovar. */}
-                        <span className="block text-xs opacity-80">Hasta renovarla, los gráficos van en gris y sus cifras se leen como referencia.</span>
+                    <div className={`mt-3 flex max-w-2xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border-l-4 px-3 py-1.5 ${limiteValorar?.vencida ? "border-red-500/70 bg-red-500/[.07]" : "border-amber-500/70 bg-amber-500/[.07]"}`}>
+                      <p className={`min-w-0 flex-1 text-xs leading-snug [overflow-wrap:anywhere] ${limiteValorar?.vencida ? "text-red-200 [:root[data-theme=light]_&]:text-red-900" : "text-amber-200 [:root[data-theme=light]_&]:text-amber-900"}`}>
+                        <span className="font-semibold">Valoración del {fechaCorta}, hace {diasDesdeValoracion} días:</span>{" "}
+                        {limiteValorar ? limiteValorar.texto : "valorar de nuevo antes del próximo partido."}
                       </p>
                       <button
                         type="button"
                         onClick={() => setEditando(true)}
                         disabled={loading || estadoDoc === "loading"}
                         data-export-hide
-                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#C8A96B] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
+                        className="inline-flex min-h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#C8A96B] px-3 py-1 text-xs font-bold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
                       >
                         <Pencil size={13} />
                         Valorar ahora →
@@ -776,6 +783,16 @@ export default function EmotionPage() {
               />
             )}
 
+            {/* 05/12/2026 (análisis y marketing): los seis radares ya están en el
+                campo; esta segunda lectura (en grande y con el cambio de quién
+                entra en cada radar) va plegada para no alargar la pantalla tres
+                alturas. Se conserva entera: los seis radares son petición del analista. */}
+            <details id="perfiles-por-linea" className="group scroll-mt-24">
+              <summary className="mb-4 flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/80 transition hover:border-[#C8A96B]/40 [:root[data-theme=light]_&]:border-slate-300 [&::-webkit-details-marker]:hidden" data-export-hide>
+                <span className="min-w-0 [overflow-wrap:anywhere]">Perfiles por línea en grande · cambiar quién entra en cada radar</span>
+                <span className="text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:hidden">Abrir</span>
+                <span className="hidden text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:inline">Plegar</span>
+              </summary>
             {/* ---------------------------------------------- Escala */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[11px] uppercase tracking-[.25em] text-white/40">
@@ -805,8 +822,7 @@ export default function EmotionPage() {
 
             {/* ---------------------------------------------- Radares */}
             <div
-              id="perfiles-por-linea"
-              className={`scroll-mt-24 rounded-[34px] border border-white/10 bg-[#08131F]/60 p-4 sm:p-5 lg:p-6 [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white/80 ${caducada ? "grayscale-[.85]" : ""}`}
+              className={`rounded-[34px] border border-white/10 bg-[#08131F]/60 p-4 sm:p-5 lg:p-6 [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white/80 ${caducada ? "grayscale-[.85]" : ""}`}
             >
               {/* Sin imagen de campo detrás (26/10/2026): ensuciaba los radares y los chips. */}
               {/* 08/11/2026 (jueces): las seis líneas se solapan a propósito (petición
@@ -832,6 +848,7 @@ export default function EmotionPage() {
                 ))}
               </div>
             </div>
+            </details>
 
             {/* ------------------------------------- Leyenda de los ejes */}
             <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

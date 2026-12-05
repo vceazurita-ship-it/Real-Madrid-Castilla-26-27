@@ -243,7 +243,8 @@ export function ClavesDelPartido({
     const p2 = ellos("SOG");
     claves.push({
       id: "ocasiones",
-      rotulo: "Ocasiones",
+      /* 05/12/2026 (jueces, análisis): la fuente en el mismo sitio en las tres claves («· Opta», «· del vídeo»). */
+      rotulo: "Ocasiones · Opta",
       titular,
       /* Ronda 23: el titular ya dice resultado y goles esperados; el detalle, los remates que los sostienen. */
       detalle:
@@ -301,7 +302,7 @@ export function ClavesDelPartido({
     const v = a1 <= 1 ? a1 * 100 : a1;
     claves.push({
       id: "aereo",
-      rotulo: "Duelo aéreo",
+      rotulo: "Duelo aéreo · Opta",
       titular: `Ganamos el ${coma(v)} % de los duelos aéreos`,
       tono: v >= 55 ? "bien" : v <= 45 ? "mal" : "neutro",
       dibujo: <DosBarras a={v} b={100 - v} rotA="Castilla" rotB={rival} texto={(x) => `${coma(x)} %`} />,

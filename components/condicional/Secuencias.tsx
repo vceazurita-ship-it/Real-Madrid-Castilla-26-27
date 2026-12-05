@@ -512,14 +512,14 @@ const OPCIONES_FASE: { k: string; t: string; fs: Fase[] }[] = [
   { k: "TODAS", t: "Todas las fases", fs: [...FASES] },
 ];
 
-export function VistaSecuencias({ p, abre }: { p: PartidoCondicional; abre: (id: string) => void }) {
+export function VistaSecuencias({ p, abre, unSolo = false }: { p: PartidoCondicional; abre: (id: string) => void; unSolo?: boolean }) {
   const { docs: [doc], cargando } = useDocsOpta<[DocSecuencias]>(`condicional:secuencias:${p.partido}`);
   if (cargando && !doc) return <EsqueletoPantalla titulo="las jugadas" />;
   if (!doc?.secuencias?.length) return <EstadoVacio icon={Clapperboard} titulo="Las jugadas de este partido aún no están cortadas" texto="Se cortan solas la próxima vez que se procese su carpeta de CONDICIONAL." />;
-  return <Jugadas p={p} doc={doc} abre={abre} />;
+  return <Jugadas p={p} doc={doc} abre={abre} unSolo={unSolo} />;
 }
 
-function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; abre: (id: string) => void }) {
+function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecuencias; abre: (id: string) => void; unSolo: boolean }) {
   /* Empieza por «Tras perder» (lo que más interesa al cuerpo técnico) o, si no hay, por la fase con más jugadas. */
   const [fases, setFases] = useState<Set<Fase>>(() => {
     const n = (f: Fase) => doc.secuencias.filter((x) => x.fase === f).length;
@@ -536,10 +536,14 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
   /* Lo que pide la dirección se aplica una vez por cada cambio de ella (patrón de «ajustar el estado al cambiar una entrada»). */
   const faseUrl = useParametro("fase");
   const ordenUrl = useParametro("orden");
+  /* 05/12/2026: ?quien=<playerId> deja elegido al jugador (desde la cabecera de su vista). */
+  const quienUrl = useParametro("quien");
   const [pistaVista, setPistaVista] = useState("");
-  const pista = `${faseUrl}|${ordenUrl}`;
+  const pista = `${faseUrl}|${ordenUrl}|${quienUrl}`;
   if (pista !== pistaVista) {
     setPistaVista(pista);
+    const clave = quienUrl ? Object.keys(doc.jugadores).find((k) => k === quienUrl || doc.jugadores[k]?.id === quienUrl) : undefined;
+    if (clave) setJugador(clave);
     const fu = fasesDeUrl(faseUrl);
     const ou = ordenDeUrl(ordenUrl);
     if (fu) {
@@ -589,11 +593,18 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
   /* «Qué entrenamos» con objetivo y base: en «Tras perder», las pérdidas con 2 o más encima en 5 s (Hudl + GPS); en las demás, las jugadas con buen final. */
   const unaFase = fases.size === 1 ? [...fases][0] : null;
   const perdTp = p.acciones?.presionTrasPerdida.perdidas ?? [];
+  /* 05/12/2026 (expertos: «"objetivo, más" no es un objetivo»): la cifra con su base, la comparación que la sostiene y qué subir. */
+  const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+  const tpDos = perdTp.filter((x) => x[5].length >= 2);
+  const tpMenos = perdTp.length - tpDos.length;
+  const robDos = tpDos.filter((x) => x[4] != null).length;
+  const robMenos = perdTp.filter((x) => x[5].length < 2 && x[4] != null).length;
+  const buenas = lista.filter((x) => DESENLACE[x.desenlace]?.bueno).length;
   const objetivo =
     unaFase === "transDef" && perdTp.length
-      ? `Se cuenta: pérdidas con 2 o más encima en 5 s · hoy ${perdTp.filter((x) => x[5].length >= 2).length} de ${perdTp.length}; objetivo, más.`
+      ? `Hoy ${tpDos.length} de ${perdTp.length} pérdidas (${pc(tpDos.length, perdTp.length)} %) con 2 o más encima en 5 s; con 2 o más robamos en 8 s el ${pc(robDos, tpDos.length)} % (${robDos} de ${tpDos.length}), con menos el ${pc(robMenos, tpMenos)} % (${robMenos} de ${tpMenos}): ${pc(robDos, tpDos.length) > pc(robMenos, tpMenos) ? "subir las pérdidas con 2 o más encima" : "ir 2 o más no está dando más robos: revisar cómo se llega"}.${unSolo ? " Un partido: tendencia." : ""}`
       : lista.length
-        ? `Se cuenta: jugadas con buen final · hoy ${lista.filter((x) => DESENLACE[x.desenlace]?.bueno).length} de ${lista.length}; objetivo, más.`
+        ? `Hoy ${buenas} de ${lista.length} con buen final (${pc(buenas, lista.length)} %): subir ese porcentaje.${unSolo ? " Un partido: tendencia." : ""}`
         : "";
   const desenlaces = [...new Set(todas.filter((x) => fases.has(x.fase)).map((x) => x.desenlace))];
   const nDudosas = todas.filter((x) => fases.has(x.fase) && x.dudosa).length;
@@ -604,7 +615,7 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Jugadas · {todas.length} tramos de balón en juego con el GPS de los nuestros</p>
         <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
-          {faseTxt}: {!conDudosas && nDudosas > 0 ? `${lista.length + nDudosas} jugadas, ${lista.length} a la vista y ${nDudosas} ${nDudosas === 1 ? "dudosa" : "dudosas"} fuera` : `${lista.length} ${lista.length === 1 ? "jugada" : "jugadas"}`}
+          {faseTxt}: {!conDudosas && nDudosas > 0 ? `${lista.length + nDudosas} jugadas, ${lista.length} a la vista y ${nDudosas} ${nDudosas === 1 ? "dudosa" : "dudosas"} fuera (Opta y Hudl no coinciden en quién tenía el balón)` : `${lista.length} ${lista.length === 1 ? "jugada" : "jugadas"}`}
           {malas ? `, ${malas} con mal final (${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : ""}.{" "}
           {top ? (
             <span className="text-white/70">
@@ -617,7 +628,20 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
             <b className="text-[#C8A96B]">Qué entrenamos:</b> {ENTRENAMOS[unaFase]} {objetivo && <span className="text-white/60">{objetivo}</span>}
           </p>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        {unaFase && (
+          <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            <Link href="/microcycles" className="inline-flex min-h-[32px] items-center rounded-lg border border-[#C8A96B]/45 px-2.5 font-semibold text-white hover:border-[#C8A96B]">
+              Llevarla al microciclo →
+            </Link>
+            <Link href="/match-preparation" className="inline-flex min-h-[32px] items-center rounded-lg border border-white/15 px-2.5 text-white/80 hover:border-white/30">
+              Plan de partido →
+            </Link>
+          </p>
+        )}
+      </section>
+      {/* 05/12/2026 (expertos): los filtros, pegados arriba al bajar por la lista (fuera de la tarjeta: con overflow-hidden no se pegan). */}
+      <div style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }} className="sticky z-10 -mx-4 bg-[#0B0F14]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <select
             value={claveFase}
             onChange={(e) => {
@@ -689,16 +713,17 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
                 }}
                 className="accent-[#C8A96B]"
               />
-              Incluir {nDudosas} dudosas
+              {nDudosas === 1 ? "Incluir la dudosa" : `Incluir las ${nDudosas} dudosas`}
             </label>
           )}
         </div>
-      </section>
+      </div>
 
       {/* La línea del partido. */}
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 pb-2 pt-3">
         <p className="px-1 text-xs text-white/50">Cada marca, una jugada; el alto, su carga alta por minuto. Toca una para verla.</p>
         <LineaPartido todas={todas} visibles={visibles} sel={sel} elige={elige} />
+        <p className="px-1 text-xs text-white/45 sm:hidden">Desliza a la derecha para ver todo el partido →</p>
       </section>
 
       {s ? (
@@ -759,7 +784,7 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
               })}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {lista.slice(0, cuantas).map((x) => (
             <div key={x.i} className={`overflow-hidden rounded-xl border transition hover:-translate-y-0.5 ${x.i === sel ? "border-[#C8A96B]" : "border-white/10"}`}>
             <button
@@ -773,11 +798,11 @@ function Jugadas({ p, doc, abre }: { p: PartidoCondicional; doc: DocSecuencias; 
             >
               <span className="relative block">
                 <Miniatura s={x} />
-                <span className="absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold text-white" style={{ background: DESENLACE[x.desenlace]?.c ?? "rgba(0,0,0,0.55)" }}>
+                <span className="absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: DESENLACE[x.desenlace]?.c ?? "rgba(0,0,0,0.55)" }}>
                   {textoFin(x)}
                 </span>
               </span>
-              <span className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
+              <span className="flex items-center justify-between gap-1 px-2 py-1.5 text-sm">
                 <span className="font-semibold text-white">
                   {enMinuto(x)}
                   {x.dudosa ? <span className="ml-1 text-[#D9822B]" title="Dudosa: Opta y Hudl no coinciden en quién tenía el balón">?</span> : null}

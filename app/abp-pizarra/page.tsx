@@ -36,6 +36,7 @@ import { alrededorDe, type PartidoCastilla } from "@/lib/castilla/calendario";
 import { cambiaEnTextosDelTablero, mencionesFuera } from "@/lib/abp/textos-jugadores";
 import { enLaLamina, enlazaNombres, mencionesDe } from "@/lib/abp/menciones";
 import Link from "next/link";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import {
   AlertTriangle,
   Binoculars,
@@ -491,6 +492,13 @@ export default function PizarraAbpPage() {
   const [pedido, setPedido] = useState<string>("");
 
   /*
+  | 05/12/2026 (jueces): «Cómo lo defendimos, en la pizarra» abría la general.
+  | Con `?rival=ID&diapositiva=corner-def` (la clave de la plantilla) se abre
+  | la primera diapositiva de esa plantilla en la jornada que se resuelve.
+  */
+  const [plantillaPedida, setPlantillaPedida] = useState("");
+
+  /*
   | El almacén, leído desde dentro de la carga.
   |
   | Al resolver el enlace de llegada interesa saber si algún tablero ya está
@@ -566,6 +574,7 @@ export default function PizarraAbpPage() {
       const pedidoUrl = new URLSearchParams(window.location.search).get(
         "rival",
       );
+      const diapositivaUrl = new URLSearchParams(window.location.search).get("diapositiva") ?? "";
 
       if (!pedidoUrl) return;
 
@@ -585,6 +594,7 @@ export default function PizarraAbpPage() {
 
       if (destino) {
         setPedido(destino.id);
+        if (diapositivaUrl) setPlantillaPedida(diapositivaUrl);
       } else if (fila) {
         toast.info(
           `${etiquetaJornada(fila)} no está en el calendario de partidos: elige tú la jornada.`,
@@ -1094,6 +1104,14 @@ export default function PizarraAbpPage() {
     : 0;
 
   const slide: SlidePizarra | null = tablero?.slides[activa] ?? null;
+
+  /* La diapositiva pedida por enlace, una sola vez, en cuanto está su tablero (ajuste en el render, sin efecto). */
+  if (plantillaPedida && tablero && pedido && elegido === pedido) {
+    const indice = tablero.slides.findIndex((una) => una.plantilla === plantillaPedida);
+
+    if (indice >= 0) setPedida(indice);
+    setPlantillaPedida("");
+  }
 
   /*
   | 12/11/2026 (el analista: «que los nombres de las consignas cambien según
@@ -2926,12 +2944,21 @@ export default function PizarraAbpPage() {
                       setPedida(0);
                     }}
                     vacio={partidos.length === 0 || !elegido ? (cargando ? "Cargando calendario…" : "Sin partidos") : undefined}
+                    pie={
+                      elegido && store.tableros?.[elegido] ? (
+                        <p className="mt-1 text-[11px] text-white/50 [overflow-wrap:anywhere]">
+                          {marcaDeTablero(store.tableros[elegido]).replace(/^ · /, "").replace(/^con pizarra$/, "Con pizarra, sin versiones guardadas")}
+                        </p>
+                      ) : null
+                    }
                     opciones={[...partidos].sort(porFechaPartido).map((item) => {
                       const numero = item.competition.match(/^Jornada\s+(\d+)/i);
 
                       return {
                         id: item.id,
-                        label: `${etiquetaOpcion(item)}${marcaDeTablero(store.tableros?.[item.id])}`,
+                        /* 05/12/2026 (jueces): la opción, corta («J15 · 6 dic · Jaén»);
+                           las versiones guardadas, en el pie (se cortaba «6 versior»). */
+                        label: etiquetaOpcion(item),
                         corto: numero ? `J${numero[1].padStart(2, "0")}` : "PRE",
                         jugado: esJugado(item),
                         conAlgo: Boolean(store.tableros?.[item.id]),
@@ -2986,11 +3013,11 @@ export default function PizarraAbpPage() {
                       if (control instanceof HTMLDetailsElement) control.open = true;
                       control?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
-                    title="Ver en «Control de la convocatoria» quién falta y dónde, con su «Cambiar»"
+                    title="Ver en «Revisión: convocatoria y consignas» quién falta y qué consignas no cuadran con el panel"
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 text-[12px] font-semibold text-amber-300 transition hover:border-amber-300/70 sm:min-h-[36px]"
                   >
                     <AlertTriangle size={14} />
-                    {avisosConvocatoria === 1 ? "1 aviso de convocatoria" : `${avisosConvocatoria} avisos de convocatoria`}
+                    {avisosConvocatoria === 1 ? "1 cosa no cuadra" : `${avisosConvocatoria} cosas no cuadran`}
                   </button>
                 )}
 
@@ -3950,12 +3977,37 @@ export default function PizarraAbpPage() {
                                 const ficha = slide.fichas.find((item) => item.puesto === puesto.key);
                                 const jugador = ficha ? players.find((item) => item.id === ficha.playerId) : undefined;
 
+                                /* 05/12/2026 (jueces): más compacto y el nombre lleva a su ficha
+                                   y a su seguimiento, con el jugador ya elegido (por nombre: los
+                                   JUG-XX de la hoja se renumeran). */
+                                const nombreJugador = jugador?.nombre || "";
+
                                 return ficha ? [
-                                  <li key={puesto.key} className="flex gap-2 text-base leading-snug text-white/85">
-                                    <span className="w-32 shrink-0 text-sm text-[color:var(--rmcf-gold-ink)]">
+                                  <li key={puesto.key} className="flex min-w-0 gap-2 text-sm leading-snug text-white/85">
+                                    <span className="w-28 shrink-0 text-[12px] text-[color:var(--rmcf-gold-ink)] [overflow-wrap:anywhere]">
                                       <b className="font-bold">{siglaDe(puesto)}</b> · {puesto.label}
                                     </span>
-                                    <span className="min-w-0 font-semibold">{jugador?.apodo || jugador?.nombre || ficha.playerId}</span>
+                                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                      {nombreJugador ? (
+                                        <>
+                                          <Link
+                                            href={hrefJugador("ficha", { nombre: nombreJugador })}
+                                            className="font-semibold underline decoration-white/25 underline-offset-2 hover:decoration-[#C8A96B]"
+                                          >
+                                            {jugador?.apodo || nombreJugador}
+                                          </Link>
+                                          {" "}
+                                          <Link
+                                            href={hrefJugador("seguimiento", { nombre: nombreJugador })}
+                                            className="text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline"
+                                          >
+                                            seguimiento
+                                          </Link>
+                                        </>
+                                      ) : (
+                                        <span className="font-semibold">{jugador?.apodo || ficha.playerId}</span>
+                                      )}
+                                    </span>
                                   </li>,
                                 ] : [];
                               });
@@ -5232,11 +5284,13 @@ function ControlDeGazapos({
 
   return (
     /* 20/11/2026 (jueces, ronda 4): con avisos, abierto: «6 avisos» y sólo se veía uno. */
-    <details id="control-convocatoria" open={!limpio && avisos > 0 ? true : undefined} className="group scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3">
+    /* 05/12/2026 (jueces): cerrado por defecto, que empujaba la pizarra; el chip de arriba lo abre. */
+    <details id="control-convocatoria" className="group scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3">
       {/* Un chip con el número de avisos, no un párrafo naranja de cuatro
           líneas (30/10/2026, expertos): la lista sale al desplegar. */}
       <summary className="flex min-h-[32px] cursor-pointer select-none flex-wrap items-center gap-2 text-xs font-medium text-white/70">
-        Control de la convocatoria
+        {/* 05/12/2026 (jueces): avisa de quién falta y de consignas que no cuadran con el panel, no sólo de la convocatoria. */}
+        Revisión: convocatoria y consignas
         {limpio ? (
           <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-0.5 text-[11px] text-emerald-300">cuadra</span>
         ) : avisos > 0 ? (
@@ -5362,6 +5416,16 @@ function ControlDeGazapos({
         </ul>
       )}
 
+      {/* 05/12/2026 (jueces): «10 jugadores» repetido nueve veces. Si todas
+          llevan los mismos, se dice una vez. */}
+      {revision.porSlide.length > 1 && revision.porSlide.every((slide) => slide.cuantos === revision.porSlide[0].cuantos) ? (
+        <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-snug text-white/45 [overflow-wrap:anywhere]">
+          <span className="tabular-nums text-white/60">
+            {revision.porSlide[0].cuantos} {revision.porSlide[0].cuantos === 1 ? "jugador" : "jugadores"} en cada una
+          </span>
+          : {revision.porSlide.map((slide) => slide.titulo).join(" · ")}
+        </p>
+      ) : (
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-white/10 pt-3">
         {revision.porSlide.map((slide) => (
           <span key={slide.id} className="text-[11px] text-white/35">
@@ -5371,6 +5435,7 @@ function ControlDeGazapos({
           </span>
         ))}
       </div>
+      )}
     </Panel>
     </details>
   );

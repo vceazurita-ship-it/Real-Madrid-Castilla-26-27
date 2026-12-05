@@ -1799,7 +1799,20 @@ function FichaContenido({
         <span className="font-semibold text-gray-200">Se mide en el partido:</span> {nombreColumna(columna)}
         {EXPLICA[columna] && <span className="text-gray-400"> ({EXPLICA[columna]})</span>}
       </p>
-      {cifra && (
+      {/* 05/12/2026 (marketing): si todo es tendencia, plegado por defecto; la línea dice por qué. */}
+      {cifra && firmes.length === 0 && (
+        <details className="group mt-1 min-w-0">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-gray-300 [&::-webkit-details-marker]:hidden">
+            Sólo tendencia por ahora (menos de {MINIMO_INTENTOS} acciones o intentos)
+            <ChevronDown className="h-4 w-4 shrink-0 text-[#C8A96B] transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <p className="mt-1 text-[13px] text-gray-400">
+            {cifra.nuestros.map((j) => `${nombre(j)} ${cifraTexto(j.valor, cifra.porcentaje)}${baseDe(j) ? ` (${baseDe(j)})` : ""}`).join(" · ")}
+            {" · "}mediana de {cifra.n} {(PLURAL_PUESTO[cifra.puesto] ?? "jugadores").toLowerCase()}: {cifraTexto(cifra.mediana, cifra.porcentaje)}
+          </p>
+        </details>
+      )}
+      {cifra && firmes.length > 0 && (
         <figure className="mt-1 min-w-0">
           <figcaption className="break-words font-semibold text-white">{titular}</figcaption>
           <ul className="mt-2 space-y-2" aria-label={`${nombreColumna(columna)} de cada jugador frente a la mediana`}>

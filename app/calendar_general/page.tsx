@@ -1442,6 +1442,17 @@ export default function CalendarGeneralPage() {
                         Contenidos →
                       </Link>
                     )}
+                    {/* 05/12/2026 (marketing): la sesión hecha, también a sus equipos y a su análisis con la fecha ya elegida, como en el calendario de contenidos. */}
+                    {!sesionDia.planificado ? (
+                      <span className="flex flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:gap-x-2">
+                        <Link href={enlaceSesion(key)} onClick={(e) => e.stopPropagation()} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
+                          Equipos
+                        </Link>
+                        <Link href={enlaceAnalisis(key)} onClick={(e) => e.stopPropagation()} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
+                          Análisis
+                        </Link>
+                      </span>
+                    ) : null}
                   </div>
                 )}
                 {autoVisible.map((auto) =>
@@ -1596,6 +1607,8 @@ export default function CalendarGeneralPage() {
                 )}
               </>
             ) : undefined,
+          /* 05/12/2026 (jueces): la casilla crece con su contenido; «Sus goles» y «Ficha del rival» se cortaban por el alto fijo. Los eventos ya se limitan con «+N más». */
+          crece: true,
         };
       }}
     >

@@ -104,6 +104,7 @@ export function VistaJugador({
   jugador,
   onJugador,
   onIrAlDia,
+  nombreCompleto,
 }: {
   dias: DiaEntreno[];
   /** El día elegido arriba: «Tu sesión» sale de él si tiene algo del jugador. */
@@ -111,8 +112,11 @@ export function VistaJugador({
   jugador: string | null;
   onJugador: (clave: string) => void;
   onIrAlDia: (fecha: string) => void;
+  /** 05/12/2026 (jueces): el nombre de la plantilla en vez del apodo guardado en el objetivo. */
+  nombreCompleto?: (id: string, apodo: string) => string;
 }) {
   const jugadores = useMemo(() => jugadoresDelHistorial(dias), [dias]);
+  const visible = (apodo: string) => nombreCompleto?.("", apodo) || apodo;
   const elegido = jugadores.find((j) => j.clave === jugador) ?? jugadores[0] ?? null;
   const lineas = useMemo(() => (elegido ? evolucionDelJugador(dias, elegido.clave) : []), [dias, elegido]);
 
@@ -151,7 +155,7 @@ export function VistaJugador({
             onClick={() => onJugador(j.clave)}
             className={`rounded-lg px-3 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B] ${j.clave === elegido?.clave ? "bg-[#C8A96B] font-semibold text-black" : "border border-white/12 text-white/70 hover:text-white"}`}
           >
-            {j.nombre} <span className="tabular-nums opacity-70">{j.dias}</span>
+            {visible(j.nombre)} <span className="tabular-nums opacity-70">{j.dias}</span>
           </button>
         ))}
       </div>
@@ -160,13 +164,13 @@ export function VistaJugador({
       {elegido ? (
         <div className="flex flex-wrap gap-2">
           <Link
-            href={hrefJugador("ficha", { nombre: elegido.nombre })}
+            href={hrefJugador("ficha", { nombre: visible(elegido.nombre) })}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-3 py-1.5 text-xs font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
           >
-            <UserRound size={13} aria-hidden /> Ficha de {elegido.nombre}
+            <UserRound size={13} aria-hidden /> Ficha de {visible(elegido.nombre)}
           </Link>
           <Link
-            href={hrefJugador("seguimiento", { nombre: elegido.nombre })}
+            href={hrefJugador("seguimiento", { nombre: visible(elegido.nombre) })}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/75 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
           >
             <CalendarDays size={13} aria-hidden /> Su seguimiento
@@ -203,7 +207,7 @@ export function VistaJugador({
             })}
           </div>
 
-          <Panel title={`Tu sesión · ${elegido.nombre}`} subtitle="El resumen para mandarle por WhatsApp: dos frases, su cuenta y sus clips" icon={MessageCircle}>
+          <Panel title={`Tu sesión · ${visible(elegido.nombre)}`} subtitle="El resumen para mandarle por WhatsApp: dos frases, su cuenta y sus clips" icon={MessageCircle}>
             {mensaje ? (
               <div className="space-y-3">
                 {diasConMensaje.length > 1 ? (
@@ -228,7 +232,7 @@ export function VistaJugador({
               </div>
             ) : (
               <p className="text-sm text-white/60">
-                Todavía no hay ninguna sesión analizada con acciones de {elegido.nombre}. Cuando un día con objetivos suyos tenga análisis, aquí sale su mensaje.
+                Todavía no hay ninguna sesión analizada con acciones de {visible(elegido.nombre)}. Cuando un día con objetivos suyos tenga análisis, aquí sale su mensaje.
               </p>
             )}
           </Panel>

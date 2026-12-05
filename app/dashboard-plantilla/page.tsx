@@ -925,7 +925,13 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
       }
       base={
         <>
-          {conMinutos.length} jugadores con minutos (los del grupo elegido) · {deWyscout ? `% sobre ${deWyscout.posibles}′, los ${deWyscout.posibles / 90} partidos de Wyscout` : "minutos de Valoraciones"}
+          {/* 05/12/2026 (análisis): la misma cohorte que «Han jugado» (licencia
+              del Castilla), y los de fuera, aparte y dichos. */}
+          {conMinutos.length} con minutos
+          {conMinutos.some((j) => !j.ficha.delCastilla)
+            ? `: ${conMinutos.filter((j) => j.ficha.delCastilla).length} con licencia del Castilla (los de «Han jugado») y ${conMinutos.filter((j) => !j.ficha.delCastilla).length} de fuera`
+            : " (los del grupo elegido)"}{" "}
+          · {deWyscout ? `% sobre ${deWyscout.posibles}′, los ${deWyscout.posibles / 90} partidos de Wyscout` : "minutos de Valoraciones"}
           {deValoraciones && deWyscout ? ` · con asterisco, de Valoraciones (sobre ${deValoraciones.posibles}′)` : ""}. Cada nombre abre su ficha.
         </>
       }
@@ -1007,7 +1013,7 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
         {deValoraciones && deWyscout && (
           <span>* minutos de Valoraciones (no tiene fila en Wyscout), sobre {deValoraciones.posibles}′</span>
         )}
-        <span>«tendencia»: menos de 3 partidos, el % no es firme</span>
+        <span>«tendencia» y barra atenuada: menos de 3 partidos, el % no es firme</span>
       </p>
       {/* 28/11/2026 (fútbol, estilo): la fuente a la vista, como en el ranking de
           Valoraciones: por qué los minutos de aquí no son los de Plantilla. */}
@@ -1056,9 +1062,11 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
                             <DeFuera jugador={j} />
                           </span>
                         </span>
-                        {/* 27/11/2026 (marketing, ronda 11): su Comparativa y sus vídeos, con él ya elegido. */}
+                        {/* 27/11/2026 (marketing, ronda 11): su Comparativa y sus vídeos, con él ya elegido.
+                            05/12/2026 (marketing): con su rótulo en pantalla ancha. */}
                         <EnlacesJugador
                           compacto
+                          rotuloAncho
                           className="mt-0.5"
                           jugador={{ id: j.ficha.id, nombre: j.ficha.nombre }}
                           destinos={["comparativa", "videos"]}
@@ -1071,7 +1079,11 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
                         title={`Ver a ${nombreDe(j)} en «¿Cómo está cada uno?»`}
                         className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-left"
                       >
-                        <Barra pct={pct} color={pct < 25 ? PEOR : ORO} />
+                        {/* 05/12/2026 (análisis): con menos de 3 partidos (tendencia), la barra atenuada:
+                            se veía tan firme como las de toda la temporada. */}
+                        <span className={`block min-w-0 ${j.titular + j.suplente > 0 && j.titular + j.suplente < 3 && j.minutos > 0 ? "opacity-45" : ""}`}>
+                          <Barra pct={pct} color={pct < 25 ? PEOR : ORO} />
+                        </span>
 
                         <span className="text-right tabular-nums">
                           <span className="block text-sm font-semibold text-white">
@@ -1251,8 +1263,10 @@ function BloqueAvisos({
                         /* 27/11/2026 (marketing, ronda 10): «Vídeos» en todos los avisos, no sólo en la nota. */
                         /* 27/11/2026 (análisis y marketing, ronda 11): en todas las filas,
                            Valoraciones y Comparativa; a la vista, Ficha y lo que hay que hacer, el resto en «Más». */
-                        destinos={["ficha", accion.destino]}
-                        mas={(["valoraciones", "comparativa", "videos"] as DestinoJugador[]).filter((d) => d !== accion.destino)}
+                        /* 05/12/2026 (análisis): en «Juega poco», sus vídeos y su
+                           Comparativa con la categoría también a la vista. */
+                        destinos={tipo === "pocos" ? (["ficha", accion.destino, "videos", "comparativa"] as DestinoJugador[]).filter((d, i, arr) => arr.indexOf(d) === i) : ["ficha", accion.destino]}
+                        mas={(["valoraciones", "comparativa", "videos"] as DestinoJugador[]).filter((d) => d !== accion.destino && (tipo !== "pocos" || d === "valoraciones"))}
                       />
                     </li>
                   ))}

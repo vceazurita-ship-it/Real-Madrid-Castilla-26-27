@@ -494,6 +494,12 @@ export default function Page() {
     });
   }, [matches, search, selectedMicro, outcomeFilter, soloConVideo, sortDir]);
 
+  /* 05/12/2026 (jueces, análisis): el último partido de liga jugado, destacado en la parrilla. */
+  const idUltimoJugado = useMemo(
+    () => matches.filter((m) => m.esLiga && m.outcome !== null && m.date).sort((x, y) => (y.date as Date).getTime() - (x.date as Date).getTime())[0]?.id ?? null,
+    [matches]
+  );
+
   /* 30/10/2026: las fechas de los partidos de liga con resultado, para el sello «Datos hasta la J·». */
   const fechasJugadas = useMemo(
     () => matches.filter((m) => m.esLiga && m.outcome !== null && m.date).map((m) => diaClave(m.date as Date)),
@@ -868,6 +874,7 @@ export default function Page() {
                   {filtered.map((match, index) => (
                     <MatchCard
                       key={match.id}
+                      ultimo={match.id === idUltimoJugado}
                       match={match}
                       escudoDe={escudoDe}
                       etiquetado={etiquetado}
@@ -1225,11 +1232,14 @@ const BOTON_TARJETA =
 
 function MatchCard({
   match,
+  ultimo = false,
   escudoDe,
   etiquetado,
   onOpen,
 }: {
   match: Match;
+  /** 05/12/2026 (jueces, análisis): la última jornada jugada se destaca en la parrilla. */
+  ultimo?: boolean;
   escudoDe: (team: string) => string | undefined;
   etiquetado: Etiquetado | null;
   onOpen: () => void;
@@ -1275,6 +1285,7 @@ function MatchCard({
       id={`partido-${match.id}`}
       className={cn(
         "group relative flex h-full scroll-mt-40 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] transition",
+        ultimo && "border-[#C8A96B]/55 ring-1 ring-[#C8A96B]/40",
         hasVideo && "hover:border-[#C8A96B]/40 hover:bg-white/[0.06]"
       )}
     >
@@ -1297,8 +1308,13 @@ function MatchCard({
       >
       <span className="block p-5 pl-6">
         <span className="flex items-center justify-between gap-2">
-          <span className="truncate rounded-full bg-[#C8A96B]/12 px-3 py-1 text-[11px] font-medium text-[#C8A96B]">
-            {match.microciclo}
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-[#C8A96B]/12 px-3 py-1 text-[11px] font-medium text-[#C8A96B] [overflow-wrap:anywhere]">
+              {match.microciclo}
+            </span>
+            {ultimo ? (
+              <span className="rounded-full bg-[#C8A96B] px-2.5 py-1 text-[11px] font-semibold text-black">Último jugado</span>
+            ) : null}
           </span>
 
           <span
@@ -1400,12 +1416,23 @@ function MatchCard({
               etiquetado?.robos(del) ? { href: enlaceConPartido("/laboratorio/transiciones", del), texto: "Robos" } : null,
               etiquetado?.perdidas(del) ? { href: enlaceConPartido("/laboratorio/perdidas", del), texto: "Pérdidas" } : null,
               etiquetado?.faltas(del) ? { href: enlaceConPartido("/laboratorio/faltas", del), texto: "Faltas" } : null,
+              /* 05/12/2026 (jueces, marketing): del partido al rival, ya elegido. */
+              { href: `/rivals?equipo=${encodeURIComponent(match.opponent)}`, texto: "Ficha del rival" },
+              { href: `/scout-rival-abp?equipo=${encodeURIComponent(match.opponent)}`, texto: "Su ABP" },
             ].filter((x): x is { href: string; texto: string } => x !== null);
             const cuantos = analisis.length + deVideo;
             if (!cuantos) return null;
+            /* 05/12/2026 (jueces, análisis): «Análisis (5)» frente a «(6)» no decía qué faltaba; el rótulo dice qué hay dentro. */
+            const queHay = [
+              ...analisis.slice(0, analisis.length - 2).map((a) => a.texto.toLowerCase()),
+              deVideo ? `${deVideo} de vídeo` : "",
+              "rival",
+            ].filter(Boolean);
             return (
               <details className="min-w-0 open:basis-full">
-                <summary className={`${BOTON_TARJETA} cursor-pointer list-none`}>Análisis ({cuantos}) ▾</summary>
+                <summary className={`${BOTON_TARJETA} cursor-pointer list-none [overflow-wrap:anywhere]`} title={`Dentro: ${queHay.join(", ")}`}>
+                  Análisis: {queHay.join(" · ")} ▾
+                </summary>
                 {deVideo > 0 ? (
                   <AccesosVideo
                     dia={dia}

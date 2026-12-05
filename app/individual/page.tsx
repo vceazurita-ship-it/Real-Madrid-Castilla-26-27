@@ -70,10 +70,10 @@ import { useSaveGuard } from "@/hooks/useSaveGuard";
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock";
 import { PlayerRatingsTab } from "@/components/ratings/PlayerRatingsTab";
 import { useRatingsSeason } from "@/hooks/useRatings";
-import { ClipsOptaJugador, DeUnVistazo, ResumenSeguimiento, borradorInforme } from "@/components/individual/FichaPiezas";
-import { AreaMejora } from "@/components/individual/AreaMejora";
+import { ClipsOptaJugador, DeUnVistazo, EnviarInforme, LaminaInforme, ResumenSeguimiento, borradorInforme } from "@/components/individual/FichaPiezas";
+import { AreaMejora, useResumenMejora } from "@/components/individual/AreaMejora";
 import { Tendencia } from "@/components/individual/Tendencia";
-import { OptaFicha } from "@/components/individual/OptaFicha";
+import { GolesEnVideo, OptaFicha } from "@/components/individual/OptaFicha";
 import { playerEntries } from "@/lib/ratings/compute";
 import { minutosDeValoraciones, partidosDeLiga } from "@/lib/plantilla/dashboard";
 import { EnlacesJugador, hrefJugador, type DestinoJugador } from "@/components/individual/EnlacesJugador";
@@ -1725,10 +1725,27 @@ function MapaAtender({
       const previo = acc.length ? acc[acc.length - 1].yy : -Infinity;
       const px = x(f.dias);
       const py = y(f.jugador.score);
-      const yy = Math.max(py + 3.5, previo + 13);
+      let yy = Math.max(py + 3.5, previo + 13);
       const izquierda = px > W * 0.7;
       const xx = izquierda ? px - 7 : Math.max(px + 7, columna);
-      return [...acc, { f, texto: nombres.join(" · "), px, py, xx, yy, izquierda }];
+      const texto = nombres.join(" · ");
+      /* 05/12/2026 (análisis y marketing): el rótulo tampoco cae sobre el
+         punto de otro jugador («Mesonero» tapado por el de «Izan Regueira ·
+         Rachad»): si lo pisa, baja un renglón (hasta cuatro veces). */
+      const ancho = texto.length * 6.1;
+      const x0 = izquierda ? xx - ancho : xx;
+      const x1 = izquierda ? xx : xx + ancho;
+      for (let intento = 0; intento < 4; intento += 1) {
+        const pisa = puntos.some((o) => {
+          if (o.jugador.idJugador === f.jugador.idJugador) return false;
+          const ox = x(o.dias);
+          const oy = y(o.jugador.score);
+          return ox >= x0 - 4 && ox <= x1 + 4 && oy >= yy - 14 && oy <= yy + 5;
+        });
+        if (!pisa) break;
+        yy += 13;
+      }
+      return [...acc, { f, texto, px, py, xx, yy, izquierda }];
     },
     [],
   );
@@ -1821,7 +1838,8 @@ function MapaAtender({
               textAnchor={izquierda ? "end" : "start"}
               fontSize={10.5}
               fontWeight={600}
-              style={{ fill: "rgb(var(--rmcf-ink-rgb) / .9)" }}
+              /* 05/12/2026: con halo del fondo, para que un punto o una guía no lo tapen. */
+              style={{ ...FONDO_ROTULO, fill: "rgb(var(--rmcf-ink-rgb) / .9)" }}
             >
               {texto}
             </text>
@@ -1943,8 +1961,10 @@ function AccesosFicha({
      ya elegido; en «Más» queda el resto y se suma su Emocional. */
   /* 27/11/2026 (marketing, ronda 11): a 390 px, tres botones y «Más» ocupaban
      una fila entera; en el móvil la Comparativa pasa a «Más» (a la vista desde sm). */
+  /* 05/12/2026 (marketing y análisis): «Vídeos», la acción más buscada, sale
+     a la vista junto a «Registrar»; en «Más» queda el resto. */
   const accesos = ACCESOS_FICHA.filter(
-    (a) => !portero || (a.destino !== "dashboard" && a.destino !== "calendario"),
+    (a) => a.destino !== "videos" && (!portero || (a.destino !== "dashboard" && a.destino !== "calendario")),
   );
   const titulo: Record<string, string> = {
     notas: "Sus notas en Valoraciones",
@@ -1991,11 +2011,20 @@ function AccesosFicha({
           Registrar
         </button>
       )}
+      <Link
+        href={hrefJugador("videos", jugador)}
+        title={`Sus vídeos · ${jugador.nombre}`}
+        onClick={(e) => e.stopPropagation()}
+        className={`${boton} border-white/15 bg-white/[0.03] text-white/80 hover:border-[#C8A96B]/50 hover:text-white`}
+      >
+        <Video size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
+        Vídeos
+      </Link>
       {/* Abierto, ocupa la fila entera: los accesos caen debajo sin salirse de la ficha. */}
       <details className="group/mas min-w-0 open:basis-full" onClick={(e) => e.stopPropagation()}>
         <summary
           className={`${boton} w-fit cursor-pointer list-none border-white/10 bg-white/[0.03] text-white/75 hover:text-white [&::-webkit-details-marker]:hidden`}
-          title={`${portero ? "" : "Ficha, "}Valoraciones, Comparativa, vídeos, Data${portero ? "" : ", su seguimiento, su calendario"} y Emocional`}
+          title={`${portero ? "" : "Ficha, "}Valoraciones, Comparativa, Data${portero ? "" : ", su seguimiento, su calendario"} y Emocional`}
         >
           Más
           <ChevronDown size={12} className="shrink-0 transition group-open/mas:rotate-180" aria-hidden />
@@ -3275,6 +3304,9 @@ export default function IndividualPage() {
   /* Vídeos (05/12/2026): cuántos clips de Opta y cortes del coding tiene, para un solo estado vacío. */
   const [cuentaClipsOpta, setCuentaClipsOpta] = useState<number | null>(null);
   const [cuentaCortes, setCuentaCortes] = useState<number | null>(null);
+  const [cuentaGoles, setCuentaGoles] = useState<number | null>(null);
+  /* Perfil e Informe (05/12/2026, expertos): las fortalezas y carencias de Área de mejora, con su base («Destaca / Le falta» y el borrador); Wyscout sólo se pide con una de las dos abierta. */
+  const mejoraInforme = useResumenMejora(selected?.name ?? "", undefined, Boolean(selected) && (ver("informe") || ver("perfil")));
 
   const playerRatings = useMemo(
     () => (selected ? playerEntries(ratingsSeason, selected.idJugador) : []),
@@ -4320,7 +4352,7 @@ export default function IndividualPage() {
 
               {/* INDICADORES */}
 
-              <div className="mt-6 grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
+              <div className="mt-6 grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 lg:pr-12 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
                 {/* 30/10/2026: tres cifras (2 + 1 en el móvil) y vídeos e
                     informes en una línea aparte, para que la primera ficha
                     se vea sin desplazarse. */}
@@ -4379,7 +4411,7 @@ export default function IndividualPage() {
                         </p>
                       )}
                       <p>
-                        «Ficha» abre su ficha completa; «Registrar», un seguimiento nuevo con él ya elegido; «Comparativa», su fila contra la categoría (en el móvil, dentro de «Más»); «Más», sus Valoraciones, sus vídeos, su Data análisis, su seguimiento, su calendario y su Emocional.
+                        La tarjeta abre su ficha completa; «Registrar», un seguimiento nuevo con él ya elegido; «Vídeos», sus vídeos; «Más», su ficha, sus Valoraciones, su Comparativa, su Data análisis, su seguimiento, su calendario y su Emocional.
                       </p>
                       <p>
                         «Sin seguir · N días»: jugador de campo del Castilla con más de {DIAS_SIN_SEGUIMIENTO} días sin registro (la misma regla que Calendario de seguimiento y Seguimiento).
@@ -4422,7 +4454,7 @@ export default function IndividualPage() {
                   >
                     {/* La leyenda del distintivo de las fichas, dentro de su tarjeta (07/11/2026),
                         con cuántos de campo hay en cada color (ronda 11). */}
-                    <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-white/55">
+                    <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/60">
                       {([[8, "8 o más"], [6.5, "6,5 a 8"], [5, "5 a 6,5"], [0, "menos de 5"]] as const).map(([v, t], i) => (
                         <span key={t} className="inline-flex items-center gap-1">
                           <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: scoreColorHex(v) }} />
@@ -4431,7 +4463,7 @@ export default function IndividualPage() {
                       ))}
                     </p>
                     {stats.scoutPorteros.n > 0 && (
-                      <p className="mt-1 text-[11px] text-white/55">
+                      <p className="mt-1 text-xs text-white/60">
                         Porteros, aparte: {stats.scoutPorteros.n} de {stats.scoutPorteros.de} con ficha, media {coma(stats.scoutPorteros.avg)}.
                       </p>
                     )}
@@ -4952,7 +4984,7 @@ export default function IndividualPage() {
                     {ver("perfil") && (
                       <div data-ficha-seccion="perfil" className="min-w-0 space-y-5">
                         {/* 05/12/2026 (expertos: «el primer pantallazo es texto plano»): lo esencial de un vistazo, cada cifra con su base y a un toque de su pestaña. */}
-                        <DeUnVistazo entradas={playerRatings} sesiones={playerTracking} hoy={HOY_ISO} alTab={(t) => setActiveTab(t)} />
+                        <DeUnVistazo entradas={playerRatings} sesiones={playerTracking} hoy={HOY_ISO} alTab={(t) => setActiveTab(t)} mejora={mejoraInforme} />
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <h3 className="text-lg font-semibold sm:text-xl">
@@ -5207,7 +5239,7 @@ export default function IndividualPage() {
                             </h3>
 
                             <p className="text-xs text-white/55">
-                              Sus partidos en vídeo, los cortes del coding y lo que se añade a mano
+                              Sus goles, sus acciones de Opta partido a partido, los cortes del coding y lo que se añade a mano
                             </p>
                           </div>
 
@@ -5226,6 +5258,8 @@ export default function IndividualPage() {
                           vídeo con la carátula del club delante.
                         */}
                         {/* 05/12/2026 (expertos): sus clips de Opta primero; los cortes del coding sólo si los hay; un solo estado vacío. */}
+                        {/* 05/12/2026 (expertos r1): arriba, sus goles en vídeo (los «▶ gol» de Opta). */}
+                        <GolesEnVideo key={`goles-${selected.idJugador}`} nombre={selected.name} onCuenta={setCuentaGoles} />
                         <ClipsOptaJugador key={`opta-${selected.idJugador}`} nombres={nombresSeleccionado} onCuenta={setCuentaClipsOpta} />
 
                         <section className={`min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4 ${cuentaCortes === 0 ? "hidden" : ""}`}>
@@ -5297,7 +5331,7 @@ export default function IndividualPage() {
                         )}
 
                         {playerVideos.length === 0 ? (
-                          cuentaClipsOpta === 0 && cuentaCortes === 0 ? (
+                          cuentaClipsOpta === 0 && cuentaCortes === 0 && !cuentaGoles ? (
                             <EmptyState
                               icon={Video}
                               title="Aún no hay vídeos suyos"
@@ -5495,34 +5529,52 @@ export default function IndividualPage() {
                           </div>
 
                           {playerReport && (
-                            <GoldButton icon={Pencil} onClick={openReportForm}>
-                              Editar informe
-                            </GoldButton>
+                            <div className="flex flex-wrap items-center gap-2" data-export-hide>
+                              {/* 05/12/2026 (expertos): sólo el informe en PDF y mandarlo, sin pasar por la ficha entera. */}
+                              <button type="button" onClick={() => void exportaPdf(["informe"])} disabled={Boolean(exportando)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-semibold text-white/80 transition hover:border-white/30 hover:text-white disabled:opacity-50">
+                                <FileText size={14} aria-hidden /> PDF del informe
+                              </button>
+                              <EnviarInforme
+                                nombre={nombreVisible(selected.name)}
+                                apartados={[
+                                  { titulo: "Resumen", texto: playerReport.RESUMEN_EJECUTIVO },
+                                  { titulo: "Fortalezas", texto: playerReport.FORTALEZAS_INFORME },
+                                  { titulo: "Aspectos de mejora", texto: playerReport.ASPECTOS_MEJORA_INFORME },
+                                  { titulo: "Objetivos", texto: playerReport.OBJETIVOS },
+                                  { titulo: "Observaciones", texto: playerReport.OBSERVACIONES_FINALES },
+                                ].filter((a) => hayTexto(a.texto))}
+                              />
+                              <GoldButton icon={Pencil} onClick={openReportForm}>
+                                Editar informe
+                              </GoldButton>
+                            </div>
                           )}
                         </div>
 
                         {!playerReport ? (
-                          /* 05/12/2026 (expertos): sin informe, un borrador con lo que ya hay en la ficha y un solo botón para usarlo. */
+                          /* 05/12/2026 (expertos, r1): el borrador como lámina (foto, titular con la conclusión, bloques), con las cifras de Área de mejora y su base, objetivos por tema sin repetidos, y PDF y envío al lado. */
                           (() => {
-                            const borrador = borradorInforme({ nombre: nombreVisible(selected.name), puesto: selected.puesto, entradas: playerRatings, sesiones: playerTracking, conBalon: selected.conBalon, sinBalon: selected.sinBalon, mental: selected.mental });
+                            const borrador = borradorInforme({ nombre: nombreVisible(selected.name), puesto: selected.puesto, entradas: playerRatings, sesiones: playerTracking, conBalon: selected.conBalon, sinBalon: selected.sinBalon, mental: selected.mental, mejora: mejoraInforme });
                             const apartados = [
                               { titulo: "Resumen", texto: borrador.RESUMEN_EJECUTIVO, de: "Valoraciones y Seguimiento" },
-                              { titulo: "Aspectos de mejora", texto: borrador.ASPECTOS_MEJORA_INFORME, de: "su Perfil" },
-                              { titulo: "Objetivos", texto: borrador.OBJETIVOS, de: "sus últimas sesiones de seguimiento" },
+                              { titulo: "Fortalezas", texto: borrador.FORTALEZAS_INFORME, de: "Área de mejora" },
+                              { titulo: "Aspectos de mejora", texto: borrador.ASPECTOS_MEJORA_INFORME, de: mejoraInforme?.carencias.length ? "su Perfil y Área de mejora" : "su Perfil" },
+                              { titulo: "Objetivos", texto: borrador.OBJETIVOS, de: playerTracking.some((s) => /individual/i.test(s.MODALIDAD)) ? "sus sesiones individuales" : "sus últimas sesiones de seguimiento" },
                             ].filter((a) => hayTexto(a.texto));
                             return (
-                              <section className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.05] p-4">
-                                <p className="text-sm font-semibold text-white">Borrador con lo que ya hay en su ficha</p>
-                                <p className="mt-0.5 text-[12px] text-white/60">Se abre para editarlo y guardarlo; las fortalezas y los datos de Wyscout y Opta están en Área de mejora. Para mandarlo, el botón «PDF» de arriba saca la ficha entera o una pestaña.</p>
-                                <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-2">
-                                  {apartados.map((a) => (
-                                    <div key={a.titulo} className={`min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${a.titulo === "Resumen" ? "lg:col-span-2" : ""}`}>
-                                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">{a.titulo} <span className="normal-case tracking-normal text-white/45">· de {a.de}</span></p>
-                                      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-white/80">{a.texto}</p>
-                                    </div>
-                                  ))}
+                              <section className="min-w-0 space-y-3 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.05] p-4">
+                                <div className="min-w-0" data-export-hide>
+                                  <p className="text-sm font-semibold text-white">Borrador con lo que ya hay en su ficha</p>
+                                  <p className="mt-0.5 text-[12px] text-white/60">Así saldría; se abre para editarlo y guardarlo.</p>
                                 </div>
-                                <div className="mt-3">
+                                {apartados.length > 0 && <LaminaInforme nombre={nombreVisible(selected.name)} puesto={selected.puesto} foto={selected.photoFace || selected.photo} apartados={apartados} entradas={playerRatings} />}
+                                <div className="flex flex-wrap items-center gap-2" data-export-hide>
+                                  {apartados.length > 0 && (
+                                    <button type="button" onClick={() => void exportaPdf(["informe"])} disabled={Boolean(exportando)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-semibold text-white/80 transition hover:border-white/30 hover:text-white disabled:opacity-50">
+                                      <FileText size={14} aria-hidden /> PDF del borrador
+                                    </button>
+                                  )}
+                                  <EnviarInforme nombre={nombreVisible(selected.name)} apartados={apartados} />
                                   <GoldButton
                                     icon={Pencil}
                                     onClick={() => {

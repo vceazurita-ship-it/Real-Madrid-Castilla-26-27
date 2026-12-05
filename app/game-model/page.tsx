@@ -1402,6 +1402,13 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
           {c.mejorAlto ? "no bajar de" : "no pasar de"} <b className="text-white">{formatea(c.mediana, c.unidad)}</b>.{" "}
           <Link href="/microcycles" className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
             Al microciclo de la semana →
+          </Link>{" "}
+          {/* 05/12/2026 (marketing): también en lo que se sostiene, quién lo ejecuta mejor. */}
+          <Link
+            href={`/identidad-posicional?vista=quien${puestoDeLaMetrica(c) ? `&puesto=${puestoDeLaMetrica(c)}` : ""}`}
+            className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+          >
+            Jugadores que lo ejecutan mejor →
           </Link>
         </p>
       )}

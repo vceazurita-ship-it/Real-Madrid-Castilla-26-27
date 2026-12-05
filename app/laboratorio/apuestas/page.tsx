@@ -557,6 +557,16 @@ export default function ApuestasPage() {
               }
             />
 
+            {/* 05/12/2026 (marketing): quien llega por primera vez lee cómo funciona junto al botón de entrar. */}
+            {estado === "listo" && doc.apuestas.length > 0 && !sesion.cargando && !sesion.yo && (
+              <details className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
+                <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
+                  <span className="font-semibold text-white/90">Cómo funciona:</span> uno lanza la apuesta, los demás apuestan a favor o en contra y el día señalado se da el veredicto.
+                </summary>
+                <div className="mb-2 mt-1">{pasos}</div>
+              </details>
+            )}
+
             {/* Sin sesión, el formulario sólo cuando se pide (o si no hay ninguna apuesta, que entrar es lo primero). */}
             {!sesion.yo && (entrando || sinApuestas) && (
               <div id="acceso-apuestas" className="mt-5 scroll-mt-24">
@@ -872,7 +882,8 @@ export default function ApuestasPage() {
 
             {/* ------------------------ CÓMO FUNCIONA ------------------ */}
 
-            {estado === "listo" && doc.apuestas.length > 0 && (
+            {/* 05/12/2026 (marketing): sin sesión va arriba, junto a «Entrar para apostar»; con sesión, aquí. */}
+            {estado === "listo" && doc.apuestas.length > 0 && sesion.yo && (
               <details className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
                   <span className="font-semibold text-white/90">Cómo funciona:</span> uno lanza la apuesta, los demás apuestan a favor o en contra y el día señalado se da el veredicto.
@@ -1471,11 +1482,11 @@ function Tarjeta({
 
           {/* 18/11/2026 (ronda 23): quién falta, como contador; los nombres, plegados. */}
           {estado === "abierta" && faltan.length > 0 && (
-            /* 20/11/2026 (ronda 5, marketing): en las de «Se decide pronto», abierto. */
-            <details className="group" open={desplegada || undefined}>
+            /* 05/12/2026 (marketing): un contador plegado también en «Se decide pronto»; a la vista quedan el a favor y el en contra. */
+            <details className="group">
               <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-white/80 hover:text-white">
                 <ChevronDown size={15} aria-hidden className="text-[#C8A96B] transition-transform group-open:rotate-180" />
-                {faltan.length === 1 ? "Falta 1 por apostar" : `Faltan ${faltan.length} por apostar`}
+                {faltan.length === 1 ? "1 pendiente" : `${faltan.length} pendientes`}
                 {yo && faltan.includes(yo) ? (faltan.length === 1 ? ": tú" : ", tú entre ellos") : ""}
               </summary>
               <p className="mt-1 text-[13px] leading-snug text-white/75">{faltan.map((slug) => (slug === yo ? "tú" : cortoDe(slug))).join(" · ")}</p>

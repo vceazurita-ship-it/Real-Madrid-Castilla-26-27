@@ -150,8 +150,9 @@ function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: nu
               className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold tabular-nums"
               style={{ [aFavor ? "bottom" : "top"]: `calc(${alto(pp)} + 2px)`, color: goles ? tinta(0.9) : tinta(0.55) }}
             >
-              {goles}
-              {esTendencia ? "*" : ""}
+              {/* 05/12/2026 (jueces, análisis): sin los «0» repetidos; la franja sin goles se queda en la raya de la liga. */}
+              {goles || ""}
+              {goles && esTendencia ? "*" : ""}
             </span>
             <div
               className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed"
@@ -186,7 +187,7 @@ function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: nu
       </p>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/60">
-        <span>La altura es por partido; el número, los goles.</span>
+        <span>La altura es por partido; el número, los goles (sin número: ninguno).</span>
         {/* 20/11/2026 (ronda 4, marketing): qué son las columnas del añadido, en el gráfico. */}
         {hayDescuento ? <span>45+′ y 90+′: los goles en el tiempo añadido de cada parte.</span> : null}
         {tendencias.length ? <span>* Tendencia, menos de 5 goles: {tendencias.join(" y ")}.</span> : null}
@@ -843,12 +844,32 @@ export function PantallaGoles() {
   /* De quién son los partidos de cada gráfico (16/11/2026, marketing). */
   const poblacion = `${esNuestro ? "el Castilla" : nombreEquipo(equipo)}, ${condicion === "todos" ? "en casa y fuera" : rotuloLugar(condicion)} · ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}, J${jDesde}–J${jHasta}`;
   /*
+  | 05/12/2026 (jueces, fútbol y análisis): un equipo al que BeSoccer sólo le
+  | trae 2 de 14 partidos no se pinta en el mapa con una media de 2 partidos:
+  | va en «Los equipos, uno a uno» con sus partidos, y la media de la liga se
+  | saca sin él. Se considera incompleto con menos de 3/4 de los partidos del
+  | que más tiene.
+  */
+  const partidosPorEquipo = (() => {
+    const n = new Map<string, number>();
+    for (const p of liga)
+      for (const lado of ["local", "visitante"] as const) {
+        if (condicion !== "todos" && condicion !== lado) continue;
+        const quien = lado === "local" ? p.local : p.visitante;
+        n.set(quien, (n.get(quien) ?? 0) + 1);
+      }
+    return n;
+  })();
+  const maxPartidosLiga = Math.max(0, ...partidosPorEquipo.values());
+  const sinCobertura = (e: string) => maxPartidosLiga >= 4 && (partidosPorEquipo.get(e) ?? 0) < maxPartidosLiga * 0.75;
+  const yoSinCobertura = maxPartidosLiga >= 4 && delEquipo.length > 0 && delEquipo.length < maxPartidosLiga * 0.75;
+  /*
   | La frase que abre el resumen (16/11/2026, marketing): qué dicen los goles,
   | con su base (cuántos, de qué jornadas) y su fuente. Sólo con todos los
   | partidos dentro: si falta uno, el total no se compara con la liga.
   */
   const fraseAbre =
-    delEquipo.length && !incompleto
+    delEquipo.length && !incompleto && !yoSinCobertura
       ? `${gf + gc} goles en ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"} (J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}), ${gf} a favor y ${gc} en contra. ${lecturaBalance(corto, delEquipo.length, gf, gc, ligaGolesPP, ligaContraPP)}`
       : "";
 
@@ -864,7 +885,7 @@ export function PantallaGoles() {
   | todas con los datos que la pantalla ya tiene. «Detalle» es la pantalla de
   | antes, tal cual.
   */
-  const nubeLiga: Punto[] = (() => {
+  const nubeTodos: Punto[] = (() => {
     const suma = new Map<string, { gf: number; gc: number; n: number }>();
     for (const p of liga)
       for (const lado of ["local", "visitante"] as const) {
@@ -878,6 +899,8 @@ export function PantallaGoles() {
       }
     return [...suma.entries()].filter(([, v]) => v.n > 0).map(([e, v]) => ({ equipo: e, x: v.gf / v.n, y: v.gc / v.n }));
   })();
+  const nubeLiga = nubeTodos.filter((p) => !sinCobertura(p.equipo));
+  const fueraDelMapa = nubeTodos.filter((p) => sinCobertura(p.equipo));
   const yoEnNube = nubeLiga.find((p) => p.equipo === equipo);
   /*
   | 16/11/2026 (expertos, ronda 18): una sola población en toda la pantalla, la
@@ -917,11 +940,27 @@ export function PantallaGoles() {
   const enTramo = (t: { tramos: string[]; goles: number } | null) =>
     !t || t.tramos.length > 2 ? "" : `${t.tramos.length === 2 ? "los tramos" : "el tramo"} ${t.tramos.map(tramoLargo).join(" y ")} (${t.goles}${t.tramos.length === 2 ? " cada uno" : ""})`;
   /* 16/11/2026 (expertos, ronda 18): con 0-4 goles por franja es tendencia, no fortaleza: se dice en el titular. */
-  const tituloFranjas = [enTramo(masGoleadora) && `${corto} marca sobre todo en ${enTramo(masGoleadora)}`, enTramo(masEncajada) && `encaja sobre todo en ${enTramo(masEncajada)}`]
+  /*
+  | 05/12/2026 (jueces, análisis y marketing): «sobre todo en 61-75′ y 90+′ (1
+  | cada uno)» no es un patrón. Un tramo sólo se nombra con 3 goles o más; si
+  | ninguno llega, se dice que ningún tramo destaca. Y si las franjas no suman
+  | el marcador (goles sin minuto en BeSoccer), la base va en el titular
+  | («2 de 6 goles con minuto»): la suma de las barras es esa, no la del total.
+  */
+  const TRAMO_MINIMO = 3;
+  const conPeso = (t: typeof masGoleadora) => (t && t.goles >= TRAMO_MINIMO ? t : null);
+  const golesConMinuto = totalFranjasGf + totalFranjasGc;
+  const baseMinuto = golesConMinuto < gf + gc ? ` · ${golesConMinuto} de ${gf + gc} goles con minuto` : "";
+  const tramosNombrados = [enTramo(conPeso(masGoleadora)) && `${corto} marca sobre todo en ${enTramo(conPeso(masGoleadora))}`, enTramo(conPeso(masEncajada)) && `encaja sobre todo en ${enTramo(conPeso(masEncajada))}`]
     .filter(Boolean)
     .join(" y ")
-    .replace(/^encaja/, `${corto} encaja`)
-    .replace(/.+/, (t) => (delEquipo.length < 20 ? `${t} · tendencia, ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}` : t));
+    .replace(/^encaja/, `${corto} encaja`);
+  const tituloFranjas = (
+    tramosNombrados ||
+    (golesConMinuto
+      ? `${corto}: ningún tramo destaca (ninguno pasa de ${Math.max(masGoleadora?.goles ?? 0, masEncajada?.goles ?? 0)} ${Math.max(masGoleadora?.goles ?? 0, masEncajada?.goles ?? 0) === 1 ? "gol" : "goles"})`
+      : "")
+  ).replace(/.+/, (t) => `${t}${baseMinuto}${yoSinCobertura ? ` · BeSoccer sólo trae ${delEquipo.length} de sus partidos (los demás equipos, hasta ${maxPartidosLiga})` : ""}${delEquipo.length < 20 ? ` · tendencia, ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}` : ""}`);
   /* 16/11/2026 (expertos, ronda 18): a un toque, lo que completa a este equipo. */
   const esElProximo = Boolean(proximoRival && !esNuestro && mismoEquipo(equipo, proximoRival));
   const enlacesEquipo = esNuestro
@@ -957,10 +996,13 @@ export function PantallaGoles() {
             <GraficaFranjas filas={filasFranja} />
           </Lamina>
         ) : null}
-        {tituloNube ? (
+        {tituloNube || (yoSinCobertura && nubeLiga.length >= 4) ? (
           <Lamina>
-            <TituloConclusion pregunta="¿Dónde está en la liga?" fuente={`BeSoccer · todos los equipos, J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}`}>
-              {tituloNube}
+            <TituloConclusion
+              pregunta="¿Dónde está en la liga?"
+              fuente={`BeSoccer · ${nubeLiga.length} equipos con sus partidos, J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}${fueraDelMapa.length ? ` · ${fueraDelMapa.length} fuera del mapa por partidos incompletos` : ""}`}
+            >
+              {tituloNube || `${nombreEquipo(equipo)} no se pinta en el mapa: BeSoccer sólo trae ${delEquipo.length} de sus partidos (los demás, hasta ${maxPartidosLiga}), y su media no se compara con la liga`}
             </TituloConclusion>
             <NubeGoles
               puntos={nubeLiga}
@@ -978,7 +1020,7 @@ export function PantallaGoles() {
             {nube?.vecino ? <p className="mt-2 text-[12px] text-white/60">{nube.vecino}</p> : null}
             {/* 20/11/2026 (ronda 4, marketing): en el campo sólo llevan nombre el elegido, el comparado y los extremos; la lista entera, aquí. */}
             <details className="mt-2">
-              <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55 hover:text-white/75">Los {nubeLiga.length} equipos, uno a uno</summary>
+              <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55 hover:text-white/75">Los {nubeTodos.length} equipos, uno a uno</summary>
               <ol className="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] tabular-nums text-white/70 sm:grid-cols-2">
                 {[...nubeLiga]
                   .sort((a, b) => b.x - b.y - (a.x - a.y) || a.equipo.localeCompare(b.equipo, "es"))
@@ -990,6 +1032,14 @@ export function PantallaGoles() {
                       : {fmt(p.x)} a favor y {fmt(p.y)} en contra por partido
                     </li>
                   ))}
+                {fueraDelMapa.map((p) => (
+                  <li key={p.equipo} className={p.equipo === equipo ? "font-semibold text-white" : "text-white/55"}>
+                    <button type="button" onClick={() => setEquipo(p.equipo)} className="inline-flex max-w-full items-center align-middle text-left hover:underline">
+                      <EtiquetaEquipo nombre={nombreEquipo(p.equipo)} lado={14} />
+                    </button>
+                    : {partidosPorEquipo.get(p.equipo) ?? 0} de {maxPartidosLiga} partidos en BeSoccer, fuera del mapa (tendencia: {fmt(p.x)} a favor y {fmt(p.y)} en contra)
+                  </li>
+                ))}
               </ol>
             </details>
           </Lamina>
@@ -1108,6 +1158,8 @@ export function PantallaGoles() {
           <span className="block text-[12px] font-semibold text-white/70">
             {/* 27/11/2026 (ronda 9, marketing y análisis): qué cifra sale de cuál, y si ya se jugó una jornada que aún no ha entrado. */}
             Goles y minutos: BeSoccer, hasta la J{jHasta}
+            {/* 05/12/2026 (jueces, fútbol): la cobertura real del equipo elegido si BeSoccer no trae todos sus partidos. */}
+            {yoSinCobertura ? ` (de ${nombreEquipo(equipo)}, sólo ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"})` : ""}
             {optaHasta ? ` · remates, xG y vídeo: Opta, hasta el ${optaHasta}` : ""}
             {esNuestro && ultimaJugadaCalendario && ultimaJugadaCalendario.jornada > jHasta && hasta == null ? (
               <span className="block font-normal text-white/55">

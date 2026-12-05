@@ -137,7 +137,7 @@ function Cambio({ delta, umbral, mejorAlto, texto, debil }: { delta: number; umb
   return (
     <span className="inline-flex items-center gap-0.5 tabular-nums" style={{ color }}>
       {/* Sin cambio claro: «≈ −2,1» (07/11/2026: el icono de raya junto al signo menos se leía «— −2,1»). */}
-      {quieto ? <span aria-hidden>≈ </span> : delta > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
+      {quieto ? (/^igual/.test(texto) ? null : <span aria-hidden>≈ </span>) : delta > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
       {texto}
     </span>
   );
@@ -336,7 +336,7 @@ export function Tendencia({
       n: number;
       indiceReciente: number;
       indiceCurso: number;
-      filas: { m: MetricaJugador; porcentaje: boolean; reciente: number; curso: number; pReciente: number; pCurso: number; salto: number }[];
+      filas: { m: MetricaJugador; porcentaje: boolean; reciente: number; curso: number; pReciente: number; pCurso: number; salto: number; intentos: number | null }[];
     } | null = null;
     if (reciente && filaCat) {
       const delPuesto = actuales.filter((j) => j.minutos >= MINUTOS_MINIMOS && puestoDe(j.posicion) === puesto);
@@ -354,7 +354,11 @@ export function Tendencia({
             const pR = percentilEnPlantilla(vR, contra, m.mejorAlto);
             const pC = percentilEnPlantilla(vC, contra, m.mejorAlto);
             if (pR === null || pC === null) return null;
-            return { m, porcentaje: tipoDeColumna(m.columna) === "porcentaje", reciente: vR, curso: vC, pReciente: pR, pCurso: pC, salto: pR - pC };
+            const porcentaje = tipoDeColumna(m.columna) === "porcentaje";
+            /* De cuántos intentos sale el porcentaje de las últimas semanas (05/12/2026, expertos r1: «25,2 %» sin base). */
+            const cuantas = porcentaje ? volumenDelPorcentaje(reciente.fila, m.columna).cuantas : null;
+            const intentos = cuantas != null ? Math.round((cuantas * reciente.minutos) / 90) : null;
+            return { m, porcentaje, reciente: vR, curso: vC, pReciente: pR, pCurso: pC, salto: pR - pC, intentos };
           })
           .filter((x): x is NonNullable<typeof x> => x !== null);
         if (filas.length >= 5) {
@@ -641,14 +645,21 @@ export function Tendencia({
                 delta={wys.ultimasSemanas.indiceReciente - wys.ultimasSemanas.indiceCurso}
                 umbral={3}
                 mejorAlto
-                texto={`${wys.ultimasSemanas.indiceReciente - wys.ultimasSemanas.indiceCurso >= 0 ? "+" : "−"}${Math.abs(wys.ultimasSemanas.indiceReciente - wys.ultimasSemanas.indiceCurso)} sobre su temporada (${wys.ultimasSemanas.indiceCurso})`}
+                /* 05/12/2026 (expertos r1): «+0 sobre su temporada» no decía nada; sin cambio claro, la conclusión. */
+                texto={
+                  Math.abs(wys.ultimasSemanas.indiceReciente - wys.ultimasSemanas.indiceCurso) < 3
+                    ? `igual que su temporada (${wys.ultimasSemanas.indiceCurso} de percentil medio)`
+                    : `${wys.ultimasSemanas.indiceReciente - wys.ultimasSemanas.indiceCurso > 0 ? "+" : "−"}${Math.abs(wys.ultimasSemanas.indiceReciente - wys.ultimasSemanas.indiceCurso)} sobre su temporada (${wys.ultimasSemanas.indiceCurso})`
+                }
               />
               <span className="text-white/50"> · en {wys.ultimasSemanas.filas.length} métricas{wys.ultimasSemanas.minutos < 450 ? " · muestra corta: tendencia" : ""}</span>
             </p>
           </div>
           {(() => {
-            const sube = wys.ultimasSemanas.filas.filter((f) => f.salto >= 10).slice(0, 3);
-            const baja = [...wys.ultimasSemanas.filas].reverse().filter((f) => f.salto <= -10).slice(0, 3);
+            /* Un porcentaje de menos de 5 intentos no sube ni baja: es ruido. */
+            const firme = (f: (typeof wys.ultimasSemanas.filas)[number]) => !(f.intentos != null && f.intentos < 5);
+            const sube = wys.ultimasSemanas.filas.filter((f) => f.salto >= 10 && firme(f)).slice(0, 3);
+            const baja = [...wys.ultimasSemanas.filas].reverse().filter((f) => f.salto <= -10 && firme(f)).slice(0, 3);
             if (!sube.length && !baja.length) {
               return <p className="text-[13px] text-white/70">Rinde como en su temporada: ninguna de las {wys.ultimasSemanas.filas.length} métricas se mueve 10 puntos de percentil o más.</p>;
             }
@@ -669,7 +680,7 @@ export function Tendencia({
                               <span className="min-w-0 [overflow-wrap:anywhere] text-white/85">{nombreDe(f.m)}</span>
                               <span className="shrink-0 tabular-nums font-semibold" style={{ color: b.color }}>p{f.pCurso} → p{f.pReciente}</span>
                             </div>
-                            <p className="text-[11px] text-white/55">{valorCon(f.reciente, f.porcentaje)} en las últimas semanas · {valorCon(f.curso, f.porcentaje)} en la temporada</p>
+                            <p className="text-[11px] text-white/55">{valorCon(f.reciente, f.porcentaje)}{f.intentos != null ? ` (≈ ${Math.round((f.reciente / 100) * f.intentos)} de ${f.intentos})` : ""} en las últimas semanas · {valorCon(f.curso, f.porcentaje)} en la temporada</p>
                           </li>
                         ))}
                       </ul>
@@ -710,12 +721,14 @@ export function Tendencia({
               <ul className="space-y-2">
                 {wys.temporadas.grupos.map((g) => {
                   const ancho = Math.min(50, (Math.abs(g.salto) / 50) * 50);
-                  const color = g.salto > 2 ? VERDE : g.salto < -2 ? ROJO : "rgb(var(--rmcf-ink-rgb) / 0.4)";
+                  /* Con 1 o 2 métricas, tendencia: en gris (05/12/2026, expertos r1: «−37 en Presión con 2 métricas» no va en rojo). */
+                  const pocas = g.n <= 2;
+                  const color = !pocas && g.salto > 2 ? VERDE : !pocas && g.salto < -2 ? ROJO : "rgb(var(--rmcf-ink-rgb) / 0.4)";
                   return (
                     <li key={g.grupo} className="text-[13px]">
                       <div className="mb-0.5 flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 [overflow-wrap:anywhere] text-white/80">{g.grupo} <span className="text-[11px] text-white/45">· {g.n} {g.n === 1 ? "métrica" : "métricas"}</span></span>
-                        <span className="shrink-0 font-semibold tabular-nums" style={{ color: g.salto > 2 ? VERDE : g.salto < -2 ? ROJO : undefined }}>{g.salto > 0 ? "+" : g.salto < 0 ? "−" : ""}{Math.abs(g.salto)}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-white/80">{g.grupo} <span className="text-[11px] text-white/45">· {g.n} {g.n === 1 ? "métrica" : "métricas"}{pocas ? ": pocas, tendencia" : ""}</span></span>
+                        <span className={`shrink-0 font-semibold tabular-nums ${pocas ? "text-white/50" : ""}`} style={{ color: pocas ? undefined : g.salto > 2 ? VERDE : g.salto < -2 ? ROJO : undefined }}>{g.salto > 0 ? "+" : g.salto < 0 ? "−" : ""}{Math.abs(g.salto)}</span>
                       </div>
                       <span className="relative block h-2.5 rounded-full bg-white/10">
                         <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />

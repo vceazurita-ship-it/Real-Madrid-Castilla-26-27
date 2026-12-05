@@ -64,6 +64,8 @@ import { Explicativo } from "@/components/ui/textos-analisis";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { usePlayers } from "@/hooks/usePlayers";
+import { nombreCanonico } from "@/lib/data-analisis/nombres";
+import { nombreDePlantilla } from "@/lib/rivals/nombre-jugador";
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
 import { loadRegistro, type RegistroTarea } from "@/lib/abp/registro";
 import { ultimoDiaConObjetivos, type DiaEntreno } from "@/lib/entreno/jugador";
@@ -473,12 +475,19 @@ export default function AnalisisEntrenamientoPage() {
 
         return accionesQueCuentan(v, d.analisis).some((a) => v.validaciones?.[a.id]);
       };
+      /* 05/12/2026 (jueces): primero el último día con muestra (15 validadas o más); un día con 1 de 125 revisadas no abre la pantalla si hay otro mejor. */
+      const conMuestra = (d: DiaEntreno) => {
+        if (!d.analisis) return false;
+        const v = sesionVigente(d.sesion, d.analisis);
+
+        return accionesQueCuentan(v, d.analisis).filter((a) => v.validaciones?.[a.id] && v.validaciones[a.id] !== "descartada").length >= MINIMO_PORCENTAJE;
+      };
       const pasados = historial.dias.filter((d) => d.fecha <= hoyDia);
 
       if (pasados.some((d) => d.fecha === hoyDia && (conObjetivos(d) || d.analisis))) return;
 
       const ultimo = (lista: DiaEntreno[]) => lista.reduce<string | null>((a, d) => (!a || d.fecha > a ? d.fecha : a), null);
-      const validado = ultimo(pasados.filter(conValidadas));
+      const validado = ultimo(pasados.filter(conMuestra)) ?? ultimo(pasados.filter(conValidadas));
       /*
       | 27/11/2026 (jueces, ronda 9): el entreno sin analizar más reciente solía
       | ser HOY mismo (tiene tareas en el registro), y el salto acababa en hoy,
@@ -517,7 +526,28 @@ export default function AnalisisEntrenamientoPage() {
   const { almacen: almacenEquipos } = useDiasConectados(fechasDelDia, { entreno: false });
   const equiposDelDia = sesionDeFecha(almacenEquipos?.sesiones, fecha);
   /* 27/11/2026 (jueces): el apodo del objetivo («Meso») con el nombre de la plantilla, para la vista y para el enlace a su ficha. */
-  const nombreCompleto = useCallback((id: string, apodo: string) => players.find((p) => p.id === id)?.nombre?.trim() || apodo, [players]);
+  /*
+  | 05/12/2026 (jueces, tercera ronda): «Lamini», «Rachad», «Á. Leiva» seguían
+  | saliendo con el apodo guardado en el objetivo. Los ID de la hoja se
+  | renumeran, así que manda el NOMBRE: primero las equivalencias de la
+  | plantilla (lib/data-analisis/nombres.ts), luego el apodo o el nombre tal
+  | cual, luego el cruce con el nombre completo («Á. Leiva» → ÁLVARO LEIVA,
+  | lib/rivals/nombre-jugador.ts); sólo si nada casa, el ID guardado.
+  */
+  const nombreCompleto = useCallback(
+    (id: string, apodo: string) => {
+      const llano = (t: string) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const canon = nombreCanonico(apodo);
+      const clave = llano(canon);
+      const castilla = players.filter((p) => p.esCastilla && p.activo !== false);
+      const iguales = castilla.filter((p) => llano(p.apodo ?? "") === clave || llano(p.nombre) === clave);
+      if (clave && iguales.length === 1) return iguales[0].nombre.trim();
+      const cruce = clave ? nombreDePlantilla(canon, castilla.map((p) => ({ nombre: p.nombre, completo: p.nombre }))) : canon;
+      if (cruce !== canon) return cruce.trim();
+      return players.find((p) => p.id === id)?.nombre?.trim() || apodo;
+    },
+    [players],
+  );
   const plantillaCastilla = useMemo(() => players.filter((p) => p.esCastilla && p.activo !== false).map((p) => ({ id: p.id, nombre: p.nombre, apodo: p.apodo })), [players]);
 
   const anteriorConObjetivos = ultimoDiaConObjetivos(dias, fecha);
@@ -848,7 +878,20 @@ export default function AnalisisEntrenamientoPage() {
                       ) : null}
                     </summary>
                     {sinAnalizar.length > 1 && (
-                      <p className="mt-1 tabular-nums text-white/70">{listaDias(sinAnalizar)}</p>
+                      /* 05/12/2026 (marketing): una lista corta de días, cada uno abre su sesión; los más recientes primero. */
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {[...sinAnalizar].reverse().slice(0, 6).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setFecha(f)}
+                            className="min-h-9 rounded-lg border border-[#C8A96B]/35 px-2.5 py-1 text-[13px] font-semibold tabular-nums text-[#C8A96B] hover:bg-[#C8A96B]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
+                          >
+                            {ddmm(f)} →
+                          </button>
+                        ))}
+                        {sinAnalizar.length > 6 ? <span className="self-center text-[12px] text-white/55">y {sinAnalizar.length - 6} más en la tira de días (aro naranja)</span> : null}
+                      </div>
                     )}
                   </details>
                 </div>
@@ -969,6 +1012,7 @@ export default function AnalisisEntrenamientoPage() {
                     fecha={fecha}
                     jugador={jugador}
                     onJugador={setJugador}
+                    nombreCompleto={nombreCompleto}
                     onIrAlDia={(f) => {
                       setFecha(f);
                       setPestana("revisar");
@@ -1122,7 +1166,7 @@ export default function AnalisisEntrenamientoPage() {
               </div>
             ) : (
               <ResumenSinAnalisis
-                objetivos={conTexto.map((o) => ({ id: o.id, numero: numeroDe.get(o.id)?.numero ?? 0, texto: o.objetivo, jugadores: o.jugadores.map((j) => j.nombre).join(", "), tarea: o.tarea }))}
+                objetivos={conTexto.map((o) => ({ id: o.id, numero: numeroDe.get(o.id)?.numero ?? 0, texto: o.objetivo, jugadores: o.jugadores.map((j) => nombreCompleto(j.id, j.nombre)).join(", "), tarea: o.tarea }))}
                 analizado={Boolean(analisis) && !cambiados}
                 sinMedir={analisis ? cambiados : 0}
                 futuro={futuro}

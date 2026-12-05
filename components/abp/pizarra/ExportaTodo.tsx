@@ -985,7 +985,7 @@ export function ExportaTodo({
                       <li key={aviso}>{aviso}</li>
                     ))}
                   </ul>
-                  {avisos.length > 5 && <p className="mt-1">… y {avisos.length - 5} más en «Control de la convocatoria».</p>}
+                  {avisos.length > 5 && <p className="mt-1">… y {avisos.length - 5} más en «Revisión: convocatoria y consignas».</p>}
                 </div>
               )}
 

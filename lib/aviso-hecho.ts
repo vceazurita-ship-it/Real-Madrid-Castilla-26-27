@@ -27,6 +27,12 @@ export type AvisoHecho = {
    * ha fallado o «Abrir WhatsApp» cuando ya están los enlaces.
    */
   accion?: { label: string; onClick: () => void };
+  /**
+   * Para un aviso que no responde a nada que se acabe de hacer (05/12/2026,
+   * jueces de la portada): abajo, sin tapar la cabecera, y que se vaya solo
+   * antes. Si no se dice, arriba y 15 s, como siempre.
+   */
+  discreto?: boolean;
 };
 
 const YA = "rmcf-avisado:";
@@ -82,7 +88,8 @@ export function avisaHecho(aviso: AvisoHecho) {
 
   (aviso.ok ? toast.success : toast.error)(aviso.titulo, {
     description: aviso.texto,
-    duration: 15_000,
+    duration: aviso.discreto ? 6_000 : 15_000,
+    ...(aviso.discreto ? { position: "bottom-center" as const } : {}),
     ...(aviso.accion
       ? { action: aviso.accion }
       : aviso.href

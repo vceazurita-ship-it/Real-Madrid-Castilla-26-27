@@ -5040,12 +5040,13 @@ export default function RivalPlayersPage() {
 
                     {bajasLista.length > 0 && (
                       <section className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] opacity-60">
-                        <div className="flex min-w-0 items-center justify-between gap-4 border-b border-white/10 px-4 py-3">
-                          <h2 className="min-w-0 truncate text-xs font-semibold uppercase tracking-[0.25em] text-white/40">
-                            YA NO ESTÁN
+                        {/* Sin cortar (05/12/2026, jueces de fútbol): en la columna estrecha salía «Y… salieron del club». Título y nota se parten en dos líneas si no caben. */}
+                        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-white/10 px-4 py-3">
+                          <h2 className="min-w-0 text-xs font-semibold uppercase tracking-[0.25em] text-white/40 [overflow-wrap:anywhere]">
+                            Ya no están
                           </h2>
 
-                          <span className="shrink-0 text-xs text-white/30">salieron del club · no cuentan</span>
+                          <span className="min-w-0 text-xs text-white/30">salieron del club · no cuentan</span>
                         </div>
 
                         <div className="grid min-w-0 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-1">

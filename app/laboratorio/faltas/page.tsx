@@ -256,6 +256,19 @@ export default function FaltasPage() {
   );
   const fechasVisibles = useMemo(() => partidosVisibles.map((p) => p.fecha), [partidosVisibles]);
   const algunoOpta = partidosVisibles.some((p) => p.faltas.some(esDeOpta));
+  /*
+  | 05/12/2026 (jueces, marketing): el subtítulo era «Análisis de faltas»; ahora
+  | la conclusión con su base: las que recibimos y las que cometemos por
+  | partido. Sólo partidos con los dos lados etiquetados.
+  */
+  const subtituloFaltas = (() => {
+    const conAmbos = partidosVisibles.filter((p) => p.faltas.some((f) => f.lado === "ofensivo") && p.faltas.some((f) => f.lado === "defensivo"));
+    if (conAmbos.length === 0) return "";
+    const recibidas = conAmbos.reduce((n, p) => n + p.faltas.filter((f) => f.lado === "ofensivo").length, 0) / conAmbos.length;
+    const cometidas = conAmbos.reduce((n, p) => n + p.faltas.filter((f) => f.lado === "defensivo").length, 0) / conAmbos.length;
+    const leer = Math.abs(recibidas - cometidas) < 1 ? "parejo" : recibidas > cometidas ? "nos hacen más de las que hacemos" : "hacemos más de las que nos hacen";
+    return `Recibimos ${decimal(recibidas)} y cometemos ${decimal(cometidas)} faltas por partido: ${leer} (${conAmbos.length} ${conAmbos.length === 1 ? "partido" : "partidos"}, ${conAmbos.some((p) => p.faltas.some(esDeOpta)) ? "etiquetado propio y Opta" : "etiquetado propio"})`;
+  })();
 
   /*
   | Se abre por el último partido analizado: el lunes se quiere ver lo del
@@ -833,7 +846,7 @@ export default function FaltasPage() {
               lead={
                 explicativos
                   ? "Análisis de faltas: dónde se comete cada falta y cuánta gente defendía entre ella y la portería. Sale de ver el partido falta a falta."
-                  : "Análisis de faltas"
+                  : subtituloFaltas || "Dónde se comete cada falta y cuánta gente defendía"
               }
             />
 
@@ -875,7 +888,7 @@ export default function FaltasPage() {
             */}
             {partido ? (
               <EnlacesRapidos
-                className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0"
+                className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0"
                 titulo={`Nuestro partido · ${jornadaCorta(partido.jornada)}`}
                 aLaVista={3}
                 enlaces={[
@@ -893,7 +906,7 @@ export default function FaltasPage() {
             ) : null}
             {proximoRivalFaltas ? (
               <EnlacesRapidos
-                className="mt-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0"
+                className="mt-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0"
                 titulo={`Próximo rival · ${proximoRivalFaltas}`}
                 enlaces={[
                   /* 17/11/2026 (ronda 19): el balón parado del próximo rival (sus faltas a favor y en contra). */
@@ -1091,6 +1104,12 @@ export default function FaltasPage() {
             {enVisual && bloqueCampo}
             {/* 22/11/2026: el Castilla frente al rival o rivales que se elijan (Opta). */}
             {enVisual && <FrenteAlRival area="faltas" rivalPartido={partido?.rival ?? ""} className="mt-5" radarPlegado />}
+            {/* 05/12/2026 (jueces, marketing): la cifra que no se explicaba, en una línea. */}
+            {enVisual ? (
+              <p className="mt-2 text-[12px] leading-snug text-white/60">
+                «Faltas por cada 10 recuperaciones»: faltas cometidas por cada 10 balones recuperados (Opta). Cuanto más baja, más se roba limpio y menos se corta con falta.
+              </p>
+            ) : null}
 
             {/* ---------------- frente a los anteriores ---------------- */}
 

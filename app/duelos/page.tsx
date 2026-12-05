@@ -861,6 +861,19 @@ export default function DuelosPage() {
                     <div className="mt-6 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-4">
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C8A96B]">Qué hacemos · {buscamos ? "el que buscamos y los que vigilamos" : `los ${tres.length} duelos que más pesan`}</p>
                       <p className="mt-0.5 text-xs text-white/55">El número es la diferencia de percentil con su par: positivo, ventaja nuestra; negativo, ventaja suya.</p>
+                      {/* 05/12/2026 (jueces de análisis): la cabecera cuenta todos los medidos y aquí van sólo los que más pesan; se dice y se enlaza al resto. */}
+                      {validos.length > tres.length && (
+                        <p className="mt-0.5 text-xs text-white/55">
+                          Se destacan {tres.length} de {pintados.length - tendencias.size}.{" "}
+                          <a
+                            href="#duelos-tarjetas"
+                            onClick={() => setVerTarjetas(true)}
+                            className="font-semibold underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]"
+                          >
+                            Los {pintados.length - tendencias.size}, tarjeta a tarjeta ↓
+                          </a>
+                        </p>
+                      )}
                       <ol className="mt-2 grid gap-3 md:grid-cols-3">
                         {tres.map((d, i) => {
                           const sentido = d === buscamos ? "con" : sentidoDeLaConsigna(d);
@@ -1018,7 +1031,8 @@ export default function DuelosPage() {
 
 
                 <details
-                  className="mt-8 rounded-2xl border border-white/10 bg-white/[0.02] p-4"
+                  id="duelos-tarjetas"
+                  className="mt-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.02] p-4"
                   open={verTarjetas}
                   onToggle={(e) => setVerTarjetas(e.currentTarget.open)}
                 >

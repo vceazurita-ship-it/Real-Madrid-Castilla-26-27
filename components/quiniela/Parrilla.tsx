@@ -21,6 +21,7 @@
  */
 
 import Link from "next/link";
+import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { Lock, Trophy, Users } from "lucide-react";
 
 import { Panel } from "@/components/abp/ui";
@@ -419,11 +420,33 @@ export function Parrilla({
   );
 }
 
-/** Un equipo de la parrilla, a su ficha de rival (27/11/2026, marketing). */
+/**
+ * Un equipo de la parrilla, a su ficha de rival (27/11/2026, marketing); y,
+ * 05/12/2026 (marketing), sus goles en vídeo (en el pop-up, sin salir) y su
+ * ABP con el equipo ya elegido, como en las apuestas.
+ */
 function Equipo({ nombre, className }: { nombre: string; className: string }) {
+  const sinBloque = className.replace(/\b(block|truncate)\b/g, "").trim();
+
   return (
-    <Link href={`/rivals?equipo=${encodeURIComponent(nombre)}`} title={`Ficha de ${nombre}`} className={`${className} underline-offset-2 hover:underline`}>
-      {nombre}
-    </Link>
+    <span className="flex min-w-0 items-baseline gap-1.5">
+      <Link href={`/rivals?equipo=${encodeURIComponent(nombre)}`} title={`Ficha de ${nombre}`} className={`${sinBloque} min-w-0 truncate underline-offset-2 hover:underline`}>
+        {nombre}
+      </Link>
+      <BotonGolesEnVideo
+        equipo={nombre}
+        title={`Los goles de ${nombre} en vídeo, de seguido o uno a uno`}
+        className="shrink-0 text-[11.5px] font-semibold text-[#C8A96B]/85 underline-offset-2 hover:text-[#C8A96B] hover:underline"
+      >
+        ▶ Goles
+      </BotonGolesEnVideo>
+      <Link
+        href={`/scout-rival-abp?equipo=${encodeURIComponent(nombre)}`}
+        title={`El balón parado de ${nombre}`}
+        className="shrink-0 text-[11.5px] font-semibold text-[#C8A96B]/85 underline-offset-2 hover:text-[#C8A96B] hover:underline"
+      >
+        ABP
+      </Link>
+    </span>
   );
 }

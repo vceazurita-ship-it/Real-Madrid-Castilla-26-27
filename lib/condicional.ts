@@ -251,6 +251,24 @@ export function puestoEn(jugadores: JugadorCondicional[], id: string, valor: (j:
   return { puesto: lista.findIndex((x) => x.id === id) + 1, de: lista.length };
 }
 
+/**
+ * Los compensatorios (05/12/2026): jugadores de campo con GPS fiable y menos de 45′,
+ * con el HSR (m) que les falta frente a la mediana de los de su línea que jugaron
+ * 60′ o más (si no hay de su línea, la de todos). Primero, al que más le falta.
+ */
+export function compensatorios(jugadores: JugadorCondicional[]) {
+  const campo = jugadores.filter(deCampo);
+  const largos = campo.filter((j) => j.momentos!.total.min >= 60);
+  const ref = (j: JugadorCondicional) => mediana(largos.filter((x) => x.puesto === j.puesto).map((x) => x.momentos!.total.hsr)) ?? mediana(largos.map((x) => x.momentos!.total.hsr));
+  return campo
+    .filter((j) => j.momentos!.total.min < 45)
+    .map((j) => {
+      const r = ref(j);
+      return { j, ref: r, falta: r == null ? null : Math.max(0, r - j.momentos!.total.hsr) };
+    })
+    .sort((a, b) => (b.falta ?? -1) - (a.falta ?? -1));
+}
+
 /** La mediana de verdad (con un número par, la media de los dos del centro). */
 export function mediana(xs: number[]) {
   const v = [...xs].sort((a, b) => a - b);
@@ -267,6 +285,13 @@ export const fmt = (n: number | null | undefined, dec = 0) =>
 /* Por debajo de esto, un «por minuto» es ruido: 5′ (auditoría de datos y de fútbol, 03/12/2026; antes 2′). */
 export const MIN_MUESTRA = 5;
 export const MIN_MUESTRA_JUGADA = 1;
+/*
+| UNA SOLA REGLA DE MUESTRA PARA TODA EL ÁREA (05/12/2026, expertos: Reacción usaba
+| 8′, Firma y Método 5′): menos de MIN_MUESTRA, no se calcula; de MIN_MUESTRA a
+| MIN_TENDENCIA, se calcula pero es tendencia; desde MIN_TENDENCIA, sin marca.
+*/
+export const MIN_TENDENCIA = 8;
+export const REGLA_MUESTRA = `menos de ${MIN_MUESTRA}′: no se calcula; de ${MIN_MUESTRA}′ a ${MIN_TENDENCIA}′: tendencia`;
 
 /**
  * La posición en el eje del tiempo del partido: la 2.ª parte empieza donde acaba

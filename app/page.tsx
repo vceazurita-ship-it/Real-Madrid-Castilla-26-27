@@ -1148,7 +1148,8 @@ export default function Home() {
                 */}
                 <div
                   /* 18/11/2026 (tarde, el analista: «se ve fea»): todo al pie, también en la semana del rival; arriba, la foto del estadio a la vista (centrado dejaba un hueco negro arriba y abajo). */
-                  className={`siempre-oscuro portada-viva group relative flex min-h-[240px] flex-col justify-start overflow-hidden [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
+                  /* 05/12/2026 (fútbol): en escritorio, a la altura de su contenido (xl:self-start); estirada dejaba ~300 px de fondo vacío bajo «Sus cifras». */
+                  className={`siempre-oscuro portada-viva group relative flex min-h-[240px] flex-col justify-start overflow-hidden xl:self-start [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
                   style={{
                     borderRadius: 20,
                     background:
@@ -1378,7 +1379,8 @@ export default function Home() {
                               ? {
                                   valores: porSemana,
                                   descripcion: `Seguimientos por semana, de hace 10 semanas a esta: ${porSemana.join(", ")}`,
-                                  textoVariacion: "frente a la semana anterior",
+                                  /* 05/12/2026 (los tres jueces): «−9 frente a la semana anterior» bajo un acumulado parecía que la temporada bajaba; es la semana en curso contra la anterior. */
+                                  textoVariacion: "esta semana (en curso) frente a la anterior",
                                 }
                               : undefined,
                           },

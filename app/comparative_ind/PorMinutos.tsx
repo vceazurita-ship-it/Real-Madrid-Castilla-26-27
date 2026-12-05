@@ -155,14 +155,23 @@ export function PorMinutos({
   if (!filas.length) return null;
 
   return (
-    <section id="x-idea-2123775341483491446-1" className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-      <h3 className="text-sm font-semibold text-white">
-        {/* 27/11/2026 (análisis, ronda 10): la población en el título; cambia respecto al bloque de arriba. */}
-        Por minutos jugados, contra los de su puesto con minutos parecidos
-        {destacan.length > 0
-          ? ` · destacan pese a jugar poco: ${destacan.map((d) => d.nombre).join(", ")}`
-          : ` · nadie con ${umbralPoco.split(" (")[0]} pasa de ${DESTACA} ajustado`}
-      </h3>
+    /* 05/12/2026 (marketing y análisis): plegado tras «Ver ajustado por
+       minutos», para dejar un solo gráfico a la vista; con su población en el
+       título (son menos que arriba: sólo los que tienen comparables en su franja). */
+    <details id="x-idea-2123775341483491446-1" className="group mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      <summary className="flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <h3 className="min-w-0 flex-1 text-sm font-semibold text-white [overflow-wrap:anywhere]">
+          {/* 27/11/2026 (análisis, ronda 10): la población en el título; cambia respecto al bloque de arriba. */}
+          Por minutos jugados · {filas.length} con {MINUTOS_PARA_INDICE}′ o más y comparables de su puesto en su franja
+          {destacan.length > 0
+            ? ` · destacan pese a jugar poco: ${destacan.map((d) => d.nombre).join(", ")}`
+            : ` · nadie con ${umbralPoco.split(" (")[0]} pasa de ${DESTACA} ajustado`}
+        </h3>
+        <span className="shrink-0 rounded-full border border-[#C8A96B]/50 px-3 py-1 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
+          <span className="group-open:hidden">Ver ajustado por minutos</span>
+          <span className="hidden group-open:inline">Plegar</span>
+        </span>
+      </summary>
       <p className="mt-1 text-xs text-white/55">
         Cada uno contra los de su puesto que han jugado lo mismo que él. «Ajustado» acerca el percentil a 50 (la media del
         puesto) cuantos menos minutos tiene, como si sumara {MINUTOS_PRIOR}′ de un jugador medio. En centrales, sólo duelos
@@ -242,17 +251,17 @@ export function PorMinutos({
                   {(destaca || esRuido || tendencia) && (
                     <span className="mt-0.5 flex flex-wrap justify-end gap-1">
                       {destaca && (
-                        <span className="rounded-full px-1.5 text-[10px] font-semibold" style={{ background: `${MEJOR}26`, color: MEJOR }}>
+                        <span className="rounded-full px-1.5 text-[11px] font-semibold" style={{ background: `${MEJOR}26`, color: MEJOR }}>
                           destaca pese a jugar poco
                         </span>
                       )}
                       {esRuido && (
-                        <span className="rounded-full bg-amber-400/15 px-1.5 text-[10px] font-semibold text-amber-300">
+                        <span className="rounded-full bg-amber-400/15 px-1.5 text-[11px] font-semibold text-amber-300">
                           muestra corta
                         </span>
                       )}
                       {tendencia && (
-                        <span className="rounded-full px-1.5 text-[10px]" style={{ background: tinta(0.08), color: tinta(0.6) }}>
+                        <span className="rounded-full px-1.5 text-[11px]" style={{ background: tinta(0.08), color: tinta(0.6) }}>
                           tendencia
                         </span>
                       )}
@@ -274,6 +283,6 @@ export function PorMinutos({
         {sinComparables.length > 0 &&
           ` Sin comparables de su puesto en su franja (o sin métricas de su puesto en ella), no salen: ${sinComparables.join(", ")}.`}
       </p>
-    </section>
+    </details>
   );
 }

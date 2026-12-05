@@ -23,6 +23,7 @@ export function Panel({
   bodyClassName = "p-4 sm:p-5",
   children,
   lectura,
+  lecturaArriba = false,
 }: {
   title?: string;
   subtitle?: string;
@@ -37,6 +38,8 @@ export function Panel({
   | forzada sería ruido.
   */
   lectura?: ReactNode;
+  /** 05/12/2026 (marketing): la lectura como titular encima del gráfico, no debajo. */
+  lecturaArriba?: boolean;
 }) {
   return (
     <section
@@ -48,12 +51,13 @@ export function Panel({
             {Icon && <Icon size={15} className="shrink-0 text-[#C8A96B]" />}
 
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-white">
+              {/* 05/12/2026: sin truncate; los títulos y subtítulos largos quedaban cortados a la derecha. */}
+              <h3 className="text-sm font-semibold text-white [overflow-wrap:anywhere]">
                 {title}
               </h3>
 
               {subtitle && (
-                <p className="truncate text-[11px] text-white/35">{subtitle}</p>
+                <p className="text-[11px] leading-snug text-white/55 [overflow-wrap:anywhere]">{subtitle}</p>
               )}
             </div>
           </div>
@@ -62,9 +66,13 @@ export function Panel({
         </header>
       )}
 
+      {lectura && lecturaArriba ? (
+        <div className="border-b border-white/10 px-4 py-3 sm:px-5">{lectura}</div>
+      ) : null}
+
       <div className={bodyClassName}>{children}</div>
 
-      {lectura ? (
+      {lectura && !lecturaArriba ? (
         <div className="border-t border-white/10 px-4 py-3 sm:px-5">{lectura}</div>
       ) : null}
     </section>

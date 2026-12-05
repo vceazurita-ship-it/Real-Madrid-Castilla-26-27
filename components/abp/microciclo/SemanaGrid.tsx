@@ -138,13 +138,10 @@ function textoDeFicha(texto: string) {
 function TrabajoCuerpo({
   trabajo,
   detalle,
-  dato,
 }: {
   trabajo: Trabajo;
   /** Ficha completa (la de compartir) o corta (la de replanificar). */
   detalle: boolean;
-  /** 20/11/2026 (jueces, ronda 4): la carencia que ataca, con su dato de la temporada. */
-  dato?: DatoTrabajo | null;
 }) {
   const lados = ladosDe(trabajo);
   const aspectos = aspectosDe(trabajo);
@@ -157,16 +154,11 @@ function TrabajoCuerpo({
   const explicativos = useTextosExplicativos();
 
   /* El porqué del boceto se ve siempre, como «Por qué» (21/10/2026). */
-  const { porque, resto: notasCrudas } = porqueDe(trabajo.notas, explicativos);
+  const { resto: notasCrudas } = porqueDe(trabajo.notas, explicativos);
   /* Erratas y siglas de la hoja, corregidas al pintar (07/11/2026): «Crecieminto en MdJ Propio». */
   /* 10/11/2026 (jueces): el código suelto de la hoja («X-T2») no dice nada en la ficha: no se pinta. */
   const soloCodigo = Boolean(notasCrudas && /^\s*[A-Z]{1,4}-T\d+\s*$/i.test(notasCrudas));
   const notas = notasCrudas && !soloCodigo ? textoDeFicha(notasCrudas) : "";
-
-  const desgaste = [
-    trabajo.intensidad > 0 ? `intensidad ${trabajo.intensidad}/10` : "",
-    trabajo.exigCognitiva > 0 ? `exigencia mental ${trabajo.exigCognitiva}/10` : "",
-  ].filter(Boolean);
 
   return (
     <>
@@ -290,13 +282,6 @@ function TrabajoCuerpo({
           </p>
         ))}
 
-      {detalle && dato && (
-        <p className="mt-1 text-[11px] leading-snug text-white/65">
-          <span className="font-semibold text-white/80">{dato.rotulo} · </span>
-          {dato.texto}
-        </p>
-      )}
-
       {detalle && trabajo.objetivo?.trim() && (
         <p className="mt-1 text-[11px] leading-snug text-white/60">
           <span className="font-semibold text-emerald-300">Éxito · </span>
@@ -305,22 +290,48 @@ function TrabajoCuerpo({
         </p>
       )}
 
-      {detalle && porque && (
-        <p className="mt-1 line-clamp-3 text-[11px] leading-snug text-white/50" title={porque}>
+    </>
+  );
+}
+
+/*
+| 05/12/2026 (jueces): la ficha del día se quedaba en un párrafo («Mantiene ·
+| … media 22 %», el porqué del boceto y el plan de carga). A la vista, título,
+| minutos, tipo y criterio; lo demás, plegado en «Por qué esta tarea». Va fuera
+| del botón de la ficha porque un desplegable no puede ir dentro de un botón.
+*/
+function PorQueTrabajo({ trabajo, dato }: { trabajo: Trabajo; dato?: DatoTrabajo | null }) {
+  const explicativos = useTextosExplicativos();
+  const { porque } = porqueDe(trabajo.notas, explicativos);
+  const desgaste = [
+    trabajo.intensidad > 0 ? `intensidad ${trabajo.intensidad}/10` : "",
+    trabajo.exigCognitiva > 0 ? `exigencia mental ${trabajo.exigCognitiva}/10` : "",
+  ].filter(Boolean);
+
+  if (!dato && !porque && !desgaste.length) return null;
+
+  return (
+    <details
+      className="mt-1 min-w-0 text-[11px] leading-snug text-white/60"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <summary className="cursor-pointer select-none font-semibold text-white/70 hover:text-white max-sm:min-h-8">
+        Por qué esta tarea{dato ? ` · ${dato.rotulo}` : ""}
+      </summary>
+      {dato && <p className="mt-1 [overflow-wrap:anywhere]">{dato.texto}</p>}
+      {porque && (
+        <p className="mt-1 [overflow-wrap:anywhere]">
           <span className="font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>
-            Por qué ·{" "}
+            Del boceto ·{" "}
           </span>
           {porque}
         </p>
       )}
-
-      {detalle && desgaste.length > 0 && (
+      {desgaste.length > 0 && (
         /* 17/11/2026 (jueces, ronda 20): se dice que es lo planificado, no lo medido. */
-        <p className="mt-1 text-[11px] leading-snug tabular-nums text-white/55">
-          Plan: {enLista(desgaste)}
-        </p>
+        <p className="mt-1 tabular-nums">Plan: {enLista(desgaste)}</p>
       )}
-    </>
+    </details>
   );
 }
 
@@ -399,10 +410,15 @@ function TrabajoCard({
           className="block w-full min-w-0 text-left"
           title={`${etiquetaTrabajo(trabajo)} · ${trabajo.minutos}′`}
         >
-          <TrabajoCuerpo trabajo={trabajo} detalle={detalle} dato={dato} />
+          <TrabajoCuerpo trabajo={trabajo} detalle={detalle} />
         </button>
 
-        {faltan.length > 0 && (
+        {detalle && <PorQueTrabajo trabajo={trabajo} dato={dato} />}
+
+        {/* 05/12/2026 (jueces): «Añadir criterio de éxito» se repetía en todas
+            las fichas. Lo dice el borde ámbar y la revisión de la semana; el
+            botón sale sólo en la ficha completa y en corto. */}
+        {detalle && faltan.length > 0 && (
           <button
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
@@ -410,7 +426,7 @@ function TrabajoCard({
             className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-400/20 max-sm:min-h-9"
           >
             <Plus size={11} aria-hidden />
-            Añadir {enLista(faltan)}
+            Falta {faltan.length > 1 ? "intensidad y criterio" : faltan[0] === "intensidad" ? "intensidad" : "criterio"}
           </button>
         )}
 

@@ -54,8 +54,19 @@ function Bloque({ equipo }: { equipo: string }) {
   /* Últimos 5 frente a los anteriores, como el Plan de partido (16/11/2026), con la base escrita. */
   const vFavor = ultimosCincoFrenteAntes(favor.valoresRival);
   const vContra = ultimosCincoFrenteAntes(contra.valoresRival);
+  /*
+  | 05/12/2026 (jueces de fútbol): «concede lo mismo» con 2,39 frente a 2,03
+  | (+18 %). Si la regla común no ve un cambio claro pero la cifra se mueve un
+  | 10 % o más, se dice «algo más / algo menos»; «lo mismo», sólo si no se mueve.
+  */
+  const palabra = (v: NonNullable<ReturnType<typeof ultimosCincoFrenteAntes>>, mas: string, menos: string, igual: string) => {
+    if (v.cambio === "sube") return mas;
+    if (v.cambio === "baja") return menos;
+    const rel = v.previos > 0 ? (v.ultimos - v.previos) / v.previos : 0;
+    return rel >= 0.1 ? mas.replace(/(^| )más/, "$1algo más") : rel <= -0.1 ? menos.replace(/(^| )menos/, "$1algo menos") : igual;
+  };
   const verbo = (v: ReturnType<typeof ultimosCincoFrenteAntes>, mas: string, menos: string, igual: string) =>
-    v ? `${v.cambio === "sube" ? mas : v.cambio === "baja" ? menos : igual} (${coma(v.ultimos)} en los últimos ${v.enUltimos}, ${coma(v.previos)} en los ${v.enPrevios} anteriores)` : null;
+    v ? `${palabra(v, mas, menos, igual)} (${coma(v.ultimos)} en los últimos ${v.enUltimos}, ${coma(v.previos)} en los ${v.enPrevios} anteriores)` : null;
   const frase = [
     verbo(vFavor, "genera más xG", "genera menos xG", "genera lo mismo"),
     verbo(vContra, "concede más", "concede menos", "concede lo mismo"),
@@ -72,8 +83,8 @@ function Bloque({ equipo }: { equipo: string }) {
       <h3 className="fuente-club mt-1.5 text-[24px] font-bold uppercase leading-[1.05] text-white sm:text-[30px]">
         {vFavor || vContra
           ? `${nombreRival}: ${[
-              vFavor && (vFavor.cambio === "sube" ? "más xG a favor" : vFavor.cambio === "baja" ? "menos xG a favor" : "mismo xG a favor"),
-              vContra && (vContra.cambio === "sube" ? "concede más" : vContra.cambio === "baja" ? "concede menos" : "concede lo mismo"),
+              vFavor && palabra(vFavor, "más xG a favor", "menos xG a favor", "mismo xG a favor"),
+              vContra && palabra(vContra, "concede más", "concede menos", "concede lo mismo"),
             ]
               .filter(Boolean)
               .join(", ")} en sus últimos partidos`

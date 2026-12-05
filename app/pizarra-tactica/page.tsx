@@ -30,6 +30,7 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 import { useDuelosClave, type DueloClave } from "@/hooks/useDuelosClave";
+import { duelosPorPeso, sentidoDeLaConsigna } from "@/lib/duelos";
 import { Topbar } from "@/components/ui/topbar";
 import EstadoGuardado from "@/components/tactics/EstadoGuardado";
 import OnceTitular from "@/components/tactics/OnceTitular";
@@ -823,7 +824,7 @@ function BoardEditor({
               { id: idEscenaOnces(onces.tokens), nombre: `Onces · ${onces.rival}`, tokens: onces.tokens, shapes: [], ...(notasDelPlan.current[0] ? { nota: notasDelPlan.current[0] } : {}) },
               ...notasDelPlan.current.slice(1).map((nota, i) => ({
                 id: `onces-plan-${i + 1}-${tacticId("scene")}`,
-                nombre: nota.split(/[:.(]/)[0].slice(0, 40),
+                nombre: nombreDeEscena(nota),
                 tokens: onces.tokens,
                 shapes: [],
                 nota,
@@ -855,15 +856,9 @@ function BoardEditor({
   const duelosDelPlan = useDuelosClave(deLaSemana ? (partido?.rival ?? "") : "");
   const amenazaDelPlan = useAmenazaDelRival(deLaSemana ? (partido?.rival ?? "") : "");
   useEffect(() => {
-    const firma = (v: number | null) => (v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`);
-    const fuerza = (d: DueloClave) => Math.max(Math.abs(d.conBalon ?? 0), Math.abs(d.sinBalon ?? 0));
-    const duelos = duelosDelPlan
-      ? [...duelosDelPlan.grupos.vigilar, ...duelosDelPlan.grupos.doble, ...duelosDelPlan.grupos.buscar].filter((d) => d.consigna).sort((a, b) => fuerza(b) - fuerza(a))
-      : [];
-    const deDuelo = (d: DueloClave) => {
-      const v = Math.abs(d.sinBalon ?? 0) > Math.abs(d.conBalon ?? 0) ? d.sinBalon : d.conBalon;
-      return `${d.consigna.split(" (")[0]} (${d.titulo}: ${firma(v)} en Duelos).`;
-    };
+    /* El orden de lib/duelos.ts (`duelosPorPeso`) y la cifra del momento de la consigna, la de Duelos y el Plan (05/12/2026). */
+    const duelos = duelosPorPeso(duelosDelPlan?.grupos);
+    const deDuelo = notaDeDuelo;
     notasDelPlan.current = [
       ...duelos.slice(0, 1).map(deDuelo),
       ...amenazaDelPlan.slice(0, 1).map((a) => `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}: ${a.dato}.`),
@@ -975,6 +970,42 @@ function BoardEditor({
 
     if (arregladas) setValue({ ...doc, scenes: arregladas });
   }, [deLaSemana, doc, setValue, status]);
+
+  /*
+  | Las escenas del Plan ya guardadas (05/12/2026, jueces): la nota del duelo
+  | llevaba la cifra más despegada (−33) y Duelos otra (−21), y los nombres se
+  | cortaban («Marcar a M», «Joan»). Se ponen al día una vez al abrir, sólo si
+  | nadie las ha tocado: la nota con el formato que escribe la pizarra y el
+  | mismo duelo (misma orden y mismo título), y el nombre igual al que se le dio.
+  */
+  const escenasDelPlanMiradas = useRef(false);
+
+  useEffect(() => {
+    if (!deLaSemana || escenasDelPlanMiradas.current || status === "loading" || !duelosDelPlan) return;
+
+    escenasDelPlanMiradas.current = true;
+
+    const todos = [...duelosDelPlan.grupos.vigilar, ...duelosDelPlan.grupos.doble, ...duelosDelPlan.grupos.buscar].filter((d) => d.consigna);
+    let cambia = false;
+    const escenas = doc.scenes.map((escena) => {
+      const nota = escena.nota ?? "";
+      if (!nota) return escena;
+      let nueva = nota;
+      const m = nota.match(/^(.*) \((.+?)(?:, con (?:su|nuestro) balón)?: [+−]?\d+ en Duelos\)\.$/u);
+      if (m) {
+        const d = todos.find((x) => x.consigna.split(" (")[0] === m[1] && x.titulo === m[2]);
+        if (d) nueva = notaDeDuelo(d).slice(0, 280);
+      }
+      const delPlan = escena.id.startsWith("onces-plan-");
+      const nombre = delPlan && (escena.nombre ?? "") === nombreViejoDeEscena(nota) ? nombreDeEscena(nueva) : escena.nombre;
+      if (nueva === nota && nombre === escena.nombre) return escena;
+      cambia = true;
+
+      return { ...escena, nota: nueva, nombre };
+    });
+
+    if (cambia) setValue({ ...doc, scenes: escenas });
+  }, [deLaSemana, doc, duelosDelPlan, setValue, status]);
 
   useEffect(() => {
     if (!deLaSemana || semanaMirada.current || status === "loading" || localOnly || roster.length === 0) return;
@@ -1122,6 +1153,16 @@ function BoardEditor({
             className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
           >
             Ver duelos de este once
+          </Link>
+        )}
+        {/* El plan del mismo partido, al lado (05/12/2026, marketing): las notas de las escenas salen de su «Cómo le ganamos». */}
+        {rivalDelTablero && !enPantallaCompleta && (
+          <Link
+            href={`/match-preparation?equipo=${encodeURIComponent(rivalDelTablero)}`}
+            title={`El Plan de partido contra ${rivalDelTablero}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
+          >
+            Ver el plan
           </Link>
         )}
         {disponible && (
@@ -1515,4 +1556,43 @@ function diaYLugar(fecha: string, rival: string, partido?: { rival: string; fech
   if (lado === "fuera") return `${nombre} en el campo del ${rival}`;
 
   return `${nombre} contra el ${rival}`;
+}
+
+/*
+| UNA CIFRA, LA DE DUELOS (05/12/2026, jueces de análisis y fútbol): la nota de
+| la escena 1 decía «−33 en Duelos» (la cifra más despegada) y Duelos enseña
+| −21 (la del momento de la consigna, `sentidoDeLaConsigna`). Ahora la nota
+| lleva la misma cifra que Duelos y el Plan, y dice de qué momento sale.
+*/
+function firmaDuelo(v: number | null) {
+  return v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`;
+}
+
+function notaDeDuelo(d: DueloClave) {
+  const sentido = sentidoDeLaConsigna(d);
+  const v = sentido === "sin" ? d.sinBalon : d.conBalon;
+
+  return `${d.consigna.split(" (")[0]} (${d.titulo}, ${sentido === "sin" ? "con su balón" : "con nuestro balón"}: ${firmaDuelo(v)} en Duelos).`;
+}
+
+/*
+| El nombre de una escena sacada del Plan (05/12/2026, fútbol y marketing): se
+| cortaba en el primer punto o dos puntos («Marcar a M», «Joan»). Ahora es la
+| orden entera: la del duelo hasta su paréntesis («Joan: sacar el balón…») y la
+| de lo suyo hasta los dos puntos que abren el dato, con un tope de 60 letras
+| cortado por palabra.
+*/
+function nombreDeEscena(nota: string) {
+  const delDuelo = /en Duelos\)\.$/.test(nota);
+  const orden = (delDuelo ? nota.split(" (")[0] : nota.split(" (")[0].split(": ")[0]).replace(/\.$/, "").trim();
+  if (orden.length <= 60) return orden;
+  const corte = orden.slice(0, 60);
+  const espacio = corte.lastIndexOf(" ");
+
+  return `${espacio > 30 ? corte.slice(0, espacio) : corte}…`;
+}
+
+/** El nombre que daba la versión anterior a una escena del Plan, para saber si nadie lo ha cambiado. */
+function nombreViejoDeEscena(nota: string) {
+  return nota.split(/[:.(]/)[0].slice(0, 40);
 }

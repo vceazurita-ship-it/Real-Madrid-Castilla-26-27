@@ -156,7 +156,18 @@ export function alertasDeData(
       titulo: arriba
         ? `${uno.aspecto.label}: de lo mejor de la categoría`
         : `${uno.aspecto.label}: de lo peor de la categoría`,
-      rotulo: `${uno.aspecto.label}, de lo ${arriba ? "mejor" : "peor"} del grupo · ${nombreGuia.replace(/\s*%\s*$/, "").toLowerCase()}`,
+      /*
+      | 05/12/2026 (jueces de la portada): «de lo peor del grupo» encima de un
+      | «15º de 22» se contradecía (empates a 0,0 % que dejan el puesto a media
+      | tabla). El titular sólo dice «de lo mejor / de lo peor» si la métrica
+      | que lo empuja está en el quinto de arriba o de abajo; si no, «por encima
+      | / por debajo del grupo», que es lo que dice el aspecto entero.
+      */
+      rotulo: `${uno.aspecto.label}, ${
+        guia.puesto && guia.de && (arriba ? guia.puesto > Math.ceil(guia.de / 5) : guia.puesto <= guia.de - Math.ceil(guia.de / 5))
+          ? `por ${arriba ? "encima" : "debajo"} del grupo`
+          : `de lo ${arriba ? "mejor" : "peor"} del grupo`
+      } · ${nombreGuia.replace(/\s*%\s*$/, "").toLowerCase()}`,
       valor: valorGuia,
       detalle: `${uno.aspecto.explica}. Lo dicen ${uno.filas.length} métricas a la vez, no una suelta.`,
       cifra: [
@@ -175,7 +186,7 @@ export function alertasDeData(
         .join(" · "),
       fuerza: Math.min(100, Math.abs(uno.desviacion) * 2),
       enlace: "/data-analisis?area=destacados",
-      mira: "El aspecto abierto métrica a métrica, y qué equipos se le parecen.",
+      mira: "Ver el aspecto métrica a métrica y qué equipos se le parecen",
     });
   }
 

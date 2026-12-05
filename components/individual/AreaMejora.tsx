@@ -177,6 +177,152 @@ function Tendencia({ puntos }: { puntos: { fecha: string; rival: string; nota: n
   );
 }
 
+/**
+ * Lo de Wyscout que no depende de los mandos del mapa (05/12/2026): su fila,
+ * las dos poblaciones y lo que le distingue y le falta. Lo usa la pestaña y,
+ * con `useResumenMejora`, el borrador del Informe (las mismas cifras).
+ */
+export function analisisWyscout(jugadores: FilaJugador[], nombre: string, apodo?: string) {
+  const actuales = jugadores.filter((j) => j.temporada === "actual");
+  /*
+   * Primero entre los del Castilla (27/11/2026): buscando en toda la categoría,
+   * Adrián Pérez casaba con el del Águilas, Diego Arroyo con uno del Racing de
+   * Ferrol y Fran Santamaría con uno del Avilés. Fuera, sólo si en el Castilla
+   * no está (un fichaje que aún sale con su equipo anterior).
+   */
+  const delCastilla = actuales.filter((j) => /castilla|real madrid ii\b/i.test(String(j.equipo)));
+  const busca = (lista: FilaJugador[]) => casaNombre(nombre, lista, (j) => j.jugador) ?? (apodo ? casaNombre(apodo, lista, (j) => j.jugador) : null);
+  /* Fuera del Castilla, además, el nombre de pila tiene que empezar igual (Diego Arroyo no es Roberto Arroyo). */
+  const fuera = busca(actuales);
+  const pila = (n: string) => n.trim().normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toLowerCase();
+  const fila = busca(delCastilla) ?? (fuera && [nombre, apodo ?? ""].some((n) => n && pila(n) === pila(fuera.jugador)) ? fuera : null);
+
+  if (!fila) return null;
+
+  const puesto = puestoDe(fila.posicion);
+  /* Una sola población (05/11/2026): 450′ en todo, como el mapa y la élite. Antes convivían 90′ y 450′ y el mismo jugador salía 78 en un sitio y 88 en otro. */
+  const conMinutos = actuales.filter((j) => j.minutos >= MINUTOS_COMPARA && puestoDe(j.posicion) === puesto);
+  const delPuesto = conMinutos.length >= 15 ? conMinutos : actuales.filter((j) => j.minutos >= MINUTOS_MINIMOS && puestoDe(j.posicion) === puesto);
+  const minimo = conMinutos.length >= 15 ? MINUTOS_COMPARA : MINUTOS_MINIMOS;
+  const deSuEdad = delPuesto.filter((j) => j.edad > 0 && Math.abs(j.edad - fila.edad) <= 3);
+
+  const contraTodos = percentilesDe(fila, delPuesto, puesto);
+  const contraEdad = percentilesDe(fila, deSuEdad, puesto);
+
+  const grupos = GRUPOS_JUGADOR.map((g) => ({
+    grupo: g,
+    todos: contraTodos.filter((p) => p.metrica.grupo === g).map((p) => p.percentil),
+    edad: contraEdad.filter((p) => p.metrica.grupo === g).map((p) => p.percentil),
+  })).filter((g) => g.todos.length);
+
+  /* De cuántas acciones sale cada porcentaje (05/11/2026): «88,9 %» de 9 centros no es una fortaleza. */
+  const baseDe = (p: Percentil) => {
+    if (p.metrica.unidad !== "porcentaje") {
+      /* Por 90′ → total de la temporada: «≈ 8 en 646′». */
+      return { total: Math.round((p.valor * fila.minutos) / 90), aciertos: null as number | null };
+    }
+    const v = volumenDelPorcentaje(fila, p.metrica.columna);
+    if (v.cuantas === null) return null;
+    const total = Math.round((v.cuantas * fila.minutos) / 90);
+    return { total, aciertos: Math.round((p.valor / 100) * total) as number | null };
+  };
+  /* Uno por grupo (05/11/2026): tres «acierto de pase» seguidos decían lo mismo. */
+  const unoPorGrupo = (lista: Percentil[]) => lista.filter((p, i) => lista.findIndex((q) => q.metrica.grupo === p.metrica.grupo) === i);
+  /* Puesto entre los de su edad: «16º de 17». */
+  const puestoEnEdad = (p: Percentil) => Math.max(1, Math.round((1 - p.percentil / 100) * (deSuEdad.length - 1)) + 1);
+  const ordenados = [...contraEdad]
+    .filter((p) => !/penalti/i.test(p.metrica.nombre))
+    /* Una acción que ni la mediana de su edad haría 10 veces en sus minutos es demasiado rara para juzgarla (07/11/2026, jueces). */
+    .filter((p) => {
+      if (p.metrica.unidad === "porcentaje") return true;
+      const vals = deSuEdad.map((j) => j.datos[p.metrica.columna]).filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
+      const med = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+      return Math.max(med, p.valor) * fila.minutos / 90 >= 10;
+    })
+    .filter((p) => p.metrica.unidad !== "porcentaje" || (baseDe(p)?.total ?? 0) >= 15)
+    .sort((a, b) => b.percentil - a.percentil);
+
+  const mediana = (p: Percentil) => {
+    const vals = deSuEdad.map((j) => j.datos[p.metrica.columna]).filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
+    return vals.length ? vals[Math.floor(vals.length / 2)] : null;
+  };
+
+  return {
+    delPuesto,
+    deSuEdad,
+    cunas: cunasDe(contraTodos),
+    fila,
+    puesto,
+    nPuesto: delPuesto.length,
+    nEdad: deSuEdad.length,
+    indiceTodos: indiceDe(contraTodos),
+    indiceEdad: indiceDe(contraEdad),
+    grupos,
+    minimo,
+    fuertes: unoPorGrupo(ordenados).slice(0, 3).map((p) => ({ p, mediana: mediana(p), base: baseDe(p), puesto: puestoEnEdad(p) })),
+    /* Carencias firmes (15 acciones o más) con tarea; las de muestra corta, aparte y sin tarea (07/11/2026, jueces). */
+    mejora: unoPorGrupo([...ordenados].reverse())
+      .map((p) => ({ p, mediana: mediana(p), base: baseDe(p), puesto: puestoEnEdad(p) }))
+      .filter((x) => !(x.base && x.base.total < MUESTRA_MIN) && x.p.percentil < P_CARENCIA)
+      .slice(0, 3),
+    vigilar: unoPorGrupo([...ordenados].reverse())
+      .slice(0, 6)
+      .map((p) => ({ p, base: baseDe(p) }))
+      .filter((x) => x.base && x.base.total < MUESTRA_MIN && x.p.percentil < 40)
+      .slice(0, 3),
+    contraEdad,
+  };
+}
+
+/*
+| LO DE ÁREA DE MEJORA EN UNA LÍNEA (05/12/2026, expertos: el borrador del
+| Informe no llevaba ninguna cifra). Las mismas fortalezas y carencias que la
+| pestaña, cada una con su percentil, su puesto entre los de su edad, su base
+| y, en las carencias, «Qué entrenamos».
+*/
+export type ResumenMejora = { nEdad: number; minutos: number; fuente: string; fuertes: string[]; carencias: { texto: string; tarea: string | null }[] };
+
+type Wy = NonNullable<ReturnType<typeof analisisWyscout>>;
+
+function lineaMejora(x: Wy["fuertes"][number], a: Wy) {
+  const { p, base, puesto } = x;
+  const cifra =
+    p.metrica.unidad === "porcentaje"
+      ? `${coma(p.valor, 1)} %${base?.aciertos != null ? ` (≈ ${base.aciertos} de ${base.total})` : ""}`
+      : `${coma(p.valor, Math.abs(p.valor) >= 10 ? 1 : 2)} por 90′${base ? ` (≈ ${base.total} en ${a.fila.minutos}′)` : ""}`;
+  return `${p.metrica.nombre.replace(/ %$/, "")}: p${Math.round(p.percentil)}, ${puesto}º de los ${a.nEdad} de su edad · ${cifra}`;
+}
+
+export function resumenMejora(a: Wy): ResumenMejora {
+  return {
+    nEdad: a.nEdad,
+    minutos: a.fila.minutos,
+    fuente: `Wyscout, temporada (${a.fila.minutos}′), frente a los ${a.nEdad} de su puesto y edad (±3 años, ${a.minimo}′ o más)`,
+    fuertes: a.fuertes.map((x) => lineaMejora(x, a)),
+    carencias: a.mejora.map((x) => ({ texto: lineaMejora(x, a), tarea: tareaDe(x.p.metrica.nombre)?.tarea ?? null })),
+  };
+}
+
+/** Para el Informe: pide Wyscout (la misma caché que la pestaña) sólo si `activo`. */
+export function useResumenMejora(nombre: string, apodo: string | undefined, activo: boolean) {
+  const [jugadores, setJugadores] = useState<FilaJugador[] | null>(null);
+  useEffect(() => {
+    if (!activo || jugadores) return;
+    let vivo = true;
+    traeJson<{ jugadores?: FilaJugador[] }>("/api/data-analisis")
+      .then((r) => vivo && setJugadores(r?.jugadores ?? []))
+      .catch(() => vivo && setJugadores([]));
+    return () => {
+      vivo = false;
+    };
+  }, [activo, jugadores]);
+  return useMemo(() => {
+    if (!jugadores?.length) return null;
+    const a = analisisWyscout(jugadores, nombre, apodo);
+    return a && (a.fuertes.length || a.mejora.length) ? resumenMejora(a) : null;
+  }, [jugadores, nombre, apodo]);
+}
+
 export function AreaMejora({
   nombre,
   apodo,
@@ -241,70 +387,9 @@ export function AreaMejora({
 
   const analisis = useMemo(() => {
     if (!jugadores?.length) return null;
-
-    const actuales = jugadores.filter((j) => j.temporada === "actual");
-    /*
-     * Primero entre los del Castilla (27/11/2026): buscando en toda la categoría,
-     * Adrián Pérez casaba con el del Águilas, Diego Arroyo con uno del Racing de
-     * Ferrol y Fran Santamaría con uno del Avilés. Fuera, sólo si en el Castilla
-     * no está (un fichaje que aún sale con su equipo anterior).
-     */
-    const delCastilla = actuales.filter((j) => /castilla|real madrid ii\b/i.test(String(j.equipo)));
-    const busca = (lista: FilaJugador[]) => casaNombre(nombre, lista, (j) => j.jugador) ?? (apodo ? casaNombre(apodo, lista, (j) => j.jugador) : null);
-    /* Fuera del Castilla, además, el nombre de pila tiene que empezar igual (Diego Arroyo no es Roberto Arroyo). */
-    const fuera = busca(actuales);
-    const pila = (n: string) => n.trim().normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toLowerCase();
-    const fila = busca(delCastilla) ?? (fuera && [nombre, apodo ?? ""].some((n) => n && pila(n) === pila(fuera.jugador)) ? fuera : null);
-
-    if (!fila) return null;
-
-    const puesto = puestoDe(fila.posicion);
-    /* Una sola población (05/11/2026): 450′ en todo, como el mapa y la élite. Antes convivían 90′ y 450′ y el mismo jugador salía 78 en un sitio y 88 en otro. */
-    const conMinutos = actuales.filter((j) => j.minutos >= MINUTOS_COMPARA && puestoDe(j.posicion) === puesto);
-    const delPuesto = conMinutos.length >= 15 ? conMinutos : actuales.filter((j) => j.minutos >= MINUTOS_MINIMOS && puestoDe(j.posicion) === puesto);
-    const minimo = conMinutos.length >= 15 ? MINUTOS_COMPARA : MINUTOS_MINIMOS;
-    const deSuEdad = delPuesto.filter((j) => j.edad > 0 && Math.abs(j.edad - fila.edad) <= 3);
-
-    const contraTodos = percentilesDe(fila, delPuesto, puesto);
-    const contraEdad = percentilesDe(fila, deSuEdad, puesto);
-
-    const grupos = GRUPOS_JUGADOR.map((g) => ({
-      grupo: g,
-      todos: contraTodos.filter((p) => p.metrica.grupo === g).map((p) => p.percentil),
-      edad: contraEdad.filter((p) => p.metrica.grupo === g).map((p) => p.percentil),
-    })).filter((g) => g.todos.length);
-
-    /* De cuántas acciones sale cada porcentaje (05/11/2026): «88,9 %» de 9 centros no es una fortaleza. */
-    const baseDe = (p: Percentil) => {
-      if (p.metrica.unidad !== "porcentaje") {
-        /* Por 90′ → total de la temporada: «≈ 8 en 646′». */
-        return { total: Math.round((p.valor * fila.minutos) / 90), aciertos: null as number | null };
-      }
-      const v = volumenDelPorcentaje(fila, p.metrica.columna);
-      if (v.cuantas === null) return null;
-      const total = Math.round((v.cuantas * fila.minutos) / 90);
-      return { total, aciertos: Math.round((p.valor / 100) * total) as number | null };
-    };
-    /* Uno por grupo (05/11/2026): tres «acierto de pase» seguidos decían lo mismo. */
-    const unoPorGrupo = (lista: Percentil[]) => lista.filter((p, i) => lista.findIndex((q) => q.metrica.grupo === p.metrica.grupo) === i);
-    /* Puesto entre los de su edad: «16º de 17». */
-    const puestoEnEdad = (p: Percentil) => Math.max(1, Math.round((1 - p.percentil / 100) * (deSuEdad.length - 1)) + 1);
-    const ordenados = [...contraEdad]
-      .filter((p) => !/penalti/i.test(p.metrica.nombre))
-      /* Una acción que ni la mediana de su edad haría 10 veces en sus minutos es demasiado rara para juzgarla (07/11/2026, jueces). */
-      .filter((p) => {
-        if (p.metrica.unidad === "porcentaje") return true;
-        const vals = deSuEdad.map((j) => j.datos[p.metrica.columna]).filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
-        const med = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
-        return Math.max(med, p.valor) * fila.minutos / 90 >= 10;
-      })
-      .filter((p) => p.metrica.unidad !== "porcentaje" || (baseDe(p)?.total ?? 0) >= 15)
-      .sort((a, b) => b.percentil - a.percentil);
-
-    const mediana = (p: Percentil) => {
-      const vals = deSuEdad.map((j) => j.datos[p.metrica.columna]).filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
-      return vals.length ? vals[Math.floor(vals.length / 2)] : null;
-    };
+    const wy = analisisWyscout(jugadores, nombre, apodo);
+    if (!wy) return null;
+    const { fila, puesto, delPuesto } = wy;
 
     /* El mapa: todos los de su puesto con 450′, cada eje re-escalado a percentil. */
     const ejes = EJES[puesto];
@@ -354,32 +439,7 @@ export function AreaMejora({
       };
     }
 
-    return {
-      mapa,
-      delPuesto,
-      deSuEdad,
-      cunas: cunasDe(contraTodos),
-      fila,
-      puesto,
-      nPuesto: delPuesto.length,
-      nEdad: deSuEdad.length,
-      indiceTodos: indiceDe(contraTodos),
-      indiceEdad: indiceDe(contraEdad),
-      grupos,
-      minimo,
-      fuertes: unoPorGrupo(ordenados).slice(0, 3).map((p) => ({ p, mediana: mediana(p), base: baseDe(p), puesto: puestoEnEdad(p) })),
-      /* Carencias firmes (15 acciones o más) con tarea; las de muestra corta, aparte y sin tarea (07/11/2026, jueces). */
-      mejora: unoPorGrupo([...ordenados].reverse())
-        .map((p) => ({ p, mediana: mediana(p), base: baseDe(p), puesto: puestoEnEdad(p) }))
-        .filter((x) => !(x.base && x.base.total < MUESTRA_MIN) && x.p.percentil < P_CARENCIA)
-        .slice(0, 3),
-      vigilar: unoPorGrupo([...ordenados].reverse())
-        .slice(0, 6)
-        .map((p) => ({ p, base: baseDe(p) }))
-        .filter((x) => x.base && x.base.total < MUESTRA_MIN && x.p.percentil < 40)
-        .slice(0, 3),
-      contraEdad,
-    };
+    return { ...wy, mapa };
   }, [jugadores, nombre, apodo, pesosMapa, edadMapa]);
 
   const notas = useMemo(() => {

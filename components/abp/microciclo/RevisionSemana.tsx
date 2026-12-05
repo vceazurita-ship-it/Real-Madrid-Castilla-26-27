@@ -194,7 +194,8 @@ export function RevisionSemana({
                           title={`Abrir «${etiquetaTrabajo(punto.tareas[0].trabajo)}»`}
                           className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2.5 py-1 text-[12px] font-semibold text-white/85 transition hover:bg-[#C8A96B]/20 max-sm:min-h-9"
                         >
-                          {`Elegir el criterio en las ${punto.tareas.length} tareas · empezar por la del ${(DIAS.find((uno) => uno.key === punto.tareas![0].dia)?.label ?? "día").toLowerCase()}`}
+                          {/* 05/12/2026 (jueces): botón corto; los nombres, en «Ver las N tareas» y en el title. */}
+                          {`Ir a la primera (${(DIAS.find((uno) => uno.key === punto.tareas![0].dia)?.label ?? "día").toLowerCase()})`}
                         </button>
                         <details className="min-w-0 text-[12px] text-white/70">
                           <summary className="cursor-pointer list-none text-right underline underline-offset-2 marker:hidden">Ver las {punto.tareas.length} tareas</summary>
@@ -229,11 +230,13 @@ export function RevisionSemana({
                       <button
                         type="button"
                         onClick={abre}
-                        className="rounded-lg border border-white/12 px-2 py-0.5 text-[11px] font-medium text-white/65 transition hover:border-white/25 hover:text-white"
+                        title={`Abrir «${punto.trabajo ? etiquetaTrabajo(punto.trabajo as Trabajo) : "la tarea"}»`}
+                        className="rounded-lg border border-white/12 px-2 py-0.5 text-[11px] font-medium text-white/65 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
                       >
-                        {/* 29/10/2026: el botón nombra la tarea y el día que abre; tres «Abrir el viernes» seguidos no se distinguían. */}
-                        {`Abrir «${punto.trabajo ? etiquetaTrabajo(punto.trabajo as Trabajo) : "la tarea"}»${
-                          punto.dia ? ` del ${(DIAS.find((dia) => dia.key === punto.dia)?.label ?? "día").toLowerCase()}` : ""
+                        {/* 05/12/2026 (jueces): «Abrir «Córner directo + 5 más» del sábado» no cabía en el móvil.
+                            Botón corto con el día; el nombre entero, en el title. */}
+                        {`Ir a la tarea${
+                          punto.dia ? ` (${(DIAS.find((dia) => dia.key === punto.dia)?.label ?? "día").toLowerCase()})` : ""
                         }`}
                       </button>
                     )}

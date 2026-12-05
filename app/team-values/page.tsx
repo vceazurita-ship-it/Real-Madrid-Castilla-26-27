@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/knowledge-kit";
 import { cn } from "@/lib/utils";
 import { VALORES_INDICE, VotosValores } from "@/components/cultura/ValoresIndice";
-import { TOTAL_VOTOS_VALORES } from "@/components/cultura/ResumenValores";
+import { TOTAL_VOTOS_VALORES, votosDe } from "@/components/cultura/ResumenValores";
+import Link from "next/link";
 import { confirmar } from "@/lib/avisos";
 
 type CulturaItem = {
@@ -104,6 +105,17 @@ const TITULARES: Record<string, string> = {
   "SEMANA 3": "Los estándares y lo que no se negocia",
   "SEMANA 4": "Consolidar los hábitos de la cultura",
 };
+
+/** «Con el vestuario: los estándares y lo que no se negocia.» con ese mismo titular → «Con el vestuario.» */
+function descripcionSinRepetir(descripcion: string, titular: string): string {
+  const plano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[.\s]+$/, "").trim();
+  const [antes, ...resto] = descripcion.split(":");
+  const despues = resto.join(":");
+
+  if (titular && despues && plano(despues).includes(plano(titular))) return `${antes.trim()}.`;
+
+  return descripcion;
+}
 
 const DESCRIPCION_POR_DEFECTO =
   "Contenidos culturales de esta etapa de la hoja de ruta.";
@@ -563,10 +575,32 @@ export default function TeamValuesPage() {
   | son las barras de la votación (la versión reducida del de
   | /identidad-cultura), con el más votado y su base; en todas las etapas.
   */
-  const votacion = !editing ? (
-    <div className="mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] p-4 sm:p-5">
-      <VotosValores compacto />
-    </div>
+  /*
+  | 05/12/2026 (marketing): la votación vive en /identidad-cultura. Aquí, una
+  | línea con el dato y el enlace; las barras, plegadas para quien las quiera.
+  */
+  const masVotado = [...VALORES_INDICE].sort((a, b) => votosDe(b) - votosDe(a))[0];
+  const votacion = !editing && masVotado ? (
+    <details className="group mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] px-4 py-3 sm:px-5">
+      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
+        <span className="text-[15px] font-semibold text-white">
+          {masVotado.titulo} encabeza la votación: {votosDe(masVotado)} de {TOTAL_VOTOS_VALORES} votos
+        </span>
+        <span className="text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
+          <span className="group-open:hidden">Ver las barras ▾</span>
+          <span className="hidden group-open:inline">Ocultar las barras ▴</span>
+        </span>
+        <Link
+          href="/identidad-cultura#indice-valores"
+          className="text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+        >
+          La votación entera →
+        </Link>
+      </summary>
+      <div className="mt-3">
+        <VotosValores compacto />
+      </div>
+    </details>
   ) : null;
 
   /* Lo que se hace con la plantilla en la etapa elegida: sólo si la hoja lo trae. */
@@ -637,9 +671,9 @@ export default function TeamValuesPage() {
                   </p>
                 )}
 
+                {/* 05/12/2026 (marketing): si la descripción repite el titular, sólo queda con quién («Con el vestuario.»). */}
                 <p className="mt-3 max-w-2xl text-sm text-gray-400 lg:text-base">
-                  {DESCRIPCIONES[seccion] ??
-                    (seccion ? DESCRIPCION_POR_DEFECTO : "")}
+                  {descripcionSinRepetir(DESCRIPCIONES[seccion] ?? (seccion ? DESCRIPCION_POR_DEFECTO : ""), TITULARES[seccion] ?? "")}
                 </p>
 
                 {hechaPorVotacion && !editing && (

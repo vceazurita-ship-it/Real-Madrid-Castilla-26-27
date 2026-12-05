@@ -438,7 +438,9 @@ function Quiniela() {
 
     if (!primero || !uno) return "";
 
-    const base = `${nombreCorto(uno)} manda: ${primero.total.porcentaje.toFixed(0)} % · ${primero.total.aciertos} de ${primero.total.jugados}.`;
+    /* 05/12/2026 (marketing): con su base a la vista, la media del grupo (las bases de cada uno son distintas). */
+    const media = validos.reduce((t, f) => t + f.total.porcentaje, 0) / validos.length;
+    const base = `${nombreCorto(uno)} manda: ${primero.total.porcentaje.toFixed(0)} % · ${primero.total.aciertos} de ${primero.total.jugados} partidos (media del grupo, ${media.toFixed(0)} %).`;
     const dos = segundo ? PERSONA_POR_SLUG.get(segundo.slug) : undefined;
 
     if (!segundo || !dos) return base;
@@ -513,7 +515,7 @@ function Quiniela() {
         rotulo: "Líder",
         valor: `${liderTabla.total.porcentaje.toFixed(0)} %`,
         nombre: nombre(liderTabla.slug),
-        base: `${liderTabla.total.aciertos} de ${liderTabla.total.jugados} acertados`,
+        base: `${liderTabla.total.aciertos} de ${liderTabla.total.jugados} partidos acertados${mediaGrupo != null ? `; media del grupo, ${mediaGrupo.toFixed(0)} %` : ""}`,
       },
     ];
     if (segundo) {

@@ -2245,19 +2245,31 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       </p>
                       {/* 27/11/2026 (jueces, ronda 11): la hoja y Opta, dichas aquí arriba en una línea (antes sólo al final). */}
                       {!filters.JORNADA ? <NotaBasesBanda lado={isOffensive ? "favor" : "contra"} hoja={saquesHoja} /> : null}
-                      {!filters.JORNADA && jornadaPorDefecto ? (
-                        <button
-                          type="button"
-                          onClick={() => setFilters((f) => ({ ...f, JORNADA: jornadaPorDefecto }))}
-                          className="mt-2 inline-flex min-h-9 items-center rounded-full border border-white/10 px-3 py-1.5 text-[12px] font-semibold text-white/80 hover:bg-white/[0.05]"
-                        >
-                          Ver sólo el último partido ({jornadaPorDefecto})
-                        </button>
+                      {/* 05/12/2026 (jueces): un solo conmutador temporada / último partido, que también sirve para volver. */}
+                      {jornadaPorDefecto && (!filters.JORNADA || filters.JORNADA === jornadaPorDefecto) ? (
+                        <div role="group" aria-label="Qué se mira" className="mt-2 inline-flex min-w-0 flex-wrap rounded-full border border-white/10 p-0.5 text-[12px] font-semibold">
+                          {[
+                            { activo: !filters.JORNADA, rotulo: "Temporada", pulsa: () => quitar(["JORNADA"]) },
+                            { activo: filters.JORNADA === jornadaPorDefecto, rotulo: `Último partido (${jornadaPorDefecto})`, pulsa: () => setFilters((f) => ({ ...f, JORNADA: jornadaPorDefecto })) },
+                          ].map((op) => (
+                            <button
+                              key={op.rotulo}
+                              type="button"
+                              aria-pressed={op.activo}
+                              onClick={op.pulsa}
+                              className={`min-h-9 rounded-full px-3 py-1.5 transition ${op.activo ? "bg-[#C8A96B]/20 text-white" : "text-white/70 hover:bg-white/[0.05]"}`}
+                            >
+                              {op.rotulo}
+                            </button>
+                          ))}
+                        </div>
                       ) : null}
                     </>
                   ) : null
                 }
                 enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+                /* 05/12/2026 (jueces): la conclusión a dos líneas (qué pasa y qué entrenamos); las demás lecturas, plegadas. */
+                aLaVista={0}
                 className="mb-2"
               />
             ) : null}

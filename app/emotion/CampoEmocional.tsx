@@ -27,7 +27,7 @@ import { ArrowDown, ArrowUp, ArrowUpRight, Pencil, X } from "lucide-react";
 import { usePlayers } from "@/hooks/usePlayers";
 import { coma } from "@/lib/formatoNumero";
 import { getPlayerPhotoSrc } from "@/lib/playerImages";
-import { posicionDe } from "@/lib/posiciones";
+import { nombrePuesto, posicionDe } from "@/lib/posiciones";
 import { chipInk } from "@/lib/theme";
 import { nombreVisible } from "@/lib/nombreJugador";
 import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
@@ -95,9 +95,26 @@ const diaCorto = (dia: string) => {
 /*  EL ONCE COLOCADO                                                   */
 /* ------------------------------------------------------------------ */
 
+/* 05/12/2026: de portería a punta, para ordenar el banquillo por línea. */
+function ordenDeLinea(puesto: string): number {
+  const p = String(puesto ?? "").trim().toUpperCase();
+
+  if (p === "1" || p === "13" || p.startsWith("PORTER")) return 0;
+  if (p.startsWith("CENTRAL") || p === "4" || p === "5") return 1;
+  if (p.startsWith("LATERAL") || p.startsWith("CARRILERO") || p === "2" || p === "3") return 2;
+  if (p === "6" || p === "8" || p.startsWith("PIVOTE") || p.startsWith("INTERIOR") || p.startsWith("MEDIO")) return 3;
+  if (p === "10" || p.startsWith("MEDIAPUNTA")) return 4;
+  if (p === "7" || p === "11" || p.startsWith("EXTREMO")) return 5;
+  if (p === "9" || p.startsWith("DELANTERO")) return 6;
+
+  return 7;
+}
+
 type Colocado = {
   clave: string;
   nombre: string;
+  /** Sólo en el banquillo: el puesto dicho con palabras. */
+  puesto?: string;
   dorsal: string;
   foto: string;
   largo: number;
@@ -332,15 +349,19 @@ export function CampoEmocional({
       });
     }
 
+    /* 05/12/2026 (marketing): el banquillo, ordenado por línea (de portería a
+       punta) y, dentro de cada una, por media; con el puesto bajo el nombre. */
+    const puestoDe = (r: Player) => posicionDe(r.jugador, r.posicion);
     const suplentes: Colocado[] = rows
       .filter((r) => !usados.has(r))
-      .sort((a, b) => average(b) - average(a))
+      .sort((a, b) => ordenDeLinea(puestoDe(a)) - ordenDeLinea(puestoDe(b)) || average(b) - average(a))
       .map((r) => {
         const p = deLaPlantilla(r.jugador);
 
         return {
           clave: `banco-${r.jugador}`,
           nombre: nombreVisible(p?.nombre || r.jugador),
+          puesto: nombrePuesto(puestoDe(r)),
           dorsal: p?.dorsal ? String(p.dorsal) : "",
           foto: getPlayerPhotoSrc(p?.nombre ?? r.jugador, { id: p?.id, fallbackUrl: p?.foto }),
           largo: 0,
@@ -486,8 +507,10 @@ export function CampoEmocional({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
         {/* 27/11/2026 (análisis, ronda 11): con la valoración caducada, los
-            gráficos en gris hasta renovarla. */}
-        <div className={`min-w-0 ${diasValoracion !== null && diasValoracion >= 14 ? "grayscale-[.85]" : ""}`}>
+            gráficos en gris hasta renovarla.
+            05/12/2026 (análisis): el once es la primera lectura y va en color;
+            el aviso de la cabecera ya dice la fecha y lo atenuado es el resto. */}
+        <div className="min-w-0">
           {vista === "radares" ? (
             <RadaresEnCampo
               grupos={grupos}
@@ -1239,6 +1262,11 @@ function FichaJugador({
       >
         {c.nombre}
       </span>
+      {c.puesto && (
+        <span className="-mt-0.5 max-w-[100px] text-center text-[11px] leading-tight text-white/55 [overflow-wrap:anywhere]">
+          {c.puesto}
+        </span>
+      )}
     </button>
   );
 }
@@ -1300,7 +1328,7 @@ function Banquillo({
 }) {
   return (
     <div className="mt-4 rounded-[22px] border border-white/10 bg-[#08131F]/70 px-3 pb-3 pt-2.5 [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white/80">
-      <p className="mb-2 text-[11px] uppercase tracking-[.2em] text-white/55">Banquillo · evaluados fuera del once</p>
+      <p className="mb-2 text-[11px] uppercase tracking-[.2em] text-white/55">Banquillo · {suplentes.length} evaluados fuera del once · por línea</p>
       {/* 08/11/2026: el número blanco de cada ficha es el dorsal; sin rótulo se leía como nota. */}
       <p className="-mt-1 mb-2 text-[11px] text-white/45">El círculo blanco es el dorsal; la nota emocional va en el aro. Pulsa uno para ver su perfil, con su ficha y su seguimiento a un toque.</p>
 

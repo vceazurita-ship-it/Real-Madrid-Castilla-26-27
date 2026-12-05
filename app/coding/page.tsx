@@ -288,8 +288,9 @@ function GuiaPasos({ hayVideo, hayCortes }: { hayVideo: boolean; hayCortes: bool
     { n: 4, titulo: "Sacar los vídeos", teclas: [], texto: "Se guarda solo. Abajo, «Sacar los vídeos» corta de verdad (ZIP, unificado o YouTube).", hecho: false },
   ];
   return (
-    <section className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" aria-label="Cómo se codifica, en cuatro pasos">
-      <p className="text-[13px] font-semibold leading-snug text-white">Codificar en cuatro pasos</p>
+    /* 05/12/2026 (jueces): con el primer corte hecho, la guía se pliega. */
+    <details open={!hayCortes} className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" aria-label="Cómo se codifica, en cuatro pasos">
+      <summary className="cursor-pointer text-[13px] font-semibold leading-snug text-white">Codificar en cuatro pasos{hayCortes ? " · el primer corte ya está" : ""}</summary>
       <ol className="mt-2.5 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {pasos.map((p) => (
           <li key={p.n} className={`min-w-0 rounded-xl border px-3 py-2 ${p.hecho ? "border-[#C8A96B]/45 bg-[#C8A96B]/[0.08]" : "border-white/10"}`}>
@@ -306,7 +307,7 @@ function GuiaPasos({ hayVideo, hayCortes }: { hayVideo: boolean; hayCortes: bool
           </li>
         ))}
       </ol>
-    </section>
+    </details>
   );
 }
 
@@ -374,7 +375,8 @@ function LineaDeCortes({ cortes, categorias, primerVideo }: { cortes: ClipCoding
 
 function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { clips: ClipCoding[]; categorias: CategoriaCoding[]; hayVideo?: boolean; primerVideo?: string }) {
   const cortes = clips.filter((c) => c.jugadorId !== SUJETO_VIDEO_COMPLETO.id);
-  if (cortes.length < 2) return <GuiaPasos hayVideo={hayVideo} hayCortes={cortes.length > 0} />;
+  /* 05/12/2026 (jueces, análisis y marketing): sin vídeo y sin cortes ya está «Para empezar» en la lista; la guía de cuatro pasos repetía lo mismo. */
+  if (cortes.length < 2) return clips.length === 0 && !hayVideo ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={cortes.length > 0} />;
   const sueltos = clips.length - cortes.length;
   const porCat = porCategoria(cortes, categorias).filter((f) => f.clave !== "sin-categoria").slice(0, 5);
   const porJug = porJugador(cortes).slice(0, 5);
@@ -4427,12 +4429,13 @@ function Coding() {
             /* 17/11/2026 (ronda 19, los tres jueces): el plan siempre, con el rival puesto;
                su scout individual y, si ya jugamos contra él, el post de ese partido. */
             { href: conRivalEnUrl("/match-preparation", { equipo: nombreRival }), texto: esElDeLaSemana ? "Plan de partido" : "Su plan de partido", icono: ClipboardList },
-            { href: `/scout-rival-abp?equipo=${encodeURIComponent(nombreRival)}`, texto: "Su balón parado" },
+            /* 05/12/2026 (jueces, marketing): delante, «ABP del rival» y «Sus jugadores en vídeo», ya con el rival elegido. */
+            { href: `/scout-rival-abp?equipo=${encodeURIComponent(nombreRival)}`, texto: "ABP del rival" },
+            { href: `/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}`, texto: "Sus jugadores en vídeo" },
             { href: `/rivals?equipo=${encodeURIComponent(nombreRival)}`, texto: "Ficha del rival" },
             postContraElRival ? { href: postContraElRival, texto: "Post de nuestro partido contra él" } : { texto: "" },
             { golesEnVideo: { equipo: nombreRival, lado: "contra" as const }, texto: "Cómo le marcan", icono: Video },
             { href: urlGolesDelEquipo(nombreRival), texto: "Sus goles", title: `Todos los goles de ${nombreRival}, en el campo (Sus goles)` },
-            { href: `/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}`, texto: "Sus jugadores, uno a uno" },
             contraElRival && etiquetado?.robos(contraElRival) ? { href: enlaceConPartido("/laboratorio/transiciones", contraElRival), texto: "Robos de ese partido" } : { texto: "" },
             contraElRival && etiquetado?.perdidas(contraElRival) ? { href: enlaceConPartido("/laboratorio/perdidas", contraElRival), texto: "Pérdidas" } : { texto: "" },
             contraElRival && etiquetado?.faltas(contraElRival) ? { href: enlaceConPartido("/laboratorio/faltas", contraElRival), texto: "Faltas" } : { texto: "" },
@@ -4571,7 +4574,8 @@ function Coding() {
               );
             })()}
 
-            <EnlacesRapidos enlaces={enlacesCoding} className="mt-3" aLaVista={5} />
+            {/* 05/12/2026 (jueces, marketing): en el móvil, una sola fila con desplazamiento, para que el vídeo salga en la primera pantalla. */}
+            <EnlacesRapidos enlaces={enlacesCoding} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0" aLaVista={5} />
 
             {/* ===================== QUÉ SE CODIFICA ==================== */}
 
@@ -5264,16 +5268,17 @@ function Coding() {
                                 );
 
                                 return (
-                                  <span className="flex min-w-0 max-w-[180px] flex-col text-left leading-tight">
+                                  /* 05/12/2026 (jueces, marketing): el nombre entero en dos líneas, no «4-J. Jorge 1 contra 1 y d…». */
+                                  <span className="flex min-w-0 max-w-[220px] flex-col text-left leading-tight">
                                     <span
-                                      className={`truncate text-[11.5px] ${
+                                      className={`line-clamp-2 text-[11.5px] [overflow-wrap:anywhere] ${
                                         activo ? "text-white" : "text-white/70"
                                       } ${listo ? "" : "italic"}`}
                                     >
                                       {partes.titulo}
                                     </span>
                                     {partes.chips.length > 0 && (
-                                      <span className="truncate text-[11px] text-white/40">
+                                      <span className="text-[11px] text-white/40 [overflow-wrap:anywhere]">
                                         {partes.chips.join(" · ")}
                                       </span>
                                     )}
@@ -5650,7 +5655,12 @@ function Coding() {
                     config.categorias.some((c) => c.id === clip.categoriaId),
                 ) && (
                   <Panel
-                    title="Matriz"
+                    /* 05/12/2026 (jueces, análisis): la base en la cabecera, «N cortes de M»: los que entran en la matriz (con jugador y categoría) de los de la lista. */
+                    title={(() => {
+                      const base = verTodosEnLista ? sesion.sesion.clips.length : clips.length;
+                      const enMatriz = clipsDeLaMatriz.filter((c) => c.jugadorId !== SUJETO_VIDEO_COMPLETO.id && config.categorias.some((cat) => cat.id === c.categoriaId)).length;
+                      return `Matriz · ${enMatriz} ${enMatriz === 1 ? "corte" : "cortes"} de ${base}`;
+                    })()}
                     subtitle="Quién por qué, agrupado por fase · pulsa un cruce y la lista, la línea de tiempo y la exportación se quedan con esos cortes"
                     icon={Grid3x3}
                     bodyClassName="p-3 sm:p-3"
@@ -5677,7 +5687,7 @@ function Coding() {
                     corte, en vez de la lista vacía y «Reproducir todos»
                     apagado, un único paso guiado. */}
                 {!src && sesion.sesion.clips.length === 0 && !listaGuardada ? (
-                  <Panel title="Para empezar" subtitle="Tres pasos y el primer corte está hecho" icon={ListVideo}>
+                  <Panel title="Para empezar" subtitle="Abre el vídeo, elige a quién y marca la acción" icon={ListVideo}>
                     <PasosCoding
                       hayVideo={Boolean(src)}
                       haySujeto={Boolean(sujeto)}

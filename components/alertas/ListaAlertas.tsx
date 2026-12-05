@@ -811,9 +811,11 @@ export default function ListaAlertas({
       {/* Las silenciadas no suenan: se apartan para que la lista diga lo que
           sí va a salir. */}
       {silenciadas.length > 0 && (
-        <details className="group pt-1 @3xl:col-span-2 @6xl:col-span-3" open={vivas.length === 0}>
-          <summary className="cursor-pointer select-none rounded-xl px-2 py-2 text-[13px] text-white/60 transition hover:text-white">
-            Silenciadas ({silenciadas.length})
+        /* 05/12/2026 (fútbol y marketing): plegada siempre. Los mismos correos ya salen en la línea de la
+           semana y en el aviso «Revisar y reactivar»; tocar uno en la línea abre esto y resalta su tarjeta. */
+        <details className="group pt-1 @3xl:col-span-2 @6xl:col-span-3">
+          <summary className="flex min-h-10 cursor-pointer select-none items-center rounded-xl px-2 py-2 text-[13px] text-white/60 transition hover:text-white">
+            {`Silenciadas (${silenciadas.length}) · sus tarjetas, con «Reactivar» y los enlaces del partido`}
           </summary>
 
           {/* Agrupadas por partido (10/11/2026, análisis), ya en orden de salida. */}

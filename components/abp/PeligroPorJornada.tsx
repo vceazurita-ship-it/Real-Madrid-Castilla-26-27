@@ -136,7 +136,7 @@ export function PeligroPorJornada({
         {conAcciones.some((p) => p.n < MUESTRA_COLUMNA) ? (
           <>
             {" · "}
-            <span className="inline-flex items-center gap-1 align-middle"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "rgb(var(--rmcf-ink-rgb) / .3)" }} aria-hidden />gris: menos de {MUESTRA_COLUMNA}, tendencia{defensivo ? ", pocas acciones" : " (un 0/2 no es una carencia)"}</span>
+            <span className="inline-flex items-center gap-1 align-middle"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "rgb(var(--rmcf-ink-rgb) / .3)" }} aria-hidden />gris: menos de {MUESTRA_COLUMNA} acciones en el partido, tendencia sea cual sea el % (un 4/4 o un 0/2 no bastan para juzgar)</span>
           </>
         ) : null}
         {marca && partidos.some((p) => p.jornada.clave === marca) ? (

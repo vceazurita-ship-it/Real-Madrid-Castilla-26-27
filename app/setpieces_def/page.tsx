@@ -2812,7 +2812,10 @@ const conclusiones = (() => {
       }${zonaLider && metaZona ? `, con vigilancia de ${zonaLider.nombre.toLowerCase()}` : ""} (gol encajado: ${[golEncajado.contexto.jornada.corto, golEncajado.rival ? tituloEquipo(golEncajado.rival) : "", golEncajado.contexto.minuto.minuto != null ? `${golEncajado.contexto.minuto.minuto}′` : ""].filter(Boolean).join(" · ")}${(() => {
         /* 17/11/2026 (jueces, ronda 20): con el dato que la sostiene, «3 goles de 92 (3,3 %)». */
         const g = filtered.filter(LECTOR.gol).length;
-        return g > 1 ? `; ${g} goles en ${filtered.length} acciones` : "";
+        /* 05/12/2026 (jueces): por qué manda esta acción aunque otra tenga más % de peligro: cuántos de los goles salen de ella. */
+        const familia = (t: string) => (/directa/i.test(t) ? "directa" : /c[oó]rner/i.test(t) ? "corner" : t.trim().toLowerCase());
+        const deEsta = filtered.filter((r) => LECTOR.gol(r) && familia(r.tipoAccion) === familia(golEncajado.tipoAccion)).length;
+        return g > 1 ? `; ${g} goles en ${filtered.length} acciones, ${deEsta} de ellos así` : "";
       })()}).${
         zonaLider && metaZona
           ? `\nSe cuenta: las acciones del rival que caen en ${zonaLider.nombre.toLowerCase()} y acaban en gol u ocasión; ${cuandoTarea}, ${zonaLider.k} de ${zonaLider.n} (${Math.round((zonaLider.k / zonaLider.n) * 100)} %).\nObjetivo: como mucho ${metaZona.pct} %, el nivel de nuestros mejores partidos ahí (uno de cada tres; lo logramos en ${metaZona.logrados} de ${metaZona.partidos} partidos con 2 acciones o más en esa zona${peligroArea.length < MUESTRA_FIRME ? "; tendencia, pocas acciones" : ""}).`
@@ -3210,6 +3213,8 @@ const categoriasVisual: CategoriaVisual[] = [
           ) : null
         }
         enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+        /* 05/12/2026 (jueces): qué pasa, qué entrenamos y el objetivo a la vista; lo demás, plegado. */
+        aLaVista={0}
         className="mt-5"
       />
       {/* 28/11/2026 (jueces, estilo): el mismo «partido a partido» que ABP ofensivo, con las ocasiones del rival y «menos es mejor». */}
@@ -4995,20 +5000,31 @@ function Card({
         )}
       </h3>
 
+      {/* 05/12/2026 (jueces): el sentido como ▼/▲ de color y la base en la misma línea. */}
       {muestra && (
         <p className="mt-1.5 text-[12px] font-medium leading-snug text-white/60">
+          {hint && /(?:más|menos) es mejor$/.test(hint) ? (
+            <span
+              className="mr-1"
+              style={{ color: "var(--rmcf-gold-ink)" }}
+              title={hint.endsWith("menos es mejor") ? "Menos es mejor" : "Más es mejor"}
+              aria-label={hint.endsWith("menos es mejor") ? "Menos es mejor" : "Más es mejor"}
+            >
+              {hint.endsWith("menos es mejor") ? "▼" : "▲"}
+            </span>
+          ) : null}
           {muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}
           {corta ? " · tendencia" : ""}
         </p>
       )}
       {referencia && <p className="mt-1 text-[12px] leading-snug text-white/55">{referencia}</p>}
-      {/* El sentido («menos es mejor») en su propia línea, que en el móvil se lee. */}
       {hint && (
         <p className={`${muestra ? "mt-1" : "mt-1.5"} text-[11px] leading-snug text-white/35`}>
           {hint.replace(/\s·\s(?:más|menos) es mejor$/, "")}
+          {muestra && /(?:más|menos) es mejor$/.test(hint) ? (hint.endsWith("menos es mejor") ? " · ▼ menos es mejor" : " · ▲ más es mejor") : ""}
         </p>
       )}
-      {hint && /(?:más|menos) es mejor$/.test(hint) && (
+      {hint && !muestra && /(?:más|menos) es mejor$/.test(hint) && (
         <p className="mt-0.5 text-[11px] font-medium leading-snug" style={{ color: "var(--rmcf-gold-ink)" }}>
           {hint.endsWith("menos es mejor") ? "▼ menos es mejor" : "▲ más es mejor"}
         </p>

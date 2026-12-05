@@ -858,6 +858,11 @@ useEffect(() => {
                         Siguiente: J{proximo.jornada} · {nombreEquipo(proximo.rival)} ({proximo.lado === "casa" ? "en casa" : "fuera"}
                         {diaCorto(proximo.cuando) ? `, ${diaCorto(proximo.cuando)}` : ""})
                       </span>
+                      {/* 05/12/2026 (jueces, análisis): el plan, a la vista bajo «Siguiente», con el rival ya elegido. */}
+                      {" · "}
+                      <Link href={conRivalEnUrl("/match-preparation", { equipo: proximo.rival })} className="font-semibold underline decoration-[#C8A96B]/60 underline-offset-2 hover:opacity-80">
+                        Su plan
+                      </Link>
                       {enJuego ? ". " : "."}
                     </>
                   ) : null}

@@ -190,6 +190,8 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
   }, [partidos, calendario, opta]);
 
   const [elegido, setElegido] = useState<string | null>(null);
+  /* 05/12/2026 (jueces, análisis y marketing): al tocar una casilla, el nombre entero del rival (en el móvil no hay «title»). */
+  const [celdaVista, setCeldaVista] = useState<string | null>(null);
   if (!datos) return null;
   const { filas, deOpta } = datos;
   const abierto = elegido ?? filas.find((f) => f.nuestro)?.equipo ?? null;
@@ -203,17 +205,20 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
     const { fondo, tinta } = colorDe(c.dificultad);
     return (
       <td key={k} className={cls}>
-        <span
-          className="flex h-11 w-[68px] flex-col items-center justify-center rounded-md px-1 leading-tight"
+        <button
+          type="button"
+          onClick={() => setCeldaVista((v) => (v === `${k}|${c.jornada}|${c.rival}` ? null : `${k}|${c.jornada}|${c.rival}`))}
+          aria-label={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "en casa" : "fuera"} · dificultad ${c.dificultad}`}
+          className="flex min-h-11 w-[68px] flex-col items-center justify-center rounded-md px-1 leading-tight"
           style={{ background: fondo, color: tinta }}
           title={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "(L, en casa)" : "(V, fuera)"} · dificultad ${c.dificultad}`}
         >
           <span className="flex max-w-full items-center gap-0.5 text-[11px] font-semibold">
-            <EtiquetaEquipo nombre={nombreDe(c.rival)} escudo={escudoFila(c.rival)} corto lado={13} color={tinta} className="min-w-0" textoClassName="max-w-[40px]" />
+            <EtiquetaEquipo nombre={nombreDe(c.rival)} escudo={escudoFila(c.rival)} corto lado={16} color={tinta} className="min-w-0" textoClassName="max-w-[40px]" />
             <span className="shrink-0">({c.enCasa ? "L" : "V"})</span>
           </span>
           <span className="text-[12px] font-bold tabular-nums">{c.dificultad}</span>
-        </span>
+        </button>
       </td>
     );
   };
@@ -225,8 +230,9 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
     const puesto = filas.findIndex((f) => f.nuestro) + 1;
     const pr = Math.round(yo.mediaProximos);
     const tramo = yo.mediaPasados === null ? "" : Math.round(yo.mediaProximos - yo.mediaPasados) > 0 ? "más duro" : Math.round(yo.mediaProximos - yo.mediaPasados) < 0 ? "más asequible" : "igual de exigente";
-    const frente = yo.mediaPasados === null ? "" : ` frente a ${Math.round(yo.mediaPasados)} en los ${yo.pasados.length} últimos`;
-    return `${tramo ? `Al Castilla le viene un tramo ${tramo}: ` : "Al Castilla: "}${pr} de media en los ${yo.proximos.length} próximos${frente} (${puesto}º más duro de ${filas.length})`;
+    /* 05/12/2026 (jueces, análisis): una cifra por tramo, cada una con su base; el puesto va con la de los próximos. */
+    const pasados = yo.mediaPasados === null ? "" : `; últimos ${yo.pasados.length}: ${Math.round(yo.mediaPasados)}`;
+    return `${tramo ? `Al Castilla le viene un tramo ${tramo}` : "Al Castilla"} · próximos ${yo.proximos.length}: ${pr} de media (${puesto}.º más duro de ${filas.length})${pasados}`;
   })();
 
   return (
@@ -244,6 +250,17 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           <span aria-hidden className="h-2.5 w-4 rounded-full" style={{ background: "#C8A96B" }} /> RM Castilla
         </span>
       </div>
+      {celdaVista ? (
+        (() => {
+          const [, j, rival] = celdaVista.split("|");
+          const c = filas.flatMap((f) => [...f.pasados, ...f.proximos]).find((x) => String(x.jornada) === j && x.rival === rival);
+          return c ? (
+            <p className="mb-2 text-[13px] font-semibold text-white" aria-live="polite">
+              J{c.jornada} · {nombreDe(c.rival)} ({c.enCasa ? "en casa" : "fuera"}) · dificultad {c.dificultad} de 100
+            </p>
+          ) : null;
+        })()
+      ) : null}
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 940 }}>
           <thead>
@@ -317,7 +334,7 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
       </div>
       <p className="mt-2 text-[11px] text-white/60">
         Dificultad = fuerza del rival en ese escenario: sus puntos por partido en su campo (si vamos nosotros) o fuera (si viene él) más su diferencia de{" "}
-        {deOpta ? "xG por partido (Opta)" : "goles por partido (BeSoccer; falta Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. Ordenado por la media de los próximos. Toca un equipo para ver su tramo.
+        {deOpta ? "xG por partido (Opta)" : "goles por partido (BeSoccer; falta Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. Ordenado por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival. En el móvil, la tabla se desliza de lado.
       </p>
     </div>
   );

@@ -40,6 +40,8 @@ export function AvisoExternos() {
               ok: true,
               href: `/laboratorio/abp?seccion=externos#externo-${j.ultimo.id}`,
               clave: `abp-externos:${j.ultimo.id}`,
+              /* 05/12/2026 (jueces de la portada): tapaba la cabecera en escritorio; abajo y 6 s. */
+              discreto: true,
             });
           }
         } catch {}

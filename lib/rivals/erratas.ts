@@ -68,6 +68,9 @@ const ARREGLO: Record<string, string> = {
   /* 11/11/2026 (jueces): la del plan del Nàstic. */
   sentimento: "sentimiento",
   sentimentos: "sentimientos",
+  /* 05/12/2026 (jueces de fútbol): la del Scout colectivo del Real Jaén. */
+  "difícultad": "dificultad",
+  "difícultades": "dificultades",
 };
 
 /* Una palabra suelta: letras (con tildes) y nada pegado. */

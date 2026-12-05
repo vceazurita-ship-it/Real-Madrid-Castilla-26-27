@@ -120,6 +120,13 @@ function esDelEquipo(nombreVideo: string, equipo: string) {
   return palabras.some((palabra) => video.includes(palabra));
 }
 
+/** 05/12/2026 (jueces, marketing): el nombre de la carpeta, como se escribe («videos» → «Vídeos», «tactica» → «Táctica»). */
+function rotuloCarpeta(nombre: string) {
+  const fijo: Record<string, string> = { videos: "Vídeos", tactica: "Táctica", tacticas: "Tácticas" };
+  const t = nombre.trim();
+  return fijo[t.toLowerCase()] ?? (t ? t[0].toUpperCase() + t.slice(1) : t);
+}
+
 export function SelectorFuente({
   fuente,
   videos,
@@ -260,7 +267,7 @@ export function SelectorFuente({
 
         {carpeta && (
           <p className="mb-2 break-all text-[10px] text-white/25" title={carpeta.carpeta}>
-            {carpeta.carpeta.split(/[\\/]+/).filter(Boolean).pop() ?? carpeta.carpeta}
+            {rotuloCarpeta(carpeta.carpeta.split(/[\\/]+/).filter(Boolean).pop() ?? carpeta.carpeta)}
             {!carpeta.existe && " · todavía no existe: créala y deja ahí los partidos"}
           </p>
         )}
@@ -298,8 +305,8 @@ export function SelectorFuente({
                         {video.nombre}
                       </span>
 
-                      <span className="block truncate text-[10px] text-white/30" title={video.ruta}>
-                        {video.ruta.split(/[\\/]+/).slice(-2, -1)[0] ?? ""}
+                      <span className="block text-[10px] text-white/30 [overflow-wrap:anywhere]" title={video.ruta}>
+                        {rotuloCarpeta(video.ruta.split(/[\\/]+/).slice(-2, -1)[0] ?? "")}
                       </span>
                     </span>
 

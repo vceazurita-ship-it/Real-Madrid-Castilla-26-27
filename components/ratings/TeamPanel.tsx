@@ -6,7 +6,7 @@ import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVista
 import { nombrePuesto } from "@/lib/posiciones";
 import { esPortero } from "@/lib/seguimiento";
 import { nombreVisible } from "@/lib/nombreJugador";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
@@ -608,6 +608,8 @@ export function TeamPanel({
       <Panel
         title="Evolución del equipo"
         subtitle="Media de las notas de cada partido · un punto por partido · lleno, en casa; hueco, fuera · línea de puntos, la media de la temporada · toca un punto para abrir el partido"
+        /* 05/12/2026 (marketing): la lectura, de titular encima del gráfico. */
+        lecturaArriba
         lectura={
           <LecturaGrafico
             serie={evolution.map((punto) => ({
@@ -724,18 +726,22 @@ export function TeamPanel({
                       payload?: (typeof evolution)[number];
                     };
                     if (cx == null || cy == null || !payload) return <g key={index} />;
+                    /* 05/12/2026 (análisis): un área de toque de 12 px alrededor del
+                       punto; el punto de 3,5 px casi no se acertaba y el toque caía
+                       en el globo, no en el partido. */
                     return (
-                      <circle
-                        key={index}
-                        cx={cx}
-                        cy={cy}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => router.push(payload.href)}
-                        r={payload.casa ? 3.5 : 3.8}
-                        fill={payload.casa ? "#C8A96B" : "none"}
-                        stroke="#C8A96B"
-                        strokeWidth={payload.casa ? 0 : 1.8}
-                      />
+                      <g key={index} style={{ cursor: "pointer" }} onClick={() => router.push(payload.href)}>
+                        <title>{`${payload.label}: ${payload.href.startsWith("/data-analisis") ? "abrir su análisis" : "abrir el rival"}`}</title>
+                        <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={payload.casa ? 3.5 : 3.8}
+                          fill={payload.casa ? "#C8A96B" : "none"}
+                          stroke="#C8A96B"
+                          strokeWidth={payload.casa ? 0 : 1.8}
+                        />
+                      </g>
                     );
                   }}
                   activeDot={{ r: 5.5 }}
@@ -812,7 +818,8 @@ export function TeamPanel({
                       fillOpacity={0.09}
                       stroke="none"
                       ifOverflow="hidden"
-                      label={{ value: "referentes", position: "insideTopRight", fontSize: 11, fill: "#1B9E77" }}
+                      /* 05/12/2026 (marketing): el rótulo de la zona, más legible. */
+                      label={{ value: "referentes", position: "insideTopRight", fontSize: 12, fontWeight: 700, fill: "#1B9E77" }}
                     />
                   )}
 
@@ -956,10 +963,12 @@ export function TeamPanel({
                             <tspan x={props.x} dy={12} fontSize={11}>{nombre}</tspan>
                             {linea && (
                               <>
-                                <tspan x={props.x} dy={13} fontSize={10} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.55)" }}>
-                                  {linea.players} jug.
+                                {/* 05/12/2026 (análisis): «tend.» bajo el eje, con el nº
+                                    de jugadores; dentro de la barra pisaba la trama. */}
+                                <tspan x={props.x} dy={13} fontSize={11} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.65)" }}>
+                                  {linea.players} jug.{linea.players < 3 ? " · tend." : ""}
                                 </tspan>
-                                <tspan x={props.x} dy={12} fontSize={10} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.55)" }}>
+                                <tspan x={props.x} dy={12} fontSize={11} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.55)" }}>
                                   {linea.notas} notas
                                 </tspan>
                               </>
@@ -1068,12 +1077,6 @@ export function TeamPanel({
                               <text x={cx} y={cy - 5} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.9)" }}>
                                 {formatRating(punto.value)}
                               </text>
-                              {punto.players < 3 && (
-                                /* 17/11/2026 (ronda 20): «tendencia» dentro de la propia barra. */
-                                <text x={cx} y={cy + 15} textAnchor="middle" fontSize={10} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.9)" }}>
-                                  tend.
-                                </text>
-                              )}
                             </g>
                           );
                         }}
@@ -1166,8 +1169,10 @@ export function TeamPanel({
       {/* RANKING */}
 
       <Panel
-        title="Ranking de la plantilla"
-        subtitle={`Media del equipo ${formatRating(teamAverage)} · con menos de ${MIN_FIABLE} partidos, tendencia (fila atenuada) · Pond. = media por minutos · Forma = últimos 5 · Media (n) = media sobre 0-10, más es mejor, con su número de notas · Tend. = 3 últimas frente a las 3 anteriores (con menos de 8 notas, «tend.») · Ir a = seguimiento, comparativa y vídeos, con él ya elegido · el nombre abre su ficha y el resto de la fila, sus notas · Min = minutos de Valoraciones (90′ por partido completo, de BeSoccer): por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout`}
+        /* 05/12/2026 (análisis): la base en el título, la misma que «Nota y
+           minutos»: cuántos tienen 4+ PJ de los que tienen nota. */
+        title={`Ranking de la plantilla · ${ranked.filter((e) => e.summary.played >= MIN_FIABLE).length} de ${ranked.filter((e) => e.summary.played > 0).length} con ${MIN_FIABLE} o más partidos`}
+        subtitle={`Media del equipo ${formatRating(teamAverage)} · con menos de ${MIN_FIABLE} partidos, tendencia: fila atenuada y aparte, al final · Pond. = media por minutos · Forma = últimos 5 · Media (n) = media sobre 0-10, más es mejor, con su número de notas · Tend. = 3 últimas frente a las 3 anteriores (con menos de 8 notas, «tend.») · Ir a = ficha y vídeos a la vista; seguimiento y comparativa en «Más», con él ya elegido · G+A vacío = ninguno · Min = minutos de Valoraciones (90′ por partido completo, de BeSoccer): por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout`}
         icon={ArrowDownWideNarrow}
         bodyClassName="p-0"
         action={
@@ -1224,8 +1229,18 @@ export function TeamPanel({
 
             <tbody>
               {sorted.map((entry, index) => (
+                <Fragment key={entry.player.id}>
+                {/* 05/12/2026 (análisis): los de menos de 4 PJ, aparte y rotulados. */}
+                {sortKey !== "played" && sortKey !== "minutes" && sortKey !== "goals" &&
+                  entry.summary.played < MIN_FIABLE &&
+                  (index === 0 || sorted[index - 1].summary.played >= MIN_FIABLE) && (
+                    <tr className="border-b border-white/10 bg-white/[0.02]">
+                      <td colSpan={13} className="px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">
+                        Tendencia · con menos de {MIN_FIABLE} partidos con nota ({sorted.filter((e) => e.summary.played < MIN_FIABLE).length})
+                      </td>
+                    </tr>
+                  )}
                 <tr
-                  key={entry.player.id}
                   onClick={() => onSelectPlayer(entry.player.id)}
                   title={
                     entry.summary.played < MIN_FIABLE
@@ -1323,8 +1338,9 @@ export function TeamPanel({
                     {formatRating(entry.summary.worst?.entry.rating ?? 0)}
                   </td>
 
-                  <td className="px-4 py-2.5 text-center tabular-nums text-white/60">
-                    {entry.summary.goals}+{entry.summary.assists}
+                  {/* 05/12/2026 (marketing): vacía si no hay ni gol ni asistencia, para que destaquen los que aportan. */}
+                  <td className="px-4 py-2.5 text-center tabular-nums text-white/80">
+                    {entry.summary.goals + entry.summary.assists > 0 ? `${entry.summary.goals}+${entry.summary.assists}` : ""}
                   </td>
 
                   {/* 17/11/2026 (ronda 19): de cada fila, a un toque, su
@@ -1342,11 +1358,14 @@ export function TeamPanel({
                       jugador={{ id: entry.player.id, nombre: entry.player.nombre }}
                       /* 28/11/2026 (los tres jueces, estilo): uno a la vista y el resto
                          en «Más», en vez de tres botones en cada una de las 21 filas. */
-                      destinos={["seguimiento"]}
-                      mas={["comparativa", "videos"]}
+                      /* 05/12/2026 (análisis y marketing): a la vista, su ficha y
+                         sus vídeos; seguimiento y comparativa, en «Más». */
+                      destinos={["ficha", "videos"]}
+                      mas={["seguimiento", "comparativa"]}
                     />
                   </td>
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

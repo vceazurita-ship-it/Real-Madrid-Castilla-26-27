@@ -100,6 +100,7 @@ import { partidoEnlazado, usePartidoDeLaUrl } from "@/lib/partido-enlazado";
 import { EnlacesRapidos } from "@/components/ui/EnlacesRapidos";
 import { BarrasFrenteAMedia } from "@/components/analisis/BarrasFrenteAMedia";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
+import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import {
   BarraFiltros,
   Filtrable,
@@ -1740,9 +1741,21 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                 {/* 20/11/2026 (ronda 4, marketing): como en faltas, que se sepa que cada punto abre su vídeo. */}
                 <span className="font-semibold">Toca un punto: su vídeo, Hudl y su fila</span>
                 {/* 17/11/2026 (ronda 19, análisis y marketing): la flecha explicada y la base de las cifras. */}
+                {/* 05/12/2026 (jueces, marketing y análisis): la lectura con un ejemplo corto y cuántas hay por tercio sobre el total; con menos de 5, tendencia. */}
                 <span>
-                  Cifra de cada zona: «3↑ · 5» son 3 que salen hacia delante (↑) y 5 que no · {paraCampo.length - sinSitio} de {paraCampo.length} en el campo
+                  Se lee: «3↑ · 5» = 8 {T.unidad} en esa casilla, 3 salen hacia delante (↑) y 5 no · {paraCampo.length - sinSitio} de {paraCampo.length} en el campo
                 </span>
+                {paraCampo.length - sinSitio > 0 ? (
+                  <span>
+                    Por tercio:{" "}
+                    {[...ZONAS_CAMPO].reverse()
+                      .map((z) => {
+                        const n = paraCampo.filter((r) => r.carril && ZONA_EN_CAMPO[zonaDe(r)] === z).length;
+                        return `${z} ${n} de ${paraCampo.length - sinSitio}${n > 0 && n < 5 ? " (tendencia)" : ""}`;
+                      })
+                      .join(" · ")}
+                  </span>
+                ) : null}
                 {/* En línea: el pie del campo es verde oscuro en los dos temas
                     y la clase se volvía tinta oscura en modo día. */}
                 {sinSitio > 0 && (
@@ -1814,7 +1827,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
 
             {/* 28/11/2026 (estilo): cuatro a la vista (el espejo, el post, el plan y el jugador), el resto en «Más»; en el móvil ocupaban medio pantallazo. */}
             {/* 01/12/2026 (S23): en el móvil, carril horizontal con scroll en vez de un chip por renglón. */}
-            <EnlacesRapidos enlaces={enlacesRapidos} aLaVista={4} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0" />
+            <EnlacesRapidos enlaces={enlacesRapidos} aLaVista={4} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0" />
 
             {/* ---------------- mandos ---------------- */}
 
@@ -1924,6 +1937,18 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             {enVisual && bloqueQueToca}
             {/* 22/11/2026: el Castilla frente al rival o rivales que se elijan (Opta). */}
             {enVisual && <FrenteAlRival area={modo === "robos" ? "robos" : "perdidas"} rivalPartido={partidoElegido?.rival ?? ""} className="mt-5" radarPlegado />}
+            {/* 05/12/2026 (jueces, análisis): del rival del partido, su ABP y sus goles, ya con él elegido. */}
+            {enVisual && partidoElegido?.rival ? (
+              <EnlacesRapidos
+                titulo={`De ${nombreEquipo(partidoElegido.rival)}`}
+                className="mt-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0"
+                enlaces={[
+                  { href: `/scout-rival-abp?equipo=${encodeURIComponent(partidoElegido.rival)}`, texto: "Su ABP", icono: Shield },
+                  { href: urlGolesDelEquipo(partidoElegido.rival), texto: "Sus goles", icono: Video },
+                  { href: urlGolesDelEquipo(partidoElegido.rival, "contra"), texto: "Cómo le marcan", icono: Video },
+                ]}
+              />
+            ) : null}
             {/* 17/11/2026 (ronda 19, análisis): en Visual, cada cifra frente a la media en barras, antes de «qué entrenamos». */}
             {enVisual && comparativa ? (
               <BarrasFrenteAMedia
@@ -1931,7 +1956,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                 anteriores={comparativa.anteriores.n}
                 /* 20/11/2026 (ronda 4, análisis): cuántos de los anteriores son de Opta, en el título (cuentan distinto). */
                 titulo={`${comparativa.jornada} (${comparativa.rival}${comparativa.deOpta ? ", Opta" : ""}) frente a los ${comparativa.anteriores.n} anteriores${comparativa.anteriores.opta ? ` (${comparativa.anteriores.opta} de Opta, que cuenta distinto)` : ""}`}
-                pie={`Los anteriores: ${comparativa.anteriores.n - comparativa.anteriores.opta} del vídeo etiquetado${comparativa.anteriores.opta ? ` y ${comparativa.anteriores.opta} de Opta` : ""}.${comparativa.deOpta ? " Este partido sale de Opta: fuentes distintas, se lee como tendencia." : ""}`}
+                /* 05/12/2026 (jueces, marketing): por qué no coincide con «¿Y frente al rival?» de arriba. */
+                pie={`Aquí, sólo nuestros partidos; «¿Y frente al rival?» de arriba es Opta de toda la temporada de los dos equipos, por eso las cifras no coinciden. Los anteriores: ${comparativa.anteriores.n - comparativa.anteriores.opta} del vídeo etiquetado${comparativa.anteriores.opta ? ` y ${comparativa.anteriores.opta} de Opta` : ""}.${comparativa.deOpta ? " Este partido sale de Opta: fuentes distintas, se lee como tendencia." : ""}`}
                 tendencia={comparativa.deOpta}
               />
             ) : null}

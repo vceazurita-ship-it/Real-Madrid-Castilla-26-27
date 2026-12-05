@@ -517,7 +517,14 @@ export default function ScoutRivalIndividual() {
 
   const plantilla = useMemo(
     () =>
-      (squads.find((squad) => squad.equipo === equipo)?.players ?? []).map((jugador) => {
+      (squads.find((squad) => squad.equipo === equipo)?.players ?? [])
+        /*
+        | Sin los que ya no están (05/12/2026, jueces de fútbol): aquí se contaban
+        | «de los 28 de la plantilla» y la Ficha dice «25 en plantilla · 3 ya no
+        | están». La hoja los marca con ESTADO «NO EN PLANTILLA», la regla de /rivals.
+        */
+        .filter((jugador) => String(filasDe[`${equipo}|${jugador.nombre}`]?.ESTADO ?? "").trim().toUpperCase() !== "NO EN PLANTILLA")
+        .map((jugador) => {
         const fila = filasDe[`${equipo}|${jugador.nombre}`];
         const stats = fila ? findStats(statsDoc, fila) : null;
         const temporada = stats ? highlightSeason(stats.temporadas, statsDoc?.temporada) : null;

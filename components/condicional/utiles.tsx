@@ -58,7 +58,7 @@ export function hrefVista(partido: string, params: Record<string, string | numbe
 export function irAVista(params: Record<string, string | number | null | undefined>, ancla?: string) {
   try {
     const url = new URL(window.location.href);
-    for (const k of ["vista", "fase", "orden", "tipo", "familia", "final", "jugador", "secuencia"]) if (!(k in params)) url.searchParams.delete(k);
+    for (const k of ["vista", "fase", "orden", "tipo", "familia", "final", "jugador", "secuencia", "quien"]) if (!(k in params)) url.searchParams.delete(k);
     for (const [k, v] of Object.entries(params)) {
       if (v == null || v === "") url.searchParams.delete(k);
       else url.searchParams.set(k, String(v));
@@ -113,11 +113,13 @@ export function IndiceFijo({ secciones }: { secciones: [string, string][] }) {
     window.addEventListener("scroll", mira, { passive: true });
     return () => window.removeEventListener("scroll", mira);
   }, [ids]);
+  /* 05/12/2026 (expertos): en el móvil, un degradado a la derecha avisa de que hay más chips. */
   return (
+    <div style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }} className="sticky z-10 -mx-4 sm:-mx-6 lg:-mx-10">
+    <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#0B0F14] to-transparent sm:hidden" />
     <nav
       aria-label="En esta vista"
-      style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }}
-      className="sticky z-10 -mx-4 flex gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 text-xs backdrop-blur scrollbar-none sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
+      className="flex gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 pr-8 text-xs backdrop-blur scrollbar-none sm:px-6 lg:px-10"
     >
       {secciones.map(([id, t]) => (
         <a
@@ -130,6 +132,7 @@ export function IndiceFijo({ secciones }: { secciones: [string, string][] }) {
         </a>
       ))}
     </nav>
+    </div>
   );
 }
 

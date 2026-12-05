@@ -3293,7 +3293,8 @@ const categoriasVisual: CategoriaVisual[] = [
         27/11/2026 (jueces, ronda 11): la misma rejilla que ABP defensivo, dos
         por fila en el móvil; si queda una sola al final, ocupa la fila entera. */}
     {/* 28/11/2026 (jueces, estilo): cada tarjeta, con su cifra por partido junto al total (los partidos de lo filtrado). */}
-    <div className="mt-5 grid min-w-0 grid-cols-2 gap-3 sm:mt-6 sm:gap-5 lg:grid-cols-4 [&>*]:min-w-0 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
+    {/* 05/12/2026 (jueces): con tres tarjetas en Visual quedaba «Goles» sola y un hueco a la derecha: desde lg, las que haya llenan la fila. */}
+    <div className="mt-5 grid min-w-0 grid-cols-2 gap-3 sm:mt-6 sm:gap-5 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] [&>*]:min-w-0 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
       <Card
         title="Acciones lanzadas"
         value={metrics.total}
@@ -3360,11 +3361,13 @@ const categoriasVisual: CategoriaVisual[] = [
 />
       )}
 {/* Con pocas acciones repetía la de goles esperados (06/11/2026). */}
-{metrics.total >= 15 && !enVisual && (
+{/* 05/12/2026 (jueces): también en Visual, que la barra no la repite: cuánto vale de media cada envío. */}
+{metrics.total >= 15 && (
 <Card
   title="Goles esperados por ABP"
   value={dosDecimales(metrics.xgAccion)}
   hint="Peligro medio de cada lanzamiento"
+  muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
 />
 )}
 

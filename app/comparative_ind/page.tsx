@@ -175,6 +175,8 @@ function EscalaIndices({
      antes contaba otro grupo y salían 4 contra 5. */
   const suben = orden.filter((f) => f.antes !== null && f.evolucionFiable && f.indice - f.antes > ESTABLE).length;
   const cortas = orden.length - firmes.length;
+  /* 05/12/2026: los índices que comparte más de uno, para marcar el empate. */
+  const empatados = new Set(orden.filter((f, i) => orden.findIndex((g) => g.indice === f.indice) !== i).map((f) => f.indice));
   const titulo = [
     firmes.length
       ? `${arriba} de ${firmes.length} con ${MUESTRA_CORTA}′ o más por encima de la media de su puesto${enMedia ? ` y ${enMedia} en la media` : ""}${cortas ? ` (${cortas} más, con menos de ${MUESTRA_CORTA}′, son tendencia)` : ""}`
@@ -188,7 +190,7 @@ function EscalaIndices({
     <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Cómo está cada uno frente a su puesto? · contra {refLabel.toLowerCase()}</p>
       {titulo && <h3 className="mt-0.5 text-base font-bold leading-snug text-white sm:text-lg">{titulo.charAt(0).toUpperCase() + titulo.slice(1)}</h3>}
-      <div className="mt-3 grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.5rem] items-center gap-x-2 lg:pr-12 text-[11px] text-white/45 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_3rem_5.5rem]">
+      <div className="mt-3 grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.5rem] items-center gap-x-2 lg:pr-12 text-[12px] text-white/55 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_3rem_10.5rem]">
         <span />
         <span className="relative h-3">
           {[0, 25, 50, 75, 100].map((v) => (
@@ -205,7 +207,7 @@ function EscalaIndices({
         {orden.map((f) => {
           const color = f.corta ? tinta(0.4) : colorIndice(f.indice);
           return (
-            <li key={f.id} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
+            <li key={f.id} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_10.5rem]">
               <button
                 type="button"
                 onClick={() => onAbre(f.id)}
@@ -214,7 +216,7 @@ function EscalaIndices({
               >
                 <span className="min-w-0 text-[13px] text-white/85">
                   <span className="block truncate">{f.nombre}</span>
-                  <span className="text-[11px] text-white/55">
+                  <span className="text-[12px] text-white/60">
                     {f.puesto} · {f.minutos}′{f.ranking ? ` · ${f.ranking}` : ""}
                   </span>
                   {/* 17/11/2026 (ronda 20, jueces): «tendencia» dentro de cada puesto corto, en su fila. */}
@@ -254,8 +256,9 @@ function EscalaIndices({
                     }
                   />
                 </span>
-                <span className="text-right text-[13px] font-semibold tabular-nums" style={{ color }}>
-                  {f.indice}
+                {/* 05/12/2026 (análisis): el empate en índice, con «=» delante. */}
+                <span className="text-right text-[13px] font-semibold tabular-nums" style={{ color }} title={empatados.has(f.indice) ? `Empatado en ${f.indice} con otro de la lista` : undefined}>
+                  {empatados.has(f.indice) ? "=" : ""}{f.indice}
                 </span>
               </button>
               {f.fichaId ? (
@@ -264,9 +267,11 @@ function EscalaIndices({
                   compacto
                   jugador={{ id: f.fichaId, nombre: f.nombre }}
                   /* 28/11/2026 (análisis y marketing, estilo): la fila ya abre la ficha;
-                     a la vista, los vídeos, y el resto en «Más» (antes, cuatro iconos). */
-                  destinos={["videos"]}
-                  mas={["ficha", "seguimiento", "valoraciones"]}
+                     a la vista, los vídeos, y el resto en «Más» (antes, cuatro iconos).
+                     05/12/2026 (análisis y marketing): a la vista, su ficha, su
+                     seguimiento y sus vídeos, con él ya elegido; sus notas, en «Más». */
+                  destinos={["ficha", "seguimiento", "videos"]}
+                  mas={["valoraciones"]}
                 />
               ) : (
                 <span className="hidden sm:block" />
@@ -275,7 +280,7 @@ function EscalaIndices({
           );
         })}
       </ol>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/55">
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/60">
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ background: MEJOR }} />60 o más</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ background: ORO }} />45 a 59</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ background: PEOR }} />menos de 45</span>
@@ -290,7 +295,7 @@ function EscalaIndices({
               .join(" · ")}
           </span>
         )}
-        <span>Raya: 50, la media de su puesto; más es mejor · al lado de cada uno, su ficha, su seguimiento y sus notas · la tabla entera, en «Detalle»</span>
+        <span>Raya: 50, la media de su puesto; más es mejor · «=» delante del índice: empatado con otro · al lado de cada uno, su ficha, su seguimiento y sus vídeos (sus notas, en «Más») · la tabla entera, en «Detalle»</span>
       </p>
       {/* 17/11/2026 (ronda 19): por qué no coinciden las cifras de arriba. */}
       <p className="mt-2 text-[12px] text-white/65">
@@ -1928,7 +1933,7 @@ function Dispersion({
       {ticks(x0, x1).map((t) => (
         <g key={`x${t}`}>
           <line x1={sx(t)} x2={sx(t)} y1={M.t} y2={H - M.b} stroke={tinta(0.06)} />
-          <text x={sx(t)} y={H - M.b + 14} fontSize={10} textAnchor="middle" fill={tinta(0.45)}>
+          <text x={sx(t)} y={H - M.b + 14} fontSize={12} textAnchor="middle" fill={tinta(0.45)}>
             {formatea(t)}
           </text>
         </g>
@@ -1936,17 +1941,17 @@ function Dispersion({
       {ticks(y0, y1).map((t) => (
         <g key={`y${t}`}>
           <line x1={M.l} x2={W - M.r} y1={sy(t)} y2={sy(t)} stroke={tinta(0.06)} />
-          <text x={M.l - 6} y={sy(t) + 3} fontSize={10} textAnchor="end" fill={tinta(0.45)}>
+          <text x={M.l - 6} y={sy(t) + 3} fontSize={12} textAnchor="end" fill={tinta(0.45)}>
             {formatea(t)}
           </text>
         </g>
       ))}
       <line x1={sx(mx)} x2={sx(mx)} y1={M.t} y2={H - M.b} stroke={tinta(0.3)} strokeDasharray="4 4" />
       <line x1={M.l} x2={W - M.r} y1={sy(my)} y2={sy(my)} stroke={tinta(0.3)} strokeDasharray="4 4" />
-      <text x={(M.l + W - M.r) / 2} y={H - 6} fontSize={11} textAnchor="middle" fill={tinta(0.6)}>
+      <text x={(M.l + W - M.r) / 2} y={H - 6} fontSize={13} textAnchor="middle" fill={tinta(0.6)}>
         {etiquetaDe(x)}
       </text>
-      <text x={12} y={(M.t + H - M.b) / 2} fontSize={11} textAnchor="middle" fill={tinta(0.6)} transform={`rotate(-90 12 ${(M.t + H - M.b) / 2})`}>
+      <text x={12} y={(M.t + H - M.b) / 2} fontSize={13} textAnchor="middle" fill={tinta(0.6)} transform={`rotate(-90 12 ${(M.t + H - M.b) / 2})`}>
         {etiquetaDe(y)}
       </text>
 
@@ -2264,17 +2269,17 @@ function Nube({
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label="Edad frente a índice de nivel">
       <rect x={x(xMin)} y={y(100)} width={x(21.5) - x(xMin)} height={y(0) - y(100)} fill={ORO} opacity={0.07} />
-      <text x={x(xMin) + 3} y={y(100) + 10} fontSize={8} fill={ORO} opacity={0.8}>
+      <text x={x(xMin) + 3} y={y(100) + 10} fontSize={11} fill={ORO} opacity={0.8}>
         sub-21
       </text>
       <line x1={x(xMin)} x2={W - 8} y1={y(50)} y2={y(50)} stroke={tinta(0.15)} strokeDasharray="3 3" />
       {[18, 21, 24, 27, 30, 33].filter((e) => e >= xMin && e <= xMax).map((e) => (
-        <text key={e} x={x(e)} y={H - 6} fontSize={8} textAnchor="middle" fill={tinta(0.4)}>
+        <text key={e} x={x(e)} y={H - 6} fontSize={11} textAnchor="middle" fill={tinta(0.4)}>
           {e}
         </text>
       ))}
       {[0, 50, 100].map((v) => (
-        <text key={v} x={20} y={y(v) + 3} fontSize={8} textAnchor="end" fill={tinta(0.4)}>
+        <text key={v} x={20} y={y(v) + 3} fontSize={11} textAnchor="end" fill={tinta(0.4)}>
           {v}
         </text>
       ))}
@@ -2295,7 +2300,7 @@ function Nube({
                 <title>{`${p.jugador.jugador}, ${p.edad} años · ${p.indice}`}</title>
               </circle>
               {es && (
-                <text x={x(p.edad) + 7} y={y(p.indice) + 3} fontSize={9} fill={ORO} fontWeight={600}>
+                <text x={x(p.edad) + 7} y={y(p.indice) + 3} fontSize={11} fill={ORO} fontWeight={600}>
                   {p.jugador.jugador.split(" ").slice(-1)[0]}
                 </text>
               )}

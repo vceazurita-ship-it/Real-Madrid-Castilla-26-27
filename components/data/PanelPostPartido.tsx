@@ -253,10 +253,9 @@ export function PanelPostPartido({
   */
   const etiqueta = (p: PartidoPost) => {
     const j = jornadaDe(p);
-    const m = marcadorLocal(p, "Castilla");
-    /* 27/11/2026 (ronda 9, fútbol): V, E o D al final, como en la racha del histórico. */
-    const r = p.gf == null || p.gc == null ? "" : p.gf > p.gc ? " · V" : p.gf < p.gc ? " · D" : " · E";
-    return `${j ? `J${j} · ` : ""}${cortoRival(p.rival)}${m.marcador ? ` ${m.marcador}` : ""}${r}`;
+    /* 05/12/2026 (jueces, análisis): a 390 px «J14 · Majadahonda 0-0 · E» se cortaba; el desplegable
+       dice sólo jornada y rival, y el marcador y el resultado van en la cabecera de al lado. */
+    return `${j ? `J${j} · ` : ""}${cortoRival(p.rival)}`;
   };
   /*
   | 27/11/2026 (ronda 9, análisis): si ya se jugó una jornada posterior al
@@ -335,7 +334,25 @@ export function PanelPostPartido({
           toque y con el partido ya elegido, lo que lo completa. Sustituye al
           bloque «Visto en el vídeo» del pie. */}
       {/* 17/11/2026 (ronda 21): las tres conclusiones del partido, en dibujo, antes de cualquier tabla. */}
-      <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} />
+      {/* 05/12/2026 (jueces, marketing): la pantalla es larga; un índice para saltar entre bloques. */}
+      <nav aria-label="Índice del partido" className="mt-3 flex min-w-0 gap-1.5 overflow-x-auto pb-1 text-[12px] font-semibold [scrollbar-width:thin]">
+        {[
+          { id: "pp-claves", texto: "Claves", hay: true },
+          { id: "pp-opta", texto: "Cara a cara y remates", hay: Boolean(visto.opta && datos) },
+          { id: "pp-campo", texto: "Campo", hay: Boolean(visto.wyscout) },
+          { id: "pp-fases", texto: "Acción a acción", hay: Boolean(visto.opta && datos) },
+          { id: "pp-micro", texto: "Microciclo", hay: true },
+        ]
+          .filter((x) => x.hay)
+          .map((x) => (
+            <a key={x.id} href={`#${x.id}`} className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-white/15 bg-white/[0.04] px-3 text-white/80 hover:border-[#C8A96B]/50 hover:text-white">
+              {x.texto}
+            </a>
+          ))}
+      </nav>
+      <div id="pp-claves" className="scroll-mt-24">
+        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} />
+      </div>
 
       {/* 20/11/2026 (ronda 7, análisis): el coding y el vídeo del partido, a un
           toque desde las tres claves (Hudl, grabación táctica en el ordenador
@@ -375,13 +392,18 @@ export function PanelPostPartido({
 
       {/* 1 · OPTA: EL CARA A CARA, EL MOMENTUM Y LOS REMATES. Lo primero que
           lee el cuerpo técnico (16/11/2026: antes iba detrás del 3D). */}
-      {visto.opta && datos && <BloqueOpta datos={datos} partido={visto} hasta={hasta} />}
+      {visto.opta && datos && (
+        <div id="pp-opta" className="scroll-mt-24">
+          <BloqueOpta datos={datos} partido={visto} hasta={hasta} />
+        </div>
+      )}
 
       {/* 2 · EL PARTIDO EN RELIEVE (14/11/2026): parado en el final, con el resumen. */}
       {visto.opta && <RelieveDelPartido partido={visto.clave} xgFinal={xgDelPartido(datos, visto.clave)} />}
 
       {/* 2 · WYSCOUT: EL PARTIDO EN EL CAMPO */}
       {visto.wyscout && (
+        <div id="pp-campo" className="scroll-mt-24">
         <Bloque
           titulo="Partido en el campo"
           pregunta="¿Qué pasó en cada momento, y es lo que solemos hacer?"
@@ -413,15 +435,20 @@ export function PanelPostPartido({
               />
           </div>
         </Bloque>
+        </div>
       )}
 
       {/* 3 · OPTA: LAS FASES ACCIÓN A ACCIÓN */}
-      {visto.opta && datos && <BloqueFases datos={datos} partido={visto.clave} hasta={hasta} lab={lab} />}
+      {visto.opta && datos && (
+        <div id="pp-fases" className="scroll-mt-24">
+          <BloqueFases datos={datos} partido={visto.clave} hasta={hasta} lab={lab} />
+        </div>
+      )}
 
       {/* 4 · Robos, pérdidas y faltas de este partido: arriba, en «De este partido» (17/11/2026). */}
 
       {/* AL PIE: QUÉ SE LLEVA A LA SEMANA */}
-      <div className="mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] px-4 py-3 sm:px-5">
+      <div id="pp-micro" className="mt-5 flex min-w-0 scroll-mt-24 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] px-4 py-3 sm:px-5">
         <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
           <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white">
             <CalendarDays size={16} className="shrink-0 text-[#C8A96B]" />

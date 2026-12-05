@@ -290,7 +290,8 @@ export function PorDondeAtaca({
             <li key={key} className="min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2.5">
               <p className="text-[12px] font-bold uppercase tracking-wide text-white/70">{label}</p>
               <ul className="mt-1.5 space-y-2">
-                {TIPOS_ACCION.map((t) => (
+                {/* «Centros 0 % (0)» en el carril central no dice nada (05/12/2026, jueces de fútbol): fuera. */}
+                {TIPOS_ACCION.filter((t) => !(key === "centro" && t.key === "centros" && !parte.acciones[t.key])).map((t) => (
                   <Fila key={t.key} etiqueta={t.label} parte={parte.acciones[t.key]} total={total[t.key]}>
                     {parte.lider[t.key] && total[t.key] > 0 && (
                       <>

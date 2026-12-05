@@ -409,6 +409,27 @@ export default function ScoutRivalCollective() {
      Sólo cambia lo que se ve; el campo FECHA de la hoja no se toca. */
   const [fechasReales, setFechasReales] = useState<Record<string, string>>({});
 
+  /* Un enlace a una tarjeta que está dentro de «Ver el detalle» la abre (05/12/2026). */
+  useEffect(() => {
+    const abreDetallesDelAncla = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id) return;
+      const destino = document.getElementById(id);
+      let nodo = destino?.parentElement ?? null;
+      let abierto = false;
+      while (nodo) {
+        if (nodo instanceof HTMLDetailsElement && !nodo.open) {
+          nodo.open = true;
+          abierto = true;
+        }
+        nodo = nodo.parentElement;
+      }
+      if (abierto) destino?.scrollIntoView({ block: "start" });
+    };
+    window.addEventListener("hashchange", abreDetallesDelAncla);
+    return () => window.removeEventListener("hashchange", abreDetallesDelAncla);
+  }, []);
+
   useEffect(() => {
     let vivo = true;
 
@@ -1674,6 +1695,10 @@ export default function ScoutRivalCollective() {
 
           <ColumnasPerdidas columnas={columnasPerdidas} />
 
+          {/* El rival por tercios (23/11/2026, idea de X): protección, control y amenaza frente a su liga, con la altura defensiva (Opta). */}
+          {/* Lo primero que se ve (05/12/2026, jueces de análisis y marketing): es el gráfico que mejor se lee. */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <TerciosRival equipo={rivalActivo.EQUIPO} />}
+
           {/* Lo esencial antes de recorrer las secciones: la primera línea de tres conclusiones (23/10/2026). */}
           {!modoEdicion && rivalActivo && esencial.length > 0 && (
             <section aria-label="Lo esencial del rival" className="mb-6 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] px-5 py-4">
@@ -1758,8 +1783,6 @@ export default function ScoutRivalCollective() {
             </section>
           )}
 
-          {/* El rival por tercios (23/11/2026, idea de X): protección, control y amenaza frente a su liga, con la altura defensiva (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <TerciosRival equipo={rivalActivo.EQUIPO} />}
 
           {/* Cada frase lleva a su tarjeta de abajo, que sale plegada y con el
               sello «↑ en Dónde hacerles daño» (30/10/2026): antes el texto se
@@ -2077,15 +2100,23 @@ export default function ScoutRivalCollective() {
                   const texto = section.bloques.flatMap((b) => b.campos.map((f) => paraLeer(f.campo))).join("\n");
                   const suyas = SIGLAS.filter((s) => s.patron.test(texto));
 
+                  /* Plegadas (05/12/2026, marketing): se abren al tocar. */
                   return suyas.length > 0 ? (
-                    <p className="text-[13px] leading-5 text-white/60">
-                      <b className="font-semibold text-white/75">Siglas: </b>
-                      {suyas.map((s) => `${s.sigla}, ${s.significado}`).join(" · ")}
-                    </p>
+                    <details className="text-[13px] leading-5 text-white/60">
+                      <summary className="cursor-pointer select-none font-semibold text-white/75">Siglas de esta fase ({suyas.map((s) => s.sigla).join(", ")})</summary>
+                      <p className="mt-1">{suyas.map((s) => `${s.sigla}, ${s.significado}`).join(" · ")}</p>
+                    </details>
                   ) : null;
                 })()}
               </div>
 
+              {/*
+                PLEGADO EN LECTURA (05/12/2026, jueces de análisis y marketing): las
+                dos fases eran una pared de texto antes de llegar a lo demás. Se
+                abren con «Ver el detalle»; un enlace a una tarjeta de dentro las
+                abre solo (efecto `abreDetallesDelAncla`). En edición, abiertas.
+              */}
+              <DetalleFase editando={modoEdicion} bloques={section.bloques.filter((bloque) => bloque.campos.some(tiene)).length}>
               <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
                 {section.bloques
                   .filter((bloque) => modoEdicion || bloque.campos.some(tiene))
@@ -2136,6 +2167,7 @@ export default function ScoutRivalCollective() {
                   </div>
                 ))}
               </div>
+              </DetalleFase>
             </section>
           ))}
 
@@ -2447,5 +2479,23 @@ function FichasCitadas({ texto, fichas, equipo, rivalId }: { texto: string; fich
         </Link>
       ))}
     </span>
+  );
+}
+
+/** Las tarjetas de una fase, plegadas en lectura tras «Ver el detalle» (05/12/2026); en edición, tal cual. */
+function DetalleFase({ editando, bloques, children }: { editando: boolean; bloques: number; children: React.ReactNode }) {
+  if (editando) return <>{children}</>;
+
+  return (
+    <details className="group mt-4">
+      <summary className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[13px] font-semibold text-white/80 transition hover:border-[#C8A96B]/50 hover:text-white">
+        <span className="group-open:hidden">Ver el detalle</span>
+        <span className="hidden group-open:inline">Plegar el detalle</span>
+        <span className="font-normal text-white/50">
+          · {bloques} {bloques === 1 ? "bloque" : "bloques"}
+        </span>
+      </summary>
+      {children}
+    </details>
   );
 }

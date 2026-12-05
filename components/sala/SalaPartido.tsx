@@ -20,7 +20,7 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronLeft, Maximize2, Minimize2, Pause, Play, Radio, SkipForward } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, Maximize2, Minimize2, Pause, Play, Radio, SkipForward, SlidersHorizontal } from "lucide-react";
 
 import { useAdmin } from "@/hooks/useAdmin";
 import { alertas, calibracion, cifrasHasta, esAcabado, fichasDeGol, queTocar, hitos as hitosDe, inicioSegunda, nombreEquipoCorto, parteEn, partidoDe, probabilidad, relojEn, resultadoJusto, titular, tramoDe, type DocPartido, type Partido, type TramoClave } from "@/lib/sala/modelo";
@@ -158,12 +158,8 @@ export function SalaPartido() {
   const escudoSala = useCallback((nombre: string) => (fuente === "castilla" ? escudoCategoria(nombre) : null), [fuente, escudoCategoria]);
   const fuentes = (Object.keys(FUENTES) as Fuente[]).filter((f) => !DEL_ADMIN(f) || admin);
   const inicial = useRef(leeUrl());
-  /* ¿Se entró pidiendo un partido, equipo o jornada? Entonces no se ofrece elegir directo. */
-  const pedidoAlEntrar = useRef(false);
-  useEffect(() => {
-    const q = inicial.current;
-    pedidoAlEntrar.current = !!(q.partido || q.equipo || q.jornada || (q.fuente != null && DEL_ADMIN(q.fuente)));
-  }, []);
+  /* «Ajustes de la sala» (05/12/2026, fútbol): en el móvil, escudo/nombre y Castilla/Jornada/Equipo van plegados. */
+  const [ajustes, setAjustes] = useState(false);
   const liga = useMemo(() => estructuraLiga(todas), [todas]);
   const lista = useMemo(() => filtraLista(todas, fuente, modoLista, liga, jornadaSel, equipoSel), [todas, fuente, modoLista, liga, jornadaSel, equipoSel]);
   /* Cambiar de modo, jornada o equipo: si el partido abierto sigue en la lista, se queda; si no, el primero. */
@@ -437,9 +433,6 @@ export function SalaPartido() {
    * fuentes (el primer equipo, sólo el administrador), cada 2 minutos.
    */
   const [vivosTodos, setVivosTodos] = useState<Vivo[]>([]);
-  const [vivosLeidos, setVivosLeidos] = useState(false);
-  const [eligiendo, setEligiendo] = useState(false);
-  const decidido = useRef(false);
   useEffect(() => {
     let vivo = true;
     let leido = false;
@@ -463,7 +456,6 @@ export function SalaPartido() {
       /* El mismo partido en dos índices (PSG-Arsenal), una vez. */
       const todos = [...de(cas, "castilla"), ...de(rm, "rm"), ...de(elite, "elite")];
       setVivosTodos(todos.filter((v, i) => todos.findIndex((w) => w.partido === v.partido) === i));
-      setVivosLeidos(true);
     };
     void lee();
     const id = window.setInterval(() => void lee(), 120_000);
@@ -472,16 +464,21 @@ export function SalaPartido() {
       window.clearInterval(id);
     };
   }, [admin, liga]);
-  /* Una vez, al entrar sin pedir partido: si el Castilla no juega y hay otros en directo, se ofrece elegir. */
-  useEffect(() => {
-    if (decidido.current || cargando || !vivosLeidos) return;
-    decidido.current = true;
-    if (pedidoAlEntrar.current) return;
-    const castillaEnJuego = vivosTodos.some((v) => v.equipos.includes(CASTILLA_EN_OPTA));
-    if (!castillaEnJuego && vivosTodos.length) void Promise.resolve().then(() => setEligiendo(true));
-  }, [cargando, vivosLeidos, vivosTodos]);
+  /*
+   * 05/12/2026 (los tres expertos: «el 80 % del lienzo vacío»): si el Castilla
+   * no juega, ya no se tapa la sala con las tarjetas para elegir. Se abre su
+   * último partido con acciones (lo que la sala ya elegía) y los directos van en
+   * la tira de arriba. Las tarjetas grandes, sólo si del Castilla no hay ningún
+   * partido con acciones que enseñar.
+   */
+  const castillaEnJuego = vivosTodos.some((v) => v.equipos.includes(CASTILLA_EN_OPTA));
+  const delCastilla = fuente === "castilla" && modoLista === "castilla";
+  const eligiendo = !cargando && delCastilla && !castillaEnJuego && vivosTodos.length > 0 && lista.every((x) => sinAcciones.has(x.partido));
+  /* El último partido jugado del Castilla (con resultado y ya no en juego) y el último de ésos con acciones. */
+  const jugadosCastilla = useMemo(() => todas.filter((x) => (x.equipos ?? []).includes(CASTILLA_EN_OPTA) && x.goles?.length === 2 && x.goles.every((g) => g != null) && !vivos.has(x.partido)).sort(porFecha), [todas, vivos]);
+  const ultimoJugado = jugadosCastilla[0]?.partido ?? "";
+  const ultimoConAccionesCastilla = jugadosCastilla.find((x) => !sinAcciones.has(x.partido))?.partido ?? "";
   const eligeVivo = (v: Vivo) => {
-    setEligiendo(false);
     autoSalta.current = false;
     if (v.fuente !== fuente) {
       inicial.current.partido = v.partido;
@@ -869,8 +866,11 @@ export function SalaPartido() {
                 </button>
               ))}
             </div>}
-            {/* 30/11/2026 (el analista): escudo, nombre o los dos en toda la sala (la misma preferencia que el resto de gráficos de la web). */}
-            <SelectorModoEquipo />
+            {/* 30/11/2026 (el analista): escudo, nombre o los dos en toda la sala (la misma preferencia que el resto de gráficos de la web).
+                05/12/2026: en el móvil va dentro de «Ajustes de la sala». */}
+            <span className="hidden sm:contents">
+              <SelectorModoEquipo />
+            </span>
             {/* En el móvil, sólo el icono (los jueces: cinco filas de mandos antes del marcador). */}
             <button type="button" onClick={() => void completa()} className="hidden min-h-[32px] items-center gap-1 sm:inline-flex rounded-full px-3 py-1.5 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave }} title="Pantalla completa (F)" aria-label={pantalla ? "Salir de pantalla completa" : "Pantalla completa"}>
               {pantalla ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
@@ -879,12 +879,24 @@ export function SalaPartido() {
           </div>
         </header>
 
+        {/* En directo ahora (29/11/2026). 05/12/2026 (los tres expertos): la tira fina va arriba, antes de los mandos; las tarjetas grandes, sólo si del Castilla no hay nada con acciones. */}
+        <EnDirecto lista={vivosTodos} actual={elegido} grande={eligiendo} onElige={eligeVivo} escudoDe={escudoCategoria} relojActual={partido && !partido.acabado && partido.eventos.length ? relojEn(partido, partido.ultimo) : undefined} />
+
         {/*
           QUÉ PARTIDO (28/11/2026, el analista: «cualquier partido de Primera RFEF»): los del Castilla (lo que abre),
           los de una jornada (los dos grupos, el del Castilla primero) o los de un equipo. Sale del mismo archivo de
           siempre: nada que bajar de más.
         */}
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+          {/* 05/12/2026 (fútbol, 390 px: cinco filas de mandos antes del contenido): en el móvil, un solo botón que despliega escudo/nombre y Castilla/Jornada/Equipo. */}
+          <button type="button" onClick={() => setAjustes((a) => !a)} aria-expanded={ajustes} aria-controls="sala-ajustes" className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold sm:hidden" style={{ border: `1px solid ${ajustes ? "rgba(120,190,255,0.65)" : S.borde}`, color: ajustes ? S.texto : S.suave, background: ajustes ? "rgba(120,190,255,0.16)" : "rgba(255,255,255,0.03)" }}>
+            <SlidersHorizontal size={13} aria-hidden /> Ajustes de la sala
+            {fuente === "castilla" && <span style={{ color: S.tenue }}>· {modoLista === "castilla" ? "Castilla" : modoLista === "jornada" ? "Jornada" : "Equipo"}</span>}
+          </button>
+          <div id="sala-ajustes" className={`${ajustes ? "flex" : "hidden"} w-full min-w-0 flex-wrap items-center gap-2 sm:flex sm:w-auto`}>
+          <span className="contents sm:hidden">
+            <SelectorModoEquipo />
+          </span>
           {fuente === "castilla" && (
             <div className="flex shrink-0 rounded-full p-0.5" role="group" aria-label="Qué partidos" style={{ border: `1px solid ${S.borde}`, background: "rgba(255,255,255,0.03)" }}>
               {(
@@ -913,6 +925,7 @@ export function SalaPartido() {
               ))}
             </div>
           )}
+          </div>
           {fuente === "castilla" && modoLista === "jornada" && liga.jornadas.length > 0 && (
             <>
               <label className="sr-only" htmlFor="sala-jornada">
@@ -1002,13 +1015,21 @@ export function SalaPartido() {
           if (partido.nuestro) {
             const rivalNombre = partido.nuestro === "L" ? partido.visitante.nombre : partido.local.nombre;
             const corto = nombreLista(rivalNombre);
+            /*
+             * 05/12/2026 (los tres expertos): cada enlace con el rival ya elegido, con la llave que lee cada
+             * pantalla (?rival=ID de la hoja en plan y scout colectivo; ?equipo=NOMBRE en plantillas, coding, ABP
+             * y duelos). Microciclos no lee rival: su informe post sólo se pide si éste es el último partido jugado.
+             */
+            const eq = encodeURIComponent(rivalNombre);
             enlaces = [
               partido.fecha ? { href: urlPostDelPartido(partido.fecha, rivalNombre), texto: "Análisis del partido" } : null,
               plan?.id ? { href: `/match-preparation?rival=${encodeURIComponent(plan.id)}`, texto: "Plan de partido" } : null,
-              { href: "/microcycles", texto: "Informe en Microciclos" },
-              { href: `/coding?equipo=${encodeURIComponent(rivalNombre)}`, texto: "Coding" },
+              { href: `/rivals?equipo=${eq}`, texto: `Ficha de ${corto}` },
+              plan?.id ? { href: `/scout-rival-collective?rival=${encodeURIComponent(plan.id)}`, texto: `Cómo juega ${corto}` } : null,
+              partido.acabado && partido.id === ultimoJugado ? { href: "/microcycles?informe=post", texto: "Informe post" } : { href: "/microcycles", texto: "Microciclos" },
+              { href: `/coding?equipo=${eq}`, texto: "Coding" },
               { href: urlGolesDelEquipo(rivalNombre), texto: `Goles de ${corto} en vídeo` },
-              { href: `/scout-rival-abp?equipo=${encodeURIComponent(rivalNombre)}`, texto: `ABP de ${corto}` },
+              { href: `/scout-rival-abp?equipo=${eq}`, texto: `ABP de ${corto}` },
             ].filter((x): x is Enlace => x !== null);
           } else {
             for (const e of [partido.local.nombre, partido.visitante.nombre]) {
@@ -1018,43 +1039,27 @@ export function SalaPartido() {
           }
           if (!enlaces.length) return null;
           return (
-            <nav aria-label="A un toque" className="sala-desliza -mx-3 mt-2 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            /* 05/12/2026 (jueces a 390 px: «Infor…» cortado): en el móvil, dos filas que se deslizan juntas, con el difuminado de .sala-desliza en el borde. */
+            <nav aria-label="A un toque" className="sala-desliza -mx-3 mt-2 grid min-w-0 auto-cols-max grid-flow-col grid-rows-2 items-center gap-1.5 overflow-x-auto px-3 pb-1 pr-8 sm:mx-0 sm:flex sm:flex-wrap sm:px-0 sm:pr-0">
               {enlaces.map((x) => (
                 <Link key={x.href} href={x.href} className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave, background: "rgba(255,255,255,0.03)" }}>
                   <ArrowUpRight size={13} aria-hidden style={{ color: S.oro }} /> {x.texto}
                 </Link>
               ))}
-              {/* 30/11/2026 (jueces): la pista de que la fila sigue, además del difuminado. */}
-              <span aria-hidden className="pointer-events-none sticky right-0 ml-auto grid h-8 w-6 shrink-0 place-items-center text-[16px] font-bold sm:hidden" style={{ color: S.oro, background: "linear-gradient(to right, transparent, #050c1a 60%)" }}>
-                ›
-              </span>
             </nav>
           );
         })()}
 
-        {/* En directo ahora (29/11/2026): al entrar, elegir; después, una tira para saltar de uno a otro. */}
-        <EnDirecto
-          lista={vivosTodos}
-          actual={elegido}
-          grande={eligiendo}
-          onElige={eligeVivo}
-          onCastilla={() => {
-            setEligiendo(false);
-            /* 30/11/2026: desde el primer equipo (o Como/PSG/Arsenal) hay que cambiar de fuente; antes se quedaba en la lista de esa fuente. */
-            if (fuente !== "castilla") {
-              setError("");
-              setCargando(true);
-              setPartido(null);
-              setElegido("");
-              setFuente("castilla");
-            } else if (modoLista !== "castilla") cambiaLista("castilla", jornadaSel, equipoSel);
-          }}
-          escudoDe={escudoCategoria}
-        />
-
         {/* El marcador, antes que la barra de la repetición (28/11/2026, marketing: en el móvil se veía tras cinco filas de mandos). */}
         {/* 30/11/2026 (jueces): sin acciones, sólo el marcador oficial y una tarjeta clara; nada de reloj, xG ni barras a cero. */}
-        {!eligiendo && sinEventos && partido && (
+        {/* 05/12/2026 (los tres expertos): sin el Castilla en juego, la sala abre su último partido con acciones y lo dice. */}
+        {fuente === "castilla" && partido?.nuestro && partido.acabado && !castillaEnJuego && partido.id === ultimoConAccionesCastilla && (
+          <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.12em] [overflow-wrap:anywhere]" style={{ color: S.suave }}>
+            El Castilla no juega ahora · su último partido{partido.id !== ultimoJugado ? " con acciones de Opta" : ""}{partido.fecha ? `, ${fechaCorta(partido.fecha)}` : ""}
+            {vivosTodos.length > 0 && <span className="font-semibold normal-case tracking-normal" style={{ color: S.tenue }}> · arriba, los partidos en directo</span>}
+          </p>
+        )}
+        {sinEventos && partido && (
           <div className="mt-3">
             <SinAcciones
               p={partido}

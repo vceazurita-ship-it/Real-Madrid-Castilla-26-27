@@ -202,7 +202,7 @@ export function ValoresIndice() {
                   <span key={nombre} className="flex min-w-0 items-center gap-2 text-sm md:justify-end">
                     <span className="text-gray-200">
                       <span aria-hidden className="mr-1 text-red-400">◇</span>
-                      {nombre} <span className="text-xs text-gray-400">· lo añade el documento</span>
+                      {nombre} <span className="text-xs text-gray-400">· sin votos; lo añade el documento</span>
                     </span>
                   </span>
                 ))}

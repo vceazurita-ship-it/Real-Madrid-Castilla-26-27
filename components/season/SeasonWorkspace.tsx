@@ -652,6 +652,14 @@ function TarjetaSemana({
   const nombreUltimo = s.ultimo ? humanFileName(s.ultimo.url, s.ultimo.kind === "images" ? "Imagen" : "Documento") : "";
   /* 27/11/2026 (análisis y marketing, ronda 9): qué es cada archivo, dicho con una etiqueta, no sólo con su nombre crudo. */
   const tipo = miniatura && nombreUltimo ? tipoDeArchivo(nombreUltimo) : null;
+  /* 05/12/2026 (análisis y marketing): en el general, un título legible («Convocatoria J8») en vez del
+     nombre crudo del archivo («Convocatoria-CS-A07-20260820.pdf»), que queda al pasar por encima. */
+  const jornada = s.partido?.match(/^J\d+/)?.[0] ?? "";
+  const tituloLegible = miniatura
+    ? tipo
+      ? `${tipo}${jornada ? ` ${jornada}` : ""}`
+      : nombreUltimo.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[-_]+/g, " ").trim() || nombreUltimo
+    : nombreUltimo;
 
   return (
     <div
@@ -700,13 +708,8 @@ function TarjetaSemana({
           ) : (
             <FileText size={13} className="shrink-0 text-[#C8A96B]" aria-hidden />
           )}
-          {tipo ? (
-            <span className="shrink-0 rounded border border-[#C8A96B]/45 px-1.5 py-0.5 text-[11px] font-semibold no-underline" style={{ color: "var(--rmcf-gold-ink)" }}>
-              {tipo}
-            </span>
-          ) : null}
           {/* 27/11/2026 (fútbol, ronda 11): en el repositorio general el nombre va en dos líneas, sin cortarse en 390 px. */}
-          <span className={miniatura ? "line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere]" : "truncate"}>{nombreUltimo}</span>
+          <span className={miniatura ? "line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere]" : "truncate"}>{tituloLegible}</span>
           <ExternalLink size={12} className="shrink-0 opacity-70" aria-hidden />
         </a>
       ) : null}

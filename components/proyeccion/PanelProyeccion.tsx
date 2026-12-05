@@ -156,7 +156,7 @@ function Cabecera({ partido, titulo, hasta, accion }: { partido: PartidoObjetivo
 
 function Tendencia() {
   return (
-    <span className="ml-1 inline-block rounded border border-white/15 px-1 py-px align-middle text-[10px] font-medium uppercase tracking-wide text-white/50">
+    <span className="ml-1 inline-block rounded border border-white/15 px-1 py-px align-middle text-[11px] font-medium uppercase tracking-wide text-white/50">
       tendencia
     </span>
   );
@@ -217,7 +217,7 @@ function Punto({ titulo, frase, tendencia, tono }: { titulo: string; frase?: str
   );
 }
 
-function Consignas({ titulo, icono, items }: { titulo: string; icono: ReactNode; items: { clave: string; frase: string; consigna: string; tendencia?: boolean }[] }) {
+function Consignas({ titulo, icono, items }: { titulo: string; icono: ReactNode; items: { clave: string; frase: string; consigna: string; tendencia?: boolean; base?: string }[] }) {
   if (!items.length) return null;
   return (
     <Bloque titulo={titulo} icono={icono}>
@@ -229,6 +229,8 @@ function Consignas({ titulo, icono, items }: { titulo: string; icono: ReactNode;
               {v.tendencia && <Tendencia />}
             </p>
             <p className="mt-0.5 text-xs text-white/55">{v.frase}</p>
+            {/* La base de cada línea (05/12/2026, jueces de análisis): fuente y partidos de cada lado. */}
+            {v.base && <p className="mt-0.5 text-[11px] text-white/45">{v.base}</p>}
           </li>
         ))}
       </ol>
@@ -545,8 +547,16 @@ export function PanelJuego({
   rival?: { fuerte: string; flojo: string; ppda: { valor: string; puesto: number; de: number; proveedor?: string; partidos?: number | null } | null; partidos: number } | null;
 }) {
   const f = (cuota: boolean | undefined, dec: number, v: number | null | undefined) => (cuota ? pct(v ?? null) : coma(v ?? null, dec));
-  const ventajas = d.ventajas.slice(0, 2).map((v) => ({ clave: v.clave, frase: `${v.frase} ${v.entrena}`, consigna: v.consigna }));
-  const riesgos = d.riesgos.slice(0, 2).map((v) => ({ clave: v.clave, frase: `${v.frase} ${v.entrena}`, consigna: v.consigna }));
+  const baseDe = (clave: string) => {
+    const fuente = d.lineas.find((l) => l.metrica.clave === clave)?.metrica.fuente;
+    /* Los partidos son los de Opta: con una cifra de Wyscout sólo se dice la fuente. */
+    if (fuente === "Wyscout") return "Base: Wyscout, temporada.";
+    return d.partidos.nos > 0 && d.partidos.riv > 0
+      ? `Base: ${fuente ? `${fuente}, ` : ""}${d.partidos.nos} partidos nuestros y ${d.partidos.riv} del ${partido.rival} en la temporada.`
+      : undefined;
+  };
+  const ventajas = d.ventajas.slice(0, 2).map((v) => ({ clave: v.clave, frase: `${v.frase} ${v.entrena}`, consigna: v.consigna, base: baseDe(v.clave) }));
+  const riesgos = d.riesgos.slice(0, 2).map((v) => ({ clave: v.clave, frase: `${v.frase} ${v.entrena}`, consigna: v.consigna, base: baseDe(v.clave) }));
   return (
     <section className="space-y-4 rounded-3xl border border-[#C8A96B]/20 bg-white/[0.03] p-5 md:p-7">
       <Cabecera partido={partido} titulo="Juego" hasta={d.hasta} accion={accion} />

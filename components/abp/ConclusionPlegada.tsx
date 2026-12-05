@@ -41,7 +41,29 @@ export function ConclusionPlegada({
   const [abierto, setAbierto] = useState(false);
   const frases = items.filter((x): x is string => Boolean(x && x.trim()));
   const orden = frases.find((f) => f.startsWith("Qué entrenamos"));
-  const resto = frases.filter((f) => f !== orden);
+  /*
+  | 05/12/2026 (jueces): tres líneas con etiqueta fija —Qué pasa (el titular),
+  | Qué entrenamos (la tarea) y Objetivo (con su fuente)— en vez de un párrafo.
+  | «Se cuenta: …» y la base del titular van a las lecturas plegadas.
+  */
+  const trozos = orden
+    ? orden
+        .replace(/^Qué entrenamos[^:]*:\s*/, "")
+        .replace(/\s*→\s*objetivo:\s*/i, "\nObjetivo: ")
+        .split("\n")
+        .map((linea) => linea.trim())
+        .filter(Boolean)
+    : [];
+  const tareaLinea = trozos.find((linea) => !/^(Objetivo|Se cuenta|Base)\b/i.test(linea));
+  const objetivoLinea = trozos.find((linea) => /^Objetivo\b/i.test(linea));
+  const plegadasDeOrden = trozos.filter((linea) => linea !== tareaLinea && linea !== objetivoLinea);
+  const resto = [
+    ...(titular && base ? [base] : []),
+    ...plegadasDeOrden,
+    ...frases.filter((f) => f !== orden),
+  ];
+  const tendencia = Boolean(orden && /^Qué entrenamos[^:]*tendencia/i.test(orden));
+  const etiqueta = "inline-block min-w-[7.5rem] font-semibold text-white/90 max-sm:block max-sm:min-w-0";
 
   if (!titular && !frases.length) return null;
 
@@ -57,21 +79,33 @@ export function ConclusionPlegada({
           </span>
         ) : null}
       </p>
-      {titular ? <p className="mt-1 text-base font-semibold leading-snug text-white/90 md:text-lg">{titular}</p> : null}
-      {titular && base ? <p className="mt-0.5 text-[12px] leading-snug text-white/65">{base}</p> : null}
+      {titular ? (
+        <p className="mt-1 text-base font-semibold leading-snug text-white/90 md:text-lg [overflow-wrap:anywhere]">
+          {orden ? <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Qué pasa</span> : null}
+          {titular}
+        </p>
+      ) : null}
+      {titular && base && !orden ? <p className="mt-0.5 text-[12px] leading-snug text-white/65">{base}</p> : null}
       {orden ? (
-        /* 27/11/2026 (jueces, ronda 11): «Qué entrenamos» puede venir en tres líneas (tarea · qué se cuenta · objetivo), separadas por saltos. */
-        <p className="mt-1.5 whitespace-pre-line text-[13px] leading-snug text-white/80">
-          <b className="font-semibold text-white/90">Qué entrenamos:</b> {orden.replace(/^Qué entrenamos[^:]*:\s*/, "")}
+        <div className="mt-1.5 space-y-1 text-[13px] leading-snug text-white/80 [overflow-wrap:anywhere]">
+          {tareaLinea ? (
+            <p>
+              <b className={etiqueta}>Qué entrenamos{tendencia ? " (tendencia)" : ""}</b> {tareaLinea}
+            </p>
+          ) : null}
+          {objetivoLinea ? (
+            <p>
+              <b className={etiqueta}>Objetivo</b> {objetivoLinea.replace(/^Objetivo[^:]*:\s*/i, "")}
+            </p>
+          ) : null}
           {enlace ? (
-            <>
-              {" "}
+            <p>
               <Link href={enlace.href} className="font-semibold underline underline-offset-2" style={{ color: "var(--rmcf-gold-ink)" }}>
                 {enlace.rotulo}
               </Link>
-            </>
+            </p>
           ) : null}
-        </p>
+        </div>
       ) : null}
       {/* 17/11/2026 (jueces, ronda 20): las dos primeras lecturas, a la vista; el resto, plegado. */}
       {resto.length && aLaVista > 0 ? (

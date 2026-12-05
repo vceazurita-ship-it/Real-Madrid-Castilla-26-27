@@ -22,7 +22,7 @@
 import Link from "next/link";
 import { useEnlaceClipOpta } from "@/hooks/useCortesOpta";
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Database, FlaskConical, Map as MapaIcono } from "lucide-react";
+import { ChevronDown, Database, FlaskConical, Info, Map as MapaIcono } from "lucide-react";
 
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
 import { ORDEN_ZONAS, zonaCaida } from "@/components/abp-lab/OptaAbpEventos";
@@ -736,11 +736,18 @@ export function NotaBasesBanda({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja
   if (!hoja || !linea || linea.casos == null) return null;
   const saquesOpta = Math.round(linea.casos);
   const llegan = `${coma(linea.valor * 100, 0)} %`;
+  /* 05/12/2026 (jueces): para el entrenador, una frase; el detalle técnico, tras la «i». */
   return (
-    <p className="mt-2 text-[12px] leading-snug text-white/65">
-      <b className="font-semibold text-white/85">Dos bases:</b> esta parte usa la hoja, {hoja.acciones} saques {lado === "favor" ? "" : "del rival "}etiquetados en el vídeo, y cuenta cómo acaba la jugada;
-      {" "}Opta registra {saquesOpta} en {ctx?.partidos ?? hoja.jornadas} partidos y sólo mira el primer toque («llegan a {lado === "favor" ? "un compañero" : "uno de los suyos"}», {llegan}). Por eso no coinciden; las cifras de Opta sólo salen en «¿Y frente al rival?» y «¿Y frente a la categoría?».
-    </p>
+    <details className="mt-2 text-[12px] leading-snug text-white/65">
+      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+        <Info size={13} className="shrink-0" style={{ color: "var(--rmcf-gold-ink)" }} aria-hidden />
+        <span>Cifras del vídeo ({hoja.acciones} saques); las de Opta, aparte.</span>
+      </summary>
+      <p className="mt-1 [overflow-wrap:anywhere]">
+        Esta parte usa la hoja, {hoja.acciones} saques {lado === "favor" ? "" : "del rival "}etiquetados en el vídeo, y cuenta cómo acaba la jugada.
+        {" "}Opta registra {saquesOpta} en {ctx?.partidos ?? hoja.jornadas} partidos y sólo mira el primer toque («llegan a {lado === "favor" ? "un compañero" : "uno de los suyos"}», {llegan}). Por eso no coinciden; las cifras de Opta sólo salen en «¿Y frente al rival?» y «¿Y frente a la categoría?».
+      </p>
+    </details>
   );
 }
 

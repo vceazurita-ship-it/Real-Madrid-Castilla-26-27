@@ -887,15 +887,14 @@ function SemanaDeAlertas({
     const grupo = el.closest("details");
     if (grupo && !grupo.open) grupo.open = true;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
+    /* 05/12/2026 (fútbol): y se resalta un momento, para ver cuál es entre las demás. */
+    el.classList.add("ring-2", "ring-[#C8A96B]");
+    window.setTimeout(() => el.classList.remove("ring-2", "ring-[#C8A96B]"), 2500);
   };
 
   return (
     <section aria-label="Las tareas atadas al partido, día a día">
-      {rotuloAhora ? (
-        <p className="mb-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] leading-snug text-white/75">
-          <b className="font-semibold text-white/90">Esta semana · {rotuloAhora}</b>: no queda ningún aviso del partido por salir.
-        </p>
-      ) : null}
+      {/* 05/12/2026 (marketing): el aviso aparte «Esta semana · …: no queda ningún aviso» repetía el estado de arriba; ahora va en esta misma línea. */}
       <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/60">
         {rotulo ? (
           <>
@@ -906,6 +905,9 @@ function SemanaDeAlertas({
                 {" · hoy "}
                 {new Date(ahora).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "").replace(",", "")}
               </span>
+            ) : null}
+            {rotuloAhora ? (
+              <span className="block normal-case tracking-normal font-medium text-white/65 [overflow-wrap:anywhere]">{`La de esta semana (${rotuloAhora}) ya no tiene avisos por salir.`}</span>
             ) : null}
           </>
         ) : (

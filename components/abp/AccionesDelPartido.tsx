@@ -38,7 +38,10 @@ const MUESTRA_PARTIDO = 15;
 function quienes(f: FilaAbpCorte, fichaDe?: (nombre: string) => string | null, visibles = false): ReactNode[] {
   const nombre = (n: string) => {
     const href = fichaDe?.(n);
+    /* 05/12/2026 (jueces): los nuestros, también a su seguimiento con el jugador ya elegido. */
+    const seguimiento = href && href.startsWith("/individual?") ? `${href}&pestana=seguimiento` : null;
     return href ? (
+      <>
       <Link
         href={href}
         className={
@@ -51,6 +54,12 @@ function quienes(f: FilaAbpCorte, fichaDe?: (nombre: string) => string | null, v
       >
         {n}
       </Link>
+      {seguimiento ? (
+        <Link href={seguimiento} title={`El seguimiento de ${n}`} className="ml-1 text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline">
+          (seguimiento)
+        </Link>
+      ) : null}
+      </>
     ) : (
       n
     );
@@ -113,7 +122,24 @@ export function AccionesDelPartido({
       .catch(() => undefined);
     return () => ctrl.abort();
   }, [rivalPizarra]);
-  const hrefPizarra = idPizarra ? `/abp-pizarra?rival=${encodeURIComponent(idPizarra)}` : "/abp-pizarra";
+  /*
+  | 05/12/2026 (jueces): la pizarra abre la diapositiva de ESA acción (córner o
+  | falta, a favor o en contra), no la primera: `&diapositiva=<plantilla>`.
+  */
+  const hrefPizarra = (fila: FilaAbpCorte) => {
+    if (!idPizarra) return "/abp-pizarra";
+    const contra = fila.lado === "contra";
+    const tipo = nombreDeAccion(fila);
+    const plantilla =
+      fila.clase === "corner"
+        ? contra ? "corner-def" : "corner-of"
+        : fila.clase === "penalti"
+          ? contra ? "" : "directas"
+          : tipo === "Falta directa"
+            ? contra ? "falta-dir-def" : "directas"
+            : contra ? "falta-lat-def" : "falta-lat-of";
+    return `/abp-pizarra?rival=${encodeURIComponent(idPizarra)}${plantilla ? `&diapositiva=${plantilla}` : ""}`;
+  };
 
   if (!acciones.length) return null;
 
@@ -232,7 +258,7 @@ export function AccionesDelPartido({
                       {enlace && <VerAccion video={enlace.video} hudl={enlace.hudl} opta={enlace.opta} que="la acción" compacto />}
                       {pizarra ? (
                         <Link
-                          href={hrefPizarra}
+                          href={hrefPizarra(a.fila)}
                           title={`${pizarra.texto}${pizarra.rival ? ` · ${pizarra.rival}` : ""}`}
                           className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white"
                         >

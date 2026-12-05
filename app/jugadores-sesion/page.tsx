@@ -3805,7 +3805,17 @@ export default function JugadoresSesionPage() {
                       const otrasQueFaltan = estadoTareas
                         .map((a, i) => ({ a, i }))
                         .filter(({ a, i }) => i !== falta && !(tareaLista(a) && !a.some((x) => x.nivel === "aviso")))
-                        .map(({ i }) => ({ i, codigo: (enlacePlan[i] != null && planSesion[enlacePlan[i] as number]?.codigo) || `Tarea ${i + 1}` }));
+                        .map(({ a, i }) => {
+                          /* 05/12/2026 (jueces): qué le falta a cada una («S-T2: 1 aviso · S-T4: sin equipos»); «También faltan: S-T2 S-T3» se leía como que faltaba todo. */
+                          const sinEquipos = !Object.values(sesion.tareas[i]?.sitio ?? {}).some((d) => d !== FUERA);
+                          const errores = a.filter((x) => x.nivel === "error").length;
+                          const avisos = a.filter((x) => x.nivel === "aviso").length;
+                          const que = sinEquipos
+                            ? "sin equipos"
+                            : [errores ? `${errores} ${errores === 1 ? "error" : "errores"}` : "", avisos ? `${avisos} ${avisos === 1 ? "aviso" : "avisos"}` : ""].filter(Boolean).join(" y ");
+
+                          return { i, que, codigo: (enlacePlan[i] != null && planSesion[enlacePlan[i] as number]?.codigo) || `Tarea ${i + 1}` };
+                        });
                       /*
                       | 27/11/2026 (jueces): Microciclos decía «4 tareas con equipos» y aquí
                       | «1/4 tareas listas»: son dos reglas. Se dicen las dos, con su nombre:
@@ -3859,6 +3869,7 @@ export default function JugadoresSesionPage() {
                                 title={`Abrir ${o.codigo} · ${sesion.tareas[o.i]?.nombre ?? ""}`}
                               >
                                 {o.codigo}
+                                {o.que ? <span className="font-normal text-white/60">: {o.que}</span> : null}
                               </button>
                             ))}
                           </span>
