@@ -808,7 +808,7 @@ export function AreaMejora({
           {/* Cara a cara con la élite (07/11/2026): elegir jugadores de LaLiga, Premier, Serie A, Ligue 1 o Champions y verlos encima de su radiografía; con Opta, Wyscout o las dos (01/12/2026). */}
           {eliteJugadores.length > 0 && (
             <ComparaElite
-              partido={partidoElegido.elegido}
+              partido={partidoElegido.usado}
               fila={analisis.fila}
               puesto={analisis.puesto}
               nombre={nombre}
@@ -871,7 +871,7 @@ export function AreaMejora({
       )}
 
       {/* Opta (09/11/2026): su puesto en Primera RFEF, sumado a lo de Wyscout y con la fuente escrita. */}
-      <OptaPuesto nombre={nombre} apodo={apodo} partido={partidoElegido.elegido} />
+      <OptaPuesto nombre={nombre} apodo={apodo} partido={partidoElegido.usado} />
 
       {/* Partido a partido (05/12/2026, el analista: «compararle a él mismo contra él en otro partido y a nuestro jugador contra otros jugadores en partidos concretos»): con Opta, que es lo que tiene el partido suelto. */}
       <PartidoAPartido key={nombre} nombre={nombre} apodo={apodo} />

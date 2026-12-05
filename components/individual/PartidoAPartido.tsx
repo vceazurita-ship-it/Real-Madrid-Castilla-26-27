@@ -296,7 +296,8 @@ export function PartidoAPartido({ nombre, apodo }: { nombre: string; apodo?: str
   /* ---- Sus partidos y la selección ---- */
   const misPartidos = useMemo(() => partidosDeJugador(yo), [yo, partidosDeJugador]);
   const existe = (v: string | null, lista: Partido[], conTemporada = true) => v != null && ((conTemporada && v === "t") || lista.some((p) => p.partido === v));
-  const ultimo = misPartidos.at(-1)?.partido ?? "t";
+  /* Por defecto, su último partido con 30′ o más (05/12/2026: con 9′ la radiografía salía de p0 y p100). */
+  const ultimo = [...misPartidos].reverse().find((p) => p.min >= 30)?.partido ?? misPartidos.at(-1)?.partido ?? "t";
   const selA = existe(estado.a, misPartidos) ? estado.a! : ultimo;
   const selB = existe(estado.b, misPartidos) ? estado.b! : selA === "t" ? (misPartidos.at(-2)?.partido ?? misPartidos.at(-1)?.partido ?? "t") : "t";
   const selOB = ligaOtro ? "t" : existe(estado.ob, partidosOtro) ? estado.ob! : "t";

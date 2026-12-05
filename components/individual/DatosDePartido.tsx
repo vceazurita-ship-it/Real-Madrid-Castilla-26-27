@@ -25,8 +25,15 @@ import { casaOpta, type FilaOpta } from "@/lib/opta-ficha";
 
 /** Por debajo de esto, un partido es muestra corta (igual que en «Partido a partido»). */
 export const CORTA_PARTIDO = 45;
+/**
+ * Por debajo de esto no hay con qué comparar (05/12/2026, el analista: «sale
+ * desconfigurado»): con 9′ sólo quedaba «Toques» con volumen, percentil medio
+ * 100, el cara a cara sin radiografía y el jugador en una esquina del mapa. Se
+ * puede elegir, pero los bloques siguen con la temporada y se dice.
+ */
+export const MIN_PARTIDO = 30;
 
-export type PartidoElegido = { partido: string; fila: FilaOpta; min: number; etiqueta: string; corto: string; corta: boolean };
+export type PartidoElegido = { partido: string; fila: FilaOpta; min: number; etiqueta: string; corto: string; corta: boolean; sinMuestra: boolean };
 
 const PARAM = "ppo";
 
@@ -71,8 +78,9 @@ export function usePartidoElegido(nombre: string, apodo?: string) {
           fila: p.fila as FilaOpta,
           min,
           corta: min < CORTA_PARTIDO,
+          sinMuestra: min < MIN_PARTIDO,
           corto: `${j ? `J${j.jornada} · ` : ""}${rival}`,
-          etiqueta: `${j ? `J${j.jornada} · ` : ""}${fechaCorta(p.fecha)} · ${rival} · ${min}′${min < CORTA_PARTIDO ? " · muestra corta" : ""}`,
+          etiqueta: `${j ? `J${j.jornada} · ` : ""}${fechaCorta(p.fecha)} · ${rival} · ${min}′${min < MIN_PARTIDO ? " · pocos minutos" : min < CORTA_PARTIDO ? " · muestra corta" : ""}`,
         };
       })
       .filter((p) => (num(p.fila.Min) ?? 0) > 0)
@@ -84,11 +92,13 @@ export function usePartidoElegido(nombre: string, apodo?: string) {
     setPedido(v);
     escribePartido(v);
   };
-  return { partidos, elegido, elige };
+  /* El que va a los bloques: con menos de MIN_PARTIDO, ninguno (siguen con la temporada). */
+  const usado = elegido && !elegido.sinMuestra ? elegido : null;
+  return { partidos, elegido, usado, elige };
 }
 
 /** El selector, con lo que cambia y lo que no. */
-export function DatosDePartido({ partidos, elegido, elige }: ReturnType<typeof usePartidoElegido>) {
+export function DatosDePartido({ partidos, elegido, elige }: Pick<ReturnType<typeof usePartidoElegido>, "partidos" | "elegido" | "elige">) {
   if (!partidos.length) return null;
   return (
     <section className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] p-3 sm:p-4" data-export-hide>
@@ -110,7 +120,11 @@ export function DatosDePartido({ partidos, elegido, elige }: ReturnType<typeof u
         </select>
       </label>
       <p className="mt-2 text-[12px] leading-snug text-white/60">
-        {elegido ? (
+        {elegido?.sinMuestra ? (
+          <>
+            En <b className="text-white">{elegido.corto}</b> jugó {elegido.min}′: con tan pocos minutos no hay muestra para compararle (una sola acción haría de él el mejor o el peor). Los bloques siguen con <b className="text-white">toda la temporada</b>. Elige un partido de {MIN_PARTIDO}′ o más.
+          </>
+        ) : elegido ? (
           <>
             Con <b className="text-white">{elegido.etiqueta}</b>: el bloque de Opta y la parte de Opta del cara a cara con la élite usan sus cifras de ese partido (por 90′), colocadas entre las mismas temporadas de siempre.
             {elegido.corta ? " Menos de 45′: muestra corta, una acción mueve mucho la cifra." : ""} Lo de Wyscout (la radiografía de arriba, lo que le distingue y la élite de su edad) sigue siendo de toda la temporada: Wyscout no da partidos sueltos.

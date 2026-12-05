@@ -195,6 +195,11 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
       if (m.modo === "p90") juzgable = (Math.max(mediana ?? 0, valor) * minutos) / 90 >= VOLUMEN_MIN;
       if (m.modo === "pct" && m.base) juzgable = (num(fuente[m.base]) ?? 0) >= INTENTOS_MIN;
       else if (m.modo === "pct" && m.intentos) juzgable = (m.intentos(fuente) ?? 0) >= INTENTOS_MIN;
+      /* Con un partido (05/12/2026): un porcentaje necesita saber de cuántos intentos sale y que sean 5 o más; si no, «100 %» puede ser 1 de 1. */
+      if (partido && m.modo === "pct") {
+        const n = m.base ? num(fuente[m.base]) : m.intentos ? m.intentos(fuente) : null;
+        juzgable = n != null && n >= 5;
+      }
 
       const mejores = muestra.filter((v) => (m.mejorAlto ? v > valor : v < valor)).length;
       lineas.push({ m, valor, mediana, p, juzgable, puesto: mejores + 1, de: muestra.length });
