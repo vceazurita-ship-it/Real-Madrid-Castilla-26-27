@@ -721,7 +721,7 @@ function Ranking({
                           <Foto src={fichaDe(x.f)?.foto} nombre={nombreFila(x.f)} />
                           <div className="min-w-0">
                             <span className="font-medium text-white/90">{nombreFila(x.f)}</span>
-                            <span className="block text-[10px] text-white/55 sm:hidden">
+                            <span className="block text-[11px] text-white/55 sm:hidden">
                               {[x.familia, `${x.minutos}′`, x.edad != null ? `${x.edad} años` : null].filter(Boolean).join(" · ")}
                             </span>
                           </div>
@@ -740,7 +740,7 @@ function Ranking({
                       </td>
                       <td className="px-2 text-xs text-white/70">
                         {x.ranking ? textoRanking(x.ranking) : ""}
-                        {x.fueraDeEdad && <span className="block text-[10px] text-white/45">mayor de {refVista === "u21" ? 21 : 23}, contado como uno más</span>}
+                        {x.fueraDeEdad && <span className="block text-[11px] text-white/45">mayor de {refVista === "u21" ? 21 : 23}, contado como uno más</span>}
                       </td>
                       <td className="hidden px-2 text-xs text-white/65 md:table-cell">
                         {mejor ? (
@@ -1049,7 +1049,7 @@ function Dispersion({
       {ticks(x0, x1).map((t) => (
         <g key={`x${t}`}>
           <line x1={sx(t)} x2={sx(t)} y1={M.t} y2={H - M.b} stroke={tinta(0.06)} />
-          <text x={sx(t)} y={H - M.b + 14} fontSize={10} textAnchor="middle" style={{ fill: tinta(0.45) }}>
+          <text x={sx(t)} y={H - M.b + 14} fontSize={11} textAnchor="middle" style={{ fill: tinta(0.45) }}>
             {textoDe(x, t)}
           </text>
         </g>
@@ -1057,7 +1057,7 @@ function Dispersion({
       {ticks(y0, y1).map((t) => (
         <g key={`y${t}`}>
           <line x1={M.l} x2={W - M.r} y1={sy(t)} y2={sy(t)} stroke={tinta(0.06)} />
-          <text x={M.l - 6} y={sy(t) + 3} fontSize={10} textAnchor="end" style={{ fill: tinta(0.45) }}>
+          <text x={M.l - 6} y={sy(t) + 3} fontSize={11} textAnchor="end" style={{ fill: tinta(0.45) }}>
             {textoDe(y, t)}
           </text>
         </g>
@@ -1078,7 +1078,7 @@ function Dispersion({
               <title>{`${String(p.f.jugador ?? "")} (${String(p.f.equipo ?? "")})${edadDe(p.f) != null ? `, ${edadDe(p.f)} años` : ""} · ${textoDe(x, p.x)} · ${textoDe(y, p.y)}`}</title>
             </circle>
             {rotulos.get(idDe(p.f)) && (
-              <text x={rotulos.get(idDe(p.f))!.x} y={rotulos.get(idDe(p.f))!.y} textAnchor={rotulos.get(idDe(p.f))!.ancla} fontSize={8.5} style={{ fill: tinta(0.6) }}>
+              <text x={rotulos.get(idDe(p.f))!.x} y={rotulos.get(idDe(p.f))!.y} textAnchor={rotulos.get(idDe(p.f))!.ancla} fontSize={11} style={{ fill: tinta(0.6) }}>
                 {apellido(String(p.f.jugador ?? ""))}
               </text>
             )}
@@ -1093,7 +1093,7 @@ function Dispersion({
               <title>{`${nombreFila(p.f)} · ${textoDe(x, p.x)} · ${textoDe(y, p.y)}`}</title>
             </circle>
             {r && (
-              <text x={r.x} y={r.y} textAnchor={r.ancla} fontSize={10} fontWeight={es ? 700 : 500} style={{ fill: ORO }}>
+              <text x={r.x} y={r.y} textAnchor={r.ancla} fontSize={11} fontWeight={es ? 700 : 500} style={{ fill: ORO }}>
                 {apellido(nombreFila(p.f))}
               </text>
             )}
@@ -1116,8 +1116,8 @@ function LineaMetrica({ l }: { l: Linea }) {
       <div className="mb-0.5 flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-white/80">
           {nombreDe(l.a)}
-          {d?.mejor === false && <span className="ml-1 text-[10px] text-white/40">(menos es mejor)</span>}
-          {d?.mejor == null && <span className="ml-1 text-[10px] text-white/40">(estilo)</span>}
+          {d?.mejor === false && <span className="ml-1 text-[11px] text-white/40">(menos es mejor)</span>}
+          {d?.mejor == null && <span className="ml-1 text-[11px] text-white/40">(estilo)</span>}
         </span>
         <span className="shrink-0 tabular-nums text-white/60">
           {textoDe(l.a, l.valor)}
@@ -1437,7 +1437,7 @@ function Evolucion({
               {pasos.map((p) => (
                 <th key={p.t.clave} className="px-3 py-3 text-right font-medium">
                   {temporadaCorta(p.t.clave)}
-                  <span className="block text-[10px] normal-case tracking-normal text-white/40">
+                  <span className="block text-[11px] normal-case tracking-normal text-white/40">
                     {p.minutos}′{p.minutos < MINUTOS ? " · tendencia" : ""}
                   </span>
                 </th>
@@ -1454,7 +1454,7 @@ function Evolucion({
                 <tr key={a} className="border-t border-white/[0.06]">
                   <td className="px-4 py-2 text-white/80">
                     {nombreDe(a)}
-                    <span className="ml-1 text-[10px] text-white/40">
+                    <span className="ml-1 text-[11px] text-white/40">
                       {d && !esTasa(d) ? "/90" : ""}
                       {d?.mejor === false ? " · menos es mejor" : d?.mejor == null ? " · estilo" : ""}
                     </span>

@@ -143,11 +143,20 @@ export function CalendarShell({
   renderDay,
   children,
   abreEnLaSemana = false,
+  mesPlegado,
 }: CalendarShellProps & {
   /** 27/11/2026: en el móvil, la lista del mes en curso empieza en el lunes de esta semana; los días de antes, plegados. Sólo quien lo pide (Calendario de seguimiento). */
   abreEnLaSemana?: boolean;
+  /**
+   * 06/12/2026 (marketing): el mes entero empieza plegado tras un botón con
+   * este rótulo («Ver el mes entero…»). Sólo quien lo pasa (Calendario de
+   * seguimiento, que ya enseña la agenda arriba); el resto no cambia.
+   */
+  mesPlegado?: string;
 }) {
   const [rejilla, setRejilla] = useState(false);
+  const [mesAbierto, setMesAbierto] = useState(false);
+  const plegado = Boolean(mesPlegado) && !mesAbierto;
   const active = months[monthIndex] ?? months[0];
   const calendar = buildCalendar(active.month, active.year);
 
@@ -229,7 +238,22 @@ export function CalendarShell({
               </div>
             )}
 
-            <div className="mt-6 md:mt-8 rounded-[20px] md:rounded-[30px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-4 md:p-8">
+            {mesPlegado && (
+              <button
+                type="button"
+                onClick={() => setMesAbierto((v) => !v)}
+                aria-expanded={mesAbierto}
+                className="mt-5 flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#11161D] px-4 py-3 text-left text-sm font-semibold text-white transition hover:border-[#C8A96B]"
+              >
+                <span className="min-w-0">
+                  {mesAbierto ? "Plegar el mes" : mesPlegado}
+                  {listo ? ` · ${MONTHS[active.month]} ${active.year}` : ""}
+                </span>
+                <ChevronRight size={18} aria-hidden className={cn("shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)] transition-transform", mesAbierto && "rotate-90")} />
+              </button>
+            )}
+
+            <div className={cn("mt-6 md:mt-8 rounded-[20px] md:rounded-[30px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-4 md:p-8", mesPlegado && "mt-3 md:mt-3", plegado && "hidden")}>
               {/* Cabecera del mes */}
               <div className="mb-6 flex items-center justify-between gap-3 md:mb-8">
                 <button

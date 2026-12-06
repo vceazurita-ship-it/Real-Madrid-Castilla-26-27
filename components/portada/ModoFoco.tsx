@@ -186,13 +186,13 @@ export function ModoFoco({
         {!terminado && (
           <div className="grid grid-cols-3 gap-2">
             <button type="button" onClick={() => decide("pospuesta")} className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/12 text-sm font-semibold text-white/80 hover:bg-white/[0.06]">
-              <CalendarClock className="h-4 w-4" aria-hidden /> Mañana <kbd className="text-[10px] font-normal text-white/45">P</kbd>
+              <CalendarClock className="h-4 w-4" aria-hidden /> Mañana <kbd className="text-[11px] font-normal text-white/45">P</kbd>
             </button>
             <button type="button" onClick={() => decide("saltada")} className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/12 text-sm font-semibold text-white/80 hover:bg-white/[0.06]">
-              <ArrowRight className="h-4 w-4" aria-hidden /> Saltar <kbd className="text-[10px] font-normal text-white/45">S · →</kbd>
+              <ArrowRight className="h-4 w-4" aria-hidden /> Saltar <kbd className="text-[11px] font-normal text-white/45">S · →</kbd>
             </button>
             <button type="button" onClick={() => decide("hecha")} className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#C8A96B] text-sm font-semibold text-[#0B0F14]">
-              <Check className="h-4 w-4" aria-hidden /> Hecha <kbd className="text-[10px] font-normal text-[#0B0F14]/70">H · Intro</kbd>
+              <Check className="h-4 w-4" aria-hidden /> Hecha <kbd className="text-[11px] font-normal text-[#0B0F14]/70">H · Intro</kbd>
             </button>
           </div>
         )}

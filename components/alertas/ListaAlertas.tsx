@@ -164,18 +164,23 @@ export function listaDestino(destinatarios: string[], agenda: ContactoAgenda[] =
       .map((c) => [c.email.trim().toLowerCase(), c.nombre.trim()] as const),
   );
   const nombres: string[] = [];
+  /* 06/12/2026 (marketing, segunda vuelta): los correos sin nombre, tal cual, para poder decir a quién va («1 externo» no lo decía). */
+  const correos: string[] = [];
   let externos = 0;
 
   for (const d of destinatarios) {
     const nombre = porCorreo.get(d.trim().toLowerCase()) ?? nombreDelStaff(d.split("@")[0]);
 
     if (nombre) nombres.push(nombre);
-    else if (d.trim()) externos += 1;
+    else if (d.trim()) {
+      externos += 1;
+      correos.push(d.trim());
+    }
   }
 
   const externo = externos ? `${externos} ${externos === 1 ? "destinatario externo" : "destinatarios externos"}` : "";
 
-  return { nombres, externos, externo };
+  return { nombres, externos, externo, correos };
 }
 
 /** Quién recibe el correo, por nombre: «Ana, Luis y 1 destinatario externo». */
@@ -534,7 +539,8 @@ export default function ListaAlertas({
               const todos = nombresDestino(alerta.destinatarios, agenda, true);
               /* Dos nombres a la vista y «+N» que despliega el resto (10/11/2026). */
               const destino = listaDestino(alerta.destinatarios, agenda);
-              const piezas = destino.externo ? [...destino.nombres, destino.externo] : destino.nombres;
+              /* 06/12/2026 (marketing): el correo de fuera, tal cual, en vez de «1 destinatario externo». */
+              const piezas = [...destino.nombres, ...destino.correos];
               const abiertos = destinosAbiertos === alerta.id;
               /* 20/11/2026 (ronda 7, fútbol y marketing): hasta cuatro, todos por su nombre («y 1 más» no decía a quién llega). */
               const visibles = abiertos || piezas.length <= 4 ? piezas : piezas.slice(0, 3);
@@ -814,7 +820,9 @@ export default function ListaAlertas({
         /* 05/12/2026 (fútbol y marketing): plegada siempre. Los mismos correos ya salen en la línea de la
            semana y en el aviso «Revisar y reactivar»; tocar uno en la línea abre esto y resalta su tarjeta. */
         <details className="group pt-1 @3xl:col-span-2 @6xl:col-span-3">
-          <summary className="flex min-h-10 cursor-pointer select-none items-center rounded-xl px-2 py-2 text-[13px] text-white/60 transition hover:text-white">
+          {/* 06/12/2026 (fútbol, segunda vuelta): con su triángulo, para que se vea que se despliega (el `flex` quitaba el del navegador). */}
+          <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1.5 rounded-xl px-2 py-2 text-[13px] text-white/60 transition hover:text-white [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
             {`Silenciadas (${silenciadas.length}) · sus tarjetas, con «Reactivar» y los enlaces del partido`}
           </summary>
 

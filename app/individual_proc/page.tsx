@@ -1804,26 +1804,37 @@ export default function DashboardSeguimiento() {
               <div className="mt-8 space-y-6">
                 {/* El aviso con nombres ya va arriba, sobre las cifras: aquí, el resto. */}
                 {lecturasDelResumen.length > 0 && (
-                  <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#C8A96B]/[0.07] to-white/[0.02] p-6 md:p-7">
-                    <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold">
+                  /* 06/12/2026 (análisis y marketing): una tarjeta por lectura, con su
+                     icono y, si la frase empieza por una cifra, la cifra en grande;
+                     antes, párrafos sobre un fondo difuminado con media tarjeta vacía. */
+                  <div>
+                    <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
                       <Sparkles className="h-5 w-5 text-[#C8A96B]" />
                       Lecturas del periodo
                     </h2>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-3">
+                    <div className={`grid grid-cols-1 gap-3 ${lecturasDelResumen.length >= 3 ? "md:grid-cols-3" : lecturasDelResumen.length === 2 ? "md:grid-cols-2" : ""}`}>
                       {lecturasDelResumen.map((i, idx) => {
                         const Icon = i.icon;
+                        const cifra = /^(\d[\d.,]*\s?%?)\s+([\s\S]*)$/.exec(i.text);
 
                         return (
-                          <div key={idx} className="flex items-start gap-3">
-                            <Icon
-                              className={`mt-0.5 h-4 w-4 shrink-0 ${i.tone}`}
-                            />
+                          <div key={idx} className="flex min-w-0 items-start gap-3 rounded-2xl border border-white/10 bg-[#11161D] p-4">
+                            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]">
+                              <Icon className={`h-4 w-4 ${i.tone}`} />
+                            </span>
 
                             <div className="min-w-0">
-                              <p className="text-sm leading-relaxed text-white/75">
-                                {i.text}
-                              </p>
+                              {cifra ? (
+                                <>
+                                  <p className="text-2xl font-bold tabular-nums leading-none text-white">{cifra[1]}</p>
+                                  <p className="mt-1 text-sm leading-relaxed text-white/75">{cifra[2]}</p>
+                                </>
+                              ) : (
+                                <p className="text-sm leading-relaxed text-white/80">
+                                  {i.text}
+                                </p>
+                              )}
                               {i.jugadores && i.jugadores.length > 0 && (
                                 i.tituloJugadores ? (
                                   <div className="mt-2 min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -1845,6 +1856,8 @@ export default function DashboardSeguimiento() {
 
                 {/* 27/11/2026 (fútbol y análisis, ronda 9): la evolución semanal sube arriba, junto al aviso. */}
                 <div className="grid grid-cols-1 gap-6">
+                  {/* 06/12/2026 (marketing): foco y estrategias, lado a lado en pantalla ancha. */}
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   <Panel
                     title="Foco de los objetivos · un registro puede llevar varios"
                     subtitle={`De ${totalSessions} registros, cuántos llevan objetivo de cada tipo: por eso las tres barras suman más del 100 %`}
@@ -1914,6 +1927,7 @@ export default function DashboardSeguimiento() {
                       })}
                     </div>
                   </Panel>
+                  </div>
 
                   {/* 16/11/2026 (jueces): el segundo anillo pasa a ser el
                       cruce estrategia × momento, con su conclusión en el
@@ -2160,13 +2174,13 @@ export default function DashboardSeguimiento() {
                       {heatmap.weeks.map((w) => (
                         <div
                           key={w}
-                          className="pb-1 text-center text-[10px] text-white/35"
+                          className="pb-1 text-center text-[11px] text-white/35"
                         >
                           S{w}
                         </div>
                       ))}
 
-                      <div className="pb-1 text-center text-[10px] text-white/35">
+                      <div className="pb-1 text-center text-[11px] text-white/35">
                         Total
                       </div>
 
@@ -2334,7 +2348,7 @@ export default function DashboardSeguimiento() {
                               {corto(p.dias ?? 0)}
                             </p>
 
-                            <p className="text-[10px] text-white/30">
+                            <p className="text-[11px] text-white/30">
                               {fmtFecha(p.last)}
                             </p>
                           </div>
@@ -2703,7 +2717,7 @@ export default function DashboardSeguimiento() {
 
                               {clean(s.FEEDBACK) && (
                                 <div className={`${objetivos.length ? "mt-3 " : ""}rounded-xl border border-white/5 bg-white/[0.03] p-3.5`}>
-                                  <p className="mb-1.5 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-white/40">
+                                  <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-white/40">
                                     <MessageSquareText className="h-3 w-3" />
                                     Feedback
                                   </p>
@@ -2979,7 +2993,8 @@ function StatCard({
   return (
     <div className={`rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/25 ${base && hint ? "cursor-help" : ""}`} title={base && hint ? hint : undefined}>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-normal text-[11px] uppercase leading-snug tracking-normal text-white/55 sm:text-[11px] sm:tracking-wider">
+        {/* 06/12/2026 (marketing): rótulo a 12 px y con más tinta. */}
+        <p className="min-w-0 break-normal text-xs font-semibold uppercase leading-snug tracking-normal text-white/70 sm:tracking-wide">
           {title}
         </p>
 
@@ -2998,12 +3013,12 @@ function StatCard({
 
       <div className="mt-2.5 flex items-center gap-2">
         {visible && (
-          <span className="min-w-0 break-words text-xs leading-snug text-white/60">{visible}</span>
+          <span className="min-w-0 break-words text-xs leading-snug text-white/70">{visible}</span>
         )}
 
         {showDelta && (
           <span
-            className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+            className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
               delta > 0
                 ? "bg-emerald-500/15 text-emerald-400"
                 : "bg-rose-500/15 text-rose-400"
@@ -3043,7 +3058,7 @@ function Select({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[10px] uppercase tracking-wider text-white/35">
+      <span className="mb-1.5 block text-[11px] uppercase tracking-wider text-white/35">
         {label}
       </span>
 
@@ -3115,7 +3130,7 @@ function DonutWithLegend({
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <p className="text-2xl font-bold text-[#C8A96B]">{total}</p>
 
-          <p className="text-[10px] uppercase tracking-wider text-white/35">
+          <p className="text-[11px] uppercase tracking-wider text-white/35">
             registros
           </p>
         </div>
@@ -3238,7 +3253,7 @@ function HeatRow({
             title={`${row.name} · S${c.week}: ${c.count} seguimiento${
               c.count === 1 ? "" : "s"
             }`}
-            className="flex h-7 items-center justify-center rounded-md border border-white/5 text-[10px] font-semibold transition hover:border-white/30 disabled:hover:border-white/5"
+            className="flex h-7 items-center justify-center rounded-md border border-white/5 text-[11px] font-semibold transition hover:border-white/30 disabled:hover:border-white/5"
             style={{
               background: c.count
                 ? `rgba(200,169,107,${0.12 + t * 0.8})`
@@ -3287,7 +3302,7 @@ function MatrixRow({
       >
         <span className="truncate text-xs font-semibold">{row.coach}</span>
 
-        <span className="text-[10px] text-white/35">{row.total} registros</span>
+        <span className="text-[11px] text-white/35">{row.total} registros</span>
       </button>
 
       {row.cells.map((c) => {
@@ -3324,7 +3339,7 @@ function Tag({
   if (!children) return null;
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-white/5 bg-white/[0.04] px-2 py-0.5 text-[10px] text-white/55">
+    <span className="inline-flex items-center gap-1 rounded-md border border-white/5 bg-white/[0.04] px-2 py-0.5 text-[11px] text-white/55">
       <Icon className="h-2.5 w-2.5" />
       {children}
     </span>
@@ -3351,7 +3366,7 @@ function Objective({
       style={{ borderColor: `${color}33`, background: `${color}0D` }}
     >
       <p
-        className="mb-1.5 text-[10px] uppercase tracking-wider"
+        className="mb-1.5 text-[11px] uppercase tracking-wider"
         style={{ color }}
       >
         {label}

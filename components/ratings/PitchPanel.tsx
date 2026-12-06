@@ -191,7 +191,7 @@ export function PitchPanel({
               key={line.key}
               className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5"
             >
-              <span className="text-[10px] uppercase tracking-[0.14em] text-white/35">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-white/35">
                 {ROW_LABELS[line.key]}
               </span>
 
@@ -202,7 +202,7 @@ export function PitchPanel({
                 {formatRating(line.value)}
               </span>
 
-              <span className="text-[10px] tabular-nums text-white/25">
+              <span className="text-[11px] tabular-nums text-white/25">
                 ({line.count})
               </span>
             </span>

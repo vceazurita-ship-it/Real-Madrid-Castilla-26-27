@@ -125,7 +125,7 @@ export default function CampoAdjuntos({ valor, onChange, alertaId }: Props) {
                 </span>
 
                 {adjunto.tamano > 0 && (
-                  <span className="shrink-0 text-[11px] text-white/30">
+                  <span className="shrink-0 text-[12px] text-white/30">
                     {pesoLegible(adjunto.tamano)}
                   </span>
                 )}
@@ -171,7 +171,7 @@ export default function CampoAdjuntos({ valor, onChange, alertaId }: Props) {
         )}
       </button>
 
-      <p className="text-[11px] leading-relaxed text-white/30">
+      <p className="text-[12px] leading-relaxed text-white/30">
         Se suben al servidor y al correo va el enlace, así que no hay límite de
         tamaño. Las fotos, además, se ven dentro del propio correo.
       </p>

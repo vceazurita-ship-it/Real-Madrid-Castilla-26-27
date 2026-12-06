@@ -21,6 +21,8 @@ import { urlPostDelPartido } from "@/lib/post-partido";
 import { METRICAS_PARTIDO, casaOpta, type FilaOpta } from "@/lib/opta-ficha";
 
 const ORO = "#D8B45A";
+/** Con menos minutos que esto, el punto va hueco. */
+const POCOS_MINUTOS = 45;
 
 const coma = (n: number, d: number) => n.toFixed(d).replace(".", ",").replace(/^-/, "−");
 const media = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
@@ -72,7 +74,17 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
 
   const esPortero = partidos.some((f) => (num(f.Saves) ?? 0) > 0 || (num(f.GAg) ?? 0) > 0);
   const opciones = METRICAS_PARTIDO.filter((m) => !esPortero || m.portero);
-  const m = opciones.find((x) => x.a === elegida) ?? opciones.find((x) => x.a === (esPortero ? "Saves" : "Touches")) ?? opciones[0];
+  /*
+  | La métrica de entrada, la de su puesto (06/12/2026, expertos r2: abría con
+  | «toques»): remates si remata 1,5 o más por 90′; si no, ocasiones creadas
+  | si crea 1 o más; si no, toques. Sale de sus propios partidos.
+  */
+  const por90De = (clave: string) => {
+    const min = partidos.reduce((s, f) => s + (num(f.Min) ?? 0), 0);
+    return min > 0 ? (partidos.reduce((s, f) => s + (num(f[clave]) ?? 0), 0) * 90) / min : 0;
+  };
+  const deEntrada = esPortero ? "Saves" : por90De("ShtIncBl") >= 1.5 ? "ShtIncBl" : por90De("Chance") >= 1 ? "Chance" : "Touches";
+  const m = opciones.find((x) => x.a === elegida) ?? opciones.find((x) => x.a === deEntrada) ?? opciones[0];
 
   if (partidos.length < 2 || !m) return null;
 
@@ -131,7 +143,7 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
         {m.pct ? "" : ` (${m.nombre.toLowerCase()}, ${unidad})`}.
       </p>
       <p className="mb-3 mt-1 text-[12px] text-white/55">
-        Fuente: Opta, liga. {conValor.length} partidos jugados. Línea dorada: media móvil de 3 partidos; raya: media del curso de {m.nombre.toLowerCase()} ({unidad}), {texto(mediaCurso)}. Cada punto abre el análisis de ese partido.
+        Fuente: Opta, liga. {conValor.length} partidos jugados. Línea dorada: media móvil de 3 partidos; raya: media del curso de {m.nombre.toLowerCase()} ({unidad}), {texto(mediaCurso)}. Punto hueco: menos de {POCOS_MINUTOS}′ jugados (con tan poco, «en el partido» hunde la curva sin que haya bajado). Cada punto abre el análisis de ese partido.
       </p>
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
@@ -191,7 +203,11 @@ export function OptaTendencia({ nombre, apodo }: { nombre: string; apodo?: strin
                   <title>{`${p.fecha} · ${p.rival} · ${p.min}′: ${texto(p.v)}${movil[i] != null ? ` · media de 3: ${texto(movil[i] as number)}` : ""} · abre el análisis del partido`}</title>
                   {/* Diana más grande que el punto, para el dedo. */}
                   <circle cx={x(i)} cy={y(p.v)} r={11} fill="transparent" />
-                  <circle cx={x(i)} cy={y(p.v)} r={4.5} fill="currentColor" fillOpacity={0.85} className="cursor-pointer" />
+                  {p.min < POCOS_MINUTOS ? (
+                    <circle cx={x(i)} cy={y(p.v)} r={4} fill="none" stroke="currentColor" strokeOpacity={0.85} strokeWidth={1.6} className="cursor-pointer" />
+                  ) : (
+                    <circle cx={x(i)} cy={y(p.v)} r={4.5} fill="currentColor" fillOpacity={0.85} className="cursor-pointer" />
+                  )}
                 </a>
               )}
               {/* El <title> fuera del <text> (dentro salía el nombre dos veces: «TeruelTeruel»). */}

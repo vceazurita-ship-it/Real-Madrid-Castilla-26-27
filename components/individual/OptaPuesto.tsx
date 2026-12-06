@@ -42,6 +42,7 @@ import { RadiografiaPercentiles, type CunaPercentil } from "@/components/data/vi
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
 import { ComoComparamos, Pastillas, percentilEnPalabras } from "@/components/individual/CompararCon";
 
+import { corrigeNombre } from "@/lib/opta-directo-mapas";
 import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, num, percentil, traeOpta, type TablaOpta } from "@/lib/opta";
 import {
   GRUPOS_FICHA,
@@ -246,11 +247,12 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
         ejes,
         puntos: crudos.map((c) => ({
           id: String(c.f.playerId ?? c.f.jugador),
-          nombre: String(c.f.jugador ?? ""),
+          /* 06/12/2026 (expertos r2): «Ávaro Leiva» es errata de Opta. */
+          nombre: corrigeNombre(String(c.f.jugador ?? "")),
           x: rx(c.x),
           y: ry(c.y),
           propio: c.f === fuente || (vara === "rfef" && c.f.teamId === CASTILLA_OPTA),
-          detalle: `${String(c.f.equipo ?? "")} · ${num(c.f.Age) ?? "?"} años · ${num(c.f.Min) ?? 0}′`,
+          detalle: `${String(c.f.equipo ?? "").replace(/^Real Madrid II$/i, "Real Madrid Castilla")} · ${num(c.f.Age) ?? "?"} años · ${num(c.f.Min) ?? 0}′`,
         })),
       };
     }
@@ -421,7 +423,7 @@ export function OptaPuesto({ nombre, apodo, partido = null }: { nombre: string; 
           <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
             {analisis.mapa.ejes.x} frente a {analisis.mapa.ejes.y.toLowerCase()} · él y los {analisis.mapa.puntos.length - 1} {quienes}
           </p>
-          <MapaDosEjes puntos={analisis.mapa.puntos} ejeX={`${analisis.mapa.ejes.x.toUpperCase()} · PERCENTIL`} ejeY={`${analisis.mapa.ejes.y.toUpperCase()} · PERCENTIL`} rotulos={analisis.mapa.ejes.rotulos} />
+          <MapaDosEjes puntos={analisis.mapa.puntos} ejeX={analisis.mapa.ejes.x} ejeY={analisis.mapa.ejes.y} rotulos={analisis.mapa.ejes.rotulos} />
           <p className="mt-1 text-[11px] text-white/45">
             Cada eje es la media de sus percentiles en {analisis.mapa.ejes.gx.join(", ").toLowerCase()} (horizontal) y {analisis.mapa.ejes.gy.join(", ").toLowerCase()} (vertical), re-escalada dentro del mapa. En dorado, {esElite ? "él" : "los del Castilla"}.
           </p>

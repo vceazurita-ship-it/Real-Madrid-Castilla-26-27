@@ -212,7 +212,7 @@ export default function RatingsPage() {
 
           <header className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-[10px] uppercase tracking-[0.3em] text-[#C8A96B]">
+              <p className="text-[11px] uppercase tracking-[0.3em] text-[#C8A96B]">
                 Rendimiento · {RATINGS_SEASON.replace("-", " / ")}
               </p>
 
@@ -375,7 +375,7 @@ export default function RatingsPage() {
                   />
 
                   <div className="min-w-0">
-                    <p className="truncate text-[10px] uppercase tracking-[0.25em] text-[#C8A96B]">
+                    <p className="truncate text-[11px] uppercase tracking-[0.25em] text-[#C8A96B]">
                       {nombrePuesto(selectedPlayer.posicion)}
                     </p>
 

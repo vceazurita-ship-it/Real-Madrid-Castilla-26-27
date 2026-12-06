@@ -102,6 +102,7 @@ import { Referente } from "./Referente";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
 import { mismoJugador } from "@/lib/fichajes";
+import { coma } from "@/lib/formatoNumero";
 import { jugadorPedido } from "@/lib/jugador-url";
 
 type Respuesta = { ok: boolean; jugadores?: FilaJugador[]; partidos?: FilaPartido[]; error?: string };
@@ -216,8 +217,9 @@ function EscalaIndices({
               >
                 <span className="min-w-0 text-[13px] text-white/85">
                   <span className="block truncate">{f.nombre}</span>
-                  <span className="text-[12px] text-white/60">
-                    {f.puesto} · {f.minutos}′{f.ranking ? ` · ${f.ranking}` : ""}
+                  {/* 06/12/2026 (marketing): sólo puesto y minutos; el puesto en la lista de su grupo, al pasar el ratón. */}
+                  <span className="text-[12px] text-white/65">
+                    {f.puesto} · {f.minutos}′
                   </span>
                   {/* 17/11/2026 (ronda 20, jueces): «tendencia» dentro de cada puesto corto, en su fila. */}
                   {/* 27/11/2026 (fútbol, ronda 9): con su espacio y con el porqué, para no
@@ -270,8 +272,9 @@ function EscalaIndices({
                      a la vista, los vídeos, y el resto en «Más» (antes, cuatro iconos).
                      05/12/2026 (análisis y marketing): a la vista, su ficha, su
                      seguimiento y sus vídeos, con él ya elegido; sus notas, en «Más». */
-                  destinos={["ficha", "seguimiento", "videos"]}
-                  mas={["valoraciones"]}
+                  /* 06/12/2026 (marketing): sólo la ficha a la vista; el resto, en «Más». */
+                  destinos={["ficha"]}
+                  mas={["seguimiento", "videos", "valoraciones"]}
                 />
               ) : (
                 <span className="hidden sm:block" />
@@ -295,7 +298,7 @@ function EscalaIndices({
               .join(" · ")}
           </span>
         )}
-        <span>Raya: 50, la media de su puesto; más es mejor · «=» delante del índice: empatado con otro · al lado de cada uno, su ficha, su seguimiento y sus vídeos (sus notas, en «Más») · la tabla entera, en «Detalle»</span>
+        <span>Raya: 50, la media de su puesto; más es mejor · «=» delante del índice: empatado con otro · al lado de cada uno, su ficha (seguimiento, vídeos y notas, en «Más») · la tabla entera, en «Detalle»</span>
       </p>
       {/* 17/11/2026 (ronda 19): por qué no coinciden las cifras de arriba. */}
       <p className="mt-2 text-[12px] text-white/65">
@@ -921,9 +924,20 @@ export default function ComparativaCategoria() {
             {/* ---------------- filtros y pestañas, siempre a la vista ---------------- */}
             <div className="sticky top-[81px] z-20 -mx-4 mt-6 border-b border-white/[0.06] bg-[#0B0F14]/95 px-4 pb-3 pt-3 backdrop-blur sm:-mx-8 sm:px-8 md:top-[97px]">
               <div className="mb-2 flex flex-wrap items-center gap-2">{selectorFuente}</div>
+              {/* 06/12/2026 (análisis y marketing): los tres filtros, plegados tras
+                  un resumen de lo elegido, para que el gráfico suba al primer pantallazo. */}
+              <details className="group rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 text-sm [&::-webkit-details-marker]:hidden">
+                  <span className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Filtros</span>
+                  <span className="min-w-0 text-white/75 [overflow-wrap:anywhere]">
+                    Contra {REFERENCIAS.find((r) => r.key === ref)?.label ?? ""} · {franjaActiva ? `minutos parecidos (${coma(franja?.desde ?? franjaDesde)}-${coma(franja?.hasta ?? franjaHasta)} veces)` : "todos los minutos"} · {filtroPuesto === "todos" ? "todos los puestos" : PUESTOS.find((p) => p.key === filtroPuesto)?.label}
+                  </span>
+                  <span className="ml-auto text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:hidden">Cambiar</span>
+                  <span className="ml-auto hidden text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:inline">Plegar</span>
+                </summary>
               {/* 16/11/2026 (jueces): cada grupo de chapas en su fila con su
                   rótulo; en el móvil «PUESTO» se quedaba colgado al final de «CONTRA». */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="mr-1 w-14 shrink-0 text-[11px] uppercase tracking-wider text-white/35 sm:w-auto">Contra</span>
                 {REFERENCIAS.map((r) => (
                   <Chip key={r.key} activo={ref === r.key} onClick={() => setRef(r.key)} fuerte>
@@ -987,6 +1001,7 @@ export default function ComparativaCategoria() {
                   </Chip>
                 ))}
               </div>
+              </details>
               <div className="mt-3 flex gap-1 overflow-x-auto" role="tablist">
                 {PESTANAS.map((p) => (
                   <button
@@ -1138,25 +1153,21 @@ export default function ComparativaCategoria() {
                     {/* 21/11/2026 (idea de X): contra los de su puesto que juegan lo mismo, con percentil ajustado. */}
                     <PorMinutos jugadores={jugadores} refe={ref} filtroPuesto={filtroPuesto} nombreDe={nombreDeFila} onAbre={abreFicha} />
 
+                    {/* 06/12/2026 (análisis y marketing): tarjetas iguales (titular y qué
+                        hacemos) y todos los «Por qué» juntos, en un solo desplegable debajo. */}
                     {lectura.length > 0 && (
-                      <div className="mt-5 grid gap-3 md:grid-cols-3">
-                        {lectura.map((l, iLectura) => {
+                      <>
+                      <div className="mt-5 grid auto-rows-fr gap-3 md:grid-cols-3">
+                        {lectura.map((l) => {
                           const suyos = (l.abre ?? []).map((j) => conFicha.find((x) => x.f.jugador.jugador === j)).filter((x) => x !== undefined);
                           return (
-                            <div key={l.titulo} className={`rounded-2xl border border-white/10 bg-white/[0.03] p-4 ${l.tono === "tendencia" ? "opacity-80" : ""}`} style={{ borderTop: `3px solid ${l.tono === "bien" ? "#1B9E77" : l.tono === "mal" ? "#D95F02" : l.tono === "tendencia" ? tinta(0.3) : "#C8A96B"}` }}>
+                            <div key={l.titulo} className={`flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 ${l.tono === "tendencia" ? "opacity-80" : ""}`} style={{ borderTop: `3px solid ${l.tono === "bien" ? "#1B9E77" : l.tono === "mal" ? "#D95F02" : l.tono === "tendencia" ? tinta(0.3) : "#C8A96B"}` }}>
                               <p className={`text-sm font-semibold ${l.tono === "tendencia" ? "text-white/70" : "text-white"}`}>{l.titulo}</p>
                               {/* 17/11/2026 (ronda 19): a la vista, el titular y qué hacemos; las cifras y el porqué, plegados. */}
                               {/* 20/11/2026 (ronda 5, marketing): el objetivo en negrita y la primera tarjeta, abierta. */}
                               {l.accion && <p className="mt-1.5 text-[13px] font-semibold leading-snug text-white">{l.accion}</p>}
-                              {(l.mas || l.dato) && (
-                                <details open={iLectura === 0} className="mt-1.5 text-xs text-white/60">
-                                  <summary className="cursor-pointer text-[11px] font-medium text-[#C8A96B]">Por qué</summary>
-                                  {l.dato && <p className="mt-1 tabular-nums leading-snug text-white/75">{l.dato}</p>}
-                                  {l.mas && <p className="mt-1 leading-relaxed">{l.mas}</p>}
-                                </details>
-                              )}
                               {suyos.length > 0 && (
-                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                                <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 text-xs">
                                   {suyos.map((x) => (
                                     <span key={x.f.jugador.jugador} className="inline-flex flex-wrap items-center gap-1.5">
                                       <button type="button" onClick={() => abreFicha(x.f.jugador.jugador)} className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
@@ -1166,7 +1177,8 @@ export default function ComparativaCategoria() {
                                         <EnlacesJugador
                                           compacto
                                           jugador={{ id: x.ficha.id, nombre: x.ficha.nombre }}
-                                          destinos={l.tono === "bien" ? ["ficha", "valoraciones"] : ["ficha", "videos", "registrar"]}
+                                          destinos={["ficha"]}
+                                          mas={l.tono === "bien" ? ["valoraciones"] : ["videos", "registrar"]}
                                         />
                                       )}
                                     </span>
@@ -1177,6 +1189,21 @@ export default function ComparativaCategoria() {
                           );
                         })}
                       </div>
+                      {lectura.some((l) => l.mas || l.dato) && (
+                        <details className="mt-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-white/70">
+                          <summary className="cursor-pointer text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Por qué · las cifras de cada lectura</summary>
+                          <dl className="mt-1.5 space-y-2">
+                            {lectura.filter((l) => l.mas || l.dato).map((l) => (
+                              <div key={l.titulo}>
+                                <dt className="font-semibold text-white/85">{l.titulo}</dt>
+                                {l.dato && <dd className="tabular-nums leading-snug">{l.dato}</dd>}
+                                {l.mas && <dd className="leading-relaxed text-white/60">{l.mas}</dd>}
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
+                      </>
                     )}
                     {!rankingVisual && (
                     <>
@@ -1427,7 +1454,8 @@ export default function ComparativaCategoria() {
                       <EnlacesJugador
                         className="mt-3"
                         jugador={{ id: activo.ficha.id, nombre: activo.ficha.nombre }}
-                        destinos={["ficha", "seguimiento", "registrar", "valoraciones", "data", "videos"]}
+                        destinos={["ficha", "registrar"]}
+                        mas={["seguimiento", "valoraciones", "data", "videos"]}
                       />
                     )}
                     <div className="mt-4">{interruptorPosesion}</div>

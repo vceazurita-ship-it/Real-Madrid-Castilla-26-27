@@ -70,7 +70,7 @@ import { useSaveGuard } from "@/hooks/useSaveGuard";
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock";
 import { PlayerRatingsTab } from "@/components/ratings/PlayerRatingsTab";
 import { useRatingsSeason } from "@/hooks/useRatings";
-import { ClipsOptaJugador, DeUnVistazo, EnviarInforme, LaminaInforme, ResumenSeguimiento, borradorInforme } from "@/components/individual/FichaPiezas";
+import { ClipsOptaJugador, DeUnVistazo, EnviarInforme, LaminaInforme, ResumenSeguimiento, borradorInforme, hayFiltroSeguimiento, isoDe, pasaFiltroSeguimiento, type FiltroSeguimiento } from "@/components/individual/FichaPiezas";
 import { AreaMejora, useResumenMejora } from "@/components/individual/AreaMejora";
 import { Tendencia } from "@/components/individual/Tendencia";
 import { GolesEnVideo, OptaFicha } from "@/components/individual/OptaFicha";
@@ -1642,6 +1642,16 @@ function diasDesdeSeguimiento(player: MergedPlayer) {
   return Math.max(0, Math.round((HOY_INICIO - dia) / 86_400_000));
 }
 
+/** «hoy», «ayer», «hace 9 días»: los días de `diasDesdeSeguimiento`, para que la foto, la cabecera y la tarjeta digan lo mismo (06/12/2026, expertos r2). */
+function haceSeguimiento(player: MergedPlayer) {
+  const d = diasDesdeSeguimiento(player);
+  if (d === null) return "";
+  if (d === 0) return "hoy";
+  if (d === 1) return "ayer";
+  if (d < 30) return `hace ${d} días`;
+  return d < 60 ? "hace 1 mes" : `hace ${Math.round(d / 30)} meses`;
+}
+
 const diaMes = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 
 /** Del Castilla, de campo y más de 14 días sin registro (la regla del aviso de arriba). */
@@ -1912,7 +1922,7 @@ function LineaMinutos({ rinde }: { rinde?: Rinde }) {
 
   return (
     <span
-      className="whitespace-nowrap text-[11px] tabular-nums text-white/65"
+      className="whitespace-nowrap text-xs tabular-nums text-white/70"
       title={`${rinde.minutos}′ de ${rinde.posibles}′ posibles (${pct} %) · minutos de Valoraciones (BeSoccer, 90′ por partido); el Dashboard de plantilla cuenta los de Wyscout`}
     >
       <span className="font-semibold text-white/85">{rinde.minutos}′</span> de {rinde.posibles}′ · Valoraciones
@@ -1983,7 +1993,9 @@ function AccesosFicha({
      llevan la ficha a la vista. */
   return (
     <nav aria-label={`Accesos de ${jugador.nombre}`} className="flex min-w-0 flex-wrap items-center gap-1">
-      {onSelect && portero && (
+      {/* 06/12/2026 (marketing): en todas las fichas, «Ficha» y «Más» y nada más
+          a la vista; Registrar y Vídeos (con su número), dentro de «Más». */}
+      {onSelect && (
         <button
           type="button"
           onClick={(e) => {
@@ -1997,60 +2009,46 @@ function AccesosFicha({
           Ficha
         </button>
       )}
-      {onRegistrar && !portero && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRegistrar(player);
-          }}
-          title={`Nuevo seguimiento con ${jugador.nombre} ya elegido`}
-          className={`${boton} border-white/15 bg-white/[0.03] text-white/80 hover:border-[#C8A96B]/50 hover:text-white`}
-        >
-          <PlusCircle size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
-          Registrar
-        </button>
-      )}
-      <Link
-        href={hrefJugador("videos", jugador)}
-        title={`Sus vídeos · ${jugador.nombre}`}
-        onClick={(e) => e.stopPropagation()}
-        className={`${boton} border-white/15 bg-white/[0.03] text-white/80 hover:border-[#C8A96B]/50 hover:text-white`}
-      >
-        <Video size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
-        Vídeos
-      </Link>
       {/* Abierto, ocupa la fila entera: los accesos caen debajo sin salirse de la ficha. */}
       <details className="group/mas min-w-0 open:basis-full" onClick={(e) => e.stopPropagation()}>
         <summary
           className={`${boton} w-fit cursor-pointer list-none border-white/10 bg-white/[0.03] text-white/75 hover:text-white [&::-webkit-details-marker]:hidden`}
-          title={`${portero ? "" : "Ficha, "}Valoraciones, Comparativa, Data${portero ? "" : ", su seguimiento, su calendario"} y Emocional`}
+          title={`${portero ? "" : "Registrar, "}Vídeos, Valoraciones, Comparativa, Data${portero ? "" : ", su seguimiento, su calendario"} y Emocional`}
         >
           Más
           <ChevronDown size={12} className="shrink-0 transition group-open/mas:rotate-180" aria-hidden />
         </summary>
         <div className={`mt-1 grid min-w-0 gap-1 ${enLista ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-8" : "grid-cols-2"}`}>
-          {onSelect && !portero && (
+          {onRegistrar && !portero && (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onSelect(player);
+                onRegistrar(player);
               }}
-              title={`Abrir la ficha completa de ${jugador.nombre}`}
-              className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-1.5 text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/20"
+              title={`Nuevo seguimiento con ${jugador.nombre} ya elegido`}
+              className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-1.5 text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/20"
             >
-              <UserRound size={12} className="shrink-0" aria-hidden />
-              <span className="min-w-0 break-words leading-tight">Ficha</span>
+              <PlusCircle size={12} className="shrink-0" aria-hidden />
+              <span className="min-w-0 break-words leading-tight">Registrar</span>
             </button>
           )}
+          <Link
+            href={hrefJugador("videos", jugador)}
+            title={`Sus vídeos · ${jugador.nombre}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[12px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
+          >
+            <Video size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
+            <span className="min-w-0 break-words leading-tight">Vídeos{player.videos ? ` · ${player.videos}` : ""}</span>
+          </Link>
           {accesos.map(({ destino, texto, Icono }) => (
             <Link
               key={destino}
               href={hrefJugador(destino, jugador)}
               title={`${titulo[destino]} · ${jugador.nombre}`}
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[11px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
+              className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[12px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
             >
               <Icono size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
               <span className="min-w-0 break-words leading-tight">{texto}</span>
@@ -2060,7 +2058,7 @@ function AccesosFicha({
             href={`/emotion?jugador=${encodeURIComponent(jugador.nombre)}`}
             title={`Su valoración emocional · ${jugador.nombre}`}
             onClick={(e) => e.stopPropagation()}
-            className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[11px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
+            className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[12px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
           >
             <Gauge size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
             <span className="min-w-0 break-words leading-tight">Emocional</span>
@@ -2191,11 +2189,10 @@ function PlayerCard({
       {/* 20/11/2026 (ronda 4 y 5): Notas, Comparativa, vídeos, Data, su
           Dashboard Seguimiento ya filtrado y su calendario (los porteros
           llevan el seguimiento con su entrenador). Ronda 7: con rótulo. */}
-      {!player.externo && (
-        <div className="min-w-0 border-t border-white/10 px-2 py-1.5">
-          <AccesosFicha player={player} onSelect={onSelect} onRegistrar={onRegistrar} />
-        </div>
-      )}
+      {/* 06/12/2026 (marketing): «Ficha» en todas, también los de otros equipos (sin «Registrar»). */}
+      <div className="min-w-0 border-t border-white/10 px-2 py-1.5">
+        <AccesosFicha player={player} onSelect={onSelect} onRegistrar={player.externo ? undefined : onRegistrar} />
+      </div>
     </div>
   );
 }
@@ -2256,11 +2253,9 @@ function FilaListaJugador({
         </span>
       )}
     </button>
-      {!player.externo && (
-        <div className="min-w-0 px-3 pb-2">
-          <AccesosFicha player={player} enLista onSelect={onSelect} onRegistrar={onRegistrar} />
-        </div>
-      )}
+      <div className="min-w-0 px-3 pb-2">
+        <AccesosFicha player={player} enLista onSelect={onSelect} onRegistrar={player.externo ? undefined : onRegistrar} />
+      </div>
     </div>
   );
 }
@@ -2310,7 +2305,7 @@ function PieFicha({ player, sinInsignia = false }: { player: MergedPlayer; sinIn
       {/* Rotulado y con su fecha (05/11/2026): «21» solo junto a una carpeta no decía qué contaba. */}
       {!portero && player.sessions !== null && player.sessions > 0 && (
         <span
-          className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] tabular-nums text-white/65"
+          className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs tabular-nums text-white/70"
           title={`${player.sessions} seguimientos en la temporada`}
         >
           <ClipboardList size={11} className="shrink-0" />
@@ -2323,12 +2318,7 @@ function PieFicha({ player, sinInsignia = false }: { player: MergedPlayer; sinIn
         </span>
       )}
 
-      {Boolean(player.videos) && (
-        <span className="flex items-center gap-1 text-[11px] tabular-nums text-white/60" title={`${player.videos} vídeos individuales`}>
-          <Video size={11} className="shrink-0" />
-          {player.videos} {player.videos === 1 ? "vídeo" : "vídeos"}
-        </span>
-      )}
+      {/* 06/12/2026 (marketing): el número de vídeos, dentro de «Más» (Vídeos · N). */}
 
       {player.hasReport && (
         <span className="flex items-center gap-1 text-[11px] text-[#C8A96B]" title="Con informe individual">
@@ -2404,6 +2394,8 @@ export default function IndividualPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("perfil");
+  /* Filtros de la lista de Seguimiento (06/12/2026), atados al jugador: al cambiar de ficha se olvidan solos. */
+  const [filtroSeg, setFiltroSeg] = useState<{ id: string; f: FiltroSeguimiento }>({ id: "", f: {} });
 
   /* PDF de la ficha (08/11/2026): mientras se exporta se pintan a la vez las
      pestañas pedidas (todas, o la que se elija) y se fotografían. */
@@ -3157,6 +3149,8 @@ export default function IndividualPage() {
         return db - da;
       });
   }, [trackingAlineado, selected]);
+
+  const filtroSegActivo: FiltroSeguimiento = selected && filtroSeg.id === selected.idJugador ? filtroSeg.f : {};
 
   const trackingGroups = useMemo(() => {
     const groups: { key: string; label: string; items: TrackingRecord[] }[] = [];
@@ -4963,7 +4957,7 @@ export default function IndividualPage() {
 
                         {selected.lastSession && (
                           <span className="absolute bottom-2 left-2 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] text-white/60 backdrop-blur">
-                            Última sesión {relativeFrom(selected.lastSession)}
+                            Última sesión {haceSeguimiento(selected)}
                           </span>
                         )}
                       </div>
@@ -4971,7 +4965,8 @@ export default function IndividualPage() {
 
                     {quickFacts}
 
-                    {competencePanel}
+                    {/* 06/12/2026 (expertos r2): el perfil competencial, sólo con Perfil; en las demás pestañas lo primero es lo suyo. */}
+                    {ver("perfil") && competencePanel}
                   </aside>
 
                   {/* COLUMNA DERECHA */}
@@ -4984,7 +4979,7 @@ export default function IndividualPage() {
                     {ver("perfil") && (
                       <div data-ficha-seccion="perfil" className="min-w-0 space-y-5">
                         {/* 05/12/2026 (expertos: «el primer pantallazo es texto plano»): lo esencial de un vistazo, cada cifra con su base y a un toque de su pestaña. */}
-                        <DeUnVistazo entradas={playerRatings} sesiones={playerTracking} hoy={HOY_ISO} alTab={(t) => setActiveTab(t)} mejora={mejoraInforme} />
+                        <DeUnVistazo entradas={playerRatings} sesiones={playerTracking} hoy={HOY_ISO} alTab={(t) => setActiveTab(t)} mejora={mejoraInforme} diasSesion={diasDesdeSeguimiento(selected)} />
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <h3 className="text-lg font-semibold sm:text-xl">
@@ -5076,8 +5071,14 @@ export default function IndividualPage() {
                                 : "sesiones registradas"}
 
                               {selected.lastSession &&
-                                ` · última ${relativeFrom(selected.lastSession)}`}
+                                ` · última ${haceSeguimiento(selected)}`}
                             </p>
+                            {/* La escala de la última sesión (06/12/2026, expertos r2): pasados 14 días, aviso. */}
+                            {!esPortero(selected.linea) && !selected.externo && (diasDesdeSeguimiento(selected) ?? Number.MAX_SAFE_INTEGER) > DIAS_SIN_SEGUIMIENTO && (
+                              <p className="mt-1 inline-flex rounded-full border border-[#D97706]/40 bg-[#D97706]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#D97706]">
+                                {selected.lastSession ? `Más de ${DIAS_SIN_SEGUIMIENTO} días sin seguimiento` : "Sin ningún seguimiento registrado"}
+                              </p>
+                            )}
                           </div>
 
                           <GoldButton
@@ -5105,9 +5106,18 @@ export default function IndividualPage() {
                         ) : (
                           <>
                           {/* 05/12/2026 (expertos): arriba, lo trabajado de un vistazo; los meses antiguos, plegados. */}
-                          <ResumenSeguimiento sesiones={playerTracking} />
-                          {trackingGroups.map((group, gi) => (
-                            <details key={group.key} open={gi < 2} className="group/mes min-w-0 space-y-3 [&_summary::-webkit-details-marker]:hidden">
+                          <ResumenSeguimiento
+                            sesiones={playerTracking}
+                            entradas={playerRatings}
+                            filtro={filtroSegActivo}
+                            onFiltro={exportando ? undefined : (f) => setFiltroSeg({ id: selected.idJugador, f })}
+                            onMejora={exportando ? undefined : () => setActiveTab("mejora")}
+                          />
+                          {trackingGroups
+                            .map((group) => ({ ...group, items: group.items.filter((item) => pasaFiltroSeguimiento(item, filtroSegActivo)) }))
+                            .filter((group) => group.items.length > 0)
+                            .map((group, gi) => (
+                            <details key={group.key} open={gi < 2 || hayFiltroSeguimiento(filtroSegActivo)} className="group/mes min-w-0 space-y-3 [&_summary::-webkit-details-marker]:hidden">
                               <summary className="flex min-h-[32px] min-w-0 cursor-pointer list-none items-center gap-3">
                                 <span className="shrink-0 text-[10px] uppercase tracking-[0.25em] text-white/55">
                                   {group.label}
@@ -5141,9 +5151,16 @@ export default function IndividualPage() {
                                         {formatDate(item.FECHA)}
                                       </span>
 
-                                      <span className="truncate text-[11px] text-white/50">
+                                      <span className="min-w-0 text-[11px] text-white/50 [overflow-wrap:anywhere]">
                                         {relativeFrom(parseDate(item.FECHA))}
+                                        {/grupal/i.test(item.MODALIDAD) ? " · grupal: tarea común" : ""}
                                       </span>
+                                      {/* Su día en «Contenidos de la semana», con la fecha ya elegida (06/12/2026, expertos r2). */}
+                                      {/campo/i.test(item.ESTRATEGIA) && isoDe(item.FECHA) && (
+                                        <a data-export-hide href={`/micro_calendar?fecha=${isoDe(item.FECHA)}`} className="shrink-0 text-[11px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+                                          Ver el día
+                                        </a>
+                                      )}
                                     </div>
 
                                     <div className="flex shrink-0 gap-2">

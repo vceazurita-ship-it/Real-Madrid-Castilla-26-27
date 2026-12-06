@@ -596,7 +596,7 @@ export default function DashboardPlantilla() {
                     <>
                       <div className="text-xs text-white/50 sm:text-sm">{kpi.title}</div>
                       <div className="mt-1 text-2xl font-bold tracking-tight text-white sm:mt-2 sm:text-3xl">{kpi.value}</div>
-                      <div className="mt-1 text-[11px] leading-snug text-white/45 sm:text-xs">{kpi.base}</div>
+                      <div className="mt-1 text-xs leading-snug text-white/60">{kpi.base}</div>
                     </>
                   );
 
@@ -641,7 +641,7 @@ export default function DashboardPlantilla() {
                   regla de cada tarjeta; el titular deja a la vista el total. */}
               <details className="group -mt-3 text-[12px] leading-snug text-white/60">
                 <summary className="inline-flex cursor-pointer list-none flex-wrap items-center gap-1.5 font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#C8A96B]/50 text-[10px] font-bold">?</span>
+                  <span aria-hidden className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#C8A96B]/50 text-[11px] font-bold">?</span>
                   Quién cuenta: {filtrados.length} jugadores
                   {filtrados.length > delCastilla ? ` = ${delCastilla} del Castilla + ${filtrados.length - delCastilla} de fuera` : ""}
                 </summary>
@@ -754,7 +754,7 @@ function SelloFuente({ fuente }: { fuente: keyof typeof FUENTES }) {
   const f = FUENTES[fuente];
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em]"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em]"
       style={{ borderColor: `color-mix(in srgb, ${f.color} 55%, transparent)`, color: f.color }}
       title={`Datos de ${f.nombre}`}
     >
@@ -792,7 +792,7 @@ function Bloque({
       ) : (
         <h2 className="text-base font-semibold tracking-wide text-neutral-100 md:text-lg">{pregunta}</h2>
       )}
-      <p className="mt-1 text-xs leading-snug text-white/55">{base}</p>
+      <p className="mt-1 text-xs leading-snug text-white/65">{base}</p>
       {leer && (
         <details className="group mt-1.5 text-xs leading-snug text-white/55">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
@@ -1069,7 +1069,10 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
                           rotuloAncho
                           className="mt-0.5"
                           jugador={{ id: j.ficha.id, nombre: j.ficha.nombre }}
-                          destinos={["comparativa", "videos"]}
+                          /* 06/12/2026 (análisis y marketing): un solo botón a la vista (Ficha);
+                             Comparativa y Vídeos, en «Más» (antes, dos botones repetidos en cada fila). */
+                          destinos={["ficha"]}
+                          mas={["comparativa", "videos"]}
                         />
                         </div>
 
@@ -1179,12 +1182,15 @@ function BloqueAvisos({
 
   /* Semáforo: un punto por jugador, naranja con dos avisos o más, oro con uno. */
   /* 27/11/2026 (marketing, ronda 11): una fila por jugador con todos sus motivos. */
-  const porJugador = new Map<string, { jugador: Jugador; n: number; motivos: string[] }>();
+  /* 06/12/2026 (análisis y marketing): una sola lista, una fila por jugador con
+     sus motivos y cifras; antes, el semáforo y las listas por tipo repetían nombres. */
+  const porJugador = new Map<string, { jugador: Jugador; n: number; motivos: string[]; detalle: { tipo: TipoAviso; cifra: string }[] }>();
   for (const a of visibles) {
     const previo = porJugador.get(a.jugador.ficha.id);
     const conSinJugar = a.tipo === "pocos" && tambienSinJugar.has(a.jugador.ficha.id);
     const motivos = [...(previo?.motivos ?? []), MOTIVO_CORTO[a.tipo], ...(conSinJugar ? [MOTIVO_CORTO.sinJugar] : [])];
-    porJugador.set(a.jugador.ficha.id, { jugador: a.jugador, n: (previo?.n ?? 0) + 1 + (conSinJugar ? 1 : 0), motivos });
+    const detalle = [...(previo?.detalle ?? []), { tipo: a.tipo, cifra: `${a.cifra}${conSinJugar ? " · y tres partidos sin jugar" : ""}` }];
+    porJugador.set(a.jugador.ficha.id, { jugador: a.jugador, n: (previo?.n ?? 0) + 1 + (conSinJugar ? 1 : 0), motivos, detalle });
   }
   const semaforo = [...porJugador.values()].sort((a, b) => b.n - a.n || nombreDe(a.jugador).localeCompare(nombreDe(b.jugador), "es"));
   /* 28/11/2026 (análisis y marketing, estilo): «Juega poco» y «Carga alta»
@@ -1212,80 +1218,63 @@ function BloqueAvisos({
         <p className="text-sm text-white/60">Con estas reglas no sale ningún aviso esta semana.</p>
       ) : (
         <div className="space-y-4">
-          <ul aria-label="Semáforo de avisos por jugador" className="flex flex-wrap gap-1.5">
-            {semaforo.map(({ jugador, n, motivos }) => (
-              <li key={jugador.ficha.id}>
-                <NombreJugador
-                  jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }}
-                  className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-white/85"
-                >
-                  <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: n >= 2 ? PEOR : ORO }} />
-                  {nombreDe(jugador)}
-                  <span className="text-white/55">{motivos.join(" · ")}</span>
-                </NombreJugador>
-              </li>
-            ))}
+          <ul aria-label="Avisos por jugador" className="space-y-1.5">
+            {semaforo.map(({ jugador, n, detalle }) => {
+              const acciones = [...new Set(detalle.map((d) => ACCION_AVISO[d.tipo].destino))];
+              const mas = ([...acciones.slice(1), "valoraciones", "comparativa", "videos"] as DestinoJugador[]).filter((d, i, arr) => arr.indexOf(d) === i && d !== acciones[0]);
+              return (
+                <li key={jugador.ficha.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-sm">
+                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: n >= 2 ? PEOR : ORO }} title={n >= 2 ? "Dos avisos o más" : "Un aviso"} />
+                  <NombreJugador jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }} className="font-semibold text-white">
+                    {nombreDe(jugador)}
+                  </NombreJugador>
+                  {detalle.map((d) => (
+                    <button
+                      key={d.tipo}
+                      type="button"
+                      onClick={() => onAbre(jugador.ficha.id)}
+                      title={`${AVISOS[d.tipo].titulo}: ${d.cifra}. Ver su resumen en «¿Cómo está cada uno?»`}
+                      className="inline-flex min-w-0 items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-left text-xs text-white/75 transition hover:text-white"
+                    >
+                      <span className="font-semibold">{MOTIVO_CORTO[d.tipo]}</span>
+                      <span className="tabular-nums text-white/60 [overflow-wrap:anywhere]">{d.cifra}</span>
+                    </button>
+                  ))}
+                  <EnlacesJugador
+                    className="ml-auto"
+                    jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }}
+                    destinos={["ficha", acciones[0]]}
+                    mas={mas}
+                  />
+                </li>
+              );
+            })}
           </ul>
 
-          {ORDEN_AVISOS.map((tipo) => {
-            const suyos = visibles.filter((a) => a.tipo === tipo);
-            if (!suyos.length) return null;
-            const def = AVISOS[tipo];
-            const accion = ACCION_AVISO[tipo];
+          {/* La regla y el «qué hacer» de cada motivo, una vez y sin nombres. */}
+          <details className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-white/70">
+            <summary className="cursor-pointer select-none font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Qué es cada motivo y qué hacer</summary>
+            <ul className="mt-1.5 space-y-1.5">
+              {ORDEN_AVISOS.filter((tipo) => visibles.some((a) => a.tipo === tipo)).map((tipo) => (
+                <li key={tipo}>
+                  <b className="text-white/85">{AVISOS[tipo].titulo}</b> ({visibles.filter((a) => a.tipo === tipo).length}): {AVISOS[tipo].regla}. Qué hacer: {AVISOS[tipo].accion}.
+                </li>
+              ))}
+            </ul>
+          </details>
 
-            return (
-              <div key={tipo} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3">
-                <p className="text-sm font-semibold text-white">
-                  {def.titulo} <span className="font-normal text-white/50">· {suyos.length}</span>
-                </p>
-                <p className="mt-0.5 text-xs leading-snug text-white/60">
-                  {def.regla}. Qué hacer: {def.accion}.
-                </p>
-                <ul className="mt-2 space-y-1.5">
-                  {suyos.map((a) => (
-                    <li key={a.jugador.ficha.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs">
-                      <NombreJugador jugador={{ id: a.jugador.ficha.id, nombre: a.jugador.ficha.nombre }} className="font-semibold text-white underline decoration-white/30">
-                        {nombreDe(a.jugador)}
-                      </NombreJugador>
-                      <button
-                        type="button"
-                        onClick={() => onAbre(a.jugador.ficha.id)}
-                        title="Ver su resumen en «¿Cómo está cada uno?»"
-                        className="min-w-0 text-left tabular-nums text-white/55 transition hover:text-white"
-                      >
-                        {a.cifra}
-                        {tipo === "pocos" && tambienSinJugar.has(a.jugador.ficha.id) && " · y tres partidos sin jugar"}
-                      </button>
-                      <EnlacesJugador
-                        className="ml-auto"
-                        jugador={{ id: a.jugador.ficha.id, nombre: a.jugador.ficha.nombre }}
-                        /* 20/11/2026 (ronda 5, análisis): también su Comparativa, ya elegido. */
-                        /* 27/11/2026 (marketing, ronda 10): «Vídeos» en todos los avisos, no sólo en la nota. */
-                        /* 27/11/2026 (análisis y marketing, ronda 11): en todas las filas,
-                           Valoraciones y Comparativa; a la vista, Ficha y lo que hay que hacer, el resto en «Más». */
-                        /* 05/12/2026 (análisis): en «Juega poco», sus vídeos y su
-                           Comparativa con la categoría también a la vista. */
-                        destinos={tipo === "pocos" ? (["ficha", accion.destino, "videos", "comparativa"] as DestinoJugador[]).filter((d, i, arr) => arr.indexOf(d) === i) : ["ficha", accion.destino]}
-                        mas={(["valoraciones", "comparativa", "videos"] as DestinoJugador[]).filter((d) => d !== accion.destino && (tipo !== "pocos" || d === "valoraciones"))}
-                      />
-                    </li>
-                  ))}
-                </ul>
-                {(tipo === "carga" || tipo === "pocos") && (
-                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium">
-                    <Link href="/microcycles" className="text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
-                      {tipo === "carga" ? "Dosificar la semana en Microciclos →" : "Buscarle minutos en la semana (Microciclos) →"}
-                    </Link>
-                    {proximoRival && (
-                      <Link href={`/rivals?equipo=${encodeURIComponent(proximoRival)}`} className="text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
-                        El próximo rival: {proximoRival} →
-                      </Link>
-                    )}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+          {visibles.some((a) => a.tipo === "carga" || a.tipo === "pocos") && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium">
+              <Link href="/microcycles" className="text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
+                {visibles.some((a) => a.tipo === "carga") ? "Dosificar la semana en Microciclos →" : "Buscarles minutos en la semana (Microciclos) →"}
+              </Link>
+              {proximoRival && (
+                <Link href={`/rivals?equipo=${encodeURIComponent(proximoRival)}`} className="text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
+                  El próximo rival: {proximoRival} →
+                </Link>
+              )}
+            </p>
+          )}
         </div>
       )}
     </Bloque>
@@ -1567,9 +1556,9 @@ function BloqueJornadas({ jugadores, partidos, onAbre }: { jugadores: Jugador[];
 function Cifra({ titulo, valor, base }: { titulo: string; valor: string; base: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3">
-      <div className="text-[11px] text-white/50">{titulo}</div>
+      <div className="text-xs text-white/60">{titulo}</div>
       <div className="mt-0.5 text-xl font-bold text-white">{valor}</div>
-      <div className="mt-0.5 text-[11px] leading-snug text-white/45">{base}</div>
+      <div className="mt-0.5 text-xs leading-snug text-white/60">{base}</div>
     </div>
   );
 }

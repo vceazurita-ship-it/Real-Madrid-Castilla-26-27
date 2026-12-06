@@ -48,6 +48,11 @@ const OUTCOME_TONE = {
 
 const OUTCOME_SHORT = { W: "V", D: "E", L: "D" } as const;
 
+/** Un área con nota en menos partidos que esto no es perfil: no se enseña (06/12/2026, expertos r2: «Mental 9,5» de 1 partido). */
+const PARTIDOS_POR_AREA = 3;
+/** Con menos minutos, el punto del partido va pequeño y hueco. */
+const POCOS_MINUTOS = 30;
+
 /** Con menos áreas que esto un radar no es una figura: se ponen en lista. */
 const AREAS_PARA_RADAR = 3;
 
@@ -134,7 +139,7 @@ export function PlayerRatingsTab({
         area: AREA_LABELS[key],
         value: summary.areas[key],
         n: entries.filter((item) => (item.entry.areas?.[key] ?? 0) > 0).length,
-      })).filter((item) => item.value > 0 && item.n > 0),
+      })).filter((item) => item.value > 0 && item.n >= PARTIDOS_POR_AREA),
     [summary, entries]
   );
 
@@ -149,6 +154,11 @@ export function PlayerRatingsTab({
   }
 
   const radarOrdenado = [...radar].sort((a, b) => b.value - a.value);
+  /* El mejor y el peor partido, marcados en el gráfico (06/12/2026, expertos r2). */
+  const notasSerie = series.map((p) => p.rating);
+  const iMejor = notasSerie.length >= 4 ? notasSerie.indexOf(Math.max(...notasSerie)) : -1;
+  const iPeor = notasSerie.length >= 4 ? notasSerie.lastIndexOf(Math.min(...notasSerie)) : -1;
+  const areasConPerfil = new Set(radar.map((r) => r.area));
 
   return (
     <div className="min-w-0 space-y-4">
@@ -189,7 +199,7 @@ export function PlayerRatingsTab({
         <StatCard
           label="Minutos"
           value={`${summary.minutes}′`}
-          hint={`Apuntados por el cuerpo técnico en Valoraciones · ${summary.starts} como titular`}
+          hint={`Apuntados por el cuerpo técnico en Valoraciones · ${summary.starts} como titular. Opta y Wyscout cuentan los suyos (el añadido, el minuto del cambio) y pueden dar algún minuto más o menos`}
         />
       </div>
 
@@ -243,17 +253,16 @@ export function PlayerRatingsTab({
 
                   <CartesianGrid stroke={GRID_STROKE} vertical={false} />
 
-                  {/* Todos los partidos en el eje (el último se perdía): girados para que quepan en el móvil. */}
+                  {/* 06/12/2026 (expertos r2): en el móvil las 14 fechas giradas se pisaban; ahora rectas y recharts salta las que no caben (la fecha de cada partido, en el tooltip). */}
                   <XAxis
                     dataKey="name"
                     stroke={AXIS.stroke}
                     tick={{ ...AXIS.tick, fontSize: 10 }}
                     tickLine={false}
                     axisLine={false}
-                    interval={0}
-                    angle={-45}
-                    textAnchor="end"
-                    height={46}
+                    interval="preserveStartEnd"
+                    minTickGap={10}
+                    height={24}
                   />
 
                   <YAxis
@@ -290,7 +299,7 @@ export function PlayerRatingsTab({
 
                       return (
                         <ChartTooltip
-                          title={point.label}
+                          title={`${point.label} · ${point.name}`}
                           rows={[
                             {
                               label: "Nota",
@@ -319,12 +328,38 @@ export function PlayerRatingsTab({
                     dataKey="rating"
                     stroke="#C8A96B"
                     strokeWidth={2.5}
-                    dot={{ r: 3.5, fill: "#C8A96B", strokeWidth: 0 }}
+                    /* El tamaño del punto dice cuánto jugó; el mejor y el peor, con su nota. */
+                    dot={(props: { cx?: number; cy?: number; index?: number }) => {
+                      const { cx, cy, index = 0 } = props;
+                      if (cx == null || cy == null) return <g key={`p-${index}`} />;
+                      const min = series[index]?.minutes ?? 0;
+                      const poco = min > 0 && min < POCOS_MINUTOS;
+                      const marca = index === iMejor ? "mejor" : index === iPeor ? "peor" : null;
+                      return (
+                        <g key={`p-${index}`}>
+                          {poco ? (
+                            <circle cx={cx} cy={cy} r={2.6} fill="none" stroke="#C8A96B" strokeWidth={1.5} />
+                          ) : (
+                            <circle cx={cx} cy={cy} r={min >= 60 || min === 0 ? 4 : 3.2} fill="#C8A96B" />
+                          )}
+                          {marca && (
+                            <text x={cx} y={marca === "mejor" ? cy - 9 : cy + 15} textAnchor="middle" fontSize={10} fontWeight={700} fill="currentColor" fillOpacity={0.8}>
+                              {`${marca} ${formatRating(series[index].rating)}`}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    }}
                     activeDot={{ r: 5.5 }}
                   />
                 </ComposedChart>
               </ResponsiveConVistas>
             </div>
+          )}
+          {series.length > 0 && (
+            <p className="mt-2 text-[11px] text-white/50">
+              Punto grande: 60′ o más; pequeño y hueco: menos de {POCOS_MINUTOS}′ (una nota de pocos minutos no pesa igual).
+            </p>
           )}
         </Panel>
 
@@ -332,7 +367,7 @@ export function PlayerRatingsTab({
           {radar.length > 0 && (
             <Panel
               title="Perfil por áreas"
-              subtitle="Media de las notas por área"
+              subtitle={`Media de las notas por área, sólo las puntuadas en ${PARTIDOS_POR_AREA} partidos o más`}
               lectura={
                 radarOrdenado.length >= 2 ? (
                   <Lectura>
@@ -441,7 +476,8 @@ export function PlayerRatingsTab({
         <ul className="min-w-0 divide-y divide-white/5">
           {[...entries].reverse().map((item) => {
             const outcome = matchOutcome(item.match);
-            const areas = AREA_KEYS.filter((key) => (item.entry.areas?.[key] ?? 0) > 0);
+            /* Sólo las áreas con perfil (3 partidos o más): una nota suelta no se rotula como área. */
+            const areas = AREA_KEYS.filter((key) => (item.entry.areas?.[key] ?? 0) > 0 && areasConPerfil.has(AREA_LABELS[key]));
 
             return (
               <li key={item.match.id} className="min-w-0 px-4 py-3 sm:px-5">

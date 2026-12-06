@@ -4426,6 +4426,8 @@ function Coding() {
             /* 27/11/2026 (jueces, ronda 10): delante, los cinco que más se usan
                (goles en vídeo, plan, ABP, plantilla y el post); el resto, en «Más». */
             { golesEnVideo: { equipo: nombreRival, lado: "favor" as const }, texto: "Sus goles en vídeo", icono: Video },
+            /* 06/12/2026 (expertos, 2.ª vuelta, marketing): «Sus goles» (el campo, con el rival ya elegido), a la vista. */
+            { href: urlGolesDelEquipo(nombreRival), texto: "Sus goles", title: `Todos los goles de ${nombreRival}, en el campo (Sus goles)` },
             /* 17/11/2026 (ronda 19, los tres jueces): el plan siempre, con el rival puesto;
                su scout individual y, si ya jugamos contra él, el post de ese partido. */
             { href: conRivalEnUrl("/match-preparation", { equipo: nombreRival }), texto: esElDeLaSemana ? "Plan de partido" : "Su plan de partido", icono: ClipboardList },
@@ -4435,7 +4437,6 @@ function Coding() {
             { href: `/rivals?equipo=${encodeURIComponent(nombreRival)}`, texto: "Ficha del rival" },
             postContraElRival ? { href: postContraElRival, texto: "Post de nuestro partido contra él" } : { texto: "" },
             { golesEnVideo: { equipo: nombreRival, lado: "contra" as const }, texto: "Cómo le marcan", icono: Video },
-            { href: urlGolesDelEquipo(nombreRival), texto: "Sus goles", title: `Todos los goles de ${nombreRival}, en el campo (Sus goles)` },
             contraElRival && etiquetado?.robos(contraElRival) ? { href: enlaceConPartido("/laboratorio/transiciones", contraElRival), texto: "Robos de ese partido" } : { texto: "" },
             contraElRival && etiquetado?.perdidas(contraElRival) ? { href: enlaceConPartido("/laboratorio/perdidas", contraElRival), texto: "Pérdidas" } : { texto: "" },
             contraElRival && etiquetado?.faltas(contraElRival) ? { href: enlaceConPartido("/laboratorio/faltas", contraElRival), texto: "Faltas" } : { texto: "" },
@@ -4575,7 +4576,8 @@ function Coding() {
             })()}
 
             {/* 05/12/2026 (jueces, marketing): en el móvil, una sola fila con desplazamiento, para que el vídeo salga en la primera pantalla. */}
-            <EnlacesRapidos enlaces={enlacesCoding} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0" aLaVista={5} />
+            {/* 06/12/2026 (expertos, 2.ª vuelta, marketing): a la vista entera también en el móvil (envuelve en vez de cortarse a la derecha). */}
+            <EnlacesRapidos enlaces={enlacesCoding} className="mt-3" aLaVista={ambito === "rival" ? 6 : 5} />
 
             {/* ===================== QUÉ SE CODIFICA ==================== */}
 
@@ -5194,7 +5196,68 @@ function Coding() {
                 | toque lleva a volver a abrirlo en vez de dejar la pantalla en
                 | negro sin explicar por qué.
                 */}
-                {videosSesion.length > 1 && (
+                {/*
+                | 06/12/2026 (expertos, 2.ª vuelta, marketing): sin vídeo abierto,
+                | lo ya hecho va a la vista como lista —quién, qué acción, cuántos
+                | cortes y «Ver»— en vez de una fila de chips que en el móvil se
+                | cortaba al segundo. Con un vídeo delante vuelve la fila.
+                */}
+                {!src && videosSesion.length > 0 && (
+                  <Panel
+                    title={ambito === "rival" && nombreRival ? `Lo ya hecho de ${nombreRival}` : "Los vídeos de esta sesión"}
+                    subtitle={`${videosEnOrden.length} ${videosEnOrden.length === 1 ? "vídeo" : "vídeos"} · «Ver» lo abre y sigues donde lo dejaste`}
+                    icon={ListVideo}
+                  >
+                    <ul className="grid min-w-0 gap-1.5 sm:grid-cols-2">
+                      {videosEnOrden
+                        .filter((_, i) => verTodosVideos || i < 6)
+                        .map((video) => {
+                          const cuantos = clipsPorFuente.get(video.nombre) ?? 0;
+                          const listo = video.tipo !== "local" || Boolean(srcPorVideo[video.nombre]);
+                          const partes = parteNombreVideo(nombreLimpio(video.nombre), [
+                            ...config.categorias.map((una) => una.nombre),
+                            ...config.comportamientos.map((uno) => uno.nombre),
+                          ]);
+                          return (
+                            <li key={video.nombre} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2">
+                              <Video size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
+                              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                                <span className="line-clamp-2 text-[13px] text-white/90 [overflow-wrap:anywhere]">{partes.titulo}</span>
+                                <span className="text-[11px] text-white/55 [overflow-wrap:anywhere]">
+                                  {[partes.chips.join(" · "), cuantos > 0 ? `${cuantos} ${cuantos === 1 ? "corte" : "cortes"}` : ""].filter(Boolean).join(" · ")}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!listo) {
+                                    setCambiandoVideo(true);
+                                    toast("Vuelve a abrir ese vídeo", {
+                                      description: "Es un fichero del ordenador y el navegador no guarda el permiso al recargar. Sus cortes siguen aquí.",
+                                    });
+                                    return;
+                                  }
+                                  miraVideo(video);
+                                }}
+                                title={listo ? `Ver ${video.nombre}` : `${video.nombre}: hay que volver a abrirlo`}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C8A96B] px-3 py-1 text-[12px] font-semibold text-black transition hover:opacity-90"
+                              >
+                                <Play size={12} aria-hidden />
+                                {listo ? "Ver" : "Reabrir"}
+                              </button>
+                            </li>
+                          );
+                        })}
+                    </ul>
+                    {videosEnOrden.length > 6 ? (
+                      <div className="mt-2">
+                        <Button onClick={() => setVerTodosVideos((v) => !v)}>{verTodosVideos ? "Ver menos" : `Ver los ${videosEnOrden.length}`}</Button>
+                      </div>
+                    ) : null}
+                  </Panel>
+                )}
+
+                {src && videosSesion.length > 1 && (
                   <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
                     {/* 29/10/2026: en el móvil, una sola fila que se desliza; apilados eran
                         seis renglones y los mandos quedaban fuera de la primera pantalla. */}

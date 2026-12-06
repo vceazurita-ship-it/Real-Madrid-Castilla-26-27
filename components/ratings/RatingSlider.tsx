@@ -59,7 +59,7 @@ export function RatingSlider({
   return (
     <div className="min-w-0">
       {label && (
-        <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-white/35">
+        <p className="mb-1 text-[11px] uppercase tracking-[0.18em] text-white/35">
           {label}
         </p>
       )}
@@ -145,7 +145,7 @@ export function RatingSlider({
                 ? "Quitar «sin valorar» y poder poner nota"
                 : "Sin valorar: jugó unos minutos residuales y no se le pone nota"
             }
-            className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
+            className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
               unrated
                 ? "border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[#C8A96B]"
                 : "border-white/10 text-white/30 hover:border-white/30 hover:text-white/70"

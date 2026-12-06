@@ -15,6 +15,9 @@ import {
   Play,
   RefreshCw,
   Search,
+  Target,
+  TrendingUp,
+  Gauge,
   Users,
   X,
 } from "lucide-react";
@@ -162,7 +165,7 @@ function normalize(value: string) {
 }
 
 export default function EmotionPage() {
-  const videoRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLDetailsElement | null>(null);
 
   /* Lo que trae la hoja emocional (CSV publicado: sólo se lee). */
   const [rowsHoja, setRowsHoja] = useState<Player[]>([]);
@@ -506,6 +509,7 @@ export default function EmotionPage() {
     }
 
     setVerVideo(true);
+    if (videoRef.current) videoRef.current.open = true;
     videoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -726,9 +730,12 @@ export default function EmotionPage() {
                 Plantilla · los {rows.length} evaluados (once y banquillo)
                 {/* 27/11/2026 (ronda 11): caducada, la fecha sólo en el aviso de arriba. */}
                 {fechaCorta && !caducada ? ` · valoración del ${fechaCorta}` : ""}
+                {caducada && fechaCorta ? ` · valoración del ${fechaCorta}, de referencia` : ""}
               </p>
             )}
-            <div className={`mb-5 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4 ${caducada ? "opacity-60" : ""}`} title={caducada ? `Valoración del ${fechaCorta}: hace ${diasDesdeValoracion} días` : undefined}>
+            {/* 06/12/2026 (marketing): sin atenuar (parecían desactivadas); lo
+                caducado ya lo dice la franja de arriba y el rótulo de encima. */}
+            <div className="mb-5 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4" title={caducada ? `Valoración del ${fechaCorta}: hace ${diasDesdeValoracion} días` : undefined}>
               <SummaryTile
                 label="Jugadores analizados"
                 value={loading ? null : String(rows.length)}
@@ -749,6 +756,7 @@ export default function EmotionPage() {
                     : `${labelFor(teamScore)} · de los ${rows.length} de la plantilla evaluados${rows.length < VALORACIONES_FIRMES ? " · una valoración cada uno, tendencia" : ""}`
                 }
                 tone={loading ? undefined : toneFor(teamScore)}
+                icon={Gauge}
               />
 
               <SummaryTile
@@ -760,6 +768,7 @@ export default function EmotionPage() {
                     : "Cargando datos"
                 }
                 tone="#3BEA9A"
+                icon={TrendingUp}
               />
 
               <SummaryTile
@@ -771,6 +780,7 @@ export default function EmotionPage() {
                     : "Cargando datos"
                 }
                 tone="#FFB84D"
+                icon={Target}
               />
             </div>
 
@@ -900,34 +910,17 @@ export default function EmotionPage() {
               })}
             </div>
 
-            {/* Lectura: sale de las mismas medias que se muestran arriba. */}
-            {axisRanking && teamAverage && (
-              <p className="mt-4 text-sm leading-relaxed text-white/70">
-                <span className="font-semibold text-white">
-                  Dimensión a trabajar: {nombreLargo(axisRanking.bottom).toLowerCase()}
-                </span>
-                , {coma(teamAverage[axisRanking.bottom.key])} de media frente a{" "}
-                {coma(teamAverage[axisRanking.top.key])} en{" "}
-                {nombreLargo(axisRanking.top).toLowerCase()}. Media sobre {rows.length} jugadores
-                {rows.length < MUESTRA_MINIMA
-                  ? ": con tan pocos registros es una tendencia"
-                  : ""}
-                .
-              </p>
-            )}
+            {/* 06/12/2026 (marketing): fuera la «Dimensión a trabajar» de aquí:
+                repetía la tarjeta «Dimensión a desarrollar» y la lectura del once. */}
 
             {/* ------------------------------------- Vídeo explicativo */}
-            <div ref={videoRef} className="mt-14 sm:mt-20" data-export-hide>
-              <div className="mb-5">
-                <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                  Explicación visual
-                </p>
-
-                <p className="mt-2 text-sm text-white/45">
-                  Cómo se leen las cuatro dimensiones y qué se entrena en cada
-                  una.
-                </p>
-              </div>
+            {/* 06/12/2026 (marketing): la explicación visual, plegada al final. */}
+            <details ref={videoRef} className="group mt-8" data-export-hide>
+              <summary className="mb-4 flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/80 transition hover:border-[#C8A96B]/40 [:root[data-theme=light]_&]:border-slate-300 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 [overflow-wrap:anywhere]">Cómo leerlo · las cuatro dimensiones y el vídeo explicativo</span>
+                <span className="text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:hidden">Abrir</span>
+                <span className="hidden text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:inline">Plegar</span>
+              </summary>
 
               <div className="hidden overflow-hidden rounded-[24px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-2 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-sm sm:rounded-[32px] sm:p-4 lg:block">
                 {verVideo ? (
@@ -983,7 +976,7 @@ export default function EmotionPage() {
                   Abrir vídeo
                 </button>
               </div>
-            </div>
+            </details>
           </section>
         </div>
       </div>
@@ -1024,11 +1017,12 @@ function SummaryTile({
       style={tone ? { borderColor: `${tone}45` } : undefined}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] uppercase tracking-[.16em] text-white/55 sm:tracking-[.2em]">
+        <p className="text-xs font-semibold uppercase tracking-[.14em] text-white/75">
           {label}
         </p>
 
-        {Icon && <Icon size={15} className="shrink-0 text-white/30" />}
+        {/* 06/12/2026 (marketing): el icono con el color de su cifra, no apagado. */}
+        {Icon && <Icon size={16} aria-hidden className={`shrink-0 ${tone ? "" : "text-[color:var(--rmcf-gold-ink,#C8A96B)]"}`} style={tone ? { color: chipInk(tone) } : undefined} />}
       </div>
 
       {value === null ? (

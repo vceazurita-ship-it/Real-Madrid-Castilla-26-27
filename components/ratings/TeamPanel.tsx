@@ -93,7 +93,7 @@ function ChapaResultado({ match }: { match: PartidoConMarcador }) {
   return (
     <span className="inline-flex items-center gap-1 tabular-nums" title="Castilla primero">
       <span
-        className="inline-flex h-4 w-4 items-center justify-center rounded text-[10px] font-bold"
+        className="inline-flex h-4 w-4 items-center justify-center rounded text-[11px] font-bold"
         style={{ color: COLOR_RESULTADO[r.letra], boxShadow: `inset 0 0 0 1px ${COLOR_RESULTADO[r.letra]}` }}
       >
         {r.letra}
@@ -107,7 +107,7 @@ function ChapaResultado({ match }: { match: PartidoConMarcador }) {
 function ChapaBase({ texto, tendencia = false }: { texto: string; tendencia?: boolean }) {
   return (
     <span
-      className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+      className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
         tendencia ? "border-dashed border-white/25 text-white/55" : "border-white/15 text-white/65"
       }`}
     >
@@ -939,7 +939,7 @@ export function TeamPanel({
               >
                   <BarChart
                     data={byLine}
-                    margin={{ top: 30, right: 50, bottom: 0, left: -22 }}
+                    margin={{ top: 40, right: 50, bottom: 0, left: -22 }}
                   >
                     <CartesianGrid stroke={GRID_STROKE} vertical={false} />
 
@@ -1050,7 +1050,8 @@ export function TeamPanel({
                         <Cell
                           key={point.name}
                           fill={point.players < 3 ? `url(#trama-linea-${i})` : ratingColorHex(point.value)}
-                          style={{ fill: point.players < 3 ? `url(#trama-linea-${i})` : ratingColor(point.value) }}
+                          /* 06/12/2026 (análisis y marketing): la línea en tendencia, atenuada de verdad. */
+                          style={{ fill: point.players < 3 ? `url(#trama-linea-${i})` : ratingColor(point.value), opacity: point.players < 3 ? 0.55 : 1 }}
                         />
                       ))}
 
@@ -1077,6 +1078,12 @@ export function TeamPanel({
                               <text x={cx} y={cy - 5} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.9)" }}>
                                 {formatRating(punto.value)}
                               </text>
+                              {/* 06/12/2026 (marketing): qué son las rayas, sobre la propia barra. */}
+                              {punto.players < 3 && (
+                                <text x={cx} y={cy - 19} textAnchor="middle" fontSize={11} fontWeight={600} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.7)" }}>
+                                  tendencia · {punto.players} jug.
+                                </text>
+                              )}
                             </g>
                           );
                         }}
@@ -1100,7 +1107,7 @@ export function TeamPanel({
                       className="inline-block w-5 border-t-2 border-dashed"
                       style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / 0.45)" }}
                     />
-                    media del equipo
+                    media del equipo, <span className="font-semibold tabular-nums text-white/80">{formatRating(teamAverage)}</span>
                   </p>
                 )}
 
@@ -1172,7 +1179,8 @@ export function TeamPanel({
         /* 05/12/2026 (análisis): la base en el título, la misma que «Nota y
            minutos»: cuántos tienen 4+ PJ de los que tienen nota. */
         title={`Ranking de la plantilla · ${ranked.filter((e) => e.summary.played >= MIN_FIABLE).length} de ${ranked.filter((e) => e.summary.played > 0).length} con ${MIN_FIABLE} o más partidos`}
-        subtitle={`Media del equipo ${formatRating(teamAverage)} · con menos de ${MIN_FIABLE} partidos, tendencia: fila atenuada y aparte, al final · Pond. = media por minutos · Forma = últimos 5 · Media (n) = media sobre 0-10, más es mejor, con su número de notas · Tend. = 3 últimas frente a las 3 anteriores (con menos de 8 notas, «tend.») · Ir a = ficha y vídeos a la vista; seguimiento y comparativa en «Más», con él ya elegido · G+A vacío = ninguno · Min = minutos de Valoraciones (90′ por partido completo, de BeSoccer): por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout`}
+        /* 06/12/2026 (marketing): tres frases cortas; el glosario de columnas, plegado sobre la tabla. */
+        subtitle={`Media del equipo: ${formatRating(teamAverage)}. Firme con ${MIN_FIABLE} o más partidos; con menos, tendencia, al final. Pulsa una fila para ver al jugador.`}
         icon={ArrowDownWideNarrow}
         bodyClassName="p-0"
         action={
@@ -1206,6 +1214,15 @@ export function TeamPanel({
         }
       >
         {/* relative (04/12/2026): los sr-only de «Ir a» escapaban del scroll y ensanchaban el móvil a 631 px. */}
+        <details className="border-b border-white/10 px-4 py-2 text-xs text-white/70">
+          <summary className="cursor-pointer select-none font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Qué es cada columna</summary>
+          <ul className="mt-1.5 space-y-0.5 leading-relaxed">
+            <li><b>Media (n)</b>: media sobre 0-10, más es mejor, con su número de notas. <b>Pond.</b>: media por minutos.</li>
+            <li><b>Forma</b>: sus 5 últimos partidos. <b>Tend.</b>: 3 últimas frente a las 3 anteriores (con menos de 8 notas, «tend.»).</li>
+            <li><b>G+A</b> vacío: ninguno. <b>Min</b>: minutos de Valoraciones (90′ por partido completo, de BeSoccer); por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout.</li>
+            <li><b>Ir a</b>: su ficha a la vista; vídeos, seguimiento y comparativa en «Más», con él ya elegido.</li>
+          </ul>
+        </details>
         <div className="relative min-w-0 overflow-x-auto">
           <table className={`w-full border-collapse text-sm ${todasCols ? "min-w-[960px]" : ""}`}>
             <thead>
@@ -1223,7 +1240,7 @@ export function TeamPanel({
                 <th className={`px-2 py-3 text-center font-medium ${colSec}`} title="Su peor nota en sus PJ">Mín</th>
                 <th className="px-4 py-3 text-center font-medium" title="Goles + asistencias en Valoraciones"><span className="cursor-help underline decoration-dotted underline-offset-2">G+A</span></th>
                 {/* 20/11/2026 (ronda 5, marketing): la columna de iconos, rotulada. */}
-                <th className="px-2 py-3 text-left font-medium" title="Seguimiento · Comparativa · Vídeos, con el jugador ya elegido">Ir a</th>
+                <th className="px-2 py-3 text-left font-medium" title="Ficha; vídeos, seguimiento y comparativa en «Más», con el jugador ya elegido">Ir a</th>
               </tr>
             </thead>
 
@@ -1252,7 +1269,7 @@ export function TeamPanel({
                     entry.summary.played < MIN_FIABLE ? "[&>td:nth-child(n+4)]:opacity-55" : ""
                   }`}
                 >
-                  <td className="hidden px-4 py-2.5 text-[11px] tabular-nums text-white/30 sm:table-cell">
+                  <td className="hidden px-4 py-2.5 text-xs tabular-nums text-white/55 sm:table-cell">
                     {index + 1}
                   </td>
 
@@ -1273,7 +1290,7 @@ export function TeamPanel({
                           </NombreJugador>
                         </p>
 
-                        <p className="truncate text-[10px] uppercase tracking-[0.14em] text-white/30">
+                        <p className="truncate text-[11px] uppercase tracking-[0.1em] text-white/55">
                           {nombrePuesto(entry.player.posicion)}
                           {entry.summary.played < MIN_FIABLE
                             ? ` · tendencia (${entry.summary.played} PJ)`
@@ -1326,7 +1343,7 @@ export function TeamPanel({
                         apenas tiene base: la flecha va con «tend.». */}
                     <span className="inline-flex items-center gap-1 whitespace-nowrap" title={entry.summary.played < 8 ? `Tendencia: ${entry.summary.played} notas, 3 últimas frente a 3 anteriores` : "3 últimas frente a 3 anteriores"}>
                       <TrendPill value={entry.summary.trend} />
-                      {entry.summary.played < 8 && entry.summary.trend ? <span className="text-[10px] text-white/55">tend.</span> : null}
+                      {entry.summary.played < 8 && entry.summary.trend ? <span className="text-[11px] text-white/55">tend.</span> : null}
                     </span>
                   </td>
 
@@ -1360,8 +1377,9 @@ export function TeamPanel({
                          en «Más», en vez de tres botones en cada una de las 21 filas. */
                       /* 05/12/2026 (análisis y marketing): a la vista, su ficha y
                          sus vídeos; seguimiento y comparativa, en «Más». */
-                      destinos={["ficha", "videos"]}
-                      mas={["seguimiento", "comparativa"]}
+                      /* 06/12/2026 (análisis y marketing): sólo la ficha a la vista; el resto, en «Más». */
+                      destinos={["ficha"]}
+                      mas={["videos", "seguimiento", "comparativa"]}
                     />
                   </td>
                 </tr>

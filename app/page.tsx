@@ -179,7 +179,7 @@ function FichaRival({
       {ficha.liga && (
         <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]" style={{ color: "rgba(255,255,255,.9)" }}>
           <span className="fuente-club text-[34px] font-bold leading-none tabular-nums" style={{ color: "#fff" }}>
-            {ficha.liga.puesto}º
+            {ficha.liga.puesto}.º
           </span>
           <span>de {ficha.liga.deCuantos}</span>
           <span className="tabular-nums">
@@ -1001,7 +1001,7 @@ export default function Home() {
           </p>
           <p className="mt-2 break-words text-[12.5px] leading-snug text-white/65">
             {[
-              nuestroXg.puesto ? `${nuestroXg.puesto}º de ${nuestroXg.deCuantos} del grupo` : "",
+              nuestroXg.puesto ? `${nuestroXg.puesto}.º de ${nuestroXg.deCuantos} del grupo` : "",
               nuestroXg.mediana != null ? `mediana del grupo ${coma(nuestroXg.mediana, 1)}` : "",
             ]
               .filter(Boolean)

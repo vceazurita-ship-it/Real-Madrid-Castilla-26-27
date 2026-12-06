@@ -17,7 +17,6 @@ import { CircleCheck, Clock, Crosshair, Goal, Home, LayoutDashboard, Lightbulb, 
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
-import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
 import { AbpHeader, Button, Dialog, Notice, Panel, SaveState, Segmented, Select, StatCard, StatRow } from "@/components/abp/ui";
 import { FichaGol, VerGol, type CambiaFicha } from "@/components/goles/FichaGol";
 import { opcionesDeAccion, useMenuAccion } from "@/components/video/MenuAccion";
@@ -35,6 +34,7 @@ import { NubeGoles } from "@/components/goles/NubeGoles";
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { GolesCampoVideo } from "@/components/goles/GolesCampoVideo";
 import { useOpta } from "@/app/opta/_piezas/useOpta";
+import { equiposDe } from "@/app/opta/_piezas/eventos";
 import { fechaCorta as fechaCortaOpta } from "@/lib/opta-analisis";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { avisoMuestra, loImportante, lecturaBalance, lecturaCondicion, lecturaFranjas, lecturaPrimero, lecturaTipologia, tramoLargo, tramosClave } from "@/lib/goles/lecturas";
@@ -42,7 +42,7 @@ import { useRemoteDoc } from "@/hooks/useRemoteDoc";
 import { useCalendario } from "@/hooks/useCalendario";
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { nombreEquipo } from "@/lib/equipos";
-import { comoNuestro } from "@/lib/castilla/calendario";
+import { comoNuestro, soloDia } from "@/lib/castilla/calendario";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
 import {
   CASTILLA,
@@ -349,14 +349,15 @@ export function PantallaGoles() {
   | partido de su evento a evento) y hasta qué jornada BeSoccer.
   */
   const { datos: optaDatos } = useOpta();
-  const optaHasta = useMemo(() => {
+  const optaUltima = useMemo(() => {
     let ultima = "";
     for (const f of optaDatos?.partidos ?? []) {
       const v = String((f as Record<string, unknown>).fecha ?? "");
       if (/^\d{4}-\d{2}-\d{2}/.test(v) && v > ultima) ultima = v;
     }
-    return ultima ? fechaCortaOpta(ultima) : "";
+    return ultima;
   }, [optaDatos]);
+  const optaHasta = optaUltima ? fechaCortaOpta(optaUltima) : "";
 
   useEffect(() => {
     if (status !== "loading" || !sinPartidos) return;
@@ -378,14 +379,22 @@ export function PantallaGoles() {
   const ultima = jornadas.at(-1) ?? 1;
 
   const equipos = useMemo(() => [...new Set(todos.flatMap((p) => [p.local, p.visitante]))].sort((a, b) => a.localeCompare(b, "es")), [todos]);
-  const nuestroNombre = equipos.find((e) => mismoEquipo(e, CASTILLA)) ?? CASTILLA;
+  /*
+  | 06/12/2026 (expertos, 2.ª vuelta): el desplegable salía en blanco cuando los
+  | goles de BeSoccer aún no habían llegado (o no llegaban). Sin ellos, los
+  | equipos salen de Opta, que es de donde viene lo primero de la pantalla (el
+  | campo y el vídeo).
+  */
+  const equiposOpta = useMemo(() => (optaDatos ? equiposDe(optaDatos).map((e) => e.equipo) : []), [optaDatos]);
+  const equiposSelector = equipos.length ? equipos : equiposOpta;
+  const nuestroNombre = equiposSelector.find((e) => mismoEquipo(e, CASTILLA)) ?? CASTILLA;
   /* 16/11/2026 (marketing): en el selector, el Castilla y el próximo rival arriba; el resto, por orden alfabético. */
   const proximoRival = useProximoRival();
   const equiposEnOrden = useMemo(() => {
-    const rival = proximoRival ? equipos.find((e) => mismoEquipo(e, proximoRival)) : undefined;
-    const arriba = [nuestroNombre, ...(rival && rival !== nuestroNombre ? [rival] : [])].filter((e) => equipos.includes(e));
-    return [...arriba, ...equipos.filter((e) => !arriba.includes(e))];
-  }, [equipos, nuestroNombre, proximoRival]);
+    const rival = proximoRival ? equiposSelector.find((e) => mismoEquipo(e, proximoRival)) : undefined;
+    const arriba = [nuestroNombre, ...(rival && rival !== nuestroNombre ? [rival] : [])].filter((e) => equiposSelector.includes(e));
+    return [...arriba, ...equiposSelector.filter((e) => !arriba.includes(e)).sort((a, b) => a.localeCompare(b, "es"))];
+  }, [equiposSelector, nuestroNombre, proximoRival]);
 
   const [equipoElegido, setEquipo] = useState<string | null>(null);
   /*
@@ -402,7 +411,7 @@ export function PantallaGoles() {
     setEquipoPedidoVisto(equipoPedido);
     setEquipo(null);
   }
-  const equipoDeUrl = equipoPedido ? (equipos.find((e) => e === equipoPedido) ?? equipos.find((e) => mismoEquipo(e, equipoPedido))) : undefined;
+  const equipoDeUrl = equipoPedido ? (equiposSelector.find((e) => e === equipoPedido) ?? equiposSelector.find((e) => mismoEquipo(e, equipoPedido)) ?? (equiposSelector.length ? undefined : equipoPedido)) : undefined;
   const [lugar, setLugar] = usePestanaUrl<Lugar>("lugar", LUGARES, "todos");
   const condicion = CONDICION_DE[lugar];
   const [desde, setDesde] = useState<number | null>(null);
@@ -418,7 +427,8 @@ export function PantallaGoles() {
   | abre con el próximo rival (sus goles en el campo y en vídeo, lo primero);
   | el Castilla sigue el primero del desplegable.
   */
-  const rivalEnLista = proximoRival ? equipos.find((e) => mismoEquipo(e, proximoRival) && !mismoEquipo(e, CASTILLA)) : undefined;
+  /* 06/12/2026: si el próximo rival no está en ninguna lista todavía, se elige igual por su nombre (nunca un desplegable en blanco). */
+  const rivalEnLista = proximoRival && !mismoEquipo(proximoRival, CASTILLA) ? (equiposSelector.find((e) => mismoEquipo(e, proximoRival)) ?? (equiposSelector.length ? undefined : proximoRival)) : undefined;
   const equipo = equipoElegido ?? equipoDeUrl ?? rivalEnLista ?? nuestroNombre;
   const esNuestro = mismoEquipo(equipo, CASTILLA);
   /* 19/10/2026: con «desde» por detrás de «hasta» (J9 a J4) la pantalla se
@@ -767,27 +777,19 @@ export function PantallaGoles() {
     return [...s].sort((a, b) => a.localeCompare(b, "es"));
   })();
 
-  if (!todos.length && (status === "error" || (status === "loading" && agotado))) {
-    return (
-      <Marco>
-        <EstadoError
-          titulo="El análisis de goles no ha llegado"
-          onReintentar={() => {
-            setAgotado(false);
-            reload();
-          }}
-        />
-      </Marco>
-    );
-  }
-
-  if (status === "loading" && !todos.length) {
-    return (
-      <Marco>
-        <EsqueletoPantalla titulo="el análisis de goles" />
-      </Marco>
-    );
-  }
+  /*
+  | 06/12/2026 (expertos, 2.ª vuelta): la pantalla ya no espera entera a
+  | BeSoccer ni pinta con su documento vacío («hasta la J1», «J1–J1»). Lo de
+  | Opta (el campo y el vídeo) sale en cuanto llega; lo de BeSoccer (sello de la
+  | cabecera, jornadas y franjas, el análisis por minutos) lleva su esqueleto
+  | mientras carga y, si no llega, no se enseña: queda un botón para recargarlo.
+  */
+  const hayBeSoccer = todos.length > 0;
+  const cargandoBeSoccer = !hayBeSoccer && status === "loading" && !agotado;
+  const recargaBeSoccer = () => {
+    setAgotado(false);
+    reload();
+  };
 
   const escudo = (() => {
     const p = todos.find((x) => ladoDe(x, equipo));
@@ -850,19 +852,17 @@ export function PantallaGoles() {
   | saca sin él. Se considera incompleto con menos de 3/4 de los partidos del
   | que más tiene.
   */
+  /* 06/12/2026: la cobertura se mide con TODOS sus partidos del tramo, casa y fuera: con «Casa» elegido, 5 en casa frente a 8 de otro no es un hueco de BeSoccer sino el calendario. */
   const partidosPorEquipo = (() => {
     const n = new Map<string, number>();
     for (const p of liga)
-      for (const lado of ["local", "visitante"] as const) {
-        if (condicion !== "todos" && condicion !== lado) continue;
-        const quien = lado === "local" ? p.local : p.visitante;
-        n.set(quien, (n.get(quien) ?? 0) + 1);
-      }
+      for (const quien of [p.local, p.visitante]) n.set(quien, (n.get(quien) ?? 0) + 1);
     return n;
   })();
   const maxPartidosLiga = Math.max(0, ...partidosPorEquipo.values());
+  const partidosDelEquipo = liga.filter((p) => ladoDe(p, equipo)).length;
   const sinCobertura = (e: string) => maxPartidosLiga >= 4 && (partidosPorEquipo.get(e) ?? 0) < maxPartidosLiga * 0.75;
-  const yoSinCobertura = maxPartidosLiga >= 4 && delEquipo.length > 0 && delEquipo.length < maxPartidosLiga * 0.75;
+  const yoSinCobertura = maxPartidosLiga >= 4 && partidosDelEquipo > 0 && partidosDelEquipo < maxPartidosLiga * 0.75;
   /*
   | La frase que abre el resumen (16/11/2026, marketing): qué dicen los goles,
   | con su base (cuántos, de qué jornadas) y su fuente. Sólo con todos los
@@ -960,7 +960,7 @@ export function PantallaGoles() {
     (golesConMinuto
       ? `${corto}: ningún tramo destaca (ninguno pasa de ${Math.max(masGoleadora?.goles ?? 0, masEncajada?.goles ?? 0)} ${Math.max(masGoleadora?.goles ?? 0, masEncajada?.goles ?? 0) === 1 ? "gol" : "goles"})`
       : "")
-  ).replace(/.+/, (t) => `${t}${baseMinuto}${yoSinCobertura ? ` · BeSoccer sólo trae ${delEquipo.length} de sus partidos (los demás equipos, hasta ${maxPartidosLiga})` : ""}${delEquipo.length < 20 ? ` · tendencia, ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}` : ""}`);
+  ).replace(/.+/, (t) => `${t}${baseMinuto}${yoSinCobertura ? ` · BeSoccer sólo trae ${partidosDelEquipo} de sus partidos (los demás equipos, hasta ${maxPartidosLiga})` : ""}${delEquipo.length < 20 ? ` · tendencia, ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}` : ""}`);
   /* 16/11/2026 (expertos, ronda 18): a un toque, lo que completa a este equipo. */
   const esElProximo = Boolean(proximoRival && !esNuestro && mismoEquipo(equipo, proximoRival));
   const enlacesEquipo = esNuestro
@@ -1002,7 +1002,7 @@ export function PantallaGoles() {
               pregunta="¿Dónde está en la liga?"
               fuente={`BeSoccer · ${nubeLiga.length} equipos con sus partidos, J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}${fueraDelMapa.length ? ` · ${fueraDelMapa.length} fuera del mapa por partidos incompletos` : ""}`}
             >
-              {tituloNube || `${nombreEquipo(equipo)} no se pinta en el mapa: BeSoccer sólo trae ${delEquipo.length} de sus partidos (los demás, hasta ${maxPartidosLiga}), y su media no se compara con la liga`}
+              {tituloNube || `${nombreEquipo(equipo)} no se pinta en el mapa: BeSoccer sólo trae ${partidosDelEquipo} de sus partidos (los demás, hasta ${maxPartidosLiga}), y su media no se compara con la liga`}
             </TituloConclusion>
             <NubeGoles
               puntos={nubeLiga}
@@ -1157,22 +1157,35 @@ export function PantallaGoles() {
           <>
           <span className="block text-[12px] font-semibold text-white/70">
             {/* 27/11/2026 (ronda 9, marketing y análisis): qué cifra sale de cuál, y si ya se jugó una jornada que aún no ha entrado. */}
-            Goles y minutos: BeSoccer, hasta la J{jHasta}
+            {/* 06/12/2026 (expertos, 2.ª vuelta): mientras llega BeSoccer, esqueleto (nunca «hasta la J1»); si no llega, sólo lo de Opta y un botón para recargar. */}
+            {cargandoBeSoccer ? (
+              <span className="inline-block h-3 w-44 animate-pulse rounded bg-white/10 align-middle" role="status" aria-label="Cargando los goles y minutos de BeSoccer" />
+            ) : hayBeSoccer ? (
+              `Goles y minutos: BeSoccer, hasta la J${jHasta}`
+            ) : null}
             {/* 05/12/2026 (jueces, fútbol): la cobertura real del equipo elegido si BeSoccer no trae todos sus partidos. */}
-            {yoSinCobertura ? ` (de ${nombreEquipo(equipo)}, sólo ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"})` : ""}
-            {optaHasta ? ` · remates, xG y vídeo: Opta, hasta el ${optaHasta}` : ""}
-            {esNuestro && ultimaJugadaCalendario && ultimaJugadaCalendario.jornada > jHasta && hasta == null ? (
+            {yoSinCobertura ? ` (de ${nombreEquipo(equipo)}, sólo ${partidosDelEquipo} ${partidosDelEquipo === 1 ? "partido" : "partidos"})` : ""}
+            {optaHasta ? `${hayBeSoccer || cargandoBeSoccer ? " · r" : "R"}emates, xG y vídeo: Opta, hasta el ${optaHasta}` : ""}
+            {!hayBeSoccer && !cargandoBeSoccer ? (
+              <button type="button" onClick={recargaBeSoccer} className="ml-2 rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/70 hover:text-white">
+                Volver a cargar minutos y liga
+              </button>
+            ) : null}
+            {/* 06/12/2026 (fútbol): sólo si Opta tampoco tiene esa jornada; si la tiene, el campo y el vídeo ya la enseñan. */}
+            {hayBeSoccer && esNuestro && ultimaJugadaCalendario && ultimaJugadaCalendario.jornada > jHasta && hasta == null && (!optaUltima || optaUltima.slice(0, 10) < soloDia(ultimaJugadaCalendario.cuando)) ? (
               <span className="block font-normal text-white/55">
                 La J{ultimaJugadaCalendario.jornada} ({nombreEquipo(ultimaJugadaCalendario.rival)}) ya se jugó y entra en la próxima actualización.
               </span>
             ) : null}
           </span>
+          {hayBeSoccer ? (
           <Explicativo>
             Goles de {nombreEquipo(equipo)} y de toda la liga por franjas de minutos, como local y como visitante, con los remates de Wyscout y la tipología de los goles de nuestros
             partidos (Hudl). Jornadas {jDesde} a {jHasta}
             {jUltimaEquipo > 0 && jUltimaEquipo < jHasta ? ` (los datos de ${nombreEquipo(equipo)} llegan hasta la J${jUltimaEquipo})` : ""}
             {doc.actualizado ? ` · actualizado el ${new Date(doc.actualizado).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}` : ""}.
           </Explicativo>
+          ) : null}
           </>
         }
       />
@@ -1188,7 +1201,7 @@ export function PantallaGoles() {
         <span className="inline-flex min-w-0 items-center gap-2">
           <SlidersHorizontal size={15} className="shrink-0 text-[#C8A96B]" />
           <span className="truncate">
-            Filtros · {nombreEquipo(equipo)} · J{jDesde}–J{jHasta}
+            Filtros · {nombreEquipo(equipo)}{hayBeSoccer ? ` · J${jDesde}–J${jHasta}` : ""}
             {condicion === "todos" ? "" : ` · ${rotuloLugar(condicion)}`}
           </span>
         </span>
@@ -1201,7 +1214,7 @@ export function PantallaGoles() {
         <Select
           label="Equipo"
           value={equipo}
-          options={equiposEnOrden.map((e) => ({
+          options={(equiposEnOrden.includes(equipo) ? equiposEnOrden : [equipo, ...equiposEnOrden]).map((e) => ({
             value: e,
             label: `${nombreEquipo(e)}${proximoRival && !mismoEquipo(e, CASTILLA) && mismoEquipo(e, proximoRival) ? " (próximo rival)" : ""}`,
           }))}
@@ -1213,6 +1226,8 @@ export function PantallaGoles() {
         </div>
       </div>
 
+      {cargandoBeSoccer ? <span className="mt-3 inline-block h-8 w-72 max-w-full animate-pulse rounded-xl bg-white/[0.06]" role="status" aria-label="Cargando las jornadas" /> : null}
+      {hayBeSoccer ? (
       <details className="group mt-3 min-w-0">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/70 hover:text-white [&::-webkit-details-marker]:hidden">
           {/* 16/11/2026 (expertos, ronda 17): «Más opciones» no decía qué había dentro. */}
@@ -1256,6 +1271,7 @@ export function PantallaGoles() {
           </div>
       </div>
       </details>
+      ) : null}
       </div>
 
       {/*
@@ -1265,22 +1281,18 @@ export function PantallaGoles() {
       | al final de Visual. `?lado=contra` abre en los que encaja.
       */}
       {/* 20/11/2026 (jueces, ronda 5): los accesos (plan de partido, su ABP…) arriba, sin bajar tres pantallas. */}
-      {delEquipo.length ? (
-        <div className="mt-4 min-w-0">
-          <EnlacesRapidos enlaces={enlacesEquipo} />
-        </div>
-      ) : null}
+      {/* 06/12/2026 (fútbol): a la vista con cualquier equipo elegido, aunque BeSoccer no traiga sus goles. */}
+      <div className="mt-4 min-w-0">
+        <EnlacesRapidos enlaces={enlacesEquipo} />
+      </div>
 
       <div id="goles-en-el-campo" className="mt-6 min-w-0 scroll-mt-24">
         <GolesCampoVideo key={`${equipo}-${ladoPedido}`} equipo={equipo} esCastilla={esNuestro} nombre={nombreEquipo(equipo)} ladoInicial={ladoPedido} />
       </div>
 
-      {!todos.length ? (
-        <div className="mt-6">
-          <Notice tone="warn" title="Todavía no hay goles cargados">
-            Los sube cada noche la jornada nocturna del ordenador del club (<code>scripts/goles-liga.mjs</code>).
-          </Notice>
-        </div>
+      {/* 06/12/2026 (expertos, 2.ª vuelta): sin el aviso que nombraba el script; sin datos de BeSoccer el bloque no sale (y mientras carga, su esqueleto). */}
+      {!hayBeSoccer ? (
+        cargandoBeSoccer ? <div className="mt-6 h-64 animate-pulse rounded-2xl bg-white/[0.05]" role="status" aria-label="Cargando el análisis por minutos" /> : null
       ) : (
         <div className="mt-6 min-w-0">
         <VistaVisualDetalle

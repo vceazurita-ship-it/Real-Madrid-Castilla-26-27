@@ -515,7 +515,6 @@ export function CampoEmocional({
             <RadaresEnCampo
               grupos={grupos}
               lineas={lineas}
-              titulares={titulares}
               porNombre={porNombre}
               teamAverage={teamAverage}
               cargando={cargando}
@@ -706,7 +705,6 @@ const ZONAS: { clave: LineaCampo; titulo: string; sitio: string; tumbada?: boole
   { clave: "keeper", titulo: "Portero y defensa", sitio: "sm:col-start-2 sm:row-start-4 xl:col-start-1 xl:row-start-2" },
 ];
 
-const COLOCA_XL = "absolute left-[var(--vx)] top-[var(--vy)] -translate-x-1/2 -translate-y-1/2 xl:left-[var(--hx)] xl:top-[var(--hy)]";
 
 type Evaluado = Colocado & { dato: Player };
 const evaluado = (c: Colocado): c is Evaluado => Boolean(c.dato);
@@ -714,7 +712,6 @@ const evaluado = (c: Colocado): c is Evaluado => Boolean(c.dato);
 function RadaresEnCampo({
   grupos,
   lineas,
-  titulares,
   porNombre,
   teamAverage,
   cargando,
@@ -723,7 +720,6 @@ function RadaresEnCampo({
 }: {
   grupos: Record<GroupKey, string[]>;
   lineas: Record<LineaCampo, Colocado[]>;
-  titulares: Colocado[];
   porNombre: Map<string, Colocado>;
   teamAverage: Record<MetricKey, number> | null;
   cargando: boolean;
@@ -778,18 +774,8 @@ function RadaresEnCampo({
 
   return (
     <CampoTecnologico libre>
-      {/* Dónde está cada titular: un punto de luz bajo los radares (no en el carrusel del teléfono). */}
-      {titulares.map((c) => {
-        const tono = c.dato ? bandFor(average(c.dato)).tone : "rgba(255,255,255,.35)";
-        return (
-          <span
-            key={c.clave}
-            aria-hidden
-            className={`${COLOCA_XL} hidden h-2 w-2 rounded-full sm:block`}
-            style={{ ...sitioDe(c), background: tono, boxShadow: `0 0 12px ${tono}` }}
-          />
-        );
-      })}
+      {/* 06/12/2026 (análisis y marketing): fuera los puntos de luz de cada
+          titular bajo los radares: sin leyenda, se leían como puntos sueltos. */}
 
       {cargando && zonas.length === 0 ? (
         <div className="relative h-[420px]">
@@ -963,29 +949,37 @@ function RadarLinea({
 
     {AXES.map((a, i) => {
       const [x, y] = punto(i, 10);
-      const dx = i === 1 ? 3 : i === 3 ? -3 : 0;
+      /* 06/12/2026 (marketing): letra de 11,5 (antes 9,6). Los ejes de los
+         lados se escriben hacia dentro, encima de su raya (como el radar
+         grande de «Perfiles por línea»), para que la letra crezca sin
+         salirse del lienzo. */
+      const lado = i === 1 || i === 3;
+      const dx = i === 1 ? 2 : i === 3 ? -2 : 0;
       /* 27/11/2026 (marketing, ronda 11): las cifras salen del radar a las
          barras de debajo, en 12 px; en el lienzo, sólo el nombre del eje. */
-      const dy = i === 0 ? -3.5 : i === 2 ? 7.5 : 2;
+      const dy = i === 0 ? -3.5 : i === 2 ? 10 : -3;
       return (
         <text
           key={a.key}
           x={x + dx}
           y={y + dy}
-          textAnchor={i === 1 ? "start" : i === 3 ? "end" : "middle"}
+          textAnchor={i === 1 ? "end" : i === 3 ? "start" : "middle"}
+          paintOrder="stroke"
+          strokeWidth={lado ? 2.4 : 0}
           /* 08/11/2026: 8,6 sobre 180 de lienzo y 248 px de ancho mínimo
              en escritorio: ~11,8 px, legible a 1440 (antes ~10). */
           /* 17/11/2026 (ronda 19): un punto más y más blanco; en modo
              día el tablero sigue oscuro y los ejes se leían flojos. */
-          fontSize={9.6}
+          fontSize={11.5}
           fontWeight={700}
-          style={{ fill: "var(--ce-tinta, rgba(240,250,255,.95))" }}
+          /* El halo va en `style`: como atributo, var() no se resuelve. */
+          style={{ fill: "var(--ce-tinta, rgba(240,250,255,.95))", stroke: "var(--ce-tarjeta-solida, rgba(3,12,22,.9))" }}
         >
           {a.corto}
           {/* Ampliado, con su cifra: en los lados, en un segundo renglón para no salirse. */}
           {grande && mediaEje ? (
             i === 1 || i === 3 ? (
-              <tspan x={x + dx} dy={10.5}>{coma(mediaEje[i])}</tspan>
+              <tspan x={x + dx} dy={13}>{coma(mediaEje[i])}</tspan>
             ) : (
               ` ${coma(mediaEje[i])}`
             )

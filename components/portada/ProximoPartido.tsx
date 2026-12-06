@@ -1090,7 +1090,7 @@ function Clasificacion({ informe, jugados = 0 }: { informe: RespuestaPortada | n
       ) : fila ? (
         <>
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="fuente-club text-[40px] font-bold leading-[0.9] tabular-nums text-white">{fila.puesto}º</span>
+            <span className="fuente-club text-[40px] font-bold leading-[0.9] tabular-nums text-white">{fila.puesto}.º</span>
             <span className="text-[14px] text-white/65">de {fila.deCuantos}</span>
             <span className="ml-auto text-[14px] tabular-nums text-white/70">
               <span className="fuente-club text-[24px] font-bold text-white">{fila.puntos}</span> pts

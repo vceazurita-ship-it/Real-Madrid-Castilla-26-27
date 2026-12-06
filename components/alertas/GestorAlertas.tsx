@@ -597,7 +597,15 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
         </div>
       ) : (
         <>
-        <SemanaDeAlertas alertas={alertas} partidos={partidos} ahora={ahora} agenda={agenda} />
+        <SemanaDeAlertas
+          alertas={alertas}
+          partidos={partidos}
+          ahora={ahora}
+          agenda={agenda}
+          /* 06/12/2026 (marketing, segunda vuelta): «Reactivar» en cada silenciada de la línea, con la misma pregunta (tarea y a quién). */
+          onReactivar={(alerta) => void alternarActiva(alerta)}
+          ocupada={ocupada}
+        />
         <ListaAlertas
           alertas={alertas}
           comprobando={comprobando}
@@ -789,11 +797,15 @@ function SemanaDeAlertas({
   partidos,
   ahora,
   agenda = [],
+  onReactivar,
+  ocupada = null,
 }: {
   alertas: Alerta[];
   partidos: PartidoParaAlerta[];
   ahora: number;
   agenda?: ContactoAgenda[];
+  onReactivar?: (alerta: Alerta) => void;
+  ocupada?: string | null;
 }) {
   const delPartido = alertas.filter((a) => a.repeticion === "partido");
 
@@ -880,6 +892,19 @@ function SemanaDeAlertas({
     return acc;
   }, []);
 
+  /* Los tramos vacíos, en una frase: «dom 6 – mié 9, vie 11» (con MD-n si no hay fecha). */
+  const conAvisos = tramos.filter((t) => !t.vacios);
+  const vaciosTexto = tramos
+    .filter((t) => t.vacios)
+    .map((t) => {
+      const desde = t.dias[0];
+      const hasta = t.dias[t.dias.length - 1];
+      const f1 = dia(fechaDe(desde)) || `MD-${desde}`;
+      const f2 = dia(fechaDe(hasta)) || `MD-${hasta}`;
+      return desde === hasta ? f1 : `${f1} – ${f2}`;
+    })
+    .join(", ");
+
   /* Lleva a la tarjeta, abriendo su grupo plegado si hace falta. */
   const abrir = (a: Alerta) => {
     const el = document.getElementById(`alerta-${a.id}`);
@@ -907,38 +932,30 @@ function SemanaDeAlertas({
               </span>
             ) : null}
             {rotuloAhora ? (
-              <span className="block normal-case tracking-normal font-medium text-white/65 [overflow-wrap:anywhere]">{`La de esta semana (${rotuloAhora}) ya no tiene avisos por salir.`}</span>
+              /* 06/12/2026 (fútbol y marketing, segunda vuelta): sin paréntesis dentro de paréntesis y con enlace a esa semana en el microciclo (abre en el micro de hoy). */
+              <span className="block normal-case tracking-normal font-medium text-white/65 [overflow-wrap:anywhere]">
+                {`La de esta semana, ${rotuloAhora}, ya no tiene avisos por salir. `}
+                <Link href="/microcycles" className="inline-flex min-h-9 items-center gap-0.5 font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
+                  {`Ver la ${proximoNuestro?.jornada ? `J${proximoNuestro.jornada}` : "semana"} en el microciclo`}
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                </Link>
+              </span>
             ) : null}
           </>
         ) : (
           "La semana del partido · cuándo sale cada una"
         )}
       </p>
+      {/* 06/12/2026 (marketing y fútbol, segunda vuelta): los días sin avisos, juntos en UNA línea, no columnas vacías; el ancho, para los que tienen. */}
+      {vaciosTexto ? <p className="mb-2 text-[12.5px] leading-snug text-white/60">{`Sin avisos: ${vaciosTexto}`}</p> : null}
       {/* 20/11/2026 (ronda 7, análisis y marketing): los días con avisos, el doble de anchos (las horas se partían, «06:1 / 5»). */}
       <ol
         className="grid grid-cols-1 items-start gap-1.5 @3xl:[grid-template-columns:var(--columnas)]"
         /* 27/11/2026 (jueces): los días sin alertas, franja estrecha con la fecha; el ancho, para los que tienen. */
         /* 27/11/2026 (fútbol, ronda 11): y los días seguidos sin avisos, juntos en UNA franja baja («MD-6 a MD-3»), sin estirarse al alto del día con avisos. */
-        style={{ "--columnas": tramos.map((t) => (t.vacios ? "minmax(0,0.9fr)" : "minmax(0,2.4fr)")).join(" ") } as React.CSSProperties}
+        style={{ "--columnas": conAvisos.map(() => "minmax(0,1fr)").join(" ") } as React.CSSProperties}
       >
-        {tramos.map((t) => {
-          if (t.vacios) {
-            const desde = t.dias[0];
-            const hasta = t.dias[t.dias.length - 1];
-            const f1 = dia(fechaDe(desde));
-            const f2 = dia(fechaDe(hasta));
-            return (
-              <li key={`v${desde}`} className="hidden min-w-0 rounded-3xl border border-dashed border-white/[0.12] px-2.5 py-2 @3xl:block">
-                <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-white/55">
-                  {desde === hasta ? `MD-${desde}` : `MD-${desde} a MD-${hasta}`}
-                </p>
-                {f1 ? (
-                  <p className="mt-0.5 text-[12px] leading-snug text-white/60">{desde === hasta ? f1 : `${f1} – ${f2}`}</p>
-                ) : null}
-                <p className="mt-0.5 text-[12px] text-white/55">sin avisos</p>
-              </li>
-            );
-          }
+        {conAvisos.map((t) => {
           const d = t.dias[0];
           const del = delPartido
             .filter((a) => diasDe(a) === d)
@@ -985,12 +1002,14 @@ function SemanaDeAlertas({
                           const d = listaDestino(a.destinatarios, agenda);
                           /* 27/11/2026 (marketing, ronda 9): las iniciales no se entendían; el nombre de pila, y el completo al pasar o tocar. */
                           /* 27/11/2026 (marketing, ronda 11): «+1» no decía nada; «1 externo», y la letra a 12 px. */
-                          const quienes = [...d.nombres.map((n) => n.split(/\s+/).filter(Boolean)[0] ?? ""), ...(d.externos ? [d.externos === 1 ? "1 externo" : `${d.externos} externos`] : [])];
+                          /* 06/12/2026 (marketing, segunda vuelta): «1 externo» no decía quién; el correo (lo de antes de la @), y entero al pasar. */
+                          const quienes = [...d.nombres.map((n) => n.split(/\s+/).filter(Boolean)[0] ?? ""), ...d.correos.map((c) => c.split("@")[0])];
+                          const enteros = [...d.nombres, ...d.correos];
 
                           return quienes.length ? (
-                            <span className="mt-0.5 flex flex-wrap gap-1" aria-label={`A ${[...d.nombres, d.externo].filter(Boolean).join(", ")}`}>
+                            <span className="mt-0.5 flex flex-wrap gap-1" aria-label={`A ${enteros.join(", ")}`}>
                               {quienes.map((q, i) => (
-                                <span key={i} className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-current px-1.5 text-[12px] font-semibold opacity-85" title={d.nombres[i] ?? d.externo}>
+                                <span key={i} className="inline-flex h-5 min-w-5 max-w-full items-center justify-center truncate rounded-full border border-current px-1.5 text-[12px] font-semibold opacity-85" title={enteros[i]}>
                                   {q}
                                 </span>
                               ))}
@@ -999,6 +1018,17 @@ function SemanaDeAlertas({
                         })()}
                         {a.activa ? null : <span className="sr-only">(silenciada)</span>}
                       </button>
+                      {!a.activa && onReactivar && salida(a) ? (
+                        <button
+                          type="button"
+                          onClick={() => onReactivar(a)}
+                          disabled={ocupada !== null}
+                          className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-[12.5px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
+                        >
+                          <BellRing className="h-3.5 w-3.5" aria-hidden />
+                          Reactivar
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

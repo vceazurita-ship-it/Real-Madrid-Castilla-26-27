@@ -75,14 +75,14 @@ export default function CampoAvisos({ valor, onChange, repeticion }: Props) {
         })}
       </div>
 
-      <p className="text-[11px] leading-relaxed text-white/35">
+      <p className="text-[12px] leading-relaxed text-white/35">
         {elegidos.length
           ? "El correo lleva la cita adjunta: quien la añada al calendario recibe la alarma en el móvil aunque no abra la app."
           : "Sin ninguna marcada solo llega el correo, sin cita ni alarma."}
       </p>
 
       {anticipadoImposible && (
-        <p className="rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-300/90">
+        <p className="rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-300/90">
           Como la tarea es de una sola vez, los avisos anticipados no llegarán a
           sonar: el correo con la cita sale a la hora señalada, y para entonces
           ya habrán pasado. En las tareas que se repiten sí funcionan.

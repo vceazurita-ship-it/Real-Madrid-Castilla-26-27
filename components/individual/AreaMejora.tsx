@@ -55,6 +55,8 @@ const P_CARENCIA = 35;
 | métricas; el cuerpo técnico lo concreta en la tarea.
 */
 const ENTRENAR: { patron: RegExp; tarea: string; medir: string }[] = [
+  /* 06/12/2026 (expertos r2): «Acciones de ataque exitosas» se quedaba sin «Qué entrenamos». */
+  { patron: /acciones de ataque/i, tarea: "Ataque en el último tercio 4c4+2 comodines: acabar cada posesión en remate, centro o pase dentro del área", medir: "posesiones suyas que acaban en remate, centro o pase al área" },
   { patron: /toques en el área|entradas al área/i, tarea: "Ataque al área en centro lateral y pase atrás: llegar a tiempo al primer palo, al punto de penalti y al segundo palo", medir: "toques dentro del área" },
   { patron: /centro/i, tarea: "Centro tras ganar línea de fondo con dos rematadores atacando primer y segundo palo", medir: "centros que llegan a un compañero dentro del área" },
   { patron: /conduc|progresi/i, tarea: "Rondo de progresión 4c4+3: fijar y conducir hasta 10 m cuando haya espacio a la espalda del medio", medir: "conducciones que superan una línea" },
@@ -482,7 +484,10 @@ export function AreaMejora({
   | (todas las edades de su puesto, 450′; la Champions, 270′). Sus cifras son
   | siempre las de Primera RFEF. «Fase del juego»: sólo las métricas de esa fase.
   */
-  const [varaW, setVaraW] = useState<string>("categoria");
+  /* 06/12/2026 (expertos r2): se arranca con UNA población, la de su edad (la misma de «Qué trabajar»); las demás, tras «Comparar con». */
+  const [varaElegida, setVaraW] = useState<string>("edad");
+  /* Con menos de 10 de su edad no se puede ordenar: entonces arranca con la categoría. */
+  const varaW = varaElegida === "edad" && analisis && analisis.deSuEdad.length < 10 ? "categoria" : varaElegida;
   const [faseW, setFaseW] = useState<FaseW>("general");
   const radiografia = useMemo(() => {
     if (!analisis) return null;
@@ -511,8 +516,30 @@ export function AreaMejora({
     const ps = todas.filter((p) => enFaseW(faseW, p.metrica.grupo));
     const fasesConDatos = new Set(FASES_W.filter((f) => todas.some((p) => enFaseW(f.clave, p.metrica.grupo) && p.valor !== 0)).map((f) => f.clave));
     const ordenados = [...ps].filter((p) => p.valor !== 0).sort((a, b) => b.percentil - a.percentil);
+    /*
+    | 06/12/2026 (expertos r2): «Acierto de centro (p99)» iba sin intentos y
+    | chocaba con Opta. Cada porcentaje con su base («≈ 7 de 20»); con menos
+    | de 15 intentos no va en «Por encima / Por debajo», sino aparte, como
+    | tendencia.
+    */
+    const intentos = (p: Percentil) => {
+      if (p.metrica.unidad !== "porcentaje") return null;
+      const v = volumenDelPorcentaje(fila, p.metrica.columna);
+      return v.cuantas === null ? null : Math.round((v.cuantas * fila.minutos) / 90);
+    };
+    const corta = (p: Percentil) => {
+      const n = intentos(p);
+      return n !== null && n < MUESTRA_MIN;
+    };
+    const base = (p: Percentil) => {
+      const n = intentos(p);
+      return n === null ? "" : `, ≈ ${Math.round((p.valor / 100) * n)} de ${n}`;
+    };
+    const extremos = ordenados.filter((p) => p.percentil >= 60 || p.percentil < 40);
     return {
       n: pares.length,
+      base,
+      cortas: extremos.filter(corta).slice(0, 3),
       minimo,
       quienes,
       corto,
@@ -520,8 +547,8 @@ export function AreaMejora({
       ps,
       indice: indiceDe(ps),
       fasesConDatos,
-      arriba: ordenados.filter((p) => p.percentil >= 60).slice(0, 3),
-      abajo: [...ordenados].reverse().filter((p) => p.percentil < 40).slice(0, 3),
+      arriba: ordenados.filter((p) => p.percentil >= 60 && !corta(p)).slice(0, 3),
+      abajo: [...ordenados].reverse().filter((p) => p.percentil < 40 && !corta(p)).slice(0, 3),
     };
   }, [analisis, elite, varaW, faseW]);
 
@@ -587,7 +614,7 @@ export function AreaMejora({
           {analisis.fuertes[0] && analisis.mejora[0] && (
             <div className="rounded-2xl border border-[#D8B45A]/30 bg-[#D8B45A]/[0.06] p-4 text-[13px] leading-relaxed text-white/85">
               <p><b style={{ color: VERDE }}>Destaca en {analisis.fuertes[0].p.metrica.nombre.replace(/ %$/, "").toLowerCase()}:</b> es el {analisis.fuertes[0].puesto}º de los {analisis.nEdad} de su edad (p{Math.round(analisis.fuertes[0].p.percentil)}).</p>
-              <p><b style={{ color: ROJO }}>Le falta {analisis.mejora[0].p.metrica.nombre.replace(/ %$/, "").toLowerCase()}:</b> es el {analisis.mejora[0].puesto}º de {analisis.nEdad} (p{Math.round(analisis.mejora[0].p.percentil)}).</p>
+              <p><b style={{ color: ROJO }}>{/^\S+s/.test(analisis.mejora[0].p.metrica.nombre) ? "Le faltan" : "Le falta"} {analisis.mejora[0].p.metrica.nombre.replace(/ %$/, "").toLowerCase()}:</b> es el {analisis.mejora[0].puesto}º de {analisis.nEdad} (p{Math.round(analisis.mejora[0].p.percentil)}).</p>
               {tareaDe(analisis.mejora[0].p.metrica.nombre) && <p><b className="text-white">Esta semana entrenamos:</b> {tareaDe(analisis.mejora[0].p.metrica.nombre)!.tarea.split(":")[0]}.</p>}
             </div>
           )}
@@ -646,7 +673,10 @@ export function AreaMejora({
               {(radiografia.arriba.length > 0 || radiografia.abajo.length > 0) && (
                 <div className={`mt-3 grid gap-2 text-[12.5px] ${radiografia.arriba.length && radiografia.abajo.length ? "sm:grid-cols-2" : ""}`}>
                   {radiografia.arriba.length > 0 && (
-                    <p><b style={{ color: VERDE }}>Por encima:</b> {radiografia.arriba.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>
+                    <p><b style={{ color: VERDE }}>Por encima:</b> {radiografia.arriba.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)}${radiografia.base(p)})`).join(" · ")}</p>
+                  )}
+                  {radiografia.cortas.length > 0 && (
+                    <p className="text-white/55 sm:col-span-2"><b className="text-white/70">Tendencia, pocos intentos:</b> {radiografia.cortas.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)}${radiografia.base(p)})`).join(" · ")}</p>
                   )}
                   {radiografia.abajo.length > 0 && (
                     <p><b style={{ color: ROJO }}>Por debajo:</b> {radiografia.abajo.map((p) => `${p.metrica.nombre.replace(/ %$/, "")} (p${Math.round(p.percentil)})`).join(" · ")}</p>

@@ -633,7 +633,7 @@ export function RateMatchPanel({
 
           {selected && (
             <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B0F14] px-3 py-2">
-              <span className="text-[10px] uppercase tracking-[0.18em] text-white/35">
+              <span className="text-[11px] uppercase tracking-[0.18em] text-white/35">
                 Media
               </span>
 
@@ -816,7 +816,7 @@ export function RateMatchPanel({
             )}
 
             {status !== "todos" && (
-              <span className="w-full text-[10px] text-white/25 sm:w-auto">
+              <span className="w-full text-[11px] text-white/25 sm:w-auto">
                 Lista fija mientras rellenas · vuelve a pulsar el filtro para
                 refrescarla
               </span>
@@ -885,7 +885,7 @@ export function RateMatchPanel({
 
                             {unrated && (
                               <span
-                                className="shrink-0 rounded bg-[#C8A96B]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#C8A96B]"
+                                className="shrink-0 rounded bg-[#C8A96B]/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#C8A96B]"
                                 title="Sin valorar: no entra en ninguna media"
                               >
                                 S/V
@@ -893,7 +893,7 @@ export function RateMatchPanel({
                             )}
                           </p>
 
-                          <p className="truncate text-[10px] uppercase tracking-[0.16em] text-white/30">
+                          <p className="truncate text-[11px] uppercase tracking-[0.16em] text-white/30">
                             {player.dorsal ? `${player.dorsal} · ` : ""}
                             {nombrePuesto(player.posicion)}
                           </p>
@@ -932,7 +932,7 @@ export function RateMatchPanel({
                           className="w-16 rounded-lg border border-white/10 bg-[#0B0F14] px-2 py-1.5 text-center text-sm tabular-nums text-white outline-none focus:border-[#C8A96B]/60"
                         />
 
-                        <span className="text-[10px] text-white/30">min</span>
+                        <span className="text-[11px] text-white/30">min</span>
                       </div>
 
                       {/* TITULAR */}
@@ -941,7 +941,7 @@ export function RateMatchPanel({
                         type="button"
                         onClick={() => toggleStarter(player.id)}
                         title="Titular (pone 90′ si aún no hay minutos)"
-                        className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
+                        className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
                           entry.starter
                             ? "border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[#C8A96B]"
                             : "border-white/10 text-white/30 hover:text-white/60"
@@ -969,7 +969,7 @@ export function RateMatchPanel({
                         {/* ÁREAS */}
 
                         <div className="min-w-0 space-y-3">
-                          <p className="text-[10px] uppercase tracking-[0.2em] text-[#C8A96B]">
+                          <p className="text-[11px] uppercase tracking-[0.2em] text-[#C8A96B]">
                             Notas por área
                           </p>
 

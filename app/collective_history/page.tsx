@@ -57,7 +57,7 @@ function RachaPartidos({
       >
       <ol className="flex gap-1.5" style={{ minWidth: jugados.length * 52 }}>
         {jugados.map((uno) => (
-          <li key={uno.jornada} className="min-w-0 flex-1">
+          <li key={uno.jornada} className="flex min-w-0 flex-1 flex-col items-center gap-1">
             {/* 17/11/2026 (ronda 19): cada jornada abre su post en Análisis de datos. */}
             <Link
               href={uno.cuando ? urlPostDelPartido(uno.cuando, uno.rival) : "/match-plans"}
@@ -74,19 +74,29 @@ function RachaPartidos({
               <span>{uno.puntos === 3 ? "G" : uno.puntos === 1 ? "E" : "P"}</span>
               <span className="text-[11px] font-semibold">{uno.gf}-{uno.gc}</span>
             </span>
-            {/* 30/11/2026 (jueces): el rival de cada casilla, según el mando Escudo · Nombre · Ambos. */}
-            <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} corto lado={16} className="max-w-full flex-col" textoClassName="max-w-[52px] text-[11px] leading-tight text-white/65" />
             {puestos?.has(uno.jornada) ? (
               <span className="text-[11px] font-semibold tabular-nums" style={{ color: "var(--rmcf-gold-ink)" }}>
                 {puestos.get(uno.jornada)}º
               </span>
             ) : null}
             </Link>
+            {/* 30/11/2026 (jueces): el rival de cada casilla, según el mando Escudo · Nombre · Ambos. */}
+            {/* 06/12/2026 (expertos, 2.ª vuelta): el rival abre su ficha y, debajo, su balón parado, con él ya elegido. */}
+            <Link href={`/rivals?equipo=${encodeURIComponent(uno.rival)}`} title={`Ficha de ${nombreEquipo(uno.rival)}`} className="flex max-w-full flex-col items-center hover:opacity-80">
+              <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} corto lado={16} className="max-w-full flex-col" textoClassName="max-w-[52px] text-[11px] leading-tight text-white/65" />
+            </Link>
+            <Link
+              href={`/scout-rival-abp?equipo=${encodeURIComponent(uno.rival)}`}
+              title={`Balón parado de ${nombreEquipo(uno.rival)}`}
+              className="rounded px-1 text-[10px] font-semibold uppercase tracking-wide text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white"
+            >
+              ABP
+            </Link>
           </li>
         ))}
       </ol>
       </div>
-      <p className="mt-2 text-[11px] text-white/60">G, E, P: ganado, empatado, perdido, con el marcador y el rival{puestos ? "; debajo, nuestro puesto tras esa jornada" : ""}. Toca una jornada (subrayada) para abrir su post.</p>
+      <p className="mt-2 text-[11px] text-white/60">G, E, P: ganado, empatado, perdido, con el marcador y el rival{puestos ? "; debajo, nuestro puesto tras esa jornada" : ""}. Toca una jornada (subrayada) para abrir su post, el rival para su ficha y «ABP» para su balón parado.</p>
     </div>
   );
 }
@@ -95,7 +105,7 @@ type Vecino = { puesto: number; nombre: string; puntos: number };
 /** Nuestros puntos en la última tabla completa y los equipos de justo arriba y abajo. */
 type Vecinos = { jornada: number; puntos: number; arriba: Vecino | null; abajo: Vecino | null };
 /** La clasificación entera tras una jornada completa. */
-type TablaJornada = { jornada: number; filas: { puesto: number; nombre: string; puntos: number; nuestro: boolean }[] };
+type TablaJornada = { jornada: number; filas: { puesto: number; nombre: string; puntos: number; nuestro: boolean; pj: number; gf: number; gc: number }[] };
 
 /*
 | 17/11/2026 (ronda 20, análisis): los 20 equipos con sus puntos, para ver la
@@ -208,6 +218,76 @@ function BarraClasificacion({ tabla, proximoRival }: { tabla: TablaJornada; prox
       ) : null}
       <p className="mt-2 text-[11px] text-white/60">
         Puntos tras la J{tabla.jornada}, con todos los partidos de la liga; en oro, el Castilla{proximoRival ? "; en azul, el próximo rival" : ""}. Desempate: diferencia de goles y goles a favor.
+      </p>
+    </div>
+  );
+}
+
+/*
+| 06/12/2026 (expertos, 2.ª vuelta, marketing): la pantalla se llama
+| Clasificación y la tabla de los 20 sólo salía como barras de puntos. Ahora,
+| la tabla de siempre: puesto, partidos, puntos, goles a favor y en contra y
+| diferencia, con el Castilla en oro, el próximo rival en azul y las zonas
+| (1º asciende, 2º-5º promoción, 16º-20º descenso) en el borde. Sale de la
+| misma tabla calculada con los marcadores de BeSoccer (goles:analisis) y
+| sólo con una jornada en la que están todos los partidos de la liga.
+*/
+function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: TablaJornada; proximoRival: string; ultimaNuestra: number }) {
+  const escudoDe = useEscudoDe();
+  const zona = (p: number) => (p === 1 ? "#C8A96B" : p <= 5 ? "rgb(200 169 107 / .45)" : p >= 16 && tabla.filas.length >= 18 ? "rgb(220 80 60 / .55)" : "transparent");
+  return (
+    <div className="min-w-0">
+      <div className="overflow-x-auto rounded-[18px] border border-white/10">
+        <table className="w-full text-[13px] tabular-nums">
+          <caption className="sr-only">Clasificación tras la J{tabla.jornada}</caption>
+          <thead>
+            <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider text-white/60">
+              <th className="w-10 px-2 py-2 text-right font-medium">Pos.</th>
+              <th className="px-2 py-2 font-medium">Equipo</th>
+              <th className="hidden w-12 px-2 py-2 text-right font-medium sm:table-cell">PJ</th>
+              <th className="w-12 px-2 py-2 text-right font-semibold">Pts</th>
+              <th className="w-10 px-2 py-2 text-right font-medium">GF</th>
+              <th className="w-10 px-2 py-2 text-right font-medium">GC</th>
+              <th className="hidden w-12 px-2 py-2 text-right font-medium sm:table-cell sm:pr-4">DG</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tabla.filas.map((f) => {
+              const rival = Boolean(proximoRival) && !f.nuestro && mismoClub(f.nombre, proximoRival);
+              const dg = f.gf - f.gc;
+              return (
+                <tr
+                  key={f.puesto}
+                  className={`border-b border-white/5 last:border-0 ${f.nuestro ? "font-semibold" : ""}`}
+                  style={f.nuestro ? { background: "rgb(200 169 107 / .14)" } : rival ? { background: "rgb(79 142 247 / .10)" } : undefined}
+                >
+                  <td className="px-2 py-1.5 text-right text-white/70" style={{ boxShadow: `inset 3px 0 0 ${zona(f.puesto)}` }}>
+                    {f.puesto}º
+                  </td>
+                  <td className="max-w-0 px-2 py-1.5">
+                    {f.nuestro ? (
+                      <EtiquetaEquipo nombre="RM Castilla" escudo={escudoDe(NOMBRE_CASTILLA)} lado={14} color="var(--rmcf-gold-ink)" />
+                    ) : (
+                      <Link href={`/rivals?equipo=${encodeURIComponent(f.nombre)}`} title={`Ficha del rival: ${f.nombre}`} className="inline-flex max-w-full align-middle hover:underline">
+                        <EtiquetaEquipo nombre={f.nombre} lado={14} color={rival ? AZUL_RIVAL : undefined} />
+                      </Link>
+                    )}
+                  </td>
+                  <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell">{f.pj}</td>
+                  <td className="px-2 py-1.5 text-right font-semibold text-white">{f.puntos}</td>
+                  <td className="px-2 py-1.5 text-right text-white/80">{f.gf}</td>
+                  <td className="px-2 py-1.5 text-right text-white/80">{f.gc}</td>
+                  <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell sm:pr-4">{dg > 0 ? `+${dg}` : dg < 0 ? `−${Math.abs(dg)}` : "0"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] text-white/60">
+        Tras la J{tabla.jornada}
+        {tabla.jornada < ultimaNuestra ? ", la última jornada con todos los partidos de la liga" : ""}, con los marcadores de BeSoccer. En el borde: 1º, ascenso; 2º a 5º, promoción
+        {tabla.filas.length >= 18 ? "; 16º a 20º, descenso" : ""}. En oro, el Castilla{proximoRival ? "; en azul, el próximo rival" : ""}. Toca un equipo para abrir su ficha. Desempate: diferencia de goles y goles a favor.
       </p>
     </div>
   );
@@ -528,9 +608,9 @@ const liga = useMemo(() => {
 
     if (!completa) continue;
 
-    const tabla = new Map<string, { pts: number; dif: number; gf: number }>();
+    const tabla = new Map<string, { pts: number; dif: number; gf: number; gc: number; pj: number }>();
     const fila = (n: string) => {
-      if (!tabla.has(n)) tabla.set(n, { pts: 0, dif: 0, gf: 0 });
+      if (!tabla.has(n)) tabla.set(n, { pts: 0, dif: 0, gf: 0, gc: 0, pj: 0 });
 
       return tabla.get(n)!;
     };
@@ -545,6 +625,10 @@ const liga = useMemo(() => {
       b.dif += p.gv - p.gl;
       a.gf += p.gl;
       b.gf += p.gv;
+      a.gc += p.gv;
+      b.gc += p.gl;
+      a.pj += 1;
+      b.pj += 1;
     }
 
     const nuestro = [...tabla.keys()].find((n) => /castilla/i.test(n));
@@ -565,7 +649,7 @@ const liga = useMemo(() => {
 
     vecinos = { jornada: uno.jornada, puntos: orden[i][1].pts, arriba: vecino(i - 1), abajo: vecino(i + 1) };
     /* 17/11/2026 (ronda 20, análisis): la tabla entera de esa jornada, para la barra de los 20. */
-    tablaFinal = { jornada: uno.jornada, filas: orden.map(([n, v], k) => ({ puesto: k + 1, nombre: nombreEquipo(n), puntos: v.pts, nuestro: n === nuestro })) };
+    tablaFinal = { jornada: uno.jornada, filas: orden.map(([n, v], k) => ({ puesto: k + 1, nombre: nombreEquipo(n), puntos: v.pts, nuestro: n === nuestro, pj: v.pj, gf: v.gf, gc: v.gc })) };
   }
 
   return { mediaPuntos, mediaGoles, puestos, puestosRival, vecinos, acumuladaLiga, equipos: equipos.size, tablaFinal };
@@ -916,6 +1000,15 @@ useEffect(() => {
               ) : null}
             </div>
 
+            {/* 06/12/2026 (expertos, 2.ª vuelta, marketing): la tabla de la liga, con el Castilla resaltado. Sólo con una jornada completa en BeSoccer. */}
+            {liga.tablaFinal ? (
+              <section aria-label="Clasificación de la liga" className="mb-8 min-w-0">
+                <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">La liga</p>
+                <h2 className="mt-3 mb-4 text-2xl font-semibold tracking-tight sm:text-3xl">Tabla tras la J{liga.tablaFinal.jornada}</h2>
+                <TablaClasificacion tabla={liga.tablaFinal} proximoRival={proximo?.rival ?? ""} ultimaNuestra={ultimo?.jornada ?? 0} />
+              </section>
+            ) : null}
+
             {/* Jornada a jornada, ANTES del informe: es lo que sirve aunque Power BI no cargue */}
             {jugados.length > 0 ? (
               <div className="mb-8">
@@ -1046,8 +1139,16 @@ useEffect(() => {
                           </td>
                           <td className="min-w-0 px-3 py-2.5 sm:px-4">
                             <span className="block">
-                              <Link href={`/rivals?equipo=${encodeURIComponent(uno.rival)}`} className="inline-flex max-w-full align-middle hover:underline">
+                              <Link href={`/rivals?equipo=${encodeURIComponent(uno.rival)}`} title={`Ficha de ${nombreEquipo(uno.rival)}`} className="inline-flex max-w-full align-middle hover:underline">
                                 <EtiquetaEquipo nombre={nombreEquipo(uno.rival)} lado={16} />
+                              </Link>
+                              {/* 06/12/2026 (expertos, 2.ª vuelta): y su balón parado, con el rival ya elegido. */}
+                              <Link
+                                href={`/scout-rival-abp?equipo=${encodeURIComponent(uno.rival)}`}
+                                title={`Balón parado de ${nombreEquipo(uno.rival)}`}
+                                className="ml-1.5 inline-block rounded px-1 text-[11px] font-semibold text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white"
+                              >
+                                ABP
                               </Link>
                               {/* 16/11/2026 (análisis): contra quién se sumó, con su puesto del momento. */}
                               {conPuestoRival ? (

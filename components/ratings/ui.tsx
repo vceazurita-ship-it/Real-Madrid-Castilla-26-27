@@ -99,7 +99,7 @@ export function StatCard({
   return (
     <div className="min-w-0 rounded-2xl border border-white/10 bg-[#11161D] px-4 py-3.5">
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <p className="truncate text-[10px] uppercase tracking-[0.2em] text-white/35">
+        <p className="truncate text-[11px] uppercase tracking-[0.2em] text-white/35">
           {label}
         </p>
         {etiqueta}
@@ -212,7 +212,7 @@ export function TrendPill({ value }: { value: number }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
         positive
           ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
           : "border-rose-400/25 bg-rose-400/10 text-rose-300"
@@ -328,14 +328,14 @@ export function Field({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-[10px] uppercase tracking-[0.18em] text-white/35">
+      <span className="mb-1.5 block text-[11px] uppercase tracking-[0.18em] text-white/35">
         {label}
       </span>
 
       {children}
 
       {hint && (
-        <span className="mt-1 block text-[10px] text-white/25">{hint}</span>
+        <span className="mt-1 block text-[11px] text-white/25">{hint}</span>
       )}
     </label>
   );

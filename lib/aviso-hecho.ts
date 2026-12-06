@@ -14,6 +14,8 @@
 
 import { toast } from "sonner";
 
+import { ponEnPildora } from "@/lib/avisos-pildora";
+
 export type AvisoHecho = {
   titulo: string;
   texto?: string;
@@ -33,6 +35,13 @@ export type AvisoHecho = {
    * antes. Si no se dice, arriba y 15 s, como siempre.
    */
   discreto?: boolean;
+  /**
+   * 06/12/2026 (segunda vuelta de expertos: los avisos flotantes tapaban
+   * contenido en casi todas las pantallas): en vez de tarjeta, a la píldora
+   * de abajo a la izquierda (lib/avisos-pildora.ts), que se despliega al
+   * tocarla. Con la pestaña escondida sigue saliendo la notificación del sistema.
+   */
+  enPildora?: boolean;
 };
 
 const YA = "rmcf-avisado:";
@@ -85,6 +94,20 @@ async function delSistema({ titulo, texto, href, clave }: AvisoHecho) {
 
 export function avisaHecho(aviso: AvisoHecho) {
   if (aviso.clave && yaAvisado(aviso.clave)) return;
+
+  if (aviso.enPildora) {
+    ponEnPildora({
+      id: aviso.clave ?? `${aviso.titulo}|${aviso.texto ?? ""}`,
+      titulo: aviso.titulo,
+      texto: aviso.texto,
+      href: aviso.href,
+      tono: aviso.ok ? "ok" : "error",
+    });
+
+    if (document.visibilityState !== "visible") void delSistema(aviso);
+
+    return;
+  }
 
   (aviso.ok ? toast.success : toast.error)(aviso.titulo, {
     description: aviso.texto,

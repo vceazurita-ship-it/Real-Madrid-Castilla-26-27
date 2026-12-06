@@ -24,13 +24,19 @@
  * `opta:clips-avisos` (lib/clips-avisos.ts): lo PENDIENTE de montar y lo
  * recién MONTADO o que no ha salido, cada estado una sola vez por aparato.
  * Los correos salen de /api/opta/clips-edicion y de scripts/clips-montaje.mjs.
+ *
+ * 06/12/2026 (segunda vuelta de expertos: «Pendiente de volver a montar… te
+ * aviso por correo» tapaba cabeceras y tarjetas): todo lo que avisa este
+ * vigilante va a la píldora de abajo a la izquierda (PildoraAvisos), que se
+ * despliega al tocarla. El vigilante no cambia: mismas vueltas, mismas claves.
  */
 
 import { useEffect, useRef } from "react";
 
+import { PildoraAvisos } from "@/components/ui/PildoraAvisos";
 import { useAdmin } from "@/hooks/useAdmin";
 import { avisaHecho, avisoVisto, marcaAvisoVisto, pidePermisoAvisos } from "@/lib/aviso-hecho";
-import { aviso } from "@/lib/avisos";
+import { ponEnPildora } from "@/lib/avisos-pildora";
 import { avisosParaVer, normalizaDocAvisos, pantallaDe, textoAviso } from "@/lib/clips-avisos";
 import { TAREAS, estadoEncargo, type Mantenimiento, type Tarea } from "@/lib/mantenimiento";
 
@@ -73,19 +79,22 @@ async function revisaClips(): Promise<number> {
         texto: textoAviso(nuevosAcab),
         ok: !fallos,
         href: pantallaDe(nuevosAcab),
+        enPildora: true,
       });
     }
 
     if (nuevosPend.length) {
       nuevosPend.forEach((a) => marcaAvisoVisto(a.visto));
-      aviso.aviso(nuevosPend.length === 1 ? "Pendiente de volver a montar" : `${nuevosPend.length} vídeos pendientes de volver a montar`, {
+      ponEnPildora({
+        id: `clips-pendientes:${nuevosPend.map((a) => a.visto).join(",")}`,
+        titulo: nuevosPend.length === 1 ? "Pendiente de volver a montar" : `${nuevosPend.length} vídeos pendientes de volver a montar`,
         texto: `${textoAviso(nuevosPend)}. ${
           nuevosPend.some((a) => a.intentoEn)
             ? `El ordenador del club no ha podido: ${nuevosPend.find((a) => a.intentoEn)?.texto ?? "sin Opta"}. Vuelve a pulsar «Volver a montar» cuando esté.`
             : "Los monta el ordenador del club (hace falta el Chrome de Opta abierto); te aviso aquí y por correo al acabar."
         }`,
-        duration: 20_000,
-        action: { label: "Ver", onClick: () => (window.location.href = pantallaDe(nuevosPend)) },
+        href: pantallaDe(nuevosPend),
+        tono: "aviso",
       });
     }
 
@@ -155,6 +164,7 @@ export function AvisoEncargos() {
                   ok: encargo.ok !== false,
                   href: encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
                   clave: `${tarea}:${encargo.hechoEn}`,
+                  enPildora: true,
                 };
                 void revisaClips().then((n) => {
                   if (!n && vigilado) avisaHecho(generico);
@@ -169,6 +179,7 @@ export function AvisoEncargos() {
                   /* 22/11/2026: una idea de X que ha salido lleva a verla (la pantalla, su pestaña y el elemento resaltado). */
                   href: tarea === "x-idea" && encargo.ok !== false && encargo.enlace?.startsWith("/") && !encargo.enlace.startsWith("//") ? encargo.enlace : "/ajustes",
                   clave: `${tarea}:${encargo.hechoEn}`,
+                  enPildora: true,
                 });
               }
 
@@ -209,5 +220,6 @@ export function AvisoEncargos() {
     };
   }, [admin]);
 
-  return null;
+  /* 06/12/2026: los avisos de aquí (y los de análisis externos de ABP) van a la píldora de abajo a la izquierda, sin tapar contenido. */
+  return admin ? <PildoraAvisos /> : null;
 }

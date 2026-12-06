@@ -547,3 +547,15 @@
     animation: none;
   }
 }
+
+/* La píldora de avisos (06/12/2026, components/ui/PildoraAvisos.tsx): con un modal delante, en la sala
+   de partido y al imprimir no se pinta, igual que el botón de «subir». */
+body:has(.modal-veil) .pildora-avisos,
+body:has(.sala-raiz) .pildora-avisos {
+  display: none;
+}
+@media print {
+  .pildora-avisos {
+    display: none;
+  }
+}

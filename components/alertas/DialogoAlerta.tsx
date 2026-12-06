@@ -347,7 +347,7 @@ export default function DialogoAlerta({
                 alguien ve que el aviso ha cambiado de día, tiene que poder
                 entender por qué sin preguntar.
               */}
-              <p className="text-[11px] leading-relaxed text-white/35">
+              <p className="text-[12px] leading-relaxed text-white/35">
                 La hora es la que hayas puesto arriba. El día se calcula con el
                 calendario del Castilla y se mueve solo si la jornada
                 cambia de día.

@@ -368,7 +368,7 @@ function Valor({ x, color }: { x: FilaLab; color: string }) {
           style={{ color: x.mejor === null ? tinta(0.55) : colorPercentil(x.pos.percentil) }}
           title={`Puesto ${puesto} de ${x.pos.deCuantos} del grupo, del mejor al peor`}
         >
-          {puesto}º de {x.pos.deCuantos}
+          {puesto}.º de {x.pos.deCuantos}
         </span>
       ) : null}
     </span>

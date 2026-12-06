@@ -139,7 +139,7 @@ export default function CampoDestinatarios({ valor, onChange, agenda }: Props) {
 
       {abierto && sugerencias.length > 0 && (
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#11161D]">
-          <p className="px-3 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/30">
+          <p className="px-3 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/30">
             Ya usados en otras tareas
           </p>
 
@@ -169,7 +169,7 @@ export default function CampoDestinatarios({ valor, onChange, agenda }: Props) {
                 </span>
 
                 {contacto.usos > 0 && (
-                  <span className="shrink-0 text-[10px] text-white/30">
+                  <span className="shrink-0 text-[12px] text-white/30">
                     {contacto.usos}{" "}
                     {contacto.usos === 1 ? "envío" : "envíos"}
                   </span>

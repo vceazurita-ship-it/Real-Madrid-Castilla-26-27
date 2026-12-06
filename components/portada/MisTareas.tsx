@@ -436,7 +436,7 @@ export function MisTareas() {
                   ) : (
                     <span className={`text-sm font-medium ${t.hecha ? "text-white/45 line-through" : pasado ? "text-red-300" : "text-white/90"}`}>{t.texto}</span>
                   )}
-                  {t.prioridad !== "media" && <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${COLOR_PRIORIDAD[t.prioridad]}`}>{NOMBRE_PRIORIDAD[t.prioridad]}</span>}
+                  {t.prioridad !== "media" && <span className={`rounded-full px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide ${COLOR_PRIORIDAD[t.prioridad]}`}>{NOMBRE_PRIORIDAD[t.prioridad]}</span>}
                 </div>
                 {t.hecho && <p className="text-xs text-white/50">{t.hecho}</p>}
                 {t.automatica && t.prueba && <MarcaAutomatica prueba={t.prueba} />}
@@ -567,7 +567,7 @@ export function MisTareas() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-semibold text-white">{rotuloDia(d.fecha)}</h3>
                   <div className="flex items-center gap-1.5">
-                    <span className={`rounded-full border px-2 py-px text-[10px] font-semibold uppercase tracking-wide ${COLOR_TIPO[d.tipo]}`}>{NOMBRE_TIPO[d.tipo]}</span>
+                    <span className={`rounded-full border px-2 py-px text-[11px] font-semibold uppercase tracking-wide ${COLOR_TIPO[d.tipo]}`}>{NOMBRE_TIPO[d.tipo]}</span>
                     <span className="text-xs font-semibold text-white/55">{esHoy ? `HOY · ${d.md}` : d.md}</span>
                   </div>
                 </div>

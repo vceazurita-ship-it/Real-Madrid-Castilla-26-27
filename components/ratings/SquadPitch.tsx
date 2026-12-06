@@ -193,7 +193,7 @@ export function SquadPitch({
       {clusters.map((cluster) => (
         <span
           key={cluster.key}
-          className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider backdrop-blur-sm"
+          className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border px-1.5 py-[1px] text-[11px] font-bold uppercase tracking-wider backdrop-blur-sm"
           style={{
             left: cluster.x,
             top: cluster.y,
@@ -416,7 +416,7 @@ function HoverCard({
     >
       <p className="truncate text-xs font-semibold text-white">{player.name}</p>
 
-      <p className="truncate text-[10px] uppercase tracking-[0.16em] text-[#C8A96B]">
+      <p className="truncate text-[11px] uppercase tracking-[0.16em] text-[#C8A96B]">
         {player.position}
       </p>
 
@@ -426,7 +426,7 @@ function HoverCard({
         <p className="mt-0.5 truncate text-[11px] text-white/40">{player.detail}</p>
       )}
 
-      <p className="mt-1.5 text-[10px] text-white/30">Pulsa para abrir su ficha</p>
+      <p className="mt-1.5 text-[11px] text-white/30">Pulsa para abrir su ficha</p>
     </div>
   );
 }

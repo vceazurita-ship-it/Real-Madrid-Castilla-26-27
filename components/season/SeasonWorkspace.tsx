@@ -30,10 +30,11 @@ import SeasonHeader from "./SeasonHeader";
 import WeekNavigator from "./WeekNavigator";
 import WeekPanel from "./WeekPanel";
 import { useCalendario } from "@/hooks/useCalendario";
-import { partidoDeLaSemana, rotuloPartido } from "@/lib/season/partido-semana";
+import { jugadosDeLaSemana, partidoDeLaSemana, rotuloPartido } from "@/lib/season/partido-semana";
 import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
 import { proximoPartido, type PartidoNuestro } from "@/lib/castilla/calendario";
 import { urlPostDelPartido } from "@/lib/post-partido";
+import { buscaJornada } from "@/lib/abp/jornada";
 
 interface Props {
   area: SeasonArea;
@@ -163,6 +164,8 @@ export default function SeasonWorkspace({ area }: Props) {
           fechas: week.start || week.end ? weekRangeLabel(week) : undefined,
           partido: partido ? rotuloPartido(partido) : undefined,
           partidoDatos: partido,
+          /* 06/12/2026: los partidos ya jugados de la semana (puede haber dos), para decir la base. */
+          jugados: jugadosDeLaSemana(calendario, week),
           imagenes: week.images?.length ?? 0,
           pdfs: week.pdfs?.length ?? 0,
           /* 20/11/2026 (ronda 5, fútbol y marketing): el último archivo de la semana, con enlace directo. */
@@ -227,13 +230,23 @@ export default function SeasonWorkspace({ area }: Props) {
     if (area !== "general" || !currentWeek) return undefined;
 
     const plan = enlacesActual.find((e) => e.texto === "Plan de partido")?.href;
+    /*
+    | 06/12/2026 (fútbol, segunda vuelta): si el plan de este rival ya está
+    | escrito en la plataforma (su fila de RIVALES, la que abre /match-preparation,
+    | tiene texto en alguna de sus fases), la casilla no se marca como «falta»:
+    | dice «En la plataforma» en verde y «Abrir»; subir el PDF queda en segundo plano.
+    */
+    const fila = partidoActual ? buscaJornada(jornadasRivales, { rival: partidoActual.rival, fecha: partidoActual.cuando.slice(0, 10) }) : null;
+    const enPlataforma = Boolean(
+      fila && ["ATAQUE", "DEFENSA", "FORTALEZAS", "DEBILIDADES", "ESTRUCTURA_OF", "ESTRUCTURA_DEF"].some((k) => String(fila.fila[k] ?? "").trim()),
+    );
 
     return [
       { texto: "Convocatoria", hecho: semanaTiene(currentWeek, /convoca/) },
       { texto: "Horario", hecho: semanaTiene(currentWeek, /horario/) },
-      ...(partidoActual ? [{ texto: "Plan de partido", hecho: semanaTiene(currentWeek, /plan/), href: plan }] : []),
+      ...(partidoActual ? [{ texto: "Plan de partido", hecho: semanaTiene(currentWeek, /plan/), href: plan, enPlataforma }] : []),
     ];
-  }, [area, currentWeek, enlacesActual, partidoActual]);
+  }, [area, currentWeek, enlacesActual, partidoActual, jornadasRivales]);
 
   /*
   | 20/11/2026 (ronda 7, fútbol): los accesos de la semana, en un solo sitio
@@ -270,6 +283,8 @@ export default function SeasonWorkspace({ area }: Props) {
       ultima: completas[completas.length - 1]?.nombre,
       /* 27/11/2026 (análisis y fútbol, ronda 11): cada partido jugado, en orden, con lo que le falta. */
       partidos: conPartido.map((s) => ({ id: s.id, nombre: s.nombre, partido: s.partido, faltan: s.faltan })),
+      /* 06/12/2026 (fútbol, segunda vuelta): los partidos jugados de esas semanas, para no chocar con la J de la portada. */
+      jugados: conPartido.reduce((n, s) => n + Math.max(1, s.jugados), 0),
     };
   }, [area, tiraSemanas]);
 

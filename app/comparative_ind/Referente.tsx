@@ -241,7 +241,7 @@ export function Referente({
                 <ResponsiveConVistas width="100%" height="100%">
                   <RadarChart data={radar} outerRadius="68%">
                     <PolarGrid stroke="rgba(128,128,128,0.25)" />
-                    <PolarAngleAxis dataKey="metrica" tick={{ fill: "rgba(128,128,128,0.95)", fontSize: 10 }} />
+                    <PolarAngleAxis dataKey="metrica" tick={{ fill: "rgba(128,128,128,0.95)", fontSize: 11 }} />
                     <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
                     <Radar dataKey="referente" name={nombreRef} stroke={COMPARADO} fill={COMPARADO} fillOpacity={0.15} strokeWidth={2} />
                     <Radar dataKey="nuestro" name={nombre} stroke={NUESTRO} fill={NUESTRO} fillOpacity={0.25} strokeWidth={2} />

@@ -363,7 +363,7 @@ export function ComparePanel({
                 <table className="w-full min-w-[420px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-white/10">
-                      <th className="px-4 py-3 text-left text-[10px] uppercase tracking-[0.16em] font-medium text-white/35">
+                      <th className="px-4 py-3 text-left text-[11px] uppercase tracking-[0.16em] font-medium text-white/35">
                         Métrica
                       </th>
 

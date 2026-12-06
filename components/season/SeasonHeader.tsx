@@ -41,7 +41,7 @@ interface Props {
   tiraSemanas?: { id: number; nombre: string; conMaterial: boolean; actual: boolean; fechas?: string; partido?: string; imagenes?: number; pdfs?: number; completa?: boolean; conPartido?: boolean; faltaAlgo?: boolean }[];
   onSelectWeek?: (id: number) => void;
   /** Lo que debería haber esta semana (sólo el repositorio general) y si ya está. */
-  checklist?: { texto: string; hecho: boolean; href?: string }[];
+  checklist?: { texto: string; hecho: boolean; href?: string; enPlataforma?: boolean }[];
   /** «J13 vs Real Murcia (en casa)», el partido de la semana en curso. */
   partidoActual?: string;
   /** Plan de partido y ABP del rival de esta semana, con el rival ya elegido. */
@@ -53,6 +53,8 @@ interface Props {
     ultima?: string;
     /** Cada semana con partido jugado y lo que le falta («convocatoria», «horario», «plan»). */
     partidos?: { id: number; nombre: string; partido?: string; faltan: string[] }[];
+    /** Partidos jugados en esas semanas (una semana puede tener dos). */
+    jugados?: number;
   };
   /** Subir a la semana en curso con el tipo ya elegido («Convocatoria», …; null = otro material). */
   onSubirTipo?: (tipo: string | null, archivos: File[]) => void;
@@ -290,17 +292,9 @@ export default function SeasonHeader({
         */}
         {cumplimiento && general ? (
           <div className="mt-3 max-w-3xl">
-            <p className="text-[13.5px] text-white/80">
-              <span className="font-semibold tabular-nums text-white/90">
-                {cumplimiento.completas} de {cumplimiento.total}
-              </span>{" "}
-              semanas con partido ya jugado tienen sus tres documentos
-              {cumplimiento.ultima ? <span className="text-white/65">{` · la última completa, la ${cumplimiento.ultima.toLowerCase()}`}</span> : null}
-            </p>
             {(() => {
               const partidos = cumplimiento.partidos ?? [];
               const total = partidos.length;
-              if (!total) return null;
               const filas = [
                 { clave: "convocatoria", rotulo: "Convocatoria" },
                 { clave: "horario", rotulo: "Horario" },
@@ -309,36 +303,76 @@ export default function SeasonHeader({
                 const con = partidos.filter((p) => !p.faltan.includes(f.clave));
                 return { ...f, n: con.length, ultimo: con[con.length - 1] };
               });
+              /*
+              | 06/12/2026 (fútbol, análisis y marketing, segunda vuelta): la base
+              | se dice al lado de la cifra —semanas con partido jugado frente a
+              | partidos jugados, que no cuadran si una semana tuvo dos— y, si
+              | ningún documento está, una sola línea con la conclusión en vez de
+              | tres barras vacías que parecían un fallo.
+              */
+              const jugados = cumplimiento.jugados ?? 0;
+              const base =
+                jugados > cumplimiento.total
+                  ? ` · ${jugados} partidos jugados en esas ${cumplimiento.total} semanas: alguna tuvo más de uno`
+                  : "";
+              const nada = total > 0 && filas.every((f) => f.n === 0);
+
+              if (nada) {
+                return (
+                  <p className="text-[13.5px] leading-snug text-white/80">
+                    <span className="font-semibold text-white/90">
+                      {`Ningún partido jugado tiene su convocatoria, horario o plan subidos (0 de ${cumplimiento.total} semanas)`}
+                    </span>
+                    <span className="text-white/65">{base}</span>
+                    <span className="mt-0.5 block text-[12.5px] text-white/65">
+                      Se reconocen por el nombre del archivo: tiene que llevar «convocatoria», «horario» o «plan». Lo subido con otro nombre cuenta como otro material.
+                    </span>
+                  </p>
+                );
+              }
+
               return (
-                <ul className="mt-2 grid gap-1.5" aria-label="Cada documento, en cuántas semanas con partido está">
-                  {filas.map((f) => (
-                    <li key={f.clave} className="grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 text-[13px] sm:grid-cols-[8rem_10rem_minmax(0,1fr)]">
-                      <span className="min-w-0 font-medium text-white/85">{f.rotulo}</span>
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
-                          <span
-                            className="block h-full rounded-full"
-                            style={{ width: `${Math.round((f.n / total) * 100)}%`, background: "#C8A96B" }}
-                          />
-                        </span>
-                        <span className="shrink-0 font-semibold tabular-nums text-white/90">{`${f.n} de ${total}`}</span>
-                      </span>
-                      <span className="col-span-2 min-w-0 text-[12px] text-white/65 [overflow-wrap:anywhere] sm:col-span-1">
-                        {f.ultimo ? (
-                          <button
-                            type="button"
-                            onClick={() => { if (f.ultimo) onSelectWeek?.(f.ultimo.id); }}
-                            className="underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]"
-                          >
-                            {`el último, ${f.ultimo.partido ? f.ultimo.partido.split(" ")[0] : f.ultimo.nombre.toLowerCase()}`}
-                          </button>
-                        ) : (
-                          "ninguno subido con ese nombre"
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <p className="text-[13.5px] text-white/80">
+                    <span className="font-semibold tabular-nums text-white/90">
+                      {cumplimiento.completas} de {cumplimiento.total}
+                    </span>{" "}
+                    semanas con partido ya jugado tienen sus tres documentos
+                    {base ? <span className="text-white/65">{base}</span> : null}
+                    {cumplimiento.ultima ? <span className="text-white/65">{` · la última completa, la ${cumplimiento.ultima.toLowerCase()}`}</span> : null}
+                  </p>
+                  {total ? (
+                    <ul className="mt-2 grid gap-1.5" aria-label="Cada documento, en cuántas semanas con partido está">
+                      {filas.map((f) => (
+                        <li key={f.clave} className="grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 text-[13px] sm:grid-cols-[8rem_10rem_minmax(0,1fr)]">
+                          <span className="min-w-0 font-medium text-white/85">{f.rotulo}</span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
+                              <span
+                                className="block h-full rounded-full"
+                                style={{ width: `${Math.round((f.n / total) * 100)}%`, background: "#C8A96B" }}
+                              />
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-white/90">{`${f.n} de ${total}`}</span>
+                          </span>
+                          <span className="col-span-2 min-w-0 text-[12px] text-white/65 [overflow-wrap:anywhere] sm:col-span-1">
+                            {f.ultimo ? (
+                              <button
+                                type="button"
+                                onClick={() => { if (f.ultimo) onSelectWeek?.(f.ultimo.id); }}
+                                className="underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]"
+                              >
+                                {`el último, ${f.ultimo.partido ? f.ultimo.partido.split(" ")[0] : f.ultimo.nombre.toLowerCase()}`}
+                              </button>
+                            ) : (
+                              `ningún archivo con «${f.clave}» en el nombre`
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
               );
             })()}
             {(() => {
@@ -415,7 +449,8 @@ export default function SeasonHeader({
         {checklist && currentWeek ? (
           <div className={`mt-3 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.07] px-3.5 py-3 ${general ? "" : "max-w-3xl"}`}>
             {(() => {
-              const faltan = checklist.filter((c) => !c.hecho);
+              /* 06/12/2026: el plan escrito en la plataforma cuenta como hecho (no se marca «falta»). */
+              const faltan = checklist.filter((c) => !c.hecho && !c.enPlataforma);
               const lista = faltan.map((c) => `${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()}`);
               const unidas = lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}` : lista[0];
               /* 27/11/2026 (jueces): un solo bloque con la cuenta y el partido («Faltan 3 cosas para la J14 en Rayo Majadahonda»); la lista con los botones va debajo. */
@@ -466,13 +501,13 @@ export default function SeasonHeader({
                       <li
                         key={c.texto}
                         className={`flex min-h-11 min-w-0 flex-col items-stretch gap-x-3 gap-y-1.5 rounded-lg border px-3 ${general ? "py-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-stretch" : "py-1.5 sm:flex-row sm:flex-wrap sm:items-center"} ${
-                          c.hecho ? "border-[#C8A96B]/50" : "border-white/20"
+                          c.hecho ? "border-[#C8A96B]/50" : c.enPlataforma ? "border-[#3FA66B]/55" : "border-white/20"
                         }`}
                       >
                         <span className="inline-flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium text-white/85">
                           {/* 27/11/2026 (fútbol, ronda 11): en el repositorio general, un icono de estado y no una casilla vacía que parecía para marcar. */}
                           {general ? (
-                            c.hecho ? (
+                            c.hecho || c.enPlataforma ? (
                               <CheckCircle2 size={18} className="shrink-0" style={{ color: "#3FA66B" }} aria-hidden />
                             ) : (
                               <XCircle size={18} className="shrink-0" style={{ color: "#E07A2E" }} aria-hidden />
@@ -488,17 +523,29 @@ export default function SeasonHeader({
                             </span>
                           )}
                           {c.texto}
-                          <span className={`text-[12px] font-normal ${c.hecho ? "text-white/65" : "text-white/60"}`}>
-                            {c.hecho ? "· subido" : "· falta"}
-                          </span>
+                          {/* 06/12/2026 (fútbol): el plan ya escrito en la plataforma, en verde y sin «falta». */}
+                          {!c.hecho && c.enPlataforma ? (
+                            <span className="text-[12px] font-semibold" style={{ color: "var(--av-exito)" }}>
+                              · en la plataforma
+                            </span>
+                          ) : (
+                            <span className={`text-[12px] font-normal ${c.hecho ? "text-white/65" : "text-white/60"}`}>
+                              {c.hecho ? "· subido" : "· falta"}
+                            </span>
+                          )}
                         </span>
                         {c.texto === "Plan de partido" && c.href ? (
                           <Link
                             href={c.href}
-                            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 px-2.5 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white"
+                            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition ${
+                              c.enPlataforma
+                                ? "border-[#3FA66B]/60 bg-[#3FA66B]/10 font-semibold hover:bg-[#3FA66B]/20"
+                                : "border-white/15 font-medium text-white/80 hover:bg-white/[0.06] hover:text-white"
+                            }`}
+                            style={c.enPlataforma ? { color: "var(--av-exito)" } : undefined}
                           >
-                            <ClipboardCheck size={14} className="text-[#C8A96B]" aria-hidden />
-                            {partidoActual ? `Abrir el de la ${partidoActual.split(" ")[0]}` : "Abrir el plan"}
+                            <ClipboardCheck size={14} className={c.enPlataforma ? "" : "text-[#C8A96B]"} aria-hidden />
+                            {c.enPlataforma ? "Abrir" : partidoActual ? `Abrir el de la ${partidoActual.split(" ")[0]}` : "Abrir el plan"}
                           </Link>
                         ) : null}
                         {onSubirTipo && !c.hecho ? (
@@ -506,7 +553,11 @@ export default function SeasonHeader({
                             type="button"
                             disabled={subiendo}
                             onClick={() => pideArchivos(c.texto)}
-                            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
+                            className={
+                              c.enPlataforma
+                                ? "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-white/70 underline decoration-white/25 underline-offset-2 transition hover:text-white disabled:opacity-50"
+                                : "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
+                            }
                           >
                             {subiendo ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <UploadCloud size={14} aria-hidden />}
                             {`Subir ${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()}`}

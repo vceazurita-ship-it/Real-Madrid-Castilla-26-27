@@ -26,11 +26,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Film, Mail, MessageCircle, Play } from "lucide-react";
 
 import type { RatedEntry } from "@/lib/ratings/compute";
+import { ventanaUltimos } from "@/lib/ratings/ventana";
 import { enApp, minutoClip, normalizaClipsCastilla, type ClipPropio, type DocClipsCastilla, type JugadorClipsPropios, type PartidoClipsPropios } from "@/lib/opta-clips-castilla";
 import { normalizePlayerName } from "@/lib/playerImages";
 import { enlaceWhatsapp } from "@/lib/correo/whatsapp";
 
-export type Sesion = { FECHA: string; OBJETIVO_OFENSIVO: string; OBJETIVO_DEFENSIVO: string; OBJETIVO_MENTAL: string; MODALIDAD?: string; QUIEN?: string };
+export type Sesion = { FECHA: string; OBJETIVO_OFENSIVO: string; OBJETIVO_DEFENSIVO: string; OBJETIVO_MENTAL: string; MODALIDAD?: string; QUIEN?: string; FEEDBACK?: string; ESTRATEGIA?: string };
 
 const coma = (n: number, d = 1) => n.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -52,16 +53,21 @@ const colorNota = (v: number) => (v >= 7 ? "#16A34A" : v >= 5.5 ? "#2563EB" : "#
 /*  DE UN VISTAZO (Perfil)                                             */
 /* ------------------------------------------------------------------ */
 
-export function DeUnVistazo({ entradas, sesiones, hoy, alTab, mejora }: { entradas: RatedEntry[]; sesiones: Sesion[]; hoy: string; alTab: (t: "valoraciones" | "seguimiento" | "mejora" | "opta") => void; mejora?: MejoraParaInforme | null }) {
+/**
+ * `diasSesion`: los días desde su último seguimiento, ya contados por la ficha
+ * (06/12/2026, expertos r2: la foto decía «hace 9 días» y esta tarjeta 8). Si
+ * llega, manda; si no, se cuenta aquí con `hoy`.
+ */
+export function DeUnVistazo({ entradas, sesiones, hoy, alTab, mejora, diasSesion }: { entradas: RatedEntry[]; sesiones: Sesion[]; hoy: string; alTab: (t: "valoraciones" | "seguimiento" | "mejora" | "opta") => void; mejora?: MejoraParaInforme | null; diasSesion?: number | null }) {
   const conNota = entradas.filter((e) => e.entry.rating > 0);
   const media = conNota.length ? conNota.reduce((s, e) => s + e.entry.rating, 0) / conNota.length : null;
-  const ult3 = conNota.slice(-3);
-  const media3 = ult3.length === 3 ? ult3.reduce((s, e) => s + e.entry.rating, 0) / 3 : null;
+  /* La misma ventana que Valoraciones e Informe: los 3 últimos frente a TODOS los anteriores (06/12/2026, expertos r2). */
+  const ventana = ventanaUltimos(conNota.filter((e) => !e.entry.unrated).map((e) => e.entry.rating));
   const minutos = entradas.reduce((s, e) => s + (e.entry.minutes || 0), 0);
   const titular = entradas.filter((e) => e.entry.starter).length;
   const ultimo = entradas.at(-1) ?? null;
   const ultimaSesion = sesiones.map((s) => isoDe(s.FECHA)).filter(Boolean).sort().at(-1) ?? "";
-  const dias = ultimaSesion && hoy ? diasEntre(ultimaSesion, hoy) : null;
+  const dias = diasSesion !== undefined ? diasSesion : ultimaSesion && hoy ? diasEntre(ultimaSesion, hoy) : null;
   const linea = conNota.slice(-10);
 
   const tarjetas: { k: string; tab: "valoraciones" | "seguimiento"; titulo: string; cifra: string; pie: string; extra?: React.ReactNode; color?: string }[] = [];
@@ -72,7 +78,7 @@ export function DeUnVistazo({ entradas, sesiones, hoy, alTab, mejora }: { entrad
       titulo: "Nota del cuerpo técnico",
       cifra: coma(media),
       color: colorNota(media),
-      pie: `media en ${conNota.length} partidos${media3 != null ? ` · últimos 3: ${coma(media3)} (${media3 - media >= 0 ? "+" : "−"}${coma(Math.abs(media3 - media))})` : ""}`,
+      pie: `media en ${conNota.length} partidos${ventana && ventana.anteriores != null && ventana.delta != null ? ` · ${coma(ventana.ultimos)} en los ${ventana.n} últimos frente a ${coma(ventana.anteriores)} en los ${ventana.nAnteriores} anteriores (${ventana.delta >= 0 ? "+" : "−"}${coma(Math.abs(ventana.delta))})` : ""}`,
       extra:
         linea.length >= 3 ? (
           <svg viewBox="0 0 120 30" className="mt-1.5 h-7 w-full" role="img" aria-label={`Notas de sus últimos ${linea.length} partidos`}>
@@ -129,7 +135,7 @@ export function DeUnVistazo({ entradas, sesiones, hoy, alTab, mejora }: { entrad
         <div className="grid min-w-0 gap-2 md:grid-cols-2">
           {[
             { t: "Destaca en", c: "#16A34A", x: mejora.fuertes[0] },
-            { t: "Le falta", c: "#DC2626", x: mejora.carencias[0]?.texto },
+            { t: "Qué le falta", c: "#DC2626", x: mejora.carencias[0]?.texto },
           ]
             .filter((b): b is { t: string; c: string; x: string } => Boolean(b.x))
             .map((b) => (
@@ -163,13 +169,64 @@ const TIPOS = [
   { k: "OBJETIVO_MENTAL" as const, t: "Mental", c: "#7C3AED" },
 ];
 
-export function ResumenSeguimiento({ sesiones }: { sesiones: Sesion[] }) {
+/** Lo que se puede filtrar en la lista de Seguimiento (06/12/2026, expertos r2). */
+export type FiltroSeguimiento = { mes?: string | null; obj?: (typeof TIPOS)[number]["k"] | null; quien?: string | null; formato?: string | null };
+
+export const hayFiltroSeguimiento = (f: FiltroSeguimiento) => Boolean(f.mes || f.obj || f.quien || f.formato);
+
+/** ¿Pasa la sesión el filtro? Mes «aaaa-mm», objetivo con texto, quién y formato (ESTRATEGIA: campo, vídeo, charla). */
+export function pasaFiltroSeguimiento(s: Sesion, f: FiltroSeguimiento) {
+  if (f.mes && isoDe(s.FECHA).slice(0, 7) !== f.mes) return false;
+  if (f.obj && !String(s[f.obj] ?? "").trim()) return false;
+  if (f.quien && String(s.QUIEN ?? "").trim().toUpperCase() !== f.quien) return false;
+  if (f.formato && String(s.ESTRATEGIA ?? "").trim().toUpperCase() !== f.formato) return false;
+  return true;
+}
+
+const NOMBRE_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const nombreMes = (mes: string) => NOMBRE_MES[Number(mes.slice(5, 7)) - 1] ?? mes;
+const enMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Arriba de Seguimiento (05/12/2026; ampliado el 06/12/2026, expertos r2):
+ * - la frase del último mes con la nota de partido de ese mes (de Valoraciones),
+ * - las barras por mes y objetivo; tocar una filtra la lista por ese mes,
+ * - el resumen del feedback: cuántas sesiones lo llevan y el último, con fecha,
+ * - los filtros de un toque: objetivo, quién y formato.
+ */
+export function ResumenSeguimiento({
+  sesiones,
+  entradas = [],
+  filtro = {},
+  onFiltro,
+  onMejora,
+}: {
+  sesiones: Sesion[];
+  entradas?: RatedEntry[];
+  filtro?: FiltroSeguimiento;
+  onFiltro?: (f: FiltroSeguimiento) => void;
+  /** Lleva a «Qué trabajar» de Área de mejora. */
+  onMejora?: () => void;
+}) {
   const datos = useMemo(() => {
     const porMes = new Map<string, Record<string, number>>();
     const total: Record<string, number> = { OBJETIVO_OFENSIVO: 0, OBJETIVO_DEFENSIVO: 0, OBJETIVO_MENTAL: 0 };
     const formatos = new Map<string, number>();
+    const quienes = new Map<string, number>();
+    const estrategias = new Map<string, number>();
+    let conFeedback = 0;
+    let ultimoFeedback: { iso: string; texto: string; quien: string } | null = null;
     for (const s of sesiones) {
       const iso = isoDe(s.FECHA);
+      const fb = String(s.FEEDBACK ?? "").trim();
+      if (fb) {
+        conFeedback++;
+        if (iso && (!ultimoFeedback || iso > ultimoFeedback.iso)) ultimoFeedback = { iso, texto: fb, quien: String(s.QUIEN ?? "").trim() };
+      }
+      const q = String(s.QUIEN ?? "").trim().toUpperCase();
+      if (q) quienes.set(q, (quienes.get(q) ?? 0) + 1);
+      const e = String(s.ESTRATEGIA ?? "").trim().toUpperCase();
+      if (e) estrategias.set(e, (estrategias.get(e) ?? 0) + 1);
       if (!iso) continue;
       const mes = iso.slice(0, 7);
       const fila = porMes.get(mes) ?? { OBJETIVO_OFENSIVO: 0, OBJETIVO_DEFENSIVO: 0, OBJETIVO_MENTAL: 0, n: 0 };
@@ -183,42 +240,148 @@ export function ResumenSeguimiento({ sesiones }: { sesiones: Sesion[] }) {
       const f = String(s.MODALIDAD ?? "").trim();
       if (f) formatos.set(f, (formatos.get(f) ?? 0) + 1);
     }
+    /* La nota de partido de cada mes (Valoraciones): media y en cuántos partidos. */
+    const notas = new Map<string, number[]>();
+    for (const e of entradas) {
+      const iso = isoDe(e.match.date ?? "");
+      if (!iso || !(e.entry.rating > 0) || e.entry.unrated) continue;
+      const lista = notas.get(iso.slice(0, 7)) ?? [];
+      lista.push(e.entry.rating);
+      notas.set(iso.slice(0, 7), lista);
+    }
     const meses = [...porMes.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-8);
-    return { meses, total, formatos: [...formatos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3) };
-  }, [sesiones]);
+    const ordena = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]);
+    return {
+      meses,
+      total,
+      notas,
+      conFeedback,
+      ultimoFeedback,
+      quienes: ordena(quienes).filter(([, n]) => n >= 2).slice(0, 5),
+      estrategias: ordena(estrategias).slice(0, 4),
+      formatos: ordena(formatos).slice(0, 3),
+    };
+  }, [sesiones, entradas]);
   if (sesiones.length < 3 || !datos.meses.length) return null;
   const max = Math.max(1, ...datos.meses.map(([, f]) => f.n));
   const mas = [...TIPOS].sort((a, b) => datos.total[b.k] - datos.total[a.k])[0];
+  const mediaNota = (mes: string) => {
+    const xs = datos.notas.get(mes);
+    return xs?.length ? { media: xs.reduce((a, b) => a + b, 0) / xs.length, n: xs.length } : null;
+  };
+  /* La frase de un mes: el elegido o, sin elegir, el último con sesiones. */
+  const [mesFrase, filaFrase] = datos.meses.find(([m]) => m === filtro.mes) ?? datos.meses[datos.meses.length - 1];
+  const notaFrase = mediaNota(mesFrase);
+  const repartoFrase = TIPOS.filter((t) => filaFrase[t.k] > 0).map((t) => `${filaFrase[t.k]} ${t.t.toLowerCase()}`);
+  const pon = (cambio: FiltroSeguimiento) => onFiltro?.({ ...filtro, ...cambio });
+  const chip = (activo: boolean) =>
+    `min-h-[30px] rounded-full border px-2.5 text-[11px] transition ${activo ? "border-[#C8A96B] bg-[#C8A96B]/10 text-[#C8A96B]" : "border-white/12 text-white/65 hover:border-white/30"}`;
 
   return (
-    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-      <p className="text-sm text-white/80">
-        Lo más trabajado: <b style={{ color: mas.c }}>{mas.t.toLowerCase()}</b>, en {datos.total[mas.k]} de {sesiones.length} sesiones
-        {datos.formatos.length ? <> · formato: {datos.formatos.map(([f, n]) => `${f.toLowerCase()} ${n}`).join(" · ")}</> : null}.
+    <section className="min-w-0 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <p className="text-sm font-semibold text-white/90 [overflow-wrap:anywhere]">
+        {enMayuscula(nombreMes(mesFrase))}: {filaFrase.n} {filaFrase.n === 1 ? "sesión" : "sesiones"}
+        {repartoFrase.length ? ` (${repartoFrase.join(", ")})` : ""}
+        {notaFrase ? ` · nota ${coma(notaFrase.media)} en ${notaFrase.n} ${notaFrase.n === 1 ? "partido" : "partidos"}` : ""}.
       </p>
-      <div className="mt-3 flex min-w-0 items-end gap-2" role="img" aria-label="Sesiones por mes, por objetivo">
-        {datos.meses.map(([mes, f]) => (
-          <div key={mes} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <span className="text-[11px] tabular-nums text-white/60">{f.n}</span>
-            <div className="flex w-full max-w-[42px] flex-col-reverse overflow-hidden rounded-md bg-white/[0.05]" style={{ height: 90 }}>
-              {TIPOS.map((t) => {
-                const suma = TIPOS.reduce((s, x) => s + f[x.k], 0) || 1;
-                const alto = (f.n / max) * 90 * (f[t.k] / suma);
-                return alto > 0 ? <div key={t.k} style={{ height: alto, background: t.c, opacity: 0.85 }} title={`${t.t}: ${f[t.k]}`} /> : null;
-              })}
-            </div>
-            <span className="text-[11px] text-white/55">{MESES[Number(mes.slice(5, 7)) - 1]}</span>
-          </div>
-        ))}
+      <p className="text-[12px] text-white/65 [overflow-wrap:anywhere]">
+        Lo más trabajado en la temporada: <b style={{ color: mas.c }}>{mas.t.toLowerCase()}</b>, en {datos.total[mas.k]} de {sesiones.length} sesiones
+        {datos.formatos.length ? <> · {datos.formatos.map(([f, n]) => `${f.toLowerCase()} ${n}`).join(" · ")}</> : null}.
+      </p>
+      <div className="flex min-w-0 items-end gap-2" role="group" aria-label="Sesiones por mes, por objetivo: toca un mes para ver sólo sus sesiones">
+        {datos.meses.map(([mes, f]) => {
+          const nota = mediaNota(mes);
+          const activo = filtro.mes === mes;
+          return (
+            <button
+              key={mes}
+              type="button"
+              aria-pressed={activo}
+              disabled={!onFiltro}
+              onClick={() => pon({ mes: activo ? null : mes })}
+              title={`${enMayuscula(nombreMes(mes))}: ${f.n} sesiones${nota ? ` · nota ${coma(nota.media)} en ${nota.n} partidos` : ""}`}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg py-1 transition ${activo ? "bg-[#C8A96B]/15" : onFiltro ? "hover:bg-white/[0.05]" : ""}`}
+            >
+              <span className="text-[11px] tabular-nums text-white/60">{f.n}</span>
+              <span className="flex w-full max-w-[42px] flex-col-reverse overflow-hidden rounded-md bg-white/[0.05]" style={{ height: 90 }}>
+                {TIPOS.map((t) => {
+                  const suma = TIPOS.reduce((s, x) => s + f[x.k], 0) || 1;
+                  const alto = (f.n / max) * 90 * (f[t.k] / suma);
+                  return alto > 0 ? <span key={t.k} className="block" style={{ height: alto, background: t.c, opacity: activo || !filtro.mes ? 0.85 : 0.35 }} /> : null;
+                })}
+              </span>
+              <span className={`text-[11px] ${activo ? "font-semibold text-[#C8A96B]" : "text-white/55"}`}>{MESES[Number(mes.slice(5, 7)) - 1]}</span>
+              <span className="text-[10px] tabular-nums text-white/45">{nota ? coma(nota.media) : "\u00a0"}</span>
+            </button>
+          );
+        })}
       </div>
-      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/60">
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/60">
         {TIPOS.map((t) => (
           <span key={t.k}>
             <b style={{ color: t.c }}>■</b> {t.t} {datos.total[t.k]}
           </span>
         ))}
-        <span className="text-white/45">· sesiones por mes; una sesión puede trabajar varios objetivos</span>
+        <span className="text-white/45">· sesiones por mes (una sesión puede trabajar varios objetivos); debajo, la nota media de partido de ese mes en Valoraciones{onFiltro ? "; toca un mes para ver sólo sus sesiones" : ""}</span>
       </p>
+
+      {/* El feedback, resumido: cuántas sesiones lo llevan y el último */}
+      {datos.conFeedback > 0 && (
+        <div className="min-w-0 rounded-xl border border-white/10 bg-black/10 px-3 py-2 text-[12.5px] text-white/75">
+          <p>
+            <b className="text-white/90">Feedback</b> en {datos.conFeedback} de {sesiones.length} sesiones.
+          </p>
+          {datos.ultimoFeedback && (
+            <p className="mt-1 [overflow-wrap:anywhere]">
+              <span className="text-white/55">Último ({fechaCorta(datos.ultimoFeedback.iso)}{datos.ultimoFeedback.quien ? `, ${datos.ultimoFeedback.quien.toLowerCase()}` : ""}):</span> «{datos.ultimoFeedback.texto}»
+            </p>
+          )}
+          {onMejora && (
+            <button type="button" onClick={onMejora} className="mt-1 inline-flex min-h-[32px] items-center gap-1 font-semibold text-[#C8A96B] underline-offset-2 hover:underline" data-export-hide>
+              Qué trabajar según sus datos (Área de mejora) <ChevronRight size={13} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Filtros de un toque */}
+      {onFiltro && (
+        <div className="min-w-0 space-y-1.5" data-export-hide>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por objetivo">
+            <span className="text-[11px] text-white/50">Objetivo:</span>
+            {TIPOS.map((t) => (
+              <button key={t.k} type="button" aria-pressed={filtro.obj === t.k} onClick={() => pon({ obj: filtro.obj === t.k ? null : t.k })} className={chip(filtro.obj === t.k)}>
+                {t.t}
+              </button>
+            ))}
+          </div>
+          {datos.quienes.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por quién la dirigió">
+              <span className="text-[11px] text-white/50">Quién:</span>
+              {datos.quienes.map(([q]) => (
+                <button key={q} type="button" aria-pressed={filtro.quien === q} onClick={() => pon({ quien: filtro.quien === q ? null : q })} className={chip(filtro.quien === q)}>
+                  {q.charAt(0) + q.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+          )}
+          {datos.estrategias.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por formato">
+              <span className="text-[11px] text-white/50">Formato:</span>
+              {datos.estrategias.map(([e]) => (
+                <button key={e} type="button" aria-pressed={filtro.formato === e} onClick={() => pon({ formato: filtro.formato === e ? null : e })} className={chip(filtro.formato === e)}>
+                  {e.charAt(0) + e.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+          )}
+          {hayFiltroSeguimiento(filtro) && (
+            <button type="button" onClick={() => onFiltro({})} className="text-[12px] font-semibold text-[#C8A96B] underline underline-offset-2">
+              Quitar filtros ({sesiones.filter((x) => pasaFiltroSeguimiento(x, filtro)).length} de {sesiones.length} sesiones)
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

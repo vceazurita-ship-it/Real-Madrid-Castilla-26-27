@@ -90,7 +90,7 @@ export function HistoryPanel({
 
               {outcome && (
                 <span
-                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${OUTCOME_TONE[outcome]}`}
+                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${OUTCOME_TONE[outcome]}`}
                 >
                   {OUTCOME_LABEL[outcome]} {item.match.result}
                 </span>
@@ -156,7 +156,7 @@ export function HistoryPanel({
                               {player?.nombre || entry.playerId}
                             </p>
 
-                            <p className="truncate text-[10px] text-white/30">
+                            <p className="truncate text-[11px] text-white/30">
                               {entry.minutes}′
                               {entry.starter ? " · titular" : ""}
                               {entry.goals ? ` · ${entry.goals}G` : ""}
