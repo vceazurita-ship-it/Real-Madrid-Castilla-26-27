@@ -589,10 +589,11 @@ function CasillaDorsal({ numero }: { numero?: string }) {
   return (
     <div
       className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center justify-center rounded-[5px]"
+      /* 06/12/2026 (analista): un pelín más grande, para escribir el dorsal a mano con la hoja impresa. */
       style={{
-        top: -34,
-        width: 46,
-        height: 34,
+        top: -40,
+        width: 54,
+        height: 40,
         backgroundColor: "rgba(247,244,236,.94)",
         boxShadow:
           "0 0 0 1.5px rgba(200,169,107,.9), 0 4px 10px rgba(0,0,0,.45)",
@@ -3333,10 +3334,11 @@ export function TableroSlide({
                             */}
                             {pideDorsal(slide, puesto) && (
                               <span
-                                className="ml-auto flex shrink-0 items-center justify-center rounded-[4px] text-[18px] font-black tabular-nums"
+                                className="ml-auto flex shrink-0 items-center justify-center rounded-[5px] text-[26px] font-black tabular-nums"
+                                /* 06/12/2026 (analista): el doble de grande (era 44 × 24), para apuntar la marca rival a mano. */
                                 style={{
-                                  width: 44,
-                                  height: 24,
+                                  width: 88,
+                                  height: 48,
                                   backgroundColor: "rgba(247,244,236,.92)",
                                   boxShadow: "inset 0 0 0 1.5px rgba(200,169,107,.85)",
                                   color: "#0F1E3D",

@@ -1296,8 +1296,15 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Las láminas de ABP del partido: quién va en cada puesto, sus carreras por fases y lo que se exporta a la sala y a cada jugador.",
     origen:
       "El documento «abp-pizarra» de la app (Supabase), el calendario (partidos jugados + hoja RIVALES) y el once de la pizarra táctica. Las fotos, de la plantilla.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-06",
     bloques: [
+      {
+        titulo: "Lo nuevo (06/12/2026): casillas de la marca más grandes",
+        filas: [
+          { que: "Casilla de la marca rival en el panel de asignaciones", es: "En la columna de la derecha (córner defensivo y las láminas que piden dorsal), la casilla donde se apunta la marca rival es el doble de grande: se escribe a mano con la hoja impresa", cuenta: "88 × 48 px (antes 44 × 24), número a 26 px" },
+          { que: "Casilla encima de cada jugador", es: "La casilla en blanco sobre la cabeza, para el dorsal de su marca, es un poco más grande", cuenta: "54 × 40 px (antes 46 × 34)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026): repaso de los expertos",
         filas: [
