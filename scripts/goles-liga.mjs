@@ -367,6 +367,21 @@ async function principal() {
     return;
   }
 
+  /*
+  | SEGURO (06/12/2026): con BeSoccer bloqueado, rivals:informe llegaba sin
+  | partidos y esto subía un goles:analisis vacío (140 partidos → 0). Si lo nuevo
+  | trae menos de la mitad que lo guardado, no se sube.
+  */
+  {
+    const { data: guardado } = await supabase.from("app_documents").select("data").eq("key", DOC_GOLES).maybeSingle();
+    const antes = guardado?.data?.partidos?.length ?? 0;
+    if (antes > 0 && partidos.length < antes / 2) {
+      console.log(`RESUMEN: NO se sube ${DOC_GOLES}: trae ${partidos.length} partidos y hay ${antes} guardados (se queda lo de antes).`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
   const ahora = new Date().toISOString();
   const { error: e2 } = await supabase.from("app_documents").upsert({ key: DOC_GOLES, kind: "goles", data: doc, updated_at: ahora }, { onConflict: "key" });
 

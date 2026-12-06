@@ -904,6 +904,17 @@ async function upload(doc) {
     env.SUPABASE_SERVICE_ROLE_KEY
   );
 
+  /*
+  | SEGURO (06/12/2026): con BeSoccer tras su página antirrobots no baja ningún
+  | escudo de equipo y se subía `equipos` vacío encima de los 19 buenos. Los que
+  | no se hayan podido bajar se quedan con los de antes.
+  */
+  {
+    const { data: previo } = await supabase.from("app_documents").select("data").eq("key", DOC_KEY).maybeSingle();
+    const antes = previo?.data?.equipos ?? {};
+    for (const [id, escudo] of Object.entries(antes)) if (!doc.equipos[id]) doc.equipos[id] = escudo;
+  }
+
   const { error } = await supabase
     .from("app_documents")
     .upsert(

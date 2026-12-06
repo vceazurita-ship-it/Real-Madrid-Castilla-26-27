@@ -240,6 +240,13 @@ async function pagina(url, intentos = 3) {
 
       ultimoEstado = estado;
 
+      /* 06/12/2026: BeSoccer responde 200 con una página «Client Challenge» (antirrobots con
+         JavaScript) que no trae nada: se trata como fallo, no como página vacía. */
+      if (html && /<title>Client Challenge<\/title>/i.test(html)) {
+        ultimoEstado = "antirrobots";
+        return null;
+      }
+
       if (html && estado === 200 && !/<title>Besoccer-50[0-9]/.test(html)) {
         return html;
       }
@@ -1567,6 +1574,20 @@ async function upload(doc, env) {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.SUPABASE_SERVICE_ROLE_KEY
   );
+
+  /*
+  | SEGURO (06/12/2026): desde el 02/12 BeSoccer sirve una página antirrobots y
+  | la pasada subía 19 equipos SIN partidos encima del informe bueno (876
+  | partidos → 0). Si lo nuevo trae menos de la mitad de partidos que lo que hay
+  | en Supabase, no se sube: se queda lo de antes y se avisa (código 1).
+  */
+  const cuenta = (d) => Object.values(d?.porId ?? {}).reduce((n, e) => n + (e?.partidos?.length ?? 0), 0);
+  const { data: actual } = await supabase.from("app_documents").select("data").eq("key", DOC_KEY).maybeSingle();
+  const antes = cuenta(actual?.data);
+  const ahora = cuenta(doc);
+  if (antes > 0 && ahora < antes / 2) {
+    throw new Error(`no se sube ${DOC_KEY}: trae ${ahora} partidos y en Supabase hay ${antes} (¿BeSoccer bloquea? se queda lo de antes)`);
+  }
 
   const { error } = await supabase.from("app_documents").upsert(
     {
