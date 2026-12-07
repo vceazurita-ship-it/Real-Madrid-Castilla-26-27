@@ -23,7 +23,13 @@
  *    balones largos…) no se da por minuto: sólo con el partido completo.
  *
  * Con el deslizador al final no se usa nada de esto: se enseñan las cifras
- * oficiales tal cual (`cifrasAlMinuto` devuelve null).
+ * oficiales tal cual (`cifrasDelTramo` devuelve null).
+ *
+ * TRAMOS (07/12/2026, el analista: «que se tenga en cuenta también desde dónde
+ * inicio, no sólo se mueva el final»): las cifras de un tramo DESDE → HASTA.
+ * Las cuentas son lo acumulado al hasta menos lo acumulado al desde (con el
+ * mismo ajuste de arriba, así 1.ª + 2.ª = el partido); las tasas se rehacen con
+ * el numerador y el denominador del tramo, y sin muestra no se dan.
  *
  * Cuentas puras, sin React.
  */
@@ -157,7 +163,7 @@ export function minutajeDe(doc: DocPartido | null | undefined): Minutaje | null 
 }
 
 /* ------------------------------------------------------------------ */
-/*  LAS CIFRAS HASTA EL MINUTO t                                        */
+/*  LAS CIFRAS DE UN TRAMO (DESDE → HASTA)                              */
 /* ------------------------------------------------------------------ */
 
 const numero = (v: Celda | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -189,16 +195,27 @@ function ajustado(oficial: number | null, hasta: number, total: number, t: numbe
   return oficial === 0 ? 0 : (oficial * t) / fin;
 }
 
-/** Una tasa (de 0 a 1 o un cociente) de los eventos hasta t, llevada a la oficial con la razón del partido entero. */
-function tasa(oficial: number | null, num: number, den: number, numTotal: number, denTotal: number, tope?: number): number | null {
-  if (oficial == null || den <= 0) return null;
+/**
+ * Una tasa (de 0 a 1 o un cociente) con el numerador y el denominador del
+ * tramo, llevada a la oficial con la razón del partido entero. Sin muestra
+ * (denominador por debajo de `minimo`), null: no se enseña.
+ */
+function tasa(oficial: number | null, num: number, den: number, numTotal: number, denTotal: number, minimo: number, tope?: number): number | null {
+  if (oficial == null || den < Math.max(1, minimo)) return null;
   const ahora = num / den;
   const entera = denTotal > 0 ? numTotal / denTotal : 0;
   const v = entera > 0 ? (ahora * oficial) / entera : ahora;
   return tope != null ? Math.min(tope, v) : v;
 }
 
-/** Las cifras que se dan por minuto (en el cara a cara y en el campo de Opta). El resto, sólo con el partido completo. */
+/**
+ * Lo que hace falta de muestra en un tramo para dar una tasa: acierto con 10
+ * pases o más, duelos con 6, aéreos con 4 y PPDA con 4 acciones defensivas; la
+ * posesión, con 10 pases entre los dos.
+ */
+export const MUESTRA = { pases: 10, duelos: 6, aereos: 4, defensivas: 4 } as const;
+
+/** Las cifras que se dan por tramo (en el cara a cara y en el campo de Opta). El resto, sólo con el partido completo. */
 export const POR_MINUTO = [
   "Goal",
   "GA",
@@ -226,29 +243,40 @@ export const POR_MINUTO = [
   "Aerial%",
 ] as const;
 
-/** Las que son cuentas (crecen con los minutos): con el deslizador movido, la media se lleva a la misma altura del partido. */
+/** Las que son cuentas (crecen con los minutos): con un tramo, la media se lleva a su duración. */
 export const CONTADORES = new Set(["Goal", "GA", "ExpG", "ExpGAg", "ShtIncBl", "ShotsAg", "SOG", "SOGAg", "TouchOpBox", "PsAtt", "Chance", "KeyPass", "Crosses", "Corners", "CrnrWon", "Recovery", "PosWonA3rd", "PsLostD3"]);
 
-/** Las de la pantalla que NO se pueden dar por minuto (se ocultan con el deslizador movido). */
+/** Las de la pantalla que NO se pueden dar por tramo (se ocultan con el deslizador movido). */
 export const SOLO_PARTIDO_COMPLETO = "secuencias que acaban en el último tercio, pases por secuencia, balones al hueco y balones largos";
 
+/** Las cuentas propias (sin las de en contra, que son las del otro). */
+const CUENTAS = ["Goal", "ExpG", "ShtIncBl", "TouchOpBox", "PsAtt", "Recovery", "PosWonA3rd", "SOG", "Chance", "KeyPass", "Crosses", "Corners", "CrnrWon", "PsLostD3"] as const;
+
 /**
- * Las cifras de cada equipo hasta el minuto t (tiempo de juego), con las
- * mismas claves que `opta:partidos`. null si t es el final: entonces mandan las
- * oficiales tal cual.
+ * Lo acumulado de cada cuenta en el minuto t: 0 en el 0′ y la cifra oficial
+ * al final. Los enteros, redondeados aquí, para que dos tramos seguidos sumen
+ * lo mismo que el tramo entero (1.ª + 2.ª = el partido).
  */
-export function cifrasAlMinuto(m: Minutaje, t: number, oficial: Record<Lado, Fila>): Record<Lado, Record<string, number | null>> | null {
-  if (t >= m.fin) return null;
-  const c = crudasEntre(m.p, 0, t);
-  const tot = m.total;
+function acumulado(m: Minutaje, t: number, oficial: Record<Lado, Fila>): Record<Lado, Record<string, number | null>> {
   const out: Record<Lado, Record<string, number | null>> = { L: {}, V: {} };
+  const c = t > 0 && t < m.fin ? crudasEntre(m.p, 0, t) : null;
   const ent = (v: number | null) => (v == null ? null : Math.round(v));
   for (const lado of ["L", "V"] as Lado[]) {
     const o = oficial[lado];
-    const x = c[lado];
-    const X = tot[lado];
     const ofi = (k: string) => numero(o[k]);
     const r = out[lado];
+    if (t <= 0) {
+      for (const k of CUENTAS) r[k] = ofi(k) == null ? null : 0;
+      continue;
+    }
+    if (!c) {
+      /* El final: la oficial tal cual (los goles, los del evento a evento si Opta no los da). */
+      for (const k of CUENTAS) r[k] = ofi(k);
+      if (r.Goal == null) r.Goal = m.total[lado].goles;
+      continue;
+    }
+    const x = c[lado];
+    const X = m.total[lado];
     /* Lo que está en los tramos de 5′; sin tramos, lo contado ajustado. */
     const deTramos = (k: string, f: (cc: Crudas) => number, entero: boolean) => {
       const v = porTramos(m, lado, t, k, f) ?? ajustado(ofi(k), f(x), f(X), t, m.fin);
@@ -268,21 +296,79 @@ export function cifrasAlMinuto(m: Minutaje, t: number, oficial: Record<Lado, Fil
     r.Corners = ent(ajustado(ofi("Corners"), x.corners, X.corners, t, m.fin));
     r.CrnrWon = ent(ajustado(ofi("CrnrWon"), x.corners, X.corners, t, m.fin));
     r.PsLostD3 = ent(ajustado(ofi("PsLostD3"), x.perdidasD3, X.perdidasD3, t, m.fin));
-    r["Pass%"] = tasa(ofi("Pass%"), x.pasesOk, x.pases, X.pasesOk, X.pases, 1);
-    r["Ps%InA3rd"] = tasa(ofi("Ps%InA3rd"), x.a3ok, x.a3, X.a3ok, X.a3, 1);
-    r["Aerial%"] = tasa(ofi("Aerial%"), x.aereosOk, x.aereos, X.aereosOk, X.aereos, 1);
-    r["Duel%"] = tasa(ofi("Duel%"), x.duelosOk, x.duelos, X.duelosOk, X.duelos, 1);
-    /* PPDA: pases del rival en su campo por acción defensiva nuestra (lo de la Sala), con poca muestra no se da. */
-    r.PPDA = x.defensivas >= 4 ? tasa(ofi("PPDA"), x.pasesRivalSuCampo, x.defensivas, X.pasesRivalSuCampo, X.defensivas) : null;
   }
-  /* La posesión: el reparto de los pases hasta t, llevado al oficial; los dos suman el 100 %. */
+  return out;
+}
+
+/** El tramo en el partido: desde ≥ 0, hasta ≤ final y al menos un minuto entre los dos. ¿Es el partido completo? */
+export function normalizaTramo(m: Minutaje, desde: number | null | undefined, hasta: number | null | undefined) {
+  const h = Math.round(Math.min(m.fin, Math.max(1, hasta == null || !Number.isFinite(hasta) ? m.fin : hasta)));
+  const d = Math.round(Math.max(0, Math.min(h - 1, desde == null || !Number.isFinite(desde) ? 0 : desde)));
+  return { desde: d, hasta: h, completo: d <= 0 && h >= m.fin };
+}
+
+/**
+ * Las cifras de cada equipo entre dos minutos (tiempo de juego), con las
+ * mismas claves que `opta:partidos`. Las cuentas, lo acumulado al HASTA menos
+ * lo acumulado al DESDE; las tasas, con el numerador y el denominador del
+ * tramo (no restando porcentajes) y sólo con muestra. null si el tramo es el
+ * partido completo: entonces mandan las oficiales tal cual.
+ */
+export function cifrasDelTramo(m: Minutaje, desde: number, hasta: number, oficial: Record<Lado, Fila>): Record<Lado, Record<string, number | null>> | null {
+  const t = normalizaTramo(m, desde, hasta);
+  if (t.completo) return null;
+  const A = acumulado(m, t.hasta, oficial);
+  const B = acumulado(m, t.desde, oficial);
+  const x = crudasEntre(m.p, t.desde, t.hasta >= m.fin ? Infinity : t.hasta);
+  const out: Record<Lado, Record<string, number | null>> = { L: {}, V: {} };
+  for (const lado of ["L", "V"] as Lado[]) {
+    const r = out[lado];
+    for (const k of CUENTAS) {
+      const a = A[lado][k];
+      const b = B[lado][k];
+      r[k] = a == null || b == null ? null : Math.max(0, a - b);
+    }
+    const o = oficial[lado];
+    const ofi = (k: string) => numero(o[k]);
+    const c = x[lado];
+    const X = m.total[lado];
+    r["Pass%"] = tasa(ofi("Pass%"), c.pasesOk, c.pases, X.pasesOk, X.pases, MUESTRA.pases, 1);
+    r["Ps%InA3rd"] = tasa(ofi("Ps%InA3rd"), c.a3ok, c.a3, X.a3ok, X.a3, MUESTRA.pases, 1);
+    r["Aerial%"] = tasa(ofi("Aerial%"), c.aereosOk, c.aereos, X.aereosOk, X.aereos, MUESTRA.aereos, 1);
+    r["Duel%"] = tasa(ofi("Duel%"), c.duelosOk, c.duelos, X.duelosOk, X.duelos, MUESTRA.duelos, 1);
+    /* PPDA: pases del rival en su campo por acción defensiva nuestra (lo de la Sala). */
+    r.PPDA = tasa(ofi("PPDA"), c.pasesRivalSuCampo, c.defensivas, X.pasesRivalSuCampo, X.defensivas, MUESTRA.defensivas);
+  }
+  /*
+  | Duelos y aéreos: cada uno lo gana uno de los dos, así que, si las oficiales
+  | suman el 100 %, el tramo se reparte igual: la parte de los ganados de cada
+  | uno en el tramo, con la diferencia del partido entero con la oficial (los
+  | dos suman el 100 % también en el tramo).
+  */
+  const reparte = (k: "Duel%" | "Aerial%", gana: (c: Crudas) => number, minimo: number) => {
+    const oL = numero(oficial.L[k]);
+    const oV = numero(oficial.V[k]);
+    if (oL == null || oV == null || Math.abs(oL + oV - 1) > 0.02) return;
+    const gL = gana(x.L), gV = gana(x.V);
+    const GL = gana(m.total.L), GV = gana(m.total.V);
+    if (gL + gV < minimo || GL + GV <= 0) {
+      out.L[k] = null;
+      out.V[k] = null;
+      return;
+    }
+    const L = Math.min(1, Math.max(0, gL / (gL + gV) + (oL - GL / (GL + GV))));
+    out.L[k] = L;
+    out.V[k] = 1 - L;
+  };
+  reparte("Duel%", (c) => c.duelosOk, MUESTRA.duelos);
+  reparte("Aerial%", (c) => c.aereosOk, MUESTRA.aereos);
+  /* La posesión: el reparto de los pases del tramo, con la diferencia del partido entero entre ese reparto y la posesión oficial. */
   const pL = numero(oficial.L["Poss%"]);
   const pases = (l: Lado) => out[l].PsAtt ?? 0;
-  if (pL != null && pases("L") + pases("V") > 0) {
+  if (pL != null && pases("L") + pases("V") >= MUESTRA.pases) {
     const reparto = pases("L") / (pases("L") + pases("V"));
-    /* El reparto del partido entero con la misma base (los pases oficiales); la diferencia con la posesión oficial se mantiene. */
-    const oL = numero(oficial.L.PsAtt) ?? tot.L.pases;
-    const oV = numero(oficial.V.PsAtt) ?? tot.V.pases;
+    const oL = numero(oficial.L.PsAtt) ?? m.total.L.pases;
+    const oV = numero(oficial.V.PsAtt) ?? m.total.V.pases;
     const repartoTotal = oL + oV > 0 ? oL / (oL + oV) : 0.5;
     const L = Math.min(1, Math.max(0, reparto + (pL - repartoTotal)));
     out.L["Poss%"] = L;
@@ -301,22 +387,29 @@ export function cifrasAlMinuto(m: Minutaje, t: number, oficial: Record<Lado, Fil
   return out;
 }
 
-/** El marcador hasta t (goles de cada lado). */
-export function marcadorAl(m: Minutaje, t: number): Record<Lado, number> {
+/** Las cifras hasta el minuto t (el tramo 0′ → t). */
+export const cifrasAlMinuto = (m: Minutaje, t: number, oficial: Record<Lado, Fila>) => cifrasDelTramo(m, 0, t, oficial);
+
+/** Los goles de cada lado en el tramo (desde, hasta]; con desde en el 0′, también los del 0′. */
+export function marcadorEntre(m: Minutaje, desde: number, hasta: number): Record<Lado, number> {
   const g = { L: 0, V: 0 };
-  for (const h of m.hitos) if (h.tipo === "gol" && h.t <= t) g[h.lado]++;
+  for (const h of m.hitos) if (h.tipo === "gol" && (desde <= 0 ? h.t >= 0 : h.t > desde) && h.t <= hasta) g[h.lado]++;
   return g;
 }
 
+/** El marcador hasta t (goles de cada lado). */
+export const marcadorAl = (m: Minutaje, t: number) => marcadorEntre(m, 0, t);
+
 /**
- * Las filas de `opta:partidos` con el partido cortado en el minuto t: las dos
- * del partido llevan las cifras hasta t (sin las que no se pueden dar por
- * minuto) y las de los otros partidos, sus cuentas a la misma altura (por la
- * parte jugada, t / final), para que la media de la raya y del color compare
- * lo mismo. Con t en el final, las filas tal cual.
+ * Las filas de `opta:partidos` con el partido cortado en un tramo: las dos del
+ * partido llevan las cifras del tramo (sin las que no se pueden dar por tramo)
+ * y las de los otros partidos, sus cuentas en la proporción de la duración del
+ * tramo (minutos del tramo / final), para que la media de la raya y del color
+ * compare lo mismo. Con el partido completo, las filas tal cual.
  */
-export function filasAlMinuto<F extends Fila>(filas: F[], partido: string, m: Minutaje, t: number): F[] {
-  if (t >= m.fin) return filas;
+export function filasDelTramo<F extends Fila>(filas: F[], partido: string, m: Minutaje, desde: number, hasta: number): F[] {
+  const t = normalizaTramo(m, desde, hasta);
+  if (t.completo) return filas;
   const del = filas.filter((f) => String(f.partido ?? "") === partido);
   const ladoDe = (f: Fila): Lado | null => (String(f.teamId) === m.p.local.teamId ? "L" : String(f.teamId) === m.p.visitante.teamId ? "V" : null);
   const oficial: Partial<Record<Lado, Fila>> = {};
@@ -325,9 +418,9 @@ export function filasAlMinuto<F extends Fila>(filas: F[], partido: string, m: Mi
     if (l) oficial[l] = f;
   }
   if (!oficial.L || !oficial.V) return filas;
-  const cifras = cifrasAlMinuto(m, t, { L: oficial.L, V: oficial.V });
+  const cifras = cifrasDelTramo(m, t.desde, t.hasta, { L: oficial.L, V: oficial.V });
   if (!cifras) return filas;
-  const parte = Math.max(0, Math.min(1, t / m.fin));
+  const parte = Math.max(0, Math.min(1, (t.hasta - t.desde) / m.fin));
   return filas.map((f) => {
     if (String(f.partido ?? "") === partido) {
       const l = ladoDe(f);
@@ -344,3 +437,6 @@ export function filasAlMinuto<F extends Fila>(filas: F[], partido: string, m: Mi
     return escalada as F;
   });
 }
+
+/** Las filas hasta el minuto t (el tramo 0′ → t). */
+export const filasAlMinuto = <F extends Fila>(filas: F[], partido: string, m: Minutaje, t: number) => filasDelTramo(filas, partido, m, 0, t);

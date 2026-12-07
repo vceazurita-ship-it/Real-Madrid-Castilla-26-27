@@ -23,7 +23,7 @@
  * comparten entre las piezas (`hooks/useDocsOpta.ts`).
  */
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, Hourglass, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Video } from "lucide-react";
 import { leeEventos } from "@/lib/opta-directo-mapas";
@@ -50,7 +50,7 @@ import { PanelCampograma } from "@/components/data/PanelCampograma";
 import { CampoOpta } from "@/components/data/CampoOpta";
 import { RelievePartido } from "@/components/data/RelievePartido";
 import { useAdmin } from "@/hooks/useAdmin";
-import { DOCS_OPTA, aObjetos, traeOpta, type TablaOpta } from "@/lib/opta";
+import { aObjetos } from "@/lib/opta";
 import { useCalendarioCastilla } from "@/components/data/SelloJornada";
 import { Hueso } from "@/components/ui/estados";
 import { SelloFuente } from "@/components/ui/SelloFuente";
@@ -63,8 +63,9 @@ import { CASTILLA_WYSCOUT, castillaWyscout, emparejaPartidos, enlaceConPartido, 
 import { partidoEnlazado, usePartidoDeLaUrl } from "@/lib/partido-enlazado";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { ZonasRemateRival } from "@/components/data/ZonasRemateRival";
-import { MinutoPartido } from "@/components/data/MinutoPartido";
-import { etiquetaMinuto, filasAlMinuto, marcadorAl, minutajeDe, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
+import { MinutoPartido, tramoEnFrase, type Tramo } from "@/components/data/MinutoPartido";
+import { AvisoWyscoutTramo, escribeTramoEnUrl, marcadorDelCampo, nombresDelMinutaje, useConDirecto, useDatosDelTramo, useDocDirecto, useTramo, type DocDirecto } from "@/components/data/TramoOpta";
+import { minutajeDe, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
 import type { DocPartido } from "@/lib/sala/modelo";
 
 /**
@@ -229,21 +230,12 @@ export function PanelPostPartido({
   | directo (el mismo documento que el relieve, bajado una vez) y el minuto, que
   | va en la dirección (?min=, minuto de juego) para compartir. Sin ?min= o al
   | final, el partido completo con las cifras oficiales.
+  | Y después: «que se tenga en cuenta también desde dónde inicio». Un tramo
+  | DESDE → HASTA (?desde= y ?min=, o ?hasta=); por defecto 0′ → final.
   */
   const directo = useDocDirecto(visto?.opta ? visto.clave : null);
   const minutaje = useMemo(() => minutajeDe(directo.doc as DocPartido | null | undefined), [directo.doc]);
-  const minDeUrl = useSyncExternalStore(suscribeUrl, leeMinDeUrl, sinMin);
-  const [movido, setMovido] = useState<{ clave: string; t: number | null } | null>(null);
-  const minutoCrudo = movido ? (movido.clave === visto?.clave ? movido.t : null) : minDeUrl === "" ? null : Number(minDeUrl);
-  const minuto = minutaje && minutoCrudo != null && Number.isFinite(minutoCrudo) && minutoCrudo < minutaje.fin ? Math.max(0, Math.round(minutoCrudo)) : null;
-  const alMinuto = useCallback(
-    (t: number | null) => {
-      if (!visto) return;
-      setMovido({ clave: visto.clave, t });
-      escribeMinEnUrl(t);
-    },
-    [visto],
-  );
+  const { tramo, alTramo } = useTramo(visto?.opta ? visto.clave : null, minutaje);
 
   /* Lo de Wyscout para el campograma: la temporada de liga y la de la categoría. */
   const nuestrosW = useMemo(() => castillaWyscout(wyscout, temporada), [wyscout, temporada]);
@@ -347,9 +339,8 @@ export function PanelPostPartido({
             valor={visto.clave}
             alCambiar={(clave) => {
               setElegido(clave);
-              /* Otro partido abre en su final: el minuto de la dirección era del anterior. */
-              setMovido({ clave, t: null });
-              escribeMinEnUrl(null);
+              /* Otro partido abre en su final (useTramo vuelve al partido completo): el tramo de la dirección era del anterior. */
+              escribeTramoEnUrl(null, null);
             }}
             className="min-w-0 max-w-full max-sm:w-full"
             opciones={lista.map((p) => ({ clave: p.clave, nombre: etiqueta(p) }))}
@@ -436,7 +427,7 @@ export function PanelPostPartido({
           lee el cuerpo técnico (16/11/2026: antes iba detrás del 3D). */}
       {visto.opta && datos && (
         <div id="pp-opta" className="scroll-mt-24">
-          <BloqueOpta datos={datos} partido={visto} hasta={hasta} minutaje={minutaje} minuto={minuto} alMinuto={alMinuto} />
+          <BloqueOpta datos={datos} partido={visto} hasta={hasta} minutaje={minutaje} tramo={tramo} alTramo={alTramo} />
         </div>
       )}
 
@@ -470,14 +461,7 @@ export function PanelPostPartido({
           {/* 26/11/2026 (el analista): a la vista y como el de Opta, las cifras de Wyscout a la izquierda y el campo a la derecha. */}
           <div className="min-w-0">
               {/* 07/12/2026: Wyscout sólo da el partido entero; con el deslizador de Opta movido, se dice en una línea. */}
-              {minuto != null && minutaje && (
-                <p className="mb-3 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-1.5 text-[12px] leading-snug text-amber-200/90" role="note">
-                  <Timer size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
-                  <span className="min-w-0">
-                    Wyscout: partido completo (no da minutos). Lo de Opta de arriba va hasta el {etiquetaMinuto(minutaje, minuto)}.
-                  </span>
-                </p>
-              )}
+              {tramo && minutaje && <AvisoWyscoutTramo m={minutaje} tramo={tramo} className="mb-3" />}
               {visto.opta && (
                 <p className="mb-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] leading-snug text-white/70">
                   Cifras de Wyscout: cuenta distinto que Opta (el cara a cara de arriba), así que xG, posesión o pases no coinciden. Aquí se comparan sólo con nuestra media de Wyscout.
@@ -758,77 +742,23 @@ function LecturaCara({ datos, partido, rival }: { datos: DatosOpta; partido: str
 }
 
 /** El cara a cara, el momentum y los remates de los dos, del partido de Opta. */
-/*
-| OPTA DEL ÚLTIMO PARTIDO, SIN ESPERAR A LA DESCARGA (07/12/2026).
-|
-| El analista: «todo lo de Opta del último partido nuestro debería aparecer
-| ya». Los documentos de la temporada (opta:partidos…) se bajan la mañana
-| siguiente (o el lunes); el directo (opta:directo:<partido>) lo tiene en cuanto
-| acaba, con las mismas claves de equipo y la mitad de las cifras. Si un
-| partido del Castilla acabado está en el directo y no en la temporada, sus
-| dos filas (equipo × partido) se añaden con lo que traiga: el cara a cara, el
-| marcador y las claves salen ya; lo que no trae (remates, acción a acción) no
-| se pinta hasta la descarga. Cuando la temporada lo trae, manda la temporada.
-*/
-function useConDirecto(datos: DatosOpta | null): DatosOpta | null {
-  const [extra, setExtra] = useState<Record<string, unknown>[]>([]);
-  const ultimaTemporada = useMemo(() => {
-    let u = "";
-    for (const f of datos?.partidos ?? []) if (f.teamId === CASTILLA_OPTA && String(f.fecha ?? "") > u) u = String(f.fecha ?? "");
-    return u.slice(0, 10);
-  }, [datos]);
-  useEffect(() => {
-    if (!datos || !ultimaTemporada) return;
-    let vivo = true;
-    void (async () => {
-      const archivo = await traeOpta<{ partidos?: { partido: string; fecha: string; equipos?: string[]; estado?: string }[] }>("opta:directo:archivo");
-      const nuevos = (archivo?.partidos ?? [])
-        .filter((p) => (p.equipos ?? []).includes(NOMBRE_CASTILLA_DIRECTO) && /played|full/i.test(String(p.estado ?? "")) && String(p.fecha).slice(0, 10) > ultimaTemporada)
-        .slice(0, 3);
-      const filas: Record<string, unknown>[] = [];
-      for (const p of nuevos) {
-        const doc = await traeOpta<{ fecha?: string; equipos?: TablaOpta }>(DOCS_OPTA.directo(p.partido));
-        const dos = aObjetos(doc?.equipos);
-        if (dos.length !== 2) continue;
-        const fecha = String(doc?.fecha ?? p.fecha);
-        dos.forEach((f, i) => {
-          const o = dos[1 - i];
-          const contra = (k: string) => (typeof o[k] === "number" ? o[k] : null);
-          filas.push({ ...f, fecha, deDirecto: true, GA: contra("Goal"), ExpGAg: contra("ExpG"), ShotsAg: contra("Shot"), SOGAg: contra("SOG") });
-        });
-      }
-      if (vivo) setExtra(filas);
-    })();
-    return () => {
-      vivo = false;
-    };
-  }, [datos, ultimaTemporada]);
-  return useMemo(() => {
-    if (!datos || !extra.length) return datos;
-    const ya = new Set(datos.partidos.map((f) => String(f.partido ?? "")));
-    const nuevas = extra.filter((f) => !ya.has(String(f.partido ?? "")));
-    return nuevas.length ? { ...datos, partidos: [...datos.partidos, ...(nuevas as DatosOpta["partidos"])] } : datos;
-  }, [datos, extra]);
-}
-
-const NOMBRE_CASTILLA_DIRECTO = "Real Madrid II";
 
 function BloqueOpta({
   datos,
   partido,
   hasta,
   minutaje,
-  minuto,
-  alMinuto,
+  tramo,
+  alTramo,
 }: {
   datos: DatosOpta;
   partido: PartidoPost;
   hasta?: string;
   /** 07/12/2026: el evento a evento del partido (null si el directo aún no lo tiene: sin deslizador). */
   minutaje: Minutaje | null;
-  /** El minuto del deslizador; null, el partido completo. */
-  minuto: number | null;
-  alMinuto: (t: number | null) => void;
+  /** El tramo del deslizador; null, el partido completo. */
+  tramo: Tramo | null;
+  alTramo: (t: Tramo) => void;
 }) {
   const p = partido.opta!;
   const id = partido.clave;
@@ -844,24 +774,8 @@ function BloqueOpta({
   | partidos (la media) sus cuentas a la misma altura; al final, tal cual.
   | Diferido para que arrastrar no se trabe.
   */
-  const minutoDiferido = useDeferredValue(minuto);
-  const datosAlMinuto = useMemo(
-    () => (minutaje && minutoDiferido != null ? { ...datos, partidos: filasAlMinuto(datos.partidos, id, minutaje, minutoDiferido) } : datos),
-    [datos, id, minutaje, minutoDiferido],
-  );
-  const nuestroLado = minutaje?.p.nuestro ?? "L";
-  const golesAlMinuto = minutaje && minuto != null ? marcadorAl(minutaje, minuto) : null;
-  const marcadorCampo = golesAlMinuto
-    ? `${golesAlMinuto[nuestroLado]}-${golesAlMinuto[nuestroLado === "L" ? "V" : "L"]}`
-    : partido.gf != null && partido.gc != null
-      ? `${partido.gf}-${partido.gc}`
-      : undefined;
-  const nombresMinuto = minutaje
-    ? {
-        L: minutaje.p.nuestro === "L" ? "Castilla" : cortoRival(minutaje.p.local.nombre),
-        V: minutaje.p.nuestro === "V" ? "Castilla" : cortoRival(minutaje.p.visitante.nombre),
-      }
-    : null;
+  const { datosTramo: datosAlMinuto, tramoDiferido } = useDatosDelTramo(datos, id, minutaje, tramo);
+  const marcadorCampo = marcadorDelCampo(minutaje, tramo, partido.gf, partido.gc);
 
   return (
     <Bloque
@@ -885,18 +799,18 @@ function BloqueOpta({
       | Lado a lado desde 1280 px; en tablet y móvil, el campo debajo.
       */}
       {/* 07/12/2026 (el analista): el deslizador de minuto, encima del cara a cara y del campo. */}
-      {minutaje && nombresMinuto && <MinutoPartido m={minutaje} t={minuto ?? minutaje.fin} alCambiar={alMinuto} nombres={nombresMinuto} />}
+      {minutaje && <MinutoPartido m={minutaje} desde={tramo?.desde ?? 0} hasta={tramo?.hasta ?? minutaje.fin} alCambiar={alTramo} nombres={nombresDelMinutaje(minutaje)} />}
       <div className="mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
         <div className="min-w-0">
-          <CaraACara datos={datosAlMinuto} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia />
+          <CaraACara datos={datosAlMinuto ?? datos} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia />
         </div>
         <CampoOpta
-          datos={datosAlMinuto}
+          datos={datosAlMinuto ?? datos}
           partido={id}
           rival={lados[1].n}
           marcador={marcadorCampo}
           fecha={partido.fecha}
-          hastaMinuto={minutaje && minutoDiferido != null ? etiquetaMinuto(minutaje, minutoDiferido) : undefined}
+          tramo={minutaje && tramoDiferido ? tramoEnFrase(minutaje, tramoDiferido.desde, tramoDiferido.hasta) : undefined}
         />
       </div>
       {!cargando && <GolesDelPartidoEnVideo goles={delPartido.filter((r) => r.gol)} />}
@@ -1141,40 +1055,6 @@ function xgDelPartido(datos: DatosOpta | null, partido: string): Record<string, 
 | Castilla a la izquierda y primero en el marcador (`nuestroALaIzquierda`),
 | en el mismo orden que el cara a cara. Se monta al pulsar.
 */
-type DocDirecto = { eventos?: TablaOpta; equipos?: TablaOpta } & Record<string, unknown>;
-
-/*
-| EL DIRECTO DEL PARTIDO, UNA SOLA BAJADA (07/12/2026): lo leen el relieve y el
-| deslizador de minuto. `undefined` mientras llega (o si es de otro partido),
-| null si no está. `recargar` lo vuelve a pedir (el relieve, tras pedirlo a Opta).
-*/
-function useDocDirecto(partido: string | null): { doc: DocDirecto | null | undefined; recargar: () => void } {
-  const [leido, setLeido] = useState<{ clave: string; vuelta: number; doc: DocDirecto | null } | null>(null);
-  const [vuelta, setVuelta] = useState(0);
-  useEffect(() => {
-    if (!partido) return;
-    let vivo = true;
-    void traeOpta<DocDirecto>(DOCS_OPTA.directo(partido)).then((d) => {
-      if (vivo) setLeido({ clave: partido, vuelta, doc: d });
-    });
-    return () => {
-      vivo = false;
-    };
-  }, [partido, vuelta]);
-  const recargar = useCallback(() => setVuelta((n) => n + 1), []);
-  return { doc: partido && leido?.clave === partido ? leido.doc : undefined, recargar };
-}
-
-/* El minuto de la dirección (?min=): se lee sin suscripción (lo que se mueve después lo lleva el estado). */
-const suscribeUrl = () => () => {};
-const leeMinDeUrl = () => new URLSearchParams(window.location.search).get("min") ?? "";
-const sinMin = () => "";
-function escribeMinEnUrl(t: number | null) {
-  const url = new URL(window.location.href);
-  if (t == null) url.searchParams.delete("min");
-  else url.searchParams.set("min", String(t));
-  window.history.replaceState(window.history.state, "", url.toString());
-}
 
 function RelieveDelPartido({ partido, doc, recargar, xgFinal }: { partido: string; doc: DocDirecto | null | undefined; recargar: () => void; xgFinal?: Record<string, number> }) {
   const [pedido, setPedido] = useState(false);

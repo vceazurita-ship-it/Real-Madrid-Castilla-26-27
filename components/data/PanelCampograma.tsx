@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { LayoutGrid, Scale } from "lucide-react";
 
 import { Notice, Panel } from "@/components/abp/ui";
@@ -46,6 +46,7 @@ export function PanelCampograma({
   otro = null,
   fijo,
   cara = false,
+  conPartido,
 }: {
   /** Nuestras filas de la temporada elegida. */
   nuestros: FilaPartido[];
@@ -69,6 +70,13 @@ export function PanelCampograma({
    * cuánto cambia) y el campo del partido a la derecha, como el bloque de Opta.
    */
   cara?: boolean;
+  /**
+   * 07/12/2026 (el analista, el minuto a minuto también aquí): lo que va encima
+   * del campograma cuando se mira UN partido (no la temporada entera) en el
+   * selector propio: el tramo y el campo de Opta de ese partido
+   * (`TramoOptaDelPartido`). Con `fijo` no se usa (ya lo pone «El partido»).
+   */
+  conPartido?: (partido: FilaPartido) => ReactNode;
 }) {
   const [momento, setMomento] = useState<MomentoJuego>("con");
 
@@ -298,6 +306,9 @@ export function PanelCampograma({
 
         <span className="text-[11px] text-white/35">{meta.pregunta}</span>
       </div>
+
+      {/* 07/12/2026: un partido elegido → su tramo y su campo de Opta, encima del de Wyscout. */}
+      {!fijo && conPartido && partido && !nosotrosEnteros ? conPartido(partido) : null}
 
       <div className="mt-5">
         <Panel

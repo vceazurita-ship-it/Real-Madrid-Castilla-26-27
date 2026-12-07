@@ -134,6 +134,7 @@ import {
 import { BateriaDePreguntas } from "@/components/data/preguntas";
 import { PanelAbpPropio } from "@/components/data/PanelAbpPropio";
 import { PanelCampograma } from "@/components/data/PanelCampograma";
+import { TramoOptaDelPartido } from "@/components/data/TramoOpta";
 import { PendienteFuente } from "@/components/ui/PendienteFuente";
 import { PanelPostPartido } from "@/components/data/PanelPostPartido";
 import { esAreaOpta, PanelAreaOpta, type AreaOpta } from "@/components/data/AreasOpta";
@@ -2166,6 +2167,8 @@ export default function DataAnalisisPage() {
                     equipos={equiposLiga.length}
                     temporada={laQueMando}
                     otro={otroCampo}
+                    /* 07/12/2026 (el analista): con un partido elegido, el minuto a minuto de Opta encima (Wyscout no da minutos). */
+                    conPartido={(p) => <TramoOptaDelPartido partido={p} wyscout={partidos} temporada={laQueMando} />}
                   />
                 )}
 

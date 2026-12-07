@@ -56,15 +56,15 @@ export function CampoOpta({
   rival,
   marcador,
   fecha,
-  hastaMinuto,
+  tramo,
 }: {
   datos: DatosOpta;
   partido: string;
   rival: string;
   marcador?: string;
   fecha?: string;
-  /** 07/12/2026: con el deslizador de minuto movido, «45′»: las cifras van hasta ahí (y la media, a la misma altura). */
-  hastaMinuto?: string;
+  /** 07/12/2026: con el deslizador movido, el nombre del tramo («Del 60′ al 75′», «2.ª parte»): las cifras son sólo de esos minutos (y la media, en su proporción). */
+  tramo?: string;
 }) {
   const [momento, setMomento] = useState<"con" | "sin">("con");
 
@@ -102,10 +102,10 @@ export function CampoOpta({
           ]}
         />
         <span className="text-[11px] text-white/45">
-          Color: frente a nuestra media en Opta{hastaMinuto ? " a la misma altura del partido" : ""} · ataca hacia la derecha
+          Color: frente a nuestra media en Opta{tramo ? " en proporción a los minutos del tramo" : ""} · ataca hacia la derecha
         </span>
       </div>
-      <Campograma fichas={fichas} lado="partido" titulo={`vs ${rival}${marcador ? ` · ${marcador}` : ""}`} subtitulo={`${fecha ? `${fechaCorta(fecha)} · ` : ""}Opta${hastaMinuto ? ` · hasta el ${hastaMinuto}` : ""}`} />
+      <Campograma fichas={fichas} lado="partido" titulo={`vs ${rival}${marcador ? ` · ${marcador}` : ""}`} subtitulo={`${fecha ? `${fechaCorta(fecha)} · ` : ""}Opta${tramo ? ` · ${tramo.charAt(0).toLowerCase()}${tramo.slice(1)}` : ""}`} />
     </div>
   );
 }
