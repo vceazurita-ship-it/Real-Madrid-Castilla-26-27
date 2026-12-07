@@ -215,7 +215,9 @@ export function EstadoJornada({
   const cuando = jornada.resultadosEn ? hace(jornada.resultadosEn, ahora) : "";
 
   const deDonde =
-    jornada.origenResultados === "besoccer"
+    jornada.origenResultados === "opta"
+      ? "Opta"
+      : jornada.origenResultados === "besoccer"
       ? "BeSoccer"
       : jornada.origenResultados === "mano"
         ? "puestos a mano"

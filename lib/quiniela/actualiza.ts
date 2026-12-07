@@ -1,5 +1,6 @@
 import { readDoc, writeDoc } from "@/lib/docStore";
-import { traePaginaConFetch, traeResultados } from "./besoccer";
+import { traePaginaConFetch, traeResultados, type ResultadoPartido } from "./besoccer";
+import { juntaOpta, resultadosDeOpta, type PartidoOpta } from "./opta";
 import { sinCastilla } from "./migracion";
 import {
   JORNADAS,
@@ -24,6 +25,12 @@ import {
  * que está cerrado es el runner de GitHub, que fue donde se midió el 406 en
  * septiembre. Si algún día deja de contestar, esto lo dice —`bloqueado`— y el
  * camino del ordenador del club sigue ahí.
+ *
+ * 07/12/2026: **Opta primero** (el analista: «que salga de Opta, que lo tenemos
+ * en directo y no da error»). Los partidos que el directo ya guardó
+ * (`opta:directo:archivo` y el del día) se casan con la jornada en
+ * `lib/quiniela/opta.ts`; BeSoccer sólo para lo que falte y ya debería estar
+ * jugado. Desde el 02/12 BeSoccer sirve una página antirrobots.
  */
 
 const CLAVE = "quiniela";
@@ -80,7 +87,18 @@ export async function actualizaResultados(pedida?: number): Promise<ParteActuali
 
   /* Sólo lo que de verdad cambia este pase: al final se aplica sobre el
      documento recién leído, no sobre la copia de hace un minuto. */
-  const puestos: { jornada: number; indice: number; signo: Signo }[] = [];
+  const puestos: { jornada: number; indice: number; signo: Signo; origen: "opta" | "besoccer" }[] = [];
+
+  const optaDe = async (clave: string) => {
+    try {
+      const leido = await readDoc<{ partidos?: PartidoOpta[] }>(clave);
+      return leido.data?.partidos ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const deOpta = juntaOpta(await optaDe("opta:directo:archivo"), await optaDe("opta:directo"));
+  const hoy = hoyEnMadrid();
 
   let bloqueado = false;
 
@@ -109,20 +127,29 @@ export async function actualizaResultados(pedida?: number): Promise<ParteActuali
       continue;
     }
 
-    const lectura = await traeResultados(numero, traePaginaConFetch);
+    /* Opta primero; BeSoccer sólo si falta alguno que por fecha ya se ha jugado. */
+    const optaJornada = resultadosDeOpta(numero, deOpta);
 
-    if (lectura.bloqueado) {
-      bloqueado = true;
+    const faltan = optaJornada.filter((p) => !p.signo && p.nota === "no está en Opta");
 
-      jornadas.push({
-        jornada: numero,
-        escritos: 0,
-        detalle: [],
-        saltada: `BeSoccer no contesta desde el servidor (${[...new Set(lectura.estados)].join(", ")})`,
-      });
+    const ultimaFecha = partidosDe(numero).reduce((mayor, uno) => (uno.fecha > mayor ? uno.fecha : mayor), "");
 
-      continue;
+    let deBeSoccer: ResultadoPartido[] = [];
+
+    if (faltan.length > 0 && ultimaFecha <= hoy) {
+      const leida = await traeResultados(numero, traePaginaConFetch);
+
+      if (leida.bloqueado) bloqueado = true;
+      else deBeSoccer = leida.partidos;
     }
+
+    const lectura = {
+      partidos: optaJornada.map((p) =>
+        p.signo
+          ? { ...p, origen: "opta" as const }
+          : { ...(deBeSoccer.find((b) => b.indice === p.indice && b.signo) ?? p), origen: "besoccer" as const },
+      ),
+    };
 
     const resultados = [...(guardada.resultados ?? [])];
 
@@ -151,7 +178,7 @@ export async function actualizaResultados(pedida?: number): Promise<ParteActuali
 
       resultados[partido.indice] = partido.signo;
 
-      puestos.push({ jornada: numero, indice: partido.indice, signo: partido.signo });
+      puestos.push({ jornada: numero, indice: partido.indice, signo: partido.signo, origen: partido.origen });
 
       escritos += 1;
     }
@@ -162,7 +189,7 @@ export async function actualizaResultados(pedida?: number): Promise<ParteActuali
         jornada: numero,
         resultados,
         resultadosEn: new Date().toISOString(),
-        origenResultados: "besoccer",
+        origenResultados: puestos.some((uno) => uno.jornada === numero && uno.origen === "opta") ? "opta" : "besoccer",
       };
 
       cambios += escritos;
@@ -191,7 +218,7 @@ export async function actualizaResultados(pedida?: number): Promise<ParteActuali
       jugadores: ahora.data?.jugadores ?? doc.jugadores,
     });
 
-    for (const { jornada, indice, signo } of puestos) {
+    for (const { jornada, indice, signo, origen } of puestos) {
       const clave = String(jornada);
 
       const previa = fresco.jornadas[clave] ?? jornadaVacia(jornada);
@@ -207,7 +234,7 @@ export async function actualizaResultados(pedida?: number): Promise<ParteActuali
         jornada,
         resultados,
         resultadosEn: new Date().toISOString(),
-        origenResultados: "besoccer",
+        origenResultados: origen === "opta" ? "opta" : "besoccer",
       };
     }
 

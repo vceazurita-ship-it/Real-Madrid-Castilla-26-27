@@ -930,7 +930,7 @@ async function haceOpta() {
 async function haceQuiniela() {
   await empieza("quiniela");
 
-  apunta("Quiniela: mirando BeSoccer…");
+  apunta("Quiniela: mirando Opta (y BeSoccer si falta algo)…");
   const { codigo, texto } = await ejecuta(
     "quiniela",
     process.execPath,

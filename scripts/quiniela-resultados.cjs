@@ -1,5 +1,16 @@
 /**
- * LOS RESULTADOS DE LA QUINIELA, DE BESOCCER Y SOLOS.
+ * LOS RESULTADOS DE LA QUINIELA, DE OPTA (Y DE BESOCCER SI FALTA ALGO) Y SOLOS.
+ *
+ * 07/12/2026 (el analista: «que salga de Opta, que lo tenemos en directo y no
+ * da error»): primero se miran los partidos que el directo de Opta ya guardó
+ * (`opta:directo:archivo` y el índice del día `opta:directo`, casados con
+ * `lib/quiniela/opta.ts`); BeSoccer sólo para los que Opta no tenga y ya
+ * deberían estar jugados. Desde el 02/12 BeSoccer sirve una página
+ * antirrobots y la J15 se había quedado en 2 de 9.
+ *
+ *   --solo-opta  → sin BeSoccer (lo usa el vigía cada vez que Opta guarda algo)
+ *
+ * Lo de abajo es la historia de BeSoccer, que sigue de reserva:
  *
  * Lee de BeSoccer el 1-X-2 de los nueve partidos de la jornada y lo escribe en
  * el documento `quiniela` de Supabase. Con eso, el ranking y la parrilla de la
@@ -37,6 +48,7 @@ const { createClient } = require(path.join(RAIZ, "lib/datos/cliente.cjs")); /* c
 
 const { traeResultados } = require(path.join(RAIZ, "lib/quiniela/besoccer.ts"));
 const { CALENDARIO } = require(path.join(RAIZ, "lib/quiniela/calendario.ts"));
+const { resultadosDeOpta, juntaOpta } = require(path.join(RAIZ, "lib/quiniela/opta.ts"));
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36";
@@ -44,6 +56,8 @@ const UA =
 const CLAVE = "quiniela";
 
 const soloVer = process.argv.includes("--ver");
+
+const soloOpta = process.argv.includes("--solo-opta");
 
 const jornadaPedida = (() => {
   const donde = process.argv.indexOf("--jornada");
@@ -188,6 +202,16 @@ async function main() {
 
   doc.jornadas = doc.jornadas ?? {};
 
+  /* Lo que el directo de Opta ya guardó (unas decenas de KB). */
+  const leeOpta = async (clave) => {
+    const { data, error: e } = await supabase.from("app_documents").select("data").eq("key", clave).maybeSingle();
+    if (e) console.warn(`[quiniela] no se ha podido leer ${clave}: ${e.message}`);
+    return desdeTexto(data?.data)?.partidos ?? [];
+  };
+  const deOpta = juntaOpta(await leeOpta("opta:directo:archivo"), await leeOpta("opta:directo"));
+
+  console.log(`[quiniela] Opta: ${deOpta.length} partidos de Primera RFEF guardados por el directo.`);
+
   let cambios = 0;
 
   /* Lo que cambia ESTE pase, partido a partido: es lo único que se escribirá. */
@@ -238,17 +262,38 @@ async function main() {
       `\n[quiniela] jornada ${numero}: ${nuestros.length} partidos · la apostaron ${apostaron}`,
     );
 
-    const lectura = await traeResultados(numero, traePagina);
+    /*
+    | OPTA PRIMERO. BeSoccer sólo si falta alguno que por fecha ya debería
+    | estar jugado (la nominal es el domingo; hasta el lunes puede caer). Lo
+    | que dé Opta manda: es el dato oficial y no depende de una página.
+    */
+    const optaJornada = resultadosDeOpta(numero, deOpta);
 
-    if (lectura.bloqueado) {
-      bloqueadas.push(numero);
+    const faltan = optaJornada.filter((p) => !p.signo && p.nota !== "sin acabar en Opta" && p.nota !== "Opta aún no cuadra los goles");
 
-      console.warn(
-        `[quiniela] BeSoccer no ha contestado (${[...new Set(lectura.estados)].join(", ")}). Se deja para la próxima pasada.`,
-      );
+    const ultimaFecha = nuestros.reduce((mayor, uno) => (uno.fecha > mayor ? uno.fecha : mayor), "");
 
-      continue;
+    let deBeSoccer = [];
+
+    if (!soloOpta && faltan.length > 0 && ultimaFecha <= hoy) {
+      const lectura = await traeResultados(numero, traePagina);
+
+      if (lectura.bloqueado) {
+        bloqueadas.push(numero);
+
+        console.warn(
+          `[quiniela] BeSoccer no ha contestado (${[...new Set(lectura.estados)].join(", ")}) para los ${faltan.length} que Opta no tiene. Se deja para la próxima pasada.`,
+        );
+      } else {
+        deBeSoccer = lectura.partidos;
+      }
     }
+
+    const lectura = {
+      partidos: optaJornada.map((p) =>
+        p.signo ? { ...p, origen: "opta" } : { ...(deBeSoccer.find((b) => b.indice === p.indice && b.signo) ?? p), origen: "besoccer" },
+      ),
+    };
 
     const resultados = [...(guardada.resultados ?? [])];
 
@@ -277,17 +322,17 @@ async function main() {
 
       if (previo) {
         console.warn(
-          `  · ${partido.local} - ${partido.visitante}: estaba «${previo}» y BeSoccer dice «${partido.signo}» (${partido.marcador}). Se corrige.`,
+          `  · ${partido.local} - ${partido.visitante}: estaba «${previo}» y ${partido.origen === "opta" ? "Opta" : "BeSoccer"} dice «${partido.signo}» (${partido.marcador}). Se corrige.`,
         );
       } else {
         console.log(
-          `  · ${partido.local} ${partido.marcador} ${partido.visitante} → ${partido.signo}`,
+          `  · ${partido.local} ${partido.marcador} ${partido.visitante} → ${partido.signo} (${partido.origen === "opta" ? "Opta" : "BeSoccer"})`,
         );
       }
 
       resultados[partido.indice] = partido.signo;
 
-      cambiados.push({ jornada: numero, indice: partido.indice, signo: partido.signo });
+      cambiados.push({ jornada: numero, indice: partido.indice, signo: partido.signo, origen: partido.origen });
 
       cambios += 1;
     }
@@ -299,7 +344,7 @@ async function main() {
     console.log(
       `RESUMEN: ${
         bloqueadas.length > 0
-          ? "BeSoccer no ha contestado; se reintentará"
+          ? "nada nuevo en Opta y BeSoccer no ha contestado; se reintentará"
           : sinApuestas.length === jornadas.length
             ? `nadie apostó la jornada ${jornadas.join(" ni la ")}: no se toca`
             : `nada nuevo en la jornada ${jornadas.join(" y ")}`
@@ -349,7 +394,7 @@ async function main() {
   | la jornada quedaba etiquetada como «besoccer»—. Y se tocaban también
   | jornadas en las que este pase no tenía nada que aportar.
   */
-  for (const { jornada, indice, signo } of cambiados) {
+  for (const { jornada, indice, signo, origen } of cambiados) {
     const clave = String(jornada);
 
     const previa = fresco.jornadas[clave] ?? { jornada, pronosticos: {}, resultados: [] };
@@ -368,7 +413,7 @@ async function main() {
       resultados,
       /* De dónde salen y de cuándo son, para poder decirlo en pantalla. */
       resultadosEn: new Date().toISOString(),
-      origenResultados: "besoccer",
+      origenResultados: origen === "opta" ? "opta" : "besoccer",
     };
   }
 

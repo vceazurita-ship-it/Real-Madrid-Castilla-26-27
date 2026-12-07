@@ -956,7 +956,7 @@ export default function AjustesPage() {
               <Plegable
                 id="quiniela"
                 titulo="Resultados de la quiniela"
-                subtitulo="El 1-X-2 de la jornada, de BeSoccer"
+                subtitulo="El 1-X-2 de la jornada, de Opta"
                 icono={Trophy}
                 tono={tonoDe("quiniela")}
                 resumen={resumenDe("quiniela")}
@@ -973,7 +973,9 @@ export default function AjustesPage() {
               >
                 <p className="text-[12px] leading-relaxed text-white/45">
                   Mira la jornada en curso y la anterior, y pone el 1-X-2 de los
-                  partidos que ya se hayan jugado. No toca una jornada que no
+                  partidos que ya se hayan jugado: de Opta (los que el directo o
+                  el repaso de la mañana ya guardaron) y, si falta alguno, de
+                  BeSoccer. Con Opta se pone solo, sin pulsar. No toca una jornada que no
                   apostó nadie: sin apuestas, poner resultados sólo repartiría
                   fallos.
                 </p>

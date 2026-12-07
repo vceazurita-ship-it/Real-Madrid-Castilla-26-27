@@ -80,7 +80,7 @@ export type JornadaQuiniela = {
    * sábado que el lunes.
    */
   resultadosEn?: string;
-  origenResultados?: "besoccer" | "mano";
+  origenResultados?: "besoccer" | "mano" | "opta";
   /**
    * Cuántos lleva puestos cada uno, **sin decir cuáles**.
    *

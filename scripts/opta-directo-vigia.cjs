@@ -379,7 +379,44 @@ const FALLO = "__optaDirectoUltimoFallo";
  * Lo que llama el vigía en cada ronda (él ya lo limita a una vez por minuto).
  * Nunca lanza una excepción hacia fuera: apunta y sigue.
  */
+/*
+| LA QUINIELA, CON OPTA, EN CUANTO HAY ALGO NUEVO (07/12/2026).
+|
+| El analista: «que la actualización de los resultados de la quiniela salga de
+| Opta, que lo tenemos en directo». Cada diez minutos se mira el sello de
+| opta:directo y opta:directo:archivo (unos bytes); si ha cambiado —el directo
+| o el repaso de la mañana han guardado partidos—, se pasa
+| `quiniela-resultados.cjs --solo-opta`, que sólo escribe partidos acabados y
+| que cuadran. A cualquier hora: un partido de las 21:00 acaba pasadas las 23.
+| El estado va en globalThis porque este módulo se recarga en cada pasada.
+*/
+const QUINIELA = Symbol.for("rmcf.quinielaOpta");
+
+async function quinielaConOpta({ supabase, apunta, ahora }) {
+  const yo = (globalThis[QUINIELA] ??= { mirado: 0, sello: null, enMarcha: false });
+  if (yo.enMarcha || ahora - yo.mirado < 10 * 60_000) return;
+  yo.mirado = ahora;
+  const { data, error } = await supabase.from("app_documents").select("key, updated_at").in("key", ["opta:directo", "opta:directo:archivo"]);
+  if (error) return;
+  const sello = (data ?? []).map((f) => `${f.key}@${f.updated_at}`).sort().join("|");
+  if (!sello || sello === yo.sello) return;
+  yo.sello = sello;
+  yo.enMarcha = true;
+  execFile(process.execPath, [path.join(RAIZ, "scripts", "quiniela-resultados.cjs"), "--solo-opta"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true }, (fallo, salida) => {
+    yo.enMarcha = false;
+    const dice = (String(salida ?? "").match(/^RESUMEN: (.*)$/m) || [])[1] || "";
+    if (fallo && !dice) apunta(`Quiniela con Opta: ha fallado (${String(fallo.message ?? fallo).slice(0, 160)}).`);
+    else if (/nuevos/.test(dice)) apunta(`Quiniela con Opta: ${dice}.`);
+  });
+}
+
 async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
+  try {
+    await quinielaConOpta({ supabase, apunta, ahora });
+  } catch (error) {
+    apunta(`Quiniela con Opta: no se ha podido mirar (${String(error?.message ?? error).slice(0, 160)}).`);
+  }
+
   try {
     const hora = Number(new Date(ahora).toLocaleString("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hour12: false }));
 

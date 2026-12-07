@@ -4952,9 +4952,16 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen:
       "Los nueve partidos de la jornada —la liga sin el Castilla—, el 1-X-2 de cada uno y el ranking de acierto del cuerpo técnico.",
     origen:
-      "El calendario de Primera RFEF grupo 2 viaja con la aplicación —38 jornadas que no cambian—. Los pronósticos los escribe cada uno aquí y viven en el documento «quiniela» de Supabase. Los resultados los baja de BeSoccer el trabajo nocturno o los pone alguien a mano; no salen de ninguna hoja.",
-    revisada: "2026-12-05",
+      "El calendario de Primera RFEF grupo 2 viaja con la aplicación —38 jornadas que no cambian—. Los pronósticos los escribe cada uno aquí y viven en el documento «quiniela» de Supabase. Los resultados salen de Opta (los partidos que el directo o el repaso de la mañana ya guardaron); BeSoccer sólo de reserva para los que Opta no tenga; o los pone alguien a mano. No salen de ninguna hoja.",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): los resultados, de Opta",
+        filas: [
+          { que: "De dónde sale el 1-X-2", es: "De Opta: los partidos de Primera RFEF que guarda el directo y el repaso de cada mañana. BeSoccer bloquea desde el 02/12 y la J15 se había quedado en 2 de 9. Bajo la jornada se lee «Opta» como origen", cuenta: "Sólo partidos acabados («Played») y, si son del día, con los goles oficiales casados con el evento a evento. Cotejado con lo ya puesto de la J4 a la J14: 100 de 100 iguales" },
+          { que: "Cuándo se pone", es: "Solo: el ordenador del club mira cada diez minutos si Opta ha guardado partidos nuevos y, si es así, rellena la quiniela. Un partido sin directo (día sin Castilla) entra con el repaso de la mañana siguiente" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026)",
         filas: [
@@ -5879,6 +5886,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas de «Actualizaciones» son las de los documentos de Supabase o las de los ficheros publicados con la web.",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): quiniela con Opta",
+        filas: [
+          { que: "Resultados de la quiniela", es: "«Actualizar ahora» pone el 1-X-2 con lo que Opta ya ha guardado (directo y repaso de la mañana) y sólo pregunta a BeSoccer por los que falten. Además se pone solo: el ordenador del club lo mira cada diez minutos" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (02/12/2026): móviles y tabletas",
         filas: [
           { que: "Ver detalle", es: "El enlace del detalle del error tiene tamaño de dedo en el móvil" },
@@ -5967,7 +5980,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-02",
+    revisada: "2026-12-07",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */
