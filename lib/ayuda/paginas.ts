@@ -4959,7 +4959,8 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (07/12/2026): los resultados, de Opta",
         filas: [
           { que: "De dónde sale el 1-X-2", es: "De Opta: los partidos de Primera RFEF que guarda el directo y el repaso de cada mañana. BeSoccer bloquea desde el 02/12 y la J15 se había quedado en 2 de 9. Bajo la jornada se lee «Opta» como origen", cuenta: "Sólo partidos acabados («Played») y, si son del día, con los goles oficiales casados con el evento a evento. Cotejado con lo ya puesto de la J4 a la J14: 100 de 100 iguales" },
-          { que: "Cuándo se pone", es: "Solo: el ordenador del club mira cada diez minutos si Opta ha guardado partidos nuevos y, si es así, rellena la quiniela. Un partido sin directo (día sin Castilla) entra con el repaso de la mañana siguiente" },
+          { que: "Cuándo se pone", es: "A la vez que el directo: el ordenador del club mira cada minuto el directo de Opta y, en cuanto un partido acaba y sus goles cuadran, escribe su 1-X-2; la pantalla lo recoge en un minuto. Un partido sin directo (día sin Castilla) entra con el repaso de la mañana siguiente" },
+          { que: "Marcador en vivo", es: "Durante la jornada, bajo cada partido: «● En juego · 1-0 · va 1» (en rojo), «Final · 2-1 · sale 1» mientras se escribe, o la hora si es de hoy y no ha empezado. Es el marcador del directo de Opta, leído cada minuto; no cuenta para el ranking hasta que el partido acaba", cuenta: "Sale del índice del día (opta:directo), el mismo de la pestaña Directo; sólo de los partidos que sigue el directo" },
         ],
       },
       {
@@ -5888,7 +5889,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (07/12/2026): quiniela con Opta",
         filas: [
-          { que: "Resultados de la quiniela", es: "«Actualizar ahora» pone el 1-X-2 con lo que Opta ya ha guardado (directo y repaso de la mañana) y sólo pregunta a BeSoccer por los que falten. Además se pone solo: el ordenador del club lo mira cada diez minutos" },
+          { que: "Resultados de la quiniela", es: "«Actualizar ahora» pone el 1-X-2 con lo que Opta ya ha guardado (directo y repaso de la mañana) y sólo pregunta a BeSoccer por los que falten. Además se pone solo: el ordenador del club lo mira cada minuto, a la vez que el directo" },
         ],
       },
       {

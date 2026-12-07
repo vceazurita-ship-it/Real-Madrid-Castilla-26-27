@@ -380,27 +380,52 @@ const FALLO = "__optaDirectoUltimoFallo";
  * Nunca lanza una excepción hacia fuera: apunta y sigue.
  */
 /*
-| LA QUINIELA, CON OPTA, EN CUANTO HAY ALGO NUEVO (07/12/2026).
+| LA QUINIELA, CON OPTA, A LA VEZ QUE EL DIRECTO (07/12/2026).
 |
 | El analista: «que la actualización de los resultados de la quiniela salga de
-| Opta, que lo tenemos en directo». Cada diez minutos se mira el sello de
-| opta:directo y opta:directo:archivo (unos bytes); si ha cambiado —el directo
-| o el repaso de la mañana han guardado partidos—, se pasa
-| `quiniela-resultados.cjs --solo-opta`, que sólo escribe partidos acabados y
-| que cuadran. A cualquier hora: un partido de las 21:00 acaba pasadas las 23.
-| El estado va en globalThis porque este módulo se recarga en cada pasada.
+| Opta, que lo tenemos en directo», y luego «que se actualice a la vez». Cada
+| minuto se mira el sello de opta:directo y opta:directo:archivo (unos bytes).
+| Si el del día ha cambiado se lee su índice (pocos KB) y, en cuanto un
+| partido pasa a acabado y cuadra, o el archivo cambia (repaso de la mañana),
+| se pasa `quiniela-resultados.cjs --solo-opta`, que sólo escribe partidos
+| acabados y que cuadran. A cualquier hora: uno de las 21:00 acaba pasadas
+| las 23. El estado va en globalThis porque este módulo se recarga en cada
+| pasada.
 */
-const QUINIELA = Symbol.for("rmcf.quinielaOpta");
+const QUINIELA = Symbol.for("rmcf.quinielaOpta.v2");
 
 async function quinielaConOpta({ supabase, apunta, ahora }) {
-  const yo = (globalThis[QUINIELA] ??= { mirado: 0, sello: null, enMarcha: false });
-  if (yo.enMarcha || ahora - yo.mirado < 10 * 60_000) return;
+  const yo = (globalThis[QUINIELA] ??= { mirado: 0, selloDia: null, selloArchivo: null, acabados: null, enMarcha: false, pendiente: false });
+  if (ahora - yo.mirado < 55_000) return;
   yo.mirado = ahora;
   const { data, error } = await supabase.from("app_documents").select("key, updated_at").in("key", ["opta:directo", "opta:directo:archivo"]);
   if (error) return;
-  const sello = (data ?? []).map((f) => `${f.key}@${f.updated_at}`).sort().join("|");
-  if (!sello || sello === yo.sello) return;
-  yo.sello = sello;
+  const sello = (k) => (data ?? []).find((f) => f.key === k)?.updated_at ?? "";
+  let toca = yo.pendiente;
+  if (sello("opta:directo:archivo") !== yo.selloArchivo) {
+    yo.selloArchivo = sello("opta:directo:archivo");
+    toca = true;
+  }
+  if (sello("opta:directo") !== yo.selloDia) {
+    yo.selloDia = sello("opta:directo");
+    const { data: fila } = await supabase.from("app_documents").select("data").eq("key", "opta:directo").maybeSingle();
+    const acabados = (fila?.data?.partidos ?? [])
+      .filter((p) => /played|full/i.test(String(p.estado ?? "")) && p.cuadra !== false)
+      .map((p) => `${p.partido}:${(p.goles ?? []).join("-")}`)
+      .sort()
+      .join("|");
+    if (acabados !== yo.acabados) {
+      yo.acabados = acabados;
+      toca = true;
+    }
+  }
+  if (!toca) return;
+  /* Si ya hay una pasada en marcha, se repite al acabar (no se pierde el cambio). */
+  if (yo.enMarcha) {
+    yo.pendiente = true;
+    return;
+  }
+  yo.pendiente = false;
   yo.enMarcha = true;
   execFile(process.execPath, [path.join(RAIZ, "scripts", "quiniela-resultados.cjs"), "--solo-opta"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true }, (fallo, salida) => {
     yo.enMarcha = false;

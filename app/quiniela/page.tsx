@@ -98,6 +98,7 @@ import {
 import { Acceso } from "@/components/quiniela/Acceso";
 import { Avatar } from "@/components/quiniela/Avatar";
 import { EstadoJornada } from "@/components/quiniela/EstadoJornada";
+import { ChipVivo, useVivoOpta } from "@/components/quiniela/VivoOpta";
 import { Historico } from "@/components/quiniela/Historico";
 import { Parrilla } from "@/components/quiniela/Parrilla";
 import {
@@ -264,12 +265,18 @@ function Quiniela() {
   /*
   | La pantalla se relee sola mientras la jornada está en juego.
   |
-  | Los resultados los baja de BeSoccer el trabajo nocturno, así que quien
-  | tenga esto abierto un domingo por la noche vería el marcador congelado
-  | hasta recargar. Dos minutos basta: esto no es un directo.
+  | 07/12/2026: los resultados salen de Opta y la pantalla va a la vez que el
+  | directo (el analista: «que la quiniela se actualice a la vez»). Cada
+  | partido enseña su marcador de Opta cada minuto (useVivoOpta) y, con algún
+  | partido en juego o recién acabado, el documento se relee cada minuto para
+  | que el 1-X-2 que escribe el ordenador del club entre en cuanto acaba.
   */
+  const vivos = useVivoOpta(jornada, enJuego);
+
+  const hayVivo = vivos.some((v) => v && v.estado !== "por empezar");
+
   const { doc, estado, guardadoEn, guarda, recarga, leidoPara } = useQuinielaDoc(
-    enJuego ? 120_000 : 0,
+    hayVivo ? 60_000 : enJuego ? 120_000 : 0,
   );
 
   const sesion = useQuinielaSesion();
@@ -1665,6 +1672,7 @@ function Quiniela() {
                           <Equipo nombre={partido.local} hoy={hoy} />
                           <Equipo nombre={partido.visitante} hoy={hoy} />
                         </div>
+                        <ChipVivo vivo={vivos[indice]} resultado={resultado} />
 
                         {!yo && !plazo.cerrada && (
                           <p className="mt-1 text-[12px] text-white/50">
@@ -1799,6 +1807,7 @@ function Quiniela() {
                                 <Equipo nombre={partido.local} hoy={hoy} />
                                 <Equipo nombre={partido.visitante} hoy={hoy} />
                               </div>
+                              <ChipVivo vivo={vivos[indice]} resultado={resultado} />
                             </td>
 
                             {!yo && (

@@ -975,7 +975,7 @@ export default function AjustesPage() {
                   Mira la jornada en curso y la anterior, y pone el 1-X-2 de los
                   partidos que ya se hayan jugado: de Opta (los que el directo o
                   el repaso de la mañana ya guardaron) y, si falta alguno, de
-                  BeSoccer. Con Opta se pone solo, sin pulsar. No toca una jornada que no
+                  BeSoccer. Con Opta se pone solo, a la vez que el directo, sin pulsar. No toca una jornada que no
                   apostó nadie: sin apuestas, poner resultados sólo repartiría
                   fallos.
                 </p>
