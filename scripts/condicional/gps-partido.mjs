@@ -1578,7 +1578,18 @@ for (const { r, g, v } of fiables) {
     let bits = 0;
     const evs = eventosEntre(tA - 0.5, tB + 3);
     if (nuestra) {
-      if (c.conmigo >= c.n * 0.3) tipo = "conduccion";
+      /*
+      | 07/12/2026 (el analista: «raro que Carvajal no tenga rupturas en la segunda
+      | parte»): su carrera del 62′ (de medio campo al área, 47 m a 31,2 km/h,
+      | recibe y remata) salía «conducción» porque llevaba el balón más del 30 %
+      | del tiempo. Si la carrera EMPIEZA sin balón hacia delante y recibe un pase
+      | ya lanzado (tras 1 s y un tercio del recorrido), es una ruptura que acaba
+      | conduciendo; conducción, sólo si el balón ya era suyo al arrancar.
+      */
+      const recibeEnCarrera = evs.some((ev) => ev.tipo === "Pass" && ev.ok && ev.receptorId === r.playerId);
+      const antesDelBalon = c.primerConmigo ?? c.n;
+      if (c.conmigo >= c.n * 0.3 && !(recibeEnCarrera && antesDelBalon >= Math.max(HZ, c.n / 3) && dx >= 8 && dx >= Math.abs(dy) && p1[0] >= 50)) tipo = "conduccion";
+      else if (c.conmigo >= c.n * 0.3) tipo = "ruptura";
       else if (dx >= 8 && dx >= Math.abs(dy) && p1[0] >= 50 && bB && p1[0] >= bB[0] + 2) tipo = "ruptura";
       else if (cierraBalon != null && cierraBalon >= 5 && dx < 3) tipo = "apoyo";
       else if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) >= 6) tipo = "lateral";
@@ -1622,7 +1633,7 @@ for (const { r, g, v } of fiables) {
     const j = fase[k] === 2 ? muestra(g, t0Linea + k / HZ) : -1;
     const vv = j >= 1 && g.v[j] <= V_IMPOSIBLE ? g.v[j] : 0;
     if (vv > HSR) {
-      corre ??= { kA: k, kB: k, n: 0, nSprint: 0, vmax: 0, m: 0, nos: 0, suya: 0, conmigo: 0 };
+      corre ??= { kA: k, kB: k, n: 0, nSprint: 0, vmax: 0, m: 0, nos: 0, suya: 0, conmigo: 0, primerConmigo: null };
       corre.kB = k;
       corre.n++;
       if (vv >= SPRINT) corre.nSprint++;
@@ -1631,7 +1642,10 @@ for (const { r, g, v } of fiables) {
       corre.m += pasoM(g, j);
       if (pos[k] === 1) corre.nos++;
       else if (pos[k] === 2) corre.suya++;
-      if (balonMio?.[k]) corre.conmigo++;
+      if (balonMio?.[k]) {
+        if (corre.primerConmigo == null) corre.primerConmigo = corre.n - 1;
+        corre.conmigo++;
+      }
     } else if (corre) cierra();
   }
   cierra();
