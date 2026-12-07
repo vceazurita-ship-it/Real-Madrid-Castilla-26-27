@@ -1709,7 +1709,16 @@ function MapaAtender({
   const notas = puntos.map((f) => f.jugador.score);
   const yMin = Math.max(0, Math.floor(Math.min(...notas) - 0.5));
   const yMax = Math.min(10, Math.ceil(Math.max(...notas) + 0.5));
-  const x = (d: number | null) => M.l + ((d === null ? tope : Math.min(d, tope)) / tope) * (W - M.l - M.r);
+  /*
+  | 07/12/2026 (análisis, 2.ª ronda): un solo jugador a 72 días estiraba la
+  | escala y apretaba a los demás. El eje se corta en 40 días: lo de más allá
+  | va pegado al borde, tras la marca de corte, con sus días escritos.
+  */
+  const CORTE = 40;
+  const cortado = tope > CORTE;
+  const ejeTope = cortado ? CORTE + 5 : tope;
+  const enEje = (d: number | null) => (d === null || (cortado && d > CORTE) ? ejeTope : Math.min(d, ejeTope));
+  const x = (d: number | null) => M.l + (enEje(d) / ejeTope) * (W - M.l - M.r);
   const y = (n: number) => M.t + (1 - (n - yMin) / (yMax - yMin || 1)) * (H - M.t - M.b);
   const xRaya = x(DIAS_SIN_SEGUIMIENTO);
   const pasa = (d: number | null) => d === null || d > DIAS_SIN_SEGUIMIENTO;
@@ -1721,6 +1730,11 @@ function MapaAtender({
       ? `Ninguno con ficha de scout pasa de ${DIAS_SIN_SEGUIMIENTO} días sin seguimiento`
       : /* 07/12/2026 (análisis): el mejor de ESOS, no de la plantilla (Cestero 7,4 y Fortuny 7,2 no están entre ellos). */
         `${atender.length} con ficha de scout a atender; de ${atender.length === 1 ? "él" : `los ${atender.length}`}, el mejor valorado es ${nombreVisible(mejor.jugador.name)} (${coma(mejor.jugador.score)})`;
+  /* La conclusión en una línea: los buenos (scout 7 o más) que llevan más de 14 días sin seguir. */
+  const buenosSinSeguir = atender.filter((f) => f.jugador.score >= 7);
+  const conclusion = buenosSinSeguir.length
+    ? `${buenosSinSeguir.length === 1 ? "1 jugador" : `${buenosSinSeguir.length} jugadores`} con nota del scout de 7,0 o más y más de ${DIAS_SIN_SEGUIMIENTO} días sin seguir: ${buenosSinSeguir.map((f) => nombreVisible(f.jugador.name)).join(", ")}.`
+    : "";
 
   /* 27/11/2026 (fútbol, ronda 9): dos jugadores en el mismo punto (Izan
      Regueira y Rachad) salían montados. Los que caen a menos de un punto de
@@ -1793,6 +1807,7 @@ function MapaAtender({
   return (
     <figure className="min-w-0">
       <figcaption className="text-[13px] font-semibold text-white/90">{titular}</figcaption>
+      {conclusion && <p className="mt-0.5 text-[12.5px] text-white/75">{conclusion}</p>}
       <div className="mt-1.5 max-w-[520px]">
         <InterruptorNombres rotulos={modoRot} onRotulos={setModoRot} cuantos={puntos.length} />
       </div>
@@ -1813,7 +1828,24 @@ function MapaAtender({
         <line x1={xRaya} x2={xRaya} y1={M.t} y2={H - M.b} style={{ stroke: "rgb(var(--rmcf-ink-rgb) / .55)" }} strokeWidth={1} strokeDasharray="3 3" />
         <text x={M.l} y={H - 8} fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>0 d</text>
         <text x={xRaya} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${DIAS_SIN_SEGUIMIENTO} d`}</text>
-        <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
+        {cortado ? (
+          <>
+            <text x={x(CORTE)} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${CORTE} d`}</text>
+            {/* La marca de corte del eje: lo de la derecha está más lejos de lo que se pinta. */}
+            <text x={(x(CORTE) + x(ejeTope)) / 2} y={H - M.b + 4} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{"//"}</text>
+            <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
+          </>
+        ) : (
+          <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
+        )}
+        {cortado &&
+          puntos
+            .filter((f) => f.dias !== null && f.dias > CORTE)
+            .map((f) => (
+              <text key={`d${f.jugador.idJugador}`} x={x(f.dias) - 6} y={y(f.jugador.score) + 15} textAnchor="end" fontSize={10} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .85)" }}>
+                {`${f.dias} d`}
+              </text>
+            ))}
         {puntos.map((f) => {
           const fuera = pasa(f.dias);
           return (
@@ -2020,19 +2052,39 @@ function AccesosFicha({
     <nav aria-label={`Accesos de ${jugador.nombre}`} className="flex min-w-0 flex-wrap items-center gap-1">
       {/* 06/12/2026 (marketing): en todas las fichas, «Ficha» y «Más» y nada más
           a la vista; Registrar y Vídeos (con su número), dentro de «Más». */}
-      {onSelect && (
+      {/*
+        07/12/2026 (marketing, 2.ª ronda): un solo botón principal. A quien lleva
+        más de 14 días sin seguimiento, «Registrar seguimiento»; al resto, «Ficha»
+        (la tarjeta entera también la abre). «Seguimiento ›» y «Más», en texto.
+      */}
+      {onRegistrar && !portero && estaSinSeguir(player) ? (
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onSelect(player);
+            onRegistrar(player);
           }}
-          title={`Abrir la ficha completa de ${jugador.nombre}`}
+          title={`Nuevo seguimiento con ${jugador.nombre} ya elegido: lleva más de ${DIAS_SIN_SEGUIMIENTO} días sin uno`}
           className={`${boton} border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/25`}
         >
-          <UserRound size={12} className="shrink-0" aria-hidden />
-          Ficha
+          <PlusCircle size={12} className="shrink-0" aria-hidden />
+          Registrar seguimiento
         </button>
+      ) : (
+        onSelect && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(player);
+            }}
+            title={`Abrir la ficha completa de ${jugador.nombre}`}
+            className={`${boton} border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/25`}
+          >
+            <UserRound size={12} className="shrink-0" aria-hidden />
+            Ficha
+          </button>
+        )
       )}
       {/* 07/12/2026 (juez de fútbol): su seguimiento, directo y con él ya elegido, sin pasar por «Más». Los porteros lo llevan con su entrenador. */}
       {!portero && !player.externo && (
@@ -2040,7 +2092,7 @@ function AccesosFicha({
           href={hrefJugador("dashboard", jugador)}
           title={`${titulo.dashboard} · ${jugador.nombre}`}
           onClick={(e) => e.stopPropagation()}
-          className={`${boton} border-white/10 bg-white/[0.03] text-white/75 hover:border-[#C8A96B]/50 hover:text-white`}
+          className="inline-flex min-h-[30px] items-center px-1.5 text-[12px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
         >
           Seguimiento ›
         </Link>
@@ -2208,14 +2260,17 @@ function PlayerCard({
         {/* Alto fijo por renglón, para que todas las fichas queden alineadas (20/11/2026, ronda 7). */}
         {/* 27/11/2026 (marketing, ronda 10): «Sin seguir · N días», insignia
             a la derecha de las notas y no perdida en el pie. */}
-        <div className="flex min-h-[34px] min-w-0 items-start justify-between gap-1.5">
+        {/* 07/12/2026 (análisis, 2.ª ronda): sin huecos para lo que no tiene dato; el pie queda abajo (mt-auto) en todas. */}
+        <div className="flex min-w-0 items-start justify-between gap-1.5">
           <LineaNotas player={player} rinde={rinde} />
           <InsigniaSinSeguir player={player} />
         </div>
-        <div className="min-h-[16px]">
-          <LineaMinutos rinde={rinde} />
-        </div>
-        <div className="flex min-h-[22px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        {rinde && rinde.minutos > 0 && rinde.posibles > 0 && (
+          <div>
+            <LineaMinutos rinde={rinde} />
+          </div>
+        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <PieFicha player={player} sinInsignia />
         </div>
       </div>
@@ -3151,6 +3206,23 @@ export default function IndividualPage() {
         Number(estaSinSeguir(b)) - Number(estaSinSeguir(a)),
     );
   }, [baseList, lineFilter, sortBy]);
+
+  /*
+  | 07/12/2026 (análisis y marketing, 2.ª ronda): /ratings cuenta a todos los que
+  | tienen nota (Lezcano y Navascues, 8 defensas) y esta lista sólo a los de la
+  | plantilla elegida (6). Se dice quién tiene nota y no está aquí, y por qué.
+  */
+  const fueraConNota = useMemo(() => {
+    if (!resumenesValoraciones) return [] as { nombre: string; otroEquipo: boolean }[];
+    const aqui = new Set(baseList.map((p) => p.idJugador));
+    const salida: { nombre: string; otroEquipo: boolean }[] = [];
+    resumenesValoraciones.forEach((r, id) => {
+      if (r.played <= 0 || aqui.has(id)) return;
+      const p = mergedPlayers.find((m) => m.idJugador === id);
+      if (p) salida.push({ nombre: nombreVisible(p.name), otroEquipo: Boolean(p.externo) });
+    });
+    return salida;
+  }, [resumenesValoraciones, baseList, mergedPlayers]);
 
   const hasFilters =
     Boolean(search) || lineFilter !== "todas" || teamFilter !== "castilla";
@@ -4454,6 +4526,10 @@ export default function IndividualPage() {
                   {posiblesValoraciones > 0 && (
                     <p className="mt-2 text-xs text-white/60">
                       Minutos y notas de cada ficha: Valoraciones (minutos de Opta; la nota, del cuerpo técnico){hastaValoraciones ? `, ${hastaValoraciones}` : ""}.
+                      {fueraConNota.length > 0 &&
+                        ` Con nota en Valoraciones y fuera de esta lista (por eso /ratings cuenta más): ${fueraConNota
+                          .map((f) => `${f.nombre}${f.otroEquipo ? " (de otro equipo: «Otros»)" : ""}`)
+                          .join(", ")}.`}
                     </p>
                   )}
 
@@ -4472,7 +4548,7 @@ export default function IndividualPage() {
                         </p>
                       )}
                       <p>
-                        La tarjeta abre su ficha completa; «Seguimiento ›», su Dashboard de seguimiento con él ya elegido (los de campo del Castilla); «Registrar», un seguimiento nuevo con él ya elegido; «Vídeos», sus vídeos; «Más», su ficha, sus Valoraciones, su Comparativa, su Data análisis, su seguimiento, su calendario y su Emocional.
+                        La tarjeta abre su ficha completa; un solo botón: «Registrar seguimiento» a quien lleva más de 14 días sin uno y «Ficha» al resto; «Seguimiento ›», su Dashboard de seguimiento con él ya elegido (los de campo del Castilla); «Registrar», un seguimiento nuevo con él ya elegido; «Vídeos», sus vídeos; «Más», su ficha, sus Valoraciones, su Comparativa, su Data análisis, su seguimiento, su calendario y su Emocional.
                       </p>
                       <p>
                         «Sin seguir · N días»: jugador de campo del Castilla con más de {DIAS_SIN_SEGUIMIENTO} días sin registro (la misma regla que Calendario de seguimiento y Seguimiento).

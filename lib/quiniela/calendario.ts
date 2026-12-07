@@ -24,6 +24,13 @@ export type PartidoQuiniela = {
   fecha: string;
   local: string;
   visitante: string;
+  /**
+   * 07/12/2026 (jueces: «la fecha y la hora en cada fila»): día y hora reales de
+   * inicio, hora de Madrid («2026-12-11T19:00»), cuando se saben. Salen de los
+   * horarios del informe de rivales con Opta (.cache/rivals-informe-opta/horarios.json);
+   * BeSoccer, bloqueado desde el 02/12, no dio los de la J17 en adelante.
+   */
+  cuando?: string;
 };
 
 export const CALENDARIO: PartidoQuiniela[] = [
@@ -162,15 +169,15 @@ export const CALENDARIO: PartidoQuiniela[] = [
   { jornada: 15, fecha: "2026-12-06", local: "UE Sant Andreu", visitante: "Algeciras CF" },
   { jornada: 15, fecha: "2026-12-06", local: "Villarreal CF \"B\"", visitante: "AD Alcorcón" },
   { jornada: 15, fecha: "2026-12-06", local: "Real Zaragoza", visitante: "Águilas FC" },
-  { jornada: 16, fecha: "2026-12-13", local: "Águilas FC", visitante: "Villarreal CF \"B\"" },
-  { jornada: 16, fecha: "2026-12-13", local: "Algeciras CF", visitante: "CD Teruel" },
-  { jornada: 16, fecha: "2026-12-13", local: "FC Cartagena", visitante: "Atlético Madrileño" },
-  { jornada: 16, fecha: "2026-12-13", local: "Hércules de Alicante CF", visitante: "UD Ibiza" },
-  { jornada: 16, fecha: "2026-12-13", local: "Juventud de Torremolinos CF", visitante: "CE Europa" },
-  { jornada: 16, fecha: "2026-12-13", local: "CF Rayo Majadahonda", visitante: "SD Huesca" },
-  { jornada: 16, fecha: "2026-12-13", local: "Real Murcia CF", visitante: "Real Jaén CF" },
-  { jornada: 16, fecha: "2026-12-13", local: "Gimnàstic de Tarragona", visitante: "Antequera CF" },
-  { jornada: 16, fecha: "2026-12-13", local: "UE Sant Andreu", visitante: "AD Alcorcón" },
+  { jornada: 16, fecha: "2026-12-13", local: "Águilas FC", visitante: "Villarreal CF \"B\"", cuando: "2026-12-12T18:45" },
+  { jornada: 16, fecha: "2026-12-13", local: "Algeciras CF", visitante: "CD Teruel", cuando: "2026-12-12T16:30" },
+  { jornada: 16, fecha: "2026-12-13", local: "FC Cartagena", visitante: "Atlético Madrileño", cuando: "2026-12-12T13:00" },
+  { jornada: 16, fecha: "2026-12-13", local: "Hércules de Alicante CF", visitante: "UD Ibiza", cuando: "2026-12-13T20:30" },
+  { jornada: 16, fecha: "2026-12-13", local: "Juventud de Torremolinos CF", visitante: "CE Europa", cuando: "2026-12-13T20:00" },
+  { jornada: 16, fecha: "2026-12-13", local: "CF Rayo Majadahonda", visitante: "SD Huesca", cuando: "2026-12-11T19:00" },
+  { jornada: 16, fecha: "2026-12-13", local: "Real Murcia CF", visitante: "Real Jaén CF", cuando: "2026-12-13T16:00" },
+  { jornada: 16, fecha: "2026-12-13", local: "Gimnàstic de Tarragona", visitante: "Antequera CF", cuando: "2026-12-13T16:00" },
+  { jornada: 16, fecha: "2026-12-13", local: "UE Sant Andreu", visitante: "AD Alcorcón", cuando: "2026-12-11T21:15" },
   { jornada: 17, fecha: "2026-12-20", local: "AD Alcorcón", visitante: "CF Rayo Majadahonda" },
   { jornada: 17, fecha: "2026-12-20", local: "Atlético Madrileño", visitante: "Algeciras CF" },
   { jornada: 17, fecha: "2026-12-20", local: "Antequera CF", visitante: "Águilas FC" },

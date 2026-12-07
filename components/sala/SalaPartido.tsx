@@ -709,7 +709,7 @@ export function SalaPartido() {
             {/* 29/11/2026 (análisis y marketing, segunda vuelta): «Qué tocamos» va siempre bajo el campo; arriba, el partido. */}
 
             {/* EN UNA MIRADA (28/11/2026): lo que más se separa de lo previsto, cruzando plan, duelos y partidos previos. Sólo con el Castilla. */}
-            {cruce && <EnUnaMirada lista={cruce.mirada} cargando={tVista >= 15 && (previos.lista == null || previstos.cargando)} />}
+            {cruce && <EnUnaMirada lista={cruce.mirada} cargando={tVista >= 15 && (previos.lista == null || previstos.cargando)} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />}
 
             {/* 28/11/2026 (jueces de estilo): «Mirar» sube bajo el marcador, a todo el ancho: manda en
                 todo lo de debajo (campo, cara a cara, lectura) y en el móvil quedaba tras la lectura. */}

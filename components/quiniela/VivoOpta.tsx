@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { traeOpta } from "@/lib/opta";
-import { vivoDeOpta, type PartidoOpta, type VivoOpta } from "@/lib/quiniela/opta";
+import { resultadosDeOpta, vivoDeOpta, type PartidoOpta, type VivoOpta } from "@/lib/quiniela/opta";
 
 const CADA_MS = 60_000;
 
@@ -43,6 +43,27 @@ export function useVivoOpta(jornada: number, activo: boolean) {
   }, [activo, vuelta]);
 
   return useMemo(() => (activo ? vivoDeOpta(jornada, delDia) : []), [activo, jornada, delDia]);
+}
+
+/*
+| EL MARCADOR DE OPTA DE CADA PARTIDO YA JUGADO (07/12/2026, jueces: «cuando ya
+| se jugó, el marcador de Opta al lado»). Se lee una vez el archivo del directo
+| (`opta:directo:archivo`) y sólo si la jornada ya ha empezado. Devuelve, por
+| partido del calendario, su marcador («2-1») y cuándo se jugó.
+*/
+export function useMarcadoresOpta(jornada: number, activo: boolean) {
+  const [archivo, setArchivo] = useState<PartidoOpta[] | null>(null);
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    void traeOpta<{ partidos?: PartidoOpta[] }>("opta:directo:archivo").then((d) => {
+      if (vivo) setArchivo(d?.partidos ?? []);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [activo]);
+  return useMemo(() => (activo && archivo ? resultadosDeOpta(jornada, archivo) : []), [activo, archivo, jornada]);
 }
 
 /** El chip de un partido: «● En juego · 1-0 · va 1». Nada si Opta no lo tiene hoy. */

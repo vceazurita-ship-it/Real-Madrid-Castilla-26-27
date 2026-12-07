@@ -15,6 +15,7 @@ import { Sparkles } from "lucide-react";
 
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { anclaPedida } from "@/lib/ancla-pedida";
+import { normalizePlayerName } from "@/lib/playerImages";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { asignaPerfiles } from "@/lib/rivals/perfil-wyscout";
@@ -88,13 +89,16 @@ export function useMinutosOpta<T extends FichaHoja>(equipo: string, plantilla: T
   const [tEquipos, tJugPartidos, tPartidos] = docs;
   return useMemo(() => {
     const porFicha = new Map<string, { minutos: number; partidos: number }>();
-    if (!equipo || !tEquipos || !tJugPartidos || !tPartidos) return { porFicha, ultimo: "" };
+    /* 07/12/2026: por el nombre de Opta (normalizado), para quien no casa con su ficha por nombre pero sí por el de Wyscout. */
+    const porNombre = new Map<string, { minutos: number; partidos: number }>();
+    if (!equipo || !tEquipos || !tJugPartidos || !tPartidos) return { porFicha, porNombre, ultimo: "", hay: false };
     const equipos = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
     const teamId = casaEquipo(equipo, equipos);
-    if (!teamId || teamId === CASTILLA_OPTA) return { porFicha, ultimo: "" };
+    if (!teamId || teamId === CASTILLA_OPTA) return { porFicha, porNombre, ultimo: "", hay: false };
     const { lista, ultimo } = minutosTemporada(teamId, aObjetos(tPartidos), aObjetos(tJugPartidos));
     for (const [clave, m] of asignaPerfiles(plantilla, lista, claveDe)) porFicha.set(clave, { minutos: m.minutos, partidos: m.partidos });
-    return { porFicha, ultimo };
+    for (const m of lista) porNombre.set(normalizePlayerName(m.jugador).toLowerCase(), { minutos: m.minutos, partidos: m.partidos });
+    return { porFicha, porNombre, ultimo, hay: lista.length > 0 };
   }, [equipo, tEquipos, tJugPartidos, tPartidos, plantilla, claveDe]);
 }
 
@@ -217,7 +221,7 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
         <table className="mt-2 w-full border-collapse text-[12px] tabular-nums">
           <caption className="pb-0.5 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">
             Por 90′ en la temporada · Opta
-            {corta && <span className="ml-1.5 rounded-full border border-[#D95F02]/60 px-1.5 py-px normal-case tracking-normal text-[#F59E5B]">muestra corta</span>}
+            {corta && <span className="ml-1.5 rounded-full border border-[#D95F02]/60 px-1.5 py-px normal-case tracking-normal text-[color:var(--rmcf-gold-ink,#C8A96B)]" title="Menos de 270′ en la temporada: su «por 90′» es tendencia">muestra corta</span>}
           </caption>
           <thead>
             <tr className="text-white/50">

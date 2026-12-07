@@ -464,7 +464,16 @@ export function VistazoRival({
 
   const { tabla = null, enEseCampo = null, forma = [], dibujo = null, goleadores = [], fuenteGoles = null } = vistazo ?? {};
   /* 07/12/2026 (jueces): la fuente de los goles, la de hoy y con fecha. BeSoccer está bloqueado desde el 02/12 y lo de después lo pone Opta. */
-  const deDondeGoles = fuenteGoles?.opta ? `BeSoccer hasta el 01/12 y Opta después${fuenteGoles.hasta ? `, hasta el ${fuenteGoles.hasta}` : ""}` : `BeSoccer${fuenteGoles?.hasta ? `, hasta el ${fuenteGoles.hasta}` : ""}`;
+  /*
+  | 07/12/2026, 2.ª ronda («se queda en "BeSoccer, hasta el 28/11"»): el informe ya
+  | suma los partidos de Opta desde el 02/12 (scripts/rivals-informe-opta.cjs), pero
+  | si el equipo no ha jugado desde entonces (el Zaragoza juega su J15 el 07/12 a las 20:30; Opta
+  | también acaba el 28/11) no hay nada que sumar. Se dice que está al día: hasta su
+  | último partido.
+  */
+  const deDondeGoles = fuenteGoles?.hasta
+    ? `todos sus partidos, hasta el último, el ${fuenteGoles.hasta}${fuenteGoles.opta ? "; desde el 02/12, de Opta" : ""}`
+    : "todos sus partidos";
 
   return (
     <section
@@ -527,6 +536,8 @@ export function VistazoRival({
                 de {tabla.equipos} · {tabla.puntos} pts
               </span>
             </p>
+            {/* 07/12/2026 (marketing, 2.ª ronda): la forma V/E/D y los goles frente a la mediana, en un gráfico y no sólo en cifras. */}
+            <GraficoComoLlega tabla={tabla} />
           </Casilla>
         )}
 
@@ -600,7 +611,7 @@ export function VistazoRival({
             pie={
               tabla && tabla.favor > 0
                 ? /* Una línea (17/11/2026, ronda 20, marketing): la salvedad de Opta, al pasar el ratón. */
-                  <span title={`${deDondeGoles}, todos los jugados. «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).`}>
+                  <span title={`BeSoccer hasta el 01/12 y Opta después (BeSoccer está bloqueado desde el 02/12). «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).`}>
                     {goleadores.reduce((suma, g) => suma + g.goles, 0)} de sus {tabla.favor} goles en {tabla.jugados} {tabla.jugados === 1 ? "partido" : "partidos"} ({deDondeGoles})
                   </span>
                 : undefined
@@ -943,3 +954,37 @@ export function VistazoRival({
 }
 
 export default VistazoRival;
+
+/**
+ * «Cómo llega» en un vistazo (07/12/2026, marketing): una barra con sus
+ * victorias, empates y derrotas, y otra por goles a favor y en contra con la
+ * raya de la mediana del grupo (en contra, menos es mejor).
+ */
+function GraficoComoLlega({ tabla }: { tabla: NonNullable<Vistazo["tabla"]> }) {
+  const total = tabla.ganados + tabla.empatados + tabla.perdidos;
+  if (!total) return null;
+  const tope = Math.max(1, tabla.favor, tabla.contra, tabla.medianaFavor ?? 0, tabla.medianaContra ?? 0) * 1.1;
+  const filaGoles = (rotulo: string, valor: number, mediana: number | null, color: string) => (
+    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-white/60">
+      <span className="w-14 shrink-0">{rotulo}</span>
+      <span className="relative block h-2.5 min-w-0 flex-1 rounded-full bg-white/[0.08]">
+        <span className={`absolute inset-y-0 left-0 rounded-full ${color}`} style={{ width: `${(100 * valor) / tope}%` }} />
+        {mediana != null && <span className="absolute -inset-y-1 w-0.5 bg-white/70" style={{ left: `${(100 * mediana) / tope}%` }} title={`mediana del grupo: ${mediana}`} />}
+      </span>
+      <span className="w-6 shrink-0 text-right font-semibold tabular-nums text-white/85">{valor}</span>
+    </div>
+  );
+  return (
+    <div className="mt-2 space-y-1.5" aria-label={`${tabla.ganados} victorias, ${tabla.empatados} empates y ${tabla.perdidos} derrotas; ${tabla.favor} goles a favor y ${tabla.contra} en contra`}>
+      <span className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
+        <span className="h-full bg-emerald-400" style={{ width: `${(100 * tabla.ganados) / total}%` }} />
+        <span className="h-full bg-slate-400" style={{ width: `${(100 * tabla.empatados) / total}%` }} />
+        <span className="h-full bg-rose-400" style={{ width: `${(100 * tabla.perdidos) / total}%` }} />
+      </span>
+      <p className="text-[11px] tabular-nums text-white/60">{tabla.ganados}V · {tabla.empatados}E · {tabla.perdidos}D</p>
+      {filaGoles("A favor", tabla.favor, tabla.medianaFavor, "bg-emerald-400/80")}
+      {filaGoles("En contra", tabla.contra, tabla.medianaContra, "bg-rose-400/80")}
+      {(tabla.medianaFavor != null || tabla.medianaContra != null) && <p className="text-[11px] text-white/50">la raya fina: la mediana del grupo · en contra, menos es mejor</p>}
+    </div>
+  );
+}

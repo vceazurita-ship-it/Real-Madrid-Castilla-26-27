@@ -9,7 +9,7 @@ import { nombreVisible } from "@/lib/nombreJugador";
 import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
+import { EnlacesJugador, NombreJugador, hrefJugador } from "@/components/individual/EnlacesJugador";
 import {
   Area,
   Bar,
@@ -35,6 +35,7 @@ import {
   LineChart as LineChartIcon,
   Medal,
   Trophy,
+  UserRound,
   Users,
 } from "lucide-react";
 
@@ -258,6 +259,15 @@ export function TeamPanel({
   );
 
   /* ---------------- indicadores ---------------- */
+
+  /* 07/12/2026 (2.ª ronda): el último partido con notas («06/12»), para decir hasta cuándo llega lo de Opta. */
+  const ultimoConNota = useMemo(() => {
+    const ultima = ranked
+      .flatMap((e) => e.summary.entries.filter((x) => x.entry.rating > 0).map((x) => String(x.match.date ?? "")))
+      .reduce((a, b) => (b > a ? b : a), "");
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ultima);
+    return m ? `${m[3]}/${m[2]}` : "";
+  }, [ranked]);
 
   const teamAverage = useMemo(() => {
     const rated = matchSummaries.filter((item) => item.rated > 0);
@@ -543,7 +553,8 @@ export function TeamPanel({
              encima del nombre; la base va en la frase, con la media del equipo al lado. */
           hint={
             best
-              ? `${formatRating(best.summary.avg)} de media en ${best.summary.played} ${best.summary.played === 1 ? "partido" : "partidos"}${best.summary.played < MIN_FIABLE ? " (tendencia)" : ""} · el equipo, ${formatRating(teamAverage)}; más es mejor · el mejor de los ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ${bestSorted.length > bestCampo.length ? ` (${bestSorted.length} con ${bestSorted.length - bestCampo.length === 1 ? "el portero" : "los porteros"}, los del gráfico de nota y minutos)` : ""} · nota del cuerpo técnico`
+              ? /* 07/12/2026 (marketing, 2.ª ronda): corto. */
+                `${formatRating(best.summary.avg)} en ${best.summary.played} PJ${best.summary.played < MIN_FIABLE ? " (tendencia)" : ""} · equipo ${formatRating(teamAverage)} · mejor de ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ`
               : undefined
           }
           accent="var(--rmcf-gold-ink)"
@@ -582,7 +593,7 @@ export function TeamPanel({
           {decisivoClaro && topScorer && (
             <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/55">Goles + asistencias</p>
-              <p className="mt-0.5 text-xs text-white/55">anotados en Valoraciones, con los partidos jugados</p>
+              <p className="mt-0.5 text-xs text-white/55">Opta{ultimoConNota ? `, hasta el ${ultimoConNota}` : ""} · con los partidos jugados</p>
               <ol className="mt-2 space-y-1">
                 {[topScorer, ...siguenGA].map((entry, i) => (
                   <li key={entry.player.id} className="flex min-w-0 items-baseline gap-2 text-sm">
@@ -1083,6 +1094,17 @@ export function TeamPanel({
                               <text x={cx} y={cy - 5} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.9)" }}>
                                 {formatRating(punto.value)}
                               </text>
+                              {/* 07/12/2026 (análisis, 2.ª ronda): cuántas notas sostienen la barra, dentro de ella. */}
+                              {Number((props as { height?: number | string }).height ?? 0) > 40 && (
+                                <>
+                                  <text x={cx} y={cy + 17} textAnchor="middle" fontSize={11} fontWeight={700} style={{ fill: "#fff" }}>
+                                    {punto.notas}
+                                  </text>
+                                  <text x={cx} y={cy + 29} textAnchor="middle" fontSize={9} style={{ fill: "#fff" }}>
+                                    notas
+                                  </text>
+                                </>
+                              )}
                               {/* 06/12/2026 (marketing): qué son las rayas, sobre la propia barra. */}
                               {punto.players < 3 && (
                                 <text x={cx} y={cy - 19} textAnchor="middle" fontSize={11} fontWeight={600} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.7)" }}>
@@ -1244,7 +1266,8 @@ export function TeamPanel({
                 <th className="px-2 py-3 text-center font-medium" title="Tendencia: media de sus 3 últimas notas menos la de las 3 anteriores"><span className="cursor-help underline decoration-dotted underline-offset-2">Tend.</span><span className="mt-0.5 block text-[10px] font-normal normal-case tracking-normal text-white/45">3 últ. / 3 ant.</span></th>
                 <th className={`px-2 py-3 text-center font-medium ${colSec}`} title="Su mejor nota en sus PJ">Máx</th>
                 <th className={`px-2 py-3 text-center font-medium ${colSec}`} title="Su peor nota en sus PJ">Mín</th>
-                <th className="px-4 py-3 text-center font-medium" title="Goles + asistencias en Valoraciones"><span className="cursor-help underline decoration-dotted underline-offset-2">G+A</span></th>
+                {/* 07/12/2026 (marketing, 2.ª ronda): en el móvil, 6 columnas como mucho (G+A, desde sm). */}
+                <th className="hidden px-4 py-3 text-center font-medium sm:table-cell" title="Goles + asistencias en Valoraciones"><span className="cursor-help underline decoration-dotted underline-offset-2">G+A</span></th>
                 {/* 20/11/2026 (ronda 5, marketing): la columna de iconos, rotulada. */}
                 <th className="px-2 py-3 text-left font-medium" title="Ficha; vídeos, seguimiento y comparativa en «Más», con el jugador ya elegido">Ir a</th>
               </tr>
@@ -1362,13 +1385,24 @@ export function TeamPanel({
                   </td>
 
                   {/* 05/12/2026 (marketing): vacía si no hay ni gol ni asistencia, para que destaquen los que aportan. */}
-                  <td className="px-4 py-2.5 text-center tabular-nums text-white/80">
+                  <td className="hidden px-4 py-2.5 text-center tabular-nums text-white/80 sm:table-cell">
                     {entry.summary.goals + entry.summary.assists > 0 ? `${entry.summary.goals}+${entry.summary.assists}` : ""}
                   </td>
 
                   {/* 17/11/2026 (ronda 19): de cada fila, a un toque, su
                       seguimiento, su fila de Comparativa y sus vídeos. */}
                   <td className="px-2 py-2.5">
+                    {/* 07/12/2026 (marketing, 2.ª ronda): en el móvil, sólo el icono de su ficha; «Más», desde sm. */}
+                    <Link
+                      href={hrefJugador("ficha", { id: entry.player.id, nombre: entry.player.nombre })}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Ficha de ${nombreVisible(entry.player.nombre)}`}
+                      title={`Ficha de ${nombreVisible(entry.player.nombre)}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] sm:hidden"
+                    >
+                      <UserRound size={15} aria-hidden />
+                    </Link>
+                    <span className="hidden sm:block">
                     {/* 20/11/2026 (ronda 4, tres jueces): tres botones con rótulo en
                         las 21 filas ensuciaban la tabla: sólo iconos, con su
                         nombre al pasar el ratón y para el lector de pantalla. */}
@@ -1387,6 +1421,7 @@ export function TeamPanel({
                       destinos={["ficha"]}
                       mas={["videos", "seguimiento", "comparativa"]}
                     />
+                    </span>
                   </td>
                 </tr>
                 </Fragment>
@@ -1522,11 +1557,12 @@ function lecturaTop(elegibles: RankedPlayer[]): ReactNode {
         `con ${formatRating(abajo.summary.avg)} en ${abajo.summary.minutes}′ (${resta(arriba.summary.avg, abajo.summary.avg)} menos). ` +
         /* 08/11/2026 (jueces): que la lectura acabe en una acción. 16/11:
            y la acción, a un toque con el jugador ya elegido. 07/12: con su nombre. */
-        `Qué hacemos con ${nombreVisible(abajo.player.nombre)}: ver en vídeo sus 3 últimos partidos y fijar con él una acción para la semana.`}
+        `Qué hacemos con ${nombreVisible(abajo.player.nombre)}: ver en vídeo sus 3 últimos partidos, fijar con él una acción que se pueda contar en el próximo partido y anotarla en su seguimiento para revisarla con su nota.`}
       <span className="mt-2 flex flex-wrap items-center gap-1.5">
+        {/* 07/12/2026 (2.ª ronda): su vídeo y su seguimiento, a un toque. */}
         <EnlacesJugador
           jugador={{ id: abajo.player.id, nombre: abajo.player.nombre }}
-          destinos={["videos", "registrar", "ficha"]}
+          destinos={["videos", "dashboard", "registrar", "ficha"]}
         />
       </span>
     </>
@@ -1603,14 +1639,16 @@ function BestPerformances({
           .filter((item) => item.entry.rating > 0)
           .map((item) => ({ player: entry.player, ...item }))
       )
-      .sort((a, b) => b.entry.rating - a.entry.rating)
+      /* 07/12/2026 (análisis, 2.ª ronda): por nota y, a igual nota, más minutos; como mucho 2 por jugador, para que la lista discrimine. */
+      .sort((a, b) => b.entry.rating - a.entry.rating || (Number(b.entry.minutes) || 0) - (Number(a.entry.minutes) || 0))
+      .filter((item, _i, todos) => todos.filter((o) => o.player.id === item.player.id).indexOf(item) < 2)
       .slice(0, 10);
   }, [ranked]);
 
   return (
     <Panel
       title="Mejores actuaciones"
-      subtitle="Notas más altas de la temporada"
+      subtitle="Notas más altas de la temporada · a igual nota, más minutos · como mucho 2 por jugador"
       icon={Medal}
       bodyClassName="p-0"
     >
@@ -1632,7 +1670,10 @@ function BestPerformances({
               </p>
 
               <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-white/45">
-                <span className="truncate">{rivalEnMayusculas(item.match)} · {formatMatchDateShort(item.match)}</span>
+                <span className="truncate">
+                  {rivalEnMayusculas(item.match)} · {formatMatchDateShort(item.match)}
+                  {(Number(item.entry.minutes) || 0) > 0 ? ` · ${Number(item.entry.minutes)}′` : ""}
+                </span>
                 <ChapaResultado match={item.match} />
               </p>
             </div>

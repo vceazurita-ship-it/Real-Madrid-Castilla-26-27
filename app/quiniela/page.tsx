@@ -96,7 +96,7 @@ import {
 import { Acceso } from "@/components/quiniela/Acceso";
 import { Avatar } from "@/components/quiniela/Avatar";
 import { EstadoJornada } from "@/components/quiniela/EstadoJornada";
-import { ChipVivo, useVivoOpta } from "@/components/quiniela/VivoOpta";
+import { ChipVivo, useMarcadoresOpta, useVivoOpta } from "@/components/quiniela/VivoOpta";
 import { Historico } from "@/components/quiniela/Historico";
 import { Parrilla } from "@/components/quiniela/Parrilla";
 import {
@@ -132,6 +132,16 @@ function distanciaEntre(lider: FilaDistancia | null, fila: FilaDistancia) {
   }
   const d = lider.aciertos - fila.aciertos;
   return { d, enPuntos: false, corto: `${d} ${d === 1 ? "acierto" : "aciertos"}`, largo: `a ${d} ${d === 1 ? "acierto" : "aciertos"} del líder` };
+}
+
+/** «2026-12-11T19:00» → «vie 11 · 19:00»; «2026-12-13» → «dom 13» (sin hora, no se inventa). */
+function diaHora(cuando: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(cuando ?? "");
+  if (!m) return "";
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+  const dia = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getUTCDay()];
+  const hora = m[4] && !(m[4] === "00" && m[5] === "00") ? ` · ${m[4]}:${m[5]}` : "";
+  return `${dia} ${Number(m[3])}${hora}`;
 }
 
 function hoyTexto() {
@@ -622,11 +632,45 @@ function Quiniela() {
       .map((j) => ({ numero: j.jornada, ...marcadorDe(j, liderSlug) }));
   }, [doc, jornada, liderSlug]);
 
+  /*
+  | 07/12/2026 (marketing, 2.ª ronda): el acierto por jornada de los tres
+  | primeros, en un gráfico de líneas encima de la tabla. Mismas jornadas que el
+  | ranking (con resultado, hasta la que se mira) y sólo las que a cada uno le
+  | cuentan (desde su primera apuesta).
+  */
+  const lineasTop3 = useMemo(() => {
+    const top = tabla
+      .filter((f) => f.total.jugados > 0 && !(maxJugados > 0 && (f.total.jugados * 2 < maxJugados || f.apostados * 2 < f.total.jugados)))
+      .slice(0, 3)
+      .map((f) => f.slug);
+    const jornadas = Object.values(doc.jornadas)
+      .filter((j) => j.jornada <= jornada && j.resultados.some(Boolean))
+      .sort((a, b) => a.jornada - b.jornada);
+    return {
+      jornadas: jornadas.map((j) => j.jornada),
+      series: top.map((slug) => {
+        const desde = primeraJornadaDe(doc, slug);
+        return {
+          slug,
+          puntos: jornadas
+            .filter((j) => cuentaLaJornada(j, slug, desde))
+            .map((j) => {
+              const m = marcadorDe(j, slug);
+              return { jornada: j.jornada, pct: m.jugados ? (100 * m.aciertos) / m.jugados : 0, aciertos: m.aciertos, jugados: m.jugados };
+            }),
+        };
+      }),
+    };
+  }, [tabla, maxJugados, doc, jornada]);
+
   /* La jornada desde la que cuenta cada uno: «entró en la jornada 4». */
   const primeraDe = useMemo(
     () => new Map(jugadores.map((slug) => [slug, primeraJornadaDe(doc, slug)])),
     [doc, jugadores],
   );
+
+  /* 07/12/2026 (jueces): el marcador de Opta de lo ya jugado, en cada fila (sólo con la jornada empezada). */
+  const marcadoresOpta = useMarcadoresOpta(jornada, laJornada.resultados.some(Boolean) || enJuego);
 
   const rarezas = useMemo(
     () => rarezasDe(laJornada, jugadores),
@@ -994,6 +1038,7 @@ function Quiniela() {
                     ))}
                   </div>
                 ) : null}
+                {lineasTop3.jornadas.length >= 2 && lineasTop3.series.length > 0 && <AciertoTop3 datos={lineasTop3} />}
                 {/* 20/11/2026 (ronda 5, marketing): qué es «=2», junto a la tabla y no sólo en «Cómo se cuenta». */}
                 {tabla.some(
                   (f, i) =>
@@ -1460,7 +1505,8 @@ function Quiniela() {
                   ahora={ahora}
                   primerPartido={[...partidos]
                     .filter((uno) => uno.fecha)
-                    .sort((a, b) => a.fecha.localeCompare(b.fecha))[0]}
+                    .map((uno) => ({ ...uno, fecha: (uno.cuando ?? uno.fecha).slice(0, 10), hora: uno.cuando?.slice(11, 16) }))
+                    .sort((a, b) => `${a.fecha}${a.hora ?? ""}`.localeCompare(`${b.fecha}${b.hora ?? ""}`))[0]}
                   faltan={faltanQuiniela}
                   verCaritas={verCaritas}
                   onVerCaritas={() => setVerCaritas((v) => !v)}
@@ -1557,7 +1603,8 @@ function Quiniela() {
                 ahora={ahora}
                 primerPartido={[...partidos]
                   .filter((uno) => uno.fecha)
-                  .sort((a, b) => a.fecha.localeCompare(b.fecha))[0]}
+                  .map((uno) => ({ ...uno, fecha: (uno.cuando ?? uno.fecha).slice(0, 10), hora: uno.cuando?.slice(11, 16) }))
+                  .sort((a, b) => `${a.fecha}${a.hora ?? ""}`.localeCompare(`${b.fecha}${b.hora ?? ""}`))[0]}
                 faltan={faltanQuiniela}
                 verCaritas={verCaritas}
                 onVerCaritas={() => setVerCaritas((v) => !v)}
@@ -1872,6 +1919,24 @@ function Quiniela() {
                                 <Equipo nombre={partido.visitante} hoy={hoy} />
                               </div>
                               <ChipVivo vivo={vivos[indice]} resultado={resultado} />
+                              {/* 07/12/2026 (jueces): día y hora de inicio y, ya jugado, el marcador de Opta. */}
+                              {(() => {
+                                const opta = marcadoresOpta[indice];
+                                const cuando = (opta?.cuando && opta.cuando.length > 10 ? opta.cuando.replace(" ", "T") : "") || partido.cuando || partido.fecha;
+                                const texto = diaHora(cuando);
+                                if (!texto && !opta?.marcador) return null;
+                                return (
+                                  <p className="mt-1 text-[12px] tabular-nums text-white/60">
+                                    {texto}
+                                    {opta?.marcador ? (
+                                      <>
+                                        {texto ? " · " : ""}
+                                        <b className="font-semibold text-white/85">{opta.marcador}</b> (Opta)
+                                      </>
+                                    ) : null}
+                                  </p>
+                                );
+                              })()}
                             </td>
 
                             {!yo && (
@@ -2258,6 +2323,60 @@ function Quiniela() {
 }
 
 /** Las últimas jornadas del líder en barras: aciertos sobre jugados de cada una. */
+/** El acierto por jornada de los tres primeros (07/12/2026): una línea por persona, de 0 a 100 %. */
+function AciertoTop3({ datos }: { datos: { jornadas: number[]; series: { slug: string; puntos: { jornada: number; pct: number; aciertos: number; jugados: number }[] }[] } }) {
+  const COLORES = ["#C8A96B", "#38BDF8", "#A78BFA"];
+  const W = 640, H = 170, M = { l: 34, r: 12, t: 10, b: 24 };
+  const { jornadas, series } = datos;
+  const x = (j: number) => M.l + ((jornadas.indexOf(j) || 0) / Math.max(1, jornadas.length - 1)) * (W - M.l - M.r);
+  const y = (pct: number) => M.t + (1 - pct / 100) * (H - M.t - M.b);
+  const nombre = (slug: string) => {
+    const p = PERSONA_POR_SLUG.get(slug);
+    return p ? nombreCorto(p) : slug;
+  };
+  return (
+    <figure className="mb-4 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+      <figcaption className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/55">Acierto por jornada · los tres primeros</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 block h-auto w-full" role="img" aria-label={series.map((s) => `${nombre(s.slug)}: ${s.puntos.map((p) => `J${p.jornada} ${p.aciertos} de ${p.jugados}`).join(", ")}`).join(". ")}>
+        {[0, 50, 100].map((v) => (
+          <g key={v}>
+            <line x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={0.15} strokeDasharray={v === 50 ? "4 4" : undefined} />
+            <text x={M.l - 6} y={y(v) + 4} textAnchor="end" fontSize={11} fill="currentColor" fillOpacity={0.6}>{v} %</text>
+          </g>
+        ))}
+        {jornadas.map((j, i) =>
+          jornadas.length <= 12 || i % 2 === 0 || i === jornadas.length - 1 ? (
+            <text key={j} x={x(j)} y={H - 6} textAnchor="middle" fontSize={11} fill="currentColor" fillOpacity={0.6}>J{j}</text>
+          ) : null,
+        )}
+        {series.map((s, k) => (
+          <g key={s.slug}>
+            <polyline points={s.puntos.map((p) => `${x(p.jornada)},${y(p.pct)}`).join(" ")} fill="none" stroke={COLORES[k]} strokeWidth={2.2} strokeLinejoin="round" />
+            {s.puntos.map((p) => (
+              <circle key={p.jornada} cx={x(p.jornada)} cy={y(p.pct)} r={2.8} fill={COLORES[k]}>
+                <title>{`${nombre(s.slug)} · J${p.jornada}: ${p.aciertos} de ${p.jugados}`}</title>
+              </circle>
+            ))}
+          </g>
+        ))}
+      </svg>
+      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/70">
+        {series.map((s, k) => {
+          const ultimo = s.puntos[s.puntos.length - 1];
+          return (
+            <span key={s.slug} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="inline-block h-0.5 w-4 rounded" style={{ background: COLORES[k] }} />
+              {nombre(s.slug)}
+              {ultimo ? <span className="tabular-nums text-white/55">{`· J${ultimo.jornada}: ${ultimo.aciertos} de ${ultimo.jugados}`}</span> : null}
+            </span>
+          );
+        })}
+        <span className="text-white/50">raya discontinua: 50 %</span>
+      </p>
+    </figure>
+  );
+}
+
 function TendenciaLider({ puntos }: { puntos: { numero: number; aciertos: number; jugados: number; porcentaje: number }[] }) {
   const texto = puntos.map((p) => `J${p.numero}: ${p.aciertos} de ${p.jugados}`).join(" · ");
 
@@ -2684,7 +2803,7 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
             className="whitespace-nowrap text-[12px] font-semibold tabular-nums text-white/70"
             title={`${liga.puesto}.º de la liga con ${liga.puntos ?? 0} puntos (BeSoccer y Opta)`}
           >
-            {liga.puesto}.º
+            {liga.puesto}.º{liga.puntos != null ? ` · ${liga.puntos} pts` : ""}
           </span>
         ) : null}
         <BarraVed texto={liga?.balance} />

@@ -120,6 +120,7 @@ import { conTildes } from "@/lib/rivals/tildes";
 import { fraseDeDano, nombrePropio, ordenDelDuelo } from "@/lib/rivals/dano";
 import { dueloQueDecide, seDecideEnContra } from "@/lib/duelos";
 import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
+import { normalizePlayerName } from "@/lib/playerImages";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
@@ -3379,13 +3380,14 @@ export default function RivalPlayersPage() {
         */
         const puestoHoja = getSlot(String(p["POSICIÓN"] ?? ""))?.slot.label ?? "";
         const temporada = statsDoc ? highlightSeason(findStats(statsDoc, p)?.temporadas ?? [], statsDoc.temporada) : null;
-        const deOpta = minutosOpta.porFicha.get(idDeJugador(p));
+        /* Por su ficha y, si no casa, por su nombre en Wyscout (que suele ser el de Opta). */
+        const deOpta = minutosOpta.porFicha.get(idDeJugador(p)) ?? (perfil?.jugador ? minutosOpta.porNombre.get(normalizePlayerName(perfil.jugador).toLowerCase()) : undefined);
         const hastaOpta = /^\d{4}-\d{2}-\d{2}/.test(minutosOpta.ultimo) ? ` (hasta el ${minutosOpta.ultimo.slice(8, 10)}/${minutosOpta.ultimo.slice(5, 7)})` : "";
         const base =
           deOpta && deOpta.minutos > 0
             ? { minutos: deOpta.minutos, partidos: deOpta.partidos, fuente: " en Opta", hasta: hastaOpta }
             : temporada && temporada.minutos > 0
-              ? { minutos: temporada.minutos, partidos: temporada.partidos, fuente: " en BeSoccer", hasta: " (hasta el 01/12)" }
+              ? { minutos: temporada.minutos, partidos: temporada.partidos, fuente: " en BeSoccer", hasta: minutosOpta.hay ? " (hasta el 01/12: Opta no lo da con su nombre)" : " (hasta el 01/12)" }
               : perfil && perfil.minutos > 0
                 ? { minutos: Math.round(perfil.minutos), partidos: perfil.partidos, fuente: " en Wyscout", hasta: "" }
                 : null;
@@ -3409,7 +3411,7 @@ export default function RivalPlayersPage() {
             const intentos = rasgo.unidad === "porcentaje" && rasgo.intentos ? rasgo.intentos : 0;
             const deIntentos = intentos ? ` · ${Math.round((rasgo.valor * intentos) / 100)} de ${intentos}${intentos < 15 ? ", tendencia" : ""}` : "";
             /* 07/12/2026 (jueces): la unidad, siempre: «0,4 por 90′ · 5 en 1150′» (los minutos, los de Wyscout, con los que sale el «por 90′»). */
-            const porNoventa = rasgo.casos != null ? ` por 90′ · ${Math.round(rasgo.casos)} en ${Math.round(perfil?.minutos ?? 0).toLocaleString("es-ES")}′` : "";
+            const porNoventa = rasgo.casos != null ? ` por 90′ · ${Math.round(rasgo.casos)} en ${Math.round(perfil?.minutos ?? 0).toLocaleString("es-ES")}′ de Wyscout` : "";
             return `${rasgo.nombre.replace(/\s*%$/, "")}: ${valor}${rasgo.unidad === "porcentaje" ? " %" : ""}${deIntentos}${porNoventa}${rasgo.mejorAlto ? "" : " (menos es mejor)"} · peor que ${Math.min(9, Math.max(1, Math.round((100 - rasgo.percentil) / 10)))} de cada 10 de su puesto (Wyscout)`;
           })(),
           cruzan: debilidades.length > 0 && flojos.length > 0,
@@ -4494,7 +4496,7 @@ export default function RivalPlayersPage() {
 
           <div className="w-full min-w-0 px-4 py-6 sm:px-6 md:px-8 md:py-8">
             {/* HEADER */}
-
+            {/* El antetítulo se queda: regla de la navegación del 01/12 (todas las pantallas lo llevan). */}
             <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
               <Antetitulo />
             </p>
@@ -4926,7 +4928,8 @@ export default function RivalPlayersPage() {
                             {listPlayers.length}{" "}
                             {/* «26 en plantilla · 2 ya no están»: la misma cifra que la pestaña del equipo (29/10/2026). */}
                             {bajasLista.length > 0 ? "en plantilla" : listPlayers.length === 1 ? "jugador" : "jugadores"}
-                            {bajasLista.length > 0 && ` · ${bajasLista.length} ya no ${bajasLista.length === 1 ? "está" : "están"}`}
+                            {/* 07/12/2026 (análisis): que la cuenta cuadre con las filas: las bajas, aparte y al final. */}
+                            {bajasLista.length > 0 && ` · y ${bajasLista.length} que ya no ${bajasLista.length === 1 ? "está" : "están"}, al final`}
                           </p>
                         )}
 
@@ -5100,6 +5103,7 @@ export default function RivalPlayersPage() {
                             <PlayerRow
                               key={idDeJugador(player)}
                               player={player}
+                              conDorsal
                               showTeam={teamsInResults.length > 1}
                               temporada={temporadaDe(player)}
                               onClick={() => openPlayer(player)}
@@ -7325,9 +7329,12 @@ function PlayerRow({
   onEtiquetas,
   temporada = null,
   onClick,
+  conDorsal = false,
 }: {
   player: RivalPlayer;
   showTeam: boolean;
+  /** 07/12/2026 (jueces, «Ya no están»): «dorsal 19» escrito junto al nombre, no sólo el número en la foto. */
+  conDorsal?: boolean;
   /** Marca en el once probable, si el equipo tiene once montado. */
   onceEstado?: OnceEstado;
   onCiclarOnce?: () => void;
@@ -7409,6 +7416,9 @@ function PlayerRow({
           title={conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR)}
         >
           {conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR)}
+          {conDorsal && player.DORSAL !== "" && player.DORSAL !== undefined && (
+            <span className="ml-1.5 text-[11px] font-normal tabular-nums text-white/55">dorsal {player.DORSAL}</span>
+          )}
         </p>
 
         {/*
@@ -10364,7 +10374,8 @@ function TacticalPitch({
                 style={compact ? { maxWidth: nameWidth } : undefined}
                 title={`Muestra corta: ${corta} en Wyscout (menos de 450′)`}
               >
-                <span className="text-amber-300/90">muestra corta</span>
+                {/* 07/12/2026 (contraste 2,1 en modo día): el modo día oscurecía el ámbar de la clase sobre el fondo negro de la etiqueta; el color va fijo. */}
+                <span style={{ color: "#FCD34D" }}>muestra corta</span>
               </span>
             )}
 

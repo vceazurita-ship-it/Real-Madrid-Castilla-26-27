@@ -58,7 +58,13 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   /* 29/11/2026 (análisis): las 5 secuencias más recientes y «ver todas». */
   const [todasSec, setTodasSec] = useState(false);
   const [lado, setLado] = useState<Lado>(p.nuestro ?? "L");
-  const [tramo, setTramo] = useState<TramoPase>("arriba");
+  /*
+  | 07/12/2026 (jueces: «dos selectores de tramo»): el tramo es el de «Mirar», arriba, y
+  | se dice en el subtítulo. Las barras de las secuencias sólo filtran su lista
+  | (un bloque de 15′), con su sello y «quitar».
+  */
+  const [bloqueSec, setBloqueSec] = useState<TramoPase | null>(null);
+  const tramo = bloqueSec ?? "arriba";
   const [estado, setEstado] = useState<Estado>("todos");
   const [conAbp, setConAbp] = useState(false);
   const [foco, setFoco] = useState<Foco>(null);
@@ -77,17 +83,18 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
 
   const enTramo = useMemo<(parte: number, min: number, reloj: number) => boolean>(() => {
     /* La ventana de arriba va en tiempo de juego (`min`); los bloques de 15′, por el reloj (`reloj`), como Opta. */
-    if (tramo === "arriba") return (parte: number, min: number) => min >= v.desde && min <= v.hasta && (!v.parte || parte === v.parte);
-    const n = Number(tramo.slice(1));
-    return (parte: number, _min: number, reloj: number) => bloqueDe(parte, reloj) === n;
-  }, [tramo, v.desde, v.hasta, v.parte]);
+    return (parte: number, min: number) => min >= v.desde && min <= v.hasta && (!v.parte || parte === v.parte);
+  }, [v.desde, v.hasta, v.parte]);
 
   const todos = useMemo(() => pasesHasta(p, t), [p, t]);
   const delTramo = useMemo(() => todos.filter((x) => x.lado === lado && enTramo(x.parte, x.min, x.reloj) && (conAbp || !x.saque)), [todos, lado, enTramo, conAbp]);
   const m = useMemo(() => matriz(p, delTramo), [p, delTramo]);
 
   const secuencias = useMemo(() => secuenciasUltimoCuarto(p, t), [p, t]);
-  const susSecuencias = useMemo(() => secuencias.filter((s) => s.lado === lado && enTramo(s.parte, s.desde, s.relojDesde) && s.completados >= minPases), [secuencias, lado, enTramo, minPases]);
+  const susSecuencias = useMemo(
+    () => secuencias.filter((s) => s.lado === lado && enTramo(s.parte, s.desde, s.relojDesde) && s.completados >= minPases && (!bloqueSec || bloqueDe(s.parte, s.relojDesde) === Number(bloqueSec.slice(1)))),
+    [secuencias, lado, enTramo, minPases, bloqueSec],
+  );
   const secFoco = foco?.k === "secuencia" ? (susSecuencias[foco.n] ?? null) : null;
 
   const visibles = useMemo(() => {
@@ -146,7 +153,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   const maxBloque = Math.max(1, ...porBloque.map((b) => Math.max(b.L, b.V)));
   /* Lo que suele a este minuto (sus 5 últimos partidos): sólo con el partido entero hasta aquí y sin saques, que es como se cuenta lo habitual. */
   const hab = habituales?.[lado] ?? null;
-  const conSuele = !!hab && tramo === "arriba" && v.desde === 0 && !v.parte && !conAbp && minPases === 3;
+  const conSuele = !!hab && v.desde === 0 && !v.parte && !conAbp && minPases === 3;
   /*
    * 30/11/2026 (jueces: «En una mirada» decía 21 y 46 y este bloque 16 y 57): eran
    * equipos distintos (allí el rival, aquí el elegido) y otra base (allí la media
@@ -171,7 +178,23 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
           : secFoco
             ? `secuencia del ${reloj(secFoco.relojDesde, secFoco.parte)}`
             : "";
-  const nombreTramo = tramo === "arriba" ? v.nombre : `${BLOQUES.find((b) => b.k === tramo)?.t}`;
+  const nombreTramo = v.nombre;
+  /*
+  | 07/12/2026 (jueces: «4-0, 5-1… se leen como marcadores» y «destacar el tramo
+  | extremo»): el bloque de 15′ donde un equipo acumula más parte de sus
+  | secuencias (6 o más en total y un 35 % o más en ese bloque), con su frase.
+  */
+  const extremo = (() => {
+    let mejor: { i: number; l: Lado; n: number; total: number } | null = null;
+    for (const l of ["L", "V"] as Lado[]) {
+      const total = porBloque.reduce((a, b) => a + b[l], 0);
+      if (total < 6) continue;
+      porBloque.forEach((b, i) => {
+        if (b[l] / total >= 0.35 && (!mejor || b[l] / total > mejor.n / mejor.total)) mejor = { i, l, n: b[l], total };
+      });
+    }
+    return mejor as { i: number; l: Lado; n: number; total: number } | null;
+  })();
 
   /* Lo que se pinta: en el reproductor, el pase actual y los cuatro anteriores; si no, todos los visibles. */
   /* En una secuencia, la cadena entera: lo ya jugado encendido y lo que falta, tenue. */
@@ -183,7 +206,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
       titulo="Pases"
       detalle={
         <>
-          Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto ({nombreTramo}). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
+          <b style={{ color: S.oro }}>Tramo: {nombreTramo}</b> (el de «Mirar», arriba). Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto: aquí, <b style={{ color: S.texto }}>último cuarto</b> = los 26 m finales; «Lo que pasó» y Duelos cuentan el <b style={{ color: S.texto }}>último tercio</b> (los 35 m finales). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
           <span style={{ color: rojo }}>{rojo === ROJO ? "en rojo" : "en naranja"}</span>, fallado (las dos con flecha). Ataca siempre hacia la derecha.
         </>
       }
@@ -208,19 +231,8 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         </div>
       }
     >
-      {/* MANDOS: tramo, completado o no, balón parado. */}
+      {/* MANDOS: completado o no, balón parado (el tramo es el de «Mirar», arriba). */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.tenue }}>Tramo</span>
-        <Pastilla activa={tramo === "arriba"} onClick={() => setTramo("arriba")} titulo="El mismo tramo que «Mirar», arriba">
-          Como arriba
-        </Pastilla>
-        {BLOQUES.map((b, i) => (
-          <Pastilla key={b.k} activa={tramo === b.k} onClick={() => setTramo(b.k)} desactivada={!hayBloque[i]}>
-            {b.t}
-          </Pastilla>
-        ))}
-      </div>
-      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
         <Pastilla activa={estado === "todos"} onClick={() => setEstado("todos")}>Todos</Pastilla>
         <Pastilla activa={estado === "ok"} onClick={() => setEstado("ok")}>Completados</Pastilla>
         <Pastilla activa={estado === "fallo"} onClick={() => setEstado("fallo")}>Fallados</Pastilla>
@@ -514,8 +526,14 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
           ))}
         </div>
         <p className="mt-1 text-[13px]" style={{ color: S.tenue }}>
-          Una cadena de pases sin que el rival toque el balón, que empieza antes de la raya y la cruza con un pase completado. Por tramos, los dos equipos:
+          Una cadena de pases sin que el rival toque el balón, que empieza antes de la raya y la cruza con un pase completado. Por bloques de 15′, secuencias al último cuarto de{" "}
+          <b style={{ color: S.texto }}>{corto("L")} – {corto("V")}</b> (no es un marcador). Toca un bloque para ver sólo sus secuencias.
         </p>
+        {extremo && (
+          <p className="mt-1 text-[14px] font-semibold" style={{ color: S.oro }}>
+            {corto(extremo.l)} acumula {extremo.n} de sus {extremo.total} secuencias en el {BLOQUES[extremo.i].t}.
+          </p>
+        )}
         {/* 30/11/2026: la clave de color de cada barra, con su escudo (y «L-V» debajo, en ese orden). */}
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: S.suave }} aria-label="Leyenda">
           {(["L", "V"] as Lado[]).map((l) => (
@@ -528,7 +546,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         {/* Por tramos de 15′, los dos equipos (arriba el local). */}
         <div className="mt-2 grid grid-cols-6 gap-1.5">
           {BLOQUES.map((b, i) => (
-            <button key={b.k} type="button" disabled={!hayBloque[i]} onClick={() => setTramo(tramo === b.k ? "arriba" : b.k)} className="rounded-lg px-1 py-1.5 text-center disabled:opacity-30" style={{ background: tramo === b.k ? "rgba(120,190,255,0.16)" : "rgba(255,255,255,0.03)", border: `1px solid ${tramo === b.k ? "rgba(120,190,255,0.6)" : S.borde}` }} title={`${b.t}: ${corto("L")} ${porBloque[i].L} · ${corto("V")} ${porBloque[i].V}`}>
+            <button key={b.k} type="button" disabled={!hayBloque[i]} aria-pressed={bloqueSec === b.k} onClick={() => setBloqueSec(bloqueSec === b.k ? null : b.k)} className="rounded-lg px-1 py-1.5 text-center disabled:opacity-30" style={{ background: bloqueSec === b.k ? "rgba(120,190,255,0.16)" : extremo?.i === i ? "rgba(233,196,106,0.12)" : "rgba(255,255,255,0.03)", border: `1px solid ${bloqueSec === b.k ? "rgba(120,190,255,0.6)" : extremo?.i === i ? S.oro : S.borde}` }} title={`${b.t}: ${corto("L")} ${porBloque[i].L} · ${corto("V")} ${porBloque[i].V}`}>
               <div className="flex h-10 items-end justify-center gap-1">
                 {(["L", "V"] as Lado[]).map((l) => (
                   <span key={l} className="w-3 rounded-t" style={{ height: `${Math.max(porBloque[i][l] ? 8 : 0, (100 * porBloque[i][l]) / maxBloque)}%`, background: l === "L" ? p.local.color : p.visitante.color, opacity: l === lado ? 1 : 0.45 }} />
@@ -540,6 +558,14 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
           ))}
         </div>
         <div className="mt-2 grid max-h-72 gap-1 overflow-y-auto">
+          {bloqueSec && (
+            <p className="flex flex-wrap items-center gap-2 text-[13px]" style={{ color: S.suave }}>
+              Sólo las del {BLOQUES.find((b) => b.k === bloqueSec)?.t}
+              <button type="button" onClick={() => setBloqueSec(null)} className="inline-flex min-h-[28px] items-center gap-1 rounded-full px-2.5 text-[12px] font-bold" style={{ border: `1px solid ${S.borde}`, color: S.texto }}>
+                quitar <X size={12} aria-hidden />
+              </button>
+            </p>
+          )}
           {susSecuencias.length === 0 && <p className="py-2 text-[14px]" style={{ color: S.tenue }}>{corto(lado)} no ha llegado al último cuarto con {minPases} pases o más en este tramo.</p>}
           {[...susSecuencias].reverse().slice(0, todasSec ? undefined : 5).map((s) => {
             const n = susSecuencias.indexOf(s);

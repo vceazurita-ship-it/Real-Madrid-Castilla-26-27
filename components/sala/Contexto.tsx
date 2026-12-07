@@ -29,7 +29,11 @@ const uno = (x: number) => x.toLocaleString("es-ES", { maximumFractionDigits: 1 
 const pc = (x: number) => `${Math.round(x * 100)} %`;
 const BIEN = S.favor, MAL = S.aviso;
 
-export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; tono: "bien" | "mal"; ancla: string };
+/**
+ * 07/12/2026 (jueces): `texto` es la frase corta con su cifra (la única en el
+ * móvil); `detalle`, la base, que en escritorio va detrás en pequeño.
+ */
+export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; detalle?: string; tono: "bien" | "mal"; ancla: string };
 
 /* ------------------------------------------------------------------ */
 /*  DUELOS EN VIVO                                                     */
@@ -41,7 +45,7 @@ export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; to
  * dicho según la zona (atacando, «lo ganamos»; defendiendo, «lo tapamos»), y
  * detrás, si lo hay, cómo queda frente a lo previsto en /duelos.
  */
-function veredictoCruzado(clave: string, previsto: VeredictoDuelo | null, v: DueloVivo): { t: string; tono: "bien" | "mal" | "neutro" } {
+function veredictoCruzado(clave: string, previsto: VeredictoDuelo | null, v: DueloVivo): { t: string; tono: "bien" | "mal" | "neutro"; /** La etiqueta sola, sin lo previsto (En una mirada). */ base?: string } {
   if (v.lectura === "pronto") return { t: "pronto para decir", tono: "neutro" };
   /* Sin referencia no se nombra la carencia (jueces, 29/11): sólo la cifra de hoy. */
   if (v.lectura === "sin") return { t: "", tono: "neutro" };
@@ -51,8 +55,8 @@ function veredictoCruzado(clave: string, previsto: VeredictoDuelo | null, v: Due
   const pr = previsto === "sin-datos" ? null : previsto;
   if (v.lectura === "como") return { t: `Al nivel de lo esperado${pr === "ventaja" ? " · se preveía a favor" : pr === "desventaja" ? " · se preveía en contra" : ""}`, tono: "neutro" };
   /* 07/12/2026 (juez de fútbol: «Nos hacen daño · no aprovechamos la ventaja» se contradice): una sola etiqueta; lo previsto sólo la matiza. */
-  if (v.lectura === "gana") return { t: `${bien}${pr === "ventaja" ? ", como se preveía" : pr === "desventaja" ? ", mejor de lo previsto" : ""}`, tono: "bien" };
-  return { t: `${mal}${pr === "ventaja" ? ", peor de lo previsto" : pr === "desventaja" ? ", como se temía" : ""}`, tono: "mal" };
+  if (v.lectura === "gana") return { t: `${bien}${pr === "ventaja" ? ", como se preveía" : pr === "desventaja" ? ", mejor de lo previsto" : ""}`, tono: "bien", base: bien };
+  return { t: `${mal}${pr === "ventaja" ? ", peor de lo previsto" : pr === "desventaja" ? ", como se temía" : ""}`, tono: "mal", base: mal };
 }
 
 export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: Habitual | null, previstos: DuelosInforme | null) {
@@ -326,7 +330,15 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   for (const d of duelos) {
     if (d.cruzado.tono === "neutro") continue;
     const peso = d.v.esperado ? Math.abs(d.v.hoy - d.v.esperado) / Math.max(1, d.v.esperado) : 0.1;
-    salida.push({ de: "Duelo", ancla: "sala-duelos", tono: d.cruzado.tono, peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0), texto: `${d.def.titulo}: ${d.cruzado.t} · ${d.v.texto}${d.v.esperado != null ? " · media de sus 5 últimos partidos de Opta" : ""}` });
+    /* 07/12/2026 (juez de fútbol): una sola etiqueta y su cifra, «Nos hacen daño: 33 frente a 24,7 esperados». */
+    salida.push({
+      de: "Duelo",
+      ancla: "sala-duelos",
+      tono: d.cruzado.tono,
+      peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0),
+      texto: `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}${d.v.cifra ? `: ${d.v.cifra}` : ""}`,
+      detalle: d.v.texto,
+    });
   }
   if (tend) {
     for (const [lista, esNuestro] of [[tend.nuestras, true], [tend.suyas, false]] as const) {
@@ -346,7 +358,9 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
            * equipo, y de quién es la cifra, delante: antes salía «21 (la media 9)» del rival
            * junto a «16 (suele 16)» nuestro y parecía la misma cuenta.
            */
-          texto: `${esNuestro ? nuestroN : `${rivalN} (rival)`} · ${f.que.toLowerCase()}: ${f.texto(f.hoy)} hoy, ${d > 0 ? "más" : "menos"} de lo esperado (${f.texto(e)}: ${[f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" y ")}; 5 últimos partidos de Opta, a este minuto, sin saques)`,
+          /* 07/12/2026 (jueces): la cifra y el sentido en la frase; la fórmula del «esperado», una vez en la leyenda del bloque. */
+          texto: `${esNuestro ? nuestroN : `${rivalN} (rival)`} · ${f.que.toLowerCase()}: ${f.texto(f.hoy)} frente a ${f.texto(e)} esperados, ${bueno ? "bien" : "mal"} para nosotros`,
+          detalle: [f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" y "),
         });
       }
     }
@@ -361,20 +375,38 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   return salida.filter((c) => (cuenta[c.de] = (cuenta[c.de] ?? 0) + 1) <= 2).slice(0, 6);
 }
 
-export function EnUnaMirada({ lista, cargando }: { lista: Conclusion[]; cargando: boolean }) {
+export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string }) {
   if (!lista.length && !cargando) return null;
   return (
-    <Panel id="sala-mirada" titulo="En una mirada" detalle="Lo que más se separa de lo previsto, cruzando el plan de partido, los duelos y sus partidos previos. Naranja, a corregir; verde, a mantener. Cada línea lleva a su bloque.">
+    <Panel
+      id="sala-mirada"
+      titulo="En una mirada"
+      detalle={
+        /* 07/12/2026 (jueces): la fórmula del «esperado» y el sentido, una sola vez aquí y no en cada línea. */
+        <>
+          Lo que más se separa de lo previsto, cruzando el plan de partido, los duelos y sus partidos previos. Naranja, mal para nosotros (a corregir); verde, bien (a mantener). <b style={{ color: S.texto }}>Esperado</b> = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus 5 últimos partidos de Opta, llevada a este minuto y sin saques. Cada línea lleva a su bloque.
+        </>
+      }
+    >
       {!lista.length ? (
         <p className="text-[14px]" style={{ color: S.tenue }}>Cruzando el plan, los duelos y los partidos previos…</p>
       ) : (
         <ul className="grid gap-1.5 md:grid-cols-2">
           {lista.map((c, i) => (
-            <li key={i}>
-              <a href={`#${c.ancla}`} className="block rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}`, color: S.texto }}>
+            <li key={i} className="min-w-0 rounded-xl" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}` }}>
+              <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
                 <span className="mr-1.5 text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
                 {c.texto}
+                {/* En el móvil, una frase con su cifra; la base, desde sm. */}
+                {c.detalle && <span className="hidden text-[13px] sm:inline" style={{ color: S.tenue }}>{` · ${c.detalle}`}</span>}
               </a>
+              <span className="block px-3 pb-2">
+                {c.de === "Duelo" && planHref ? (
+                  <a href={planHref} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
+                    Plan de partido ›
+                  </a>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>

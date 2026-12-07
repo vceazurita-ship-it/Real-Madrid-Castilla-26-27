@@ -169,7 +169,7 @@ export function EstadoJornada({
   cierreEn?: Date | null;
   ahora: Date;
   /** El primero que se juega: con 0 jugados es lo que cuenta la cuarta ficha. */
-  primerPartido?: { fecha: string; local: string; visitante: string };
+  primerPartido?: { fecha: string; local: string; visitante: string; /** «19:00», si se sabe. */ hora?: string };
   /**
    * Quién no la tiene completa (30/10/2026): «Quién juega» era una tarjeta
    * aparte y ahora va en esta franja, con el enlace a las caritas.
@@ -328,7 +328,7 @@ export function EstadoJornada({
       {jugados === 0 ? (
         diaPrimero && primerPartido ? (
           <Dato icono={CalendarDays}>
-            Se juega desde el {diaPrimero.largo}: {primerPartido.local} – {primerPartido.visitante}
+            Se juega desde el {diaPrimero.largo}{primerPartido.hora ? ` a las ${primerPartido.hora}` : ""}: {primerPartido.local} – {primerPartido.visitante}
           </Dato>
         ) : null
       ) : (

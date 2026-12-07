@@ -63,7 +63,7 @@ export function FilaDesliza({
     if (b.left < a.left) el.scrollBy({ left: b.left - a.left - 16, behavior: "smooth" });
     else if (b.right > a.right - 48 - derecha) el.scrollBy({ left: b.right - a.right + 56 + derecha, behavior: "smooth" });
   }, [activo, derecha]);
-  const estilo: CSSProperties = { right: derecha, background: `linear-gradient(to right, transparent, ${S.fondo} 55%)` };
+  const estilo: CSSProperties = { right: derecha, background: `linear-gradient(to right, transparent, ${S.fondo} 70%)` };
   const props = { ref: (n: HTMLElement | null) => void (caja.current = n), "aria-label": etiqueta, className: `${className}${queda ? " sala-desliza" : ""}`, role: rol };
   return (
     <div className={`relative min-w-0 ${fuera}`}>
@@ -73,7 +73,7 @@ export function FilaDesliza({
           type="button"
           aria-label="Ver más a la derecha"
           onClick={() => caja.current?.scrollBy({ left: Math.max(120, (caja.current?.clientWidth ?? 300) * 0.7), behavior: "smooth" })}
-          className="absolute inset-y-0 flex w-11 items-center justify-end pr-1 lg:hidden"
+          className="absolute inset-y-0 flex w-20 items-center justify-end pr-1 lg:hidden"
           style={estilo}
         >
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-full" style={{ border: `1px solid ${S.borde}`, background: "rgba(255,255,255,0.08)", color: S.texto }}>

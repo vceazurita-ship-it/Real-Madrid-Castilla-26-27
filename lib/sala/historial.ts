@@ -200,6 +200,8 @@ export type DueloVivo = {
   /** «gana» = nos va mejor de lo esperado (atacando, más; defendiendo, menos); «pierde», peor. */
   lectura: "gana" | "pierde" | "como" | "pronto" | "sin";
   texto: string;
+  /** 07/12/2026 (jueces): la cifra corta, «33 frente a 24,7 esperados» (vacía sin referencia). */
+  cifra: string;
 };
 
 const pct = (x: number) => `${Math.round(x * 100)} %`;
@@ -223,7 +225,7 @@ export function duelosEnVivo(p: Partido, nuestro: Lado, t: number, yo: Habitual 
       })() : null;
       const dif = ref == null ? 0 : hoy - ref;
       const lectura: DueloVivo["lectura"] = pronto ? "pronto" : ref == null ? "sin" : dif >= 0.05 ? "gana" : dif <= -0.05 ? "pierde" : "como";
-      return { clave, hoy, esperado: ref, lectura, texto: `${pct(hoy)} de las acciones del medio son nuestras${ref != null ? ` (se esperaba ${pct(ref)})` : ""}` };
+      return { clave, hoy, esperado: ref, lectura, texto: `${pct(hoy)} de las acciones del medio son nuestras${ref != null ? ` (se esperaba ${pct(ref)})` : ""}`, cifra: ref != null ? `${pct(hoy)} del medio frente a ${pct(ref)} esperado` : "" };
     }
     const zona = d.zona;
     const atacante = d.quien === "nuestro" ? hy : he;
@@ -240,7 +242,7 @@ export function duelosEnVivo(p: Partido, nuestro: Lado, t: number, yo: Habitual 
       /* Atacando, más es bueno; defendiendo (lo suyo), más es malo. */
       lectura = mas ? (d.quien === "nuestro" ? "gana" : "pierde") : menos ? (d.quien === "nuestro" ? "pierde" : "gana") : "como";
     }
-    return { clave, hoy, esperado, lectura, texto: `${hoy} ${d.que}${esperado != null ? ` (a esta altura se esperaban ${uno(esperado)})` : ""}` };
+    return { clave, hoy, esperado, lectura, texto: `${hoy} ${d.que}${esperado != null ? ` (a esta altura se esperaban ${uno(esperado)})` : ""}`, cifra: esperado != null ? `${hoy} frente a ${uno(esperado)} esperados` : "" };
   });
 }
 
