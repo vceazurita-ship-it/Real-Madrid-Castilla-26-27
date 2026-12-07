@@ -49,6 +49,7 @@ import {
   NOMBRE_INICIO,
   NOMBRE_LONGITUD,
   NOMBRE_TERCIO,
+  nombreZona,
   zonaEnTexto,
   posesionesDe,
   type Agregado,
@@ -310,7 +311,7 @@ export function PosesionSecuencias() {
       {agregado && (
         <>
           <PosesionPorZona a={agregado} nombre={nombre} equipo={equipo} media={conMedia ? media : null} liga={liga ?? null} parcial={elegidos.length < todos.length} />
-          <Secuencias a={agregado} nombre={nombre} media={conMedia ? media : null} />
+          <Secuencias a={agregado} nombre={nombre} media={conMedia ? media : null} nuestro={equipo === CASTILLA_EN_OPTA} />
         </>
       )}
     </div>
@@ -430,6 +431,8 @@ function EnlacesEquipo({ equipo, partidos }: { equipo: string; partidos: FilaPar
   const enlaces = [
     !nuestro ? { href: `/rivals?equipo=${encodeURIComponent(equipo)}`, texto: `Ficha de ${nombre}` } : null,
     !nuestro ? { href: `/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`, texto: `ABP de ${nombre}` } : null,
+    /* 07/12/2026 (2.ª ronda, fútbol): el plan de partido contra ese rival. */
+    !nuestro ? { href: `/match-preparation?equipo=${encodeURIComponent(equipo)}`, texto: `Plan de partido contra ${nombre}` } : null,
     conNosotros
       ? {
           href: urlPostDelPartido(conNosotros.fecha, nuestro ? conNosotros.rival : equipo),
@@ -466,17 +469,22 @@ function cajaZona(proyecta: Proyecta, z: number) {
   return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) };
 }
 
-type Celda = { fondo: string; grande?: string; chico?: string; tenue?: boolean };
+type Celda = { fondo: string; grande?: string; chico?: string; tenue?: boolean; nota?: string };
 
 function CampoZonas({ celdas, ariaLabel }: { celdas: Celda[]; ariaLabel: string }) {
+  /* 07/12/2026 (2.ª ronda): la zona y su base al pasar el ratón o tocar la celda. */
+  const [vista, setVista] = useState<number | null>(null);
+  const hayNotas = celdas.some((c) => c.nota);
   return (
+    <>
     <CampoOpta vertical ariaLabel={ariaLabel} maxAlto={560}>
       {(proyecta) => (
         <g>
           {celdas.map((c, z) => {
             const k = cajaZona(proyecta, z);
             return (
-              <g key={z}>
+              <g key={z} onMouseEnter={() => setVista(z)} onClick={() => setVista(z)} style={{ cursor: c.nota ? "pointer" : undefined }}>
+                {c.nota ? <title>{c.nota}</title> : null}
                 <rect x={k.x + 3} y={k.y + 3} width={k.w - 6} height={k.h - 6} rx={10} style={{ fill: c.fondo, stroke: "rgba(255,255,255,0.10)", strokeWidth: 2 }} />
                 {c.tenue && c.grande && (
                   <text x={k.x + k.w / 2} y={k.y + 34} textAnchor="middle" style={{ fill: "rgba(255,255,255,0.75)", fontSize: 24, fontWeight: 600 }}>
@@ -493,12 +501,19 @@ function CampoZonas({ celdas, ariaLabel }: { celdas: Celda[]; ariaLabel: string 
                     {c.chico}
                   </text>
                 )}
+                {vista === z && <rect x={k.x + 3} y={k.y + 3} width={k.w - 6} height={k.h - 6} rx={10} style={{ fill: "none", stroke: "rgba(255,255,255,0.85)", strokeWidth: 4 }} />}
               </g>
             );
           })}
         </g>
       )}
     </CampoOpta>
+    {hayNotas && (
+      <p className="mt-1 min-h-[20px] text-[12px] leading-snug text-white/75" aria-live="polite">
+        {vista != null && celdas[vista]?.nota ? celdas[vista].nota : "Pasa el ratón por una zona (o tócala) para ver cuál es y su base."}
+      </p>
+    )}
+    </>
   );
 }
 
@@ -564,12 +579,9 @@ function PosesionPorZona({
     /* Las empatadas, de la más adelantada a la más atrasada. */
     const iguales = validas.filter((x) => rd(x.d) === tope).sort((x, y) => y.z - x.z);
     const d = iguales[0].d;
-    const zonas =
-      iguales.length === 1
-        ? zonaEnTexto(iguales[0].z)
-        : iguales.length <= 3
-          ? enumera(iguales.map((x) => zonaEnTexto(x.z)))
-          : `${zonaEnTexto(iguales[0].z)}, la más adelantada de las ${iguales.length} con ${puntos(d)}`;
+    /* 07/12/2026 (2.ª ronda): todas las empatadas, con su nombre (hasta cinco; más, las cuatro más adelantadas y cuántas más). */
+    const nombres = iguales.map((x) => zonaEnTexto(x.z));
+    const zonas = nombres.length <= 5 ? enumera(nombres) : `${nombres.slice(0, 4).join(", ")} y ${nombres.length - 4} más`;
     return { d, zonas, empate: iguales.length };
   };
   const mas = extremo(1);
@@ -606,17 +618,20 @@ function PosesionPorZona({
   }
 
   const celdas: Celda[] = a.cuota.map((v, z) => {
-    if (v == null) return { fondo: "rgba(255,255,255,0.03)" };
+    const minutos = (a.tiempo[z] + a.tiempoRival[z]) / 60;
+    if (v == null) return { fondo: "rgba(255,255,255,0.03)", nota: `${nombreZona(z)}: menos de minuto y medio de balón entre los dos, sin cifra.` };
     const d = dif[z];
     /* 07/12/2026 (jueces): con pocos minutos de balón en la zona, «tendencia» y el color atenuado. */
     const tenue = a.tiempo[z] + a.tiempoRival[z] < SEG_TENDENCIA;
     const apaga = tenue ? 0.5 : 1;
+    /* 07/12/2026 (2.ª ronda, análisis): al pasar o tocar, la zona y su base. */
+    const nota = `${nombreZona(z)}: ${pct(v)} de la posesión, con ${dec(minutos)} min de balón entre los dos en ${a.partidos} ${a.partidos === 1 ? "partido" : "partidos"}${d != null && media ? ` · ${conPts(d)} frente a la media de la categoría` : ""}${tenue ? " · tendencia (menos de 10 min)" : ""}.`;
     if (conMedia && d != null) {
       const fuerza = Math.min(1, Math.abs(d) / 0.15);
-      return { fondo: rgba(d >= 0 ? ORO_CESPED : AZUL_CESPED, (0.08 + fuerza * 0.55) * apaga), grande: pct(v), chico: conPts(d), tenue };
+      return { fondo: rgba(d >= 0 ? ORO_CESPED : AZUL_CESPED, (0.08 + fuerza * 0.55) * apaga), grande: pct(v), chico: conPts(d), tenue, nota };
     }
     const fuerza = Math.min(1, Math.abs(v - 0.5) / 0.35);
-    return { fondo: rgba(v >= 0.5 ? ORO_CESPED : AZUL_CESPED, (0.08 + fuerza * 0.55) * apaga), grande: pct(v), tenue };
+    return { fondo: rgba(v >= 0.5 ? ORO_CESPED : AZUL_CESPED, (0.08 + fuerza * 0.55) * apaga), grande: pct(v), tenue, nota };
   });
   const hayTenues = celdas.some((c) => c.tenue);
 
@@ -700,7 +715,7 @@ function RepartoFranjas({ a }: { a: Agregado }) {
 /*  SECUENCIAS                                                         */
 /* ------------------------------------------------------------------ */
 
-function Secuencias({ a, nombre, media }: { a: Agregado; nombre: string; media: DocPosesionLiga["media"] | null }) {
+function Secuencias({ a, nombre, media, nuestro }: { a: Agregado; nombre: string; media: DocPosesionLiga["media"] | null; nuestro: boolean }) {
   const s = cifrasSecuencias(a);
   const [medida, setMedida] = useState<MedidaInicio>("tercio");
   if (!s || a.todas.n < MIN_POSESIONES) return null;
@@ -727,17 +742,30 @@ function Secuencias({ a, nombre, media }: { a: Agregado; nombre: string; media: 
   if (mejor && peor && mejor.z !== peor.z && mejor.v - peor.v >= 0.1)
     frases.push(`Las que salen de ${zonaEnTexto(mejor.z)} llegan más (${pct(mejor.v)}); las de ${zonaEnTexto(peor.z)}, menos (${pct(peor.v)}).`);
 
+  /* 07/12/2026 (2.ª ronda, análisis): la media de la categoría zona a zona (opta:posesion-liga), si el documento ya la trae. */
+  const porZona = media?.porZona ?? null;
   const celdas: Celda[] = a.porInicio.map((g, z) => {
     const franja = Math.floor(z / CARRILES);
     if (medida === "salen") {
       if (!g.n) return { fondo: "rgba(255,255,255,0.03)" };
       const max = Math.max(...a.porInicio.map((x) => x.n));
-      return { fondo: rgba(ORO_CESPED, 0.06 + (g.n / max) * 0.6), grande: dec(g.n / a.partidos), chico: pct(g.n / a.todas.n) };
+      return {
+        fondo: rgba(ORO_CESPED, 0.06 + (g.n / max) * 0.6),
+        grande: dec(g.n / a.partidos),
+        chico: pct(g.n / a.todas.n),
+        nota: `${nombreZona(z)}: empiezan aquí ${dec(g.n / a.partidos)} posesiones por partido (${g.n} en ${a.partidos}), el ${pct(g.n / a.todas.n)} del total.`,
+      };
     }
     if (g.n < MIN_POSESIONES || (medida === "tercio" && franja >= 4)) return { fondo: "rgba(255,255,255,0.03)" };
     const v = medida === "tercio" ? g.tercio / g.n : g.remate / g.n;
     const tope = medida === "tercio" ? 0.8 : 0.3;
-    return { fondo: rgba(ORO_CESPED, 0.06 + Math.min(1, v / tope) * 0.6), grande: pct(v), chico: `de ${g.n}` };
+    const ref = porZona ? porZona[medida][z] : null;
+    return {
+      fondo: rgba(ORO_CESPED, 0.06 + Math.min(1, v / tope) * 0.6),
+      grande: pct(v),
+      chico: ref != null ? `${puntos(v - ref)} · de ${g.n}` : `de ${g.n}`,
+      nota: `${nombreZona(z)}: de las ${g.n} posesiones que empiezan aquí, ${medida === "tercio" ? "llega al último tercio" : "acaba en remate"} el ${pct(v)}${ref != null ? `; la categoría, el ${pct(ref)} (${conPts(v - ref)})` : ""}.`,
+    };
   });
 
   return (
@@ -779,15 +807,53 @@ function Secuencias({ a, nombre, media }: { a: Agregado; nombre: string; media: 
             {medida === "salen"
               ? "Cifra grande: posesiones por partido que empiezan en la zona; debajo, su parte del total."
               : medida === "tercio"
-                ? `De las posesiones que empiezan en la zona, qué parte llega al último tercio (alguna acción o un pase bueno que acaba a partir del 66,7 % del largo). En el último tercio no se cuenta (ya están). Debajo, cuántas son; con menos de ${MIN_POSESIONES}, en blanco.`
-                : `De las posesiones que empiezan en la zona, qué parte acaba en remate. Debajo, cuántas son; con menos de ${MIN_POSESIONES}, en blanco.`}
+                ? `De las posesiones que empiezan en la zona, qué parte llega al último tercio (alguna acción o un pase bueno que acaba a partir del 66,7 % del largo). En el último tercio no se cuenta (ya están). Debajo, ${porZona ? "los puntos frente a la media de la categoría en esa zona y " : ""}cuántas son; con menos de ${MIN_POSESIONES}, en blanco.`
+                : `De las posesiones que empiezan en la zona, qué parte acaba en remate. Debajo, ${porZona ? "los puntos frente a la media de la categoría en esa zona y " : ""}cuántas son; con menos de ${MIN_POSESIONES}, en blanco.`}
           </p>
         </div>
-        <Flujos a={a} nombre={nombre} />
+        <Flujos a={a} nombre={nombre} media={porZona?.flujos ?? null} />
       </div>
 
       <Inicios a={a} />
+      {nuestro ? <QueEntrenamos a={a} media={media} /> : null}
     </Panel>
+  );
+}
+
+/*
+| QUÉ ENTRENAMOS (07/12/2026, jueces, 2.ª ronda, marketing). Con el Castilla,
+| al pie de las secuencias: la salida (tercio propio) que menos llega al
+| último tercio, con su base, frente a la que más llega y a la media de la
+| categoría (de esa zona si el documento la trae; si no, de todas sus
+| posesiones). La tarea mide esa cifra y el objetivo es la media. Sin media o
+| si ya está en ella, no sale.
+*/
+function QueEntrenamos({ a, media }: { a: Agregado; media: DocPosesionLiga["media"] | null }) {
+  const salidas = a.porInicio
+    .map((g, z) => ({ g, z }))
+    .filter(({ g, z }) => Math.floor(z / CARRILES) <= 1 && g.n >= MIN_POSESIONES)
+    .map(({ g, z }) => ({ z, v: g.tercio / g.n, n: g.n }));
+  const peor = [...salidas].sort((x, y) => x.v - y.v)[0];
+  if (!peor || !media) return null;
+  const deZona = media.porZona?.tercio[peor.z] ?? null;
+  const ref = deZona ?? media.secuencias?.tercio ?? null;
+  if (ref == null || peor.v >= ref) return null;
+  const mejores = a.porInicio
+    .map((g, z) => ({ z, v: g.n >= MIN_POSESIONES && Math.floor(z / CARRILES) <= 3 ? g.tercio / g.n : -1, n: g.n }))
+    .sort((x, y) => y.v - x.v);
+  const mejor = mejores[0] && mejores[0].v > peor.v ? mejores[0] : null;
+  return (
+    <div className="mt-5 min-w-0 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-3.5 py-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#C8A96B]">Qué entrenamos</p>
+      <p className="mt-1 text-[13.5px] leading-snug text-white">
+        La salida desde {zonaEnTexto(peor.z)} llega al último tercio el <b>{pct(peor.v)}</b> (de {peor.n} posesiones)
+        {mejor ? `, frente al ${pct(mejor.v)} (de ${mejor.n}) de las que empiezan en ${zonaEnTexto(mejor.z)}` : ""}; la media de la categoría
+        {deZona != null ? " en esa zona" : ", con todas sus posesiones,"} es el <b>{pct(ref)}</b>.
+      </p>
+      <p className="mt-1 text-[13px] leading-snug text-white/75">
+        Tarea de salida de balón desde {zonaEnTexto(peor.z)} (contra presión, con apoyo interior y cambio de orientación), contando en cada serie cuántas posesiones llegan al último tercio; objetivo, la media de la categoría ({pct(ref)}).
+      </p>
+    </div>
   );
 }
 
@@ -890,12 +956,49 @@ function DesenlacesPorTercio({ a }: { a: Agregado }) {
       <p className="mt-2 text-[11px] leading-5 text-white/55">
         Cifras en %; en los trozos estrechos (del 5 al 8 %), sólo el número. Remate: acaba en un tiro. Falta a favor: le hacen falta. Córner o banda a favor: el rival la echa fuera. Despeje o rechace: el rival la toca sin quedársela y la recupera el equipo. Fuera: la echa fuera el equipo y saca el rival. Pérdida: el rival se la queda en juego.
       </p>
+      {/* 07/12/2026 (jueces, 2.ª ronda): todas las cifras, también las de los trozos pequeños, en una tabla plegable (y sin depender del color). */}
+      <details className="group mt-2 min-w-0">
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-[12px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">Ver en tabla ▾</span>
+          <span className="hidden group-open:inline">Plegar la tabla ▴</span>
+        </summary>
+        <div className="mt-1 overflow-x-auto">
+          <table className="w-full min-w-[30rem] text-left text-[11.5px] tabular-nums">
+            <thead>
+              <tr className="text-[10.5px] uppercase tracking-[0.08em] text-white/50">
+                <th className="py-1 pr-2 font-semibold">Empiezan en</th>
+                {presentes.map((k) => (
+                  <th key={k} className="py-1 pr-2 text-right font-semibold">
+                    {NOMBRE_DESENLACE[k]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06] text-white/80">
+              {filas
+                .filter((x) => x.n >= MIN_POSESIONES)
+                .map((x) => (
+                  <tr key={x.rotulo}>
+                    <th scope="row" className="py-1 pr-2 font-medium text-white">
+                      {x.rotulo.replace(/^Empiezan en el /, "")} <span className="font-normal text-white/50">· {x.n}</span>
+                    </th>
+                    {presentes.map((k) => (
+                      <td key={k} className="py-1 pr-2 text-right">
+                        {pct(x.d[k] / x.n)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
 
 /** De zona (3 × 3) de inicio a zona de fin: las flechas más repetidas. */
-function Flujos({ a, nombre }: { a: Agregado; nombre: string }) {
+function Flujos({ a, nombre, media }: { a: Agregado; nombre: string; media: number[][] | null }) {
   const id = useId().replace(/:/g, "");
   const lista: { de: number; a: number; n: number }[] = [];
   let quietas = 0;
@@ -950,6 +1053,8 @@ function Flujos({ a, nombre }: { a: Agregado; nombre: string }) {
                   <line x1={sx} y1={sy} x2={ex} y2={ey} markerEnd={`url(#punta-${id})`} style={{ stroke: "rgba(242,201,76,0.85)", strokeWidth: ancho, strokeLinecap: "round" }} />
                   <text x={(sx + ex) / 2 + nx * 1.6} y={(sy + ey) / 2 + ny * 1.6 + 10} textAnchor="middle" style={{ fill: "#fff", fontSize: 30, fontWeight: 700, paintOrder: "stroke", stroke: "rgba(0,0,0,0.6)", strokeWidth: 6 }}>
                     {dec(f.n / a.partidos)}
+                    {/* 07/12/2026 (2.ª ronda): la diferencia con la categoría, en posesiones por partido. */}
+                    {media ? ` (${f.n / a.partidos - media[f.de][f.a] >= 0 ? "+" : "−"}${dec(Math.abs(f.n / a.partidos - media[f.de][f.a]))})` : ""}
                   </text>
                 </g>
               );
@@ -957,13 +1062,14 @@ function Flujos({ a, nombre }: { a: Agregado; nombre: string }) {
           </g>
         )}
       </CampoOpta>
-      <PieCampo />
-      {/* 07/12/2026 (jueces, marketing): la flecha más gruesa, en texto. */}
-      <p className="mt-2 text-[13px] font-semibold leading-snug text-white">
-        La flecha más gruesa: {dec(top[0].n / a.partidos)} por partido, del {zona9EnTexto(top[0].de)} al {zona9EnTexto(top[0].a)}.
+      {/* 07/12/2026 (jueces, marketing, 2.ª ronda): la flecha más gruesa, pegada al propio gráfico. */}
+      <p className="mt-1 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[12.5px] font-semibold leading-snug text-white">
+        Flecha más gruesa: {zona9EnTexto(top[0].de)} → {zona9EnTexto(top[0].a)} · {dec(top[0].n / a.partidos)} por partido
+        {media ? ` (categoría ${dec(media[top[0].de][top[0].a])})` : ""}
       </p>
+      <PieCampo />
       <p className="mt-1 text-[11px] leading-5 text-white/55">
-        Campo en 9 zonas (tercios × carriles). Cada flecha va de la zona donde empieza la posesión a la zona donde acaba; el grosor y la cifra, cuántas por partido (sólo las {top.length} más repetidas, con {MIN_POSESIONES} o más).
+        Campo en 9 zonas (tercios × carriles). Cada flecha va de la zona donde empieza la posesión a la zona donde acaba; el grosor y la cifra, cuántas por partido{media ? " (entre paréntesis, la diferencia con la media de la categoría)" : ""} (sólo las {top.length} más repetidas, con {MIN_POSESIONES} o más).
         {quietas > 0 && ` Empiezan y acaban en la misma zona ${pct(quietas / a.todas.n)} de las posesiones (no llevan flecha).`}
       </p>
     </div>

@@ -19,7 +19,7 @@
  * `lib/data-analisis/minuto-a-minuto.ts`.
  */
 
-import { ArrowLeftRight, Goal, RotateCcw } from "lucide-react";
+import { ArrowLeftRight, Goal, PlayCircle, RotateCcw } from "lucide-react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
 import { BASE_TRAMO, etiquetaMinuto, marcadorEntre, MUESTRA, normalizaTramo, SOLO_PARTIDO_COMPLETO, type HitoMinuto, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
@@ -121,6 +121,7 @@ export function MinutoPartido({
   alCambiar,
   nombres,
   lectura,
+  video,
 }: {
   m: Minutaje;
   /** El tramo elegido (tiempo de juego); 0 → `m.fin` es el partido completo. */
@@ -134,7 +135,9 @@ export function MinutoPartido({
    * 75′: 31 % de balón; 3 remates nuestros y 2 suyos; xG 0,10-0,06»), en el
    * sitio del párrafo de método, que pasa a «Cómo se cuenta ▾».
    */
-  lectura?: string;
+  lectura?: { texto: string; tendencia: boolean; remates: number | null };
+  /** 07/12/2026 (2.ª ronda): el Event Log de Opta de estos minutos, con su vídeo (`urlTramoEnOpta`). */
+  video?: string | null;
 }) {
   const t = normalizaTramo(m, desde, hasta);
   const nuestro = m.p.nuestro ?? "L";
@@ -254,9 +257,29 @@ export function MinutoPartido({
       ) : (
         <>
           {lectura ? (
-            <p className="mt-2 text-[14px] font-semibold leading-snug text-white" aria-live="polite">
-              {lectura}
+            <p className={`mt-2 text-[14px] font-semibold leading-snug ${lectura.tendencia ? "text-white/70" : "text-white"}`} aria-live="polite">
+              {lectura.texto}
+              {lectura.tendencia ? (
+                <span
+                  className="ml-1.5 inline-flex items-center rounded-full border border-dashed border-white/25 px-2 py-0.5 align-middle text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/60"
+                  title={`Sólo ${lectura.remates ?? 0} remates entre los dos en el tramo (menos de ${BASE_TRAMO}): se lee como tendencia, no como hecho`}
+                >
+                  tendencia
+                </span>
+              ) : null}
             </p>
+          ) : null}
+          {video ? (
+            <a
+              href={video}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abre en Opta ProVision el registro de eventos de estos minutos, con el vídeo de cada acción (hace falta la sesión de Opta del club en este navegador)"
+              className="mt-1.5 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 text-[12px] font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/20"
+            >
+              <PlayCircle size={14} aria-hidden />
+              Ver estos minutos en vídeo (Opta)
+            </a>
           ) : null}
           <details className="group mt-1">
             <summary className="inline-flex min-h-8 cursor-pointer list-none items-center text-[12px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">

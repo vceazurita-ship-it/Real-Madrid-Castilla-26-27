@@ -195,6 +195,7 @@ export function ClavesDelPartido({
   onIr,
   jornada = null,
   sello,
+  enlaces,
 }: {
   datos: DatosOpta | null;
   visto: PartidoPost;
@@ -205,6 +206,8 @@ export function ClavesDelPartido({
   jornada?: number | null;
   /** 07/12/2026 (jueces): con un tramo elegido abajo, la etiqueta «Partido entero» junto al título. */
   sello?: ReactNode;
+  /** 07/12/2026 (jueces, 2.ª ronda): junto al titular de las claves, el rival a un toque (ficha, goles en vídeo, plan). */
+  enlaces?: ReactNode;
 }) {
   const claves: Clave[] = [];
   /*
@@ -317,10 +320,13 @@ export function ClavesDelPartido({
 
   return (
     <div className="mt-4" aria-label="Las tres claves del partido">
-      <p className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
-        Las tres claves del partido
-        {sello}
-      </p>
+      <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
+          Las tres claves del partido
+          {sello}
+        </p>
+        {enlaces}
+      </div>
       <ol className="grid gap-3 md:grid-cols-3">
         {claves.slice(0, 3).map((c) => (
           <li

@@ -387,7 +387,21 @@ export type DocPosesionLiga = {
   partidos: number;
   /** Equipos con 3 partidos o más. */
   equipos: EquipoLiga[];
-  media: { cuota: (number | null)[]; cuotaTotal: number | null; secuencias: CifrasSecuencias | null; equipos: number };
+  media: {
+    cuota: (number | null)[];
+    cuotaTotal: number | null;
+    secuencias: CifrasSecuencias | null;
+    equipos: number;
+    /**
+     * 07/12/2026 (jueces, 2.ª ronda): la media de la categoría ZONA A ZONA de
+     * las secuencias, para dar la diferencia en «Según dónde empiezan» (qué
+     * parte llega al último tercio y qué parte acaba en remate de las que
+     * empiezan en cada zona, con 12 posesiones o más) y en «De dónde a dónde
+     * van» (posesiones por partido de cada zona 3 × 3 a cada otra). Opcional:
+     * los documentos de antes no lo traen y la pantalla no lo nombra.
+     */
+    porZona?: { tercio: (number | null)[]; remate: (number | null)[]; flujos: number[][] };
+  };
 };
 
 const redondea = (v: number, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
@@ -395,10 +409,17 @@ const mediaDe = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / x
 
 /** De lo sumado por equipo, el documento con la media de la categoría (media de los equipos, cada uno pesa igual). */
 export function docPosesionLiga(porEquipo: { teamId: string; nombre: string; resumenes: ResumenEquipo[] }[], partidos: number, actualizado: string): DocPosesionLiga {
+  /* Lo de zona a zona de cada equipo (sólo para la media: no va por equipo en el documento). */
+  const zonales: { tercio: (number | null)[]; remate: (number | null)[]; flujos: number[][] }[] = [];
   const equipos: EquipoLiga[] = porEquipo
     .filter((e) => e.resumenes.length >= 3)
     .map((e) => {
       const a = agrega(e.resumenes);
+      zonales.push({
+        tercio: a.porInicio.map((g) => (g.n >= MIN_POSESIONES ? g.tercio / g.n : null)),
+        remate: a.porInicio.map((g) => (g.n >= MIN_POSESIONES ? g.remate / g.n : null)),
+        flujos: a.flujos.map((fila) => fila.map((n) => (a.partidos ? n / a.partidos : 0))),
+      });
       const s = cifrasSecuencias(a);
       return {
         teamId: e.teamId,
@@ -424,6 +445,18 @@ export function docPosesionLiga(porEquipo: { teamId: string; nombre: string; res
   const conSec = equipos.map((e) => e.secuencias).filter((s): s is CifrasSecuencias => s != null);
   const med = (f: (s: CifrasSecuencias) => number) => redondea(mediaDe(conSec.map(f)) ?? 0);
   const total = mediaDe(equipos.map((e) => e.cuotaTotal).filter((v): v is number => v != null));
+  const mediaZona = (k: "tercio" | "remate") =>
+    Array.from({ length: N_ZONAS }, (_, z) => {
+      const m = mediaDe(zonales.map((x) => x[k][z]).filter((v): v is number => v != null));
+      return m == null ? null : redondea(m);
+    });
+  const porZona = zonales.length
+    ? {
+        tercio: mediaZona("tercio"),
+        remate: mediaZona("remate"),
+        flujos: Array.from({ length: 9 }, (_, i) => Array.from({ length: 9 }, (_, j) => redondea(mediaDe(zonales.map((x) => x.flujos[i][j])) ?? 0, 3))),
+      }
+    : undefined;
   return {
     actualizado,
     partidos,
@@ -443,6 +476,7 @@ export function docPosesionLiga(porEquipo: { teamId: string; nombre: string; res
           }
         : null,
       equipos: equipos.length,
+      ...(porZona ? { porZona } : {}),
     },
   };
 }

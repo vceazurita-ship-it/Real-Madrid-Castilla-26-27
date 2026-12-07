@@ -414,7 +414,7 @@ const AREAS: { key: Area; label: string; icono: typeof History; pregunta: string
   { key: "radiografia", label: "Radiografía y comparativa", icono: Sparkles, pregunta: "¿Cómo es un jugador frente a los de su puesto, y quién gana entre dos?" },
   { key: "penaltis", label: "Penaltis", icono: CircleDot, pregunta: "¿Dónde se tiran los penaltis, quién los mete y quién los para?" },
   /* 07/12/2026: posesión por zona y secuencias de pase, de cualquier equipo y con los partidos que se elijan (components/data/PosesionSecuencias.tsx). */
-  { key: "posesion", label: "Posesión y secuencias", icono: LayoutGrid, pregunta: "¿Dónde tiene el balón un equipo y cómo son sus posesiones, zona a zona?" },
+  { key: "posesion", label: "Posesión por zonas", icono: LayoutGrid, pregunta: "¿Dónde tiene el balón un equipo y cómo son sus posesiones, zona a zona?" },
 ];
 
 /*
@@ -454,7 +454,8 @@ const BLOQUES: {
 }[] = [
   { clave: "post", label: "El partido", icono: ClipboardCheck, areas: ["post", "directo", "partidosJugados"] },
   { clave: "resumen", label: "Resumen", icono: Compass, areas: ["resumen"] },
-  { clave: "nosotros", label: "Nuestro equipo", icono: Shield, areas: ["campo", "liga", "historia", "remates", "parecidos"] },
+  /* 07/12/2026 (jueces, 2.ª ronda): «Posesión por zonas» es un área propia del bloque (antes, lectura de «Partido en el campo»: salía dos veces seguida en las pestañas). */
+  { clave: "nosotros", label: "Nuestro equipo", icono: Shield, areas: ["campo", "posesion", "liga", "historia", "remates", "parecidos"] },
   { clave: "jugadores", label: "Jugadores", icono: Users, areas: ["individual", "once", "eventos", "buscador", "talento"] },
   {
     clave: "rival",
@@ -492,8 +493,6 @@ const LECTURAS: Partial<Record<Area, { area: Area; label: string }[]>> = {
   campo: [
     { area: "campo", label: "Por momentos" },
     { area: "fases", label: "Pase a pase" },
-    /* 07/12/2026: el analista, «posesión y secuencias de pase según el lugar donde estén jugando». */
-    { area: "posesion", label: "Posesión por zonas" },
   ],
   liga: [
     { area: "colectivo", label: "Lo esencial por fase" },
@@ -526,14 +525,6 @@ const LECTURAS: Partial<Record<Area, { area: Area; label: string }[]>> = {
     { area: "todos", label: "Una métrica, ordenada" },
   ],
 };
-
-/*
-| 07/12/2026 (jueces): «Posesión por zonas» no es «Partido en el campo» (es de
-| cualquier equipo y de los partidos que se elijan). Con ella abierta, la
-| pastilla encendida del bloque y el título dicen su nombre, no el del área
-| que la agrupa.
-*/
-const VISTA_PROPIA: Partial<Record<Area, string>> = { posesion: "Posesión por zonas" };
 
 /** El área del botón al que pertenece (la misma, si no es una lectura de otra). */
 const cabezaDe = (area: Area): Area =>
@@ -724,7 +715,14 @@ export default function DataAnalisisPage() {
   /* En el móvil, los filtros secundarios se pliegan (07/11/2026); el que
      está puesto se queda siempre a la vista. */
   const [masFiltros, setMasFiltros] = useState(false);
-  const plegable = masFiltros ? "flex" : "flex max-sm:hidden";
+  /*
+  | 07/12/2026 (jueces, 2.ª ronda, marketing): en «Partido en el campo» la
+  | primera pantalla eran selectores. Ahí temporada, competición, comparar con
+  | y sistema van plegados tras «Filtros», en todos los anchos (lo que tenga
+  | algo elegido sigue a la vista).
+  */
+  const filtrosEnBoton = area === "campo";
+  const plegable = masFiltros ? "flex" : filtrosEnBoton ? "hidden" : "flex max-sm:hidden";
 
   /*
   | UN SOLO PARTIDO, cuando se quiere mirar una jornada y no la temporada.
@@ -1605,7 +1603,6 @@ export default function DataAnalisisPage() {
         {bloqueDe(area).areas.map((clave) => {
           const item = AREAS.find((a) => a.key === clave)!;
           const activa = cabezaDe(area) === clave;
-          const propia = activa ? VISTA_PROPIA[area] : undefined;
 
           return (
             <button
@@ -1619,7 +1616,7 @@ export default function DataAnalisisPage() {
               }`}
             >
               <item.icono size={13} />
-              {propia ?? item.label}
+              {item.label}
             </button>
           );
         })}
@@ -1702,7 +1699,7 @@ export default function DataAnalisisPage() {
                     {bloqueDe(area).areas.length > 1 ? (
                       /* En directo, en móvil, fuera: el marcador sube a la primera pantalla (expertos, 14/11/2026). */
                       <h2 className={`text-lg font-semibold tracking-tight text-white sm:text-xl ${area === "directo" ? "max-sm:sr-only" : ""}`}>
-                        <span className="sr-only">{VISTA_PROPIA[area] ?? AREAS.find((a) => a.key === cabezaDe(area))?.label}: </span>
+                        <span className="sr-only">{AREAS.find((a) => a.key === cabezaDe(area))?.label}: </span>
                         {AREAS.find((a) => a.key === area)?.pregunta}
                       </h2>
                     ) : (
@@ -1935,7 +1932,7 @@ export default function DataAnalisisPage() {
                 >
 
                   {!AREAS_SIN_FILTROS_LIGA.includes(area) && (
-                    <label className="flex items-center gap-2">
+                    <label className={`${filtrosEnBoton && !masFiltros ? "hidden" : "flex"} items-center gap-2`}>
                       <span className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                         Temporada
                       </span>
@@ -2137,9 +2134,15 @@ export default function DataAnalisisPage() {
                       type="button"
                       onClick={() => setMasFiltros((v) => !v)}
                       aria-expanded={masFiltros}
-                      className="rounded-xl border border-white/10 px-3 py-2 text-xs text-white/70 sm:hidden"
+                      className={`rounded-xl border border-white/10 px-3 py-2 text-xs text-white/70 ${filtrosEnBoton ? "" : "sm:hidden"}`}
                     >
-                      {masFiltros ? "Menos filtros" : "Más filtros"}
+                      {filtrosEnBoton
+                        ? masFiltros
+                          ? "Plegar los filtros ▴"
+                          : `Filtros ▾ · ${laQueMando}${compViva ? ` · ${compViva.replace(/^Spain\.\s*/, "")}` : ""}`
+                        : masFiltros
+                          ? "Menos filtros"
+                          : "Más filtros"}
                     </button>
                   )}
 
@@ -2212,7 +2215,8 @@ export default function DataAnalisisPage() {
                     temporada={laQueMando}
                     otro={otroCampo}
                     /* 07/12/2026 (el analista): con un partido elegido, el minuto a minuto de Opta encima (Wyscout no da minutos). */
-                    conPartido={(p) => <TramoOptaDelPartido partido={p} wyscout={partidos} temporada={laQueMando} />}
+                    /* 07/12/2026 (2.ª ronda): un solo «Con balón / Sin balón» por bloque: el momento de arriba manda también en el campo de Opta. */
+                    conPartido={(p, m) => <TramoOptaDelPartido partido={p} wyscout={partidos} temporada={laQueMando} momento={m === "sin" || m === "trDef" ? "sin" : "con"} />}
                   />
                 )}
 

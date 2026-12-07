@@ -73,6 +73,7 @@ export function CaraACara({
   conAbp = false,
   principales,
   conMedia = false,
+  xgDosDecimales = false,
 }: {
   datos: DatosOpta;
   partido: string;
@@ -89,6 +90,8 @@ export function CaraACara({
    * o más), y la cifra debajo del nombre. Sin darlo, como siempre.
    */
   conMedia?: boolean;
+  /** 07/12/2026 (Data análisis, tramo): el xG con dos decimales («0,10 / 0,06»), como la frase del tramo; sin darlo, con uno. */
+  xgDosDecimales?: boolean;
 }) {
   const { partidos, catalogo } = datos;
   const lados = useMemo(() => ladosDe(partidos, partido, teamId), [partidos, partido, teamId]);
@@ -128,6 +131,7 @@ export function CaraACara({
           [quienB, k === primera && otros ? ` en sus otros ${otros.b.length}` : ""],
         ]}
         unDecimal={k === "ExpG" || k === "ExpGAg"}
+        dosDecimales={xgDosDecimales && (k === "ExpG" || k === "ExpGAg")}
       />
     ) : null;
   const resto = principales ? METRICAS.filter((k) => !principales.includes(k) && (k in a || k.startsWith("·"))) : [];
@@ -188,6 +192,7 @@ function FilaCara({
   ma = null,
   mb = null,
   unDecimal = false,
+  dosDecimales = false,
   rotMedia = [
     ["media", ""],
     ["media", ""],
@@ -200,14 +205,15 @@ function FilaCara({
   ma?: number | null;
   mb?: number | null;
   unDecimal?: boolean;
+  dosDecimales?: boolean;
   /** 18/11/2026 (ronda 23): de quién es cada media y su base («nuestra media», « en los otros 11»). */
   rotMedia?: [[string, string], [string, string]];
 }) {
   if (va == null && vb == null) return null;
   /* 10/11/2026: los goles esperados con un decimal en toda la pantalla. */
-  const cifra = (v: number | null) => (unDecimal && v != null ? v.toFixed(1).replace(".", ",") : fmt(v, def.unidad));
-  /* La media, siempre con un decimal (una media de remates no es un entero). */
-  const cifraMedia = (v: number) => (def.unidad === "porcentaje" ? fmt(v, "porcentaje") : v.toFixed(1).replace(".", ","));
+  const cifra = (v: number | null) => (dosDecimales && v != null ? v.toFixed(2).replace(".", ",") : unDecimal && v != null ? v.toFixed(1).replace(".", ",") : fmt(v, def.unidad));
+  /* La media, siempre con un decimal (una media de remates no es un entero); el xG de un tramo, con dos. */
+  const cifraMedia = (v: number) => (def.unidad === "porcentaje" ? fmt(v, "porcentaje") : v.toFixed(dosDecimales ? 2 : 1).replace(".", ","));
   const tope = Math.max(Math.abs(va ?? 0), Math.abs(vb ?? 0), Math.abs(ma ?? 0), Math.abs(mb ?? 0));
   const ancho = (v: number | null) => (tope > 0 && v != null ? (Math.abs(v) / tope) * 100 : 0);
   const raya = (v: number | null, lado: "izq" | "der") =>

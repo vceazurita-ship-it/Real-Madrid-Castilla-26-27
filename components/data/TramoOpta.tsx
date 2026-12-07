@@ -25,14 +25,14 @@ import { CampoOpta } from "@/components/data/CampoOpta";
 import { MinutoPartido, nombreTramo, tramoEnFrase, type Tramo } from "@/components/data/MinutoPartido";
 import { nombreDe } from "@/app/opta/_piezas/eventos";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
-import { filasDelTramo, marcadorEntre, minutajeDe, normalizaTramo, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
+import { BASE_TRAMO, filasDelTramo, marcadorEntre, minutajeDe, normalizaTramo, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
 import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, traeOpta, type TablaOpta } from "@/lib/opta";
 import { chipInk } from "@/lib/theme";
 import { NOMBRE_CASTILLA } from "@/lib/opta-analisis";
 import { nombreCorto } from "@/lib/partido-frases";
 import { emparejaPartidos } from "@/lib/post-partido";
-import type { DocPartido } from "@/lib/sala/modelo";
+import { relojDeT, type DocPartido } from "@/lib/sala/modelo";
 
 /*
 | OPTA DEL ÚLTIMO PARTIDO, SIN ESPERAR A LA DESCARGA (07/12/2026).
@@ -214,7 +214,9 @@ export function marcadorDelCampo(m: Minutaje | null, tramo: Tramo | null, gf: nu
 | suyos; xG 0,10-0,06». Sale de las filas del partido ya cortadas en el tramo
 | (las mismas del cara a cara y del campo). Lo que no tiene dato no se nombra.
 */
-export function lecturaDelTramo(datos: DatosOpta | null, partido: string, m: Minutaje, tramo: Tramo | null): string | undefined {
+export type LecturaTramo = { texto: string; tendencia: boolean; remates: number | null };
+
+export function lecturaDelTramo(datos: DatosOpta | null, partido: string, m: Minutaje, tramo: Tramo | null): LecturaTramo | undefined {
   if (!datos || !tramo) return undefined;
   const filas = datos.partidos.filter((f) => String(f.partido ?? "") === partido);
   const nos = filas.find((f) => f.teamId === CASTILLA_OPTA);
@@ -232,7 +234,34 @@ export function lecturaDelTramo(datos: DatosOpta | null, partido: string, m: Min
   const x2 = num(ellos, "ExpG");
   if (x1 != null && x2 != null) trozos.push(`xG ${coma(x1)}-${coma(x2)}`);
   if (!trozos.length) return undefined;
-  return `${nombreTramo(m, tramo.desde, tramo.hasta)}: ${trozos.join("; ")}.`;
+  /* 07/12/2026 (2.ª ronda, análisis): con pocos remates entre los dos, la frase también es «tendencia». */
+  const remates = r1 != null && r2 != null ? r1 + r2 : null;
+  return { texto: `${nombreTramo(m, tramo.desde, tramo.hasta)}: ${trozos.join("; ")}.`, tendencia: remates != null && remates < BASE_TRAMO, remates };
+}
+
+/*
+| VER ESTOS MINUTOS EN VÍDEO (07/12/2026, jueces, 2.ª ronda). Ni Coding ni el
+| enlace de Hudl aceptan un minuto en la dirección; Opta ProVision sí: su Event
+| Log se abre filtrado por reloj y parte, con el vídeo de la primera fila
+| abierto, y cada fila lleva el suyo (el mismo formato que «▶ Vídeo en Opta»
+| de cada evento, lib/opta-video.ts, probado en el Chrome del club el
+| 16/11/2026, pero con el reloj DESDE → HASTA del tramo). Hace falta la sesión
+| de Opta abierta en ese navegador.
+*/
+const SITIO_OPTA = "https://realmadrid.opta.trumediasports.com";
+
+export function urlTramoEnOpta(m: Minutaje, tramo: Tramo | null, partidoOpta: string, fecha: string): string | null {
+  if (!tramo || !partidoOpta || !/^\d{4}-\d{2}-\d{2}/.test(fecha)) return null;
+  const d = relojDeT(m.p, tramo.desde);
+  const h = tramo.hasta >= m.fin ? { reloj: 200, parte: relojDeT(m.p, m.fin).parte } : relojDeT(m.p, tramo.hasta);
+  const partes: string[] = [];
+  for (let k = d.parte; k <= h.parte; k++) partes.push(String(k));
+  const json = (v: unknown) => encodeURIComponent(JSON.stringify(v));
+  const e = { clonePbpTable: "tableGameEventLog", selectedRowIndex: 0, selectedTab: "panelEventQuery", videos: { panelName: "panelEventQuery" } };
+  const f = { fsocgc: [Math.max(0, d.reloj).toFixed(3), h.reloj.toFixed(3)], sper: partes };
+  const pc = { sgeipp: "touches", ske: "no" };
+  const t = { orderBy: { 0: { orderCols: "event.gameEventIndex", sortOrder: "ASC" } }, customReport: { selectedReportName: "Event Log", selectedReportId: 223 } };
+  return `${SITIO_OPTA}/soccer/match-event-log-in-possession/partido/${fecha.slice(0, 10)}/${encodeURIComponent(partidoOpta)}?e=${json(e)}&f=${json(f)}&pc=${json(pc)}&t=${json(t)}`;
 }
 
 /** «Opta · tramo del 60′ al 75′» o «Opta · partido completo»: la fuente y el tramo en el título del bloque. */
@@ -260,6 +289,19 @@ export function SelloPartidoEntero({ className = "" }: { className?: string }) {
   );
 }
 
+/** La etiqueta del tramo («Del 60′ al 75′», «1.ª parte»), en oro: lo que sí sigue al tramo elegido (07/12/2026, 2.ª ronda). */
+export function SelloTramo({ texto, className = "" }: { texto: string; className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 align-middle text-[10.5px] font-semibold uppercase tracking-[0.12em] ${className}`}
+      style={{ color: chipInk("#C8A96B"), background: "#C8A96B22", border: "1px solid #C8A96B66" }}
+      title="Sigue al tramo elegido arriba"
+    >
+      {texto}
+    </span>
+  );
+}
+
 /** «Wyscout: partido completo (no da minutos); lo de Opta, del 60′ al 75′.» */
 export function AvisoWyscoutTramo({ m, tramo, className = "" }: { m: Minutaje; tramo: Tramo; className?: string }) {
   return (
@@ -279,7 +321,18 @@ export function AvisoWyscoutTramo({ m, tramo, className = "" }: { m: Minutaje; t
 | línea dice que lo de Wyscout es del partido entero. Si Opta no tiene el
 | partido (o el directo aún no trae su evento a evento), no sale nada.
 */
-export function TramoOptaDelPartido({ partido, wyscout, temporada }: { partido: FilaPartido; wyscout: FilaPartido[]; temporada: string }) {
+export function TramoOptaDelPartido({
+  partido,
+  wyscout,
+  temporada,
+  momento,
+}: {
+  partido: FilaPartido;
+  wyscout: FilaPartido[];
+  temporada: string;
+  /** 07/12/2026 (2.ª ronda): el «Con balón / Sin balón» del bloque de arriba manda también aquí. */
+  momento?: "con" | "sin";
+}) {
   const { datos: datosTemporada } = useOpta();
   const datos = useConDirecto(datosTemporada);
   const post = useMemo(() => {
@@ -312,6 +365,7 @@ export function TramoOptaDelPartido({ partido, wyscout, temporada }: { partido: 
         alCambiar={alTramo}
         nombres={nombresDelMinutaje(minutaje)}
         lectura={lecturaDelTramo(datosTramo, clave, minutaje, tramoDiferido)}
+        video={urlTramoEnOpta(minutaje, tramo, clave, post.fecha)}
       />
       <div className="mx-auto mt-3 min-w-0 max-w-3xl">
         <CampoOpta
@@ -321,6 +375,7 @@ export function TramoOptaDelPartido({ partido, wyscout, temporada }: { partido: 
           marcador={marcadorDelCampo(minutaje, tramoDiferido, post.gf, post.gc)}
           fecha={post.fecha}
           tramo={tramoDiferido ? tramoEnFrase(minutaje, tramoDiferido.desde, tramoDiferido.hasta) : undefined}
+          momento={momento}
         />
       </div>
       {tramo && <AvisoWyscoutTramo m={minutaje} tramo={tramo} className="mt-3" />}

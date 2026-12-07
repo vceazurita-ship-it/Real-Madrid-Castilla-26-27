@@ -20,7 +20,7 @@ import { useMemo, useState } from "react";
 import { Campograma } from "@/components/data/Campograma";
 import { Botonera } from "@/app/opta/_piezas/comun";
 import type { DatosOpta } from "@/app/opta/_piezas/useOpta";
-import type { FichaCampo, ValorFicha } from "@/lib/data-analisis/campograma";
+import { lecturaDeMomento, type FichaCampo, type ValorFicha } from "@/lib/data-analisis/campograma";
 import { BASE_TRAMO, esTendenciaTramo } from "@/lib/data-analisis/minuto-a-minuto";
 import { CASTILLA_OPTA } from "@/lib/opta";
 
@@ -59,6 +59,7 @@ export function CampoOpta({
   marcador,
   fecha,
   tramo,
+  momento: momentoFijo,
 }: {
   datos: DatosOpta;
   partido: string;
@@ -67,8 +68,18 @@ export function CampoOpta({
   fecha?: string;
   /** 07/12/2026: con el deslizador movido, el nombre del tramo («Del 60′ al 75′», «2.ª parte»): las cifras son sólo de esos minutos (y la media, en su proporción). */
   tramo?: string;
+  /**
+   * 07/12/2026 (jueces, 2.ª ronda): un solo «Con balón / Sin balón» por
+   * bloque. En «Partido en el campo» lo manda el momento de arriba y este
+   * campo no lleva el suyo; en «El partido», sí.
+   */
+  momento?: "con" | "sin";
 }) {
-  const [momento, setMomento] = useState<"con" | "sin">("con");
+  const [momentoPropio, setMomento] = useState<"con" | "sin">("con");
+  const momento = momentoFijo ?? momentoPropio;
+
+  /* Cuántos partidos nuestros hay detrás de la media (sin este). */
+  const enLaMedia = useMemo(() => datos.partidos.filter((f) => f.teamId === CASTILLA_OPTA && String(f.partido ?? "") !== partido).length, [datos.partidos, partido]);
 
   const fichas = useMemo<ValorFicha[]>(() => {
     const nuestras = datos.partidos.filter((f) => f.teamId === CASTILLA_OPTA);
@@ -93,20 +104,31 @@ export function CampoOpta({
     });
   }, [datos.partidos, momento, partido]);
 
+  const tramoFrase = tramo ? `${tramo.charAt(0).toLowerCase()}${tramo.slice(1)}` : "";
+  const contra = "nuestra media en Opta";
+
   return (
     <div className="min-w-0">
+      {/* 07/12/2026 (jueces, 2.ª ronda): la conclusión en una frase, encima del campo (como el de Wyscout). */}
+      <p className="mb-2 text-[13px] font-semibold leading-snug text-white">{lecturaDeMomento(fichas, tramoFrase ? `${rival}, ${tramoFrase}` : rival, "nuestra", "", contra)}</p>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <Botonera
-          etiqueta="Momento del juego"
-          valor={momento}
-          alCambiar={(v) => setMomento(v as "con" | "sin")}
-          opciones={[
-            { clave: "con", nombre: "Con balón" },
-            { clave: "sin", nombre: "Sin balón" },
-          ]}
-        />
+        {momentoFijo ? (
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{momento === "con" ? "Con balón" : "Sin balón"} · Opta</span>
+        ) : (
+          <Botonera
+            etiqueta="Momento del juego"
+            valor={momento}
+            alCambiar={(v) => setMomento(v as "con" | "sin")}
+            opciones={[
+              { clave: "con", nombre: "Con balón" },
+              { clave: "sin", nombre: "Sin balón" },
+            ]}
+          />
+        )}
         <span className="text-[11px] text-white/45">
-          Color: frente a nuestra media en Opta{tramo ? " en proporción a los minutos del tramo" : ""} · ataca hacia la derecha
+          Color y «media»: nuestra media en Opta en los otros {enLaMedia} partidos{tramo ? ", en proporción a los minutos del tramo" : ""} · ataca hacia la{" "}
+          <span className="max-sm:hidden">derecha</span>
+          <span className="sm:hidden">arriba</span>
         </span>
       </div>
       {/* 07/12/2026 (jueces, marketing): el título dice quién juega, cuándo y la fuente; el marcador y el tramo, al lado. */}
@@ -114,7 +136,8 @@ export function CampoOpta({
         fichas={fichas}
         lado="partido"
         titulo={`Castilla vs ${rival}${fecha ? ` · ${fechaEntera(fecha)}` : ""} (Opta)`}
-        subtitulo={`${marcador ? `${marcador}${tramo ? " en el tramo" : ""} · ` : ""}${tramo ? `${tramo.charAt(0).toLowerCase()}${tramo.slice(1)}` : "partido completo"}`}
+        subtitulo={`${marcador ? `${marcador}${tramo ? " en el tramo" : ""} · ` : ""}${tramo ? tramoFrase : "partido completo"}`}
+        conMedia
       />
       {fichas.some((f) => f.tendencia) && (
         <p className="mt-1 text-[11px] leading-snug text-white/55">

@@ -546,6 +546,20 @@ export function fichasDe(
   */
   const nosotrosEnteros = delPartido === null;
 
+  /*
+  | 07/12/2026 (jueces, fútbol): contra nuestra media, el partido mirado NO
+  | entra en ella («los otros 14»), como en Opta. Antes la J15 se comparaba con
+  | una media que ya la llevaba dentro.
+  */
+  const mismo = (a: FilaPartido, b: FilaPartido | null) => !!b && a.fecha === b.fecha && a.partido === b.partido;
+  const sinEste = (filas: FilaPartido[], este: FilaPartido | null) => {
+    if (nosotrosEnteros || !este) return filas;
+    const resto = filas.filter((p) => !mismo(p, este));
+    return resto.length ? resto : filas;
+  };
+  const nuestrosRef = sinEste(nuestros, delPartido);
+  const contrariosRef = sinEste(contrarios, contraDelPartido);
+
   return FICHAS[momento]
     .map((ficha) => {
       const met = METRICA_POR_KEY.get(ficha.metrica);
@@ -561,8 +575,8 @@ export function fichasDe(
         : contraLaLiga
           ? liga
           : ficha.contra
-            ? contrarios
-            : nuestros;
+            ? contrariosRef
+            : nuestrosRef;
 
       const partido = nosotrosEnteros
         ? valorEnGrupo(met, ficha.contra ? contrarios : nuestros)
@@ -624,8 +638,12 @@ export function lecturaDeMomento(
   rival: string,
   referencia: ReferenciaCampo = "nuestra",
   otro = "",
+  /** 07/12/2026: cómo se nombra la referencia si no es ninguna de las de siempre («nuestra media en Opta»). */
+  contraTexto?: string,
 ) {
-  const contra =
+  const contra = contraTexto
+    ? contraTexto
+    :
     referencia === "liga"
       ? "la media de la categoría"
       : referencia === "equipo"
@@ -680,14 +698,26 @@ export function lecturaDeMomento(
   /* Sin rival no se está mirando un partido: somos nosotros de cuerpo entero. */
   const quien = rival ? `Contra ${rival}` : "Lo que llevamos de temporada";
 
+  /*
+  | 07/12/2026 (2.ª ronda, marketing): «quedaron 1 mejor» no decía cuál. Si
+  | son pocas (hasta tres), se nombran con su cambio («juego en el último
+  | tercio, +1 %»), y la frase no repite después que ninguna mejora mucho.
+  */
+  const mejores = orden.filter((f) => f.diferencia > 0);
+  const nombraMejores =
+    mejores.length > 0 && mejores.length <= 3
+      ? ` (${mejores
+          .map((f) => `${f.ficha.rotulo.replace(/\S+/g, (p) => (/[A-Z].*[A-Z]|^x[A-Z]/.test(p) ? p : p.toLowerCase()))}, ${f.cambio == null ? "" : `${f.cambio >= 0 ? "+" : "−"}${Math.abs(f.cambio).toFixed(0)} %`}`)
+          .join("; ")})`
+      : "";
   const cierre =
     mejor && peor
       ? `Lo mejor, ${cuenta(mejor)}; lo peor, ${cuenta(peor)}.`
       : peor
-        ? `Ninguna mejora más de un ${UMBRAL} %; lo peor, ${cuenta(peor)}.`
+        ? `Lo peor, ${cuenta(peor)}.`
         : mejor
-          ? `Lo mejor, ${cuenta(mejor)}; ninguna queda más de un ${UMBRAL} % por debajo.`
+          ? `Lo mejor, ${cuenta(mejor)}.`
           : `Ninguna se separa más de un ${UMBRAL} % de ${contra}.`;
 
-  return `${quien}, de ${utiles.length} cifras con un sentido claro quedaron ${porEncima} mejor que ${contra}. ${cierre}`;
+  return `${quien}, de ${utiles.length} cifras con un sentido claro quedaron ${porEncima} mejor que ${contra}${nombraMejores}. ${cierre}`;
 }

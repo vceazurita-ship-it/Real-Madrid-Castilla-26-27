@@ -83,7 +83,7 @@ export function PanelCampograma({
    * selector propio: el tramo y el campo de Opta de ese partido
    * (`TramoOptaDelPartido`). Con `fijo` no se usa (ya lo pone «El partido»).
    */
-  conPartido?: (partido: FilaPartido) => ReactNode;
+  conPartido?: (partido: FilaPartido, momento: MomentoJuego) => ReactNode;
   /**
    * 07/12/2026 (jueces): en «Partido en el campo» ya no está el selector
    * «Partido» de arriba (era el mismo que «Qué se mira»); si venía uno elegido
@@ -233,6 +233,27 @@ export function PanelCampograma({
 
   return (
     <>
+      {/* 07/12/2026 (jueces, análisis y marketing, 2.ª ronda): arriba del todo y a un toque, la ficha del rival, su balón parado y el post de ese partido. */}
+      {!fijo && partido && !nosotrosEnteros && (
+        <nav aria-label="De este partido" className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
+          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">De este partido</span>
+          {[
+            { href: `/rivals?equipo=${encodeURIComponent(partido.rival)}`, texto: `Ficha de ${partido.rival}` },
+            { href: `/scout-rival-abp?equipo=${encodeURIComponent(partido.rival)}`, texto: "Su balón parado" },
+            { href: urlPostDelPartido(partido.fecha, partido.rival), texto: "El post del partido" },
+          ].map((e) => (
+            <Link
+              key={e.texto}
+              href={e.href}
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white"
+            >
+              <span className="truncate">{e.texto}</span>
+              <ArrowRight size={13} aria-hidden className="shrink-0" />
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {/* Qué momento y qué partido. */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
@@ -320,29 +341,8 @@ export function PanelCampograma({
         <span className="text-[11px] text-white/35">{meta.pregunta}</span>
       </div>
 
-      {/* 07/12/2026 (jueces, análisis): a un toque, el post de ese partido y el rival elegido. */}
-      {!fijo && partido && !nosotrosEnteros && (
-        <nav aria-label="De este partido" className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">De este partido</span>
-          {[
-            { href: urlPostDelPartido(partido.fecha, partido.rival), texto: "El post del partido" },
-            { href: `/rivals?equipo=${encodeURIComponent(partido.rival)}`, texto: `Ficha de ${partido.rival}` },
-            { href: `/scout-rival-abp?equipo=${encodeURIComponent(partido.rival)}`, texto: "Su balón parado" },
-          ].map((e) => (
-            <Link
-              key={e.texto}
-              href={e.href}
-              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white"
-            >
-              <span className="truncate">{e.texto}</span>
-              <ArrowRight size={13} aria-hidden className="shrink-0" />
-            </Link>
-          ))}
-        </nav>
-      )}
-
       {/* 07/12/2026: un partido elegido → su tramo y su campo de Opta, encima del de Wyscout. */}
-      {!fijo && conPartido && partido && !nosotrosEnteros ? conPartido(partido) : null}
+      {!fijo && conPartido && partido && !nosotrosEnteros ? conPartido(partido, momento) : null}
 
       <div className="mt-5">
         <Panel
@@ -445,7 +445,9 @@ export function PanelCampograma({
                   ? `${otro!.suyos.length} ${otro!.suyos.length === 1 ? "partido" : "partidos"} de ${temporada}`
                   : contraLaLiga
                   ? `${equipos} equipos · ${liga.length} informes de ${temporada}`
-                  : `${nuestros.length} ${nuestros.length === 1 ? "partido" : "partidos"} de ${temporada}`
+                  : partido && nuestros.length > 1
+                    ? `los otros ${nuestros.length - 1} de ${temporada} (sin este)`
+                    : `${nuestros.length} ${nuestros.length === 1 ? "partido" : "partidos"} de ${temporada}`
               }
             />
           </div>
@@ -486,9 +488,9 @@ export function PanelCampograma({
               </>
             ) : (
               <>
-                Con {nuestros.length}{" "}
-                {nuestros.length === 1 ? "partido" : "partidos"} jugados la media
-                es corta, y un partido la mueve entera.
+                Nuestra media es la de los otros{" "}
+                {Math.max(1, nuestros.length - 1)} partidos (sin el que se mira,
+                como en Opta): con tan pocos, un partido la mueve entera.
               </>
             )}
           </p></Explicativo>

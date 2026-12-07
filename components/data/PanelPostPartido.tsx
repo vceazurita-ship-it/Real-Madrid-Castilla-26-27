@@ -25,7 +25,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, Hourglass, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Video } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, Hourglass, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Users, Video } from "lucide-react";
 import { leeEventos } from "@/lib/opta-directo-mapas";
 import { minutoEje } from "@/lib/opta-relieve";
 import { NO_ES_ACCION, retrato, territorioRetrato } from "@/lib/opta-retrato";
@@ -64,7 +64,7 @@ import { CASTILLA_WYSCOUT, castillaWyscout, emparejaPartidos, enlaceConPartido, 
 import { partidoEnlazado, usePartidoDeLaUrl } from "@/lib/partido-enlazado";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { ZonasRemateRival } from "@/components/data/ZonasRemateRival";
-import { MinutoPartido, tramoEnFrase, type Tramo } from "@/components/data/MinutoPartido";
+import { MinutoPartido, nombreTramo, tramoEnFrase, type Tramo } from "@/components/data/MinutoPartido";
 import {
   AvisoWyscoutTramo,
   escribeTramoEnUrl,
@@ -72,6 +72,8 @@ import {
   marcadorDelCampo,
   nombresDelMinutaje,
   SelloPartidoEntero,
+  SelloTramo,
+  urlTramoEnOpta,
   useConDirecto,
   useDatosDelTramo,
   useDocDirecto,
@@ -87,7 +89,7 @@ import { relojDeT, type DocPartido } from "@/lib/sala/modelo";
  * clara. Sin ninguna clara, no se escribe nada y quedan los enlaces.
  */
 type OrdenMicro = {
-  id: "aereo" | "centros" | "ocasiones";
+  id: "aereo" | "centros" | "ocasiones" | "finalizacion" | "area" | "presion" | "pase";
   texto: string;
   /** 18/11/2026 (ronda 22): la cifra del partido contra su referencia, dibujada en la propia tarea. */
   grafico: { rotulo: string; valor: number; media: number | null; partidos: number; porcentaje: boolean; menosEsMejor: boolean } | null;
@@ -171,6 +173,65 @@ function ordenesMicro(datos: DatosOpta | null, partido: string, rival: string): 
         texto: `Ocasiones: concedimos ${coma(xgEllos)} de xG y creamos ${coma(xgNos)}. Tarea de defensa del área y de vigilancias, contando los remates que concedemos por serie.`,
         grafico: { rotulo: "xG concedido", valor: xgEllos, media, partidos: n, porcentaje: false, menosEsMejor: true },
       });
+  }
+  /*
+  | 07/12/2026 (jueces, 2.ª ronda, fútbol): si ninguna de las de arriba sale (o
+  | para compararlas), las otras cifras del cara a cara con su tarea, contra
+  | nuestra media en Opta sin este partido. Gana la que más se aleja en el
+  | sentido malo (p. ej. «xG a favor 0,44 frente a 1,4, un 69 % menos →
+  | finalización»), siempre con más de un 5 %.
+  */
+  const nuestra = (k: string, porcentaje: boolean) =>
+    mediaDe(datos.partidos.filter((f) => f.teamId === CASTILLA_OPTA && String(f.partido ?? "") !== partido).map((f) => (porcentaje ? pct(num(f, k)) : num(f, k))));
+  const coma2 = (v: number) => v.toFixed(2).replace(".", ",");
+  const cuanto = (v: number, m: number) => `un ${Math.abs(Math.round(((v - m) / m) * 100))} % ${v >= m ? "más" : "menos"}`;
+  const catalogo: { id: OrdenMicro["id"]; k: string; rotulo: string; porcentaje: boolean; peorSiAlto: boolean; texto: (v: number, m: number, n: number) => string }[] = [
+    {
+      id: "finalizacion",
+      k: "ExpG",
+      rotulo: "xG a favor",
+      porcentaje: false,
+      peorSiAlto: false,
+      texto: (v, m, n) => `Finalización: creamos ${coma2(v)} de xG frente a nuestra media de ${coma2(m)} (${cuanto(v, m)}). Tarea de llegada y finalización en el área (tras centro y tras pase atrás), contando los remates dentro del área por serie; objetivo, volver a nuestra media (Opta, ${n} partidos).`,
+    },
+    {
+      id: "area",
+      k: "TouchOpBox",
+      rotulo: "Toques en el área rival",
+      porcentaje: false,
+      peorSiAlto: false,
+      texto: (v, m, n) => `Ataque al área: ${v} toques en el área rival frente a nuestra media de ${coma(m)} (${cuanto(v, m)}). Tarea de ocupación del área (primer palo, punto de penalti y segundo palo), contando los toques en el área por serie; objetivo, nuestra media (Opta, ${n} partidos).`,
+    },
+    {
+      id: "presion",
+      k: "PPDA",
+      rotulo: "PPDA",
+      porcentaje: false,
+      peorSiAlto: true,
+      texto: (v, m, n) => `Presión: dejamos dar ${coma(v)} pases por acción defensiva (PPDA) frente a nuestra media de ${coma(m)} (${cuanto(v, m)}; más alto, menos presión). Tarea de presión tras pérdida en campo rival, contando los robos antes de 6 s; objetivo, nuestra media (Opta, ${n} partidos).`,
+    },
+    {
+      id: "pase",
+      k: "Pass%",
+      rotulo: "Acierto de pase",
+      porcentaje: true,
+      peorSiAlto: false,
+      texto: (v, m, n) => `Circulación: acertamos el ${coma(v)} % de los pases frente a nuestra media del ${coma(m)} % (${cuanto(v, m)}). Tarea de circulación bajo presión (rondo de posición con transición), contando los pases buenos por serie; objetivo, nuestra media (Opta, ${n} partidos).`,
+    },
+  ];
+  for (const c of catalogo) {
+    const v = c.porcentaje ? pct(num(nos, c.k)) : num(nos, c.k);
+    if (v == null) continue;
+    const { media, n } = nuestra(c.k, c.porcentaje);
+    if (media == null) continue;
+    const desvio = lejos(v, media, c.peorSiAlto);
+    if (desvio <= 0.05) continue;
+    candidatas.push({
+      id: c.id,
+      desvio,
+      texto: c.texto(v, media, n),
+      grafico: { rotulo: c.rotulo, valor: v, media, partidos: n, porcentaje: c.porcentaje, menosEsMejor: c.peorSiAlto },
+    });
   }
   /* Primero, la que más se aleja de su media. */
   for (const { desvio: _d, ...o } of candidatas.sort((a, b) => b.desvio - a.desvio)) {
@@ -410,7 +471,24 @@ export function PanelPostPartido({
           ))}
       </nav>
       <div id="pp-claves" className="scroll-mt-24">
-        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} sello={tramo ? <SelloPartidoEntero /> : null} />
+        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} sello={tramo ? <SelloPartidoEntero /> : null}
+          enlaces={
+            /* 07/12/2026 (jueces, 2.ª ronda): el rival a un toque, arriba (también siguen en «De este partido»). Su ficha y su plan, por nombre (?equipo=): esta pantalla no tiene el ID de la hoja RIVALES. */
+            <EnlacesRapidos
+              titulo={cortoRival(nombreRival)}
+              enlaces={[
+                { href: visto.rival ? `/rivals?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Ficha del rival", icono: Users },
+                {
+                  golesEnVideo: visto.opta && nombreRival ? { equipo: nombreRival, partido: visto.clave } : null,
+                  texto: "Goles en vídeo",
+                  icono: Video,
+                  title: "Los goles de este partido, de los dos equipos",
+                },
+                { href: visto.rival ? `/match-preparation?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Plan de partido", icono: ClipboardList },
+              ]}
+            />
+          }
+        />
       </div>
 
       {/* 20/11/2026 (ronda 7, análisis): el coding y el vídeo del partido, a un
@@ -598,6 +676,10 @@ function TareasMicro({ ordenes, datos, partido }: { ordenes: OrdenMicro[]; datos
       centros: del.filter((a) => !a.nuestra && a.tipo === "Pass" && a.x >= 66.7 && (a.y < 21.1 || a.y > 78.9) && a.finX != null && a.finY != null && enArea(a.finX, a.finY)),
       aereo: del.filter((a) => a.nuestra && a.tipo === "Aerial"),
       ocasiones: [] as typeof del,
+      finalizacion: [] as typeof del,
+      area: [] as typeof del,
+      presion: [] as typeof del,
+      pase: [] as typeof del,
     };
   }, [acciones, partido]);
 
@@ -774,7 +856,13 @@ function LecturaCara({ datos, partido, rival, sello }: { datos: DatosOpta; parti
       {/* 07/12/2026 (jueces): con un tramo elegido, la etiqueta fija pegada a la lectura (no dentro del párrafo de método). */}
       {sello ? <div className="mb-1">{sello}</div> : null}
       <p className="font-semibold text-white">{frase}</p>
-      {deja.length > 0 && <p className="mt-1 text-white/70">{deja.join(" ")}</p>}
+      {deja.length > 0 && (
+        <p className="mt-1 text-white/70">
+          {/* 07/12/2026 (2.ª ronda, marketing): «falló más de lo esperable» es del partido entero, con su etiqueta pegada. */}
+          {sello ? <span className="mr-1.5 inline-block align-middle">{sello}</span> : null}
+          {deja.join(" ")}
+        </p>
+      )}
     </div>
   );
 }
@@ -845,11 +933,12 @@ function BloqueOpta({
           alCambiar={alTramo}
           nombres={nombresDelMinutaje(minutaje)}
           lectura={lecturaDelTramo(datosAlMinuto, id, minutaje, tramoDiferido)}
+          video={urlTramoEnOpta(minutaje, tramo, id, partido.fecha)}
         />
       )}
       <div className="mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
         <div className="min-w-0">
-          <CaraACara datos={datosAlMinuto ?? datos} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia />
+          <CaraACara datos={datosAlMinuto ?? datos} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia xgDosDecimales={Boolean(tramo)} />
         </div>
         <CampoOpta
           datos={datosAlMinuto ?? datos}
@@ -1198,6 +1287,8 @@ function RelieveDelPartido({
       <h3 className="text-[12px] font-semibold uppercase tracking-[0.18em] text-white/60">El partido en 3D</h3>
       <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="min-w-0 flex-1 basis-[260px] text-[15px] font-semibold leading-snug text-white">
+          {/* 07/12/2026 (2.ª ronda): la frase del tramo lleva su sello; el de «Partido entero» va con el dibujo. */}
+          {enTramo && minutaje && tramo ? <SelloTramo texto={nombreTramo(minutaje, tramo.desde, tramo.hasta)} className="mb-1 mr-1.5" /> : null}
           {frase ?? "Quién mandó en cada tramo y dónde llegaron los remates, minuto a minuto."}
           {frase && base ? (
             <span className="mt-1 block text-[12px] font-normal leading-snug text-white/60">
@@ -1207,8 +1298,9 @@ function RelieveDelPartido({
           ) : null}
         </p>
         {/* Con un tramo, el dibujo 3D no lo sigue: recorre el partido entero. */}
-        {hay && tramo ? <SelloPartidoEntero className="self-center" /> : null}
         {hay && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {tramo ? <SelloPartidoEntero /> : null}
           <button
             type="button"
             onClick={() => setVer3d((v) => !v)}
@@ -1219,6 +1311,7 @@ function RelieveDelPartido({
             {ver3d ? "Plegar el 3D" : "Ver en 3D"}
             <ChevronDown className={`h-4 w-4 transition-transform ${ver3d ? "rotate-180" : ""}`} aria-hidden />
           </button>
+          </div>
         )}
       </div>
       {hay && ver3d ? (
