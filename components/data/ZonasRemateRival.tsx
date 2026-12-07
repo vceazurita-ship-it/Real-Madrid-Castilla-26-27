@@ -9,7 +9,7 @@
  * el bloque ya ha pedido (opta:remates): no baja nada más.
  */
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { COMPARADO, PEOR, tinta } from "@/components/data/graficas";
 import { CASTILLA_OPTA } from "@/lib/opta";
@@ -26,7 +26,8 @@ const sx = (y: number) => ((100 - y) / 100) * ANCHO;
 const sy = (x: number) => ((100 - Math.max(60, x)) / 100) * 105;
 
 function Celda({ c }: { c: CifraZona }) {
-  if (!c.remates) return <span className="text-white/40">—</span>;
+  /* 07/12/2026 (jueces, fútbol): sin guiones, regla del club; sin remates, 0. */
+  if (!c.remates) return <span className="tabular-nums text-white/45">0</span>;
   return (
     <span className="tabular-nums">
       <span className="font-semibold text-white">{c.remates}</span>
@@ -35,7 +36,20 @@ function Celda({ c }: { c: CifraZona }) {
   );
 }
 
-export function ZonasRemateRival({ delPartido, remates, partido, rival }: { delPartido: Remate[]; remates: Remate[]; partido: string; rival: string }) {
+export function ZonasRemateRival({
+  delPartido,
+  remates,
+  partido,
+  rival,
+  sello,
+}: {
+  delPartido: Remate[];
+  remates: Remate[];
+  partido: string;
+  rival: string;
+  /** 07/12/2026 (jueces): con un tramo elegido arriba, «Partido entero» en el título (la tabla no sigue al tramo). */
+  sello?: ReactNode;
+}) {
   const z = useMemo(() => zonasDelPartido(remates, partido, CASTILLA_OPTA), [remates, partido]);
   const puntos = useMemo(() => delPartido.filter((r) => r.teamId !== CASTILLA_OPTA && !esPenalti(r)), [delPartido]);
   if (!z) return null;
@@ -48,7 +62,10 @@ export function ZonasRemateRival({ delPartido, remates, partido, rival }: { delP
 
   return (
     <div id="x-idea-2126405399641231380-1" className="mt-5 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
-      <h3 className="text-sm font-semibold text-white">¿Le dejamos rematar cómodo? Los remates de {rival} por zonas</h3>
+      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-white">
+        <span className="min-w-0">¿Le dejamos rematar cómodo? Los remates de {rival} por zonas</span>
+        {sello}
+      </h3>
       <p className="mt-1 text-[13px] leading-snug text-white/80">{titular}</p>
       {partes && <p className="mt-0.5 text-[13px] leading-snug text-white/70">{partes}</p>}
 
@@ -109,9 +126,7 @@ export function ZonasRemateRival({ delPartido, remates, partido, rival }: { delP
                         <>
                           {coma(m.porPartido, 1)} por partido{m.xGMedio != null ? ` · xG ${coma(m.xGMedio)}` : ""}
                         </>
-                      ) : (
-                        <span className="text-white/40">—</span>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 );
@@ -121,7 +136,7 @@ export function ZonasRemateRival({ delPartido, remates, partido, rival }: { delP
                 <td className="py-1.5 pr-2 tabular-nums">{z.totalPrimera}</td>
                 <td className="py-1.5 pr-2 tabular-nums">{z.totalSegunda}</td>
                 <td className="py-1.5 pr-2 tabular-nums">{z.total}</td>
-                <td className="py-1.5 tabular-nums">{t ? `${coma(t.rematesPorPartido, 1)} por partido` : "—"}</td>
+                <td className="py-1.5 tabular-nums">{t ? `${coma(t.rematesPorPartido, 1)} por partido` : ""}</td>
               </tr>
             </tbody>
           </table>

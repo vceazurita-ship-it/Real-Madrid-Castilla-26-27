@@ -48,12 +48,13 @@ export function Campograma({
 
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
+      {/* 07/12/2026: el título ahora es más largo («Castilla vs Real Jaén · 06/12/2026 (Wyscout)»): en el móvil, el subtítulo pasa de línea en vez de desaparecer. */}
+      <div className="mb-2 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
           {titulo}
         </p>
 
-        <p className="truncate text-[11px] text-white/35">{subtitulo}</p>
+        <p className="min-w-0 truncate text-[11px] text-white/55">{subtitulo}</p>
       </div>
 
       {/* 19/10/2026: a 390 px el campo entero dejaba las cifras en 7 px; por
@@ -174,6 +175,9 @@ export function Campograma({
                 ? MEJOR
                 : PEOR;
 
+          /* 07/12/2026 (jueces): con poca base en el tramo, la diferencia se atenúa y dice «tendencia». */
+          const tenue = lado === "partido" && Boolean(f.tendencia);
+
           const resaltada = encima === clave;
 
           const x = px(f.ficha.x);
@@ -222,7 +226,8 @@ export function Campograma({
                 }
                 stroke={color}
                 strokeWidth={resaltada ? 2 : 1.2}
-                opacity={resaltada ? 1 : 0.92}
+                strokeDasharray={tenue ? "4 3" : undefined}
+                opacity={resaltada ? 1 : tenue ? 0.55 : 0.92}
               />
 
               <text
@@ -263,11 +268,11 @@ export function Campograma({
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight={600}
-                  fill={color}
+                  fill={tenue ? tinta(0.5) : color}
                   style={{ fontVariantNumeric: "tabular-nums" }}
                 >
                   {f.cambio >= 0 ? "+" : ""}
-                  {f.cambio.toFixed(0)} %
+                  {f.cambio.toFixed(0)} %{tenue ? " · tendencia" : ""}
                 </text>
               )}
             </g>

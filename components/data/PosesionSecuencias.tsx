@@ -23,11 +23,12 @@
  * Lo que no tiene muestra no se pinta ni se nombra.
  */
 
+import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 
 import { Botonera, Panel } from "@/app/opta/_piezas/comun";
 import { CampoOpta, type Proyecta } from "@/components/campo/CampoOpta";
-import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { EsqueletoPantalla } from "@/components/ui/estados";
 import { SelloFuente } from "@/components/ui/SelloFuente";
 import { traeDocOpta, useDocsOpta } from "@/hooks/useDocsOpta";
@@ -42,6 +43,7 @@ import {
   FRANJAS,
   LONGITUDES,
   MIN_POSESIONES,
+  NOMBRE_CARRIL,
   NOMBRE_DESENLACE,
   NOMBRE_FRANJA,
   NOMBRE_INICIO,
@@ -58,6 +60,7 @@ import {
 } from "@/lib/data-analisis/posesion-secuencias";
 import { CASTILLA_EN_OPTA, estructuraLiga, nombreLista, type EntradaLiga } from "@/lib/sala/liga";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
+import { urlPostDelPartido } from "@/lib/post-partido";
 import { chipInk } from "@/lib/theme";
 
 type Archivo = { partidos?: EntradaLiga[] };
@@ -172,7 +175,21 @@ function useResumenes(ids: string[]) {
 
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 const dec = (v: number, d = 1) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
-const puntos = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.round(Math.abs(d * 100))}`;
+/* 07/12/2026 (jueces): lo que redondea a 0 sale «=», no «−0 pts» ni «+0 pts». */
+const puntos = (d: number) => {
+  const r = Math.round(Math.abs(d * 100));
+  return r === 0 ? "=" : `${d > 0 ? "+" : "−"}${r}`;
+};
+const conPts = (d: number) => (puntos(d) === "=" ? "=" : `${puntos(d)} pts`);
+/** «a», «a y b», «a, b y c». */
+const enumera = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+/** Con menos de 10 minutos de balón entre los dos en una zona (todos los partidos marcados), su cifra es «tendencia». */
+const SEG_TENDENCIA = 600;
+/** Zona de 3 × 3 (tercio × carril) en texto: «tercio propio por la izquierda». */
+const zona9EnTexto = (k: number) => {
+  const c = k % 3;
+  return `${NOMBRE_TERCIO[Math.floor(k / 3)].toLowerCase()} ${c === 1 ? "por dentro" : `por la ${NOMBRE_CARRIL[c]}`}`;
+};
 const fechaCorta = (f: string) => {
   const [, m, d] = f.slice(0, 10).split("-");
   return d && m ? `${d}/${m}` : f;
@@ -213,7 +230,8 @@ export function PosesionSecuencias() {
 
   const opcionesEquipo = useMemo(() => {
     const { liga: l } = estructura;
-    return l.equipos.map((n) => ({ nombre: n, grupo: l.grupoDe.get(n) === 0 ? "Grupo del Castilla" : "El otro grupo" }));
+    /* 07/12/2026 (jueces): los dos grupos de Primera RFEF, con su rótulo en el desplegable (y el Castilla una sola vez). */
+    return l.equipos.map((n) => ({ nombre: n, grupo: l.grupoDe.get(n) === 0 ? "Primera RFEF · grupo del Castilla" : "Primera RFEF · el otro grupo" }));
   }, [estructura]);
 
   const partidos = useMemo(
@@ -279,6 +297,7 @@ export function PosesionSecuencias() {
           elegidos={elegidos}
           alElegir={(ids) => setSel(ids.length === todos.length ? null : { equipo, ids })}
         />
+        <EnlacesEquipo equipo={equipo} partidos={partidos} />
         {enCurso && (
           <p className="mt-3 text-sm text-white/60" role="status">
             Leyendo el evento a evento… {Math.min(hechos, faltan)} de {faltan} partidos.
@@ -290,7 +309,7 @@ export function PosesionSecuencias() {
 
       {agregado && (
         <>
-          <PosesionPorZona a={agregado} nombre={nombre} equipo={equipo} media={conMedia ? media : null} />
+          <PosesionPorZona a={agregado} nombre={nombre} equipo={equipo} media={conMedia ? media : null} liga={liga ?? null} parcial={elegidos.length < todos.length} />
           <Secuencias a={agregado} nombre={nombre} media={conMedia ? media : null} />
         </>
       )}
@@ -348,7 +367,6 @@ function SelectorPartidos({
             ))}
           </select>
         </label>
-        <EtiquetaEquipo nombre={nombreLista(equipo)} lado={22} textoClassName="text-sm font-semibold text-white" />
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -400,6 +418,42 @@ function SelectorPartidos({
   );
 }
 
+/*
+| SALIDAS CON EL EQUIPO YA ELEGIDO (07/12/2026, jueces): su ficha de rival y su
+| balón parado (`?equipo=`, como el resto de la app) y, si nos jugó, el post de
+| ese partido; con el Castilla, el post del último. Lo que no existe no sale.
+*/
+function EnlacesEquipo({ equipo, partidos }: { equipo: string; partidos: FilaPartido[] }) {
+  const nuestro = equipo === CASTILLA_EN_OPTA;
+  const conNosotros = nuestro ? partidos[0] : partidos.find((p) => p.rival === CASTILLA_EN_OPTA);
+  const nombre = nombreLista(equipo);
+  const enlaces = [
+    !nuestro ? { href: `/rivals?equipo=${encodeURIComponent(equipo)}`, texto: `Ficha de ${nombre}` } : null,
+    !nuestro ? { href: `/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`, texto: `ABP de ${nombre}` } : null,
+    conNosotros
+      ? {
+          href: urlPostDelPartido(conNosotros.fecha, nuestro ? conNosotros.rival : equipo),
+          texto: nuestro ? `Post del último partido (${nombreLista(conNosotros.rival)})` : "Post de su partido contra nosotros",
+        }
+      : null,
+  ].filter((e): e is { href: string; texto: string } => e != null);
+  if (!enlaces.length) return null;
+  return (
+    <nav aria-label={`Más de ${nombre}`} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+      {enlaces.map((e) => (
+        <Link
+          key={e.texto}
+          href={e.href}
+          className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white"
+        >
+          <span className="truncate">{e.texto}</span>
+          <ArrowRight size={13} aria-hidden className="shrink-0" />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  EL CAMPO EN 18 ZONAS                                               */
 /* ------------------------------------------------------------------ */
@@ -412,7 +466,7 @@ function cajaZona(proyecta: Proyecta, z: number) {
   return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) };
 }
 
-type Celda = { fondo: string; grande?: string; chico?: string };
+type Celda = { fondo: string; grande?: string; chico?: string; tenue?: boolean };
 
 function CampoZonas({ celdas, ariaLabel }: { celdas: Celda[]; ariaLabel: string }) {
   return (
@@ -424,8 +478,13 @@ function CampoZonas({ celdas, ariaLabel }: { celdas: Celda[]; ariaLabel: string 
             return (
               <g key={z}>
                 <rect x={k.x + 3} y={k.y + 3} width={k.w - 6} height={k.h - 6} rx={10} style={{ fill: c.fondo, stroke: "rgba(255,255,255,0.10)", strokeWidth: 2 }} />
+                {c.tenue && c.grande && (
+                  <text x={k.x + k.w / 2} y={k.y + 34} textAnchor="middle" style={{ fill: "rgba(255,255,255,0.75)", fontSize: 24, fontWeight: 600 }}>
+                    tendencia
+                  </text>
+                )}
                 {c.grande && (
-                  <text x={k.x + k.w / 2} y={k.y + k.h / 2 + (c.chico ? 4 : 22)} textAnchor="middle" style={{ fill: "#fff", fontSize: 62, fontWeight: 700 }}>
+                  <text x={k.x + k.w / 2} y={k.y + k.h / 2 + (c.chico ? 4 : 22)} textAnchor="middle" style={{ fill: c.tenue ? "rgba(255,255,255,0.6)" : "#fff", fontSize: 62, fontWeight: 700 }}>
                     {c.grande}
                   </text>
                 )}
@@ -468,25 +527,77 @@ function Escala({ izquierda, derecha, colores }: { izquierda: string; derecha: s
 /*  POSESIÓN POR ZONA                                                  */
 /* ------------------------------------------------------------------ */
 
-function PosesionPorZona({ a, nombre, equipo, media }: { a: Agregado; nombre: string; equipo: string; media: DocPosesionLiga["media"] | null }) {
+function PosesionPorZona({
+  a,
+  nombre,
+  equipo,
+  media,
+  liga,
+  parcial,
+}: {
+  a: Agregado;
+  nombre: string;
+  equipo: string;
+  media: DocPosesionLiga["media"] | null;
+  /** Los equipos de la categoría, para el puesto en posesión. */
+  liga: DocPosesionLiga | null;
+  /** No están marcados todos sus partidos. */
+  parcial: boolean;
+}) {
   const [modo, setModo] = useState<ModoColor>("media");
   const conMedia = media != null && modo === "media";
 
   const dif = a.cuota.map((v, z) => (v != null && media?.cuota[z] != null ? v - media.cuota[z]! : null));
-  const validas = dif.map((d, z) => ({ d, z })).filter((x): x is { d: number; z: number } => x.d != null);
-  const mas = [...validas].sort((x, y) => y.d - x.d)[0];
-  const menos = [...validas].sort((x, y) => x.d - y.d)[0];
+  /*
+  | 07/12/2026 (jueces): el titular no mira las dos áreas (en la propia pesa el
+  | balón de nuestro portero y en la rival el del suyo: saques y blocajes), y
+  | con un empate en la diferencia nombra las zonas empatadas (hasta tres) o
+  | dice el criterio (la más adelantada).
+  */
+  const validas = dif
+    .map((d, z) => ({ d, z }))
+    .filter((x): x is { d: number; z: number } => x.d != null && Math.floor(x.z / CARRILES) > 0 && Math.floor(x.z / CARRILES) < FRANJAS - 1);
+  const rd = (d: number) => Math.round(d * 100);
+  const extremo = (signo: 1 | -1) => {
+    if (!validas.length) return null;
+    const tope = signo > 0 ? Math.max(...validas.map((x) => rd(x.d))) : Math.min(...validas.map((x) => rd(x.d)));
+    /* Las empatadas, de la más adelantada a la más atrasada. */
+    const iguales = validas.filter((x) => rd(x.d) === tope).sort((x, y) => y.z - x.z);
+    const d = iguales[0].d;
+    const zonas =
+      iguales.length === 1
+        ? zonaEnTexto(iguales[0].z)
+        : iguales.length <= 3
+          ? enumera(iguales.map((x) => zonaEnTexto(x.z)))
+          : `${zonaEnTexto(iguales[0].z)}, la más adelantada de las ${iguales.length} con ${puntos(d)}`;
+    return { d, zonas, empate: iguales.length };
+  };
+  const mas = extremo(1);
+  const menos = extremo(-1);
+
+  /*
+  | 07/12/2026 (jueces, fútbol): «(la categoría, 50 %)» no decía nada (la media
+  | de una liga es siempre el 50 %). En su lugar, el puesto entre los equipos de
+  | la categoría («6.º de 40 en posesión»).
+  */
+  const puesto = (() => {
+    if (a.cuotaTotal == null || !liga?.equipos?.length) return "";
+    const otros = liga.equipos.filter((e) => e.nombre !== equipo && e.cuotaTotal != null);
+    if (otros.length < 7) return "";
+    const n = otros.filter((e) => (e.cuotaTotal as number) > (a.cuotaTotal as number)).length + 1;
+    return `: ${n}.º de ${otros.length + 1} en posesión${parcial ? " (con los partidos marcados, frente a la temporada de los demás)" : ""}`;
+  })();
 
   /* La línea de arriba. */
   let titular: string;
   let texto: string;
-  const total = a.cuotaTotal != null ? `Tiene el balón el ${pct(a.cuotaTotal)} del tiempo${media?.cuotaTotal != null ? ` (la categoría, ${pct(media.cuotaTotal)})` : ""}.` : "";
+  const total = a.cuotaTotal != null ? `Tiene el balón el ${pct(a.cuotaTotal)} del tiempo${puesto}.` : "";
   if (media && mas && menos && (mas.d >= 0.04 || menos.d <= -0.04)) {
     titular =
       mas.d >= 0.04
-        ? `Donde más se adueña del balón: ${zonaEnTexto(mas.z)} (${puntos(mas.d)} sobre la media)`
-        : `Por debajo de la media en ${zonaEnTexto(menos.z)} (${puntos(menos.d)})`;
-    texto = `${total} ${menos.d <= -0.04 && mas.d >= 0.04 ? `Donde menos, frente a la media: ${zonaEnTexto(menos.z)} (${puntos(menos.d)}).` : ""}`;
+        ? `Donde más se adueña del balón: ${mas.zonas} (${puntos(mas.d)} sobre la media${mas.empate > 1 && mas.empate <= 3 ? ", empatadas" : ""})`
+        : `Por debajo de la media en ${menos.zonas} (${puntos(menos.d)})`;
+    texto = `${total} ${menos.d <= -0.04 && mas.d >= 0.04 ? `Donde menos, frente a la media: ${menos.zonas} (${puntos(menos.d)}).` : ""}`;
   } else {
     const fuera = a.cuota.map((v, z) => ({ v, z })).filter((x): x is { v: number; z: number } => x.v != null && Math.floor(x.z / CARRILES) >= 2);
     const top = fuera.sort((x, y) => y.v - x.v)[0];
@@ -497,13 +608,17 @@ function PosesionPorZona({ a, nombre, equipo, media }: { a: Agregado; nombre: st
   const celdas: Celda[] = a.cuota.map((v, z) => {
     if (v == null) return { fondo: "rgba(255,255,255,0.03)" };
     const d = dif[z];
+    /* 07/12/2026 (jueces): con pocos minutos de balón en la zona, «tendencia» y el color atenuado. */
+    const tenue = a.tiempo[z] + a.tiempoRival[z] < SEG_TENDENCIA;
+    const apaga = tenue ? 0.5 : 1;
     if (conMedia && d != null) {
       const fuerza = Math.min(1, Math.abs(d) / 0.15);
-      return { fondo: rgba(d >= 0 ? ORO_CESPED : AZUL_CESPED, 0.08 + fuerza * 0.55), grande: pct(v), chico: `${puntos(d)} pts` };
+      return { fondo: rgba(d >= 0 ? ORO_CESPED : AZUL_CESPED, (0.08 + fuerza * 0.55) * apaga), grande: pct(v), chico: conPts(d), tenue };
     }
     const fuerza = Math.min(1, Math.abs(v - 0.5) / 0.35);
-    return { fondo: rgba(v >= 0.5 ? ORO_CESPED : AZUL_CESPED, 0.08 + fuerza * 0.55), grande: pct(v) };
+    return { fondo: rgba(v >= 0.5 ? ORO_CESPED : AZUL_CESPED, (0.08 + fuerza * 0.55) * apaga), grande: pct(v), tenue };
   });
+  const hayTenues = celdas.some((c) => c.tenue);
 
   return (
     <Panel
@@ -541,8 +656,12 @@ function PosesionPorZona({ a, nombre, equipo, media }: { a: Agregado; nombre: st
           <RepartoFranjas a={a} />
           <p className="text-[11px] leading-5 text-white/55">
             Cifra grande: % de posesión del equipo en la zona (su tiempo con el balón allí frente al del rival en la misma zona). {conMedia && "Debajo, puntos por encima (+) o por debajo (−) de la media de los equipos de la categoría; el color lo marca. "}
-            Tiempo con balón estimado del evento a evento de Opta: dentro de cada posesión, el rato entre una acción y la siguiente (hasta 12 s) se reparte entre las dos zonas. Zonas sin minuto y medio de balón entre los dos, en blanco.
+            Tiempo con balón estimado del evento a evento de Opta: dentro de cada posesión, el rato entre una acción y la siguiente (hasta 12 s) se reparte entre las dos zonas. Zonas sin minuto y medio de balón entre los dos, en blanco
+            {hayTenues ? "; con menos de 10 minutos, «tendencia» y el color atenuado" : ""}.{conMedia ? " «=»: igual que la media." : ""}
             {equipo === CASTILLA_EN_OPTA ? "" : ` Equipo: ${nombre}.`}
+          </p>
+          <p className="text-[11px] leading-5 text-white/55">
+            Las dos áreas cuentan el balón de los porteros (saques y blocajes): en el área propia pesa el del portero del equipo, que la sube, y en la rival el del portero contrario, que la baja. Por eso el titular no las mira.
           </p>
         </div>
       </div>
@@ -751,7 +870,8 @@ function DesenlacesPorTercio({ a }: { a: Agregado }) {
                       style={{ width: `${parte * 100}%`, backgroundColor: COLOR_DESENLACE[k], color: "#0B0F14" }}
                       title={`${NOMBRE_DESENLACE[k]}: ${f.d[k]} (${pct(parte)})`}
                     >
-                      {parte >= 0.09 ? pct(parte) : ""}
+                      {/* 07/12/2026 (jueces): cifra en todos los trozos del 5 % o más; en los estrechos, sólo el número. */}
+                      {parte >= 0.09 ? pct(parte) : parte >= 0.05 ? Math.round(parte * 100) : ""}
                     </span>
                   );
                 })}
@@ -768,7 +888,7 @@ function DesenlacesPorTercio({ a }: { a: Agregado }) {
         ))}
       </ul>
       <p className="mt-2 text-[11px] leading-5 text-white/55">
-        Remate: acaba en un tiro. Falta a favor: le hacen falta. Córner o banda a favor: el rival la echa fuera. Despeje o rechace: el rival la toca sin quedársela y la recupera el equipo. Fuera: la echa fuera el equipo y saca el rival. Pérdida: el rival se la queda en juego.
+        Cifras en %; en los trozos estrechos (del 5 al 8 %), sólo el número. Remate: acaba en un tiro. Falta a favor: le hacen falta. Córner o banda a favor: el rival la echa fuera. Despeje o rechace: el rival la toca sin quedársela y la recupera el equipo. Fuera: la echa fuera el equipo y saca el rival. Pérdida: el rival se la queda en juego.
       </p>
     </div>
   );
@@ -838,7 +958,11 @@ function Flujos({ a, nombre }: { a: Agregado; nombre: string }) {
         )}
       </CampoOpta>
       <PieCampo />
-      <p className="mt-2 text-[11px] leading-5 text-white/55">
+      {/* 07/12/2026 (jueces, marketing): la flecha más gruesa, en texto. */}
+      <p className="mt-2 text-[13px] font-semibold leading-snug text-white">
+        La flecha más gruesa: {dec(top[0].n / a.partidos)} por partido, del {zona9EnTexto(top[0].de)} al {zona9EnTexto(top[0].a)}.
+      </p>
+      <p className="mt-1 text-[11px] leading-5 text-white/55">
         Campo en 9 zonas (tercios × carriles). Cada flecha va de la zona donde empieza la posesión a la zona donde acaba; el grosor y la cifra, cuántas por partido (sólo las {top.length} más repetidas, con {MIN_POSESIONES} o más).
         {quietas > 0 && ` Empiezan y acaban en la misma zona ${pct(quietas / a.todas.n)} de las posesiones (no llevan flecha).`}
       </p>

@@ -249,6 +249,43 @@ export const CONTADORES = new Set(["Goal", "GA", "ExpG", "ExpGAg", "ShtIncBl", "
 /** Las de la pantalla que NO se pueden dar por tramo (se ocultan con el deslizador movido). */
 export const SOLO_PARTIDO_COMPLETO = "secuencias que acaban en el último tercio, pases por secuencia, balones al hueco y balones largos";
 
+/**
+ * MUESTRA DEL TRAMO (07/12/2026, jueces): con menos de 15 acciones de base en
+ * el tramo, la diferencia con la media no se lee como hecho: se atenúa y
+ * lleva «tendencia». La base de cada cifra va en la fila del partido como
+ * `base:<clave>` (sólo con un tramo elegido): el propio recuento en las
+ * cuentas (3 remates, 36 pases), los remates en el xG y los goles, y el
+ * denominador en las tasas (pases para el acierto, pases de los dos para la
+ * posesión, duelos, aéreos, acciones defensivas para el PPDA).
+ */
+export const BASE_TRAMO = 15;
+export const claveBase = (k: string) => `base:${k}`;
+
+/** ¿Esa cifra de la fila tiene poca base en el tramo? (Sin tramo, la fila no lleva base y nunca es tendencia.) */
+export function esTendenciaTramo(fila: Record<string, unknown> | undefined, k: string): boolean {
+  const b = fila?.[claveBase(k)];
+  return typeof b === "number" && b < BASE_TRAMO;
+}
+
+function basesDelTramo(x: Record<Lado, Crudas>, cifras: Record<Lado, Record<string, number | null>>, lado: Lado): Record<string, number> {
+  const el: Lado = lado === "L" ? "V" : "L";
+  const c = x[lado];
+  const r = cifras[lado];
+  const o = cifras[el];
+  const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const out: Record<string, number> = {};
+  for (const k of ["TouchOpBox", "PsAtt", "Chance", "KeyPass", "Crosses", "Corners", "CrnrWon", "Recovery", "PosWonA3rd", "PsLostD3"]) out[k] = n(r[k]);
+  for (const k of ["Goal", "ExpG", "ShtIncBl", "SOG"]) out[k] = n(r.ShtIncBl);
+  for (const k of ["GA", "ExpGAg", "ShotsAg", "SOGAg"]) out[k] = n(o.ShtIncBl);
+  out["Pass%"] = c.pases;
+  out["Ps%InA3rd"] = c.a3;
+  out["Aerial%"] = c.aereos;
+  out["Duel%"] = c.duelos;
+  out.PPDA = c.defensivas;
+  out["Poss%"] = n(r.PsAtt) + n(o.PsAtt);
+  return out;
+}
+
 /** Las cuentas propias (sin las de en contra, que son las del otro). */
 const CUENTAS = ["Goal", "ExpG", "ShtIncBl", "TouchOpBox", "PsAtt", "Recovery", "PosWonA3rd", "SOG", "Chance", "KeyPass", "Crosses", "Corners", "CrnrWon", "PsLostD3"] as const;
 
@@ -421,12 +458,16 @@ export function filasDelTramo<F extends Fila>(filas: F[], partido: string, m: Mi
   const cifras = cifrasDelTramo(m, t.desde, t.hasta, { L: oficial.L, V: oficial.V });
   if (!cifras) return filas;
   const parte = Math.max(0, Math.min(1, (t.hasta - t.desde) / m.fin));
+  /* La base de cada cifra en el tramo (para la «tendencia»). */
+  const crudas = crudasEntre(m.p, t.desde, t.hasta >= m.fin ? Infinity : t.hasta);
   return filas.map((f) => {
     if (String(f.partido ?? "") === partido) {
       const l = ladoDe(f);
       if (!l) return f;
       const nueva: Fila = { partido: f.partido, fecha: f.fecha ?? null, teamId: f.teamId, equipo: f.equipo ?? null };
       for (const k of POR_MINUTO) if (k in f && cifras[l][k] != null) nueva[k] = cifras[l][k];
+      const bases = basesDelTramo(crudas, cifras, l);
+      for (const k of Object.keys(bases)) if (k in nueva) nueva[claveBase(k)] = bases[k];
       return nueva as F;
     }
     const escalada: Fila = { ...f };

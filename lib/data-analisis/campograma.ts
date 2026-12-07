@@ -458,6 +458,11 @@ export type ValorFicha = {
    * escribir la lectura de debajo.
    */
   diferencia: number | null;
+  /**
+   * 07/12/2026 (jueces): la cifra de un tramo con menos de 15 acciones de base
+   * (`BASE_TRAMO`): su diferencia se pinta atenuada y con «tendencia».
+   */
+  tendencia?: boolean;
 };
 
 /**
@@ -638,8 +643,16 @@ export function lecturaDeMomento(
 
   const orden = [...utiles].sort((a, b) => b.diferencia - a.diferencia);
 
-  const mejor = orden[0];
-  const peor = orden[orden.length - 1];
+  /*
+  | 07/12/2026 (jueces, fútbol): «lo mejor» y «lo peor» sólo con más de un 5 %
+  | de diferencia sobre la referencia. Antes salía de lo mejor «juego en el
+  | último tercio, +1 %», que es la media. Si nada mejora más de un 5 %, la
+  | frase dice sólo lo peor; si nada se separa, lo dice.
+  */
+  const UMBRAL = 5;
+  const mejor = orden[0].diferencia > UMBRAL ? orden[0] : null;
+  const ultimo = orden[orden.length - 1];
+  const peor = ultimo.diferencia < -UMBRAL && ultimo !== mejor ? ultimo : null;
 
   const porEncima = utiles.filter((f) => f.diferencia > 0).length;
 
@@ -667,5 +680,14 @@ export function lecturaDeMomento(
   /* Sin rival no se está mirando un partido: somos nosotros de cuerpo entero. */
   const quien = rival ? `Contra ${rival}` : "Lo que llevamos de temporada";
 
-  return `${quien}, de ${utiles.length} cifras con un sentido claro quedaron ${porEncima} mejor que ${contra}. Lo mejor, ${cuenta(mejor)}; lo peor, ${cuenta(peor)}.`;
+  const cierre =
+    mejor && peor
+      ? `Lo mejor, ${cuenta(mejor)}; lo peor, ${cuenta(peor)}.`
+      : peor
+        ? `Ninguna mejora más de un ${UMBRAL} %; lo peor, ${cuenta(peor)}.`
+        : mejor
+          ? `Lo mejor, ${cuenta(mejor)}; ninguna queda más de un ${UMBRAL} % por debajo.`
+          : `Ninguna se separa más de un ${UMBRAL} % de ${contra}.`;
+
+  return `${quien}, de ${utiles.length} cifras con un sentido claro quedaron ${porEncima} mejor que ${contra}. ${cierre}`;
 }

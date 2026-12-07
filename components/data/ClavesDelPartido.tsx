@@ -194,6 +194,7 @@ export function ClavesDelPartido({
   lab,
   onIr,
   jornada = null,
+  sello,
 }: {
   datos: DatosOpta | null;
   visto: PartidoPost;
@@ -202,6 +203,8 @@ export function ClavesDelPartido({
   onIr?: (area: string) => void;
   /** 20/11/2026 (ronda 7): la jornada del partido, para decir si el etiquetado cubre todos los anteriores. */
   jornada?: number | null;
+  /** 07/12/2026 (jueces): con un tramo elegido abajo, la etiqueta «Partido entero» junto al título. */
+  sello?: ReactNode;
 }) {
   const claves: Clave[] = [];
   /*
@@ -314,7 +317,10 @@ export function ClavesDelPartido({
 
   return (
     <div className="mt-4" aria-label="Las tres claves del partido">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">Las tres claves del partido</p>
+      <p className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
+        Las tres claves del partido
+        {sello}
+      </p>
       <ol className="grid gap-3 md:grid-cols-3">
         {claves.slice(0, 3).map((c) => (
           <li

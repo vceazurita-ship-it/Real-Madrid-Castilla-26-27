@@ -527,6 +527,14 @@ const LECTURAS: Partial<Record<Area, { area: Area; label: string }[]>> = {
   ],
 };
 
+/*
+| 07/12/2026 (jueces): «Posesión por zonas» no es «Partido en el campo» (es de
+| cualquier equipo y de los partidos que se elijan). Con ella abierta, la
+| pastilla encendida del bloque y el título dicen su nombre, no el del área
+| que la agrupa.
+*/
+const VISTA_PROPIA: Partial<Record<Area, string>> = { posesion: "Posesión por zonas" };
+
 /** El área del botón al que pertenece (la misma, si no es una lectura de otra). */
 const cabezaDe = (area: Area): Area =>
   (Object.entries(LECTURAS) as [Area, { area: Area }[]][]).find(([, ls]) => ls.some((l) => l.area === area))?.[0] ?? area;
@@ -821,13 +829,44 @@ export default function DataAnalisisPage() {
   | los pinta emparejados, así que el «en contra» salía de partidos que no eran
   | los mismos. Con el filtro de competición no se nota porque es simétrico.
   */
-  const contraNosotrosLiga = useMemo(() => {
-    const mios = new Set(nuestros.map((p) => `${p.fecha}|${p.partido}`));
+  /*
+  | 07/12/2026 (jueces): «Partido en el campo» (el único que las usaba) elige
+  | el partido en su propio «Qué se mira» y su media es la de la temporada
+  | entera, así que va con todos nuestros partidos del filtro (no con el
+  | «Partido» de arriba, que ahí ya no sale) y con sus filas «en contra». Lo
+  | elegido arriba en otra área abre el campo en ese partido.
+  */
+  const contraNosotrosTemporada = useMemo(() => {
+    const mios = new Set(nuestrosPartidos.map((p) => `${p.fecha}|${p.partido}`));
 
     return deLaTemporada.filter(
       (p) => p.rival === NOSOTROS && mios.has(`${p.fecha}|${p.partido}`),
     );
-  }, [deLaTemporada, nuestros]);
+  }, [deLaTemporada, nuestrosPartidos]);
+
+  const campoInicial = useMemo(() => {
+    const uno = nuestrosPartidos.find((p) => p.fecha + "|" + p.partido === partidoElegido);
+    return uno ? `${uno.fecha}|${uno.rival}` : "";
+  }, [nuestrosPartidos, partidoElegido]);
+
+  /*
+  | 07/12/2026 (jueces, fútbol): «Comparar con» listaba Valencia, Girona o
+  | Elche (pretemporada, Copa) con «Primera RFEF» al lado. Sólo los equipos de
+  | la competición elegida; con «Todas», los de nuestra liga (la competición
+  | en la que más partidos tenemos).
+  */
+  const competicionLiga = useMemo(() => {
+    const cuenta = new Map<string, number>();
+    for (const p of deLaTemporada) if (p.equipo === NOSOTROS && p.competicion) cuenta.set(p.competicion, (cuenta.get(p.competicion) ?? 0) + 1);
+    return [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  }, [deLaTemporada]);
+
+  const equiposComparables = useMemo(() => {
+    if (compViva || !competicionLiga) return equiposLiga;
+    const deLaComp = new Set(deLaLiga.filter((p) => p.competicion === competicionLiga).map((p) => p.equipo));
+    const suyos = equiposLiga.filter((e) => deLaComp.has(e));
+    return suyos.length > 1 ? suyos : equiposLiga;
+  }, [compViva, competicionLiga, deLaLiga, equiposLiga]);
 
   /*
   | COMPARAR CON OTRO EQUIPO
@@ -846,7 +885,7 @@ export default function DataAnalisisPage() {
 
   /*
   | Las filas «en contra» de cualquier equipo, con la misma regla que
-  | `contraNosotrosLiga`: se sacan de la temporada entera emparejando por
+  | `contraNosotrosTemporada`: se sacan de la temporada entera emparejando por
   | `fecha|partido` con SUS filas ya filtradas. Tomarlas de `deLaLiga` con el
   | filtro de sistema puesto daba los partidos en los que el RIVAL jugó con
   | ese dibujo, que no son los mismos.
@@ -1566,6 +1605,7 @@ export default function DataAnalisisPage() {
         {bloqueDe(area).areas.map((clave) => {
           const item = AREAS.find((a) => a.key === clave)!;
           const activa = cabezaDe(area) === clave;
+          const propia = activa ? VISTA_PROPIA[area] : undefined;
 
           return (
             <button
@@ -1579,7 +1619,7 @@ export default function DataAnalisisPage() {
               }`}
             >
               <item.icono size={13} />
-              {item.label}
+              {propia ?? item.label}
             </button>
           );
         })}
@@ -1662,7 +1702,7 @@ export default function DataAnalisisPage() {
                     {bloqueDe(area).areas.length > 1 ? (
                       /* En directo, en móvil, fuera: el marcador sube a la primera pantalla (expertos, 14/11/2026). */
                       <h2 className={`text-lg font-semibold tracking-tight text-white sm:text-xl ${area === "directo" ? "max-sm:sr-only" : ""}`}>
-                        <span className="sr-only">{AREAS.find((a) => a.key === cabezaDe(area))?.label}: </span>
+                        <span className="sr-only">{VISTA_PROPIA[area] ?? AREAS.find((a) => a.key === cabezaDe(area))?.label}: </span>
                         {AREAS.find((a) => a.key === area)?.pregunta}
                       </h2>
                     ) : (
@@ -1873,6 +1913,8 @@ export default function DataAnalisisPage() {
                 {alcances && area !== "abp" && area !== "abpCategoria" && area !== "post" && (
                   <SelloJornada
                     alcances={area === "eventos" ? [alcances.opta] : [alcances.wyscout]}
+                    /* 07/12/2026 (jueces): «Jornada incompleta · faltan…», plegado en una pastilla discreta. */
+                    plegado
                     nota={
                       area === "individual" || area === "once" || area === "equipo"
                         ? "Las cifras de jugadores son el acumulado de la temporada de la última descarga de jugadores de Wyscout."
@@ -1955,7 +1997,8 @@ export default function DataAnalisisPage() {
                     peor de la liga presionando» en vez de compararnos con
                     nosotros mismos.
                   */}
-                  {!AREAS_SIN_FILTROS_LIGA.includes(area) && area !== "equipo" && nuestrosPartidos.length > 1 && (
+                  {/* 07/12/2026 (jueces): en «Partido en el campo» el partido se elige en «Qué se mira» (eran dos selectores de lo mismo). */}
+                  {!AREAS_SIN_FILTROS_LIGA.includes(area) && area !== "equipo" && area !== "campo" && nuestrosPartidos.length > 1 && (
                     <label className="flex min-w-0 max-w-full items-center gap-2 max-sm:w-full">
                       <span className="text-[11px] uppercase tracking-[0.16em] text-white/40">
                         Partido
@@ -2004,7 +2047,7 @@ export default function DataAnalisisPage() {
                     la historia, cualquier otra temporada del Castilla. El
                     elegido va en azul en todos los gráficos.
                   */}
-                  {AREAS_CON_EQUIPO.includes(area) && equiposLiga.length > 1 && (
+                  {AREAS_CON_EQUIPO.includes(area) && equiposComparables.length > 1 && (
                     /* 11/11/2026 (marketing): a 390 px cabe como el de «Partido» (a lo ancho, sin salirse). */
                     <label className={`${otroEquipo ? "flex" : plegable} min-w-0 max-w-full items-center gap-2 max-sm:w-full`}>
                       <span
@@ -2025,7 +2068,7 @@ export default function DataAnalisisPage() {
                           Nadie (sólo la liga)
                         </option>
 
-                        {equiposLiga
+                        {equiposComparables
                           .filter((e) => e !== NOSOTROS)
                           .map((e) => (
                             <option key={e} value={e} className="bg-[#11161C]">
@@ -2161,8 +2204,9 @@ export default function DataAnalisisPage() {
 
                 {area === "campo" && (
                   <PanelCampograma
-                    nuestros={nuestros}
-                    contrarios={contraNosotrosLiga}
+                    nuestros={nuestrosPartidos}
+                    contrarios={contraNosotrosTemporada}
+                    inicial={campoInicial}
                     liga={deLaLiga}
                     equipos={equiposLiga.length}
                     temporada={laQueMando}

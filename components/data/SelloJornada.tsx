@@ -53,11 +53,18 @@ export function SelloJornada({
   alcances,
   nota,
   sinCompleta = false,
+  plegado = false,
 }: {
   alcances: Alcance[];
   nota?: string;
   /** 16/11/2026: sin la etiqueta «Jornada completa» cuando la línea ya lo dice (Vídeo Análisis). */
   sinCompleta?: boolean;
+  /**
+   * 07/12/2026 (jueces, Análisis de datos): «JORNADA INCOMPLETA · faltan…» era
+   * lo primero que se leía y no es del partido elegido. Plegado: una línea
+   * neutra con una pastilla discreta que, al tocarla, dice qué falta.
+   */
+  plegado?: boolean;
 }) {
   const explicativos = useTextosExplicativos();
 
@@ -73,6 +80,34 @@ export function SelloJornada({
            inválido. Ahora es un gris en hex, que se lee en los dos temas. */
         const color = completa ? "#1B9E77" : sin ? "#7C8794" : "#E3A008";
         const Icono = completa ? CheckCircle2 : sin ? CircleDashed : CircleAlert;
+        if (plegado && a.estado === "incompleta") {
+          const corte = a.detalle ? a.detalle.indexOf(" De jornadas anteriores") : -1;
+          return (
+            <div key={a.fuente} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs" role="status">
+              <Icono size={13} style={{ color: chipInk(color) }} className="shrink-0" />
+              <span className="font-medium text-white/75">
+                {explicativos ? `${a.fuente}: datos` : "Datos"} hasta la J{a.jornada}
+                {a.rival ? ` · ${a.rival}` : ""}
+                {a.fecha ? ` · ${fecha(a.fecha)}` : ""}
+              </span>
+              {a.detalle ? (
+                <details className="group min-w-0">
+                  <summary
+                    className="tactil-libre inline-flex cursor-pointer list-none items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium [&::-webkit-details-marker]:hidden"
+                    style={{ color: chipInk(color), background: `${color}1A` }}
+                  >
+                    jornada incompleta <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
+                  </summary>
+                  <p className="mt-1 max-w-prose text-[11px] leading-snug text-white/60">{corte > 0 ? `${a.detalle.slice(0, corte)} ${a.detalle.slice(corte + 1)}` : a.detalle}</p>
+                </details>
+              ) : (
+                <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color: chipInk(color), background: `${color}1A` }}>
+                  jornada incompleta
+                </span>
+              )}
+            </div>
+          );
+        }
         return (
           <div
             key={a.fuente}

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { LayoutGrid, Scale } from "lucide-react";
+import { ArrowRight, LayoutGrid, Scale } from "lucide-react";
 
 import { Notice, Panel } from "@/components/abp/ui";
 import { Lectura } from "@/components/data/formas";
@@ -9,12 +10,16 @@ import { Campograma } from "@/components/data/Campograma";
 import { COMPARADO, MEJOR, ORO, PEOR } from "@/components/data/graficas";
 import { chipInk } from "@/lib/theme";
 
-/** «2026-11-08» → «8 nov». */
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
-const fechaLarga = (iso: string) => {
-  const [a, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return a && m && d ? `${d} ${MESES[m - 1]}` : iso;
-};
+/** «2026-12-06» → «06/12/2026». */
+const fechaEntera = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+/*
+| 07/12/2026 (jueces, marketing): el campo del partido se titulaba «REAL JAÉN ·
+| 0-0» con nuestras cifras. Ahora dice quién juega, cuándo y la fuente, igual
+| que el de Opta («Castilla vs Real Jaén · 06/12/2026 (Wyscout)»); el
+| marcador, al lado. Vale en «El partido» y en «Partido en el campo».
+*/
+const tituloPartido = (p: FilaPartido) => `Castilla vs ${p.rival} · ${fechaEntera(p.fecha)} (Wyscout)`;
+const marcadorPartido = (p: FilaPartido) => `Resultado ${p.golesFavor}-${p.golesContra}`;
 import {
   MOMENTOS_CAMPO,
   REFERENCIAS_CAMPO,
@@ -27,6 +32,7 @@ import {
 } from "@/lib/data-analisis/campograma";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
 import { formatea } from "@/lib/data-analisis/metricas";
+import { urlPostDelPartido } from "@/lib/post-partido";
 import { Explicativo } from "@/components/ui/textos-analisis";
 
 /**
@@ -47,6 +53,7 @@ export function PanelCampograma({
   fijo,
   cara = false,
   conPartido,
+  inicial = "",
 }: {
   /** Nuestras filas de la temporada elegida. */
   nuestros: FilaPartido[];
@@ -77,6 +84,12 @@ export function PanelCampograma({
    * (`TramoOptaDelPartido`). Con `fijo` no se usa (ya lo pone «El partido»).
    */
   conPartido?: (partido: FilaPartido) => ReactNode;
+  /**
+   * 07/12/2026 (jueces): en «Partido en el campo» ya no está el selector
+   * «Partido» de arriba (era el mismo que «Qué se mira»); si venía uno elegido
+   * de otra área (`fecha|rival`), se abre en él.
+   */
+  inicial?: string;
 }) {
   const [momento, setMomento] = useState<MomentoJuego>("con");
 
@@ -126,7 +139,7 @@ export function PanelCampograma({
   */
   const [claveSuelta, setClaveElegida] = useState("");
 
-  const claveElegida = fijo ?? claveSuelta;
+  const claveElegida = fijo ?? (claveSuelta || inicial);
 
   const claveDe = (p: FilaPartido) => `${p.fecha}|${p.rival}`;
 
@@ -307,12 +320,36 @@ export function PanelCampograma({
         <span className="text-[11px] text-white/35">{meta.pregunta}</span>
       </div>
 
+      {/* 07/12/2026 (jueces, análisis): a un toque, el post de ese partido y el rival elegido. */}
+      {!fijo && partido && !nosotrosEnteros && (
+        <nav aria-label="De este partido" className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">De este partido</span>
+          {[
+            { href: urlPostDelPartido(partido.fecha, partido.rival), texto: "El post del partido" },
+            { href: `/rivals?equipo=${encodeURIComponent(partido.rival)}`, texto: `Ficha de ${partido.rival}` },
+            { href: `/scout-rival-abp?equipo=${encodeURIComponent(partido.rival)}`, texto: "Su balón parado" },
+          ].map((e) => (
+            <Link
+              key={e.texto}
+              href={e.href}
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white"
+            >
+              <span className="truncate">{e.texto}</span>
+              <ArrowRight size={13} aria-hidden className="shrink-0" />
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {/* 07/12/2026: un partido elegido → su tramo y su campo de Opta, encima del de Wyscout. */}
       {!fijo && conPartido && partido && !nosotrosEnteros ? conPartido(partido) : null}
 
       <div className="mt-5">
         <Panel
-          title={meta.label}
+          /* 07/12/2026 (jueces, marketing): «Con balón» salía tres veces seguidas
+             (botón, rótulo y bloque). El momento ya lo dice el botón encendido;
+             el título dice la fuente y qué se compara. */
+          title={`Wyscout · ${nosotrosEnteros ? "nuestra temporada" : "el partido"} frente a ${nombreReferencia}`}
           subtitle={
             contraOtro
               ? `${nosotrosEnteros ? "Nosotros" : "El partido"} a la izquierda y lo que hace ${otro!.nombre} de media a la derecha, con las mismas cifras en el mismo sitio`
@@ -376,8 +413,8 @@ export function PanelCampograma({
               <Campograma
                 fichas={fichas}
                 lado="partido"
-                titulo={`${partido.rival} · ${partido.golesFavor}-${partido.golesContra}`}
-                subtitulo={`${fechaLarga(partido.fecha)} · Wyscout`}
+                titulo={tituloPartido(partido)}
+                subtitulo={marcadorPartido(partido)}
               />
             </div>
           ) : (
@@ -385,14 +422,10 @@ export function PanelCampograma({
             <Campograma
               fichas={fichas}
               lado="partido"
-              titulo={
-                partido
-                  ? `${partido.rival} · ${partido.golesFavor}-${partido.golesContra}`
-                  : "Nuestra media"
-              }
+              titulo={partido ? tituloPartido(partido) : "Nuestra media (Wyscout)"}
               subtitulo={
                 partido
-                  ? fechaLarga(partido.fecha)
+                  ? marcadorPartido(partido)
                   : `${nuestros.length} ${nuestros.length === 1 ? "partido" : "partidos"} de ${temporada}`
               }
             />
@@ -551,8 +584,9 @@ export function PanelCampograma({
   );
 }
 
+/* 07/12/2026: sin guiones (regla del club): sin dato, la celda queda vacía. */
 const formateaCelda = (valor: number | null, unidad: Parameters<typeof formatea>[1]) =>
-  valor === null ? "—" : formatea(valor, unidad);
+  valor === null ? "" : formatea(valor, unidad);
 
 /* El cara a cara de Wyscout (26/11/2026): cada cifra del momento elegido, el partido, la referencia y cuánto cambia, con el color del campo. */
 function CaraWyscout({ fichas, referencia }: { fichas: ValorFicha[]; referencia: string }) {
@@ -573,7 +607,7 @@ function CaraWyscout({ fichas, referencia }: { fichas: ValorFicha[]; referencia:
               <span className="text-right font-semibold tabular-nums text-white">{formatea(f.partido, f.unidad)}</span>
               <span className="text-right tabular-nums text-white/55">{formatea(f.media, f.unidad)}</span>
               <span className="text-right text-[12px] font-semibold tabular-nums" style={{ color: chipInk(color) }}>
-                {f.cambio == null ? "—" : `${f.cambio > 0 ? "+" : f.cambio < 0 ? "−" : ""}${Math.abs(Math.round(f.cambio))} %`}
+                {f.cambio == null ? "" : `${f.cambio > 0 ? "+" : f.cambio < 0 ? "−" : ""}${Math.abs(Math.round(f.cambio))} %`}
               </span>
             </li>
           );

@@ -21,6 +21,7 @@ import { Campograma } from "@/components/data/Campograma";
 import { Botonera } from "@/app/opta/_piezas/comun";
 import type { DatosOpta } from "@/app/opta/_piezas/useOpta";
 import type { FichaCampo, ValorFicha } from "@/lib/data-analisis/campograma";
+import { BASE_TRAMO, esTendenciaTramo } from "@/lib/data-analisis/minuto-a-minuto";
 import { CASTILLA_OPTA } from "@/lib/opta";
 
 type Unidad = ValorFicha["unidad"];
@@ -48,7 +49,8 @@ const FICHAS: Record<"con" | "sin", Def[]> = {
   ],
 };
 
-const fechaCorta = (iso: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
+/** «2026-12-06» → «06/12/2026» (07/12/2026, marketing: la fecha entera en el título). */
+const fechaEntera = (iso: string) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
 
 export function CampoOpta({
   datos,
@@ -85,7 +87,9 @@ export function CampoOpta({
       const diferencia = cambio == null || d.mejorAlto == null ? null : d.mejorAlto ? cambio : -cambio;
       const { unidad, mejorAlto, pct: _pct, ...ficha } = d;
       void _pct;
-      return { ficha, nombre: d.rotulo, unidad, mejorAlto, partido: p, media, cambio, diferencia };
+      /* Sólo con un tramo la fila lleva su base: con menos de 15 acciones, «tendencia». */
+      const tendencia = p != null && esTendenciaTramo(fila, d.metrica);
+      return { ficha, nombre: d.rotulo, unidad, mejorAlto, partido: p, media, cambio, diferencia, tendencia };
     });
   }, [datos.partidos, momento, partido]);
 
@@ -105,7 +109,18 @@ export function CampoOpta({
           Color: frente a nuestra media en Opta{tramo ? " en proporción a los minutos del tramo" : ""} · ataca hacia la derecha
         </span>
       </div>
-      <Campograma fichas={fichas} lado="partido" titulo={`vs ${rival}${marcador ? ` · ${marcador}` : ""}`} subtitulo={`${fecha ? `${fechaCorta(fecha)} · ` : ""}Opta${tramo ? ` · ${tramo.charAt(0).toLowerCase()}${tramo.slice(1)}` : ""}`} />
+      {/* 07/12/2026 (jueces, marketing): el título dice quién juega, cuándo y la fuente; el marcador y el tramo, al lado. */}
+      <Campograma
+        fichas={fichas}
+        lado="partido"
+        titulo={`Castilla vs ${rival}${fecha ? ` · ${fechaEntera(fecha)}` : ""} (Opta)`}
+        subtitulo={`${marcador ? `${marcador}${tramo ? " en el tramo" : ""} · ` : ""}${tramo ? `${tramo.charAt(0).toLowerCase()}${tramo.slice(1)}` : "partido completo"}`}
+      />
+      {fichas.some((f) => f.tendencia) && (
+        <p className="mt-1 text-[11px] leading-snug text-white/55">
+          «Tendencia», atenuada y con borde discontinuo: menos de {BASE_TRAMO} acciones en el tramo (remates, pases, duelos…); esa diferencia con la media no se lee como un hecho.
+        </p>
+      )}
     </div>
   );
 }

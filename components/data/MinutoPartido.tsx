@@ -22,7 +22,7 @@
 import { ArrowLeftRight, Goal, RotateCcw } from "lucide-react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
-import { etiquetaMinuto, marcadorEntre, MUESTRA, normalizaTramo, SOLO_PARTIDO_COMPLETO, type HitoMinuto, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
+import { BASE_TRAMO, etiquetaMinuto, marcadorEntre, MUESTRA, normalizaTramo, SOLO_PARTIDO_COMPLETO, type HitoMinuto, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
 
 /* Los pulgares miden 20 px: las marcas, el relleno y los rótulos van sobre su centro. */
 const PULGAR = 20;
@@ -120,6 +120,7 @@ export function MinutoPartido({
   hasta,
   alCambiar,
   nombres,
+  lectura,
 }: {
   m: Minutaje;
   /** El tramo elegido (tiempo de juego); 0 → `m.fin` es el partido completo. */
@@ -128,6 +129,12 @@ export function MinutoPartido({
   alCambiar: (tramo: Tramo) => void;
   /** El nombre corto de cada lado (local, visitante). */
   nombres: { L: string; V: string };
+  /**
+   * 07/12/2026 (jueces): con un tramo, una frase con sus cifras («Del 60′ al
+   * 75′: 31 % de balón; 3 remates nuestros y 2 suyos; xG 0,10-0,06»), en el
+   * sitio del párrafo de método, que pasa a «Cómo se cuenta ▾».
+   */
+  lectura?: string;
 }) {
   const t = normalizaTramo(m, desde, hasta);
   const nuestro = m.p.nuestro ?? "L";
@@ -239,17 +246,29 @@ export function MinutoPartido({
         </div>
       </div>
 
-      <p className="mt-1.5 text-[11px] leading-snug text-white/60">
-        {t.completo ? (
-          <>
-            Cifras oficiales de Opta del partido entero. Mueve los dos pulgares (desde y hasta) o elige un tramo para ver sólo esos minutos; un toque en una marca (goles, cambios y tarjetas; las nuestras arriba) abre el tramo desde ahí hasta el final.
-          </>
-        ) : (
-          <>
-            Sólo los minutos del tramo, del evento a evento de Opta: las cuentas son lo acumulado al final del tramo menos lo acumulado al principio (lo de cada 5′, la cifra oficial de cada tramo de Opta; el resto, ajustado a la cifra oficial del partido) y las tasas se rehacen con lo del tramo; sin muestra (menos de {MUESTRA.pases} pases, {MUESTRA.defensivas} acciones defensivas para el PPDA) no salen. La raya de la media y el color, en proporción a los minutos del tramo. Sólo con el partido completo: {SOLO_PARTIDO_COMPLETO}. La lectura de arriba es del partido entero.
-          </>
-        )}
-      </p>
+      {/* 07/12/2026 (jueces, los tres): a la vista, una línea; el método, plegado. */}
+      {t.completo ? (
+        <p className="mt-1.5 text-[11px] leading-snug text-white/60">
+          Cifras oficiales de Opta del partido entero. Mueve los dos pulgares (desde y hasta) o elige un tramo para ver sólo esos minutos; un toque en una marca (goles, cambios y tarjetas; las nuestras arriba) abre el tramo desde ahí hasta el final.
+        </p>
+      ) : (
+        <>
+          {lectura ? (
+            <p className="mt-2 text-[14px] font-semibold leading-snug text-white" aria-live="polite">
+              {lectura}
+            </p>
+          ) : null}
+          <details className="group mt-1">
+            <summary className="inline-flex min-h-8 cursor-pointer list-none items-center text-[12px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">Cómo se cuenta ▾</span>
+              <span className="hidden group-open:inline">Cómo se cuenta ▴</span>
+            </summary>
+            <p className="mt-1 text-[11px] leading-snug text-white/60">
+              Sólo los minutos del tramo, del evento a evento de Opta: las cuentas son lo acumulado al final del tramo menos lo acumulado al principio (lo de cada 5′, la cifra oficial de cada tramo de Opta; el resto, ajustado a la cifra oficial del partido) y las tasas se rehacen con lo del tramo; sin muestra (menos de {MUESTRA.pases} pases, {MUESTRA.defensivas} acciones defensivas para el PPDA) no salen. La raya de la media y el color, en proporción a los minutos del tramo. Con menos de {BASE_TRAMO} acciones de base (remates, pases, duelos…), la diferencia con la media va atenuada y con «tendencia». Sólo con el partido completo: {SOLO_PARTIDO_COMPLETO}. Lo que lleva «Partido entero» no sigue al tramo.
+            </p>
+          </details>
+        </>
+      )}
     </div>
   );
 }

@@ -22,12 +22,13 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExt
 import { Timer } from "lucide-react";
 
 import { CampoOpta } from "@/components/data/CampoOpta";
-import { MinutoPartido, tramoEnFrase, type Tramo } from "@/components/data/MinutoPartido";
+import { MinutoPartido, nombreTramo, tramoEnFrase, type Tramo } from "@/components/data/MinutoPartido";
 import { nombreDe } from "@/app/opta/_piezas/eventos";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
 import { filasDelTramo, marcadorEntre, minutajeDe, normalizaTramo, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
 import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, traeOpta, type TablaOpta } from "@/lib/opta";
+import { chipInk } from "@/lib/theme";
 import { NOMBRE_CASTILLA } from "@/lib/opta-analisis";
 import { nombreCorto } from "@/lib/partido-frases";
 import { emparejaPartidos } from "@/lib/post-partido";
@@ -207,6 +208,58 @@ export function marcadorDelCampo(m: Minutaje | null, tramo: Tramo | null, gf: nu
   return gf != null && gc != null ? `${gf}-${gc}` : undefined;
 }
 
+/*
+| LA LECTURA DEL TRAMO EN UNA FRASE (07/12/2026, jueces): en el sitio del
+| párrafo de método, «Del 60′ al 75′: 31 % de balón; 3 remates nuestros y 2
+| suyos; xG 0,10-0,06». Sale de las filas del partido ya cortadas en el tramo
+| (las mismas del cara a cara y del campo). Lo que no tiene dato no se nombra.
+*/
+export function lecturaDelTramo(datos: DatosOpta | null, partido: string, m: Minutaje, tramo: Tramo | null): string | undefined {
+  if (!datos || !tramo) return undefined;
+  const filas = datos.partidos.filter((f) => String(f.partido ?? "") === partido);
+  const nos = filas.find((f) => f.teamId === CASTILLA_OPTA);
+  const ellos = filas.find((f) => f.teamId !== CASTILLA_OPTA);
+  if (!nos || !ellos) return undefined;
+  const num = (f: Record<string, unknown>, k: string) => (typeof f[k] === "number" && Number.isFinite(f[k]) ? (f[k] as number) : null);
+  const coma = (v: number) => v.toFixed(2).replace(".", ",");
+  const trozos: string[] = [];
+  const pos = num(nos, "Poss%");
+  if (pos != null) trozos.push(`${Math.round(pos <= 1 ? pos * 100 : pos)} % de balón`);
+  const r1 = num(nos, "ShtIncBl");
+  const r2 = num(ellos, "ShtIncBl");
+  if (r1 != null && r2 != null) trozos.push(`${r1} ${r1 === 1 ? "remate nuestro" : "remates nuestros"} y ${r2} ${r2 === 1 ? "suyo" : "suyos"}`);
+  const x1 = num(nos, "ExpG");
+  const x2 = num(ellos, "ExpG");
+  if (x1 != null && x2 != null) trozos.push(`xG ${coma(x1)}-${coma(x2)}`);
+  if (!trozos.length) return undefined;
+  return `${nombreTramo(m, tramo.desde, tramo.hasta)}: ${trozos.join("; ")}.`;
+}
+
+/** «Opta · tramo del 60′ al 75′» o «Opta · partido completo»: la fuente y el tramo en el título del bloque. */
+export function rotuloOptaTramo(m: Minutaje, tramo: Tramo | null): string {
+  if (!tramo) return "Opta · partido completo";
+  const n = nombreTramo(m, tramo.desde, tramo.hasta);
+  return `Opta · tramo ${n.charAt(0).toLowerCase()}${n.slice(1)}`;
+}
+
+/**
+ * LA ETIQUETA «PARTIDO ENTERO» (07/12/2026, jueces): con un tramo elegido, en
+ * todo lo que sigue siendo del partido entero (las claves, la lectura de
+ * arriba, los remates del rival por zonas, el 3D), para que no se lea como
+ * del tramo.
+ */
+export function SelloPartidoEntero({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 align-middle text-[10.5px] font-semibold uppercase tracking-[0.12em] ${className}`}
+      style={{ color: chipInk("#E3A008"), background: "#E3A00822", border: "1px solid #E3A00855" }}
+      title="Esto no sigue al tramo elegido: es del partido entero"
+    >
+      Partido entero
+    </span>
+  );
+}
+
 /** «Wyscout: partido completo (no da minutos); lo de Opta, del 60′ al 75′.» */
 export function AvisoWyscoutTramo({ m, tramo, className = "" }: { m: Minutaje; tramo: Tramo; className?: string }) {
   return (
@@ -243,11 +296,23 @@ export function TramoOptaDelPartido({ partido, wyscout, temporada }: { partido: 
   const rival = nombreDe(post.opta.rivalId, post.opta.rival);
   return (
     <section className="mt-5 min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5" aria-label="El partido en Opta, por tramos">
-      <h3 className="text-[12px] font-semibold uppercase tracking-[0.18em] text-white/60">El partido en Opta, por tramos</h3>
+      {/* 07/12/2026 (jueces): la línea del post, encima de los dos campos (este de Opta y el de Wyscout de abajo). */}
+      <p className="mb-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] leading-snug text-white/75" role="note">
+        <b className="font-semibold text-white">Opta y Wyscout cuentan distinto: no se mezclan las cifras.</b> Este campo es de Opta y se compara con nuestra media en Opta; el de abajo, de Wyscout, con la nuestra en Wyscout. Por eso posesión, xG o pases no coinciden.
+      </p>
+      {/* 07/12/2026 (jueces, análisis): la fuente y el tramo, en el título. */}
+      <h3 className="text-[12px] font-semibold uppercase tracking-[0.18em] text-white/60">{rotuloOptaTramo(minutaje, tramo)}</h3>
       <p className="mt-1 text-[13px] leading-snug text-white/70">
         Wyscout da sólo el partido entero; Opta, evento a evento. Elige un tramo y el campo de Opta de este partido ({NOMBRE_CASTILLA} - {rival}) cuenta sólo esos minutos.
       </p>
-      <MinutoPartido m={minutaje} desde={tramo?.desde ?? 0} hasta={tramo?.hasta ?? minutaje.fin} alCambiar={alTramo} nombres={nombresDelMinutaje(minutaje)} />
+      <MinutoPartido
+        m={minutaje}
+        desde={tramo?.desde ?? 0}
+        hasta={tramo?.hasta ?? minutaje.fin}
+        alCambiar={alTramo}
+        nombres={nombresDelMinutaje(minutaje)}
+        lectura={lecturaDelTramo(datosTramo, clave, minutaje, tramoDiferido)}
+      />
       <div className="mx-auto mt-3 min-w-0 max-w-3xl">
         <CampoOpta
           datos={datosTramo}
