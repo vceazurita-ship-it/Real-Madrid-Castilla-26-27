@@ -546,10 +546,16 @@ async function principal() {
   /* Una consulta por tipo de saque: las 36.000 de golpe pasan del plazo. */
   const abpCampos = "event.sequenceId AS secuencia, lookup(event.passer,fullName) AS lanzador, lookup(event.receiver,fullName) AS receptor, [EventX|EVENT],[EventY|EVENT],[PassEndX|EVENT],[PassEndY|EVENT],[PsCompleted|EVENT],[CornerType|EVENT],[MatchState|EVENT]";
   let abp = null;
+  /* 07/12/2026: falta y banda, además, por parte (la de banda, con 23.000 saques de golpe, ya no contestaba en 8 minutos). */
   for (const [nombre, q] of [["corner", "event.q6"], ["falta", "event.q5"], ["banda", "event.q107"]]) {
-    const r = await ev(`'${nombre}' AS abp, ${abpCampos}`, `${q} AND event.playType = 'PASS'`, 60000);
-    abp = abp ? { cols: abp.cols, filas: abp.filas.concat(r.filas) } : r;
-    console.log(`  ${nombre}: ${r.filas.length}`);
+    const partes = nombre === "corner" ? [""] : [" AND event.period = 1", " AND event.period = 2"];
+    let n = 0;
+    for (const extra of partes) {
+      const r = await ev(`'${nombre}' AS abp, ${abpCampos}`, `${q} AND event.playType = 'PASS'${extra}`, 60000);
+      abp = abp ? { cols: abp.cols, filas: abp.filas.concat(r.filas) } : r;
+      n += r.filas.length;
+    }
+    console.log(`  ${nombre}: ${n}`);
   }
   docs["opta:abp-eventos"] = abp;
 
