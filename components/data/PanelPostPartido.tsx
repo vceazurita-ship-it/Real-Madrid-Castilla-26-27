@@ -23,7 +23,7 @@
  * comparten entre las piezas (`hooks/useDocsOpta.ts`).
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, Hourglass, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Video } from "lucide-react";
 import { leeEventos } from "@/lib/opta-directo-mapas";
@@ -63,6 +63,9 @@ import { CASTILLA_WYSCOUT, castillaWyscout, emparejaPartidos, enlaceConPartido, 
 import { partidoEnlazado, usePartidoDeLaUrl } from "@/lib/partido-enlazado";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { ZonasRemateRival } from "@/components/data/ZonasRemateRival";
+import { MinutoPartido } from "@/components/data/MinutoPartido";
+import { etiquetaMinuto, filasAlMinuto, marcadorAl, minutajeDe, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
+import type { DocPartido } from "@/lib/sala/modelo";
 
 /**
  * QUÉ TOCA EN EL MICROCICLO (16/11/2026, expertos, ronda 17): una o dos
@@ -220,6 +223,28 @@ export function PanelPostPartido({
   /* 17/11/2026 (ronda 21): robos y pérdidas con la cuenta de los laboratorios. */
   const lab = useLaboratorioDelPartido(visto);
 
+  /*
+  | 07/12/2026 (el analista): «scroll de minutaje… y que se vean los datos hasta
+  | ese minuto; por defecto, los del partido completo». El evento a evento del
+  | directo (el mismo documento que el relieve, bajado una vez) y el minuto, que
+  | va en la dirección (?min=, minuto de juego) para compartir. Sin ?min= o al
+  | final, el partido completo con las cifras oficiales.
+  */
+  const directo = useDocDirecto(visto?.opta ? visto.clave : null);
+  const minutaje = useMemo(() => minutajeDe(directo.doc as DocPartido | null | undefined), [directo.doc]);
+  const minDeUrl = useSyncExternalStore(suscribeUrl, leeMinDeUrl, sinMin);
+  const [movido, setMovido] = useState<{ clave: string; t: number | null } | null>(null);
+  const minutoCrudo = movido ? (movido.clave === visto?.clave ? movido.t : null) : minDeUrl === "" ? null : Number(minDeUrl);
+  const minuto = minutaje && minutoCrudo != null && Number.isFinite(minutoCrudo) && minutoCrudo < minutaje.fin ? Math.max(0, Math.round(minutoCrudo)) : null;
+  const alMinuto = useCallback(
+    (t: number | null) => {
+      if (!visto) return;
+      setMovido({ clave: visto.clave, t });
+      escribeMinEnUrl(t);
+    },
+    [visto],
+  );
+
   /* Lo de Wyscout para el campograma: la temporada de liga y la de la categoría. */
   const nuestrosW = useMemo(() => castillaWyscout(wyscout, temporada), [wyscout, temporada]);
   const contrariosW = useMemo(() => {
@@ -320,7 +345,12 @@ export function PanelPostPartido({
           <Elegir
             etiqueta="Partido"
             valor={visto.clave}
-            alCambiar={setElegido}
+            alCambiar={(clave) => {
+              setElegido(clave);
+              /* Otro partido abre en su final: el minuto de la dirección era del anterior. */
+              setMovido({ clave, t: null });
+              escribeMinEnUrl(null);
+            }}
             className="min-w-0 max-w-full max-sm:w-full"
             opciones={lista.map((p) => ({ clave: p.clave, nombre: etiqueta(p) }))}
           />
@@ -406,12 +436,12 @@ export function PanelPostPartido({
           lee el cuerpo técnico (16/11/2026: antes iba detrás del 3D). */}
       {visto.opta && datos && (
         <div id="pp-opta" className="scroll-mt-24">
-          <BloqueOpta datos={datos} partido={visto} hasta={hasta} />
+          <BloqueOpta datos={datos} partido={visto} hasta={hasta} minutaje={minutaje} minuto={minuto} alMinuto={alMinuto} />
         </div>
       )}
 
       {/* 2 · EL PARTIDO EN RELIEVE (14/11/2026): parado en el final, con el resumen. */}
-      {visto.opta && <RelieveDelPartido partido={visto.clave} xgFinal={xgDelPartido(datos, visto.clave)} />}
+      {visto.opta && <RelieveDelPartido partido={visto.clave} doc={directo.doc} recargar={directo.recargar} xgFinal={xgDelPartido(datos, visto.clave)} />}
 
       {/* 2 · WYSCOUT: EL PARTIDO EN EL CAMPO */}
       {!visto.wyscout && visto.opta && (
@@ -439,6 +469,15 @@ export function PanelPostPartido({
               Wyscout se abre aquí. */}
           {/* 26/11/2026 (el analista): a la vista y como el de Opta, las cifras de Wyscout a la izquierda y el campo a la derecha. */}
           <div className="min-w-0">
+              {/* 07/12/2026: Wyscout sólo da el partido entero; con el deslizador de Opta movido, se dice en una línea. */}
+              {minuto != null && minutaje && (
+                <p className="mb-3 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-1.5 text-[12px] leading-snug text-amber-200/90" role="note">
+                  <Timer size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+                  <span className="min-w-0">
+                    Wyscout: partido completo (no da minutos). Lo de Opta de arriba va hasta el {etiquetaMinuto(minutaje, minuto)}.
+                  </span>
+                </p>
+              )}
               {visto.opta && (
                 <p className="mb-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] leading-snug text-white/70">
                   Cifras de Wyscout: cuenta distinto que Opta (el cara a cara de arriba), así que xG, posesión o pases no coinciden. Aquí se comparan sólo con nuestra media de Wyscout.
@@ -774,7 +813,23 @@ function useConDirecto(datos: DatosOpta | null): DatosOpta | null {
 
 const NOMBRE_CASTILLA_DIRECTO = "Real Madrid II";
 
-function BloqueOpta({ datos, partido, hasta }: { datos: DatosOpta; partido: PartidoPost; hasta?: string }) {
+function BloqueOpta({
+  datos,
+  partido,
+  hasta,
+  minutaje,
+  minuto,
+  alMinuto,
+}: {
+  datos: DatosOpta;
+  partido: PartidoPost;
+  hasta?: string;
+  /** 07/12/2026: el evento a evento del partido (null si el directo aún no lo tiene: sin deslizador). */
+  minutaje: Minutaje | null;
+  /** El minuto del deslizador; null, el partido completo. */
+  minuto: number | null;
+  alMinuto: (t: number | null) => void;
+}) {
   const p = partido.opta!;
   const id = partido.clave;
   const { remates, cargando } = useRemates(datos);
@@ -783,6 +838,30 @@ function BloqueOpta({ datos, partido, hasta }: { datos: DatosOpta; partido: Part
     { id: CASTILLA_OPTA, n: NOMBRE_CASTILLA },
     { id: p.rivalId, n: nombreDe(p.rivalId, p.rival) },
   ];
+  /*
+  | 07/12/2026: el cara a cara y el campo, hasta el minuto del deslizador. Las
+  | filas del partido llevan las cifras hasta ese minuto y las de los otros
+  | partidos (la media) sus cuentas a la misma altura; al final, tal cual.
+  | Diferido para que arrastrar no se trabe.
+  */
+  const minutoDiferido = useDeferredValue(minuto);
+  const datosAlMinuto = useMemo(
+    () => (minutaje && minutoDiferido != null ? { ...datos, partidos: filasAlMinuto(datos.partidos, id, minutaje, minutoDiferido) } : datos),
+    [datos, id, minutaje, minutoDiferido],
+  );
+  const nuestroLado = minutaje?.p.nuestro ?? "L";
+  const golesAlMinuto = minutaje && minuto != null ? marcadorAl(minutaje, minuto) : null;
+  const marcadorCampo = golesAlMinuto
+    ? `${golesAlMinuto[nuestroLado]}-${golesAlMinuto[nuestroLado === "L" ? "V" : "L"]}`
+    : partido.gf != null && partido.gc != null
+      ? `${partido.gf}-${partido.gc}`
+      : undefined;
+  const nombresMinuto = minutaje
+    ? {
+        L: minutaje.p.nuestro === "L" ? "Castilla" : cortoRival(minutaje.p.local.nombre),
+        V: minutaje.p.nuestro === "V" ? "Castilla" : cortoRival(minutaje.p.visitante.nombre),
+      }
+    : null;
 
   return (
     <Bloque
@@ -805,11 +884,20 @@ function BloqueOpta({ datos, partido, hasta }: { datos: DatosOpta; partido: Part
       | derecha el visualizador de partido en el campo, como con Wyscout».
       | Lado a lado desde 1280 px; en tablet y móvil, el campo debajo.
       */}
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
+      {/* 07/12/2026 (el analista): el deslizador de minuto, encima del cara a cara y del campo. */}
+      {minutaje && nombresMinuto && <MinutoPartido m={minutaje} t={minuto ?? minutaje.fin} alCambiar={alMinuto} nombres={nombresMinuto} />}
+      <div className="mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
         <div className="min-w-0">
-          <CaraACara datos={datos} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia />
+          <CaraACara datos={datosAlMinuto} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia />
         </div>
-        <CampoOpta datos={datos} partido={id} rival={lados[1].n} marcador={partido.gf != null && partido.gc != null ? `${partido.gf}-${partido.gc}` : undefined} fecha={partido.fecha} />
+        <CampoOpta
+          datos={datosAlMinuto}
+          partido={id}
+          rival={lados[1].n}
+          marcador={marcadorCampo}
+          fecha={partido.fecha}
+          hastaMinuto={minutaje && minutoDiferido != null ? etiquetaMinuto(minutaje, minutoDiferido) : undefined}
+        />
       </div>
       {!cargando && <GolesDelPartidoEnVideo goles={delPartido.filter((r) => r.gol)} />}
       {/* 27/11/2026 (idea de X): los remates del rival por zona, por partes y contra lo que concedemos. */}
@@ -1053,26 +1141,50 @@ function xgDelPartido(datos: DatosOpta | null, partido: string): Record<string, 
 | Castilla a la izquierda y primero en el marcador (`nuestroALaIzquierda`),
 | en el mismo orden que el cara a cara. Se monta al pulsar.
 */
-function RelieveDelPartido({ partido, xgFinal }: { partido: string; xgFinal?: Record<string, number> }) {
-  const [doc, setDoc] = useState<{ eventos?: TablaOpta; equipos?: TablaOpta } | null | undefined>(undefined);
+type DocDirecto = { eventos?: TablaOpta; equipos?: TablaOpta } & Record<string, unknown>;
+
+/*
+| EL DIRECTO DEL PARTIDO, UNA SOLA BAJADA (07/12/2026): lo leen el relieve y el
+| deslizador de minuto. `undefined` mientras llega (o si es de otro partido),
+| null si no está. `recargar` lo vuelve a pedir (el relieve, tras pedirlo a Opta).
+*/
+function useDocDirecto(partido: string | null): { doc: DocDirecto | null | undefined; recargar: () => void } {
+  const [leido, setLeido] = useState<{ clave: string; vuelta: number; doc: DocDirecto | null } | null>(null);
   const [vuelta, setVuelta] = useState(0);
-  const [pedido, setPedido] = useState(false);
-  const [ver3d, setVer3d] = useState(false);
-  const { admin } = useAdmin();
   useEffect(() => {
+    if (!partido) return;
     let vivo = true;
-    void traeOpta<{ eventos?: TablaOpta; equipos?: TablaOpta }>(DOCS_OPTA.directo(partido)).then((d) => {
-      if (vivo) setDoc(d);
+    void traeOpta<DocDirecto>(DOCS_OPTA.directo(partido)).then((d) => {
+      if (vivo) setLeido({ clave: partido, vuelta, doc: d });
     });
     return () => {
       vivo = false;
     };
   }, [partido, vuelta]);
+  const recargar = useCallback(() => setVuelta((n) => n + 1), []);
+  return { doc: partido && leido?.clave === partido ? leido.doc : undefined, recargar };
+}
+
+/* El minuto de la dirección (?min=): se lee sin suscripción (lo que se mueve después lo lleva el estado). */
+const suscribeUrl = () => () => {};
+const leeMinDeUrl = () => new URLSearchParams(window.location.search).get("min") ?? "";
+const sinMin = () => "";
+function escribeMinEnUrl(t: number | null) {
+  const url = new URL(window.location.href);
+  if (t == null) url.searchParams.delete("min");
+  else url.searchParams.set("min", String(t));
+  window.history.replaceState(window.history.state, "", url.toString());
+}
+
+function RelieveDelPartido({ partido, doc, recargar, xgFinal }: { partido: string; doc: DocDirecto | null | undefined; recargar: () => void; xgFinal?: Record<string, number> }) {
+  const [pedido, setPedido] = useState(false);
+  const [ver3d, setVer3d] = useState(false);
+  const { admin } = useAdmin();
   useEffect(() => {
     if (!pedido || doc?.eventos?.filas?.length) return;
-    const t = window.setInterval(() => setVuelta((n) => n + 1), 20_000);
+    const t = window.setInterval(recargar, 20_000);
     return () => window.clearInterval(t);
-  }, [pedido, doc]);
+  }, [pedido, doc, recargar]);
   /* El Castilla primero. */
   const [x, y] = aObjetos(doc?.equipos ?? null).sort((p, q) => (p.teamId === CASTILLA_OPTA ? -1 : q.teamId === CASTILLA_OPTA ? 1 : 0));
   /* 17/11/2026 (ronda 19, fútbol): «manda el Castilla / manda el Gimnàstic»: el 3D toma una palabra del nombre. */

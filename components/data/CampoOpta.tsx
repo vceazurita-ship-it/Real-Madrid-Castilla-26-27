@@ -50,7 +50,22 @@ const FICHAS: Record<"con" | "sin", Def[]> = {
 
 const fechaCorta = (iso: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
 
-export function CampoOpta({ datos, partido, rival, marcador, fecha }: { datos: DatosOpta; partido: string; rival: string; marcador?: string; fecha?: string }) {
+export function CampoOpta({
+  datos,
+  partido,
+  rival,
+  marcador,
+  fecha,
+  hastaMinuto,
+}: {
+  datos: DatosOpta;
+  partido: string;
+  rival: string;
+  marcador?: string;
+  fecha?: string;
+  /** 07/12/2026: con el deslizador de minuto movido, «45′»: las cifras van hasta ahí (y la media, a la misma altura). */
+  hastaMinuto?: string;
+}) {
   const [momento, setMomento] = useState<"con" | "sin">("con");
 
   const fichas = useMemo<ValorFicha[]>(() => {
@@ -86,9 +101,11 @@ export function CampoOpta({ datos, partido, rival, marcador, fecha }: { datos: D
             { clave: "sin", nombre: "Sin balón" },
           ]}
         />
-        <span className="text-[11px] text-white/45">Color: frente a nuestra media en Opta · ataca hacia la derecha</span>
+        <span className="text-[11px] text-white/45">
+          Color: frente a nuestra media en Opta{hastaMinuto ? " a la misma altura del partido" : ""} · ataca hacia la derecha
+        </span>
       </div>
-      <Campograma fichas={fichas} lado="partido" titulo={`vs ${rival}${marcador ? ` · ${marcador}` : ""}`} subtitulo={fecha ? `${fechaCorta(fecha)} · Opta` : "Opta"} />
+      <Campograma fichas={fichas} lado="partido" titulo={`vs ${rival}${marcador ? ` · ${marcador}` : ""}`} subtitulo={`${fecha ? `${fechaCorta(fecha)} · ` : ""}Opta${hastaMinuto ? ` · hasta el ${hastaMinuto}` : ""}`} />
     </div>
   );
 }
