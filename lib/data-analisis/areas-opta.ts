@@ -24,6 +24,8 @@ export const AREAS_OPTA = [
   /* 14/11/2026: las dos de F. Sosa (huella de la liga y radiografía del jugador). */
   "huella",
   "radiografia",
+  /* 07/12/2026: posesión por zona y secuencias de pase de cualquier equipo, con los partidos que se elijan. */
+  "posesion",
 ] as const;
 export type AreaOpta = (typeof AREAS_OPTA)[number];
 

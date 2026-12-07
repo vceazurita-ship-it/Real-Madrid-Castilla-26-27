@@ -412,6 +412,8 @@ const AREAS: { key: Area; label: string; icono: typeof History; pregunta: string
   { key: "huella", label: "Huella táctica de la liga", icono: Palette, pregunta: "¿Dónde toca cada equipo más y menos balón que la media de la liga?" },
   { key: "radiografia", label: "Radiografía y comparativa", icono: Sparkles, pregunta: "¿Cómo es un jugador frente a los de su puesto, y quién gana entre dos?" },
   { key: "penaltis", label: "Penaltis", icono: CircleDot, pregunta: "¿Dónde se tiran los penaltis, quién los mete y quién los para?" },
+  /* 07/12/2026: posesión por zona y secuencias de pase, de cualquier equipo y con los partidos que se elijan (components/data/PosesionSecuencias.tsx). */
+  { key: "posesion", label: "Posesión y secuencias", icono: LayoutGrid, pregunta: "¿Dónde tiene el balón un equipo y cómo son sus posesiones, zona a zona?" },
 ];
 
 /*
@@ -489,6 +491,8 @@ const LECTURAS: Partial<Record<Area, { area: Area; label: string }[]>> = {
   campo: [
     { area: "campo", label: "Por momentos" },
     { area: "fases", label: "Pase a pase" },
+    /* 07/12/2026: el analista, «posesión y secuencias de pase según el lugar donde estén jugando». */
+    { area: "posesion", label: "Posesión por zonas" },
   ],
   liga: [
     { area: "colectivo", label: "Lo esencial por fase" },
