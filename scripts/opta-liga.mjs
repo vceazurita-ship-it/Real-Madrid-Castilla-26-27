@@ -515,11 +515,30 @@ async function principal() {
   );
 
   console.log("Castilla evento a evento (pases, recuperaciones, duelos…)…");
-  docs["opta:castilla-eventos"] = await ev(
-    "event.sequenceId AS secuencia, event.possessionNumInPeriod AS posesion, lookup(event.toucher,fullName) AS jugador, event.toucherPlayerId AS jugadorId, lookup(event.receiver,fullName) AS receptor, [EventX|EVENT],[EventY|EVENT],[PassEndX|EVENT],[PassEndY|EVENT],[PsCompleted|EVENT],[Chance|EVENT],[xA|EVENT],[xPVAdded|EVENT],[MatchState|EVENT]",
-    `team.teamId = '${CASTILLA_OPTA}' AND event.playType IN ('PASS','BALLRECOVERY','INTERCEPTION','TACKLE','ATTEMPTEDTACKLE','DISPOSSESSED','TAKEON','AERIAL','CLEARANCE','CHALLENGE','BLOCKEDPASS','OFFSIDEPASS','FOUL','ERROR')`,
-    60000,
-  );
+  /*
+  | 07/12/2026: de una sola consulta (LIMIT 60000) a una por partido. Con 15
+  | partidos ya no contestaba en 8 minutos y la descarga entera fallaba cuatro
+  | veces seguidas («Opta no contesta (plazo agotado)» en esta etapa). Si no
+  | hay lista de partidos, la consulta de siempre.
+  */
+  const camposCas = "event.sequenceId AS secuencia, event.possessionNumInPeriod AS posesion, lookup(event.toucher,fullName) AS jugador, event.toucherPlayerId AS jugadorId, lookup(event.receiver,fullName) AS receptor, [EventX|EVENT],[EventY|EVENT],[PassEndX|EVENT],[PassEndY|EVENT],[PsCompleted|EVENT],[Chance|EVENT],[xA|EVENT],[xPVAdded|EVENT],[MatchState|EVENT]";
+  const dondeCas = `team.teamId = '${CASTILLA_OPTA}' AND event.playType IN ('PASS','BALLRECOVERY','INTERCEPTION','TACKLE','ATTEMPTEDTACKLE','DISPOSSESSED','TAKEON','AERIAL','CLEARANCE','CHALLENGE','BLOCKEDPASS','OFFSIDEPASS','FOUL','ERROR')`;
+  const tp = docs["opta:partidos"];
+  const iP = tp?.cols?.indexOf("partido") ?? -1;
+  const iT = tp?.cols?.indexOf("teamId") ?? -1;
+  const nuestros = iP >= 0 && iT >= 0 ? [...new Set(tp.filas.filter((f) => f[iT] === CASTILLA_OPTA).map((f) => String(f[iP])))] : [];
+  if (nuestros.length) {
+    let cas = null;
+    for (const [k, id] of nuestros.entries()) {
+      const r = await ev(camposCas, `${dondeCas} AND game.gameId = '${id}'`, 12000);
+      cas = cas ? { cols: cas.cols, filas: cas.filas.concat(r.filas) } : r;
+      process.stdout.write(`  ${k + 1}/${nuestros.length} partidos · ${cas.filas.length} eventos\r`);
+    }
+    process.stdout.write("\n");
+    docs["opta:castilla-eventos"] = cas;
+  } else {
+    docs["opta:castilla-eventos"] = await ev(camposCas, dondeCas, 60000);
+  }
 
   /* Balón parado de TODA la categoría: cada saque (córner q6, falta q5, banda q107) con
      dónde sale y dónde cae; con `secuencia` se ata al remate que provoca (opta:remates). */
