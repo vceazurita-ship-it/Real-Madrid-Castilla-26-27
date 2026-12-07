@@ -83,7 +83,7 @@ export async function imagenWhatsapp(inf: Informe, l: Lectura): Promise<Blob> {
   ctx.fillText("REAL MADRID CASTILLA · BALÓN PARADO", M + 116, 64);
   ctx.fillStyle = CREMA;
   ctx.font = `700 52px ${FAMILIA}`;
-  ctx.fillText("ABP OFENSIVO", M + 116, 96);
+  ctx.fillText(inf.equipo.esCastilla ? "ABP OFENSIVO" : `ABP · ${inf.equipo.nombre.toUpperCase()}`, M + 116, 96);
   ctx.font = `500 26px ${FAMILIA}`;
   ctx.fillStyle = "rgba(247,244,236,0.75)";
   ctx.fillText(`Córners y faltas · ${textoPeriodo(inf)}`, M + 116, 156);
@@ -143,12 +143,16 @@ export async function imagenWhatsapp(inf: Informe, l: Lectura): Promise<Blob> {
 
   /* Las órdenes, con letra grande para llenar la hoja; abajo, la llamada a la acción. */
   const corners = inf.nuestro.corners.rematados;
-  const llamada = corners ? `MD-3: vídeo de los ${corners} córners rematados` : "MD-3: vídeo del córner directo";
+  const llamada = !inf.equipo.esCastilla
+    ? `MD-3: cómo defender su córner y su falta`
+    : corners
+      ? `MD-3: vídeo de los ${corners} córners rematados`
+      : "MD-3: vídeo del córner directo";
   const pieAlto = 120;
   if (l.queHacer.length) {
     ctx.fillStyle = ROSA;
     ctx.font = `700 30px ${FAMILIA}`;
-    ctx.fillText("QUÉ HACER", M, y);
+    ctx.fillText(inf.equipo.esCastilla ? "QUÉ HACER" : "CÓMO DEFENDERLE", M, y);
     y += 46;
     for (const [i, o] of l.queHacer.entries()) {
       ctx.font = `600 34px ${FAMILIA}`;
@@ -207,7 +211,7 @@ export function BotonWhatsapp({ inf, l }: { inf: Informe; l: Lectura }) {
       tarea: async () => {
         try {
           const blob = await imagenWhatsapp(inf, l);
-          return { blob, nombre: `abp-ofensivo-${inf.partido ? `j${inf.partido.jornada}` : "temporada"}-whatsapp.png` };
+          return { blob, nombre: `abp-ofensivo-${inf.equipo.esCastilla ? "" : `${inf.equipo.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-`}${inf.partido ? `j${inf.partido.jornada}` : "temporada"}-whatsapp.png` };
         } finally {
           setOcupado(false);
         }

@@ -71,7 +71,7 @@ export function Ordenes({ ordenes }: { ordenes: Orden[] }) {
   return (
     <div data-pdf-parte className="mt-4 rounded-xl border px-3.5 py-3" style={{ borderColor: "color-mix(in srgb, var(--ai-oro) 45%, transparent)", background: "color-mix(in srgb, var(--ai-oro) 8%, transparent)" }}>
       <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: C.oroTexto }}>
-        <ClipboardCheck size={14} aria-hidden /> Qué hacer
+        <ClipboardCheck size={14} aria-hidden /> {ordenes.every((o) => o.bloque === "Cómo defenderle") ? "Cómo defenderle" : "Qué hacer"}
       </p>
       <ol className="mt-2 space-y-2.5">
         {ordenes.map((o, i) => (
@@ -286,9 +286,10 @@ export function TablaAcciones({
 }
 
 /** Quién remata nuestro balón parado, de más xG a menos; el nombre lleva a su ficha. En el móvil, tarjetas. */
-export function TablaRematadores({ filas }: { filas: FilaRematador[] }) {
+export function TablaRematadores({ filas, conFicha = true }: { filas: FilaRematador[]; conFicha?: boolean }) {
   if (!filas.length) return null;
-  const nombre = (f: FilaRematador) => (
+  /* La ficha es de nuestros jugadores: con otro equipo, el nombre a secas. */
+  const nombre = (f: FilaRematador) => !conFicha ? <span>{f.tirador}</span> : (
     <Link prefetch={false} href={hrefJugador("ficha", { nombre: f.tirador })} className="underline-offset-2 hover:text-[#C8A96B] hover:underline">
       {f.tirador}
     </Link>

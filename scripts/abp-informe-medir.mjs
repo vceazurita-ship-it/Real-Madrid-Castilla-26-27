@@ -112,6 +112,22 @@ console.log(histograma(dts, 1, 30).join("\n"));
 const sinSec = saques.filter((s) => s.abp !== "banda" && s.secuencia == null).length;
 console.log(`Saques sin secuencia: ${sinSec}`);
 
+/* ---------- 4b. Faltas con opción de gol (07/12/2026, tarde) ---------- */
+{
+  const { enArea: dentro } = require("../lib/opta-eventos.ts");
+  const dist = (s) => Math.hypot((100 - s.x) * 1.05, (50 - s.y) * 0.68);
+  const conPase = faltas;
+  const fila = (ss) => {
+    const k = ss.filter((s) => s.remates.length).length;
+    return `${String(ss.length).padStart(5)} · al área ${((100 * ss.filter((s) => dentro(s.finX, s.finY)).length) / Math.max(1, ss.length)).toFixed(0)} % · rematadas ${((100 * k) / Math.max(1, ss.length)).toFixed(1)} %`;
+  };
+  console.log("=== FALTAS POR DISTANCIA A LA PORTERÍA (m), con pase, x ≥ 50 ===");
+  for (let b = 20; b < 60; b += 5) {
+    const ss = conPase.filter((s) => dist(s) >= b && dist(s) < b + 5);
+    console.log(`${b}-${b + 5} m: todas ${fila(ss)} | en corto ${fila(ss.filter((s) => !dentro(s.finX, s.finY)))} | al área ${fila(ss.filter((s) => dentro(s.finX, s.finY)))}`);
+  }
+}
+
 /* ---------- 5. Castilla con el informe ---------- */
 try {
   const { preparaBase, informeDe } = require("../lib/abp-informe/calcula.ts");

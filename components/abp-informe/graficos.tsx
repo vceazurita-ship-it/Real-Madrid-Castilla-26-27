@@ -788,7 +788,7 @@ export function BulletPercentiles({ filas, sinCastilla = false }: { filas: { m: 
 /*  Bloque 9: evolución                                                */
 /* ------------------------------------------------------------------ */
 
-export function EvolucionJornadas({ puntos }: { puntos: PuntoEvolucion[] }) {
+export function EvolucionJornadas({ puntos, nombre = "Castilla" }: { puntos: PuntoEvolucion[]; nombre?: string }) {
   const [ref, W] = useAncho<HTMLDivElement>();
   if (puntos.length < 2) return null;
   const H = 240;
@@ -841,7 +841,7 @@ export function EvolucionJornadas({ puntos }: { puntos: PuntoEvolucion[] }) {
       <Leyenda
         items={[
           { texto: "xG cada 100 saques en el partido", muestra: <Muestra color={C.tinta(0.3)} forma="cuadrado" /> },
-          { texto: "Castilla, media de los 5 últimos", muestra: <Muestra color={C.oro} forma="linea" /> },
+          { texto: `${nombre}, media de los 5 últimos`, muestra: <Muestra color={C.oro} forma="linea" /> },
           { texto: "Banda: las otras filiales (mínimo y máximo de su media de 5)", muestra: <Muestra color={C.filial} forma="cuadrado" /> },
         ]}
       />

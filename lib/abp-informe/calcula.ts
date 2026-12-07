@@ -36,8 +36,10 @@ import {
   UMBRALES,
   ZONAS_CAIDA,
   ZONAS_REMATE,
+  esFaltaConOpcion,
   esFilial,
   metros,
+  nombreEquipo,
   tipoCorner,
   tipoFaltaPase,
   wilson,
@@ -242,6 +244,8 @@ export function preparaBase(d: DocsInforme): Base {
     const tipo: TipoAbp = s.abp === "corner" ? tipoCorner(s) : tipoFaltaPase(s);
     const suyos = deSuJugada(s, s.remates).filter((r) => !usados.has(r));
     suyos.forEach((r) => usados.add(r));
+    /* Falta con opción de gol (07/12/2026): las de lejos que sólo reanudan no son ABP (sus remates quedan fuera de todo). */
+    if (s.abp === "falta" && !esFaltaConOpcion(tipo, s.x, s.y)) continue;
     crudas.push({
       id: `${s.partido}|${s.parte}|${s.segundo}|${s.abp}|${s.lanzador}|${s.x}|${s.y}`,
       partido: s.partido,
@@ -454,7 +458,7 @@ function cabezas(as: AccionAbp[]) {
   return { cabezaDentro: rs.filter((r) => r.cuerpo === "Head" && r.zona != null && r.zona !== "frontal").length, rematesSinTiro: rs.length };
 }
 
-export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], partidos: number): ResumenEquipo {
+export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], partidos: number, elegido: string = CASTILLA_OPTA): ResumenEquipo {
   const de = (t: TipoAbp) => as.filter((a) => a.tipo === t);
   const corners = as.filter((a) => a.abp === "corner");
   const corto = de("corto");
@@ -462,7 +466,8 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
     teamId,
     equipo,
     filial: esFilial(equipo),
-    nuestro: teamId === CASTILLA_OPTA,
+    /* «nuestro» = el equipo del informe (el Castilla por defecto, o el elegido en el selector). */
+    nuestro: teamId === elegido,
     partidos,
     todos: tasa(as),
     corners: tasa(corners),
@@ -571,16 +576,17 @@ export type Periodo = { jornada: number | null };
 
 export type JornadaCastilla = { jornada: number; partido: string; fecha: string; rival: string };
 
-export function jornadasCastilla(base: Base): JornadaCastilla[] {
-  const vistas = new Set(base.acciones.filter((a) => a.teamId === CASTILLA_OPTA).map((a) => a.partido));
+/** Los partidos de un equipo con saques (la jornada: del calendario si es el Castilla; si no, su orden). */
+export function jornadasCastilla(base: Base, teamId: string = CASTILLA_OPTA): JornadaCastilla[] {
+  const vistas = new Set(base.acciones.filter((a) => a.teamId === teamId).map((a) => a.partido));
   return base.partidos
-    .filter((p) => p.teamId === CASTILLA_OPTA && vistas.has(p.partido))
+    .filter((p) => p.teamId === teamId && vistas.has(p.partido))
     .map((p) => ({ jornada: p.jornada, partido: p.partido, fecha: p.fecha, rival: p.rival }))
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
 /** Los partidos que entran en el periodo, por equipo (la jornada: el nuestro y el de cada uno a ±3 días). */
-function partidosDelPeriodo(base: Base, periodo: Periodo): Map<string, Set<string>> {
+function partidosDelPeriodo(base: Base, periodo: Periodo, elegido: string = CASTILLA_OPTA): Map<string, Set<string>> {
   const salida = new Map<string, Set<string>>();
   const deEquipo = new Map<string, PartidoEquipo[]>();
   for (const p of base.partidos) deEquipo.set(p.teamId, [...(deEquipo.get(p.teamId) ?? []), p]);
@@ -588,11 +594,11 @@ function partidosDelPeriodo(base: Base, periodo: Periodo): Map<string, Set<strin
     for (const [t, lista] of deEquipo) salida.set(t, new Set(lista.map((p) => p.partido)));
     return salida;
   }
-  const nuestro = (deEquipo.get(CASTILLA_OPTA) ?? []).find((p) => p.jornada === periodo.jornada);
+  const nuestro = (deEquipo.get(elegido) ?? []).find((p) => p.jornada === periodo.jornada);
   if (!nuestro) return salida;
   const t0 = tiempo(nuestro.fecha);
   for (const [t, lista] of deEquipo) {
-    if (t === CASTILLA_OPTA) {
+    if (t === elegido) {
       salida.set(t, new Set([nuestro.partido]));
       continue;
     }
@@ -606,8 +612,8 @@ function partidosDelPeriodo(base: Base, periodo: Periodo): Map<string, Set<strin
   return salida;
 }
 
-export function resumenesDelPeriodo(base: Base, periodo: Periodo): ResumenEquipo[] {
-  const delPeriodo = partidosDelPeriodo(base, periodo);
+export function resumenesDelPeriodo(base: Base, periodo: Periodo, elegido: string = CASTILLA_OPTA): ResumenEquipo[] {
+  const delPeriodo = partidosDelPeriodo(base, periodo, elegido);
   const porEquipo = new Map<string, AccionAbp[]>();
   for (const a of base.acciones) {
     if (!delPeriodo.get(a.teamId)?.has(a.partido)) continue;
@@ -617,7 +623,7 @@ export function resumenesDelPeriodo(base: Base, periodo: Periodo): ResumenEquipo
   }
   return base.equipos
     .filter((e) => delPeriodo.has(e.teamId))
-    .map((e) => resumenEquipo(e.teamId, e.equipo, porEquipo.get(e.teamId) ?? [], delPeriodo.get(e.teamId)?.size ?? 0))
+    .map((e) => resumenEquipo(e.teamId, e.equipo, porEquipo.get(e.teamId) ?? [], delPeriodo.get(e.teamId)?.size ?? 0, elegido))
     .filter((r) => r.partidos > 0);
 }
 
@@ -834,7 +840,7 @@ export type PuntoEvolucion = { jornada: number; rival: string; fecha: string; n:
  * banda de las otras filiales (mínimo y máximo de su media móvil en su
  * partido del mismo orden).
  */
-export function evolucion(base: Base): PuntoEvolucion[] {
+export function evolucion(base: Base, elegido: string = CASTILLA_OPTA): PuntoEvolucion[] {
   const movilDe = (teamId: string) => {
     const ps = base.partidos.filter((p) => p.teamId === teamId).sort((a, b) => a.orden - b.orden);
     const porPartido = ps.map((p) => {
@@ -847,8 +853,8 @@ export function evolucion(base: Base): PuntoEvolucion[] {
       return { ...x, movil: i >= 2 && n ? ventana.reduce((s, v) => s + v.xG, 0) / n : null };
     });
   };
-  const nuestro = movilDe(CASTILLA_OPTA);
-  const otras = base.equipos.filter((e) => e.filial && e.teamId !== CASTILLA_OPTA).map((e) => movilDe(e.teamId));
+  const nuestro = movilDe(elegido);
+  const otras = base.equipos.filter((e) => e.filial && e.teamId !== elegido).map((e) => movilDe(e.teamId));
   return nuestro
     .filter((x) => x.n > 0)
     .map((x) => {
@@ -891,6 +897,7 @@ export type ClaveVeredicto = {
 };
 
 export type Informe = {
+  equipo: EquipoInforme;
   periodo: Periodo;
   /** Última jornada nuestra con datos (la del periodo si es una jornada). */
   hastaJornada: number;
@@ -918,7 +925,7 @@ export type Informe = {
   hayFiliales: boolean;
 };
 
-const VACIO = (teamId: string, equipo: string): ResumenEquipo => resumenEquipo(teamId, equipo, [], 0);
+const VACIO = (teamId: string, equipo: string): ResumenEquipo => resumenEquipo(teamId, equipo, [], 0, teamId);
 
 const fmt = (m: MetricaComp, v: number | null) => {
   if (v == null) return "";
@@ -931,18 +938,28 @@ const fmt = (m: MetricaComp, v: number | null) => {
 
 export const formatoMetrica = fmt;
 
-export function informeDe(base: Base, periodo: Periodo): Informe {
-  const jornadas = jornadasCastilla(base);
-  const equipos = resumenesDelPeriodo(base, periodo);
-  const temporada = periodo.jornada == null ? equipos : resumenesDelPeriodo(base, { jornada: null });
-  const nombre = base.equipos.find((e) => e.teamId === CASTILLA_OPTA)?.equipo ?? "Real Madrid II";
-  const nuestro = equipos.find((e) => e.teamId === CASTILLA_OPTA) ?? VACIO(CASTILLA_OPTA, nombre);
-  const nuestroTemporada = temporada.find((e) => e.teamId === CASTILLA_OPTA) ?? VACIO(CASTILLA_OPTA, nombre);
-  const partido = periodo.jornada == null ? null : (jornadas.find((j) => j.jornada === periodo.jornada) ?? null);
-  const delPeriodo = partidosDelPeriodo(base, periodo).get(CASTILLA_OPTA) ?? new Set<string>();
-  const acciones = base.acciones.filter((a) => a.teamId === CASTILLA_OPTA && delPeriodo.has(a.partido));
+/*
+| EL EQUIPO DEL INFORME (07/12/2026, el analista: «que no haya bloques del
+| Castilla y estén los del resto de equipos o filiales»). Por defecto el
+| Castilla; con `elegido`, el informe entero es de ese equipo y el oro le marca
+| a él. Lo que sólo existe para el Castilla (castilla-eventos: despejes y
+| recuperaciones, llegada del rival a nuestro campo) sale vacío para los demás
+| y no se nombra.
+*/
+export type EquipoInforme = { teamId: string; equipo: string; nombre: string; esCastilla: boolean; filial: boolean };
 
-  const posiciones = Object.fromEntries(METRICAS.map((m) => [m.clave, posicion(m, equipos)])) as Record<ClaveMetrica, Posicion>;
+export function informeDe(base: Base, periodo: Periodo, elegido: string = CASTILLA_OPTA): Informe {
+  const jornadas = jornadasCastilla(base, elegido);
+  const equipos = resumenesDelPeriodo(base, periodo, elegido);
+  const temporada = periodo.jornada == null ? equipos : resumenesDelPeriodo(base, { jornada: null }, elegido);
+  const nombre = base.equipos.find((e) => e.teamId === elegido)?.equipo ?? (elegido === CASTILLA_OPTA ? "Real Madrid II" : "");
+  const nuestro = equipos.find((e) => e.teamId === elegido) ?? VACIO(elegido, nombre);
+  const nuestroTemporada = temporada.find((e) => e.teamId === elegido) ?? VACIO(elegido, nombre);
+  const partido = periodo.jornada == null ? null : (jornadas.find((j) => j.jornada === periodo.jornada) ?? null);
+  const delPeriodo = partidosDelPeriodo(base, periodo, elegido).get(elegido) ?? new Set<string>();
+  const acciones = base.acciones.filter((a) => a.teamId === elegido && delPeriodo.has(a.partido));
+
+  const posiciones = Object.fromEntries(METRICAS.map((m) => [m.clave, posicion(m, equipos, elegido)])) as Record<ClaveMetrica, Posicion>;
 
   const claves: ClaveVeredicto[] = (["pctRematadoCorner", "pctRematadoCentro", "xGPorSaque"] as ClaveMetrica[]).map((c) => {
     const m = metrica(c);
@@ -969,6 +986,7 @@ export function informeDe(base: Base, periodo: Periodo): Informe {
   });
 
   return {
+    equipo: { teamId: elegido, equipo: nombre, nombre: elegido === CASTILLA_OPTA ? "Castilla" : nombreEquipo(nombre), esCastilla: elegido === CASTILLA_OPTA, filial: esFilial(nombre) },
     periodo,
     hastaJornada: partido?.jornada ?? jornadas.at(-1)?.jornada ?? 0,
     partido,
@@ -990,7 +1008,7 @@ export function informeDe(base: Base, periodo: Periodo): Informe {
     calor: calorZonas(acciones),
     segunda: segundaCastilla(base, acciones),
     coste: costeDe(base, acciones),
-    evolucion: evolucion(base),
+    evolucion: evolucion(base, elegido),
     hayFiliales: equipos.filter((e) => e.filial).length >= 2,
   };
 }

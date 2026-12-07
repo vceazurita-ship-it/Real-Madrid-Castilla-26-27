@@ -839,10 +839,14 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
-        titulo: "Lo nuevo (07/12/2026, tarde): sólo el administrador y «Castilla: sí / no»",
+        titulo: "Lo nuevo (07/12/2026, tarde)",
         filas: [
           { que: "Sólo tu usuario", es: "La pantalla sólo la ve el administrador: no sale en el menú ni en el buscador de los demás y, si se teclea la dirección sin sesión de administrador, lleva a Ajustes para entrar" },
-          { que: "Castilla: sí / no", es: "Junto a «Filiales / Categoría»: con «no», la comparativa (dispersión, estilo del córner, franjas de «Dónde estamos» y tabla de filiales) enseña sólo a los demás, sin el oro del Castilla; el resto del informe sigue siendo el nuestro" },
+          { que: "Castilla u otro equipo", es: "Arriba, «Castilla» u «Otro equipo» con un desplegable: las otras 4 filiales primero y luego los equipos del grupo del Castilla y del otro grupo, por nombre. Todo el informe (veredicto, bloques, saque a saque, PDF e imagen de WhatsApp) pasa a ser de ese equipo, con su nombre en titulares y portada, y el oro le marca a él. El equipo va en la dirección (?equipo=Villarreal II) para compartirlo. Sustituye al interruptor «Castilla: sí / no»", cuenta: "Su jornada es su partido n.º N por fecha; la del Castilla, la del calendario" },
+          { que: "Lo que sólo tiene el Castilla", es: "Con otro equipo no salen los despejes y recuperaciones de la segunda jugada, la llegada del rival a nuestro campo, el vídeo de cada acción ni la ficha del rematador: Opta sólo trae ese detalle de nuestros partidos. La segunda jugada (remate entre 3 y 15 s) y la transición (remate del rival en 25 s) sí, para los 40" },
+          { que: "Cómo defenderle", es: "Con otro equipo, las órdenes son para defenderle, cada una con su dato y un éxito que hoy no se cumple: ganar el primer contacto o cerrar la zona donde cae su córner directo, marcar a su rematador más peligroso, salir a su córner en corto, no conceder faltas laterales si su falta centrada remata mucho, y salir rápido si concede transiciones. Sólo lo que destaca" },
+          { que: "Mostrar al Castilla", es: "En la comparativa, con otro equipo elegido, el Castilla sale como una filial más; con «Mostrar al Castilla: No», fuera" },
+          { que: "Faltas con opción de gol", es: "Ya no cuentan todas las faltas de campo rival: sólo los tiros directos, las centradas al área desde 45 m o menos de la portería y las jugadas en corto desde 40 m o menos. Las de más lejos sólo reanudan el juego y no entran en nada (ni sus remates). El bloque de faltas lo dice en una línea", cuenta: "Medido con los 40 (2.982 faltas con pase): en corto rematan el 18-29 % hasta 40 m (como un córner), el 11 % de 40 a 45 m, el 7,5 % de 45 a 50 y el 4-5 % más lejos; centradas, el 16 % de 40 a 45 m y el 10,5 % de 45 a 50. Castilla: de 103 faltas de campo rival a 39 (13 tiros, 15 centros, 11 en corto)" },
         ],
       },
       {
@@ -858,9 +862,9 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Qué se cuenta",
         filas: [
-          { que: "Saque", es: "Un córner o una falta en campo rival (x ≥ 50). Banda y penaltis fuera. Los tiros directos de falta no vienen como pase en Opta: salen de los remates «falta directa» y cuentan como un saque" },
+          { que: "Saque", es: "Un córner o una falta con opción de gol (ver «Lo nuevo»). Banda y penaltis fuera. Los tiros directos de falta no vienen como pase en Opta: salen de los remates «falta directa» y cuentan como un saque" },
           { que: "Córner en corto", es: "Opta lo marca «Short» o el primer pase acaba fuera del área a menos de 20 m. Si no, directo", cuenta: "Medido el 07/12: los «Short» tienen mediana 15 m (p90 25 m); los que caen en el área, p5 25,9 m; de los que caen fuera del área sin ser «Short», sólo 4 de 74 bajan de 20 m (el resto son centros pasados)" },
-          { que: "Falta: tiro, centro o en corto", es: "Tiro directo (remate del lanzador); centro si el primer pase cae en el área; si no, en corto", cuenta: "Medido: de 2.820 faltas en campo rival, 1.239 van al área; las que no, mediana 18 m" },
+          { que: "Falta: tiro, centro o en corto", es: "Tiro directo (remate del lanzador); centro si el primer pase cae en el área (desde 45 m o menos); si no, en corto (desde 40 m o menos)", cuenta: "Medido: de 2.820 faltas en campo rival, 1.239 van al área; por distancia, ver «Faltas con opción de gol»" },
           { que: "Saque rematado", es: "Algún remate nuestro de su jugada: misma secuencia de Opta y como mucho 30 s después. Un rechace suma su xG al mismo saque; el porcentaje cuenta saques, no remates", cuenta: "Medido: mediana 4 s del saque al remate, p95 28 s; más de 30 s es posesión reciclada" },
           { ...XG, cuenta: "xG cada 100 saques = suma del xG de los remates de su jugada ÷ saques × 100 (1,2 se lee mejor que 0,012; las tablas finas, como el mapa de calor, llevan el xG por saque con 3 decimales). xG por partido = esa suma ÷ partidos jugados. Con la segunda jugada (rechaces y segundos centros) el xG sube: el bloque de remate cuenta los dos" },
           { que: "Primer contacto", es: "El remate llega en 3 s o menos desde el saque" },
@@ -899,7 +903,7 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
     ojo: [
       "Es Opta, no la hoja de ABP: puede no coincidir con lo etiquetado a mano en «ABP a favor».",
-      "Las faltas cuentan desde el medio campo: muchas en corto son sólo para reanudar, por eso su xG por saque es bajo.",
+      "Las faltas son sólo las que tienen opción de gol (tiro directo, centradas desde 45 m o menos, en corto desde 40 m o menos): las de reanudar no cuentan.",
       "Por partido, una jornada es muestra corta casi siempre: mírala con la temporada al lado.",
     ],
   },

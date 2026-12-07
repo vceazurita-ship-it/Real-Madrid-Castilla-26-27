@@ -8,8 +8,15 @@
  * `lib/abp-informe/`.
  */
 
+import { Suspense } from "react";
+
 import { InformeAbpOfensivo } from "@/components/abp-informe/InformeAbpOfensivo";
 
+/* Suspense: la pantalla lee el equipo de la dirección (?equipo=) con useSearchParams. */
 export default function AbpInformePage() {
-  return <InformeAbpOfensivo />;
+  return (
+    <Suspense>
+      <InformeAbpOfensivo />
+    </Suspense>
+  );
 }

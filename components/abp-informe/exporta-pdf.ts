@@ -170,7 +170,7 @@ function escribe(ctx: CanvasRenderingContext2D, texto: string, x: number, y: num
 }
 
 /** La portada, con la paleta de la plantilla del club (azul tinta, filo rosa, oro). */
-async function portada(opciones: { titular: string; periodo: string; fecha: string; bloques: string[] }): Promise<string> {
+async function portada(opciones: { titular: string; periodo: string; fecha: string; bloques: string[]; equipo?: string }): Promise<string> {
   const { lienzo, ctx } = lienzoNuevo("#0F1E3D");
   const s = NITIDEZ;
   const familia = '"Barlow Condensed Club", "Arial Narrow", sans-serif';
@@ -196,7 +196,7 @@ async function portada(opciones: { titular: string; periodo: string; fecha: stri
   ctx.fillText("REAL MADRID CASTILLA · BALÓN PARADO", 200 * s, 92 * s);
   ctx.fillStyle = "#F7F4EC";
   ctx.font = `700 ${54 * s}px ${familia}`;
-  ctx.fillText("INFORME DE ABP OFENSIVO", 200 * s, 122 * s);
+  ctx.fillText(opciones.equipo ? `ABP OFENSIVO · ${opciones.equipo.toUpperCase()}` : "INFORME DE ABP OFENSIVO", 200 * s, 122 * s);
   ctx.font = `600 ${22 * s}px ${familia}`;
   ctx.fillStyle = "rgba(247,244,236,0.8)";
   ctx.fillText(`Córners y faltas a favor · ${opciones.periodo} · ${opciones.fecha}`, 200 * s, 190 * s);
@@ -247,6 +247,8 @@ export async function exportaInformePdf(opciones: {
   /** «hasta la J14». */
   hasta: string;
   nombre: string;
+  /** El equipo del informe si no es el Castilla. */
+  equipo?: string;
   alPaso?: (texto: string, fraccion?: number) => void;
   alSoltar?: () => void;
 }): Promise<{ blob: Blob; nombre: string; paginas: number }> {
@@ -395,7 +397,7 @@ export async function exportaInformePdf(opciones: {
   opciones.alSoltar?.();
   alPaso?.("Montando el PDF…", 0.95);
 
-  const imagenPortada = await portada({ titular: opciones.titular, periodo: opciones.periodo, fecha, bloques: bloques.map((b) => b.titulo) });
+  const imagenPortada = await portada({ titular: opciones.titular, periodo: opciones.periodo, fecha, bloques: bloques.map((b) => b.titulo), equipo: opciones.equipo });
   const todas = [{ imagen: imagenPortada, titulo: "Portada" }, ...imagenes];
   const total = todas.length;
   const hojas: HojaPdf[] = todas.map((h, i) => ({
@@ -405,7 +407,7 @@ export async function exportaInformePdf(opciones: {
     orientacion: "landscape",
     margen: 26,
     pie: {
-      izquierda: `Real Madrid Castilla · Informe de ABP ofensivo · ${h.titulo}`,
+      izquierda: `${opciones.equipo ? `Informe de ABP ofensivo de ${opciones.equipo}` : "Real Madrid Castilla · Informe de ABP ofensivo"} · ${h.titulo}`,
       derecha: `Fuente: Opta · ${opciones.hasta} · generado ${fecha} · ${i + 1}/${total}`,
     },
   }));

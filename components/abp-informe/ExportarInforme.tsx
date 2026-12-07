@@ -50,6 +50,7 @@ const idsDe = (p: (typeof PLANTILLAS)[number], todos: BloqueInforme[]) =>
   p.ids === "todos" ? todos.map((b) => b.id) : p.ids === "todosMenosAcciones" ? todos.filter((b) => b.id !== "acciones").map((b) => b.id) : p.ids.filter((id) => todos.some((b) => b.id === id));
 
 export function ExportarInforme({
+  equipo = "",
   bloques,
   titular,
   periodo,
@@ -57,6 +58,8 @@ export function ExportarInforme({
   jornada,
   antes,
 }: {
+  /** El equipo del informe si no es el Castilla (para la portada, el pie y el fichero). */
+  equipo?: string;
   bloques: BloqueInforme[];
   titular: string;
   periodo: string;
@@ -114,9 +117,9 @@ export function ExportarInforme({
     setAbierto(false);
     setOcupado(true);
     antes?.(elegidos.map((b) => b.id));
-    const nombre = `informe-abp-ofensivo-${jornada ? `j${jornada}` : "temporada"}`;
+    const nombre = `informe-abp-ofensivo-${equipo ? `${equipo}-` : ""}${jornada ? `j${jornada}` : "temporada"}`;
     encargaDescarga({
-      titulo: `PDF · Informe de ABP ofensivo · ${periodo}`,
+      titulo: `PDF · Informe de ABP ofensivo${equipo ? ` de ${equipo}` : ""} · ${periodo}`,
       vuelta: "/abp-informe",
       pantalla: true,
       tarea: async ({ avanza, sueltaPantalla }) => {
@@ -125,7 +128,7 @@ export function ExportarInforme({
           const nodos = elegidos
             .map((b) => ({ ...b, nodo: document.querySelector<HTMLElement>(`[data-bloque-abp="${b.id}"]`) }))
             .filter((b): b is BloqueInforme & { nodo: HTMLElement } => Boolean(b.nodo));
-          const hecho = await exportaInformePdf({ bloques: nodos, titular, periodo, hasta, nombre, alPaso: avanza, alSoltar: sueltaPantalla });
+          const hecho = await exportaInformePdf({ bloques: nodos, titular, periodo, hasta, nombre, equipo, alPaso: avanza, alSoltar: sueltaPantalla });
           return { blob: hecho.blob, nombre: hecho.nombre };
         } finally {
           setOcupado(false);

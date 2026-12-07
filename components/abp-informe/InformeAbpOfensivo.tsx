@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FileDown, Loader2 } from "lucide-react";
 
 import { C, EstiloInforme } from "@/components/abp-informe/estilo";
@@ -51,7 +52,8 @@ import { informeDe, metrica, preparaBase, type AccionAbp, type Informe, type Res
 import { NOMBRE_TIPO, UMBRALES, coma, fechaCorta, nombreEquipo, pct, wilson } from "@/lib/abp-informe/definiciones";
 import { lecturas, textoPeriodo, textoPosicion, type Lectura } from "@/lib/abp-informe/textos";
 import { CUERPO, PRESION, minutoTexto } from "@/lib/opta-eventos";
-import { DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
+import { CASTILLA_OPTA, DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
+import { gruposDePartidos } from "@/lib/opta-abp";
 
 type Modo = "filiales" | "categoria";
 
@@ -61,7 +63,7 @@ const VACIA: Lectura = { titular: "", queHacer: [] };
 /*  Datos                                                              */
 /* ------------------------------------------------------------------ */
 
-function useInforme(jornada: number | null) {
+function useInforme(jornada: number | null, pedido: string) {
   const { docs, cargando } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta]>(
     DOCS_OPTA.abpEventos,
     DOCS_OPTA.remates,
@@ -86,8 +88,27 @@ function useInforme(jornada: number | null) {
     () => (abp && remates && partidos && calendario ? preparaBase({ abpEventos: abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario }) : null),
     [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario],
   );
-  const informe = useMemo(() => (base ? informeDe(base, { jornada }) : null), [base, jornada]);
-  return { informe, cargando: cargando || !calendario, falta: !cargando && (!abp || !remates || !partidos) };
+  /* De la dirección al equipo (por id o por nombre de Opta o de pantalla); si no casa, el Castilla. */
+  const elegido = useMemo(() => {
+    if (!base || !pedido) return CASTILLA_OPTA;
+    const p = pedido.toLowerCase();
+    return base.equipos.find((e) => e.teamId === pedido || e.equipo.toLowerCase() === p || nombreEquipo(e.equipo).toLowerCase() === p)?.teamId ?? CASTILLA_OPTA;
+  }, [base, pedido]);
+  const informe = useMemo(() => (base ? informeDe(base, { jornada }, elegido) : null), [base, jornada, elegido]);
+  /* Los equipos para el selector: las otras filiales primero; luego cada grupo por nombre (el del Castilla, el primero). */
+  const opciones = useMemo(() => {
+    if (!base) return null;
+    const grupos = gruposDePartidos(partidos);
+    const nuestro = grupos.get(CASTILLA_OPTA);
+    const otros = base.equipos.filter((e) => e.teamId !== CASTILLA_OPTA).sort((a, b) => nombreEquipo(a.equipo).localeCompare(nombreEquipo(b.equipo), "es"));
+    return {
+      filiales: otros.filter((e) => e.filial),
+      suGrupo: otros.filter((e) => !e.filial && grupos.get(e.teamId) === nuestro),
+      otroGrupo: otros.filter((e) => !e.filial && grupos.get(e.teamId) !== nuestro),
+      todos: base.equipos,
+    };
+  }, [base, partidos]);
+  return { informe, opciones, elegido, cargando: cargando || !calendario, falta: !cargando && (!abp || !remates || !partidos) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -576,9 +597,14 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
   );
 }
 
-/* 07/12/2026 (el analista): «poder seleccionar si ver o no al Castilla»: con «Castilla: no», la comparativa enseña sólo a los demás. */
-function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf: Informe; l: Lectura; hasta: string; modo: Modo; conCastilla: boolean }) {
-  const inf = conCastilla ? infTodo : { ...infTodo, equipos: infTodo.equipos.filter((e) => !e.nuestro) };
+/*
+| 07/12/2026 (el analista): con otro equipo elegido, el Castilla sale en la
+| comparativa como una filial más, o fuera con «Mostrar al Castilla: no». El
+| equipo del informe va siempre (en oro).
+*/
+function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla, onCastilla }: { inf: Informe; l: Lectura; hasta: string; modo: Modo; conCastilla: boolean; onCastilla: (v: boolean) => void }) {
+  const quita = !infTodo.equipo.esCastilla && !conCastilla;
+  const inf = quita ? { ...infTodo, equipos: infTodo.equipos.filter((e) => e.teamId !== CASTILLA_OPTA) } : infTodo;
   const fil = inf.equipos.filter((e) => e.filial).sort((a, b) => Number(b.nuestro) - Number(a.nuestro) || b.corners.n - a.corners.n);
   /* Lo que ya dice el veredicto (córners rematados, xG cada 100) no se repite aquí. */
   const claves = ["xGPP", "saquesPP", "pctCorto", "pctSegunda", "transic100"] as const;
@@ -596,7 +622,18 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf:
   const celda = (t: Tasa) => (t.n ? `${t.rematados}/${t.n} · ${pct(t.pctRematado)}` : "");
   return (
     <Bloque id="comparativa" numero={9} etiqueta={modo === "filiales" ? "Comparativa con las filiales" : "Comparativa con la categoría"} lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
-      <div data-export-hide className="flex justify-end">
+      <div data-export-hide className="flex flex-wrap items-center justify-end gap-2">
+        {!infTodo.equipo.esCastilla && (
+          <Segmented
+            ariaLabel="Mostrar al Castilla en la comparativa"
+            options={[
+              { key: "si", label: "Mostrar al Castilla: sí" },
+              { key: "no", label: "No" },
+            ]}
+            value={conCastilla ? "si" : "no"}
+            onChange={(k) => onCastilla(k === "si")}
+          />
+        )}
         <SelectorModoEquipo />
       </div>
       <Parte>
@@ -606,14 +643,14 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf:
             <div className="mt-2">
               <DispersionVolumenCalidad equipos={inf.equipos} soloFiliales={modo === "filiales"} />
             </div>
-            <p className="mt-1 text-[12px] text-white/55">{conCastilla ? "Oro: Castilla · " : ""}Rombo azul: filiales · gris: el resto de la categoría. Las rayas son las medianas de los {inf.equipos.length} equipos.</p>
+            <p className="mt-1 text-[12px] text-white/55">Oro: {inf.equipo.nombre} · rombo azul: filiales · gris: el resto de la categoría. Las rayas son las medianas de los {inf.equipos.length} equipos.</p>
           </div>
           <div className="min-w-0">
             <Subtitulo>Estilo del córner: en corto o directo</Subtitulo>
             <div className="mt-2">
               <EstiloEquipos equipos={inf.equipos} soloFiliales={modo === "filiales"} />
             </div>
-            <p className="mt-1 text-[12px] text-white/55">Abajo, en corto; arriba, directo. En color las filiales (Castilla con marco oro); en gris el resto. Es estilo: ni mejor ni peor.</p>
+            <p className="mt-1 text-[12px] text-white/55">Abajo, en corto; arriba, directo. En color las filiales ({inf.equipo.nombre} con marco oro); en gris el resto. Es estilo: ni mejor ni peor.</p>
           </div>
         </div>
       </Parte>
@@ -622,7 +659,7 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf:
           <div className="min-w-0">
             <Subtitulo>Dónde estamos (franja: del 10 % al 90 % de la categoría)</Subtitulo>
             <div className="mt-3">
-              <BulletPercentiles filas={filas} sinCastilla={!conCastilla} />
+              <BulletPercentiles filas={filas} />
             </div>
           </div>
           {fil.length > 1 && (
@@ -634,7 +671,7 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf:
                   <li key={e.teamId} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]" style={e.nuestro ? { background: "color-mix(in srgb, var(--ai-oro) 10%, transparent)" } : undefined}>
                     <p className="flex justify-between gap-2">
                       <span className="font-semibold" style={{ color: e.nuestro ? C.oroTexto : undefined }}>
-                        {e.nuestro ? "Castilla" : nombreEquipo(e.equipo)}
+                        {e.teamId === CASTILLA_OPTA ? "Castilla" : nombreEquipo(e.equipo)}
                       </span>
                       <span className="whitespace-nowrap tabular-nums text-white/70">
                         {e.corners.n} córners · {pct(e.pctCorto)} en corto
@@ -670,7 +707,7 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf:
                     {fil.map((e) => (
                       <tr key={e.teamId} className="border-t border-white/10" style={e.nuestro ? { background: "color-mix(in srgb, var(--ai-oro) 10%, transparent)" } : undefined}>
                         <td className="py-1.5 pr-2 font-medium" style={{ color: e.nuestro ? C.oroTexto : undefined }}>
-                          {e.nuestro ? "Castilla" : nombreEquipo(e.equipo)}
+                          {e.teamId === CASTILLA_OPTA ? "Castilla" : nombreEquipo(e.equipo)}
                         </td>
                         <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{e.corners.n}</td>
                         <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{pct(e.pctCorto)}</td>
@@ -694,7 +731,7 @@ function BloqueEvolucion({ inf, l }: { inf: Informe; l: Lectura }) {
   return (
     <Bloque id="evolucion" numero={10} etiqueta="Evolución por jornada" lectura={l} hasta={`hasta la J${inf.hastaJornada}`} poblacion="5 filiales">
       <Parte>
-        <EvolucionJornadas puntos={inf.evolucion} />
+        <EvolucionJornadas puntos={inf.evolucion} nombre={inf.equipo.nombre} />
       </Parte>
     </Bloque>
   );
@@ -705,9 +742,9 @@ function BloqueRematadores({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta:
   return (
     <Bloque id="rematadores" numero={6} etiqueta="Rematadores" lectura={l} hasta={hasta}>
       <Parte>
-        <TablaRematadores filas={inf.rematadores} />
+        <TablaRematadores filas={inf.rematadores} conFicha={inf.equipo.esCastilla} />
         <p className="mt-2 text-[12px] text-white/55">
-          Los {inf.remates.length} remates del bloque 5 (jugada del saque y segunda jugada), de más xG a menos. El nombre abre su ficha.
+          Los {inf.remates.length} remates del bloque 5 (jugada del saque y segunda jugada), de más xG a menos.{inf.equipo.esCastilla ? " El nombre abre su ficha." : ""}
           {inf.remates.length > inf.rematadores.reduce((x, f) => x + f.remates, 0) ? ` ${inf.remates.length - inf.rematadores.reduce((x, f) => x + f.remates, 0)} sin rematador identificado en Opta.` : ""}
         </p>
       </Parte>
@@ -770,16 +807,31 @@ function BloqueAcciones({ inf, hasta, todas, onTodas, videoDe }: { inf: Informe;
 /* ------------------------------------------------------------------ */
 
 export function InformeAbpOfensivo() {
-  const [jornada, setJornada] = useState<number | null>(null);
+  /*
+  | EL EQUIPO, EN LA DIRECCIÓN (?equipo=, el nombre de Opta o su id), para
+  | compartirlo. Sin él, el Castilla. La jornada elegida vale sólo para el
+  | equipo con el que se eligió.
+  */
+  const buscar = useSearchParams();
+  const router = useRouter();
+  const pedido = buscar.get("equipo") ?? "";
+  const [sel, setSel] = useState<{ equipo: string; jornada: number | null }>({ equipo: "", jornada: null });
   const [modo, setModo] = useState<Modo>("filiales");
-  const [conCastilla, setConCastilla] = useState<"si" | "no">("si");
+  const [conCastilla, setConCastilla] = useState(true);
   const [todas, setTodas] = useState(false);
-  const { informe: inf, cargando, falta } = useInforme(jornada);
+  const jornada = sel.equipo === pedido ? sel.jornada : null;
+  const setJornada = (j: number | null) => setSel({ equipo: pedido, jornada: j });
+  const { informe: inf, opciones, elegido: elegidoId, cargando, falta } = useInforme(jornada, pedido);
+  const eligeEquipo = (teamId: string) => {
+    const e = opciones?.todos.find((x) => x.teamId === teamId);
+    router.replace(teamId === CASTILLA_OPTA || !e ? "/abp-informe" : `/abp-informe?equipo=${encodeURIComponent(e.equipo)}`, { scroll: false });
+  };
   const ls = useMemo(() => (inf ? lecturas(inf) : null), [inf]);
   const cortes = useCortes();
   const videoDe = useMemo(() => {
     const porPartido = new Map((inf?.jornadas ?? []).map((j) => [j.partido, j.jornada]));
-    return (a: AccionAbp) => videoDeAccion(cortes, porPartido.get(a.partido) ?? null, a);
+    /* Los cortes son de nuestros partidos: con otro equipo, sin vídeo. */
+    return (a: AccionAbp) => (inf?.equipo.esCastilla ? videoDeAccion(cortes, porPartido.get(a.partido) ?? null, a) : null);
   }, [cortes, inf]);
   const hasta = inf ? (inf.partido ? `J${inf.partido.jornada}` : `hasta la J${inf.hastaJornada}`) : "";
 
@@ -811,12 +863,53 @@ export function InformeAbpOfensivo() {
             <EstiloInforme />
             <AbpHeader
               area="Balón parado"
-              title="Informe de ABP ofensivo"
-              lead="Nuestros córners y faltas a favor, de Opta: en corto o directos, dónde caen, quién remata y con qué peligro, y qué nos cuestan en la transición del rival. Frente a las otras cuatro filiales de los dos grupos y a los 40 equipos de Primera RFEF."
+              title={inf && !inf.equipo.esCastilla ? `Informe de ABP ofensivo · ${inf.equipo.nombre}` : "Informe de ABP ofensivo"}
+              lead={
+                inf && !inf.equipo.esCastilla
+                  ? `Los córners y faltas a favor de ${inf.equipo.nombre}, de Opta: en corto o directos, dónde caen, quién remata y con qué peligro, y qué le cuestan. Frente a las filiales de los dos grupos y a los 40 equipos de Primera RFEF; las órdenes, para defenderle.`
+                  : "Nuestros córners y faltas a favor, de Opta: en corto o directos, dónde caen, quién remata y con qué peligro, y qué nos cuestan en la transición del rival. Frente a las otras cuatro filiales de los dos grupos y a los 40 equipos de Primera RFEF."
+              }
             />
             <PendienteFuente fuente="opta" className="mt-3" />
 
             <div data-export-hide className="mt-4 flex flex-wrap items-center gap-3">
+              <Segmented
+                ariaLabel="De qué equipo es el informe"
+                options={[
+                  { key: "castilla", label: "Castilla" },
+                  { key: "otro", label: "Otro equipo" },
+                ]}
+                value={elegidoId === CASTILLA_OPTA ? "castilla" : "otro"}
+                onChange={(k) => eligeEquipo(k === "castilla" ? CASTILLA_OPTA : (opciones?.filiales[0]?.teamId ?? CASTILLA_OPTA))}
+              />
+              {elegidoId !== CASTILLA_OPTA && opciones && (
+                <label className="flex min-w-0 items-center gap-2 text-[13px] text-white/70">
+                  <span>Equipo</span>
+                  <select
+                    value={elegidoId}
+                    onChange={(e) => eligeEquipo(e.target.value)}
+                    className="min-h-[40px] min-w-0 max-w-[60vw] rounded-xl border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[14px] text-white"
+                  >
+                    {(
+                      [
+                        ["Filiales", opciones.filiales],
+                        ["Grupo del Castilla", opciones.suGrupo],
+                        ["El otro grupo", opciones.otroGrupo],
+                      ] as const
+                    ).map(([g, lista]) =>
+                      lista.length ? (
+                        <optgroup key={g} label={g}>
+                          {lista.map((e) => (
+                            <option key={e.teamId} value={e.teamId}>
+                              {nombreEquipo(e.equipo)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null,
+                    )}
+                  </select>
+                </label>
+              )}
               <label className="flex min-w-0 items-center gap-2 text-[13px] text-white/70">
                 <span>Periodo</span>
                 <select
@@ -845,16 +938,7 @@ export function InformeAbpOfensivo() {
                 value={modo}
                 onChange={setModo}
               />
-              <Segmented
-                ariaLabel="Ver al Castilla en la comparativa"
-                options={[
-                  { key: "si", label: "Castilla: sí" },
-                  { key: "no", label: "Castilla: no" },
-                ]}
-                value={conCastilla}
-                onChange={setConCastilla}
-              />
-              {inf && ls && <ExportarInforme bloques={bloques} titular={ls.veredicto.asunto ?? ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
+              {inf && ls && <ExportarInforme equipo={inf.equipo.esCastilla ? "" : inf.equipo.nombre} bloques={bloques} titular={ls.veredicto.asunto ?? ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
               {inf && ls && <BotonWhatsapp inf={inf} l={ls.veredicto} />}
             </div>
 
@@ -880,7 +964,7 @@ export function InformeAbpOfensivo() {
                 <BloqueRematadores inf={inf} l={ls.rematadores} hasta={hasta} />
                 <BloqueSegunda inf={inf} l={ls.segunda} hasta={hasta} modo={modo} />
                 <BloqueCoste inf={inf} l={ls.coste} hasta={hasta} modo={modo} />
-                <BloqueComparativa inf={inf} l={ls.comparativa ?? VACIA} hasta={hasta} modo={modo} conCastilla={conCastilla === "si"} />
+                <BloqueComparativa inf={inf} l={ls.comparativa ?? VACIA} hasta={hasta} modo={modo} conCastilla={conCastilla} onCastilla={setConCastilla} />
                 <BloqueEvolucion inf={inf} l={ls.evolucion} />
                 <BloqueAcciones inf={inf} hasta={hasta} todas={todas} onTodas={() => setTodas(true)} videoDe={videoDe} />
                 <p className="flex items-center gap-1.5 text-[12px] text-white/50">

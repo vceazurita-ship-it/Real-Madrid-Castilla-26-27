@@ -29,8 +29,25 @@ export const UMBRALES = {
    * a secas no basta y la distancia decide.
    */
   cornerCortoMetros: 20,
-  /** Falta ofensiva: sacada desde campo rival (x ≥ 50). Medido: 2.820 faltas; 1.239 van al área. */
+  /** Primer filtro de falta ofensiva: sacada desde campo rival (x ≥ 50). Medido: 2.820 faltas; 1.239 van al área. */
   faltaOfensivaX: 50,
+  /**
+   * FALTA CON OPCIÓN DE GOL (07/12/2026, el analista: «las que pueden ir a
+   * hacer gol, no las que hacen por cualquier lado del campo»). Medido con
+   * los 40 equipos (2.982 faltas con pase desde x ≥ 50), por distancia del
+   * punto de la falta al centro de la portería:
+   * - En corto: hasta 40 m rematan el 18-29 % (como un córner, 22-25 %); de
+   *   40 a 45 m, el 10 %; de 45 a 50 m, el 7 %; más lejos, el 4-5 %: ahí ya
+   *   sólo reanudan.
+   * - Centradas al área: hasta 40 m, 11-38 % rematadas; de 40 a 45 m, 16 %
+   *   (1,26 xG cada 100: la falta lateral larga sí busca gol); de 45 a 50 m,
+   *   10 %; más lejos, 0-5 %.
+   * - Tiros directos: todos (p5 22 m, p95 34 m).
+   * Corte: en corto hasta 40 m; centrada al área hasta 45 m; tiro directo
+   * siempre. Lo de más lejos no es ABP y no se cuenta en nada (ni sus remates).
+   */
+  faltaCortaMaxM: 40,
+  faltaCentroMaxM: 45,
   /**
    * Remate «de la jugada»: del mismo equipo, misma secuencia de Opta y como
    * mucho 30 s después del saque. Medido: mediana 4 s, p90 18 s, p95 28 s;
@@ -117,6 +134,16 @@ export function tipoCorner(s: { rosca: string; x: number; y: number; finX: numbe
  * (un pase para jugar, no un envío).
  */
 export const tipoFaltaPase = (s: { finX: number; finY: number }): "faltaCentro" | "faltaCorta" => (enArea(s.finX, s.finY) ? "faltaCentro" : "faltaCorta");
+
+/** Distancia (m) del punto de la falta al centro de la portería rival. */
+export const distanciaPorteria = (x: number, y: number) => metros(x, y, 100, 50);
+
+/** ¿Falta con opción de gol? (ver UMBRALES.faltaCortaMaxM y faltaCentroMaxM). */
+export function esFaltaConOpcion(tipo: TipoAbp, x: number, y: number): boolean {
+  if (tipo === "faltaTiro") return true;
+  const d = distanciaPorteria(x, y);
+  return tipo === "faltaCentro" ? d <= UMBRALES.faltaCentroMaxM : d <= UMBRALES.faltaCortaMaxM;
+}
 
 /* ------------------------------------------------------------------ */
 /*  ZONAS                                                              */
