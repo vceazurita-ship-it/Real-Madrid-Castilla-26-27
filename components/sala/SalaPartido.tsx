@@ -32,6 +32,7 @@ import { Pases } from "@/components/sala/Pases";
 import { DuelosVivo, EnUnaMirada, TendenciaPanel, conclusiones, duelosCruzados, tendencia } from "@/components/sala/Contexto";
 import { useDuelosPrevistos, usePrevios } from "@/components/sala/useContexto";
 import { LineasBloque } from "@/components/sala/LineasBloque";
+import { FilaDesliza } from "@/components/sala/FilaDesliza";
 import { habitual } from "@/lib/sala/historial";
 import { sueleLineas } from "@/lib/sala/lineas";
 import { EnDirecto, type Vivo } from "@/components/sala/EnDirecto";
@@ -1040,13 +1041,14 @@ export function SalaPartido() {
           if (!enlaces.length) return null;
           return (
             /* 05/12/2026 (jueces a 390 px: «Infor…» cortado): en el móvil, dos filas que se deslizan juntas, con el difuminado de .sala-desliza en el borde. */
-            <nav aria-label="A un toque" className="sala-desliza -mx-3 mt-2 grid min-w-0 auto-cols-max grid-flow-col grid-rows-2 items-center gap-1.5 overflow-x-auto px-3 pb-1 pr-8 sm:mx-0 sm:flex sm:flex-wrap sm:px-0 sm:pr-0">
+            /* 07/12/2026 (jueces): con la flecha de FilaDesliza mientras quede algo a la derecha. */
+            <FilaDesliza etiqueta="A un toque" fuera="-mx-3 mt-2 sm:mx-0" className="grid min-w-0 auto-cols-max grid-flow-col grid-rows-2 items-center gap-1.5 overflow-x-auto px-3 pb-1 pr-12 sm:flex sm:flex-wrap sm:px-0 sm:pr-0">
               {enlaces.map((x) => (
                 <Link key={x.href} href={x.href} className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave, background: "rgba(255,255,255,0.03)" }}>
                   <ArrowUpRight size={13} aria-hidden style={{ color: S.oro }} /> {x.texto}
                 </Link>
               ))}
-            </nav>
+            </FilaDesliza>
           );
         })()}
 
@@ -1141,7 +1143,8 @@ export function SalaPartido() {
             {/* 29/11/2026 (los tres jueces): «Ir a» pegada con la barra, deslizable en el móvil y con el bloque que se ve resaltado. */}
             {paneles && (
               /* 30/11/2026 (jueces a 390 px): el «⋮» flotante (abajo a la derecha) tapaba el último bloque; en el móvil la fila deja su hueco a la derecha. */
-              <nav aria-label="Ir a" className="sala-desliza mx-auto flex max-w-[1600px] min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-2 pl-3 pr-14 sm:px-6">
+              /* 07/12/2026 (jueces a 390 px: «se corta sin aviso»): flecha en el borde mientras quede algo y la pestaña vista, siempre a la vista. */
+              <FilaDesliza etiqueta="Ir a" fuera="mx-auto max-w-[1600px]" derecha={40} activo={bloqueVisto} className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-2 pl-3 pr-24 sm:px-6">
                 {irA.map(([id, texto]) => {
                   const activo = bloqueVisto === id;
                   return (
@@ -1158,8 +1161,8 @@ export function SalaPartido() {
                     </a>
                   );
                 })}
-                {/* 01/12/2026 (S23): fuera la «›» pegada a 48 px del borde, que caía entre dos bloques («Líneas › Duelos»); avisa el fundido de .sala-desliza. */}
-              </nav>
+                {/* 01/12/2026 (S23): fuera la «›» pegada a 48 px del borde, que caía entre dos bloques («Líneas › Duelos»); avisa el fundido de .sala-desliza y, desde el 07/12, la flecha de FilaDesliza (en el borde, sobre el difuminado). */}
+              </FilaDesliza>
             )}
           </div>
         )}

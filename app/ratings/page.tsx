@@ -36,7 +36,7 @@ import { GhostButton } from "@/components/ratings/ui";
 
 import { usePlayers } from "@/hooks/usePlayers";
 import { useRatings } from "@/hooks/useRatings";
-import { summarize, summarizeAll, summarizeMatches } from "@/lib/ratings/compute";
+import { summarize, summarizeAll, summarizeMatches, temporadaQueCuenta } from "@/lib/ratings/compute";
 import { compareMatches } from "@/lib/ratings/matches";
 import { MatchMeta, RATINGS_SEASON } from "@/lib/ratings/types";
 import { confirmar } from "@/lib/avisos";
@@ -152,7 +152,8 @@ export default function RatingsPage() {
     return [...matches, pendingMatch].sort(compareMatches);
   }, [matches, pendingMatch]);
 
-  const summaries = useMemo(() => summarizeAll(season), [season]);
+  /* 07/12/2026 (jueces): la misma temporada que la ficha individual (sin ocultos y por el ID vigente): las medias casan. */
+  const summaries = useMemo(() => summarizeAll(temporadaQueCuenta(season)), [season]);
 
   const matchSummaries = useMemo(() => summarizeMatches(season), [season]);
 
@@ -186,17 +187,14 @@ export default function RatingsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [openPlayer, cierraJugador]);
 
-  const totals = useMemo(() => {
-    const rated = matchSummaries.filter((item) => item.rated > 0);
-
-    const notes = rated.reduce((total, item) => total + item.avg, 0);
-
-    return {
-      matches: rated.length,
-      players: ranked.filter((entry) => entry.summary.played > 0).length,
-      average: rated.length ? notes / rated.length : 0,
-    };
-  }, [matchSummaries, ranked]);
+  /* El último partido con notas: «06/12, vs Real Jaén». */
+  const ultimoValorado = useMemo(() => {
+    const ultimo = [...matchSummaries].reverse().find((item) => item.rated > 0);
+    if (!ultimo) return "";
+    const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(ultimo.match.date ?? "");
+    const rival = String(ultimo.match.opponent ?? "").trim();
+    return [d ? `${d[3]}/${d[2]}` : "", rival ? `contra ${rival}` : ""].filter(Boolean).join(", ");
+  }, [matchSummaries]);
 
   const loading = status === "loading" || loadingPlayers;
 
@@ -233,22 +231,16 @@ export default function RatingsPage() {
               campograma de rendimiento.
             </p>
 
-            {/* Lo que no tiene dato no se nombra: los contadores, cuando hay notas. */}
-            {!loading && totals.matches > 0 && <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-white/35">
-              <span className="rounded-full border border-white/10 px-2.5 py-1 tabular-nums">
-                {totals.matches} partidos valorados
-              </span>
-
-              <span className="rounded-full border border-white/10 px-2.5 py-1 tabular-nums">
-                {totals.players} jugadores con nota
-              </span>
-
-              {totals.average > 0 && (
-                <span className="rounded-full border border-white/10 px-2.5 py-1 tabular-nums">
-                  Media {totals.average.toFixed(1).replace(".", ",")}
-                </span>
-              )}
-            </div>}
+            {/*
+              07/12/2026 (jueces): fuera las píldoras (partidos, jugadores y media), que
+              repetían la tarjeta «Media del equipo»; en su sitio, de dónde sale cada
+              cosa y hasta qué partido.
+            */}
+            {!loading && ultimoValorado && (
+              <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-white/55">
+                Minutos, goles, asistencias y tarjetas: Opta, hasta el último partido volcado ({ultimoValorado}). La nota, del cuerpo técnico.
+              </p>
+            )}
           </header>
 
           {error && (

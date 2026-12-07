@@ -132,8 +132,11 @@ export function ResumenDelOnce({
   cargando = false,
   leyendo = false,
   ancho = false,
+  comoJuega,
 }: {
   equipo: string;
+  /** 07/12/2026 (jueces): «Cómo sale con balón ›», su Estructura en Cómo juega con el rival ya elegido. */
+  comoJuega?: string;
   dibujo: string;
   /** De la portería al ataque. */
   lineas: LineaResumen[];
@@ -223,9 +226,16 @@ export function ResumenDelOnce({
           <p className="mt-0.5 text-[13px] text-white/60">{dibujo} · pincha un nombre para ver el porqué</p>
         </span>
         {/* 27/11/2026 (ronda 11, marketing): el once dibujado está en el campograma; aquí, a un toque. */}
-        <a href="#campograma-rival" className="shrink-0 text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-          Ver en el campograma ↓
-        </a>
+        <span className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <a href="#campograma-rival" className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
+            Ver en el campograma ↓
+          </a>
+          {comoJuega && (
+            <Link href={comoJuega} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }} title={`Cómo sale con balón ${equipo}: sus cuatro alturas y sus bloques sin balón (Cómo juega)`}>
+              Cómo sale con balón ›
+            </Link>
+          )}
+        </span>
       </header>
 
       {/*

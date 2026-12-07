@@ -207,3 +207,36 @@ export function textoMotivo(c: CaraNueva): string {
   if (c.motivo === "primera") return "Primera titularidad";
   return `Vuelve tras ${c.ausente} sin jugar`;
 }
+
+/*
+| MINUTOS DE LA TEMPORADA DESDE OPTA (07/12/2026, jueces: «Base: 1150′ en
+| BeSoccer» con BeSoccer bloqueado desde el 02/12, un dato congelado). Por
+| jugador del equipo, sus minutos y partidos jugados en `opta:jugadores-partidos`,
+| y la fecha del último partido del equipo que entra en la cuenta.
+*/
+export type MinutosOpta = { playerId: string; jugador: string; minutos: number; partidos: number };
+
+export function minutosTemporada(teamId: string, partidos: Fila[], jugPartidos: Fila[]): { lista: MinutosOpta[]; ultimo: string } {
+  const porId = new Map<string, MinutosOpta>();
+  const contados = new Set<string>();
+  for (const f of jugPartidos) {
+    if (String(f.teamId ?? "") !== teamId) continue;
+    const id = String(f.playerId ?? "");
+    const min = num(f.Min) ?? 0;
+    if (!id || !(min > 0)) continue;
+    contados.add(String(f.partido ?? ""));
+    const a = porId.get(id) ?? { playerId: id, jugador: "", minutos: 0, partidos: 0 };
+    if (f.jugador) a.jugador = String(f.jugador);
+    a.minutos += min;
+    a.partidos += 1;
+    porId.set(id, a);
+  }
+  let ultimo = "";
+  for (const f of partidos) {
+    if (String(f.teamId ?? "") !== teamId || !contados.has(String(f.partido ?? ""))) continue;
+    const fecha = String(f.fecha ?? "").slice(0, 10);
+    if (fecha > ultimo) ultimo = fecha;
+  }
+  const lista = [...porId.values()].map((m) => ({ ...m, jugador: m.jugador || m.playerId, minutos: Math.round(m.minutos) }));
+  return { lista, ultimo };
+}

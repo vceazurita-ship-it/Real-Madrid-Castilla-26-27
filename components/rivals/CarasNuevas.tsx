@@ -21,6 +21,8 @@ import { asignaPerfiles } from "@/lib/rivals/perfil-wyscout";
 import {
   AUSENCIA_MINIMA,
   carasNuevas,
+  minutosTemporada,
+  MINUTOS_MEDIA_PUESTO,
   PARTIDOS_RECIENTES,
   textoMotivo,
   type CaraNueva,
@@ -74,6 +76,26 @@ export function useCarasNuevas<T extends FichaHoja>(equipo: string, plantilla: T
     }
     return { lectura, cargando: false, porFicha, fichaDe };
   }, [equipo, tEquipos, tJugadores, tJugPartidos, tPartidos, plantilla, claveDe, cargando]);
+}
+
+/**
+ * Los minutos y partidos de la temporada de cada jugador de su plantilla, de
+ * Opta (07/12/2026: BeSoccer está bloqueado desde el 02/12). Clave de la ficha
+ * → { minutos, partidos }, y la fecha del último partido contado.
+ */
+export function useMinutosOpta<T extends FichaHoja>(equipo: string, plantilla: T[], claveDe: (ficha: T) => string) {
+  const { docs } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.jugadoresPartidos, DOCS_OPTA.partidos);
+  const [tEquipos, tJugPartidos, tPartidos] = docs;
+  return useMemo(() => {
+    const porFicha = new Map<string, { minutos: number; partidos: number }>();
+    if (!equipo || !tEquipos || !tJugPartidos || !tPartidos) return { porFicha, ultimo: "" };
+    const equipos = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
+    const teamId = casaEquipo(equipo, equipos);
+    if (!teamId || teamId === CASTILLA_OPTA) return { porFicha, ultimo: "" };
+    const { lista, ultimo } = minutosTemporada(teamId, aObjetos(tPartidos), aObjetos(tJugPartidos));
+    for (const [clave, m] of asignaPerfiles(plantilla, lista, claveDe)) porFicha.set(clave, { minutos: m.minutos, partidos: m.partidos });
+    return { porFicha, ultimo };
+  }, [equipo, tEquipos, tJugPartidos, tPartidos, plantilla, claveDe]);
 }
 
 export function CarasNuevas({
@@ -149,6 +171,8 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
     { k: "xA", v: coma(a.xa) },
     { k: "Toques área", v: String(Math.round(a.area)) },
   ];
+  /* 07/12/2026 (jueces): con menos de 270′ en la temporada, «muestra corta» y nada resaltado como fortaleza. */
+  const corta = c.minutosTemporada < MINUTOS_MEDIA_PUESTO;
   const filas: { k: string; campo: keyof Por90; d: number }[] = [
     { k: "xG/90", campo: "xg", d: 2 },
     { k: "xA/90", campo: "xa", d: 2 },
@@ -174,10 +198,13 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
         {textoMotivo(c)}
         {c.desde.rival ? ` ante ${c.desde.rival}` : ""}
         {c.desde.fecha ? ` (${diaMes(c.desde.fecha)})` : ""}
-        {c.puesto ? ` · ${c.puesto}` : ""} · {Math.round(a.min)}′ en {c.partidos === 1 ? "1 partido" : `${c.partidos} partidos`}
+        {c.puesto ? ` · ${c.puesto}` : ""}
       </p>
 
-      <dl className="mt-2 grid grid-cols-5 gap-1 text-center tabular-nums">
+      <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">
+        En sus {PARTIDOS_RECIENTES} últimos: {Math.round(a.min)}′ en {c.partidos === 1 ? "1 partido" : `${c.partidos} partidos`} · Opta
+      </p>
+      <dl className="mt-1 grid grid-cols-5 gap-1 text-center tabular-nums">
         {cifras.map((x) => (
           <div key={x.k} className="min-w-0 rounded-lg bg-white/[0.04] px-1 py-1.5">
             <dt className="truncate text-[10px] text-white/50">{x.k}</dt>
@@ -188,14 +215,18 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
 
       {(c.suyo90 || c.puesto90) && (
         <table className="mt-2 w-full border-collapse text-[12px] tabular-nums">
+          <caption className="pb-0.5 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">
+            Por 90′ en la temporada · Opta
+            {corta && <span className="ml-1.5 rounded-full border border-[#D95F02]/60 px-1.5 py-px normal-case tracking-normal text-[#F59E5B]">muestra corta</span>}
+          </caption>
           <thead>
             <tr className="text-white/50">
               <th className="py-0.5 text-left font-semibold">Por 90</th>
               <th className="py-0.5 text-right font-semibold" title={`Su temporada con este equipo: ${Math.round(c.minutosTemporada)}′`}>
-                Suyo
+                Suyo ({Math.round(c.minutosTemporada)}′)
               </th>
               <th className="py-0.5 text-right font-semibold" title="Media de su puesto en la categoría (270′ o más)">
-                {c.puesto ? `Media ${c.puesto.toLowerCase()}` : "Media puesto"}
+                {c.puesto ? `Media ${c.puesto.toLowerCase()}` : "Media puesto"} (270′+)
               </th>
             </tr>
           </thead>
@@ -203,7 +234,7 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
             {filas.map((f) => {
               const s = c.suyo90?.[f.campo];
               const m = c.puesto90?.[f.campo];
-              const mas = s != null && m != null && s > m * 1.15;
+              const mas = !corta && s != null && m != null && s > m * 1.15;
               return (
                 <tr key={f.k} className="border-t border-white/5">
                   <td className="py-0.5 text-white/65">{f.k}</td>
@@ -215,8 +246,10 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
           </tbody>
         </table>
       )}
-      {c.minutosTemporada < 270 && c.suyo90 && (
-        <p className="mt-1 text-[11px] text-white/45">Tendencia: {Math.round(c.minutosTemporada)}′ esta temporada.</p>
+      {corta && c.suyo90 && (
+        <p className="mt-1 text-[11px] text-white/45">
+          Muestra corta: {nombre} lleva {Math.round(c.minutosTemporada)}′ esta temporada; su «por 90′» es tendencia, no una fortaleza.
+        </p>
       )}
     </li>
   );

@@ -462,7 +462,9 @@ export function VistazoRival({
 
   if (!vistazo && aspectos.length === 0) return null;
 
-  const { tabla = null, enEseCampo = null, forma = [], dibujo = null, goleadores = [] } = vistazo ?? {};
+  const { tabla = null, enEseCampo = null, forma = [], dibujo = null, goleadores = [], fuenteGoles = null } = vistazo ?? {};
+  /* 07/12/2026 (jueces): la fuente de los goles, la de hoy y con fecha. BeSoccer está bloqueado desde el 02/12 y lo de después lo pone Opta. */
+  const deDondeGoles = fuenteGoles?.opta ? `BeSoccer hasta el 01/12 y Opta después${fuenteGoles.hasta ? `, hasta el ${fuenteGoles.hasta}` : ""}` : `BeSoccer${fuenteGoles?.hasta ? `, hasta el ${fuenteGoles.hasta}` : ""}`;
 
   return (
     <section
@@ -591,15 +593,15 @@ export function VistazoRival({
 
         {goleadores.length > 0 && (
           <Casilla
-            titulo="Le hacen los goles"
+            titulo="Quién marca sus goles"
             tendencia={!!tabla && tabla.favor < 15}
             ancha
             /* La base: de cuántos goles y en cuántos partidos (07/11/2026, análisis). */
             pie={
               tabla && tabla.favor > 0
                 ? /* Una línea (17/11/2026, ronda 20, marketing): la salvedad de Opta, al pasar el ratón. */
-                  <span title="BeSoccer y Opta, todos los jugados. «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).">
-                    {goleadores.reduce((suma, g) => suma + g.goles, 0)} de sus {tabla.favor} goles en {tabla.jugados} {tabla.jugados === 1 ? "partido" : "partidos"} (BeSoccer y Opta)
+                  <span title={`${deDondeGoles}, todos los jugados. «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).`}>
+                    {goleadores.reduce((suma, g) => suma + g.goles, 0)} de sus {tabla.favor} goles en {tabla.jugados} {tabla.jugados === 1 ? "partido" : "partidos"} ({deDondeGoles})
                   </span>
                 : undefined
             }

@@ -1,5 +1,6 @@
 "use client";
-import { PendienteFuente } from "@/components/ui/PendienteFuente";
+import { PendienteFuente, useFuentesAlDia } from "@/components/ui/PendienteFuente";
+import { NOMBRE_FUENTE_DATOS } from "@/lib/fuentes-al-dia";
 import { Antetitulo, nombreEnMenu } from "@/components/ui/Migas";
 import dynamic from "next/dynamic";
 import { nombreVisible } from "@/lib/nombreJugador";
@@ -41,6 +42,7 @@ import {
   FileDown,
   FileText,
   Gauge,
+  Hourglass,
   LayoutDashboard,
   Loader2,
   Pencil,
@@ -75,7 +77,7 @@ import { ClipsOptaJugador, DeUnVistazo, EnviarInforme, LaminaInforme, ResumenSeg
 import { AreaMejora, useResumenMejora } from "@/components/individual/AreaMejora";
 import { Tendencia } from "@/components/individual/Tendencia";
 import { GolesEnVideo, OptaFicha } from "@/components/individual/OptaFicha";
-import { playerEntries } from "@/lib/ratings/compute";
+import { mediaUltimas, playerEntries, summarizeAll, temporadaQueCuenta } from "@/lib/ratings/compute";
 import { minutosDeValoraciones, partidosDeLiga } from "@/lib/plantilla/dashboard";
 import { EnlacesJugador, hrefJugador, type DestinoJugador } from "@/components/individual/EnlacesJugador";
 import { getPlayerImage, normalizePlayerName, PLAYER_PHOTO_FALLBACK } from "@/lib/playerImages";
@@ -1668,7 +1670,15 @@ function estaSinSeguir(player: MergedPlayer) {
 | partidos con nota y sus minutos sobre los posibles de los partidos que hay
 | en Valoraciones (90′ por partido). Sin partidos, no se pinta.
 */
-type Rinde = { ultimas3: number | null; nUltimas: number; nNotas: number; minutos: number; posibles: number };
+type Rinde = {
+  ultimas3: number | null;
+  nUltimas: number;
+  nNotas: number;
+  minutos: number;
+  posibles: number;
+  /** 07/12/2026: «Wyscout pendiente» si jugó el último partido y a esa fuente aún le falta (lib/fuentes-al-dia.ts). */
+  pendiente?: { fuentes: string; partido: string };
+};
 
 /*
 | A QUIÉN ATENDER, EN UN GRÁFICO (20/11/2026, ronda 7, análisis y
@@ -1709,7 +1719,8 @@ function MapaAtender({
   const titular =
     atender.length === 0
       ? `Ninguno con ficha de scout pasa de ${DIAS_SIN_SEGUIMIENTO} días sin seguimiento`
-      : `${atender.length} con ficha de scout a atender; el mejor valorado, ${nombreVisible(mejor.jugador.name)} (${coma(mejor.jugador.score)})`;
+      : /* 07/12/2026 (análisis): el mejor de ESOS, no de la plantilla (Cestero 7,4 y Fortuny 7,2 no están entre ellos). */
+        `${atender.length} con ficha de scout a atender; de ${atender.length === 1 ? "él" : `los ${atender.length}`}, el mejor valorado es ${nombreVisible(mejor.jugador.name)} (${coma(mejor.jugador.score)})`;
 
   /* 27/11/2026 (fútbol, ronda 9): dos jugadores en el mismo punto (Izan
      Regueira y Rachad) salían montados. Los que caen a menos de un punto de
@@ -1900,8 +1911,8 @@ function LineaNotas({ player, rinde, sinScout = false }: { player: MergedPlayer;
           className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap"
         >
           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: scoreColorHex(rinde.ultimas3) }} />
-          {/* 27/11/2026 (fútbol, ronda 9): que no se confunda con la del scout. */}
-          <span>{`media Valoraciones, últ. ${rinde.nUltimas}`}</span>
+          {/* 27/11/2026 (fútbol, ronda 9): que no se confunda con la del scout. 07/12/2026: la fuente, una vez en la cabecera de la lista. */}
+          <span>{`media de sus últ. ${rinde.nUltimas} ${rinde.nUltimas === 1 ? "nota" : "notas"}`}</span>
           <span className="font-semibold text-white">{coma(rinde.ultimas3)}</span>
           {/* 27/11/2026 (análisis, ronda 10): con menos de 4 partidos con nota en la temporada, tendencia. */}
           {rinde.nNotas < 4 && <span title={`${rinde.nNotas} ${rinde.nNotas === 1 ? "partido" : "partidos"} con nota en la temporada: tendencia`}>· tend.</span>}
@@ -1921,12 +1932,25 @@ function LineaMinutos({ rinde }: { rinde?: Rinde }) {
 
   const pct = Math.round((rinde.minutos / rinde.posibles) * 100);
 
+  /* 07/12/2026 (jueces): «· Valoraciones» en cada tarjeta era ruido; la fuente va una vez, en la cabecera de la lista. */
   return (
-    <span
-      className="whitespace-nowrap text-xs tabular-nums text-white/70"
-      title={`${rinde.minutos}′ de ${rinde.posibles}′ posibles (${pct} %) · minutos de Valoraciones (Opta, 90′ por partido); el Dashboard de plantilla cuenta los de Wyscout`}
-    >
-      <span className="font-semibold text-white/85">{rinde.minutos}′</span> de {rinde.posibles}′ · Valoraciones
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-white/70">
+      <span
+        className="whitespace-nowrap"
+        title={`${rinde.minutos}′ de ${rinde.posibles}′ posibles (${pct} %) · minutos de Valoraciones (Opta, 90′ por partido); el Dashboard de plantilla cuenta los de Wyscout`}
+      >
+        <span className="font-semibold text-white/85">{rinde.minutos}′</span> de {rinde.posibles}′
+      </span>
+      {/* 07/12/2026 (los tres jueces): el aviso de la fuente pendiente, ya en la lista, antes de abrir la ficha. */}
+      {rinde.pendiente && (
+        <span
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/[0.08] px-1.5 text-[11px] font-semibold text-amber-200/90"
+          title={`Jugó el último partido (${rinde.pendiente.partido}) y a ${rinde.pendiente.fuentes} aún le falta: su ficha saldrá sin ese partido en lo de ${rinde.pendiente.fuentes}`}
+        >
+          <Hourglass size={11} aria-hidden className="shrink-0 text-amber-300" />
+          {rinde.pendiente.fuentes} pendiente
+        </span>
+      )}
     </span>
   );
 }
@@ -2009,6 +2033,17 @@ function AccesosFicha({
           <UserRound size={12} className="shrink-0" aria-hidden />
           Ficha
         </button>
+      )}
+      {/* 07/12/2026 (juez de fútbol): su seguimiento, directo y con él ya elegido, sin pasar por «Más». Los porteros lo llevan con su entrenador. */}
+      {!portero && !player.externo && (
+        <Link
+          href={hrefJugador("dashboard", jugador)}
+          title={`${titulo.dashboard} · ${jugador.nombre}`}
+          onClick={(e) => e.stopPropagation()}
+          className={`${boton} border-white/10 bg-white/[0.03] text-white/75 hover:border-[#C8A96B]/50 hover:text-white`}
+        >
+          Seguimiento ›
+        </Link>
       )}
       {/* Abierto, ocupa la fila entera: los accesos caen debajo sin salirse de la ficha. */}
       <details className="group/mas min-w-0 open:basis-full" onClick={(e) => e.stopPropagation()}>
@@ -2963,23 +2998,47 @@ export default function IndividualPage() {
     () => (ratingsSeason ? minutosDeValoraciones(partidosDeLiga(ratingsSeason, HOY_ISO)) : null),
     [ratingsSeason],
   );
+  /* 07/12/2026 (jueces: Pitarch, 7,3 aquí y 7,8 en /ratings): la media de las 3 últimas, con la misma función y la misma temporada que /ratings (lib/ratings/compute.ts). */
+  const resumenesValoraciones = useMemo(() => (ratingsSeason ? summarizeAll(temporadaQueCuenta(ratingsSeason, HOY_ISO)) : null), [ratingsSeason]);
+  /* 07/12/2026 (los tres jueces): qué fuente aún no tiene nuestro último partido (la misma respuesta que <PendienteFuente>). */
+  const fuentesAlDia = useFuentesAlDia();
+  /* El último partido con notas de la temporada que cuenta: «hasta el 6/12, contra Real Jaén» (la cabecera de la lista). */
+  const hastaValoraciones = useMemo(() => {
+    if (!ratingsSeason) return "";
+    const partidos = Object.values(temporadaQueCuenta(ratingsSeason, HOY_ISO).matches)
+      .filter((m) => Object.values(m.players ?? {}).some((p) => p.rating > 0))
+      .map((m) => m.match)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const ultimo = partidos[partidos.length - 1];
+    if (!ultimo?.date) return "";
+    const [, mes, dia] = ultimo.date.slice(0, 10).split("-");
+    return `hasta el ${Number(dia)}/${Number(mes)}${ultimo.opponent ? `, contra ${ultimo.opponent}` : ""}`;
+  }, [ratingsSeason]);
   const rinde = useMemo(() => {
     const m = new Map<string, Rinde>();
     if (!cuentaValoraciones) return m;
+    const ultimoPartido = fuentesAlDia?.ultimo ?? null;
+    const faltan = ultimoPartido ? (fuentesAlDia?.pendientes ?? []) : [];
+    const fechaUltimo = ultimoPartido?.fecha.slice(0, 10) ?? "";
 
     cuentaValoraciones.porJugador.forEach((c, id) => {
-      const ultimas = c.notas.slice(-3);
+      const resumen = resumenesValoraciones?.get(id);
+      const ultimas = mediaUltimas(resumen, 3);
       m.set(id, {
-        ultimas3: ultimas.length ? ultimas.reduce((a, b) => a + b, 0) / ultimas.length : null,
-        nUltimas: ultimas.length,
-        nNotas: c.notas.length,
+        ultimas3: ultimas.media,
+        nUltimas: ultimas.cuantas,
+        nNotas: resumen?.played ?? c.notas.length,
+        pendiente:
+          faltan.length && fechaUltimo && resumen?.entries.some((e) => e.match.date?.slice(0, 10) === fechaUltimo && ((Number(e.entry.minutes) || 0) > 0 || e.entry.starter || e.entry.rating > 0))
+            ? { fuentes: faltan.map((x) => NOMBRE_FUENTE_DATOS[x]).join(" y "), partido: `${Number(fechaUltimo.slice(8, 10))}/${Number(fechaUltimo.slice(5, 7))}${ultimoPartido?.rival ? `, ${ultimoPartido.rival}` : ""}` }
+            : undefined,
         minutos: c.minutos,
         posibles: cuentaValoraciones.posibles,
       });
     });
 
     return m;
-  }, [cuentaValoraciones]);
+  }, [cuentaValoraciones, resumenesValoraciones, fuentesAlDia]);
 
   const posiblesValoraciones = cuentaValoraciones?.posibles ?? 0;
 
@@ -4391,6 +4450,13 @@ export default function IndividualPage() {
                     </p>
                   )}
 
+                  {/* 07/12/2026 (jueces): la fuente de los minutos y las notas, una vez aquí y no en cada tarjeta. */}
+                  {posiblesValoraciones > 0 && (
+                    <p className="mt-2 text-xs text-white/60">
+                      Minutos y notas de cada ficha: Valoraciones (minutos de Opta; la nota, del cuerpo técnico){hastaValoraciones ? `, ${hastaValoraciones}` : ""}.
+                    </p>
+                  )}
+
                   {/* 17/11/2026 (ronda 19): la base de la línea de cada ficha, una vez.
                       20/11/2026 (ronda 5, marketing y análisis): plegada tras
                       «Cómo se lee», con la leyenda de los iconos de cada ficha. */}
@@ -4402,11 +4468,11 @@ export default function IndividualPage() {
                     <div className="mt-1 space-y-1.5 pl-5">
                       {posiblesValoraciones > 0 && (
                         <p>
-                          «scout», la nota de su ficha de scout · «media últ. 3 partidos», la nota media de sus 3 últimos partidos en Valoraciones (con menos de 4 partidos con nota en la temporada, «tend.»); las dos notas, de 0 a 10, más es mejor · «810′ de {posiblesValoraciones}′ · Valoraciones», sus minutos de los posibles en Valoraciones (Opta; la misma cuenta que el Dashboard de plantilla, que pone primero los de Wyscout). Sin minutos, la línea no sale.
+                          «nota del scout», la nota de su ficha de scout · «media de sus últ. 3 notas», la nota media de sus 3 últimos partidos en Valoraciones, la misma cuenta que /ratings (con menos de 4 partidos con nota en la temporada, «tend.»); las dos notas, de 0 a 10, más es mejor · «810′ de {posiblesValoraciones}′», sus minutos de los posibles en Valoraciones (Opta; la misma cuenta que el Dashboard de plantilla, que pone primero los de Wyscout). Sin minutos, la línea no sale. «Wyscout pendiente» (u Opta): jugó nuestro último partido y esa fuente aún no lo tiene; su ficha saldrá sin él en lo de esa fuente.
                         </p>
                       )}
                       <p>
-                        La tarjeta abre su ficha completa; «Registrar», un seguimiento nuevo con él ya elegido; «Vídeos», sus vídeos; «Más», su ficha, sus Valoraciones, su Comparativa, su Data análisis, su seguimiento, su calendario y su Emocional.
+                        La tarjeta abre su ficha completa; «Seguimiento ›», su Dashboard de seguimiento con él ya elegido (los de campo del Castilla); «Registrar», un seguimiento nuevo con él ya elegido; «Vídeos», sus vídeos; «Más», su ficha, sus Valoraciones, su Comparativa, su Data análisis, su seguimiento, su calendario y su Emocional.
                       </p>
                       <p>
                         «Sin seguir · N días»: jugador de campo del Castilla con más de {DIAS_SIN_SEGUIMIENTO} días sin registro (la misma regla que Calendario de seguimiento y Seguimiento).

@@ -33,7 +33,8 @@ type Fila = Record<string, unknown>;
 /* v2 (30/11): el tiempo de juego continuo cambia los tramos de los partidos con mucho añadido. */
 /* v4 (04/12): líneas por ubicación, no por puesto. */
 /* v5 (revisión 04/12): el tiempo por bloque defensivo. */
-const COPIA = "sala:resumen:v5:";
+/* v6 (07/12): el ancho de una línea sólo con 3 jugadores y cuántos hay en cada línea. */
+const COPIA = "sala:resumen:v6:";
 const COPIA_DUELOS = "sala:duelos:v1:";
 
 function lee<T>(clave: string): T | undefined {

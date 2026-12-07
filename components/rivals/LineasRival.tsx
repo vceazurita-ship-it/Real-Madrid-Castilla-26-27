@@ -19,7 +19,8 @@
 import { EstructuraEquipo } from "@/components/campo/EstructuraEquipo";
 import { estructuraDe, sumaEstructuras, type Estructura } from "@/lib/sala/estructura";
 import { terminado } from "@/lib/opta-archivo";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { anclaPedida } from "@/lib/ancla-pedida";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
@@ -40,6 +41,7 @@ const PARTIDOS = 5;
 /* v2 (30/11): centrales en vez de toda la defensa y las medidas del equipo sin balón. */
 /* v3 (04/12): líneas por ubicación y la estructura de cada partido. */
 /* v5 (revisión 04/12): tiempo por bloque y zona entre líneas por SUS líneas (las copias de antes la traían por percentiles). */
+/* 07/12/2026: sin subir de versión a propósito (re-bajaría los partidos de toda la liga): las copias de antes traen el ancho con 2 jugadores, y esta tabla no compara anchos por número de jugadores. */
 const COPIA = "lineas:rival:v6:";
 const dec = (v: number) => `${Math.round(v)} m`;
 const signo = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.round(Math.abs(d))} m`;
@@ -202,6 +204,15 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
     return { rival, castilla, liga, equiposLiga: otros.length, eRival, eCastilla };
   }, [porId, rivalId, suyos]);
 
+  /* 07/12/2026 (jueces): desde la ficha del rival («Cómo sale con balón ›», #estructura-rival) se llega a su estructura cuando ya está pintada. */
+  const hayEstructura = !!datos?.eRival;
+  const yaLlegue = useRef(false);
+  useEffect(() => {
+    if (!hayEstructura || yaLlegue.current || !anclaPedida("estructura-rival")) return;
+    yaLlegue.current = true;
+    requestAnimationFrame(() => document.getElementById("estructura-rival")?.scrollIntoView({ block: "start" }));
+  }, [hayEstructura]);
+
   if (!datos) {
     if (listo) return null;
     return (
@@ -336,8 +347,8 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
                 <tr key={f.k} className="border-t border-white/10">
                   <th scope="row" className="py-1.5 pr-2 font-semibold text-white/70">{f.t}</th>
                   <td className="py-1.5 pr-2 font-bold tabular-nums text-white">{dec(v)}</td>
-                  {c && <td className="py-1.5 pr-2 tabular-nums text-white/80">{vc != null ? `${dec(vc)} (${signo(v - vc)})` : ""}</td>}
-                  {conLiga && <td className="py-1.5 tabular-nums text-white/80">{vl != null ? `${dec(vl)} (${signo(v - vl)})` : ""}</td>}
+                  {c && <td className="py-1.5 pr-2 tabular-nums text-white/80">{vc != null ? `${dec(vc)} (${signo(Math.round(v) - Math.round(vc))})` : ""}</td>}
+                  {conLiga && <td className="py-1.5 tabular-nums text-white/80">{vl != null ? `${dec(vl)} (${signo(Math.round(v) - Math.round(vl))})` : ""}</td>}
                 </tr>
               );
             })}

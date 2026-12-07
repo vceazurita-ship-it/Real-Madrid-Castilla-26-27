@@ -255,8 +255,10 @@ export function AccesosDelRival({
   | vídeos; las pantallas y los clips de Hudl, en «Más», para que antes del rival
   | no haya tres capas de botones.
   */
-  const aLaVista = esAncho ? destinos.filter((d) => principales.includes(d.ruta)) : [];
-  const enMas = esAncho ? destinos.filter((d) => !principales.includes(d.ruta)) : destinos;
+  /* 07/12/2026 (juez de fútbol, móvil): el Plan de partido también a la vista, que es lo que se busca el miércoles; el resto, en «Más». */
+  const enMovil = (d: Destino) => d.ruta === "/match-preparation" && principales.includes(d.ruta);
+  const aLaVista = esAncho ? destinos.filter((d) => principales.includes(d.ruta)) : destinos.filter(enMovil);
+  const enMas = esAncho ? destinos.filter((d) => !principales.includes(d.ruta)) : destinos.filter((d) => !enMovil(d));
 
   const enlace = (d: Destino, enMenu = false) => {
     const href = d.ruta === "/pizarra-tactica" ? "/pizarra-tactica?once=1" : conRivalEnUrl(d.ruta, llaves);

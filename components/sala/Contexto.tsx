@@ -50,8 +50,9 @@ function veredictoCruzado(clave: string, previsto: VeredictoDuelo | null, v: Due
   const mal = quien === "suyo" ? "Nos hacen daño" : quien === "los dos" ? "Nos ganan el medio" : "No lo ganamos";
   const pr = previsto === "sin-datos" ? null : previsto;
   if (v.lectura === "como") return { t: `Al nivel de lo esperado${pr === "ventaja" ? " · se preveía a favor" : pr === "desventaja" ? " · se preveía en contra" : ""}`, tono: "neutro" };
-  if (v.lectura === "gana") return { t: `${bien}${pr === "ventaja" ? " · como se preveía" : pr === "desventaja" ? " · mejor de lo previsto" : ""}`, tono: "bien" };
-  return { t: `${mal}${pr === "ventaja" ? " · peor de lo previsto: no aprovechamos la ventaja" : pr === "desventaja" ? " · como se temía: hace falta ayuda" : ""}`, tono: "mal" };
+  /* 07/12/2026 (juez de fútbol: «Nos hacen daño · no aprovechamos la ventaja» se contradice): una sola etiqueta; lo previsto sólo la matiza. */
+  if (v.lectura === "gana") return { t: `${bien}${pr === "ventaja" ? ", como se preveía" : pr === "desventaja" ? ", mejor de lo previsto" : ""}`, tono: "bien" };
+  return { t: `${mal}${pr === "ventaja" ? ", peor de lo previsto" : pr === "desventaja" ? ", como se temía" : ""}`, tono: "mal" };
 }
 
 export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: Habitual | null, previstos: DuelosInforme | null) {

@@ -1,3 +1,4 @@
+import { idVigente } from "@/lib/fichajes";
 import { compareMatches } from "./matches";
 import {
   AREA_KEYS,
@@ -259,4 +260,39 @@ export function formatSigned(value: number) {
   if (!value) return "0,0";
 
   return `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(1).replace(".", ",")}`;
+}
+
+/*
+| LA TEMPORADA QUE CUENTA (07/12/2026, jueces: Thiago Pitarch tenía «media
+| Valoraciones, últ. 3: 7,3» en la ficha y 7,8 en /ratings). /ratings sumaba
+| todo lo guardado (también los partidos ocultos, como el amistoso contra el
+| RMC, y por el ID tal cual) y /individual, la cuenta de la plantilla (sin
+| ocultos ni partidos futuros y por el ID vigente). Las dos pantallas leen ya
+| de aquí: los mismos partidos y las mismas notas, en orden.
+*/
+export function temporadaQueCuenta(season: RatingsSeason, hoy?: string): RatingsSeason {
+  const ocultos = new Set(season.ocultos ?? []);
+  const matches: Record<string, MatchRatings> = {};
+
+  Object.entries(season.matches).forEach(([clave, registro]) => {
+    if (!registro?.match || ocultos.has(registro.match.id)) return;
+    if (hoy && (!registro.match.date || registro.match.date > hoy)) return;
+
+    const players: Record<string, PlayerRating> = {};
+    Object.values(registro.players ?? {}).forEach((entrada) => {
+      const id = idVigente(entrada.playerId);
+      players[id] = { ...entrada, playerId: id };
+    });
+    matches[clave] = { ...registro, players };
+  });
+
+  return { ...season, matches };
+}
+
+/** La media de sus `n` últimas notas (la «últ. 3» de la ficha); null sin notas. */
+export function mediaUltimas(resumen: PlayerSummary | undefined, n = 3): { media: number | null; cuantas: number } {
+  const notas = (resumen?.entries ?? []).map((item) => item.entry.rating).filter((nota) => nota > 0);
+  const ultimas = notas.slice(-n);
+
+  return { media: ultimas.length ? ultimas.reduce((a, b) => a + b, 0) / ultimas.length : null, cuantas: ultimas.length };
 }

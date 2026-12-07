@@ -1000,7 +1000,10 @@ export function titular(p: Partido, t: number, c: { L: Cifras; V: Cifras }, fina
     return { texto: `${nA} ${clave} ${gA}-${gB}${mas ? " pese a generar más" : menos ? ": el rival fue mejor" : " con las ocasiones igualadas"}`, clave, detalle: xg };
   }
   const clave = v("empató", "empata");
-  return { texto: `${nA} ${clave} ${gA}-${gB}${mas ? " y mereció más" : menos ? " y lo da por bueno" : " en un partido igualado"}`, clave, detalle: xg };
+  /* 07/12/2026 (jueces, Castilla-Jaén 0-0 con xG 0,44-1,03): «y lo da por bueno» sonaba a conformidad; se dice quién tuvo más ocasiones, con las cifras. */
+  const nB = nombreEquipoCorto(B === "L" ? p.local.nombre : p.visitante.nombre);
+  if (menos) return { texto: `${nA} ${clave} ${gA}-${gB}, pero ${nB} ${v("tuvo", "tiene")} más ocasiones (xG ${dosD(xB)} frente a ${dosD(xA)})`, clave, detalle: xg };
+  return { texto: `${nA} ${clave} ${gA}-${gB}${mas ? " y mereció más" : " en un partido igualado"}`, clave, detalle: xg };
 }
 
 /**

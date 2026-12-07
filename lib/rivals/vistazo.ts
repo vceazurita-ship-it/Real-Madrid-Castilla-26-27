@@ -53,6 +53,12 @@ export type Vistazo = {
   forma: ResultadoForma[];
   dibujo: { estructura: string; veces: number; de: number } | null;
   goleadores: Goleador[];
+  /**
+   * 07/12/2026 (jueces): de dónde salen los goles y hasta cuándo. BeSoccer
+   * está bloqueado desde el 02/12: lo de después lo pone Opta (`origen`).
+   * `hasta`, «06/12»: el último partido de liga contado.
+   */
+  fuenteGoles?: { opta: boolean; hasta: string };
 };
 
 /** Cuántos resultados entran en la forma. */
@@ -160,7 +166,10 @@ export function vistazoDe(
 
   if (!tabla && !forma.length && !dibujo && !goleadores.length) return null;
 
-  return { tabla, enEseCampo, forma, dibujo, goleadores };
+  const ultimo = deLiga.reduce((a, p) => (String(p.fecha ?? "") > a ? String(p.fecha ?? "") : a), "");
+  const fuenteGoles = { opta: deLiga.some((p) => p.origen === "opta"), hasta: fechaCorta(ultimo) };
+
+  return { tabla, enEseCampo, forma, dibujo, goleadores, fuenteGoles };
 }
 
 /** «3V 1E 4D»: con las mismas letras que la forma, que «3-1-4» no se sabe en qué orden va. */

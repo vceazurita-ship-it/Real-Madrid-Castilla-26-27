@@ -202,7 +202,7 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
           </p>
         )}
         <p className="mt-0.5 text-[12px] text-white/55">
-          BeSoccer y Opta, sólo su liga (sin copa ni torneos){par?.conDato ? "; lo fuerte y lo flojo, Wyscout y Opta, como en Ficha del rival" : ""}.{n < 8 ? " Con menos de 8 partidos es tendencia." : ""}
+          BeSoccer hasta el 01/12 y Opta después, sólo su liga (sin copa ni torneos){par?.conDato ? "; lo fuerte y lo flojo, Wyscout y Opta, como en Ficha del rival" : ""}.{n < 8 ? " Con menos de 8 partidos es tendencia." : ""}
         </p>
       </div>
 

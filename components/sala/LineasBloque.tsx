@@ -21,7 +21,7 @@ import { estructuraDe } from "@/lib/sala/estructura";
 import { useMemo, useState } from "react";
 
 import { Lineas as LineasCampo, NombreEquipo, Panel, Pastilla, S } from "@/components/sala/piezas";
-import { ANCHO, LARGO, cifras, conclusion, lineasDe, lineasPorParte, type CifrasLineas, type Lineas, type Modo, type Papel, type Suele } from "@/lib/sala/lineas";
+import { ANCHO, LARGO, anchoComparable, cifras, conclusion, difRedondeada, lineasDe, lineasPorParte, type CifrasLineas, type Lineas, type Modo, type Papel, type Suele } from "@/lib/sala/lineas";
 import { nombreEquipoCorto, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 
 type Fase = Exclude<Modo, "todas">;
@@ -38,27 +38,43 @@ const px = (x: number) => x * 10;
 const py = (y: number) => (ANCHO - y) * 10;
 
 type SueleLados = { L: Suele | null; V: Suele | null };
-type Dato = { t: string; v: number | null; s: number | null; ayuda: string };
+type Dato = { t: string; v: number | null; s: number | null; ayuda: string; /** Jugadores de la línea (los anchos). */ n?: number | null };
+
+/**
+ * El ancho de una línea (07/12/2026, jueces: «ANCHO DEL MEDIO 5 m · suele 42 m»):
+ * sólo con 3 jugadores o más (lo filtra lib/sala/lineas.ts) y comparado con lo
+ * que suele sólo si la línea tiene hoy los mismos jugadores que de media. Si
+ * el número no coincide, ni la cifra ni la diferencia: es otro dibujo.
+ */
+function ancho(t: string, k: "anchoDef" | "anchoMed", c: CifrasLineas, s: CifrasLineas | null, ayuda: string): Dato | null {
+  const v = c[k];
+  if (v == null) return null;
+  const nk = k === "anchoDef" ? "nDef" : "nMed";
+  const comparable = anchoComparable(c, s, k);
+  if (s?.[k] != null && s?.[nk] != null && !comparable) return null;
+  return { t, v, s: comparable ? s![k] : null, ayuda, n: c[nk] ?? null };
+}
 
 /** Las cifras de cada fase, con lo que significa cada una (el título de la tarjeta). */
 function datosDe(fase: Fase, c: CifrasLineas, s: CifrasLineas | null): Dato[] {
-  const d =
+  const d: (Dato | null)[] =
     fase === "con"
       ? [
-          { t: "Centrales", v: c.def, s: s?.def ?? null, ayuda: "Metros desde su portería a los que tocan el balón sus centrales: lo alto que empieza la salida." },
+          /* 07/12/2026 (juez de fútbol): «centrales 43 m» aquí y «primera línea 42 m» en Estructura: cada título dice qué mide. */
+          { t: "Centrales (altura)", v: c.def, s: s?.def ?? null, ayuda: "Sólo los centrales (los de atrás por el carril central, sin laterales): metros desde su portería a los que tocan el balón. No es la «primera línea» de la Estructura, que cuenta a todos los que sacan el balón." },
           { t: "Centrales – medio", v: c.defMed, s: s?.defMed ?? null, ayuda: "Metros entre los centrales y la línea de medios." },
           { t: "Medio – delantera", v: c.medDel, s: s?.medDel ?? null, ayuda: "Metros entre la línea de medios y la delantera (extremos y puntas)." },
           { t: "Largo del equipo", v: c.bloque, s: s?.bloque ?? null, ayuda: "De los centrales a la delantera: la suma de las dos distancias." },
-          { t: "Ancho de la defensa", v: c.anchoDef, s: s?.anchoDef ?? null, ayuda: "De lateral a lateral: cuánto abren el campo." },
-          { t: "Ancho del medio", v: c.anchoMed, s: s?.anchoMed ?? null, ayuda: "Del medio más a la derecha al más a la izquierda." },
+          ancho("Ancho de la defensa", "anchoDef", c, s, "De lateral a lateral: cuánto abren el campo. Sólo con 3 defensas o más."),
+          ancho("Ancho del medio", "anchoMed", c, s, "Del medio más a la derecha al más a la izquierda. Sólo con 3 medios o más."),
         ]
       : [
           { t: "Altura del bloque", v: c.altura, s: s?.altura ?? null, ayuda: "La mitad de sus acciones defensivas pasan por detrás de esta altura y la otra mitad por delante." },
           { t: "Hasta dónde presiona", v: c.presion, s: s?.presion ?? null, ayuda: "Sólo 2 de cada 10 acciones defensivas pasan por delante de esta altura: su presión más alta habitual." },
           { t: "Largo del bloque", v: c.largo, s: s?.largo ?? null, ayuda: "Lo que ocupa la franja donde pasan 6 de cada 10 acciones defensivas. Más corto = más junto." },
-          { t: "Centrales", v: c.def, s: s?.def ?? null, ayuda: "Metros desde su portería a los que defienden sus centrales." },
+          { t: "Centrales (altura)", v: c.def, s: s?.def ?? null, ayuda: "Metros desde su portería a los que defienden sus centrales." },
         ];
-  return d.filter((x) => x.v != null);
+  return d.filter((x): x is Dato => !!x && x.v != null);
 }
 
 export function LineasBloque({ p, t, v, suele }: { p: Partido; t: number; v: Ventana; suele?: SueleLados }) {
@@ -133,13 +149,15 @@ function EstructuraSala({ p, t, v, orden }: { p: Partido; t: number; v: Ventana;
   const e = useMemo(() => estructuraDe(p, lado, { hasta: Math.min(v.hasta, t), parte: v.parte }), [p, lado, t, v.hasta, v.parte]);
   const otroLado: Lado = lado === "L" ? "V" : "L";
   const eOtro = useMemo(() => estructuraDe(p, otroLado, { hasta: Math.min(v.hasta, t), parte: v.parte }), [p, otroLado, t, v.hasta, v.parte]);
+  /* La altura de los centrales solos (Líneas y bloque, con balón), para decir por qué no es la de la primera línea. */
+  const centrales = useMemo(() => lineasDe(p, lado, { desde: 0, hasta: Math.min(v.hasta, t), parte: v.parte }, "con").lineas.def?.x ?? null, [p, lado, t, v.hasta, v.parte]);
   const nombreDe = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
   if (!e.jugadores.length) return null;
   return (
     <section className="mt-5 border-t pt-4" style={{ borderColor: S.borde }} aria-label="Estructura: alturas con balón y bloques sin balón">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <p className="text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: S.oro }}>
-          Estructura · alturas con balón y bloques
+          Estructura · cuatro alturas con balón y bloques sin balón
         </p>
         <div className="ml-auto flex flex-wrap gap-1.5" role="group" aria-label="Equipo">
           {orden.map((l) => (
@@ -149,7 +167,7 @@ function EstructuraSala({ p, t, v, orden }: { p: Partido; t: number; v: Ventana;
           ))}
         </div>
       </div>
-      <EstructuraEquipo e={e} nombre={nombreDe(lado)} nosotros={p.nuestro === lado} contra={{ nombre: nombreDe(otroLado), e: eOtro }} />
+      <EstructuraEquipo e={e} nombre={nombreDe(lado)} nosotros={p.nuestro === lado} contra={{ nombre: nombreDe(otroLado), e: eOtro, rotulo: `${nombreDe(otroLado)}, mismo partido` }} centrales={centrales} />
     </section>
   );
 }
@@ -287,7 +305,8 @@ function Equipo({ p, l, fase, hoy, suele }: { p: Partido; l: Lado; fase: Fase; h
       </svg>
       <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {datos.map((d) => {
-          const dif = d.s != null && d.v != null ? d.v - d.s : null;
+          /* 07/12/2026: la diferencia, con las cifras redondeadas que se ven (43 − 38 = +5, no «+4»). */
+          const dif = d.s != null && d.v != null ? difRedondeada(d.v, d.s) : null;
           return (
             <div key={d.t} title={d.ayuda} className="min-w-0 rounded-lg px-2.5 py-1.5" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
               <dt className="text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.tenue }}>{d.t}</dt>
@@ -295,6 +314,12 @@ function Equipo({ p, l, fase, hoy, suele }: { p: Partido; l: Lado; fase: Fase; h
               {d.s != null && dif != null && (
                 <dd className="text-[13px] leading-snug" style={{ color: S.tenue }}>
                   suele {m0(d.s)} · <b style={{ color: Math.abs(dif) >= 2 ? S.oro : S.suave }}>{signo(dif)}</b>
+                  {d.n != null && ` · ${d.n} jug.`}
+                </dd>
+              )}
+              {d.s == null && d.n != null && (
+                <dd className="text-[13px] leading-snug" style={{ color: S.tenue }}>
+                  {d.n} jugadores
                 </dd>
               )}
             </div>
@@ -324,8 +349,9 @@ function PorPartes({ p, partes, orden, fase }: { p: Partido; partes: ReturnType<
   const frases = orden.flatMap((l) => {
     const [a, b] = [filas[0][l], filas[1][l]];
     if (!a || !b) return [];
-    const dl = b.largo - a.largo;
-    const dm = (b.m ?? 0) - (a.m ?? 0);
+    /* Con las cifras que se ven entre paréntesis (redondeadas). */
+    const dl = Math.round(b.largo) - Math.round(a.largo);
+    const dm = Math.round(b.m ?? 0) - Math.round(a.m ?? 0);
     const que = Math.abs(dl) < 3 ? "parecido" : dl > 0 ? `${m0(Math.abs(dl))} más largo` : `${m0(Math.abs(dl))} más corto`;
     const donde = fase === "sin" && Math.abs(dm) >= 3 ? `, ${m0(Math.abs(dm))} más ${dm > 0 ? "arriba" : "abajo"}` : "";
     return [`${nombre(l)}: en la 2.ª, el ${fase === "con" ? "equipo" : "bloque"} ${que}${donde} (${m0(a.largo)} → ${m0(b.largo)})`];

@@ -67,6 +67,12 @@ export const minimoDe = (modo: Modo) => (modo === "sin" ? MINIMO_SIN : MINIMO);
 const TRAS_CORNER = 12 / 60;
 /** En una parte hay la mitad de acciones: basta con 3. */
 const MINIMO_PARTE = 3;
+/**
+ * 07/12/2026 (jueces: «ANCHO DEL MEDIO 5 m · suele 42 m» del Jaén, un doble
+ * pivote contra una media con más medios): el ancho de una línea sólo con 3
+ * jugadores o más; con 2, la distancia entre dos jugadores no es un ancho.
+ */
+export const MINIMO_ANCHO = 3;
 
 const esCorner = (e: Ev) => e.tipo === "Pass" && e.x >= 98.5 && (e.y <= 1.5 || e.y >= 98.5);
 
@@ -101,7 +107,7 @@ const percentil = (s: number[], p: number) => {
 
 export type Papel = "central" | "lateral" | "medio" | "delantero";
 export type JugadorLinea = { id: string; linea: Linea; papel: Papel; /** metros desde su portería */ x: number; /** metros desde su banda derecha */ y: number; n: number };
-export type DatoLinea = { x: number; /** De su banda derecha a la izquierda; null con un solo jugador. */ ancho: number | null; desde: number; hasta: number; jugadores: number };
+export type DatoLinea = { x: number; /** De su banda derecha a la izquierda; null con menos de MINIMO_ANCHO jugadores. */ ancho: number | null; desde: number; hasta: number; jugadores: number };
 export type Lineas = {
   lado: Lado;
   modo: Modo;
@@ -216,7 +222,7 @@ export function lineasDe(p: Partido, lado: Lado, f: Filtro, modo: Modo, minimo =
       continue;
     }
     const ys = suyos.map((j) => j.y);
-    lineas[l] = { x: mediaPesada(altura, "x"), ancho: suyos.length >= 2 ? Math.max(...ys) - Math.min(...ys) : null, desde: Math.min(...ys), hasta: Math.max(...ys), jugadores: suyos.length };
+    lineas[l] = { x: mediaPesada(altura, "x"), ancho: suyos.length >= MINIMO_ANCHO ? Math.max(...ys) - Math.min(...ys) : null, desde: Math.min(...ys), hasta: Math.max(...ys), jugadores: suyos.length };
   }
   /* Una distancia sólo si las dos líneas salen en orden (con el medio por detrás de los centrales no hay «distancia entre líneas» que dar). */
   const d = (a: Linea, b: Linea) => {
@@ -264,6 +270,9 @@ export type CifrasLineas = {
   bloque: number | null;
   anchoDef: number | null;
   anchoMed: number | null;
+  /** 07/12/2026: jugadores de la defensa y del medio (en una media, su media): el ancho sólo se compara con el mismo número. */
+  nDef?: number | null;
+  nMed?: number | null;
   acciones: number;
   /** El equipo entero: altura (mediana), presión (p80) y largo (p80 − p20) de sus acciones. */
   altura: number | null;
@@ -284,6 +293,8 @@ export function cifras(l: Lineas): CifrasLineas {
     bloque: r1(l.bloque),
     anchoDef: r1(l.lineas.def?.ancho),
     anchoMed: r1(l.lineas.med?.ancho),
+    nDef: l.lineas.def?.jugadores ?? null,
+    nMed: l.lineas.med?.jugadores ?? null,
     acciones: l.acciones,
     altura: r1(l.equipo?.p50),
     presion: r1(l.equipo?.p80),
@@ -302,7 +313,7 @@ export type Suele = { n: number; c: Record<Modo, CifrasLineas> };
 /** La media de varios resúmenes (cada cifra, con los partidos que la tienen). */
 export function mediaResumenes(lista: ResumenLineas[]): Suele | null {
   if (!lista.length) return null;
-  const claves: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed", "acciones", "altura", "presion", "largo"];
+  const claves: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed", "nDef", "nMed", "acciones", "altura", "presion", "largo"];
   const c = {} as Record<Modo, CifrasLineas>;
   for (const modo of ["sin", "con", "todas"] as Modo[]) {
     const o = {} as Record<keyof CifrasLineas, number | null>;
@@ -313,6 +324,18 @@ export function mediaResumenes(lista: ResumenLineas[]): Suele | null {
     c[modo] = { ...o, acciones: o.acciones ?? 0 } as CifrasLineas;
   }
   return { n: lista.length, c };
+}
+
+/**
+ * ¿Se puede comparar el ancho de hoy con el que suele? Sólo si la línea tiene
+ * hoy los mismos jugadores que de media (redondeada) en sus partidos: un doble
+ * pivote contra un medio de cuatro no es «más estrecho», es otro dibujo.
+ */
+export function anchoComparable(hoy: CifrasLineas, suele: CifrasLineas | null, k: "anchoDef" | "anchoMed"): boolean {
+  const n = k === "anchoDef" ? "nDef" : "nMed";
+  const h = hoy[n];
+  const s = suele?.[n];
+  return hoy[k] != null && suele?.[k] != null && h != null && s != null && Math.round(s) === h;
 }
 
 /** Lo que suele `equipo` (nombre de Opta) en los resúmenes de sus partidos previos que traen líneas. */
@@ -326,28 +349,53 @@ export function sueleLineas(equipo: string, lista: ResumenPartido[]): Suele | nu
 /* ------------------------------------------------------------------ */
 
 const m0 = (v: number) => `${Math.round(Math.abs(v))} m`;
-const arriba = (d: number) => `${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`;
 const junta = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs[0] ?? "");
+
+type Candidata = { d: number; umbral: number; texto: string };
+/**
+ * Lo que más se aparta de lo habitual, con las cifras redondeadas que se
+ * pintan (07/12/2026, jueces: «43 − 38 = +4 m» no cuadraba a la vista, y
+ * las dos frases salían iguales para los dos equipos). Hasta dos medidas, de
+ * más a menos metros de diferencia, cada una por encima de su umbral.
+ */
+function masSeparadas(xs: (Candidata | null)[]): Candidata[] {
+  return xs
+    .filter((c): c is Candidata => !!c && Math.abs(c.d) >= c.umbral)
+    .sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || Math.abs(b.d) / b.umbral - Math.abs(a.d) / a.umbral)
+    .slice(0, 2);
+}
+/** La diferencia entre dos cifras ya redondeadas a metros (la que se ve). */
+export const difRedondeada = (hoy: number, suele: number) => Math.round(hoy) - Math.round(suele);
+const cand = (hoy: number | null | undefined, suele: number | null | undefined, umbral: number, texto: (d: number) => string): Candidata | null => {
+  if (hoy == null || suele == null) return null;
+  const d = difRedondeada(hoy, suele);
+  return { d, umbral, texto: `${texto(d)} (${Math.round(hoy)} m; suele ${Math.round(suele)})` };
+};
 
 /**
  * Una línea de conclusión: hoy contra lo habitual (si lo hay) o, sin él, cómo
- * es el bloque. Sólo se nombra lo que se separa al menos 2-3 m.
- * - Con balón: los centrales, los metros entre líneas y el largo del equipo.
+ * es el bloque. Con lo habitual, sólo lo que MÁS se aparta de lo suyo (hasta
+ * dos medidas, de 2-3 m arriba): así cada equipo habla de lo suyo.
+ * - Con balón: los centrales, los metros entre líneas, el largo y los anchos
+ *   (éstos sólo con el mismo número de jugadores en la línea).
  * - Sin balón: dónde defiende el equipo (la mediana de sus acciones
- *   defensivas), hasta dónde presiona y los centrales.
+ *   defensivas), hasta dónde presiona, el largo y los centrales.
  */
 export function conclusion(hoy: CifrasLineas, suele: CifrasLineas | null, nosotros: boolean, nombre: string, modo: Modo): string | null {
   const su = nosotros ? "nuestra" : "su";
+  const costumbre = nosotros ? "nuestra costumbre" : `la costumbre de ${nombre}`;
   if (modo === "sin") {
     if (hoy.altura == null) return null;
     const sujeto = nosotros ? "Hoy defendemos" : `Hoy ${nombre} defiende`;
     if (suele?.altura != null) {
-      const partes: string[] = [];
-      const d = hoy.altura - suele.altura;
-      partes.push(Math.abs(d) >= 2 ? `${arriba(d)} que de costumbre` : "a la altura de costumbre");
-      if (hoy.presion != null && suele.presion != null && Math.abs(hoy.presion - suele.presion) >= 3) partes.push(`${nosotros ? "presionamos" : "presiona"} ${arriba(hoy.presion - suele.presion)}`);
-      if (hoy.largo != null && suele.largo != null && Math.abs(hoy.largo - suele.largo) >= 3) partes.push(`con el bloque ${hoy.largo > suele.largo ? "más largo" : "más corto"} (${Math.round(hoy.largo)} m; suele ${Math.round(suele.largo)})`);
-      return `${sujeto} ${junta(partes)}.`;
+      const fuertes = masSeparadas([
+        cand(hoy.altura, suele.altura, 2, (d) => `el bloque ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+        cand(hoy.presion, suele.presion, 3, (d) => `la presión ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+        cand(hoy.largo, suele.largo, 3, (d) => `el bloque ${m0(d)} más ${d > 0 ? "largo" : "corto"}`),
+        cand(hoy.def, suele.def, 2, (d) => `los centrales ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+      ]);
+      if (!fuertes.length) return `${sujeto} como de costumbre: ninguna medida se aparta 2 m o más de su media.`;
+      return `Hoy, sin balón, lo que más se aparta de ${costumbre}: ${junta(fuertes.map((c) => c.texto))}.`;
     }
     const t = [`a ${Math.round(hoy.altura)} m de ${su} portería`];
     if (hoy.presion != null) t.push(`${nosotros ? "presionamos" : "presiona"} hasta los ${Math.round(hoy.presion)} m`);
@@ -357,12 +405,16 @@ export function conclusion(hoy: CifrasLineas, suele: CifrasLineas | null, nosotr
   if (hoy.def == null) return null;
   const sujeto = nosotros ? "Hoy, con balón, jugamos" : `Hoy, con balón, ${nombre} juega`;
   if (suele?.def != null) {
-    const partes: string[] = [];
-    const d = hoy.def - suele.def;
-    partes.push(Math.abs(d) >= 2 ? `con los centrales ${arriba(d)} que de costumbre` : "con los centrales a la altura de costumbre");
-    if (hoy.defMed != null && suele.defMed != null && Math.abs(hoy.defMed - suele.defMed) >= 2) partes.push(`${m0(hoy.defMed - suele.defMed)} ${hoy.defMed > suele.defMed ? "más" : "menos"} entre centrales y medio`);
-    if (hoy.bloque != null && suele.bloque != null && Math.abs(hoy.bloque - suele.bloque) >= 3) partes.push(`el equipo ${hoy.bloque > suele.bloque ? "más largo" : "más corto"} (${Math.round(hoy.bloque)} m; suele ${Math.round(suele.bloque)})`);
-    return `${sujeto} ${junta(partes)}.`;
+    const fuertes = masSeparadas([
+      cand(hoy.def, suele.def, 2, (d) => `los centrales ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+      cand(hoy.defMed, suele.defMed, 2, (d) => `${m0(d)} ${d > 0 ? "más" : "menos"} entre centrales y medio`),
+      cand(hoy.medDel, suele.medDel, 2, (d) => `${m0(d)} ${d > 0 ? "más" : "menos"} entre medio y delantera`),
+      cand(hoy.bloque, suele.bloque, 3, (d) => `el equipo ${m0(d)} más ${d > 0 ? "largo" : "corto"}`),
+      anchoComparable(hoy, suele, "anchoDef") ? cand(hoy.anchoDef, suele.anchoDef, 3, (d) => `la defensa ${m0(d)} más ${d > 0 ? "abierta" : "cerrada"}`) : null,
+      anchoComparable(hoy, suele, "anchoMed") ? cand(hoy.anchoMed, suele.anchoMed, 3, (d) => `el medio ${m0(d)} más ${d > 0 ? "abierto" : "junto"}`) : null,
+    ]);
+    if (!fuertes.length) return `${sujeto} como de costumbre: ninguna medida se aparta 2 m o más de su media.`;
+    return `Hoy, con balón, lo que más se aparta de ${costumbre}: ${junta(fuertes.map((c) => c.texto))}.`;
   }
   const t = [`con los centrales a ${Math.round(hoy.def)} m de ${su} portería`];
   if (hoy.defMed != null) t.push(`${Math.round(hoy.defMed)} m hasta el medio`);

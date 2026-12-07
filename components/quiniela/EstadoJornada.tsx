@@ -72,7 +72,12 @@ function cuantoFalta(hasta: Date | null | undefined, ahora: Date) {
   const horas = Math.floor(minutos / 60);
   const dias = Math.floor(horas / 24);
 
-  if (dias >= 2) return `faltan ${dias} días`;
+  /* 07/12/2026 (marketing): comprobable, con las horas («faltan 3 d 17 h»), no sólo «faltan 3 días». */
+  if (dias >= 2) {
+    const resto = horas - dias * 24;
+
+    return resto > 0 ? `faltan ${dias} d ${resto} h` : `faltan ${dias} días`;
+  }
 
   if (dias === 1) {
     const resto = horas - 24;
@@ -252,7 +257,7 @@ export function EstadoJornada({
         {falta ? (
           <>
             <strong className={`${ultimasHoras ? "text-[18px] font-bold" : "text-[15px] font-semibold"} text-white`}>
-              {ultimasHoras ? "Cierra hoy a las 12:00" : cierreEn ? `Cierra el ${cierreCorto(cierreEn)}, 12:00` : `Jornada ${numero} abierta`}
+              {ultimasHoras ? "Cierra hoy a las 12:00" : cierreEn ? `Cierra el ${cierreCorto(cierreEn)} a las 12:00` : `Jornada ${numero} abierta`}
             </strong>
             <span className="font-semibold tabular-nums" style={{ color: "var(--rmcf-gold-ink)" }}>
               {` · ${falta}`}

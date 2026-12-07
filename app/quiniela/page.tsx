@@ -28,7 +28,6 @@
 
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
 import { filaDelEquipo } from "@/components/rivals/AccesosDelRival";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
@@ -39,7 +38,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Film,
   ImagePlus,
   ListOrdered,
   Lock,
@@ -114,6 +112,28 @@ import {
  * 20/11/2026: en hora de Madrid, como el cierre; con la del aparato, un
  * portátil en otro huso abría la jornada equivocada cerca de medianoche.
  */
+/** «A. Isla, M. Chena y V. Cea» (07/12/2026, juez de fútbol: salía «A. Isla y M. Chena y V. Cea»). */
+function juntaNombres(n: string[]) {
+  return n.length <= 1 ? n.join("") : `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}`;
+}
+
+type FilaDistancia = { jugados: number; porcentaje: number; aciertos: number };
+
+/*
+| La distancia al líder, comparable (07/12/2026, jueces). Con los mismos
+| partidos jugados, en aciertos; si no (entró más tarde), en puntos de
+| porcentaje con las cifras redondeadas que se ven («45 %» frente a «52 %»: −7).
+*/
+function distanciaEntre(lider: FilaDistancia | null, fila: FilaDistancia) {
+  if (!lider) return { d: 0, enPuntos: false, corto: "", largo: "" };
+  if (fila.jugados !== lider.jugados) {
+    const d = Math.round(lider.porcentaje) - Math.round(fila.porcentaje);
+    return { d, enPuntos: true, corto: `${d} ${d === 1 ? "punto" : "puntos"}`, largo: `a ${d} ${d === 1 ? "punto" : "puntos"} de porcentaje del líder (${fila.jugados} partidos frente a sus ${lider.jugados})` };
+  }
+  const d = lider.aciertos - fila.aciertos;
+  return { d, enPuntos: false, corto: `${d} ${d === 1 ? "acierto" : "aciertos"}`, largo: `a ${d} ${d === 1 ? "acierto" : "aciertos"} del líder` };
+}
+
 function hoyTexto() {
   return hoyMadrid(new Date());
 }
@@ -507,6 +527,12 @@ function Quiniela() {
   }, [tabla]);
   const anchoBarra = (pct: number) => Math.max(2, Math.min(100, ((pct - escala.suelo) / (escala.techo - escala.suelo)) * 100));
   const liderTabla = tabla.find((f) => f.total.jugados > 0 && !pocasApuestas(f)) ?? null;
+  /* 07/12/2026: las cifras del líder sueltas, para la distancia comparable (distanciaEntre). */
+  const cifrasLider = useMemo(() => {
+    /* El mismo líder que `liderTabla` (la regla de `pocasApuestas`, aquí dentro por el compilador de React). */
+    const l = tabla.find((f) => f.total.jugados > 0 && !(maxJugados > 0 && (f.total.jugados * 2 < maxJugados || f.apostados * 2 < f.total.jugados)));
+    return l ? { jugados: l.total.jugados, porcentaje: l.total.porcentaje, aciertos: l.total.aciertos } : null;
+  }, [tabla, maxJugados]);
 
   /* 20/11/2026 (ronda 4, marketing): las tres cifras de cabecera del ranking. */
   const cifrasRanking = (() => {
@@ -526,12 +552,12 @@ function Quiniela() {
       },
     ];
     if (segundo) {
-      const d = liderTabla.total.aciertos - segundo.total.aciertos;
+      const dif = distanciaEntre(cifrasLider, { jugados: segundo.total.jugados, porcentaje: segundo.total.porcentaje, aciertos: segundo.total.aciertos });
       salida.push({
         rotulo: "Al segundo",
-        valor: d > 0 ? `${d} ${d === 1 ? "acierto" : "aciertos"}` : "Empatados",
+        valor: dif.d > 0 ? dif.corto : "Empatados",
         nombre: `${nombre(segundo.slug)} · ${segundo.total.porcentaje.toFixed(0)} %`,
-        base: "de diferencia con el líder",
+        base: dif.enPuntos ? `de diferencia con el líder, en puntos de porcentaje (${segundo.total.jugados} partidos frente a ${liderTabla.total.jugados})` : "de diferencia con el líder",
       });
     }
     const comen = tablaBloque.filter((f) => f.invitado);
@@ -539,12 +565,30 @@ function Quiniela() {
       salida.push({
         rotulo: cerrado ? "Comen gratis" : "Comen gratis, por ahora",
         valor: String(comen.length),
-        nombre: comen.map((f) => nombre(f.slug)).join(" y "),
+        /* 07/12/2026 (juez de fútbol): «A. Isla, M. Chena y V. Cea», no «A. Isla y M. Chena y V. Cea». */
+        nombre: juntaNombres(comen.map((f) => nombre(f.slug))),
         base: `bloque de la jornada ${bloque.desde} a la ${bloque.hasta}`,
       });
     }
     return salida;
   })();
+
+  /*
+  | DE DÓNDE SALEN LOS RESULTADOS (07/12/2026, jueces: «la migración a Opta no
+  | se ve en pantalla»): la fuente y la hora de la última actualización, de la
+  | jornada con resultados más reciente.
+  */
+  const lineaFuente = useMemo(() => {
+    const conDato = Object.values(doc.jornadas).filter((j) => j.resultadosEn && j.resultados.some(Boolean));
+    const ultima = conDato.reduce<(typeof conDato)[number] | null>((m, j) => (!m || String(j.resultadosEn) > String(m.resultadosEn) ? j : m), null);
+    if (!ultima?.resultadosEn) return "";
+    const en = new Date(ultima.resultadosEn);
+    if (!Number.isFinite(en.getTime())) return "";
+    const dia = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", timeZone: "Europe/Madrid" }).format(en).replace(",", "").replace(".", "");
+    const hora = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(en);
+    const origen = ultima.origenResultados === "opta" ? "de Opta" : ultima.origenResultados === "besoccer" ? "de BeSoccer" : ultima.origenResultados === "mano" ? "puestos a mano" : "";
+    return `Resultados ${origen ? `${origen} ` : ""}· actualizado el ${dia} a las ${hora}`;
+  }, [doc]);
 
   const ultimaCerrada = useMemo(() => {
     const k = Object.values(doc.jornadas)
@@ -555,6 +599,9 @@ function Quiniela() {
     return {
       numero: k,
       de: new Map(jugadores.map((slug) => [slug, marcadorDe(j, slug)] as const)),
+      /* 07/12/2026 (jueces: «J15: 3 de 7» sin decir por qué 7 de 9): los que tienen resultado y los que no (aplazados). */
+      conResultado: j.resultados.filter(Boolean).length,
+      total: j.resultados.length,
     };
   }, [doc, jugadores, jornada]);
 
@@ -919,11 +966,12 @@ function Quiniela() {
                 title="Ranking de acierto · toda la temporada"
                 /* La regla va una sola vez, al pie de la tabla (11/11/2026, marketing). */
                 subtitle={
-                  mediaGrupo !== null
+                  /* 07/12/2026 (jueces): la fuente de los resultados y su hora, a la vista. */
+                  (mediaGrupo !== null
                     ? `Media del grupo ${mediaGrupo.toFixed(0)} % (raya azul) · ${
                         tabla.filter((f) => f.total.jugados > 0 && !pocasApuestas(f) && f.total.porcentaje > mediaGrupo).length
                       } por encima, en oro. «Ganadas»: jornadas en que acertó más que nadie.`
-                    : "Ordenado por porcentaje de acierto. «Ganadas»: jornadas en que acertó más que nadie."
+                    : "Ordenado por porcentaje de acierto. «Ganadas»: jornadas en que acertó más que nadie.") + (lineaFuente ? ` ${lineaFuente}.` : "")
                 }
                 icon={Trophy}
               >
@@ -967,7 +1015,8 @@ function Quiniela() {
                           <th className="w-7 pb-2 pt-1.5 text-right font-medium">#</th>
                           <th className="pb-2 pl-2 pt-1.5 text-left font-medium">Quién</th>
                           {/* 20/11/2026 (ronda 4): la escala de la barra, a la vista junto a su columna. */}
-                          <th className="w-32 pb-2 pt-1.5 text-left font-medium sm:w-52">
+                          {/* 07/12/2026 (jueces a 390 px: la columna se cortaba): en el móvil el % y la distancia van bajo el nombre. */}
+                          <th className="hidden w-52 pb-2 pt-1.5 text-left font-medium sm:table-cell">
                             Acierto <span className="normal-case tracking-normal text-white/45">· barra de {escala.suelo} a {escala.techo} %</span>
                           </th>
                           {/* 20/11/2026 (jueces, ronda 8): qué es la cifra, dicho en la cabecera. */}
@@ -989,6 +1038,11 @@ function Quiniela() {
                               >
                                 Última jugada · J{ultimaCerrada.numero}
                               </button>
+                              {ultimaCerrada.conResultado < ultimaCerrada.total && (
+                                <span className="block text-[11px] normal-case tracking-normal text-white/45">
+                                  {ultimaCerrada.conResultado} de {ultimaCerrada.total} jugados · {ultimaCerrada.total - ultimaCerrada.conResultado} {ultimaCerrada.total - ultimaCerrada.conResultado === 1 ? "aplazado" : "aplazados"}
+                                </span>
+                              )}
                             </th>
                           )}
                           <th className="hidden w-20 pb-2 pt-1.5 text-right font-medium sm:table-cell">Ganadas</th>
@@ -1084,8 +1138,31 @@ function Quiniela() {
                                     )}
 
                                     {/* En el móvil no caben las columnas de
-                                        aciertos y jornadas: van aquí, pequeñas. */}
-                                    <span className="block truncate text-[13px] tabular-nums text-white/60 sm:hidden">
+                                        acierto, aciertos y jornadas: van aquí (07/12/2026: también el % y la distancia al líder). */}
+                                    {fila.total.jugados > 0 && (
+                                      <span className="mt-0.5 block text-[13px] tabular-nums sm:hidden">
+                                        <span className={lider ? "font-semibold text-[#C8A96B]" : "font-semibold text-white/85"}>{`${fila.total.porcentaje.toFixed(0)} %`}</span>
+                                        {!pocasApuestas(fila) && liderTabla && (
+                                          <span className="text-white/60">
+                                            {" · "}
+                                            {lider ? "líder" : (() => {
+                                              const dif = distanciaEntre(cifrasLider, { jugados: fila.total.jugados, porcentaje: fila.total.porcentaje, aciertos: fila.total.aciertos });
+                                              return dif.d > 0 ? `−${dif.corto}` : "como el líder";
+                                            })()}
+                                          </span>
+                                        )}
+                                        {mediaGrupo !== null && (
+                                          <span aria-hidden className="relative mt-1 block h-1.5 w-full max-w-[180px] rounded-full bg-white/[0.08]">
+                                            <span
+                                              className={`absolute inset-y-0 left-0 rounded-full ${pocasApuestas(fila) ? "bg-white/20" : fila.total.porcentaje > mediaGrupo ? "bg-[#C8A96B]" : "bg-slate-400/60"}`}
+                                              style={{ width: `${anchoBarra(fila.total.porcentaje)}%` }}
+                                            />
+                                            <span className="absolute -inset-y-0.5 w-0.5 bg-sky-500" style={{ left: `${anchoBarra(mediaGrupo)}%` }} />
+                                          </span>
+                                        )}
+                                      </span>
+                                    )}
+                                    <span className="block text-[13px] tabular-nums text-white/60 sm:hidden">
                                       {`${fila.total.aciertos} de ${fila.total.jugados} acertados`}
                                       {fila.jornadasGanadas > 0
                                         ? ` · ${fila.jornadasGanadas} ${
@@ -1099,7 +1176,7 @@ function Quiniela() {
 
                               {/* 17/11/2026 (marketing): la barra es lo primero que se lee, con la
                                   cifra encima, oro sobre la media y la distancia al líder. */}
-                              <td className="py-1.5 pl-2 tabular-nums">
+                              <td className="hidden py-1.5 pl-2 tabular-nums sm:table-cell">
                                 {/* 17/11/2026 (guionista): sin partir «53 %» ni «−1 acierto»; en el
                                     móvil la distancia va debajo y corta («−1»), con el texto largo para el lector. */}
                                 <span className="flex flex-col text-[13px] sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
@@ -1108,25 +1185,12 @@ function Quiniela() {
                                   </span>
                                   {!pocasApuestas(fila) && liderTabla && fila.total.jugados > 0 ? (
                                     (() => {
-                                      const d = liderTabla.total.aciertos - fila.total.aciertos;
-                                      const largo = lider
-                                        ? "líder"
-                                        : d > 0
-                                          ? `a ${d} ${d === 1 ? "acierto" : "aciertos"} del líder`
-                                          : "mismos aciertos que el líder";
+                                      const dif = distanciaEntre(cifrasLider, { jugados: fila.total.jugados, porcentaje: fila.total.porcentaje, aciertos: fila.total.aciertos });
+                                      const largo = lider ? "líder" : dif.d > 0 ? dif.largo : "como el líder";
 
                                       return (
                                         <span className="whitespace-nowrap text-[12px] text-white/60" title={largo} aria-label={largo}>
-                                          {lider ? (
-                                            "líder"
-                                          ) : d > 0 ? (
-                                            <>
-                                              <span className="sm:hidden">−{d}</span>
-                                              <span className="hidden sm:inline">−{d} {d === 1 ? "acierto" : "aciertos"}</span>
-                                            </>
-                                          ) : (
-                                            "="
-                                          )}
+                                          {lider ? "líder" : dif.d > 0 ? `−${dif.corto}` : "="}
                                         </span>
                                       );
                                     })()
@@ -1575,7 +1639,7 @@ function Quiniela() {
                 subtitle={
                   /* Sin sesión, el subtítulo no repite «Entra con tu correo»: ya lo dice el aviso de arriba (10/11/2026). */
                   !yo
-                    ? undefined
+                    ? lineaFuente || undefined
                     : plazo.cerrada
                       ? "Jornada cerrada: tu apuesta ya no se puede cambiar"
                       : !docAlDia
@@ -2625,23 +2689,15 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
         ) : null}
         <BarraVed texto={liga?.balance} />
       </div>
+      {/*
+        07/12/2026 (jueces): 4 enlaces por equipo × 18 equipos eran ruido en la quiniela.
+        Uno solo, «Rival ›», a su ficha con el rival ya elegido (?rival=ID); goles, ABP,
+        análisis y plan están dentro, en su tira de accesos.
+      */}
       <div className={`mt-1.5 flex flex-wrap gap-1.5 ${escudo ? "sm:pl-9" : ""}`}>
-        {/* 18/11/2026: en el pop-up de la portada, sin salir de la quiniela. */}
-        <BotonGolesEnVideo equipo={nombre} title={`Goles de ${nombre} en vídeo`} className={CHIP_EQUIPO}>
-          <Film size={13} aria-hidden />
-          Sus goles
-        </BotonGolesEnVideo>
-        <Link href={conRivalEnUrl("/scout-rival-abp", llaves)} title={`El balón parado de ${nombre}`} className={CHIP_EQUIPO}>
-          ABP
+        <Link href={conRivalEnUrl("/rivals", llaves)} title={`La ficha de ${nombre}: forma, plantilla, goles en vídeo, balón parado y plan`} className={CHIP_EQUIPO}>
+          Rival ›
         </Link>
-        <Link href={conRivalEnUrl("/scout-rival-collective", llaves)} title={`El análisis colectivo de ${nombre}`} className={CHIP_EQUIPO}>
-          Análisis
-        </Link>
-        {fila?.id ? (
-          <Link href={conRivalEnUrl("/match-preparation", llaves)} title={`El plan de partido contra ${nombre}`} className={CHIP_EQUIPO}>
-            Plan{fila.jornada ? ` J${fila.jornada}` : ""}
-          </Link>
-        ) : null}
       </div>
     </div>
   );

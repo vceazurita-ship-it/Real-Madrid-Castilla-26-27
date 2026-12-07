@@ -115,7 +115,7 @@ function colocaRotulos<T extends { x: number; y: number; texto: string }>(items:
   });
 }
 
-export function EstructuraEquipo({ e, nombre, nosotros = false, contra, centrales }: { e: Estructura; nombre: string; nosotros?: boolean; contra?: { nombre: string; e: Estructura } | null; /** La altura de los centrales solos del bloque de líneas, para explicar por qué la base no es la misma cifra. */ centrales?: number | null }) {
+export function EstructuraEquipo({ e, nombre, nosotros = false, contra, centrales }: { e: Estructura; nombre: string; nosotros?: boolean; /** `rotulo`: cómo se nombra la referencia («Castilla, mismo partido»); sin él, su nombre. */ contra?: { nombre: string; e: Estructura; rotulo?: string } | null; /** La altura de los centrales solos del bloque de líneas, para explicar por qué la base no es la misma cifra. */ centrales?: number | null }) {
   const [fase, setFase] = useState<"con" | "sin">("con");
   const [nombres, setNombres] = useState<Nombres>("destacados");
   const con = useMemo(() => leeCon(e), [e]);
@@ -164,7 +164,7 @@ export function EstructuraEquipo({ e, nombre, nosotros = false, contra, centrale
           </span>
         )}
       </div>
-      {fase === "con" ? <ConBalon e={e} c={con} ref_={conRef} nombreRef={contra?.nombre} nombre={nombre} nosotros={nosotros} nombreDe={nombreDe} nombres={nombres} varios={varios} grande={grande} centrales={centrales ?? null} /> : <SinBalon s={sin} ref_={sinRef} nombreRef={contra?.nombre} nombre={nombre} nosotros={nosotros} varios={varios} partidos={e.partidos} />}
+      {fase === "con" ? <ConBalon e={e} c={con} ref_={conRef} nombreRef={contra ? contra.rotulo ?? contra.nombre : undefined} nombre={nombre} nosotros={nosotros} nombreDe={nombreDe} nombres={nombres} varios={varios} grande={grande} centrales={centrales ?? null} /> : <SinBalon s={sin} ref_={sinRef} nombreRef={contra ? contra.rotulo ?? contra.nombre : undefined} nombre={nombre} nosotros={nosotros} varios={varios} partidos={e.partidos} />}
     </div>
   );
 }
@@ -201,16 +201,27 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
           : "Casi no recibe entre líneas.");
   const destacadosIds = new Set([...e.jugadores.filter((j) => j.altura === 1 || j.altura === 2).map((j) => j.id), ...top.map((q) => q.id)]);
   const enCampo = (h: number) => e.jugadores.filter((j) => j.altura === h).length;
+  /* 07/12/2026 (jueces): la base de las cuatro alturas, dicha: acciones con balón de los jugadores que cuentan (los cambios con pocos minutos, fuera). */
+  const accionesCon = (e.con.alturas ?? []).reduce((a, h) => a + h.peso, 0);
+  const jugadoresCon = c.nAlturas.reduce<number>((a, n) => a + (n ?? 0), 0);
+  /* Una altura con menos de 3 jugadores es tendencia (la primera línea de 2 es una salida de 2, no una muestra corta). */
+  const tendenciaAltura = (i: number) => {
+    const n = c.nAlturas[i];
+    return n != null && n < 3 && !(i === 0 && n === 2);
+  };
   /* Lo que no tiene dato no sale (revisión 04/12: «Entre líneas → punta —»). */
   const cifras: { t: string; v: number | string | null; sub?: string; color?: string }[] = [
     ...ALTURAS.map((a, i) => {
       const n = c.nAlturas[i];
       const refH = ref_?.alturas?.[i];
       return {
-        t: a.t,
+        /* El título dice qué mide (07/12/2026: «centrales 43 m» en Líneas y «primera línea 42 m» aquí parecían lo mismo). */
+        t: i === 0 ? "Primera línea · los que sacan el balón" : a.t,
         v: c.alturas[i] != null ? m(c.alturas[i]) : null,
         sub: [
           n != null ? (i === 0 ? `salida de ${n}` : `${n} jugador${n === 1 ? "" : "es"}`) : null,
+          tendenciaAltura(i) ? "tendencia" : null,
+          i === 0 && centrales != null ? `centrales solos (Líneas y bloque): ${m(centrales)}` : null,
           i === 0 && c.anchoPrimera != null ? `${m(c.anchoPrimera)} de ancho` : null,
           i > 0 && c.saltos[i - 1] != null ? `a ${m(c.saltos[i - 1])} de la anterior` : null,
           refH != null && nombreRef ? `${nombreRef}: ${m(refH)}` : null,
@@ -222,7 +233,7 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
       };
     }),
     { t: "Entre líneas", v: c.recepciones ? `${c.porPartido.toLocaleString("es-ES")}` : "0", sub: `recepciones${varios ? " por partido" : ""}${c.parte != null ? ` · ${pct(c.parte)} de las de campo rival` : ""}`, color: ENTRE },
-    { t: "Largo · 1ª → última", v: c.largoAlturas != null ? m(c.largoAlturas) : null, sub: [ref_?.largoAlturas != null && nombreRef ? `${nombreRef}: ${m(ref_.largoAlturas)}` : "largo del equipo con balón", centrales != null ? `centrales solos (bloque de líneas): ${m(centrales)}` : null].filter(Boolean).join(" · ") },
+    { t: "Largo · 1ª → última", v: c.largoAlturas != null ? m(c.largoAlturas) : null, sub: [ref_?.largoAlturas != null && nombreRef ? `${nombreRef}: ${m(ref_.largoAlturas)}` : "largo del equipo con balón"].filter(Boolean).join(" · ") },
   ];
   /* Para el plan (revisión 04/12, juez de fútbol: «Estructura tiene que acabar en una orden atada al dato»): sólo del rival. */
   /* Con un solo partido no se da una orden (revisión 04/12, comunicación): se marca como tendencia. */
@@ -265,8 +276,16 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(260px,330px)_minmax(0,1fr)] lg:items-start">
       <div className="space-y-2">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/70">
+        Con balón, en salida y ataque
+        {accionesCon > 0 && (
+          <span className="font-normal normal-case tracking-normal text-white/55">
+            {" "}· {varios ? `${e.partidos} partidos de Opta, ${accionesCon.toLocaleString("es-ES")} acciones con balón` : `${accionesCon.toLocaleString("es-ES")} acciones con balón de ${jugadoresCon} jugadores`}
+          </span>
+        )}
+        {!varios && <span className="ml-1.5 text-[#D95F02]">· un partido: tendencia</span>}
+      </p>
       {frase && <p className="text-sm leading-relaxed text-white/85">{frase}</p>}
-      {!varios && <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D95F02]">Un partido: tendencia</p>}
       {plan && (
         <p className="rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/10 px-3 py-2 text-sm leading-relaxed text-white/90">
           <b className="text-[#C8A96B]">Para el plan · </b>
@@ -281,7 +300,7 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
           ))}
       </div>
       <p className="text-[11px] leading-snug text-white/50">
-        Cuatro alturas por dónde juega cada uno cuando {nosotros ? "tenemos" : "tiene"} el balón, no por su puesto: la primera línea saca el balón, la segunda es la base (los que dan el primer pase hacia delante), la tercera altura juega entre líneas y por fuera, y la última es la punta. Los cambios con pocos minutos se pintan en tenue y no cuentan.
+        <b className="font-semibold text-white/65">Cómo se cuentan las alturas.</b> Por dónde juega cada uno cuando {nosotros ? "tenemos" : "tiene"} el balón, no por su puesto: la primera línea saca el balón, la segunda es la base (los que dan el primer pase hacia delante), la tercera altura juega entre líneas y por fuera, y la última es la punta. Los cambios con pocos minutos se pintan en tenue y no cuentan. Una altura con menos de 3 jugadores es tendencia.
       </p>
       </div>
       <div className="min-w-0 space-y-2">

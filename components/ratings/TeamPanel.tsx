@@ -543,7 +543,7 @@ export function TeamPanel({
              encima del nombre; la base va en la frase, con la media del equipo al lado. */
           hint={
             best
-              ? `${formatRating(best.summary.avg)} de media en ${best.summary.played} ${best.summary.played === 1 ? "partido" : "partidos"}${best.summary.played < MIN_FIABLE ? " (tendencia)" : ""} · el equipo, ${formatRating(teamAverage)}; más es mejor · el mejor de los ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ · nota del cuerpo técnico`
+              ? `${formatRating(best.summary.avg)} de media en ${best.summary.played} ${best.summary.played === 1 ? "partido" : "partidos"}${best.summary.played < MIN_FIABLE ? " (tendencia)" : ""} · el equipo, ${formatRating(teamAverage)}; más es mejor · el mejor de los ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ${bestSorted.length > bestCampo.length ? ` (${bestSorted.length} con ${bestSorted.length - bestCampo.length === 1 ? "el portero" : "los porteros"}, los del gráfico de nota y minutos)` : ""} · nota del cuerpo técnico`
               : undefined
           }
           accent="var(--rmcf-gold-ink)"
@@ -569,7 +569,8 @@ export function TeamPanel({
                     <NombreJugador jugador={{ id: entry.player.id, nombre: entry.player.nombre }} className="min-w-0 truncate font-semibold text-white">
                       {nombreVisible(entry.player.nombre)}
                     </NombreJugador>
-                    <span className="ml-auto shrink-0 font-semibold tabular-nums text-white">{formatSigned(entry.summary.trend)}</span>
+                    {/* 07/12/2026 (jueces: «+0,2 de 6,2 a 6,3»): la diferencia, con las dos medias redondeadas que se ven. */}
+                    <span className="ml-auto shrink-0 font-semibold tabular-nums text-white">{tendVisible(entry)}</span>
                     <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-white/55">
                       {desdeHasta(entry).replace(/,\s*$/, "")} · {entry.summary.played} PJ
                     </span>
@@ -758,7 +759,11 @@ export function TeamPanel({
       {/* 27/11/2026 (marketing, ronda 10): cada panel a su altura, sin hueco bajo el gráfico. */}
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Panel
-          title={`Nota y minutos · ${topChart.length} de ${ranked.filter((e) => e.summary.played > 0).length} con ${MIN_FIABLE}+ PJ`}
+          /* 07/12/2026 (jueces: «16» aquí y «15 de campo» arriba): la misma población, desglosada. */
+          title={`Nota y minutos · ${topChart.length} de ${ranked.filter((e) => e.summary.played > 0).length} con ${MIN_FIABLE}+ PJ${(() => {
+            const porteros = elegiblesTop.filter((e) => esPortero(e.player.posicion)).length;
+            return porteros && porteros < elegiblesTop.length ? ` (${elegiblesTop.length - porteros} de campo y ${porteros} ${porteros === 1 ? "portero" : "porteros"})` : "";
+          })()}`}
           subtitle={`cada punto, un jugador con ${MIN_FIABLE} o más partidos con nota · arriba, mejor nota; a la derecha, más minutos${topChart.some((p) => !p.rotulo) ? " · el punto sin nombre, al tocarlo" : ""}`}
           lectura={<LecturaGrafico nota={lecturaTop(elegiblesTop)} />}
           icon={Trophy}
@@ -1124,7 +1129,7 @@ export function TeamPanel({
             )}
           </Panel>
 
-          <Panel title="Podio de la forma · últimos 5" subtitle={`media de sus 5 últimos partidos con nota · entre los de ${MIN_FIABLE}+ PJ`} icon={Crown}>
+          <Panel title="Podio de la forma · últimos 5" subtitle={`media de sus 5 últimos partidos con nota · entre los de ${MIN_FIABLE}+ PJ · no es la «Tend.» del ranking, que compara sus 3 últimas notas con las 3 anteriores: se puede estar en forma y bajar`} icon={Crown}>
             <ol className="min-w-0 space-y-2">
               {podioForma.map((entry, index) => (
                 <li
@@ -1235,7 +1240,8 @@ export function TeamPanel({
                 <th className="px-2 py-3 text-left font-medium">Media</th>
                 <th className={`px-2 py-3 text-center font-medium ${colSec}`} title="Media ponderada por minutos">Pond.</th>
                 <th className="px-2 py-3 text-center font-medium" title="Forma: media de sus 5 últimos partidos con nota"><span className="cursor-help underline decoration-dotted underline-offset-2">Forma</span></th>
-                <th className="px-2 py-3 text-center font-medium" title="Tendencia: media de sus 3 últimas notas menos la de las 3 anteriores"><span className="cursor-help underline decoration-dotted underline-offset-2">Tend.</span></th>
+                {/* 07/12/2026 (juez de fútbol): qué compara, a la vista, para que no parezca que contradice la forma. */}
+                <th className="px-2 py-3 text-center font-medium" title="Tendencia: media de sus 3 últimas notas menos la de las 3 anteriores"><span className="cursor-help underline decoration-dotted underline-offset-2">Tend.</span><span className="mt-0.5 block text-[10px] font-normal normal-case tracking-normal text-white/45">3 últ. / 3 ant.</span></th>
                 <th className={`px-2 py-3 text-center font-medium ${colSec}`} title="Su mejor nota en sus PJ">Máx</th>
                 <th className={`px-2 py-3 text-center font-medium ${colSec}`} title="Su peor nota en sus PJ">Mín</th>
                 <th className="px-4 py-3 text-center font-medium" title="Goles + asistencias en Valoraciones"><span className="cursor-help underline decoration-dotted underline-offset-2">G+A</span></th>
@@ -1469,6 +1475,21 @@ export function TeamPanel({
 }
 
 /** «Arriba «Mestre» con 7,4; el último de los 17 con 4+ partidos, «Rachad», con 4,6 (2,8 menos).» */
+/** Una cifra tal y como se ve (un decimal, la misma regla que `formatRating`): las restas se hacen con ella. */
+const visible = (v: number) => Number(v.toFixed(1));
+/** «2,9»: la diferencia de dos cifras ya redondeadas, sin signo. */
+const resta = (a: number, b: number) => Math.abs(visible(a) - visible(b)).toFixed(1).replace(".", ",");
+
+/** «+1,5»: las 3 últimas menos las 3 anteriores, con las dos medias redondeadas que se ven en «de 5,0 a 6,5». */
+function tendVisible(jugador: RankedPlayer): string {
+  const notas = jugador.summary.entries.map((item) => item.entry.rating).filter((nota) => nota > 0);
+  const ultimas = notas.slice(-3);
+  const anteriores = notas.slice(-6, -3);
+  if (!ultimas.length || !anteriores.length) return formatSigned(jugador.summary.trend);
+  const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  return formatSigned(Math.round((visible(media(ultimas)) - visible(media(anteriores))) * 10) / 10);
+}
+
 /** «de 4,7 a 6,5 · »: la media de las 3 anteriores y la de las 3 últimas. */
 function desdeHasta(jugador: RankedPlayer): string {
   const notas = jugador.summary.entries
@@ -1498,10 +1519,10 @@ function lecturaTop(elegibles: RankedPlayer[]): ReactNode {
         (porteroDelante ? ` (el portero «${nombreVisible(porteroDelante.player.nombre)}» va por encima, con ${formatRating(porteroDelante.summary.avg)})` : "") +
         `; ` +
         `el último de los ${elegibles.length} con ${MIN_FIABLE}+ partidos, «${nombreVisible(abajo.player.nombre)}», ` +
-        `con ${formatRating(abajo.summary.avg)} en ${abajo.summary.minutes}′ (${formatRating(Math.round(arriba.summary.avg * 10) / 10 - Math.round(abajo.summary.avg * 10) / 10)} menos). ` +
+        `con ${formatRating(abajo.summary.avg)} en ${abajo.summary.minutes}′ (${resta(arriba.summary.avg, abajo.summary.avg)} menos). ` +
         /* 08/11/2026 (jueces): que la lectura acabe en una acción. 16/11:
-           y la acción, a un toque con el jugador ya elegido. */
-        `Qué hacemos: ver en vídeo sus 3 últimos partidos y fijar con él una acción para la semana.`}
+           y la acción, a un toque con el jugador ya elegido. 07/12: con su nombre. */
+        `Qué hacemos con ${nombreVisible(abajo.player.nombre)}: ver en vídeo sus 3 últimos partidos y fijar con él una acción para la semana.`}
       <span className="mt-2 flex flex-wrap items-center gap-1.5">
         <EnlacesJugador
           jugador={{ id: abajo.player.id, nombre: abajo.player.nombre }}
@@ -1524,7 +1545,8 @@ function lecturaLineas(
   const orden = [...firmes].sort((a, b) => b.value - a.value);
   const arriba = orden[0];
   const abajo = orden[orden.length - 1];
-  const salto = arriba.value - abajo.value;
+  /* 07/12/2026: con las cifras que se ven (un decimal). */
+  const salto = visible(arriba.value) - visible(abajo.value);
 
   if (salto < 0.3) {
     return `Las líneas van a la par (de ${formatRating(abajo.value)} a ${formatRating(arriba.value)}): ninguna tira del equipo hacia abajo.`;
@@ -1540,7 +1562,7 @@ function lecturaLineas(
 
   return (
     `«${abajo.name}» (${base(abajo)}), ${formatRating(abajo.value)} de nota: la línea más baja, ` +
-    `${formatRating(salto)} por debajo de «${arriba.name}» (${formatRating(arriba.value)}; ${base(arriba)}).`
+    `${resta(arriba.value, abajo.value)} por debajo de «${arriba.name}» (${formatRating(arriba.value)}; ${base(arriba)}).`
   );
 }
 
@@ -1561,7 +1583,7 @@ function ultimoPartido(
 
   return (
     `Último partido (${ultimo.label}): ${formatRating(ultimo.avg)} con ${ultimo.rated} valorados, ` +
-    `${formatRating(Math.abs(delta))} ${delta < 0 ? "por debajo" : "por encima"} de la media ${formatRating(media)}; ` +
+    `${resta(ultimo.avg, media)} ${delta < 0 ? "por debajo" : "por encima"} de la media ${formatRating(media)}; ` +
     `un solo partido es tendencia, no un cambio de nivel.`
   );
 }

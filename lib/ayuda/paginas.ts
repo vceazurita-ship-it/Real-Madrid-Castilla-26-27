@@ -178,6 +178,26 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): repaso de los jueces · tramo, Partido en el campo y Posesión por zonas",
+        filas: [
+          { que: "Una línea por tramo", es: "Con un tramo elegido, bajo la pista sale una frase con sus cifras («Del 60′ al 75′: 31 % de balón; 3 remates nuestros y 2 suyos; xG 0,10-0,06») y el método va plegado en «Cómo se cuenta ▾». Con el partido completo, la línea de siempre", cuenta: "Opta, las filas del partido cortadas en el tramo (las mismas del cara a cara y del campo): Poss%, ShtIncBl y ExpG de cada equipo. components/data/TramoOpta.tsx (lecturaDelTramo) y MinutoPartido.tsx" },
+          { que: "Tendencia en el tramo", es: "En el campo de Opta, una cifra del tramo con menos de 15 acciones de base sale con la chapa atenuada, borde discontinuo y «+95 % · tendencia»: no se lee como hecho. Debajo del campo, una línea lo explica", cuenta: "Base de cada cifra en el tramo: el propio recuento en las cuentas (pases, toques en el área, ocasiones…), los remates en el xG, los goles y los remates a puerta, y el denominador en las tasas (pases para el acierto, pases de los dos para la posesión, duelos, aéreos y acciones defensivas para el PPDA). lib/data-analisis/minuto-a-minuto.ts (BASE_TRAMO = 15, esTendenciaTramo)" },
+          { que: "«Partido entero»", es: "Con un tramo elegido, lo que sigue siendo del partido entero lleva una etiqueta ámbar fija «Partido entero»: las tres claves, la lectura de arriba del cara a cara («Creamos 0,4 de xG…»), los remates del rival por zonas y el dibujo 3D" },
+          { que: "El 3D sigue al tramo", es: "Con un tramo, la frase del 3D cuenta ese tramo («Del 60′ al 75′, el Jaén pisó campo rival el 64 %; en el partido entero, nosotros el 55 %») y su base (acciones en campo rival de los dos en esos minutos; con menos de 15, tendencia). El dibujo 3D recorre el partido entero y lo dice. Antes decía «tramo final (desde el 75′)» con cualquier tramo", cuenta: "El mismo retrato del 3D (lib/opta-retrato.ts) entre los dos minutos del tramo pasados al eje del 3D (territorioEntre de lib/partido-frases.ts)" },
+          { que: "Remates del rival por zonas", es: "Las celdas sin remates dicen 0 (antes un guion); sin media de la temporada, la celda queda vacía" },
+          { que: "Lo mejor y lo peor del campograma", es: "La frase de debajo del campo de Wyscout sólo nombra «lo mejor» o «lo peor» con más de un 5 % de diferencia sobre la referencia; si nada mejora más de un 5 %, dice sólo lo peor (antes salía de lo mejor «juego en el último tercio, +1 %»)", cuenta: "lib/data-analisis/campograma.ts (lecturaDeMomento)" },
+          { que: "¿Qué toca en el microciclo?", es: "Cada tarea se ata a la cifra que más se aleja de su media en el sentido malo (va primero la que más se aleja), y una cifra a menos de un 5 % de su media no propone tarea: con el xG concedido igual a la media ya no sale la de defensa del área", cuenta: "Opta: duelo aéreo (nuestra media), centros del rival y xG concedido (lo que nos hacen en los otros partidos). Distancia = (cifra − media) / media" },
+          { que: "Partido en el campo: un solo selector", es: "En /data-analisis?area=campo el partido se elige en «Qué se mira» (con «Nuestra temporada entera»); el desplegable «Partido» de los filtros ya no sale ahí (eran dos selectores de lo mismo y, si se usaban los dos, «nuestra media» quedaba con un solo partido). Si se venía con un partido elegido de otra área, abre en él", cuenta: "app/data-analisis/page.tsx: el campograma va con todos nuestros partidos del filtro (temporada, competición, sistema)" },
+          { que: "Partido en el campo: rótulos y enlaces", es: "Encima de los dos campos, «Opta y Wyscout cuentan distinto: no se mezclan las cifras». La tarjeta de Opta se titula con la fuente y el tramo («Opta · tramo del 60′ al 75′» u «Opta · partido completo»); el bloque de Wyscout, «Wyscout · el partido frente a nuestra media» (antes «Con balón», que salía tres veces seguidas). Los campos dicen quién juega, cuándo y la fuente: «Castilla vs Real Jaén · 06/12/2026 (Wyscout)» y «… (Opta)», con el resultado al lado (también en El partido). Con un partido elegido, a un toque: el post de ese partido, la ficha del rival y su balón parado" },
+          { que: "Comparar con", es: "Sólo los equipos de la competición elegida; con «Todas», los de nuestra liga (la competición en la que más partidos tenemos). Antes salían Valencia, Girona o Elche de pretemporada o de Copa" },
+          { que: "Jornada incompleta", es: "El sello de arriba es una línea neutra («Datos hasta la J15 · Real Jaén · 06/12») con una pastilla discreta «jornada incompleta ▾» que, al tocarla, dice qué falta", cuenta: "components/data/SelloJornada.tsx (plegado)" },
+          { que: "Posesión por zonas: cabecera y equipo", es: "Con «Posesión por zonas» abierta, la pastilla encendida del bloque y el título dicen «Posesión por zonas» (antes «Partido en el campo»). En «Equipo», el Castilla sale una vez (fuera la etiqueta repetida de al lado) y los dos grupos llevan rótulo («Primera RFEF · grupo del Castilla» y «… el otro grupo»). Debajo, a un toque: ficha y ABP del equipo elegido y el post de su partido contra nosotros (con el Castilla, el post del último partido)" },
+          { que: "Posesión por zonas: lectura", es: "«Tiene el balón el 59 % del tiempo: 6.º de 40 en posesión» (antes «la categoría, 50 %», que no dice nada). El titular no mira las dos áreas, donde pesa el balón de los porteros (saques y blocajes), y una nota lo dice; si hay empate en la diferencia, nombra las zonas empatadas (hasta tres) o la más adelantada. Lo que redondea a 0 sale «=» (no «−0 pts»). Con menos de 10 minutos de balón entre los dos en una zona, «tendencia» y el color atenuado", cuenta: "Puesto: su % de posesión (los partidos marcados) contra el de cada equipo de opta:posesion-liga con 3 partidos o más; con partidos sueltos marcados lo dice" },
+          { que: "Posesión por zonas: secuencias", es: "En «Cómo acaban», cifra en todos los trozos del 5 % o más (en los estrechos, sólo el número). En «De dónde a dónde van», una línea dice la flecha más gruesa («5,0 por partido, del tercio propio por la izquierda al tercio medio por la izquierda»)" },
+          { que: "Vídeo del tramo", es: "No hay aún botón «Ver estos minutos en vídeo»: ni Coding ni el enlace de Hudl aceptan un minuto en la dirección" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): minuto a minuto, por tramos",
         filas: [
           { que: "Dónde está", es: "El partido (/data-analisis?area=post) → «El partido, cara a cara»: encima del cara a cara y del campo de Opta, una pista del 0′ al final, con las dos partes y su añadido, y dos pulgares: DESDE y HASTA. Por defecto, 0′ → final (partido completo, las cifras oficiales de siempre). Al mover cualquiera de los dos, el cara a cara y el campo (con balón y sin balón) enseñan sólo las cifras de esos minutos, para los dos equipos (p. ej. del 60′ al 75′). Arriba se lee el tramo y su marcador: «Del 60′ al 75′ · 0-0 en el tramo · partido Castilla 0-0 Jaén»", cuenta: "components/data/MinutoPartido.tsx (la pista) y lib/data-analisis/minuto-a-minuto.ts (las cuentas), con la lectura de la Sala de partido (lib/sala/modelo.ts: partidoDe, cifrasEntre, relojDeT, inicioParte). Sale del evento a evento de Opta (opta:directo:<partido>), el mismo documento que el relieve: se baja una vez para los dos. Si el directo aún no tiene el partido, no sale la pista" },
@@ -187,7 +207,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Qué cifras van por tramo", es: "Goles, xG, remates y a puerta, toques en el área, pases y acierto, acierto en el último tercio, ocasiones creadas, centros, córners, recuperaciones y recuperaciones altas, pérdidas en campo propio, posesión, PPDA, duelos y aéreos ganados, y lo de en contra (goles, xG y remates). Sólo con el partido completo (se ocultan al mover): secuencias que acaban en el último tercio, pases por secuencia, balones al hueco y balones largos", cuenta: "Las cuentas: lo acumulado al HASTA menos lo acumulado al DESDE. Lo acumulado de xG, remates, toques en el área, pases, recuperaciones y recuperaciones altas es la suma de los tramos oficiales de 5′ de Opta ya cerrados más, del tramo abierto, la parte ya jugada según los eventos; lo del resto, lo contado en los eventos por la razón oficial / contado del partido entero. Los enteros se redondean en lo acumulado, así la 1.ª parte más la 2.ª da exactamente la cifra oficial. Las tasas se rehacen con el numerador y el denominador del tramo (no restando porcentajes), llevadas a la oficial con la razón del partido entero; sin muestra no salen: acierto con menos de 10 pases, PPDA con menos de 4 acciones defensivas, duelos con menos de 6 ganados entre los dos, aéreos con menos de 4. Posesión, duelos y aéreos se reparten entre los dos (suman el 100 %): el reparto del tramo con la diferencia del partido entero frente a la oficial. Con el partido completo no se usa nada de esto: la oficial tal cual" },
           { que: "La media con un tramo", es: "La raya de la media en el cara a cara y el color del campo van en proporción a los minutos del tramo: en las cuentas (remates, xG, pases…), la media de los otros partidos por minutos del tramo / minutos del partido; en las tasas (acierto, posesión, PPDA), la media tal cual. La frase de lectura de arriba sigue siendo del partido entero" },
           { que: "Wyscout", es: "«Partido en el campo» de Wyscout no tiene datos por minuto: con un tramo elegido dice «Wyscout: partido completo (no da minutos); lo de Opta, del 60′ al 75′»" },
-          { que: "También en Nuestro equipo → Partido en el campo", es: "En /data-analisis?area=campo, con un partido elegido en «Qué se mira» (por defecto, el último), encima del campograma de Wyscout sale «El partido en Opta, por tramos»: la misma pista de tramo y el campo de Opta de ese partido (con balón y sin balón). Con el partido completo, el campo de Opta con sus cifras oficiales y el de Wyscout como siempre; con un tramo, el de Opta cuenta sólo esos minutos y una línea dice «Wyscout: partido completo (no da minutos); lo de Opta, del X′ al Y′». Con «Nuestra temporada entera» no sale. Si Opta no tiene ese partido, tampoco", cuenta: "El partido de Wyscout se casa con el de Opta como en «El partido» (lib/post-partido.ts, emparejaPartidos: rival y fecha más cercana, 4 días como mucho). Las mismas piezas y cuentas: components/data/TramoOpta.tsx (TramoOptaDelPartido) y lib/data-analisis/minuto-a-minuto.ts. El tramo también va en la dirección (?desde=, ?min=)" },
+          { que: "También en Nuestro equipo → Partido en el campo", es: "En /data-analisis?area=campo, con un partido elegido en «Qué se mira» (por defecto, el último), encima del campograma de Wyscout sale la tarjeta de Opta por tramos («Opta · partido completo» u «Opta · tramo del 60′ al 75′»): la misma pista de tramo y el campo de Opta de ese partido (con balón y sin balón). Con el partido completo, el campo de Opta con sus cifras oficiales y el de Wyscout como siempre; con un tramo, el de Opta cuenta sólo esos minutos y una línea dice «Wyscout: partido completo (no da minutos); lo de Opta, del X′ al Y′». Con «Nuestra temporada entera» no sale. Si Opta no tiene ese partido, tampoco", cuenta: "El partido de Wyscout se casa con el de Opta como en «El partido» (lib/post-partido.ts, emparejaPartidos: rival y fecha más cercana, 4 días como mucho). Las mismas piezas y cuentas: components/data/TramoOpta.tsx (TramoOptaDelPartido) y lib/data-analisis/minuto-a-minuto.ts. El tramo también va en la dirección (?desde=, ?min=)" },
         ],
       },
       {
@@ -864,6 +884,23 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Opta, evento a evento, de los 40 equipos de Primera RFEF (los dos grupos): opta:abp-eventos (cada córner y falta), opta:remates (cada remate con xG), opta:partidos (partidos jugados) y, sólo del Castilla, opta:castilla-eventos (despejes, recuperaciones y transiciones). Cada evento viene dos veces en Opta y se lee deduplicado (lib/opta-eventos.ts). La jornada de nuestros partidos sale del calendario de BeSoccer (castilla:calendario, ±2 días). Cuentas en lib/abp-informe/; umbrales medidos con scripts/abp-informe-medir.mjs. Cotejado: córners y córners con remate de los 40 equipos idénticos a Corners y CrnrsLeadingShot de Opta.",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026, quinta ronda de jueces)",
+        filas: [
+          { que: "Qué hacer, con la métrica que lo sostiene", es: "Cada orden sale del dato que la pide y no hay dos que digan lo mismo. El primer contacto del córner y el remate de cabeza van en una sola orden, y las zonas salen de dónde cae y se remata de verdad el córner directo (bloque 3), no «primer palo» a ojo: hoy «el punto de penalti (23 de 42, 3 rematados) y el área chica (13, 1 rematado)»", cuenta: "Castilla hasta la J15: rematar 1 de cada 4 córners, la mediana de la categoría: hoy 11 % (8 de 73) → objetivo 25 % (las otras filiales, 25 %); de cabeza dentro del área, hoy 35 % (9 de 26) → objetivo 45 %, la mediana" },
+          { que: "Objetivos con fuente y en la misma unidad", es: "Ningún objetivo a ojo («1 de cada 5»): sale de la mediana de la categoría o de la media de las filiales, con la cifra dicha, y va como «hoy 67 % (8 de 12) → objetivo 82 %»" },
+          { que: "Falta a 35 m o menos", es: "La orden de centrar en vez de jugar en corto lleva «tendencia» con menos de 25 casos y «muestra corta» con menos de 10 por lado (hoy 8 centradas y 4 en corto). El titular de faltas también dice «tendencia: N casos» en lo que tiene menos de 25" },
+          { que: "El rechace", es: "Su objetivo ya no es «recuperar 1 de cada 5 despejes» (esas recuperaciones sólo se saben del Castilla: no hay con quién compararlas). Sale de la mediana de la categoría en remate de segunda jugada, y sólo si quedamos 3 puntos por debajo o en el percentil 25 o menos", cuenta: "Hoy el Castilla está en el 10,7 % frente a una mediana del 11,7 % (percentil 36): no hay orden. El 2 de 47 sigue en el bloque de segunda jugada" },
+          { que: "Al pie de «Qué hacer»", es: "Tres enlaces: ABP del rival, Microciclo de ABP y Pizarra de ABP. No salen en el PDF" },
+          { que: "Rematadores", es: "El titular nunca cita a quien tiene 1 remate: sale el de más xG con 3 remates o más (o, si nadie llega, el que más remata), y el de 1 o 2 remates con más xG va detrás como tendencia: «Dani Meso es quien más peligro saca: 0,36 xG en 9 remates (Lamini Fati, 0,37 xG en 1 remate: tendencia)». En la tabla, el xG de los de menos de 3 remates va atenuado con «tendencia», y al lado del nombre un acceso a su seguimiento" },
+          { que: "Lanzadores de falta", es: "Tiro directo (cuántos a puerta) y centro (cuántos rematados) por separado: antes «Remat.» los sumaba y Meso salía con un 83 %; ahora 1 de 3 tiros a puerta y 2 de 3 centros rematados. Con menos de 8, el recuento sin porcentaje. En el móvil, una tarjeta por lanzador (también en los de córner)" },
+          { que: "Las tres distancias", es: "Una línea bajo el titular de faltas explica 45 / 40 / 35 m: hasta dónde un centro o una jugada en corto aún buscan gol, y a 35 m o menos, donde se dan las dos, se compara centrar con jugar en corto" },
+          { que: "El cuadre del remate", es: "«16 de 26 remates dentro del área (fuera, los 14 de las faltas de tiro directo: 13 tiros y 1 remate de su rechace)». El que faltaba en 40 − 13 = 27 es ese rechace, que va con su falta" },
+          { que: "Dónde cae, sin contradicción", es: "El campo del bloque 3 dice «reflejados a la derecha: 24 desde la izquierda y 18 desde la derecha», como la tabla por lado del bloque 2" },
+          { que: "Vídeo", es: "«Los córners rematados, en vídeo · con vídeo: 3 de 8», y debajo los que aún no tienen corte, con jornada, rival, minuto y rematador. Lo mismo con las faltas rematadas en el bloque 4" },
+          { que: "Segunda jugada", es: "El titular abre con la cifra: «2 de 47 · 4 %: los despejes del rival tras nuestro saque que recuperamos en su campo en 10 s»; la cifra grande, «2 de 47»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026, tarde)",
         filas: [
@@ -1620,6 +1657,16 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Hoja JUGADORES, y las fotos desde Supabase.",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026, revisión de expertos)",
+        filas: [
+          { que: "La misma media que /ratings", es: "«Media de sus últ. 3 notas» sale de la misma función y la misma temporada que /ratings (lib/ratings/compute.ts: sin los partidos ocultos, como el amistoso, ni los futuros, y por el ID vigente de cada jugador). Antes Thiago Pitarch salía con 7,3 aquí y 7,8 en /ratings.", cuenta: "Media simple (no ponderada por minutos) de sus 3 últimas notas" },
+          { que: "Fuente pendiente en la lista", es: "Si jugó nuestro último partido y a Wyscout (u Opta) aún le falta, su tarjeta lo dice junto a los minutos («⌛ Wyscout pendiente», con el partido al pasar el ratón), antes de abrir la ficha. La misma respuesta que el aviso de arriba (lib/fuentes-al-dia.ts)." },
+          { que: "La fuente, una vez", es: "«Minutos y notas de cada ficha: Valoraciones (minutos de Opta; la nota, del cuerpo técnico), hasta el 6/12, contra Real Jaén», encima de «Cómo se lee cada ficha». Las tarjetas ya no repiten «· Valoraciones»." },
+          { que: "Seguimiento ›", es: "En cada tarjeta de campo del Castilla, junto a «Ficha», su Dashboard de seguimiento con él ya elegido, sin pasar por «Más»." },
+          { que: "Titular del gráfico", es: "«7 con ficha de scout a atender; de los 7, el mejor valorado es Roberto (7,0)»: el mejor de esos, no de la plantilla." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
         filas: [
           { que: "Minutos de Valoraciones, de Opta", es: "«810′ de 1080′ · Valoraciones»: los minutos, titularidades, goles, asistencias y tarjetas de Valoraciones salen ahora de Opta (BeSoccer dejó de servir la ficha del partido el 02/12)", cuenta: "scripts/valoraciones-opta.mjs cada noche: Min, GS, Goal, Ast y tarjetas del directo de cada partido; 90′ de tope" },
@@ -2052,6 +2099,16 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Supabase (tabla match_ratings, temporada 2026-2027); los partidos, de la hoja del calendario (la misma que Planes de partido). Minutos, titularidad, goles, asistencias y tarjetas los rellena cada noche Opta (scripts/valoraciones-opta.mjs, con el directo de cada partido; BeSoccer sólo de reserva); la nota, las áreas y el comentario, sólo el cuerpo técnico.",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026, revisión de expertos)",
+        filas: [
+          { que: "De dónde sale cada cosa", es: "Bajo el título: minutos, goles, asistencias y tarjetas, de Opta, hasta el último partido volcado (con su fecha y rival); la nota, del cuerpo técnico. Fuera las píldoras de partidos, jugadores y media, que repetían la tarjeta «Media del equipo»." },
+          { que: "Restas que cuadran", es: "Las diferencias de las lecturas y de la progresión se hacen con las cifras redondeadas que se ven: «Rachad, con 4,5 (3,0 menos)» frente a 7,5; «Último partido 5,7, 0,4 por debajo de la media 6,1»; en Progresión, «+0,1 de 6,2 a 6,3».", cuenta: "Cada cifra a un decimal (como se pinta) y después la resta" },
+          { que: "Tend.", es: "En la cabecera de la columna, «3 últ. / 3 ant.»: compara sus 3 últimas notas con las 3 anteriores. El Podio de la forma (5 últimos) lo recuerda: se puede estar en forma y bajar." },
+          { que: "Misma población", es: "El gráfico de nota y minutos dice cuántos son de campo y cuántos porteros («16 de 21 con 4+ PJ (15 de campo y 1 portero)») y la tarjeta de la mejor media, «el mejor de los 15 de campo (16 con el portero, los del gráfico)»." },
+          { que: "Las medias, las de la ficha", es: "Sin los partidos ocultos (el amistoso) y por el ID vigente de cada jugador: la misma cuenta que la ficha individual (lib/ratings/compute.ts, temporadaQueCuenta). La «Qué hacemos» de la lectura nombra al jugador." },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026)",
         filas: [
@@ -2497,6 +2554,19 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026, revisión de expertos): cifras que cuadran",
+        filas: [
+          { que: "Ancho de una línea", es: "Sólo con 3 jugadores o más en esa línea: con un doble pivote, la distancia entre dos jugadores no es un ancho (el Jaén salía con «ancho del medio 5 m · suele 42 m»). Y el «suele» sólo se compara si hoy la línea tiene el mismo número de jugadores que de media en sus partidos; si no, ni la cifra ni la diferencia: es otro dibujo. Con la cifra, cuántos jugadores tiene la línea.", cuenta: "Jugadores de la línea hoy = media redondeada de sus 5 últimos partidos de Opta" },
+          { que: "Diferencias con «suele»", es: "Se restan las cifras ya redondeadas que se ven: 43 m frente a 38 m es +5 m (antes salía +4 m, con decimales)." },
+          { que: "La frase de cada equipo", es: "«Hoy, con balón, lo que más se aparta de nuestra costumbre: …» nombra las dos medidas que más se separan de lo suyo (centrales, metros entre líneas, largo y anchos comparables), así cada equipo habla de lo suyo y no salen dos frases iguales.", cuenta: "De más a menos metros; centrales y distancias desde 2 m, largo y anchos desde 3 m" },
+          { que: "Centrales frente a primera línea", es: "Dos medidas distintas, cada una con su nombre: en Líneas y bloque, «Centrales (altura)» son sólo los centrales (sin laterales); en Estructura, «Primera línea · los que sacan el balón» es la altura de todos los que inician, y bajo ella se ve la de los centrales solos para comparar." },
+          { que: "Estructura: la base", es: "Bajo «Con balón, en salida y ataque», cuántas acciones con balón y de cuántos jugadores salen las cuatro alturas (en Cómo juega, cuántos partidos). Una altura con menos de 3 jugadores lleva «tendencia» (la primera línea de 2 es una salida de 2, no una muestra corta). La referencia del otro equipo se rotula «Castilla, mismo partido: 44 m»." },
+          { que: "Titular del empate", es: "Si el rival generó claramente más (0,4 de xG o más), el titular lo dice: «Castilla empató 0-0, pero Jaén tuvo más ocasiones (xG 1,03 frente a 0,44)»; ya no «lo da por bueno»." },
+          { que: "Duelos: una etiqueta", es: "Cada duelo lleva una sola etiqueta y lo previsto sólo la matiza: «Nos hacen daño, peor de lo previsto» (antes «Nos hacen daño · no aprovechamos la ventaja», que se contradecía)." },
+          { que: "Móvil: filas que se deslizan", es: "En «A un toque» y en «Ir a», mientras quede algo a la derecha, una flecha en el borde (al tocarla, la fila avanza) y el bloque que se ve siempre a la vista; al llegar al final, ni flecha ni difuminado." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): estructura con balón en cuatro alturas",
         filas: [
           { que: "Con balón: cuatro alturas", es: "De abajo arriba: primera línea (la que saca el balón; «salida de 2» y su ancho), segunda línea · base (los que dan el primer pase hacia delante), tercera altura (entre líneas y por fuera) y última altura (la punta). Cada una con su altura en metros desde su portería y la distancia a la anterior; arriba del campo, las flechas de una a otra; «Largo» va de la primera a la última", cuenta: "Por dónde juega cada uno con balón (la mediana de sus acciones con balón), no por su puesto: de atrás adelante, en cuatro grupos lo más juntos posible (primera de 2 a 5, segunda de 1 a 4). La altura de cada una es la media pesada por acciones. Sustituye a «Base» y «Punta»" },
@@ -2879,12 +2949,25 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026, tarde): comparar con su muestra",
+        filas: [
+          { que: "Media de pocas jornadas", es: "Con «Su media» (o la media del equipo) de menos de 3 jornadas, la tarjeta B lleva «tendencia · N jornada(s)» y la frase de arriba sale con la marca «Tendencia» y «es una pista, no una conclusión». La frase cita siempre la base: «(95′ frente a 95′ de 1 jornada)». La tarjeta B dice qué jornadas entran si son 3 o menos («1 jornada (J14)»)" },
+          { que: "Momentos cortos", es: "Un momento con menos de 10′ en A o en B sale atenuado y con «tendencia» bajo sus minutos (p. ej. tras robar 6′/7′, ABP en contra 4′/3′), y no entra en la frase de arriba. Debajo de cada %, las cifras de A y de B (m/min y HSR/min)" },
+          { que: "Acciones por 90′", es: "Junto a cada tasa, cuántas hizo cada uno («Presiones · 0 frente a 1»); con menos de 5 entre los dos, sin porcentaje. «Desmarques» dice que es la suma de rupturas, apoyos y desmarques laterales" },
+          { que: "La diferencia, en gris", es: "Azul y naranja son sólo A y B (barras y tarjetas). La diferencia va en tinta neutra: el signo dice si A hace más (+) o menos (−) y el fondo, más oscuro cuanto más se separa; la leyenda va junto al perfil por momentos. Más no es siempre mejor" },
+          { que: "Una raya común", es: "En «Métrica a métrica» y en las acciones, B va siempre a media barra y una raya marca ese nivel en el lado de A: si la barra de A la pasa, A hace más. Sin B (cero), escala propia" },
+          { que: "Ficha y seguimiento", es: "En la tarjeta del jugador A (y en la de B si es otro jugador), los enlaces a su ficha y a su seguimiento, con él ya elegido" },
+          { que: "Fuera de las cuentas", es: "En el selector, el jugador sin GPS fiable lleva «fuera de las cuentas», la misma razón que la cabecera de la pantalla" },
+          { que: "Qué no se ha hecho", es: "La línea «Qué hacemos» con «Llevar al microciclo» no está: ese botón vive dentro del post partido de Data análisis y no es una pieza que se pueda reutilizar aquí" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): comparar",
         filas: [
           { que: "Pestaña «Comparar»", es: "Un jugador (el de la jornada abierta) frente a su media en las jornadas que marques (por defecto, todas las demás con su GPS fiable; «Todas», «Últimas 3», «Últimas 5»), frente a él mismo en otra jornada o frente a otro jugador en la misma jornada o en otra. «El equipo»: la jornada abierta frente a la media de la temporada o frente a otra jornada, con el reparto del tiempo por fases", cuenta: "Sólo se bajan las jornadas elegidas (condicional:partido:<id>); qué jornadas tiene cada jugador con GPS fiable sale del índice (condicional:indice) sin bajarlas. El equipo = los de campo con GPS fiable" },
           { que: "Arriba, la lectura", es: "Una línea con lo que más se separa: metros por minuto en el partido, sin balón y con balón, y HSR. P. ej., J15: «Ángel Carvajal corrió un 8 % menos por minuto que su media · HSR −24 %» (su media = la J14)", cuenta: "Diferencia = (A − B) / B; por debajo del 3 %, «lo mismo» / «igual»" },
-          { que: "Perfil por momentos", es: "Partido, con balón, sin balón, tras robar, tras perder, ataque y defensa organizados, ABP a favor y en contra y juego detenido: la diferencia de metros/min y de HSR/min de A frente a B en cada uno, en azul (A más) o naranja (A menos), con los minutos de los dos. Tocando un momento se ve métrica a métrica", cuenta: "Los momentos que calcula el motor por jugador (scripts/condicional/gps-partido.mjs)" },
-          { que: "Métrica a métrica", es: "Barras enfrentadas (A a la izquierda, B a la derecha, misma escala) con la diferencia en %: metros, HSR, HMLD y explosiva por minuto (los metros, al pasar por encima); sprints, esfuerzos a alta intensidad, aceleraciones y frenadas por 90′; velocidad punta. Y las acciones por 90′: rupturas, desmarques, conducciones, repliegues, presiones y presión tras pérdida. Ej. J15, Alexis Ciria frente a Daniel Yáñez (66′ los dos): +20 % metros/min, HSR 13,0 frente a 5,5 m/min, 13,5 frente a 6,8 sprints por 90′", cuenta: "Siempre por minuto o por 90′ para que los minutos no engañen. La media de varias jornadas es metros totales entre minutos totales (no la media de medias); la punta, la media de sus puntas. El equipo, por minuto de jugador (y acciones por jugador de campo y 90′)" },
+          { que: "Perfil por momentos", es: "Partido, con balón, sin balón, tras robar, tras perder, ataque y defensa organizados, ABP a favor y en contra y juego detenido: la diferencia de metros/min y de HSR/min de A frente a B en cada uno, en gris con su signo (ver «La diferencia, en gris»), con los minutos de los dos. Tocando un momento se ve métrica a métrica", cuenta: "Los momentos que calcula el motor por jugador (scripts/condicional/gps-partido.mjs)" },
+          { que: "Métrica a métrica", es: "Barras enfrentadas (A a la izquierda, B a la derecha; B a media barra y una raya común a ese nivel en el lado de A) con la diferencia en %: metros, HSR, HMLD y explosiva por minuto (los metros, al pasar por encima); sprints, esfuerzos a alta intensidad, aceleraciones y frenadas por 90′; velocidad punta. Y las acciones por 90′: rupturas, desmarques, conducciones, repliegues, presiones y presión tras pérdida. Ej. J15, Alexis Ciria frente a Daniel Yáñez (66′ los dos): +20 % metros/min, HSR 13,0 frente a 5,5 m/min, 13,5 frente a 6,8 sprints por 90′", cuenta: "Siempre por minuto o por 90′ para que los minutos no engañen. La media de varias jornadas es metros totales entre minutos totales (no la media de medias); la punta, la media de sus puntas. El equipo, por minuto de jugador (y acciones por jugador de campo y 90′)" },
           { que: "Lo que no se compara", es: "Un momento con menos de 2′ en cualquiera de los dos lados (sale «sin muestra» y se dice en una línea con sus minutos) y un jugador con el GPS no fiable en esa jornada (se dice por qué). P. ej., el ABP en contra de la J15 (1,7′)" },
         ],
       },
@@ -3800,6 +3883,18 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026, revisión de expertos): fuentes de hoy y bases dichas",
+        filas: [
+          { que: "Base de «Dónde hacerles daño»", es: "Los minutos y partidos de cada jugador salen ya de Opta (opta:jugadores-partidos, su temporada con este equipo), con la fecha del último partido contado: «1150′ en Opta · 13 partidos (hasta el 06/12)». Sin él en Opta, BeSoccer dicho con su fecha («hasta el 01/12», bloqueado desde el 02/12) y, si tampoco, Wyscout." },
+          { que: "Amarillas y otras cifras «por 90′»", es: "Con su unidad y su base: «Amarillas: 0,4 por 90′ · 5 en 1150′» (los minutos, los de Wyscout, con los que sale el «por 90′»)." },
+          { que: "Quién marca sus goles", es: "Antes «Le hacen los goles». La base dice la fuente con su fecha: «BeSoccer hasta el 01/12 y Opta después, hasta el 06/12» (desde el 02/12 los partidos los pone Opta)." },
+          { que: "Caras nuevas", es: "Cada bloque con su base: «En sus 2 últimos: 90′ en 1 partido · Opta» y «Por 90′ en la temporada · Opta», con los minutos en la cabecera de su columna («Suyo (153′)», «Media central (270′+)»). Con menos de 270′ en la temporada, sello «muestra corta», nada en negrita y la frase dice de quién es: «Muestra corta: Tachi lleva 153′ esta temporada…»." },
+          { que: "Ya no están", es: "El número junto a la foto es su dorsal, y se dice en la cabecera del bloque." },
+          { que: "Cómo sale con balón ›", es: "En «El once de un vistazo», junto a «Ver en el campograma», lleva a Cómo juega con el rival ya elegido y baja solo a su Estructura (cuatro alturas con balón y bloques sin balón)." },
+          { que: "Plan de partido en el móvil", es: "En la fila de accesos del rival, el Plan de partido (con su jornada) queda a la vista también en el móvil, junto a los vídeos; el resto sigue en «Más»." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
         filas: [
           { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
@@ -4172,6 +4267,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Con balón: cuatro alturas", es: "De abajo arriba: primera línea (la que saca el balón; «salida de 2» y su ancho), segunda línea · base (los que dan el primer pase hacia delante), tercera altura (entre líneas y por fuera) y última altura (la punta). Cada una con su altura en metros desde su portería y la distancia a la anterior; arriba del campo, las flechas de una a otra; «Largo» va de la primera a la última", cuenta: "Por dónde juega cada uno con balón (la mediana de sus acciones con balón), no por su puesto: de atrás adelante, en cuatro grupos lo más juntos posible (primera de 2 a 5, segunda de 1 a 4). La altura de cada una es la media pesada por acciones. Sustituye a «Base» y «Punta»" },
           { que: "Cambios con pocos minutos", es: "Se pintan donde jugaron, en tenue y con borde de puntos, pero no deciden las alturas, las líneas ni la base. En el Castilla-Jaén, Fortuny (23′, 8 acciones con balón) caía a 35 m, por detrás de los centrales, y él solo era «la base»", cuenta: "Cuentan los que tienen al menos un cuarto de la mediana de acciones del equipo (12 como poco), 10 con balón y 30 minutos" },
+          { que: "Revisión de los expertos (07/12/2026)", es: "El encabezado dice «Con balón, en salida y ataque» y su base (los partidos de Opta que entran). Una altura con menos de 3 jugadores lleva «tendencia» (la primera línea de 2 no: es una salida de 2). «Primera línea · los que sacan el balón» lleva debajo la altura de los centrales solos, la que da Líneas y bloque, para que no parezcan dos cifras de lo mismo. Desde la ficha del rival (/rivals, «El once de un vistazo»), «Cómo sale con balón ›» trae aquí y baja sola a la estructura (#estructura-rival)." },
         ],
       },
       {
@@ -5191,6 +5287,18 @@ export const AYUDAS: AyudaDePagina[] = [
       "El calendario de Primera RFEF grupo 2 viaja con la aplicación —38 jornadas que no cambian—. Los pronósticos los escribe cada uno aquí y viven en el documento «quiniela» de Supabase. Los resultados salen de Opta (los partidos que el directo o el repaso de la mañana ya guardaron); BeSoccer sólo de reserva para los que Opta no tenga; o los pone alguien a mano. No salen de ninguna hoja.",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026, revisión de expertos)",
+        filas: [
+          { que: "Ranking en el móvil", es: "A 390 px la columna de acierto se cortaba: ahora el %, la distancia al líder y su barra van bajo el nombre, con los aciertos y las jornadas ganadas." },
+          { que: "Distancia al líder", es: "Con los mismos partidos jugados, en aciertos («−1 acierto»); si juega menos partidos (entró más tarde), en puntos de porcentaje con las cifras que se ven («−7 puntos»: 45 % frente a 52 %), porque los aciertos no son comparables.", cuenta: "Puntos = % del líder redondeado − su % redondeado" },
+          { que: "Última jugada con aplazados", es: "Bajo «Última jugada · J15», cuántos partidos tienen resultado y cuántos están aplazados («7 de 9 jugados · 2 aplazados»): por eso «3 de 7»." },
+          { que: "De dónde salen los resultados", es: "En la cabecera del ranking (y en Los partidos, sin sesión): «Resultados de Opta · actualizado el sáb 6 a las 18:54», de la jornada con resultados más reciente." },
+          { que: "Cierre comprobable", es: "«Cierra el vie 11 a las 12:00 · faltan 3 d 17 h» (antes «faltan 3 días»)." },
+          { que: "Nombres", es: "«A. Isla, M. Chena y V. Cea» (antes «A. Isla y M. Chena y V. Cea»)." },
+          { que: "Un acceso por equipo", es: "En Los partidos, cada equipo lleva un solo «Rival ›» a su ficha con el rival ya elegido (?rival=ID); sus goles, su balón parado, Cómo juega y el plan están dentro. Fuera «Sus goles · ABP · Análisis · Plan J37» repetidos 18 veces." },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
         filas: [

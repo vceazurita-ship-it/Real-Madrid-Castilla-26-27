@@ -119,7 +119,7 @@ import { MINUTOS_TENDENCIA, cifraConUnidad, deCadaDiez, jerarquiaDelOnce, lectur
 import { conTildes } from "@/lib/rivals/tildes";
 import { fraseDeDano, nombrePropio, ordenDelDuelo } from "@/lib/rivals/dano";
 import { dueloQueDecide, seDecideEnContra } from "@/lib/duelos";
-import { mismoNombreRival } from "@/lib/rivals/rival-en-curso";
+import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
@@ -132,7 +132,7 @@ import { ResumenDelOnce, type FichaResumen, type LineaResumen } from "@/componen
 import ResumenesRival from "@/components/rivals/ResumenesRival";
 import { SeccionGolesDelRival } from "@/components/rivals/GolesDelRivalEnVideo";
 import { Revulsivos } from "@/components/rivals/Revulsivos";
-import { CarasNuevas, useCarasNuevas } from "@/components/rivals/CarasNuevas";
+import { CarasNuevas, useCarasNuevas, useMinutosOpta } from "@/components/rivals/CarasNuevas";
 import { AmenazaXT } from "@/components/rivals/AmenazaXT";
 import { PlanoLaterales } from "@/components/rivals/PlanoLaterales";
 import { cuadranteDe, CUADRANTES } from "@/lib/rivals/laterales-plano";
@@ -3350,6 +3350,12 @@ export default function RivalPlayersPage() {
   /* Los duelos del partido, la misma cuenta que /duelos y el Plan: su orden manda sobre la de las etiquetas (16/11/2026, ronda 18). */
   const { datos: duelosDelRival, listo: duelosListos } = useDuelosClaveConEstado(selectedTeam);
 
+  /* 07/12/2026 (jueces): la base de minutos y partidos de «Dónde hacerles daño», de Opta (BeSoccer, bloqueado desde el 02/12, queda de reserva y dicho). */
+  /* «Cómo sale con balón ›» de El once de un vistazo: su Estructura en Cómo juega, con el rival ya elegido (07/12/2026, jueces). */
+  const comoJuegaEstructura = `${conRivalEnUrl("/scout-rival-collective", { equipo: selectedTeam, id: enfrentamientoDe(ordenRivales, selectedTeam)?.id ?? "" })}#estructura-rival`;
+  const plantillaParaMinutos = useMemo(() => players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam), [players, selectedTeam]);
+  const minutosOpta = useMinutosOpta(selectedTeam, plantillaParaMinutos, idDeJugador);
+
   const danoDelRival = useMemo(() => {
     if (!perfilesRival || analistaLeidoDe !== selectedTeam || !duelosListos) return [];
 
@@ -3373,12 +3379,16 @@ export default function RivalPlayersPage() {
         */
         const puestoHoja = getSlot(String(p["POSICIÓN"] ?? ""))?.slot.label ?? "";
         const temporada = statsDoc ? highlightSeason(findStats(statsDoc, p)?.temporadas ?? [], statsDoc.temporada) : null;
+        const deOpta = minutosOpta.porFicha.get(idDeJugador(p));
+        const hastaOpta = /^\d{4}-\d{2}-\d{2}/.test(minutosOpta.ultimo) ? ` (hasta el ${minutosOpta.ultimo.slice(8, 10)}/${minutosOpta.ultimo.slice(5, 7)})` : "";
         const base =
-          temporada && temporada.minutos > 0
-            ? { minutos: temporada.minutos, partidos: temporada.partidos, fuente: " en BeSoccer" }
-            : perfil && perfil.minutos > 0
-              ? { minutos: Math.round(perfil.minutos), partidos: perfil.partidos, fuente: " en Wyscout" }
-              : null;
+          deOpta && deOpta.minutos > 0
+            ? { minutos: deOpta.minutos, partidos: deOpta.partidos, fuente: " en Opta", hasta: hastaOpta }
+            : temporada && temporada.minutos > 0
+              ? { minutos: temporada.minutos, partidos: temporada.partidos, fuente: " en BeSoccer", hasta: " (hasta el 01/12)" }
+              : perfil && perfil.minutos > 0
+                ? { minutos: Math.round(perfil.minutos), partidos: perfil.partidos, fuente: " en Wyscout", hasta: "" }
+                : null;
 
         /* 18/11/2026 (jueces): el titular, con el puesto de su once (Palmberg, pivote), el mismo de «El once de un vistazo» y Scout individual. */
         const bloqueDelOnce = bloquesDelDibujo.find((b) => b.key === titularesEnSuHueco.asignados[playerKey(p)]);
@@ -3398,10 +3408,12 @@ export default function RivalPlayersPage() {
             /* Un porcentaje con sus intentos (17/11/2026, jueces): «50 % · 10 de 20», y con menos de 15, tendencia. */
             const intentos = rasgo.unidad === "porcentaje" && rasgo.intentos ? rasgo.intentos : 0;
             const deIntentos = intentos ? ` · ${Math.round((rasgo.valor * intentos) / 100)} de ${intentos}${intentos < 15 ? ", tendencia" : ""}` : "";
-            return `${rasgo.nombre.replace(/\s*%$/, "")}: ${valor}${rasgo.unidad === "porcentaje" ? " %" : ""}${deIntentos}${rasgo.casos != null ? ` (${Math.round(rasgo.casos)} en la temporada)` : ""}${rasgo.mejorAlto ? "" : " (menos es mejor)"} · peor que ${Math.min(9, Math.max(1, Math.round((100 - rasgo.percentil) / 10)))} de cada 10 de su puesto (Wyscout)`;
+            /* 07/12/2026 (jueces): la unidad, siempre: «0,4 por 90′ · 5 en 1150′» (los minutos, los de Wyscout, con los que sale el «por 90′»). */
+            const porNoventa = rasgo.casos != null ? ` por 90′ · ${Math.round(rasgo.casos)} en ${Math.round(perfil?.minutos ?? 0).toLocaleString("es-ES")}′` : "";
+            return `${rasgo.nombre.replace(/\s*%$/, "")}: ${valor}${rasgo.unidad === "porcentaje" ? " %" : ""}${deIntentos}${porNoventa}${rasgo.mejorAlto ? "" : " (menos es mejor)"} · peor que ${Math.min(9, Math.max(1, Math.round((100 - rasgo.percentil) / 10)))} de cada 10 de su puesto (Wyscout)`;
           })(),
           cruzan: debilidades.length > 0 && flojos.length > 0,
-          base: base ? `${base.minutos}′${base.fuente} · ${base.partidos} ${base.partidos === 1 ? "partido" : "partidos"}` : "",
+          base: base ? `${base.minutos}′${base.fuente} · ${base.partidos} ${base.partidos === 1 ? "partido" : "partidos"}${base.hasta}` : "",
           minutos: base?.minutos ?? 0,
         };
       });
@@ -3474,7 +3486,7 @@ export default function RivalPlayersPage() {
       /* 20/11/2026 (ronda 7, fútbol): `decide` para que la tarjeta lo rotule y vaya la primera aunque su jugador ya tenga tarjeta de amenaza. */
       return delDuelo ? { ...uno, rasgos: delDuelo.enContra ? [] : uno.rasgos, accion: delDuelo.accion, cifra: "", duelo: delDuelo.duelo, enContra: delDuelo.enContra, decide: esElQueDecide } : uno;
     }).filter((uno) => uno.accion);
-  }, [players, perfilesRival, perfilesPorFicha, selectedTeam, statsDoc, centralesAnalista, analistaLeidoDe, duelosDelRival, duelosListos, dibujoDelEquipo, titularesEnSuHueco]);
+  }, [players, perfilesRival, perfilesPorFicha, selectedTeam, statsDoc, centralesAnalista, analistaLeidoDe, duelosDelRival, duelosListos, dibujoDelEquipo, titularesEnSuHueco, minutosOpta]);
 
   /* La temporada en curso de cada uno, para el listado. */
   const temporadaDe = (player: RivalPlayer) =>
@@ -4791,7 +4803,7 @@ export default function RivalPlayersPage() {
                     {/* En el móvil, aquí; en el escritorio va encima del campograma (20/11/2026, jueces: sólo se veía en el móvil). */}
                     {selectedTeam && (
                       <div className="min-w-0 lg:hidden">
-                        <ResumenDelOnce equipo={selectedTeam} dibujo={dibujoDelResumen} lineas={resumenDelOnce} abrir={abreDelOnce} cargando={onceSugeridoCargando} />
+                        <ResumenDelOnce equipo={selectedTeam} dibujo={dibujoDelResumen} lineas={resumenDelOnce} abrir={abreDelOnce} cargando={onceSugeridoCargando} comoJuega={comoJuegaEstructura} />
                       </div>
                     )}
 
@@ -5079,7 +5091,8 @@ export default function RivalPlayersPage() {
                             Ya no están
                           </h2>
 
-                          <span className="min-w-0 text-xs text-white/30">salieron del club · no cuentan</span>
+                          {/* 07/12/2026 (jueces): el número junto a la foto es su dorsal; se dice. */}
+                          <span className="min-w-0 text-xs text-white/30">salieron del club · no cuentan · el número, su dorsal</span>
                         </div>
 
                         <div className="grid min-w-0 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-1">
@@ -5127,7 +5140,7 @@ export default function RivalPlayersPage() {
                     {/* EL ONCE DE UN VISTAZO, en el escritorio: encima del campograma, minicampo y lista lado a lado (20/11/2026, jueces). */}
                     {selectedTeam && (
                       <div className="hidden min-w-0 lg:block">
-                        <ResumenDelOnce equipo={selectedTeam} dibujo={dibujoDelResumen} lineas={resumenDelOnce} abrir={abreDelOnce} cargando={onceSugeridoCargando} leyendo={!perfilesListos} ancho />
+                        <ResumenDelOnce equipo={selectedTeam} dibujo={dibujoDelResumen} lineas={resumenDelOnce} abrir={abreDelOnce} cargando={onceSugeridoCargando} leyendo={!perfilesListos} ancho comoJuega={comoJuegaEstructura} />
                       </div>
                     )}
 
