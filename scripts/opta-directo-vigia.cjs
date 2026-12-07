@@ -435,6 +435,44 @@ async function quinielaConOpta({ supabase, apunta, ahora }) {
   });
 }
 
+/** Pide el encargo «opta» si el último partido del Castilla en el directo es más nuevo que opta:partidos. */
+async function optaTrasNuestroPartido({ supabase, apunta, estado, pedidoPor = "el ordenador del club, solo: partido del Castilla nuevo en Opta" }) {
+  const { data: arch } = await supabase.from("app_documents").select("data").eq("key", "opta:directo:archivo").maybeSingle();
+  const nuestro = (arch?.data?.partidos ?? [])
+    .filter((p) => (p.equipos ?? []).includes("Real Madrid II") && /played|full/i.test(String(p.estado ?? "")))
+    .map((p) => String(p.fecha).slice(0, 10))
+    .sort()
+    .pop();
+  if (!nuestro || (estado && estado.optaTemporadaPor === nuestro)) return false;
+  const { data: sello } = await supabase.from("app_documents").select("updated_at").eq("key", "opta:partidos").maybeSingle();
+  /* Bajado el día del partido o antes: no lo trae (un partido acaba como muy tarde a medianoche). */
+  const bajado = sello?.updated_at ? diaDe(Date.parse(sello.updated_at)) : "";
+  if (bajado > nuestro) {
+    if (estado) estado.optaTemporadaPor = nuestro;
+    return false;
+  }
+  const { CLAVE_MANTENIMIENTO, estadoEncargo, normalizaMantenimiento } = require(path.join(RAIZ, "lib/mantenimiento.ts"));
+  for (let intento = 0; intento < 5; intento++) {
+    const { data: fila, error } = await supabase.from("app_documents").select("data, updated_at").eq("key", CLAVE_MANTENIMIENTO).maybeSingle();
+    if (error || !fila) return false;
+    const m = normalizaMantenimiento(fila.data);
+    const ya = estadoEncargo("opta", m.opta);
+    if (ya === "pedido" || ya === "en-marcha") return false;
+    const data = { ...m, opta: { ...m.opta, pedidoEn: new Date().toISOString(), pedidoPor } };
+    const { data: hechas } = await supabase.from("app_documents").update({ data, updated_at: new Date().toISOString() }).eq("key", CLAVE_MANTENIMIENTO).eq("updated_at", fila.updated_at).select("key");
+    if (hechas?.length) {
+      if (estado) {
+        estado.optaTemporadaPor = nuestro;
+        guardaJson(FICHERO_ESTADO, estado);
+      }
+      apunta(`Opta: el partido del Castilla del ${nuestro} aún no está en los datos de la temporada (bajados el ${bajado || "?"}); se piden ya, sin esperar al lunes.`);
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return false;
+}
+
 async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
   try {
     await quinielaConOpta({ supabase, apunta, ahora });
@@ -494,6 +532,25 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
       });
       hijo.unref();
       apunta("Opta: huella táctica rehecha tras el repaso de la mañana (con la última jornada).");
+    }
+
+    /*
+    | OPTA DE LA TEMPORADA, LA MAÑANA DESPUÉS DE NUESTRO PARTIDO (07/12/2026).
+    |
+    | El analista: «si tengo un proveedor de datos tiro con él e indico que
+    | pendiente del otro». Los documentos de temporada (opta:partidos,
+    | opta:castilla…, de los que beben Data análisis y la ficha del jugador)
+    | sólo se bajaban el lunes a las 6:30 (GitHub, y con retraso): el
+    | Castilla-Jaén del domingo no salía. Ahora, veinte minutos después del
+    | repaso de la mañana (que suelta el Chrome de Opta), si el último partido
+    | del Castilla que guardó el directo es más nuevo que esos documentos, se
+    | pide el encargo «opta» del vigía (scripts/opta-liga.mjs, el Chrome de
+    | Opta de este ordenador). Una vez por partido.
+    */
+    if (estado.repasoDe === diaDe(ahora) && ahora - (estado.repasoIntento ?? 0) > 20 * 60_000 && estado.optaTemporadaMirado !== diaDe(ahora)) {
+      estado.optaTemporadaMirado = diaDe(ahora);
+      guardaJson(FICHERO_ESTADO, estado);
+      await optaTrasNuestroPartido({ supabase, apunta, estado });
     }
 
     /*
@@ -585,7 +642,7 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
   }
 }
 
-module.exports = { miraDirectoOpta, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
+module.exports = { miraDirectoOpta, optaTrasNuestroPartido, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
 
 /* ------------------------------------------------------------------ */
 /*  PRUEBA EN SECO                                                     */

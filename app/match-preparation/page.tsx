@@ -1,4 +1,5 @@
 "use client";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
 
 import { Antetitulo } from "@/components/ui/Migas";
 import {
@@ -2621,6 +2622,9 @@ export default function MatchPreparation() {
             <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
               Plan de partido
             </h1>
+
+            {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice. */}
+            <PendienteFuente className="mt-2 max-w-3xl" />
 
             <p className="mt-2 text-sm text-white/50">
               Estrategia operativa de la jornada: contexto, plan de juego,

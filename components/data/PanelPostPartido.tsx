@@ -25,7 +25,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Video } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, Hourglass, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Video } from "lucide-react";
 import { leeEventos } from "@/lib/opta-directo-mapas";
 import { NO_ES_ACCION, retrato } from "@/lib/opta-retrato";
 import { fraseCampoPisado, nombreCorto } from "@/lib/partido-frases";
@@ -268,7 +268,7 @@ export function PanelPostPartido({
     const alc = alcanceDeFechas("Opta", [ultima.fecha], calendario.partidos, calendario.hoy, "partidos");
     if (!alc.pendientes.length) return "";
     const j = jornadaDe(ultima);
-    return `Datos hasta la ${j ? `J${j}` : fechaCorta(ultima.fecha)}: la ${alc.pendientes[alc.pendientes.length - 1]} ya se jugó y entra en cuanto Opta y Wyscout la publiquen.`;
+    return `Datos hasta la ${j ? `J${j}` : fechaCorta(ultima.fecha)}: la ${alc.pendientes[alc.pendientes.length - 1]} ya se jugó y entra en cuanto Opta o Wyscout la publiquen (lo que llegue antes sale ya).`;
   })();
 
   if (cargando && !esperaAgotada) {
@@ -339,7 +339,7 @@ export function PanelPostPartido({
         {[
           { id: "pp-claves", texto: "Claves", hay: true },
           { id: "pp-opta", texto: "Cara a cara y remates", hay: Boolean(visto.opta && datos) },
-          { id: "pp-campo", texto: "Campo", hay: Boolean(visto.wyscout) },
+          { id: "pp-campo", texto: "Campo", hay: Boolean(visto.wyscout || visto.opta) },
           { id: "pp-fases", texto: "Acción a acción", hay: Boolean(visto.opta && datos) },
           { id: "pp-micro", texto: "Microciclo", hay: true },
         ]
@@ -388,7 +388,17 @@ export function PanelPostPartido({
       />
 
       {/* 16/11/2026 (expertos, ronda 17): fuera el aviso «Wyscout aún no tiene
-          este partido»: lo que no hay no se nombra; su bloque simplemente no sale. */}
+          este partido». 07/12/2026 (el analista, que manda sobre aquello): «si no
+          está aún Wyscout, que eso no salga e indique pendiente del análisis de
+          Wyscout»; lo de Opta sale ya. Y al revés si el que falta es Opta. */}
+      {!visto.opta && visto.wyscout && (
+        <p className="mt-4 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-[13px] leading-snug text-amber-200/90" role="note">
+          <Hourglass size={14} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+          <span className="min-w-0">
+            <b>Pendiente del análisis de Opta</b> de este partido: el cara a cara, los remates y el acción a acción entran en cuanto Opta lo publique. Lo de Wyscout ya está abajo.
+          </span>
+        </p>
+      )}
 
       {/* 1 · OPTA: EL CARA A CARA, EL MOMENTUM Y LOS REMATES. Lo primero que
           lee el cuerpo técnico (16/11/2026: antes iba detrás del 3D). */}
@@ -402,6 +412,16 @@ export function PanelPostPartido({
       {visto.opta && <RelieveDelPartido partido={visto.clave} xgFinal={xgDelPartido(datos, visto.clave)} />}
 
       {/* 2 · WYSCOUT: EL PARTIDO EN EL CAMPO */}
+      {!visto.wyscout && visto.opta && (
+        <div id="pp-campo" className="scroll-mt-24">
+          <p className="mt-4 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-[13px] leading-snug text-amber-200/90" role="note">
+            <Hourglass size={14} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+            <span className="min-w-0">
+              <b>Partido en el campo: pendiente del análisis de Wyscout.</b> Wyscout aún no tiene este partido (se baja los martes); entra solo en cuanto llegue. Todo lo de Opta de este partido ya está en esta página.
+            </span>
+          </p>
+        </div>
+      )}
       {visto.wyscout && (
         <div id="pp-campo" className="scroll-mt-24">
         <Bloque

@@ -1,4 +1,5 @@
 "use client";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
 
 /**
  * Comparativa con la categoría (antes «Comparativo U-21», un Power BI).
@@ -911,6 +912,8 @@ export default function ComparativaCategoria() {
               <BarChart3 className="h-7 w-7 text-[#C8A96B]" />
               <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{nombreEnMenu("/comparative_ind", "Frente a la categoría")}</h1>
             </div>
+            {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice. */}
+            <PendienteFuente className="mt-3 max-w-3xl" />
             <p className="mt-3 max-w-3xl text-sm text-white/55">
               Cada jugador del Castilla frente a los de su puesto en la categoría —los sub-21 ({CORTE_SUB21_TEXTO}), los sub-23 o todos—: dónde
               queda, en qué destaca por fase del juego y cómo ha cambiado desde el año pasado, junto a nuestras valoraciones

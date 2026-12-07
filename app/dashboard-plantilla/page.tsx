@@ -1,4 +1,5 @@
 "use client";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
 import { traeCsv, traeJson } from "@/lib/hojaCsv";
 import { coma } from "@/lib/formatoNumero";
 
@@ -475,6 +476,8 @@ export default function DashboardPlantilla() {
               <h1 className="min-w-0 truncate text-2xl font-semibold md:text-4xl">Dashboard de plantilla</h1>
               <div className="hidden h-px min-w-0 flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent md:block" />
             </div>
+            {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice. */}
+            <PendienteFuente className="mt-3" />
 
             {/* De dónde sale cada cosa y hasta cuándo, en una línea. */}
             <p className="mt-2 text-[13px] leading-snug text-white/60">

@@ -1,4 +1,5 @@
 "use client";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
 
 /**
  * Duelos (06/10/2026): nuestro once contra el once probable del rival.
@@ -703,6 +704,8 @@ export default function DuelosPage() {
               <Swords className="h-7 w-7 text-[#C8A96B]" />
               <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Duelos</h1>
             </div>
+            {/* 07/12/2026 (el analista): si Wyscout aún no tiene nuestro último partido, se dice. */}
+            <PendienteFuente fuente="wyscout" className="mt-3 max-w-3xl" />
             <p className="mt-3 max-w-3xl text-sm text-white/55">
               Nuestro once contra el once probable del rival, duelo a duelo: dónde les podemos hacer daño y dónde nos lo pueden
               hacer.

@@ -178,6 +178,13 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
+        filas: [
+          { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
+          { que: "El partido: Opta sin esperar a Wyscout", es: "«El partido» abre ya en el último partido en cuanto Opta lo tiene: claves, cara a cara, remates, relieve y acción a acción. Donde iría «Partido en el campo» (Wyscout) sale «pendiente del análisis de Wyscout» hasta que llegue (y al revés si falta Opta)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (05/12/2026): repaso de los expertos",
         filas: [
           { que: "Índice del partido", es: "En el post del partido, bajo «De este partido», una fila de botones (Claves · Cara a cara y remates · Campo · Acción a acción · Microciclo) que salta a cada bloque; sólo salen los bloques que tiene ese partido", cuenta: "components/data/PanelPostPartido.tsx (anclas pp-claves, pp-opta, pp-campo, pp-fases, pp-micro)" },
@@ -526,7 +533,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-05",
+    revisada: "2026-12-07",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -1496,6 +1503,12 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Hoja JUGADORES, y las fotos desde Supabase.",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
+        filas: [
+          { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
           { que: "Ficha y Más en cada tarjeta", es: "En todas las fichas de la plantilla (y en la lista), a la vista sólo «Ficha» y «Más», también en los de otros equipos; «Registrar» y «Vídeos · N» (con su número) pasan a «Más» con el resto. El número de vídeos ya no va en el pie de la tarjeta" },
@@ -1691,7 +1704,7 @@ export const AYUDAS: AyudaDePagina[] = [
       },
     ],
     ojo: ["Cada evento de Opta (saque, remate, penalti, acción, gol) lleva su vídeo (18/11/2026): si el ordenador del club ya bajó su corte a B2 (opta:goles-video, los goles; opta:acciones-video, las acciones del Castilla; 10 s antes y 6 s después), se ve aquí mismo, en un pop-up y sin sesión de Opta; si no, abre el Event Log de ProVision filtrado a esa parte y ese segundo, con el vídeo abierto (8 s antes y después), y hace falta la sesión de Opta (lib/opta-cortes.ts, lib/opta-video.ts). Sin reloj no hay enlace: el segundo no se inventa. Se comprueba con node scripts/opta-clips-comprueba.mjs (sólo lectura)."],
-    revisada: "2026-12-06",
+    revisada: "2026-12-07",
   },
   {
     ruta: "/individual_proc",
@@ -1795,8 +1808,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Rendimiento",
     resumen: "Quién juega, cuánto y cómo rinde: minutos por puesto, avisos de la semana, jornada a jornada, la ficha de cada uno y quién rinde más.",
     origen: "Wyscout (minutos, edad, contrato, amarillas, goles, asistencias y percentiles por puesto), Opta (opta:jugadores: percentiles por puesto en «¿Quién rinde más?», desde el 29/11), Valoraciones (quién jugó cada jornada, titular o suplente, minutos y nota), hoja JUGADORES (plantilla, licencia y ficha de competencias) y Jugadores sesión (documento «jugadores-sesion», desde el 21/10).",
-    revisada: "2026-12-06",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
+        filas: [
+          { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
@@ -2010,8 +2029,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Frente a la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-12-06",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
+        filas: [
+          { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
@@ -2165,8 +2190,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once de BeSoccer; si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales).",
-    revisada: "2026-12-05",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
+        filas: [
+          { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
+        ],
+      },
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [
@@ -3187,8 +3218,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plan de partido",
     resumen: "La preparación de cada jornada: contexto, proyección del juego, plan con y sin balón, duelos, análisis del rival y recursos de vídeo.",
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
+        filas: [
+          { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
+        ],
+      },
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [

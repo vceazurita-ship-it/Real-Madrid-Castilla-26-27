@@ -1,4 +1,5 @@
 "use client";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
 import { Antetitulo, nombreEnMenu } from "@/components/ui/Migas";
 import dynamic from "next/dynamic";
 import { nombreVisible } from "@/lib/nombreJugador";
@@ -4900,6 +4901,10 @@ export default function IndividualPage() {
                   })}
                 </div>
               </div>
+
+              {/* 07/12/2026 (el analista): «también en la ficha individual»: lo de Opta
+                  del último partido ya está; si Wyscout (o Opta) aún no lo tiene, se dice. Fuera del PDF. */}
+              <PendienteFuente className="mx-3 mt-2 sm:mx-5" />
 
               {/* 16/11/2026 (ronda 18): lo que completa la ficha, a un toque y
                   con el jugador ya elegido. Fuera del PDF. */}

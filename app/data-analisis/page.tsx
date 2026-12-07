@@ -134,6 +134,7 @@ import {
 import { BateriaDePreguntas } from "@/components/data/preguntas";
 import { PanelAbpPropio } from "@/components/data/PanelAbpPropio";
 import { PanelCampograma } from "@/components/data/PanelCampograma";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
 import { PanelPostPartido } from "@/components/data/PanelPostPartido";
 import { esAreaOpta, PanelAreaOpta, type AreaOpta } from "@/components/data/AreasOpta";
 import { SelloFuente } from "@/components/ui/SelloFuente";
@@ -1804,6 +1805,8 @@ export default function DataAnalisisPage() {
             {esAreaOpta(area) && (
               <>
                 {barraYCabecera}
+                {/* 07/12/2026: si Opta aún no tiene nuestro último partido, se dice. */}
+                <PendienteFuente fuente="opta" className="mt-2" />
                 <div id="data-bloques">
                   <PanelAreaOpta area={area} />
                 </div>
@@ -1872,6 +1875,9 @@ export default function DataAnalisisPage() {
                     }
                   />
                 )}
+
+                {/* 07/12/2026 (el analista): «si tengo un proveedor tiro con él e indico que pendiente del otro». */}
+                {area !== "post" && <PendienteFuente fuente={area === "eventos" ? "opta" : "wyscout"} className="mt-2" />}
 
                 <div
                   className={
