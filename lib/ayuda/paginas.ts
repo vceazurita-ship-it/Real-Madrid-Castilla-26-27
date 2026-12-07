@@ -2866,6 +2866,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): comparar",
+        filas: [
+          { que: "Pestaña «Comparar»", es: "Un jugador (el de la jornada abierta) frente a su media en las jornadas que marques (por defecto, todas las demás con su GPS fiable; «Todas», «Últimas 3», «Últimas 5»), frente a él mismo en otra jornada o frente a otro jugador en la misma jornada o en otra. «El equipo»: la jornada abierta frente a la media de la temporada o frente a otra jornada, con el reparto del tiempo por fases", cuenta: "Sólo se bajan las jornadas elegidas (condicional:partido:<id>); qué jornadas tiene cada jugador con GPS fiable sale del índice (condicional:indice) sin bajarlas. El equipo = los de campo con GPS fiable" },
+          { que: "Arriba, la lectura", es: "Una línea con lo que más se separa: metros por minuto en el partido, sin balón y con balón, y HSR. P. ej., J15: «Ángel Carvajal corrió un 8 % menos por minuto que su media · HSR −24 %» (su media = la J14)", cuenta: "Diferencia = (A − B) / B; por debajo del 3 %, «lo mismo» / «igual»" },
+          { que: "Perfil por momentos", es: "Partido, con balón, sin balón, tras robar, tras perder, ataque y defensa organizados, ABP a favor y en contra y juego detenido: la diferencia de metros/min y de HSR/min de A frente a B en cada uno, en azul (A más) o naranja (A menos), con los minutos de los dos. Tocando un momento se ve métrica a métrica", cuenta: "Los momentos que calcula el motor por jugador (scripts/condicional/gps-partido.mjs)" },
+          { que: "Métrica a métrica", es: "Barras enfrentadas (A a la izquierda, B a la derecha, misma escala) con la diferencia en %: metros, HSR, HMLD y explosiva por minuto (los metros, al pasar por encima); sprints, esfuerzos a alta intensidad, aceleraciones y frenadas por 90′; velocidad punta. Y las acciones por 90′: rupturas, desmarques, conducciones, repliegues, presiones y presión tras pérdida. Ej. J15, Alexis Ciria frente a Daniel Yáñez (66′ los dos): +20 % metros/min, HSR 13,0 frente a 5,5 m/min, 13,5 frente a 6,8 sprints por 90′", cuenta: "Siempre por minuto o por 90′ para que los minutos no engañen. La media de varias jornadas es metros totales entre minutos totales (no la media de medias); la punta, la media de sus puntas. El equipo, por minuto de jugador (y acciones por jugador de campo y 90′)" },
+          { que: "Lo que no se compara", es: "Un momento con menos de 2′ en cualquiera de los dos lados (sale «sin muestra» y se dice en una línea con sus minutos) y un jugador con el GPS no fiable en esa jornada (se dice por qué). P. ej., el ABP en contra de la J15 (1,7′)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): sin esperar a Hudl",
         filas: [
           { que: "Ruptura que acaba conduciendo", es: "Una carrera hacia delante en la que recibe un pase es una ruptura con «recibe», aunque la acabe conduciendo; conducción sólo si ya llevaba el balón, sin pase de por medio. Antes salían conducción: la del 62′ de Carvajal en el Jaén (47 m a 31,2 km/h, recibe y remata) y sus dos del Majadahonda (47′ y 59′, a 27 km/h). Rupturas: J14 de 19 a 24; J15 de 19 a 22" },
