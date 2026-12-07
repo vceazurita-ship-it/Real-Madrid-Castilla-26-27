@@ -269,8 +269,8 @@ function avisaTope(statement, filas) {
   }
 }
 
-async function consulta(evalua, statement, f, tabla) {
-  const r = await evalua(`(${CONSULTA_EN_PAGINA})(${JSON.stringify(statement)}, ${JSON.stringify(f)}, ${JSON.stringify(tabla)})`);
+async function consulta(evalua, statement, f, tabla, plazo) {
+  const r = await evalua(`(${CONSULTA_EN_PAGINA})(${JSON.stringify(statement)}, ${JSON.stringify(f)}, ${JSON.stringify(tabla)})`, plazo);
   /* En una sola línea: el vigía enseña en Ajustes la última línea del
      registro, y con la consulta en otra se veía el SQL en vez del motivo. */
   if (!r || r.error) {
@@ -294,9 +294,35 @@ async function porTrozos(evalua, { base, desde, sufijo, f, tabla, metricas, nCla
      métrica sin que nada lo dijera. */
   let ancho = 0;
 
-  for (let i = 0; i < metricas.length; i += trozo) {
-    const parte = metricas.slice(i, i + trozo);
-    const r = await consulta(evalua, `SELECT ${base}, ${parte.map((m) => `[${m}]`).join(",")} FROM ${desde} ${sufijo}`, f, tabla);
+  /*
+  | 07/12/2026: tres veces seguidas «Opta no contesta (plazo agotado)» en los
+  | jugadores del Castilla (8 min por trozo), con la categoría entera bajando
+  | en segundos: una métrica cuelga la consulta. Ahora cada trozo tiene 150 s;
+  | si no contesta, se parte en dos y se reintenta; una métrica suelta que no
+  | contesta se deja vacía con AVISO y el resto se baja.
+  */
+  const cola = [];
+  for (let i = 0; i < metricas.length; i += trozo) cola.push(metricas.slice(i, i + trozo));
+  const saltadas = [];
+  let hechas = 0;
+  while (cola.length) {
+    const parte = cola.shift();
+    let r;
+    try {
+      r = await consulta(evalua, `SELECT ${base}, ${parte.map((m) => `[${m}]`).join(",")} FROM ${desde} ${sufijo}`, f, tabla, 150_000);
+    } catch (e) {
+      if (!/plazo agotado/.test(String(e?.message ?? e))) throw e;
+      if (parte.length > 1) {
+        const mitad = Math.ceil(parte.length / 2);
+        cola.unshift(parte.slice(0, mitad), parte.slice(mitad));
+        console.log(`\n  (${parte.length} métricas sin respuesta en 150 s: se parten en dos)`);
+      } else {
+        saltadas.push(parte[0]);
+        console.log(`\nAVISO: la métrica ${parte[0]} no contesta en Opta; se deja vacía.`);
+      }
+      continue;
+    }
+    hechas += parte.length;
 
     /* La consulta de jugadores añade una columna de rango delante. */
     const salto = r.cols[0] == null ? 1 : 0;
@@ -316,9 +342,14 @@ async function porTrozos(evalua, { base, desde, sufijo, f, tabla, metricas, nCla
     ancho += rcols.length - nClave;
     for (const suya of filas.values()) while (suya.length < nClave + ancho) suya.push(null);
 
-    process.stdout.write(`  ${Math.min(i + trozo, metricas.length)}/${metricas.length} métricas\r`);
+    process.stdout.write(`  ${hechas}/${metricas.length} métricas\r`);
   }
 
+  if (saltadas.length && cols) {
+    cols.push(...saltadas);
+    for (const suya of filas.values()) suya.push(...saltadas.map(() => null));
+  }
+  if (!cols) throw new Error("Opta no contesta (plazo agotado) en ninguna métrica.");
   process.stdout.write("\n");
   return { cols, filas: [...filas.values()] };
 }
