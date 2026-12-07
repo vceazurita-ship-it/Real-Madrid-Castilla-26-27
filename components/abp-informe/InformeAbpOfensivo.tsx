@@ -576,7 +576,9 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
   );
 }
 
-function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
+/* 07/12/2026 (el analista): «poder seleccionar si ver o no al Castilla»: con «Castilla: no», la comparativa enseña sólo a los demás. */
+function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla }: { inf: Informe; l: Lectura; hasta: string; modo: Modo; conCastilla: boolean }) {
+  const inf = conCastilla ? infTodo : { ...infTodo, equipos: infTodo.equipos.filter((e) => !e.nuestro) };
   const fil = inf.equipos.filter((e) => e.filial).sort((a, b) => Number(b.nuestro) - Number(a.nuestro) || b.corners.n - a.corners.n);
   /* Lo que ya dice el veredicto (córners rematados, xG cada 100) no se repite aquí. */
   const claves = ["xGPP", "saquesPP", "pctCorto", "pctSegunda", "transic100"] as const;
@@ -604,7 +606,7 @@ function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; 
             <div className="mt-2">
               <DispersionVolumenCalidad equipos={inf.equipos} soloFiliales={modo === "filiales"} />
             </div>
-            <p className="mt-1 text-[12px] text-white/55">Oro: Castilla · rombo azul: filiales · gris: el resto de la categoría. Las rayas son las medianas de los {inf.equipos.length} equipos.</p>
+            <p className="mt-1 text-[12px] text-white/55">{conCastilla ? "Oro: Castilla · " : ""}Rombo azul: filiales · gris: el resto de la categoría. Las rayas son las medianas de los {inf.equipos.length} equipos.</p>
           </div>
           <div className="min-w-0">
             <Subtitulo>Estilo del córner: en corto o directo</Subtitulo>
@@ -620,7 +622,7 @@ function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; 
           <div className="min-w-0">
             <Subtitulo>Dónde estamos (franja: del 10 % al 90 % de la categoría)</Subtitulo>
             <div className="mt-3">
-              <BulletPercentiles filas={filas} />
+              <BulletPercentiles filas={filas} sinCastilla={!conCastilla} />
             </div>
           </div>
           {fil.length > 1 && (
@@ -770,6 +772,7 @@ function BloqueAcciones({ inf, hasta, todas, onTodas, videoDe }: { inf: Informe;
 export function InformeAbpOfensivo() {
   const [jornada, setJornada] = useState<number | null>(null);
   const [modo, setModo] = useState<Modo>("filiales");
+  const [conCastilla, setConCastilla] = useState<"si" | "no">("si");
   const [todas, setTodas] = useState(false);
   const { informe: inf, cargando, falta } = useInforme(jornada);
   const ls = useMemo(() => (inf ? lecturas(inf) : null), [inf]);
@@ -842,6 +845,15 @@ export function InformeAbpOfensivo() {
                 value={modo}
                 onChange={setModo}
               />
+              <Segmented
+                ariaLabel="Ver al Castilla en la comparativa"
+                options={[
+                  { key: "si", label: "Castilla: sí" },
+                  { key: "no", label: "Castilla: no" },
+                ]}
+                value={conCastilla}
+                onChange={setConCastilla}
+              />
               {inf && ls && <ExportarInforme bloques={bloques} titular={ls.veredicto.asunto ?? ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
               {inf && ls && <BotonWhatsapp inf={inf} l={ls.veredicto} />}
             </div>
@@ -868,7 +880,7 @@ export function InformeAbpOfensivo() {
                 <BloqueRematadores inf={inf} l={ls.rematadores} hasta={hasta} />
                 <BloqueSegunda inf={inf} l={ls.segunda} hasta={hasta} modo={modo} />
                 <BloqueCoste inf={inf} l={ls.coste} hasta={hasta} modo={modo} />
-                <BloqueComparativa inf={inf} l={ls.comparativa ?? VACIA} hasta={hasta} modo={modo} />
+                <BloqueComparativa inf={inf} l={ls.comparativa ?? VACIA} hasta={hasta} modo={modo} conCastilla={conCastilla === "si"} />
                 <BloqueEvolucion inf={inf} l={ls.evolucion} />
                 <BloqueAcciones inf={inf} hasta={hasta} todas={todas} onTodas={() => setTodas(true)} videoDe={videoDe} />
                 <p className="flex items-center gap-1.5 text-[12px] text-white/50">

@@ -735,7 +735,7 @@ export function EstiloEquipos({ equipos, soloFiliales }: { equipos: ResumenEquip
 }
 
 /** Bullet: el Castilla sobre la franja p10-p90 de la categoría, con la mediana y las filiales. */
-export function BulletPercentiles({ filas }: { filas: { m: MetricaComp; pos: Posicion; filiales: { equipo: string; valor: number }[]; todos: number[] }[] }) {
+export function BulletPercentiles({ filas, sinCastilla = false }: { filas: { m: MetricaComp; pos: Posicion; filiales: { equipo: string; valor: number }[]; todos: number[] }[]; sinCastilla?: boolean }) {
   return (
     <ul className="space-y-4">
       {filas.map(({ m, pos, filiales, todos }) => {
@@ -757,8 +757,8 @@ export function BulletPercentiles({ filas }: { filas: { m: MetricaComp; pos: Pos
                 {m.mejorAlto === false ? <span className="text-white/50"> (menos es mejor)</span> : m.mejorAlto === null ? <span className="text-white/50"> (estilo)</span> : null}
               </span>
               <span className="tabular-nums">
-                <b style={{ color: C.oroTexto }}>{formatoMetrica(m, pos.valor)}</b>
-                {juicio ? <span className="text-white/60"> · {juicio}</span> : null}
+                {!sinCastilla && <b style={{ color: C.oroTexto }}>{formatoMetrica(m, pos.valor)}</b>}
+                {!sinCastilla && juicio ? <span className="text-white/60"> · {juicio}</span> : null}
               </span>
             </div>
             <div className="relative mt-1.5 h-5">
@@ -770,7 +770,7 @@ export function BulletPercentiles({ filas }: { filas: { m: MetricaComp; pos: Pos
               {filiales.map((f) => (
                 <div key={f.equipo} className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45" style={{ left: at(f.valor), background: C.filial }} title={`${nombreEquipo(f.equipo)}: ${formatoMetrica(m, f.valor)}`} />
               ))}
-              <div className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: at(pos.valor), background: C.oro, boxShadow: `0 0 0 2px ${C.fondo}` }} />
+              {!sinCastilla && <div className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: at(pos.valor), background: C.oro, boxShadow: `0 0 0 2px ${C.fondo}` }} />}
             </div>
             <div className="mt-0.5 flex justify-between text-[12px] tabular-nums text-white/50">
               <span>{formatoMetrica(m, min)}</span>

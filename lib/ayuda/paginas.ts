@@ -830,6 +830,13 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026, tarde): sólo el administrador y «Castilla: sí / no»",
+        filas: [
+          { que: "Sólo tu usuario", es: "La pantalla sólo la ve el administrador: no sale en el menú ni en el buscador de los demás y, si se teclea la dirección sin sesión de administrador, lleva a Ajustes para entrar" },
+          { que: "Castilla: sí / no", es: "Junto a «Filiales / Categoría»: con «no», la comparativa (dispersión, estilo del córner, franjas de «Dónde estamos» y tabla de filiales) enseña sólo a los demás, sin el oro del Castilla; el resto del informe sigue siendo el nuestro" },
+        ],
+      },
+      {
         titulo: "Arriba",
         filas: [
           { que: "Periodo", es: "«Temporada (hasta la J·)» o una jornada. Con una jornada: nuestros saques de ese partido, y los demás con su partido de esa misma semana (a ±3 días del nuestro); la temporada sale de referencia donde ayuda" },

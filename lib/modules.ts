@@ -14,7 +14,6 @@ import {
   Crosshair,
   Database,
   Dices,
-  FileChartColumn,
   Magnet,
   Medal,
   Swords,
@@ -374,15 +373,7 @@ export const MODULES: AppModule[] = [
     rank: 77,
     alias: ["balon parado", "corners", "faltas"],
   },
-  {
-    href: "/abp-informe",
-    area: "COLECTIVO",
-    title: "Informe de ABP ofensivo",
-    desc: "Córners y faltas a favor frente a filiales y categoría, con PDF",
-    icon: FileChartColumn,
-    rank: 76,
-    alias: ["balon parado", "informe abp", "corner corto", "corner directo", "faltas", "xg"],
-  },
+  /* /abp-informe salió del catálogo el 07/12/2026: es sólo del administrador (está en su menú). */
   {
     href: "/setpieces_def",
     area: "COLECTIVO",

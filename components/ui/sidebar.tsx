@@ -274,7 +274,8 @@ export const SECCIONES: Seccion[] = [
         ],
       },
       /* 07/12/2026: el informe de nuestro ABP ofensivo (Opta), frente a filiales y categoría, con PDF a elegir. */
-      { href: "/abp-informe", label: "Informe de ABP ofensivo", icon: FileChartColumn, claves: ["informe ABP", "córner corto", "córner directo", "falta", "xG", "filiales", "transición", "PDF"] },
+      /* 07/12/2026: sólo el administrador («que sólo pueda verlo yo con mi usuario»); el candado está en app/abp-informe/layout.tsx. */
+      { href: "/abp-informe", label: "Informe de ABP ofensivo", icon: FileChartColumn, soloAdmin: true, claves: ["informe ABP", "córner corto", "córner directo", "falta", "xG", "filiales", "transición", "PDF"] },
       { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores", "córner", "falta"] },
       { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP", "córner", "falta"] },
       /* «Solo que lo vea yo» (20/10/2026): referentes, taller, retos y datos de ABP. */
