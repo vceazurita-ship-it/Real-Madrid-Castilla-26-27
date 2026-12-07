@@ -455,6 +455,8 @@ async function main() {
       condicional: ["experto-futbol", "experto-analisis", "experto-marketing"],
       hoy: ["experto-futbol", "experto-analisis", "experto-marketing"],
       buscador: ["experto-futbol", "experto-analisis", "experto-marketing"],
+      semana1: ["experto-futbol", "experto-analisis", "experto-marketing"],
+      semana2: ["experto-futbol", "experto-analisis", "experto-marketing"],
     };
     /* 28/11/2026: --enfoque «texto» pide una revisión dirigida (p. ej. visualización, usabilidad, estilo y tecnología) y la guarda aparte (critica-<juez>-enfoque.json): no pisa las notas de las rondas. */
     const enfoque = valor("enfoque");

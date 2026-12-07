@@ -62,6 +62,9 @@ const GRUPOS = {
   condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=acciones", "/condicional?vista=secuencias", "/condicional?vista=metodo"],
   /* 04/12/2026: revisión de lo hecho ayer y hoy (buscador, acciones del condicional, estructura en la sala y en el scout del rival), a +0,5. */
   hoy: ["/buscador", "/condicional?vista=acciones", "/directo", "/scout-rival-collective"],
+  /* 07/12/2026: lo hecho el 06 y el 07/12 (tramo de minutos, posesión, informe de ABP, Comparar del Condicional; quiniela, directo, rivales, ficha y valoraciones sin BeSoccer). */
+  semana1: ["/condicional?vista=comparar", "/data-analisis?area=post&desde=60&min=75", "/data-analisis?area=campo", "/data-analisis?area=posesion", "/abp-informe"],
+  semana2: ["/quiniela", "/directo", "/rivals", "/individual", "/ratings"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
   ficha: ["/individual (ficha completa del jugador: Perfil, Seguimiento, Valoraciones, Área de mejora, Tendencia, Opta, Vídeos e Informe; captura propia scripts/agentes/captura-ficha.cjs)"],
 };
