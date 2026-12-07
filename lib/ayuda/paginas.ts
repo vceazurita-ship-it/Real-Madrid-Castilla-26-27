@@ -3582,8 +3582,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Caras nuevas en su once (07/12/2026)",
+        filas: [
+          { que: "La franja", es: "Encima del once probable: los jugadores del rival que en sus 2 últimos partidos han sido titulares por primera vez esta temporada (o debutan) o vuelven al once tras 3 o más partidos seguidos de su equipo sin jugar. Cada uno con lo que aportó en esos partidos (minutos, goles, asistencias, xG, xA y toques en el área rival) y, por 90, su temporada con este equipo frente a la media de su puesto en la categoría (en dorado si la supera en más de un 15 %). Pulsar el nombre abre su ficha. Sin nadie nuevo, la franja no sale; con menos de 5 partidos suyos en Opta, tampoco (al principio todos serían nuevos)", cuenta: "lib/rivals/caras-nuevas.ts (carasNuevas) con opta:partidos (fecha y rival), opta:jugadores-partidos (GS = titular, Min, Goal, Ast, ExpG, xA, TouchOpBox) y opta:jugadores (puesto). Media del puesto = suma de la categoría sin porteros entre sus minutos, de quien lleva 270′ o más en ese puesto. Opta no da conducciones progresivas partido a partido de los rivales: no se cuentan. Componente components/rivals/CarasNuevas.tsx" },
+          { que: "«NUEVO» en el campograma", es: "La ficha de cada uno en el campo lleva una chapa roja «NUEVO» abajo a la izquierda (al pasar el ratón dice si debuta, es su primera titularidad o vuelve tras N sin jugar), para no preparar el partido con el once de hace un mes", cuenta: "El nombre de Opta se cruza con su ficha de Plantillas rivales (asignaPerfiles); quien no casa sale en la franja con el nombre de Opta y sin chapa" },
+        ],
+      },
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [

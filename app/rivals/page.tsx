@@ -132,6 +132,7 @@ import { ResumenDelOnce, type FichaResumen, type LineaResumen } from "@/componen
 import ResumenesRival from "@/components/rivals/ResumenesRival";
 import { SeccionGolesDelRival } from "@/components/rivals/GolesDelRivalEnVideo";
 import { Revulsivos } from "@/components/rivals/Revulsivos";
+import { CarasNuevas, useCarasNuevas } from "@/components/rivals/CarasNuevas";
 import { AmenazaXT } from "@/components/rivals/AmenazaXT";
 import { PlanoLaterales } from "@/components/rivals/PlanoLaterales";
 import { cuadranteDe, CUADRANTES } from "@/lib/rivals/laterales-plano";
@@ -3706,6 +3707,21 @@ export default function RivalPlayersPage() {
   );
 
   /*
+  | CARAS NUEVAS EN SU ONCE (07/12/2026, idea de X): titulares por primera vez
+  | o que vuelven tras 3+ partidos sin jugar en sus 2 últimos (Opta). La franja
+  | va encima del once probable y su ficha del campograma lleva «NUEVO».
+  */
+  const plantillaDelRival = useMemo(() => players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam), [players, selectedTeam]);
+  const carasNuevasDatos = useCarasNuevas(selectedTeam, plantillaDelRival, idDeJugador);
+  const nuevoDe = useCallback(
+    (player: RivalPlayer) => {
+      const c = carasNuevasDatos.porFicha.get(idDeJugador(player));
+      return c ? `Nuevo en su once: ${c.motivo === "vuelve" ? `vuelve tras ${c.ausente} sin jugar` : c.motivo === "debut" ? "debuta" : "primera titularidad"}` : "";
+    },
+    [carasNuevasDatos],
+  );
+
+  /*
   | Sus laterales en el plano ataque-defensa (04/12/2026, idea de X): el nombre
   | de Wyscout con el de su ficha, y los titulares del once que caen en
   | «ofensivo» («sube mucho y defiende poco: atacar su espalda»).
@@ -4731,6 +4747,23 @@ export default function RivalPlayersPage() {
                 <AvisoContraNosotros
                   equipo={selectedTeam}
                   nombres={fichasNombreRival}
+                />
+              )}
+
+              {/* CARAS NUEVAS — quién debutó o vuelve en sus 2 últimos y qué aportó, encima del once probable (Opta, 07/12/2026). */}
+
+              {selectedTeam && !loading && (
+                <CarasNuevas
+                  datos={carasNuevasDatos}
+                  equipo={selectedTeam}
+                  nombreDe={(clave) => {
+                    const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
+                    return ficha ? conTildes(nombrePropio(String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim())) : "";
+                  }}
+                  abrir={(clave) => {
+                    const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
+                    if (ficha) openPlayer(ficha);
+                  }}
                 />
               )}
 
@@ -5833,6 +5866,7 @@ export default function RivalPlayersPage() {
                         puestos={once.doc.puestos}
                         asignados={titularesEnSuHueco.asignados}
                         onMover={mueveDePuesto}
+                        nuevoDe={nuevoDe}
                         /* 20/11/2026 (ronda 5, fútbol): Usse Diao (234′) sin «muestra corta» en el campo; Scout individual ya lo decía. */
                         muestraCortaDe={(p) => {
                           const perfil = perfilesPorFicha.get(idDeJugador(p));
@@ -9481,7 +9515,10 @@ function TacticalPitch({
   asignados,
   onMover,
   muestraCortaDe,
+  nuevoDe,
 }: {
+  /** «Nuevo en su once: …» si debutó o volvió de titular en sus 2 últimos; vacío si no. */
+  nuevoDe?: (player: RivalPlayer) => string;
   /** «234′» si sus minutos de Wyscout son muestra corta; vacío si no. */
   muestraCortaDe?: (player: RivalPlayer) => string;
   players: RivalPlayer[];
@@ -10029,6 +10066,7 @@ function TacticalPitch({
 
         const name = conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR);
         const corta = muestraCortaDe?.(player) ?? "";
+        const nuevo = nuevoDe?.(player) ?? "";
 
         const enElOnce = onceEstado?.(player) ?? null;
         /* Con el once marcado, los que no están en él bajan de tono para que
@@ -10148,6 +10186,17 @@ function TacticalPitch({
                   }}
                 >
                   {player.DORSAL}
+                </span>
+              )}
+
+              {/* NUEVO — titular por primera vez o tras 3+ sin jugar en sus 2 últimos (07/12/2026, idea de X). */}
+              {nuevo && (
+                <span
+                  title={nuevo}
+                  className="absolute -bottom-0.5 -left-1 rounded-full border border-black/40 bg-[#F87171] px-1 font-bold leading-none text-black shadow"
+                  style={{ fontSize: Math.max(7, Math.round(badgeSize * 0.45)), paddingTop: 2, paddingBottom: 2 }}
+                >
+                  NUEVO
                 </span>
               )}
 
