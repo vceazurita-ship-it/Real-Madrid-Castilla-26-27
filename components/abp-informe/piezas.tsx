@@ -571,7 +571,7 @@ export function FrasesSacador({ filas }: { filas: FilaLanzador[] }) {
       const destinos = [f.caida ? AL[f.caida.clave] : "", f.cortos / f.n >= 0.3 ? "en corto" : ""].filter(Boolean);
       if (!destinos.length) return null;
       const rosca = f.rosca ? (ROSCA_CORTA[f.rosca.clave] ?? "").toLowerCase() : "";
-      return { clave: f.lanzador, texto: `Si saca ${f.lanzador.split(" ").slice(-1)[0]}${rosca ? ` (${rosca})` : ""}: ${destinos.join(" o ")}`, detalle: `${f.n} córners, ${f.rematados} rematados` };
+      return { clave: f.lanzador, texto: `Si saca ${f.lanzador.split(" ").slice(-1)[0]}${rosca ? ` (${rosca})` : ""}: ${destinos.join(" o ")}`, detalle: `${f.n} córners, ${f.rematados} ${f.rematados === 1 ? "rematado" : "rematados"}` };
     })
     .filter((x): x is { clave: string; texto: string; detalle: string } => Boolean(x));
   if (!lineas.length) return null;

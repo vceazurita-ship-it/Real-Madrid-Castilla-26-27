@@ -41,6 +41,7 @@ import { Bloque, EnlacesAbp, FrasesSacador, Parte, Subtitulo, TablaAcciones, Tab
 import { BotonWhatsapp } from "@/components/abp-informe/ImagenWhatsapp";
 import { VerAccion } from "@/components/video/VerAccion";
 import { DOC_CORTES_ABP, type DocCortesAbp, type EnlaceAccionAbp } from "@/lib/abp/cortes-abp";
+import { enlacesDelDia } from "@/lib/video-partido/enlaces";
 import { AbpHeader, Segmented } from "@/components/abp/ui";
 import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { PendienteFuente } from "@/components/ui/PendienteFuente";
@@ -147,6 +148,8 @@ function BloqueVeredicto({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: s
       poblacion="5 filiales y 40 equipos"
       pieOrdenes={<EnlacesAbp abpRival={inf.equipo.esCastilla ? "/scout-rival-abp" : `/scout-rival-abp?equipo=${encodeURIComponent(inf.equipo.nombre)}`} />}
     >
+      {/* Arriba también, junto al veredicto (segunda ronda, comunicación); fuera del PDF. */}
+      <EnlacesAbp abpRival={inf.equipo.esCastilla ? "/scout-rival-abp" : `/scout-rival-abp?equipo=${encodeURIComponent(inf.equipo.nombre)}`} />
       <Parte>
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
           {inf.claves
@@ -297,7 +300,7 @@ function BloqueCortoDirecto({ inf, l, hasta, modo }: { inf: Informe; l: Lectura;
   );
 }
 
-function BloqueCaida({ inf, l, hasta, videoDe }: { inf: Informe; l: Lectura; hasta: string; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null }) {
+function BloqueCaida({ inf, l, hasta, videoDe, sinVideo }: { inf: Informe; l: Lectura; hasta: string; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null; sinVideo: (a: AccionAbp) => SinVideo }) {
   const directos = inf.acciones.filter((a) => a.tipo === "directo");
   if (!directos.length) return null;
   const porZona = Object.fromEntries(inf.caidas.map((f) => [f.clave, f.n]));
@@ -366,7 +369,7 @@ function BloqueCaida({ inf, l, hasta, videoDe }: { inf: Informe; l: Lectura; has
                     <li key={r.clave} className="flex flex-wrap justify-between gap-x-3 border-t border-white/10 pt-1">
                       <span className="text-white/80">{ROSCA[r.clave] ?? r.clave}</span>
                       <span className="tabular-nums text-white/85">
-                        {r.n} · {r.rematados} rematados ({pct(r.rematados / r.n)}) · {coma(r.n ? (r.xG / r.n) * 100 : 0, 1)} xG cada 100
+                        {r.n} · {r.rematados} {r.rematados === 1 ? "rematado" : "rematados"} ({pct(r.rematados / r.n)}) · {coma(r.n ? (r.xG / r.n) * 100 : 0, 1)} xG cada 100
                       </span>
                     </li>
                   ))}
@@ -384,7 +387,7 @@ function BloqueCaida({ inf, l, hasta, videoDe }: { inf: Informe; l: Lectura; has
           </div>
         </div>
       </Parte>
-      <TiraVideos titulo="Los córners rematados, en vídeo" que="el córner" acciones={inf.acciones.filter((a) => a.abp === "corner" && a.rematado)} videoDe={videoDe} jornadas={inf.jornadas} />
+      <TiraVideos titulo="Los córners rematados, en vídeo" que="el córner" acciones={inf.acciones.filter((a) => a.abp === "corner" && a.rematado)} videoDe={videoDe} sinVideo={sinVideo} jornadas={inf.jornadas} />
     </Bloque>
   );
 }
@@ -394,7 +397,27 @@ function BloqueCaida({ inf, l, hasta, videoDe }: { inf: Informe; l: Lectura; has
 | «con vídeo: 3 de 8», y los que no tienen corte salen igual, con su minuto,
 | para buscarlos a mano. Sin ningún corte (otro equipo), no sale.
 */
-function TiraVideos({ titulo, que, acciones, videoDe, jornadas }: { titulo: string; que: string; acciones: AccionAbp[]; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null; jornadas: Informe["jornadas"] }) {
+/** Por qué una acción no tiene corte, y el partido en Hudl si existe (sin segundo: Hudl no enlaza a un instante). */
+type SinVideo = { razon: string; hudl?: string };
+
+function TiraVideos({
+  titulo,
+  que,
+  acciones,
+  videoDe,
+  sinVideo,
+  jornadas,
+  plegada = false,
+}: {
+  titulo: string;
+  que: string;
+  acciones: AccionAbp[];
+  videoDe: (a: AccionAbp) => EnlaceAccionAbp | null;
+  sinVideo: (a: AccionAbp) => SinVideo;
+  jornadas: Informe["jornadas"];
+  /** Plegada por defecto (las faltas: la lista es larga y alarga la página en el móvil). */
+  plegada?: boolean;
+}) {
   const todas = acciones.map((a) => ({ a, v: videoDe(a) }));
   const con = todas.filter((x): x is { a: AccionAbp; v: EnlaceAccionAbp } => Boolean(x.v));
   const sin = todas.filter((x) => !x.v).map((x) => x.a);
@@ -403,11 +426,8 @@ function TiraVideos({ titulo, que, acciones, videoDe, jornadas }: { titulo: stri
     const j = jornadas.find((x) => x.partido === a.partido)?.jornada;
     return `${j ? `J${j} · ` : ""}${a.rival} · ${minutoTexto(a.minuto, a.parte)} · ${a.remates[0]?.tirador ?? a.lanzador}${a.gol ? " · gol" : a.aPuerta ? " · a puerta" : ""}`;
   };
-  return (
-    <div data-export-hide className="min-w-0">
-      <Subtitulo>
-        {titulo} · con vídeo: {con.length} de {acciones.length}
-      </Subtitulo>
+  const cuerpo = (
+    <>
       <ul className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {con.map(({ a, v }) => (
           <li key={a.id} className="min-w-0 rounded-xl border border-white/10 p-2.5 text-[13px]">
@@ -421,18 +441,52 @@ function TiraVideos({ titulo, que, acciones, videoDe, jornadas }: { titulo: stri
       {sin.length > 0 && (
         <div className="mt-2 text-[13px] text-white/65">
           <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/50">Aún sin corte de vídeo ({sin.length})</p>
-          <ul className="mt-1 space-y-0.5">
-            {sin.map((a) => (
-              <li key={a.id}>{rotulo(a)}</li>
-            ))}
+          {/* Segunda ronda de jueces: cada una con su razón y, si el partido está en Hudl, el enlace con el minuto. */}
+          <ul className="mt-1 space-y-1">
+            {sin.map((a) => {
+              const m = sinVideo(a);
+              return (
+                <li key={a.id} className="min-w-0">
+                  <span className="text-white/75">{rotulo(a)}</span>
+                  <span className="text-white/50"> · {m.razon}</span>
+                  {m.hudl && (
+                    <>
+                      {" · "}
+                      <a href={m.hudl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[28px] items-center text-[#C8A96B] underline-offset-2 hover:underline">
+                        ver en Hudl (min {minutoTexto(a.minuto, a.parte)})
+                      </a>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
+      )}
+    </>
+  );
+  const rotuloTira = `${titulo} · con vídeo: ${con.length} de ${acciones.length}`;
+  return (
+    <div data-export-hide className="min-w-0">
+      {plegada ? (
+        <details className="group">
+          <summary className="flex min-h-[40px] cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+            <Subtitulo>{rotuloTira}</Subtitulo>
+            <span aria-hidden className="text-white/50 transition group-open:rotate-180">▾</span>
+          </summary>
+          {cuerpo}
+        </details>
+      ) : (
+        <>
+          <Subtitulo>{rotuloTira}</Subtitulo>
+          {cuerpo}
+        </>
       )}
     </div>
   );
 }
 
-function BloqueFaltas({ inf, l, hasta, modo, videoDe }: { inf: Informe; l: Lectura; hasta: string; modo: Modo; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null }) {
+function BloqueFaltas({ inf, l, hasta, modo, videoDe, sinVideo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null; sinVideo: (a: AccionAbp) => SinVideo }) {
   const r = inf.nuestro;
   if (!r.faltas.n) return null;
   const tipos = [
@@ -468,7 +522,7 @@ function BloqueFaltas({ inf, l, hasta, modo, videoDe }: { inf: Informe; l: Lectu
                       </>
                     ) : (
                       <>
-                        <b className="tabular-nums">{t.rematados}</b> rematadas ({pct(t.pctRematado)})
+                        <b className="tabular-nums">{t.rematados}</b> {t.rematados === 1 ? "rematada" : "rematadas"} ({pct(t.pctRematado)})
                       </>
                     )}{" "}
                     · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
@@ -491,7 +545,7 @@ function BloqueFaltas({ inf, l, hasta, modo, videoDe }: { inf: Informe; l: Lectu
                     .filter(([, t]) => t.n > 0)
                     .map(([nombre, t, color]) => (
                       <li key={nombre}>
-                        <b style={{ color }}>{nombre}</b>: <b className="tabular-nums">{t.n}</b> · {t.rematados} rematadas ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
+                        <b style={{ color }}>{nombre}</b>: <b className="tabular-nums">{t.n}</b> · {t.rematados} {t.rematados === 1 ? "rematada" : "rematadas"} ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
                       </li>
                     ))}
                 </ul>
@@ -508,7 +562,7 @@ function BloqueFaltas({ inf, l, hasta, modo, videoDe }: { inf: Informe; l: Lectu
           </div>
         </div>
       </Parte>
-      <TiraVideos titulo="Las faltas rematadas, en vídeo" que="la falta" acciones={inf.acciones.filter((a) => a.abp === "falta" && a.rematado)} videoDe={videoDe} jornadas={inf.jornadas} />
+      <TiraVideos titulo="Las faltas rematadas, en vídeo" que="la falta" acciones={inf.acciones.filter((a) => a.abp === "falta" && a.rematado)} videoDe={videoDe} sinVideo={sinVideo} jornadas={inf.jornadas} plegada />
     </Bloque>
   );
 }
@@ -828,6 +882,19 @@ function videoDeAccion(doc: DocCortesAbp | null, jornada: number | null, a: Acci
   return cerca ? { ...(cerca.video ? { video: cerca.video } : {}), hudl: { url: partido.hudl, seg: cerca.seg } } : null;
 }
 
+/*
+| POR QUÉ NO HAY CORTE (segunda ronda de jueces): o el partido ya tiene sus
+| cortes de ABP pero esta acción no está en nuestra hoja de ABP, o el partido
+| aún no tiene cortes. En los dos casos, si el partido está en Hudl (el corte o
+| lib/video-partido/enlaces.json), el enlace al partido con el minuto.
+*/
+function motivoSinVideo(doc: DocCortesAbp | null, jornada: number | null, a: AccionAbp): SinVideo {
+  const partido = jornada ? Object.values(doc?.jornadas ?? {}).find((p) => p?.jornada === jornada) : undefined;
+  const hudl = partido?.hudl || enlacesDelDia(a.fecha)?.hudl?.url || undefined;
+  if (partido?.hudl) return { razon: "no está en nuestra hoja de ABP del partido", hudl };
+  return { razon: hudl ? "el partido aún no tiene sus cortes de ABP" : "el partido aún no está en Hudl", hudl };
+}
+
 function BloqueAcciones({ inf, hasta, todas, onTodas, videoDe }: { inf: Informe; hasta: string; todas: boolean; onTodas: () => void; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null }) {
   if (!inf.acciones.length) return null;
   const jornadaDe = (p: string) => inf.jornadas.find((j) => j.partido === p)?.jornada ?? null;
@@ -877,6 +944,10 @@ export function InformeAbpOfensivo() {
     const porPartido = new Map((inf?.jornadas ?? []).map((j) => [j.partido, j.jornada]));
     /* Los cortes son de nuestros partidos: con otro equipo, sin vídeo. */
     return (a: AccionAbp) => (inf?.equipo.esCastilla ? videoDeAccion(cortes, porPartido.get(a.partido) ?? null, a) : null);
+  }, [cortes, inf]);
+  const sinVideo = useMemo(() => {
+    const porPartido = new Map((inf?.jornadas ?? []).map((j) => [j.partido, j.jornada]));
+    return (a: AccionAbp) => motivoSinVideo(cortes, porPartido.get(a.partido) ?? null, a);
   }, [cortes, inf]);
   const hasta = inf ? textoHasta(inf) : "";
 
@@ -1006,8 +1077,8 @@ export function InformeAbpOfensivo() {
                 )}
                 <BloqueVeredicto inf={inf} l={ls.veredicto} hasta={hasta} />
                 <BloqueCortoDirecto inf={inf} l={ls.cortoDirecto} hasta={hasta} modo={modo} />
-                <BloqueCaida inf={inf} l={ls.caida} hasta={hasta} videoDe={videoDe} />
-                <BloqueFaltas inf={inf} l={ls.faltas} hasta={hasta} modo={modo} videoDe={videoDe} />
+                <BloqueCaida inf={inf} l={ls.caida} hasta={hasta} videoDe={videoDe} sinVideo={sinVideo} />
+                <BloqueFaltas inf={inf} l={ls.faltas} hasta={hasta} modo={modo} videoDe={videoDe} sinVideo={sinVideo} />
                 <BloqueRemate inf={inf} l={ls.remate} hasta={hasta} />
                 <BloqueRematadores inf={inf} l={ls.rematadores} hasta={hasta} />
                 <BloqueSegunda inf={inf} l={ls.segunda} hasta={hasta} modo={modo} />

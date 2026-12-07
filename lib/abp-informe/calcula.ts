@@ -29,6 +29,7 @@
  */
 
 import { CASTILLA_OPTA, aObjetos, percentil, type TablaOpta } from "@/lib/opta";
+import { nombreCanonico } from "@/lib/data-analisis/nombres";
 import { accionesCastilla, enArea, esRecuperacion, ladoSaque, pistaDe, rematesDe, saquesDe, type AccionCastilla, type Remate, type Saque } from "@/lib/opta-eventos";
 import {
   FILIALES,
@@ -191,9 +192,18 @@ function partidosDe(t: TablaOpta | null, calendario: DocsInforme["calendario"]):
   return salida;
 }
 
-/** Erratas del nombre tal como lo escribe Opta (las mismas que corrige lib/opta-eventos.ts en castilla-eventos). */
+/*
+| EL NOMBRE, EL DE LA PLANTILLA (07/12/2026, segunda ronda de jueces: «Ávaro
+| Leiva» salía en los vídeos de faltas). Primero las erratas de Opta (las
+| mismas que corrige lib/opta-eventos.ts en castilla-eventos) y después la
+| tabla de equivalencias de la plantilla (lib/data-analisis/nombres.ts:
+| «Lamini Fati» → «Lamini», «Dani Meso» → «Dani Mesonero»). Va en todo: el
+| lanzador, el rematador de cada remate y las tablas.
+*/
 const ERRATAS: Record<string, string> = { "Ávaro Leiva": "Álvaro Leiva" };
-const nombre = (n: string) => ERRATAS[n] ?? n;
+export const nombreJugador = (n: string) => (n ? nombreCanonico(ERRATAS[n] ?? n) : n);
+const nombre = nombreJugador;
+const conNombre = (r: Remate): Remate => (r.tirador && nombre(r.tirador) !== r.tirador ? { ...r, tirador: nombre(r.tirador) } : r);
 
 const esPenalti = (r: Remate) => r.situacion === "Penalty" || r.tipo === "PenaltyGoal";
 
@@ -214,6 +224,9 @@ function indiceRemates(remates: Remate[]) {
 function cierra(a: Omit<AccionAbp, "rematado" | "aPuerta" | "gol" | "xG" | "primerContacto">): AccionAbp {
   return {
     ...a,
+    /* Copias con el nombre de la plantilla (los remates de Opta van en caché: no se tocan). */
+    remates: a.remates.map(conNombre),
+    segunda: a.segunda.map(conNombre),
     rematado: a.remates.length > 0,
     aPuerta: a.remates.some((r) => r.aPuerta),
     gol: a.remates.some((r) => r.gol),
