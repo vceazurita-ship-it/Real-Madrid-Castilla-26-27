@@ -131,7 +131,7 @@ export const ZONAS_CAIDA: ZonaCaida[] = ["primerPalo", "areaChica", "segundoPalo
 
 export const NOMBRE_CAIDA: Record<ZonaCaida, string> = {
   primerPalo: "Primer palo",
-  areaChica: "Área chica, centro",
+  areaChica: "Área chica",
   segundoPalo: "Segundo palo",
   penalti: "Punto de penalti",
   frontal: "Frontal",
@@ -139,18 +139,20 @@ export const NOMBRE_CAIDA: Record<ZonaCaida, string> = {
 };
 
 /**
- * Dónde cae el primer pase del córner. Dentro del área pequeña (x ≥ 94) los
- * palos parten (y 45,2 y 54,8 desde el lado del saque); entre x 83 y 94 la
- * franja central es la del área pequeña (y 36-64). Lo pasado de largo fuera
- * del área va al segundo palo; lo que se queda antes del área, al frontal.
+ * Dónde cae el primer pase del córner, con LAS MISMAS ZONAS que el remate
+ * (07/12/2026, jueces: el «segundo palo» de la caída y el del remate no
+ * casaban): área chica (x ≥ 94, y 36-64), punto de penalti (x 83-94, y
+ * 36-64), primer o segundo palo (en el área, por fuera de esa franja, según el
+ * lado del saque) y frontal (antes del área). Lo pasado de largo por fuera del
+ * área va al palo de su lado (casi siempre el segundo).
  */
 export function zonaCaida(finX: number, finY: number, saqueY: number, corto: boolean): ZonaCaida {
   if (corto) return "corto";
-  const yn = delLado(finY, saqueY);
   if (finX < 83) return "frontal";
+  const yn = delLado(finY, saqueY);
   if (!enArea(finX, finY)) return yn > 50 ? "segundoPalo" : "primerPalo";
-  if (finX >= 94) return yn < 45.2 ? "primerPalo" : yn > 54.8 ? "segundoPalo" : "areaChica";
-  return yn < 36 ? "primerPalo" : yn > 64 ? "segundoPalo" : "penalti";
+  if (finY >= 36 && finY <= 64) return finX >= 94 ? "areaChica" : "penalti";
+  return yn < 50 ? "primerPalo" : "segundoPalo";
 }
 
 export type ZonaRemate = "areaChica" | "penalti" | "primerPalo" | "segundoPalo" | "frontal";
@@ -158,8 +160,8 @@ export type ZonaRemate = "areaChica" | "penalti" | "primerPalo" | "segundoPalo" 
 export const ZONAS_REMATE: ZonaRemate[] = ["areaChica", "penalti", "primerPalo", "segundoPalo", "frontal"];
 
 export const NOMBRE_ZONA_REMATE: Record<ZonaRemate, string> = {
-  areaChica: "Área pequeña",
-  penalti: "Zona de penalti",
+  areaChica: "Área chica",
+  penalti: "Punto de penalti",
   primerPalo: "Primer palo",
   segundoPalo: "Segundo palo",
   frontal: "Frontal",

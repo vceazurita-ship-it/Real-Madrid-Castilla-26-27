@@ -21,7 +21,7 @@ type Plantilla = "tecnico" | "jugadores" | "completo";
 
 const PLANTILLAS: { key: Plantilla; nombre: string; detalle: string; ids: string[] | "todos" | "todosMenosAcciones" }[] = [
   { key: "tecnico", nombre: "Cuerpo técnico", detalle: "Todos los bloques", ids: "todosMenosAcciones" },
-  { key: "jugadores", nombre: "Jugadores", detalle: "Claves, dónde cae, remate, coste y qué hacer", ids: ["veredicto", "caida", "remate", "coste", "ordenes"] },
+  { key: "jugadores", nombre: "Jugadores", detalle: "Veredicto con qué hacer, dónde cae, remate, rematadores y coste", ids: ["veredicto", "caida", "remate", "rematadores", "coste"] },
   { key: "completo", nombre: "Completo", detalle: "Todo, con el saque a saque", ids: "todos" },
 ];
 
@@ -97,7 +97,9 @@ export function ExportarInforme({
   }, [abierto]);
 
   const elegidos = bloques.filter((b) => eleccion.ids.includes(b.id));
-  const total = 1 + elegidos.reduce((s, b) => s + (hojas[b.id] ?? 1), 0);
+  /* Los bloques de menos de media hoja comparten hoja con el siguiente. */
+  const total = 1 + Math.max(1, Math.ceil(elegidos.reduce((s, b) => s + (hojas[b.id] ?? 1), 0) * 1.08));
+  const enHojas = (f: number) => (f < 0.55 ? "media hoja" : `${Math.ceil(f)} ${Math.ceil(f) === 1 ? "hoja" : "hojas"}`);
 
   const usaPlantilla = (p: (typeof PLANTILLAS)[number]) => setEleccion({ plantilla: p.key, ids: idsDe(p, bloques) });
   const alterna = (id: string) =>
@@ -178,7 +180,7 @@ export function ExportarInforme({
                     <span className="min-w-0">{b.titulo}</span>
                   </span>
                   <span className="shrink-0 tabular-nums text-white/55">
-                    {hojas[b.id] ?? 1} {(hojas[b.id] ?? 1) === 1 ? "hoja" : "hojas"}
+                    {enHojas(hojas[b.id] ?? 1)}
                   </span>
                 </label>
               </li>

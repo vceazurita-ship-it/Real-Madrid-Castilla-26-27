@@ -187,6 +187,10 @@ function partidosDe(t: TablaOpta | null, calendario: DocsInforme["calendario"]):
   return salida;
 }
 
+/** Erratas del nombre tal como lo escribe Opta (las mismas que corrige lib/opta-eventos.ts en castilla-eventos). */
+const ERRATAS: Record<string, string> = { "Ávaro Leiva": "Álvaro Leiva" };
+const nombre = (n: string) => ERRATAS[n] ?? n;
+
 const esPenalti = (r: Remate) => r.situacion === "Penalty" || r.tipo === "PenaltyGoal";
 
 /** Remates por partido y parte, en orden de reloj. */
@@ -251,7 +255,7 @@ export function preparaBase(d: DocsInforme): Base {
       parte: s.parte,
       segundo: s.segundo,
       minuto: s.minuto,
-      lanzador: s.lanzador,
+      lanzador: nombre(s.lanzador),
       x: s.x,
       y: s.y,
       finX: s.finX,
@@ -286,7 +290,7 @@ export function preparaBase(d: DocsInforme): Base {
       parte: r.parte,
       segundo: r.segundo,
       minuto: r.minuto,
-      lanzador: r.tirador,
+      lanzador: nombre(r.tirador),
       x: r.x,
       y: r.y,
       finX: null,
@@ -386,6 +390,8 @@ export type Tasa = {
   primerContacto: number;
   segunda: number;
   xGSegunda: number;
+  /** Goles de la segunda jugada (aparte de `goles`, que son los de la jugada del saque). */
+  golesSegunda: number;
   transicionesConRemate: number;
   xGConcedido: number;
   golesConcedidos: number;
@@ -410,6 +416,7 @@ export function tasa(as: AccionAbp[]): Tasa {
     primerContacto: as.filter((a) => a.primerContacto).length,
     segunda: as.filter((a) => a.segunda.length > 0).length,
     xGSegunda: as.reduce((s, a) => s + a.segunda.reduce((t, r) => t + r.xG, 0), 0),
+    golesSegunda: as.reduce((s, a) => s + a.segunda.filter((r) => r.gol).length, 0),
     transicionesConRemate: as.filter((a) => a.transicion.length > 0).length,
     xGConcedido: as.reduce((s, a) => s + a.transicion.reduce((t, r) => t + r.xG, 0), 0),
     golesConcedidos: as.reduce((s, a) => s + a.transicion.filter((r) => r.gol).length, 0),
@@ -432,7 +439,20 @@ export type ResumenEquipo = {
   faltaCorta: Tasa;
   /** Córners en corto sobre córners (tanto por uno). */
   pctCorto: number;
+  /**
+   * Faltas desde el último tercio (x ≥ 67), sin los tiros directos: centradas
+   * o en corto (07/12/2026, jueces de fútbol: cuándo centrar en vez de jugar).
+   */
+  faltasAlto: { centro: Tasa; corta: Tasa };
+  /** Remates de cabeza dentro del área y remates en total, sin los tiros directos de falta. */
+  cabezaDentro: number;
+  rematesSinTiro: number;
 };
+
+function cabezas(as: AccionAbp[]) {
+  const rs = rematesDeAcciones(as).filter((r) => r.tipoSaque !== "faltaTiro");
+  return { cabezaDentro: rs.filter((r) => r.cuerpo === "Head" && r.zona != null && r.zona !== "frontal").length, rematesSinTiro: rs.length };
+}
 
 export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], partidos: number): ResumenEquipo {
   const de = (t: TipoAbp) => as.filter((a) => a.tipo === t);
@@ -453,6 +473,8 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
     faltaCentro: tasa(de("faltaCentro")),
     faltaCorta: tasa(de("faltaCorta")),
     pctCorto: corners.length ? corto.length / corners.length : 0,
+    faltasAlto: { centro: tasa(as.filter((a) => a.tipo === "faltaCentro" && a.x >= 67)), corta: tasa(as.filter((a) => a.tipo === "faltaCorta" && a.x >= 67)) },
+    ...cabezas(as),
   };
 }
 
@@ -460,7 +482,7 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
 /*  COMPARATIVA                                                        */
 /* ------------------------------------------------------------------ */
 
-export type ClaveMetrica = "xGPP" | "pctRematado" | "goles" | "xGPorSaque" | "saquesPP" | "pctCorto" | "transic100" | "pctSegunda";
+export type ClaveMetrica = "xGPP" | "pctRematado" | "pctRematadoCorner" | "pctRematadoCentro" | "goles" | "xGPorSaque" | "saquesPP" | "pctCorto" | "transic100" | "pctSegunda";
 
 export type MetricaComp = {
   clave: ClaveMetrica;
@@ -479,8 +501,12 @@ export type MetricaComp = {
 export const METRICAS: MetricaComp[] = [
   { clave: "xGPP", nombre: "xG de córner y falta por partido", mejorAlto: true, valor: (r) => (r.partidos ? r.todos.xG / r.partidos : null), casos: (r) => r.todos.n, minimo: 1, formato: "xg", comoLeer: "Goles esperados de los remates de la jugada de cada córner y falta ofensiva, por partido: el volumen de peligro." },
   { clave: "pctRematado", nombre: "Saques rematados", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.pctRematado : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "De cada 100 córners y faltas, cuántos acaban en al menos un remate propio de su jugada." },
+  /* 07/12/2026 (jueces): córner y falta por separado; los tiros directos de falta son remate siempre e inflaban el % conjunto. */
+  { clave: "pctRematadoCorner", nombre: "Córners rematados", mejorAlto: true, valor: (r) => (r.corners.n ? r.corners.pctRematado : null), casos: (r) => r.corners.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "De cada 100 córners, cuántos acaban en al menos un remate propio de su jugada (Opta: CrnrsLeadingShot ÷ Corners)." },
+  { clave: "pctRematadoCentro", nombre: "Faltas al área rematadas", mejorAlto: true, valor: (r) => (r.faltaCentro.n ? r.faltaCentro.pctRematado : null), casos: (r) => r.faltaCentro.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "De cada 100 faltas centradas al área, cuántas acaban en remate propio de su jugada. Sin los tiros directos, que son remate siempre." },
   { clave: "goles", nombre: "Goles de córner y falta", mejorAlto: true, valor: (r) => r.todos.goles, casos: (r) => r.todos.n, minimo: 1, formato: "entero", comoLeer: "Goles en la jugada del saque (sin penaltis ni segunda jugada)." },
-  { clave: "xGPorSaque", nombre: "xG por saque", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.xGPorSaque : null), casos: (r) => r.todos.n, minimo: UMBRALES.minXG, formato: "xg3", comoLeer: "Goles esperados por cada córner o falta: la calidad, sin el volumen." },
+  /* «xG cada 100 saques» (1,2) se lee mejor que «xG por saque» (0,012): 07/12/2026, jueces de comunicación. */
+  { clave: "xGPorSaque", nombre: "xG cada 100 saques", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.xGPorSaque * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minXG, formato: "dec1", comoLeer: "Goles esperados que dan 100 córners y faltas: la calidad, sin el volumen." },
   { clave: "saquesPP", nombre: "Córners y faltas por partido", mejorAlto: null, valor: (r) => (r.partidos ? r.todos.n / r.partidos : null), casos: (r) => r.todos.n, minimo: 1, formato: "dec1", comoLeer: "Cuántos córners y faltas ofensivas se sacan por partido. Es volumen." },
   { clave: "pctCorto", nombre: "Córners en corto", mejorAlto: null, valor: (r) => (r.corners.n ? r.pctCorto : null), casos: (r) => r.corners.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Qué parte de los córners se saca en corto. Es estilo: ni mejor ni peor." },
   { clave: "pctSegunda", nombre: "Saques con remate de segunda jugada", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.segunda / r.todos.n : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Saques tras los que rematamos entre 3 y 15 s después, ya fuera de la jugada del saque." },
@@ -619,7 +645,27 @@ export function porRosca(as: AccionAbp[]): FilaZona[] {
   return ["Inswinger", "Outswinger", "Straight"].map((r) => filaDe(r, d.filter((a) => a.rosca === r))).filter((f) => f.n > 0);
 }
 
-export type FilaLanzador = { lanzador: string; n: number; derecha: number; izquierda: number; rematados: number; xG: number; goles: number };
+export type FilaLanzador = {
+  lanzador: string;
+  n: number;
+  derecha: number;
+  izquierda: number;
+  rematados: number;
+  xG: number;
+  goles: number;
+  /** Su rosca y su zona de caída más habituales (córners), con cuántas veces. */
+  rosca: { clave: string; n: number } | null;
+  /** De los que no saca en corto. */
+  caida: { clave: ZonaCaida; n: number } | null;
+  cortos: number;
+};
+
+function moda<T extends string>(xs: (T | null | undefined)[]): { clave: T; n: number } | null {
+  const m = new Map<T, number>();
+  for (const x of xs) if (x) m.set(x, (m.get(x) ?? 0) + 1);
+  const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+  return top ? { clave: top[0], n: top[1] } : null;
+}
 
 export function lanzadoresDe(as: AccionAbp[]): FilaLanzador[] {
   const m = new Map<string, AccionAbp[]>();
@@ -633,6 +679,9 @@ export function lanzadoresDe(as: AccionAbp[]): FilaLanzador[] {
       rematados: ss.filter((a) => a.rematado).length,
       xG: ss.reduce((s, a) => s + a.xG, 0),
       goles: ss.filter((a) => a.gol).length,
+      rosca: moda(ss.map((a) => (a.rosca && a.rosca !== "Short" ? a.rosca : null))),
+      caida: moda(ss.map((a) => (a.caida === "corto" ? null : a.caida))),
+      cortos: ss.filter((a) => a.tipo === "corto").length,
     }))
     .sort((a, b) => b.n - a.n || b.xG - a.xG);
 }
@@ -645,6 +694,59 @@ export function rematesDeAcciones(as: AccionAbp[]): RemateAbp[] {
     ...a.remates.map((r) => ({ ...r, tipoSaque: a.tipo, abp: a.abp, zona: zonaRemate(r.x, r.y, a.y), segundaJugada: false, saqueY: a.y })),
     ...a.segunda.map((r) => ({ ...r, tipoSaque: a.tipo, abp: a.abp, zona: zonaRemate(r.x, r.y, a.y), segundaJugada: true, saqueY: a.y })),
   ]);
+}
+
+export type FilaRematador = { tirador: string; tiradorId: string; remates: number; cabeza: number; aPuerta: number; goles: number; xG: number; zona: ZonaRemate | null };
+
+/** Quién remata nuestro balón parado (jugada y segunda jugada), de más xG a menos, con la zona que más ataca. */
+export function rematadoresDe(rs: RemateAbp[]): FilaRematador[] {
+  const m = new Map<string, RemateAbp[]>();
+  for (const r of rs) {
+    const k = r.tiradorId || r.tirador;
+    if (!k) continue;
+    const lista = m.get(k);
+    if (lista) lista.push(r);
+    else m.set(k, [r]);
+  }
+  return [...m.values()]
+    .map((ss) => {
+      const zonas = new Map<ZonaRemate, number>();
+      for (const r of ss) if (r.zona) zonas.set(r.zona, (zonas.get(r.zona) ?? 0) + 1);
+      const zona = [...zonas.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      return {
+        tirador: nombre(ss[0].tirador),
+        tiradorId: ss[0].tiradorId,
+        remates: ss.length,
+        cabeza: ss.filter((r) => r.cuerpo === "Head").length,
+        aPuerta: ss.filter((r) => r.aPuerta).length,
+        goles: ss.filter((r) => r.gol).length,
+        xG: ss.reduce((s, r) => s + r.xG, 0),
+        zona,
+      };
+    })
+    .sort((a, b) => b.xG - a.xG || b.remates - a.remates);
+}
+
+/** Quién ataca cada zona en el córner directo: en cuántos córners remató desde cada una (sólo la jugada del saque). */
+export type FilaAtacante = { tirador: string; corners: number; porZona: Partial<Record<ZonaRemate, number>> };
+
+export function atacantesPorZona(as: AccionAbp[]): FilaAtacante[] {
+  const m = new Map<string, { tirador: string; acciones: Set<string>; porZona: Partial<Record<ZonaRemate, Set<string>>> }>();
+  for (const a of as) {
+    if (a.tipo !== "directo") continue;
+    for (const r of a.remates) {
+      const k = r.tiradorId || r.tirador;
+      if (!k) continue;
+      const e = m.get(k) ?? { tirador: nombre(r.tirador), acciones: new Set<string>(), porZona: {} };
+      e.acciones.add(a.id);
+      const z = zonaRemate(r.x, r.y, a.y);
+      if (z) (e.porZona[z] ??= new Set()).add(a.id);
+      m.set(k, e);
+    }
+  }
+  return [...m.values()]
+    .map((e) => ({ tirador: e.tirador, corners: e.acciones.size, porZona: Object.fromEntries(Object.entries(e.porZona).map(([z, v]) => [z, v!.size])) as Partial<Record<ZonaRemate, number>> }))
+    .sort((a, b) => b.corners - a.corners);
 }
 
 export type Reparto = { clave: string; n: number; goles: number; xG: number };
@@ -769,7 +871,24 @@ export function evolucion(base: Base): PuntoEvolucion[] {
 /*  EL INFORME ENTERO                                                  */
 /* ------------------------------------------------------------------ */
 
-export type ClaveVeredicto = { clave: ClaveMetrica; nombre: string; texto: string; detalle: string; pos: Posicion; filiales: Posicion["filiales"]; categoria: Posicion["categoria"] };
+/** Semáforo frente a la categoría: percentil 60 o más, entre 40 y 60, 40 o menos (la escala de la casa). */
+export type Semaforo = "bien" | "media" | "mal";
+
+export const semaforoDe = (p: Posicion): Semaforo | null =>
+  p.muestraCorta || p.categoria?.p == null ? null : p.categoria.p >= 60 ? "bien" : p.categoria.p <= 40 ? "mal" : "media";
+
+export type ClaveVeredicto = {
+  clave: ClaveMetrica;
+  nombre: string;
+  texto: string;
+  detalle: string;
+  pos: Posicion;
+  filiales: Posicion["filiales"];
+  categoria: Posicion["categoria"];
+  semaforo: Semaforo | null;
+  /** La media de las otras filiales (aunque sea muestra corta, como referencia). */
+  mediaFiliales: number | null;
+};
 
 export type Informe = {
   periodo: Periodo;
@@ -790,6 +909,8 @@ export type Informe = {
   lanzadoresCorner: FilaLanzador[];
   lanzadoresFalta: FilaLanzador[];
   remates: RemateAbp[];
+  rematadores: FilaRematador[];
+  atacantes: FilaAtacante[];
   calor: CeldaCalor[];
   segunda: SegundaCastilla | null;
   coste: Coste;
@@ -823,17 +944,28 @@ export function informeDe(base: Base, periodo: Periodo): Informe {
 
   const posiciones = Object.fromEntries(METRICAS.map((m) => [m.clave, posicion(m, equipos)])) as Record<ClaveMetrica, Posicion>;
 
-  const claves: ClaveVeredicto[] = (["xGPP", "pctRematado", "goles"] as ClaveMetrica[]).map((c) => {
+  const claves: ClaveVeredicto[] = (["pctRematadoCorner", "pctRematadoCentro", "xGPorSaque"] as ClaveMetrica[]).map((c) => {
     const m = metrica(c);
     const pos = posiciones[c];
     const t = nuestro.todos;
     const detalle =
-      c === "xGPP"
-        ? `${t.xG.toFixed(2).replace(".", ",")} xG en ${nuestro.partidos} ${nuestro.partidos === 1 ? "partido" : "partidos"}`
-        : c === "pctRematado"
-          ? `${t.rematados} de ${t.n} córners y faltas`
-          : `${t.goles} en ${t.n} saques`;
-    return { clave: c, nombre: m.nombre, texto: fmt(m, pos.valor), detalle, pos, filiales: pos.filiales, categoria: pos.categoria };
+      c === "pctRematadoCorner"
+        ? `${nuestro.corners.rematados} de ${nuestro.corners.n} córners`
+        : c === "pctRematadoCentro"
+          ? `${nuestro.faltaCentro.rematados} de ${nuestro.faltaCentro.n} faltas centradas`
+          : `${t.xG.toFixed(2).replace(".", ",")} xG en ${t.n} córners y faltas`;
+    const otras = equipos.filter((e) => e.filial && !e.nuestro && m.casos(e) >= UMBRALES.minLado && m.valor(e) != null).map((e) => m.valor(e) as number);
+    return {
+      clave: c,
+      nombre: m.nombre,
+      texto: fmt(m, pos.valor),
+      detalle,
+      pos,
+      filiales: pos.filiales,
+      categoria: pos.categoria,
+      semaforo: semaforoDe(pos),
+      mediaFiliales: otras.length ? otras.reduce((s, v) => s + v, 0) / otras.length : null,
+    };
   });
 
   return {
@@ -853,6 +985,8 @@ export function informeDe(base: Base, periodo: Periodo): Informe {
     lanzadoresCorner: lanzadoresDe(acciones.filter((a) => a.abp === "corner")),
     lanzadoresFalta: lanzadoresDe(acciones.filter((a) => a.abp === "falta" && a.tipo !== "faltaCorta")),
     remates: rematesDeAcciones(acciones),
+    rematadores: rematadoresDe(rematesDeAcciones(acciones)),
+    atacantes: atacantesPorZona(acciones),
     calor: calorZonas(acciones),
     segunda: segundaCastilla(base, acciones),
     coste: costeDe(base, acciones),

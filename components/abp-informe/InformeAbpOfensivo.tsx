@@ -36,7 +36,10 @@ import {
   Reparto,
   nombreCaida,
 } from "@/components/abp-informe/graficos";
-import { Bloque, Parte, Subtitulo, TablaAcciones, TablaLanzadores, TarjetaClave } from "@/components/abp-informe/piezas";
+import { Bloque, Parte, Subtitulo, TablaAcciones, TablaAtacantes, TablaLanzadores, TablaLanzadoresCorner, TablaRematadores, TarjetaClave } from "@/components/abp-informe/piezas";
+import { BotonWhatsapp } from "@/components/abp-informe/ImagenWhatsapp";
+import { VerAccion } from "@/components/video/VerAccion";
+import { DOC_CORTES_ABP, type DocCortesAbp, type EnlaceAccionAbp } from "@/lib/abp/cortes-abp";
 import { AbpHeader, Segmented } from "@/components/abp/ui";
 import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { PendienteFuente } from "@/components/ui/PendienteFuente";
@@ -44,11 +47,11 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { cargaCalendario } from "@/hooks/useCalendario";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
-import { informeDe, metrica, preparaBase, type Informe, type ResumenEquipo, type Tasa } from "@/lib/abp-informe/calcula";
+import { informeDe, metrica, preparaBase, type AccionAbp, type Informe, type ResumenEquipo, type Tasa } from "@/lib/abp-informe/calcula";
 import { NOMBRE_TIPO, UMBRALES, coma, fechaCorta, nombreEquipo, pct, wilson } from "@/lib/abp-informe/definiciones";
 import { lecturas, textoPeriodo, textoPosicion, type Lectura } from "@/lib/abp-informe/textos";
-import { CUERPO, PRESION } from "@/lib/opta-eventos";
-import { DOCS_OPTA, type TablaOpta } from "@/lib/opta";
+import { CUERPO, PRESION, minutoTexto } from "@/lib/opta-eventos";
+import { DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
 
 type Modo = "filiales" | "categoria";
 
@@ -117,9 +120,11 @@ function BloqueVeredicto({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: s
     <Bloque id="veredicto" numero={1} etiqueta="Veredicto" lectura={l} hasta={hasta} poblacion="5 filiales y 40 equipos">
       <Parte>
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
-          {inf.claves.map((c) => (
-            <TarjetaClave key={c.clave} c={c} />
-          ))}
+          {inf.claves
+            .filter((c) => c.pos.casos > 0)
+            .map((c) => (
+              <TarjetaClave key={c.clave} c={c} />
+            ))}
         </div>
       </Parte>
     </Bloque>
@@ -183,10 +188,10 @@ function BloqueCortoDirecto({ inf, l, hasta, modo }: { inf: Informe; l: Lectura;
                     nota: notaRem,
                   },
                   {
-                    nombre: "xG por saque",
+                    nombre: "xG cada 100 córners",
                     max: Math.max(0.001, corto.xGPorSaque, directo.xGPorSaque),
-                    izq: corto.n ? { valor: corto.xGPorSaque, texto: coma(corto.xGPorSaque, 3), detalle: corto.n < UMBRALES.minXG ? "muestra corta" : `${coma(corto.xG, 2)} xG` } : null,
-                    der: directo.n ? { valor: directo.xGPorSaque, texto: coma(directo.xGPorSaque, 3), detalle: directo.n < UMBRALES.minXG ? "muestra corta" : `${coma(directo.xG, 2)} xG` } : null,
+                    izq: corto.n ? { valor: corto.xGPorSaque, texto: coma(corto.xGPorSaque * 100, 1), detalle: corto.n < UMBRALES.minXG ? "muestra corta" : `${coma(corto.xG, 2)} xG` } : null,
+                    der: directo.n ? { valor: directo.xGPorSaque, texto: coma(directo.xGPorSaque * 100, 1), detalle: directo.n < UMBRALES.minXG ? "muestra corta" : `${coma(directo.xG, 2)} xG` } : null,
                   },
                   {
                     nombre: "Con remate a puerta",
@@ -263,7 +268,7 @@ function BloqueCortoDirecto({ inf, l, hasta, modo }: { inf: Informe; l: Lectura;
   );
 }
 
-function BloqueCaida({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: string }) {
+function BloqueCaida({ inf, l, hasta, videoDe }: { inf: Informe; l: Lectura; hasta: string; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null }) {
   const directos = inf.acciones.filter((a) => a.tipo === "directo");
   if (!directos.length) return null;
   const porZona = Object.fromEntries(inf.caidas.map((f) => [f.clave, f.n]));
@@ -273,10 +278,18 @@ function BloqueCaida({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: strin
       <Parte>
         <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr]">
           <div className="min-w-0">
-            <Subtitulo>De la esquina a la caída · todos desde la derecha</Subtitulo>
+            <Subtitulo>Dónde cae el envío · todos desde la derecha</Subtitulo>
             <div className="mt-2">
-              <MapaCaida acciones={directos} porZona={porZona} />
+              <MapaCaida acciones={directos} porZona={porZona} dato={l.dato} />
             </div>
+            {inf.lanzadoresCorner.length > 0 && (
+              <div className="mt-5">
+                <Subtitulo>Quién saca: rosca y caída más habituales</Subtitulo>
+                <div className="mt-2">
+                  <TablaLanzadoresCorner filas={inf.lanzadoresCorner} />
+                </div>
+              </div>
+            )}
           </div>
           <div className="min-w-0 space-y-5">
             <div className="overflow-x-auto">
@@ -316,25 +329,54 @@ function BloqueCaida({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: strin
                     <li key={r.clave} className="flex flex-wrap justify-between gap-x-3 border-t border-white/10 pt-1">
                       <span className="text-white/80">{ROSCA[r.clave] ?? r.clave}</span>
                       <span className="tabular-nums text-white/85">
-                        {r.n} · {r.rematados} rematados ({pct(r.rematados / r.n)}) · {coma(r.n ? r.xG / r.n : 0, 3)} xG por saque
+                        {r.n} · {r.rematados} rematados ({pct(r.rematados / r.n)}) · {coma(r.n ? (r.xG / r.n) * 100 : 0, 1)} xG cada 100
                       </span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
+            {inf.atacantes.length > 0 && (
+              <div>
+                <Subtitulo>Quién ataca cada zona (córners directos rematados)</Subtitulo>
+                <div className="mt-2">
+                  <TablaAtacantes filas={inf.atacantes} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Parte>
-      {inf.lanzadoresCorner.length > 0 && (
-        <Parte>
-          <Subtitulo>Lanzadores de córner (desde la derecha / la izquierda)</Subtitulo>
-          <div className="mt-2">
-            <TablaLanzadores filas={inf.lanzadoresCorner} />
-          </div>
-        </Parte>
-      )}
+      <TiraVideos acciones={inf.acciones.filter((a) => a.abp === "corner" && a.rematado)} videoDe={videoDe} jornadas={inf.jornadas} />
     </Bloque>
+  );
+}
+
+/** «Los córners rematados»: cada uno con su corte (sólo en pantalla). */
+function TiraVideos({ acciones, videoDe, jornadas }: { acciones: AccionAbp[]; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null; jornadas: Informe["jornadas"] }) {
+  const con = acciones.map((a) => ({ a, v: videoDe(a) })).filter((x): x is { a: AccionAbp; v: EnlaceAccionAbp } => Boolean(x.v));
+  if (!con.length) return null;
+  return (
+    <div data-export-hide className="min-w-0">
+      <Subtitulo>Los córners rematados, en vídeo</Subtitulo>
+      <ul className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {con.map(({ a, v }) => {
+          const j = jornadas.find((x) => x.partido === a.partido)?.jornada;
+          return (
+            <li key={a.id} className="min-w-0 rounded-xl border border-white/10 p-2.5 text-[13px]">
+              <p className="text-white/80">
+                {j ? `J${j} · ` : ""}
+                {a.rival} · {minutoTexto(a.minuto, a.parte)} · {a.remates[0]?.tirador ?? a.lanzador}
+                {a.gol ? " · gol" : a.aPuerta ? " · a puerta" : ""}
+              </p>
+              <div className="mt-1.5">
+                <VerAccion video={v.video} hudl={v.hudl} que="el córner" compacto />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -353,7 +395,7 @@ function BloqueFaltas({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta
           <div className="min-w-0">
             <Subtitulo>De dónde salen (campo rival)</Subtitulo>
             <div className="mt-2">
-              <MapaFaltas acciones={inf.acciones} />
+              <MapaFaltas acciones={inf.acciones} dato={l.dato} />
             </div>
           </div>
           <div className="min-w-0 space-y-3">
@@ -365,24 +407,43 @@ function BloqueFaltas({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta
                     {nombre}
                   </p>
                   <p className="mt-1 text-[14px] text-white/85">
-                    <b className="tabular-nums">{t.n}</b> {t.n === 1 ? "falta" : "faltas"} · <b className="tabular-nums">{t.rematados}</b> rematadas ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque, 3)}</b> xG por saque
+                    <b className="tabular-nums">{t.n}</b> {t.n === 1 ? "falta" : "faltas"} · <b className="tabular-nums">{t.rematados}</b> rematadas ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
                     {t.goles ? ` · ${t.goles} gol${t.goles > 1 ? "es" : ""}` : ""}
                   </p>
                   {t.n < UMBRALES.minTasa ? <p className="text-[12px] text-white/55">Muestra corta</p> : ref != null ? <p className="text-[12px] text-white/55">Rematadas, {nombreRef(modo)}: {pct(ref)}</p> : null}
                 </div>
               );
             })}
+            {r.faltasAlto.centro.n + r.faltasAlto.corta.n > 0 && (
+              <div className="rounded-xl border border-white/10 p-3">
+                <p className="fuente-club text-[16px] font-semibold uppercase tracking-wide text-white/85">Desde el último tercio (x ≥ 67)</p>
+                <ul className="mt-1 space-y-0.5 text-[14px] text-white/85">
+                  {(
+                    [
+                      ["Centradas", r.faltasAlto.centro, C.directo],
+                      ["En corto", r.faltasAlto.corta, C.corto],
+                    ] as const
+                  )
+                    .filter(([, t]) => t.n > 0)
+                    .map(([nombre, t, color]) => (
+                      <li key={nombre}>
+                        <b style={{ color }}>{nombre}</b>: <b className="tabular-nums">{t.n}</b> · {t.rematados} rematadas ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+            {inf.lanzadoresFalta.length > 0 && (
+              <div>
+                <Subtitulo>Lanzadores (tiro directo y centro)</Subtitulo>
+                <div className="mt-2">
+                  <TablaLanzadores filas={inf.lanzadoresFalta} conLado={false} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Parte>
-      {inf.lanzadoresFalta.length > 0 && (
-        <Parte>
-          <Subtitulo>Lanzadores (tiro directo y centro)</Subtitulo>
-          <div className="mt-2">
-            <TablaLanzadores filas={inf.lanzadoresFalta} conLado={false} />
-          </div>
-        </Parte>
-      )}
     </Bloque>
   );
 }
@@ -407,7 +468,7 @@ function BloqueRemate({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: stri
           <div className="min-w-0">
             <Subtitulo>Cada remate · saque puesto en la derecha</Subtitulo>
             <div className="mt-2">
-              <MapaRemates remates={rs} />
+              <MapaRemates remates={rs} dato={l.dato} />
             </div>
           </div>
           <div className="min-w-0 space-y-4">
@@ -418,7 +479,7 @@ function BloqueRemate({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: stri
         </div>
       </Parte>
       <Parte>
-        <Subtitulo>Zonas de remate: córner y falta</Subtitulo>
+        <Subtitulo>Desde dónde se remata: córner y falta (las mismas zonas que la caída del bloque 3)</Subtitulo>
         <div className="mt-2 max-w-2xl">
           <CalorZonas celdas={inf.calor} />
         </div>
@@ -443,7 +504,7 @@ function BloqueSegunda({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hast
   const pos = inf.posiciones.pctSegunda;
   if (!t.n || (!s && !t.segunda)) return null;
   return (
-    <Bloque id="segunda" numero={6} etiqueta="Segunda jugada" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+    <Bloque id="segunda" numero={7} etiqueta="Segunda jugada" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
       <Parte>
         <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
           {s && s.despejes > 0 && <Cifra valor={String(s.despejes)} texto="Despejes del rival tras nuestro saque" detalle="en los 15 s siguientes" />}
@@ -472,7 +533,7 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
   const COLOR = { corto: C.corto, directo: C.directo, falta: C.tiro } as const;
   const max = Math.max(1, ...c.porTipo.map((x) => (x.n ? (x.transiciones / x.n) * 100 : 0)));
   return (
-    <Bloque id="coste" numero={7} etiqueta="Coste: la transición del rival" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+    <Bloque id="coste" numero={8} etiqueta="Coste: la transición del rival" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
       <Parte>
         <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
           <Cifra valor={String(c.total.transicionesConRemate)} texto="Saques con remate del rival en 25 s" detalle={`de ${c.total.n} · ${coma(pos.valor ?? 0, 1)} cada 100`} />
@@ -480,8 +541,8 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
           <Cifra valor={String(c.total.golesConcedidos)} texto="Goles en contra en esas transiciones" />
           {c.rivalCruza != null && c.conEventos > 0 && <Cifra valor={String(c.rivalCruza)} texto="Veces que el rival llegó a nuestro campo con el balón (25 s)" detalle={`de ${c.conEventos} saques · ${pct(c.rivalCruza / c.conEventos)}`} />}
         </div>
-      </Parte>
-      <Parte>
+        {/* Una sola parte con las cifras: en el PDF, la barra de «de qué saque nace» va en la misma hoja. */}
+        <div className="mt-5" />
         <Subtitulo>De qué saque nace (transiciones con remate cada 100 saques)</Subtitulo>
         <ul className="mt-2 space-y-2">
           {c.porTipo
@@ -517,7 +578,8 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
 
 function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
   const fil = inf.equipos.filter((e) => e.filial).sort((a, b) => Number(b.nuestro) - Number(a.nuestro) || b.corners.n - a.corners.n);
-  const claves = ["xGPP", "pctRematado", "xGPorSaque", "saquesPP", "pctCorto", "pctSegunda", "transic100"] as const;
+  /* Lo que ya dice el veredicto (córners rematados, xG cada 100) no se repite aquí. */
+  const claves = ["xGPP", "saquesPP", "pctCorto", "pctSegunda", "transic100"] as const;
   const filas = claves.map((k) => {
     const m = metrica(k);
     const validos = inf.equipos.filter((e) => m.casos(e) >= m.minimo && m.valor(e) != null);
@@ -531,7 +593,7 @@ function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; 
   /* Compacto y sin partir: «3/28 · 11 %». */
   const celda = (t: Tasa) => (t.n ? `${t.rematados}/${t.n} · ${pct(t.pctRematado)}` : "");
   return (
-    <Bloque id="comparativa" numero={8} etiqueta={modo === "filiales" ? "Comparativa con las filiales" : "Comparativa con la categoría"} lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+    <Bloque id="comparativa" numero={9} etiqueta={modo === "filiales" ? "Comparativa con las filiales" : "Comparativa con la categoría"} lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
       <div data-export-hide className="flex justify-end">
         <SelectorModoEquipo />
       </div>
@@ -628,7 +690,7 @@ function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; 
 function BloqueEvolucion({ inf, l }: { inf: Informe; l: Lectura }) {
   if (inf.partido || inf.evolucion.length < 5) return null;
   return (
-    <Bloque id="evolucion" numero={9} etiqueta="Evolución por jornada" lectura={l} hasta={`hasta la J${inf.hastaJornada}`} poblacion="5 filiales">
+    <Bloque id="evolucion" numero={10} etiqueta="Evolución por jornada" lectura={l} hasta={`hasta la J${inf.hastaJornada}`} poblacion="5 filiales">
       <Parte>
         <EvolucionJornadas puntos={inf.evolucion} />
       </Parte>
@@ -636,49 +698,60 @@ function BloqueEvolucion({ inf, l }: { inf: Informe; l: Lectura }) {
   );
 }
 
-function BloqueOrdenes({ ls, hasta }: { ls: Record<string, Lectura>; hasta: string }) {
-  const NOMBRES: Record<string, string> = {
-    veredicto: "Veredicto",
-    cortoDirecto: "Corto frente a directo",
-    caida: "Dónde cae",
-    faltas: "Faltas",
-    remate: "Remate",
-    segunda: "Segunda jugada",
-    coste: "Coste",
-    comparativa: "Comparativa",
-    evolucion: "Evolución",
-  };
-  const todas = Object.entries(ls).flatMap(([k, l]) => l.queHacer.map((q) => ({ k, q })));
-  if (!todas.length) return null;
+function BloqueRematadores({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: string }) {
+  if (!inf.rematadores.length) return null;
   return (
-    <Bloque id="ordenes" numero={10} etiqueta="Qué hacer" lectura={{ titular: `${todas.length} ${todas.length === 1 ? "orden" : "órdenes"} para el campo, cada una atada a su dato`, queHacer: [] }} hasta={hasta}>
+    <Bloque id="rematadores" numero={6} etiqueta="Rematadores" lectura={l} hasta={hasta}>
       <Parte>
-        <ol className="space-y-2.5">
-          {todas.map(({ k, q }, i) => (
-            <li key={`${k}-${i}`} className="flex gap-3 text-[15px] leading-snug text-white/85">
-              <span className="fuente-club flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[16px] font-bold" style={{ background: C.oro, color: "var(--rmcf-on-gold)" }}>
-                {i + 1}
-              </span>
-              <span className="min-w-0">
-                <span className="text-[12px] font-semibold uppercase tracking-wide text-white/55">{NOMBRES[k] ?? k} · </span>
-                {q}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <TablaRematadores filas={inf.rematadores} />
+        <p className="mt-2 text-[12px] text-white/55">
+          Los {inf.remates.length} remates del bloque 5 (jugada del saque y segunda jugada), de más xG a menos. El nombre abre su ficha.
+          {inf.remates.length > inf.rematadores.reduce((x, f) => x + f.remates, 0) ? ` ${inf.remates.length - inf.rematadores.reduce((x, f) => x + f.remates, 0)} sin rematador identificado en Opta.` : ""}
+        </p>
       </Parte>
     </Bloque>
   );
 }
 
-function BloqueAcciones({ inf, hasta, todas, onTodas }: { inf: Informe; hasta: string; todas: boolean; onTodas: () => void }) {
+/*
+| VÍDEO DE CADA SAQUE (07/12/2026): el corte de `abp:cortes` (scripts/abp-cortes.mjs,
+| nuestra hoja de ABP casada con Hudl), por jornada, lado a favor, tipo y
+| minuto a ±2 (Opta y la hoja no cuentan igual el descuento), el más cercano.
+| Como en el ABP de la categoría (PanelAbpCategoria). Sin corte, sin botón.
+*/
+function useCortes() {
+  const [doc, setDoc] = useState<DocCortesAbp | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void traeOpta<DocCortesAbp>(DOC_CORTES_ABP).then((d) => {
+      if (vivo) setDoc(d);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return doc;
+}
+
+function videoDeAccion(doc: DocCortesAbp | null, jornada: number | null, a: AccionAbp): EnlaceAccionAbp | null {
+  if (!doc || !jornada) return null;
+  const partido = Object.values(doc.jornadas ?? {}).find((p) => p?.jornada === jornada && p.hudl);
+  if (!partido) return null;
+  const tipo = a.abp === "corner" ? /c[oó]rner/i : /falta/i;
+  const cerca = (partido.acciones ?? [])
+    .filter((x) => x.lado === "favor" && tipo.test(x.accion) && Math.abs(x.minuto - a.minuto) <= 2)
+    .sort((x, y) => Math.abs(x.minuto - a.minuto) - Math.abs(y.minuto - a.minuto))[0];
+  return cerca ? { ...(cerca.video ? { video: cerca.video } : {}), hudl: { url: partido.hudl, seg: cerca.seg } } : null;
+}
+
+function BloqueAcciones({ inf, hasta, todas, onTodas, videoDe }: { inf: Informe; hasta: string; todas: boolean; onTodas: () => void; videoDe: (a: AccionAbp) => EnlaceAccionAbp | null }) {
   if (!inf.acciones.length) return null;
   const jornadaDe = (p: string) => inf.jornadas.find((j) => j.partido === p)?.jornada ?? null;
   const lista = [...inf.acciones].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.parte - b.parte || a.segundo - b.segundo);
   const vistas = todas ? lista : lista.slice(0, 18);
   return (
     <Bloque id="acciones" numero={11} etiqueta="Saque a saque" lectura={{ titular: `${inf.acciones.length} córners y faltas, del último partido al primero`, queHacer: [] }} hasta={hasta}>
-      <TablaAcciones acciones={vistas} jornadaDe={jornadaDe} />
+      <TablaAcciones acciones={vistas} jornadaDe={jornadaDe} videoDe={videoDe} />
       {!todas && lista.length > vistas.length && (
         <div data-export-hide>
           <button type="button" onClick={onTodas} className="rounded-xl border border-white/12 px-3 py-1.5 text-[13px] text-white/75 hover:text-white max-sm:min-h-[44px]">
@@ -700,6 +773,11 @@ export function InformeAbpOfensivo() {
   const [todas, setTodas] = useState(false);
   const { informe: inf, cargando, falta } = useInforme(jornada);
   const ls = useMemo(() => (inf ? lecturas(inf) : null), [inf]);
+  const cortes = useCortes();
+  const videoDe = useMemo(() => {
+    const porPartido = new Map((inf?.jornadas ?? []).map((j) => [j.partido, j.jornada]));
+    return (a: AccionAbp) => videoDeAccion(cortes, porPartido.get(a.partido) ?? null, a);
+  }, [cortes, inf]);
   const hasta = inf ? (inf.partido ? `J${inf.partido.jornada}` : `hasta la J${inf.hastaJornada}`) : "";
 
   const bloques: BloqueInforme[] = useMemo(() => {
@@ -710,11 +788,11 @@ export function InformeAbpOfensivo() {
       { id: "caida", titulo: "Córner directo: dónde cae", hay: inf.nuestro.directo.n > 0 },
       { id: "faltas", titulo: "Faltas", hay: inf.nuestro.faltas.n > 0 },
       { id: "remate", titulo: "Remate: dónde y cómo", hay: inf.remates.length > 0 },
+      { id: "rematadores", titulo: "Rematadores", hay: inf.rematadores.length > 0 },
       { id: "segunda", titulo: "Segunda jugada", hay: inf.nuestro.todos.n > 0 && (Boolean(inf.segunda) || inf.nuestro.todos.segunda > 0) },
       { id: "coste", titulo: "Coste: transición del rival", hay: inf.nuestro.todos.n > 0 },
       { id: "comparativa", titulo: "Comparativa", hay: inf.equipos.length > 2 },
       { id: "evolucion", titulo: "Evolución por jornada", hay: !inf.partido && inf.evolucion.length >= 5 },
-      { id: "ordenes", titulo: "Qué hacer", hay: Object.values(ls).some((l) => l.queHacer.length > 0) },
       { id: "acciones", titulo: "Saque a saque", hay: inf.acciones.length > 0 },
     ];
     return lista.filter((b) => b.hay).map(({ id, titulo }) => ({ id, titulo }));
@@ -764,7 +842,8 @@ export function InformeAbpOfensivo() {
                 value={modo}
                 onChange={setModo}
               />
-              {inf && ls && <ExportarInforme bloques={bloques} titular={ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
+              {inf && ls && <ExportarInforme bloques={bloques} titular={ls.veredicto.asunto ?? ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
+              {inf && ls && <BotonWhatsapp inf={inf} l={ls.veredicto} />}
             </div>
 
             {cargando && !inf && (
@@ -783,15 +862,15 @@ export function InformeAbpOfensivo() {
                 )}
                 <BloqueVeredicto inf={inf} l={ls.veredicto} hasta={hasta} />
                 <BloqueCortoDirecto inf={inf} l={ls.cortoDirecto} hasta={hasta} modo={modo} />
-                <BloqueCaida inf={inf} l={ls.caida} hasta={hasta} />
+                <BloqueCaida inf={inf} l={ls.caida} hasta={hasta} videoDe={videoDe} />
                 <BloqueFaltas inf={inf} l={ls.faltas} hasta={hasta} modo={modo} />
                 <BloqueRemate inf={inf} l={ls.remate} hasta={hasta} />
+                <BloqueRematadores inf={inf} l={ls.rematadores} hasta={hasta} />
                 <BloqueSegunda inf={inf} l={ls.segunda} hasta={hasta} modo={modo} />
                 <BloqueCoste inf={inf} l={ls.coste} hasta={hasta} modo={modo} />
                 <BloqueComparativa inf={inf} l={ls.comparativa ?? VACIA} hasta={hasta} modo={modo} />
                 <BloqueEvolucion inf={inf} l={ls.evolucion} />
-                <BloqueOrdenes ls={ls} hasta={hasta} />
-                <BloqueAcciones inf={inf} hasta={hasta} todas={todas} onTodas={() => setTodas(true)} />
+                <BloqueAcciones inf={inf} hasta={hasta} todas={todas} onTodas={() => setTodas(true)} videoDe={videoDe} />
                 <p className="flex items-center gap-1.5 text-[12px] text-white/50">
                   <FileDown size={13} aria-hidden /> Definiciones y umbrales medidos: botón de ayuda (?) de esta pantalla. Penaltis y saques de banda, fuera.
                 </p>

@@ -23,7 +23,8 @@ import { apodo, esperaFotos, PIXEL_VACIO, type HojaPdf } from "@/lib/export/lien
 
 export type BloquePdf = { id: string; titulo: string; nodo: HTMLElement };
 
-const ANCHO = 1120;
+/* 1040 px (07/12/2026): más estrecho, la letra sale más grande en la hoja. */
+const ANCHO = 1040;
 /* A4 apaisado útil con los márgenes y el pie de `pdfDeHojas` (26 pt y 26 pt). */
 const ALTO = Math.floor(ANCHO * ((595.28 - 26 * 2 - 26) / (841.89 - 26 * 2)));
 const NITIDEZ = 2;
@@ -278,52 +279,113 @@ export async function exportaInformePdf(opciones: {
       filter: (n: HTMLElement) => !(n instanceof HTMLElement) || !n.hasAttribute("data-export-hide"),
     };
 
+    /*
+    | REPARTO EN HOJAS (07/12/2026, jueces: de 15-16 hojas a 11-12).
+    | 1. Se fotografían todos los trozos de todos los bloques.
+    | 2. La cabecera va SIEMPRE con el primer trozo de su bloque: si los dos no
+    |    caben ni en una hoja vacía, se encoge el primer trozo hasta que quepan.
+    | 3. Un bloque empieza en la hoja del anterior si allí queda media página o
+    |    más y su arranque (cabecera + primer trozo) cabe, aunque sea encogido
+    |    hasta el 70 %. Si no cabe, se busca más adelante un bloque que quepa
+    |    ENTERO en lo que queda (la evolución detrás del coste) y se pone ahí,
+    |    para no dejar media hoja en blanco.
+    | 4. Cada trozo entra entero o pasa a la siguiente hoja; más alto que una
+    |    hoja, se encoge (nunca se corta).
+    */
+    const libre = ALTO - MARGEN * 2;
+    type Foto = { im: CanvasImageSource; x: number; w: number; h: number; cabecera: boolean };
+    const porBloque: { titulo: string; fotos: Foto[] }[] = [];
     for (const [i, b] of bloques.entries()) {
       alPaso?.(`Fotografiando «${b.titulo}» (${i + 1} de ${bloques.length})`, i / (bloques.length + 1));
       const raiz = b.nodo.getBoundingClientRect();
       const piezas = trozos(b.nodo);
       if (!piezas.length) piezas.push(b.nodo);
-
-      let hoja = lienzoNuevo(fondo);
-      let y = MARGEN;
-      let usada = false;
-      const cierra = () => {
-        if (!usada) return;
-        imagenes.push({ imagen: hoja.lienzo.toDataURL("image/jpeg", 0.9), titulo: b.titulo });
-        hoja.lienzo.width = 0;
-        hoja.lienzo.height = 0;
-        hoja = lienzoNuevo(fondo);
-        y = MARGEN;
-        usada = false;
-      };
-
+      const fotos: Foto[] = [];
       for (const p of piezas) {
-        let foto: Awaited<ReturnType<typeof fotografia>>;
         try {
-          foto = await fotografia(p, comunes, fondo);
+          const f = await fotografia(p, comunes, fondo);
+          const r = p.getBoundingClientRect();
+          fotos.push({ im: f.imagen, x: Math.max(0, r.left - raiz.left), w: f.w, h: f.h, cabecera: p.hasAttribute("data-pdf-cabecera") });
         } catch {
+          /* un trozo que no se deja fotografiar no tumba el PDF */
+        }
+      }
+      const encoge = (f: Foto, alto: number) => {
+        if (f.h <= alto) return;
+        const k = alto / f.h;
+        f.w *= k;
+        f.h = alto;
+        f.x = (ANCHO - f.w) / 2;
+      };
+      fotos.forEach((f) => encoge(f, libre));
+      /* La cabecera y su primer trozo, juntos en una hoja. */
+      if (fotos[0]?.cabecera && fotos[1]) encoge(fotos[1], libre - fotos[0].h - HUECO);
+      if (fotos.length) porBloque.push({ titulo: b.titulo, fotos });
+    }
+
+    let hoja = lienzoNuevo(fondo);
+    let y = MARGEN;
+    let titulos: string[] = [];
+    const cierra = () => {
+      if (!titulos.length) return;
+      imagenes.push({ imagen: hoja.lienzo.toDataURL("image/jpeg", 0.9), titulo: [...new Set(titulos)].join(" · ") });
+      hoja.lienzo.width = 0;
+      hoja.lienzo.height = 0;
+      hoja = lienzoNuevo(fondo);
+      y = MARGEN;
+      titulos = [];
+    };
+    const arranque = (fs: Foto[]) => fs[0].h + (fs[0].cabecera && fs[1] ? HUECO + fs[1].h : 0);
+    const total = (fs: Foto[]) => fs.reduce((t, f) => t + f.h, 0) + HUECO * (fs.length - 1);
+    const pinta = (b: { titulo: string; fotos: Foto[] }) => {
+      titulos.push(b.titulo);
+      for (const [k, f] of b.fotos.entries()) {
+        /* La cabecera no se separa de su primer trozo. */
+        if (k === 1 && b.fotos[0].cabecera) {
+          hoja.ctx.drawImage(f.im, f.x * NITIDEZ, y * NITIDEZ, f.w * NITIDEZ, f.h * NITIDEZ);
+          y += f.h + HUECO;
           continue;
         }
-        const im = foto.imagen;
-        const r = p.getBoundingClientRect();
-        let w = foto.w;
-        let h = foto.h;
-        let x = Math.max(0, r.left - raiz.left);
-        const libre = ALTO - MARGEN * 2;
-        /* Más alto que una hoja: se encoge (nunca se corta). */
-        if (h > libre) {
-          const k = libre / h;
-          w *= k;
-          h = libre;
-          x = (ANCHO - w) / 2;
+        const alto = f.cabecera && b.fotos[k + 1] ? f.h + HUECO + b.fotos[k + 1].h : f.h;
+        if (y > MARGEN && y + alto > ALTO - MARGEN) {
+          cierra();
+          titulos.push(b.titulo);
         }
-        if (usada && y + h > ALTO - MARGEN) cierra();
-        hoja.ctx.drawImage(im, x * NITIDEZ, y * NITIDEZ, w * NITIDEZ, h * NITIDEZ);
-        usada = true;
-        y += h + HUECO;
+        hoja.ctx.drawImage(f.im, f.x * NITIDEZ, y * NITIDEZ, f.w * NITIDEZ, f.h * NITIDEZ);
+        y += f.h + HUECO;
       }
-      cierra();
+    };
+
+    const cola = [...porBloque];
+    while (cola.length) {
+      const b = cola[0];
+      if (titulos.length) {
+        const queda = ALTO - MARGEN - y - HUECO * 2;
+        const masDeMedia = y <= MARGEN + libre / 2;
+        const k = Math.min(1, queda / arranque(b.fotos));
+        if (masDeMedia && k >= 0.7) {
+          y += HUECO * 2;
+          if (k < 1)
+            for (const f of b.fotos.slice(0, b.fotos[0].cabecera ? 2 : 1)) {
+              f.w *= k;
+              f.h *= k;
+            }
+        } else if (masDeMedia) {
+          /* Un bloque de más adelante que quepa entero aquí. */
+          const otro = cola.findIndex((c, n) => n > 0 && total(c.fotos) <= queda);
+          if (otro > 0) {
+            const [c] = cola.splice(otro, 1);
+            y += HUECO * 2;
+            pinta(c);
+            continue;
+          }
+          cierra();
+        } else cierra();
+      }
+      cola.shift();
+      pinta(b);
     }
+    cierra();
   } finally {
     vuelvenColores();
     vuelven.forEach((v) => v());
@@ -352,12 +414,16 @@ export async function exportaInformePdf(opciones: {
   return { blob: doc.output("blob"), nombre: `${apodo(opciones.nombre, "informe-abp")}.pdf`, paginas: total };
 }
 
-/** Las hojas que saldrán, estimadas con lo que mide cada bloque ahora (para la vista previa). */
+/**
+ * Lo que ocupará un bloque, en hojas (fracción: 0,4 = menos de media hoja),
+ * estimado con lo que mide ahora (para la vista previa). Los bloques pequeños
+ * comparten hoja, así que el total se suma con fracciones.
+ */
 export function estimaHojas(nodo: HTMLElement | null): number {
   if (!nodo) return 1;
   const r = nodo.getBoundingClientRect();
   if (!r.width) return 1;
-  /* A 1120 px las columnas se abren: lo que mide en un móvil se divide. */
+  /* A 1040 px las columnas se abren: lo que mide en un móvil se divide. */
   const factor = r.width < 700 ? 0.55 : ANCHO / Math.max(ANCHO, r.width);
-  return Math.max(1, Math.ceil((r.height * factor) / (ALTO - MARGEN * 2)));
+  return Math.max(0.25, (r.height * factor) / (ALTO - MARGEN * 2));
 }

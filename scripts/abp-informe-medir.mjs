@@ -138,7 +138,9 @@ try {
   console.log(`Transiciones del rival con remate (≤ 25 s): ${c.todos.transicionesConRemate} de ${c.todos.n} saques; xG concedido ${c.todos.xGConcedido.toFixed(2)}`);
   if (inf.segunda) console.log(`Segunda jugada (castilla-eventos): despejes ${inf.segunda.despejes}, recuperados arriba ≤ 10 s ${inf.segunda.recuperados}, con remate ${inf.segunda.conRemate}`);
   if (inf.coste.rivalCruza != null) console.log(`Transiciones rivales que pasan del medio campo: ${inf.coste.rivalCruza}`);
-  console.log("Veredicto:", inf.claves.map((k) => `${k.nombre}: ${k.texto} (filiales ${k.filiales?.puesto ?? "?"}.º de ${k.filiales?.de ?? "?"}, P${k.categoria?.p ?? "?"})`).join(" | "));
+  console.log(`Córners rematados ${c.corners.rematados} de ${c.corners.n}; faltas al área rematadas ${c.faltaCentro.rematados} de ${c.faltaCentro.n}; tiros directos ${c.faltaTiro.n} (${c.faltaTiro.aPuerta} a puerta)`);
+  console.log(`xG cada 100 saques ${(c.todos.xGPorSaque * 100).toFixed(1)}; goles en la jugada ${c.todos.goles}, en segunda jugada ${c.todos.golesSegunda}; xG con la segunda jugada ${(c.todos.xG + c.todos.xGSegunda).toFixed(2)}`);
+  console.log("Veredicto:", inf.claves.map((k) => `${k.nombre}: ${k.texto} (${k.detalle}; filiales ${k.filiales ? `${k.filiales.puesto}.º de ${k.filiales.de}` : "sin puesto"}, otras filiales ${k.mediaFiliales ?? "-"}, percentil ${k.categoria?.p ?? "-"}, mediana ${k.categoria?.mediana ?? "-"}, semáforo ${k.semaforo ?? "-"})`).join(" | "));
 } catch (e) {
   console.log("\n(lib/abp-informe aún no está:", e.message, ")");
 }

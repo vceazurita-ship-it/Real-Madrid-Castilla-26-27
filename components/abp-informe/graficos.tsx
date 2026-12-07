@@ -178,62 +178,119 @@ const espeja = (y: number, saqueY: number) => (saqueY >= 50 ? 100 - y : y);
 
 type Poligono = [number, number][];
 
-/** Las zonas en coordenadas de Opta, con el saque en la derecha (y pequeña = primer palo). */
+/** Las zonas en coordenadas de Opta, con el saque en la derecha (y pequeña = primer palo). Las mismas que las del remate. */
 const ZONAS_DIBUJO: { zona: Exclude<ZonaCaida, "corto">; poligono: Poligono; centro: [number, number] }[] = [
-  { zona: "primerPalo", poligono: [[100, 21.1], [100, 45.2], [94, 45.2], [94, 36], [83, 36], [83, 21.1]], centro: [89.5, 27] },
-  { zona: "areaChica", poligono: [[100, 45.2], [100, 54.8], [94, 54.8], [94, 45.2]], centro: [97, 50] },
-  { zona: "segundoPalo", poligono: [[100, 54.8], [100, 78.9], [83, 78.9], [83, 64], [94, 64], [94, 54.8]], centro: [89.5, 73] },
+  { zona: "primerPalo", poligono: [[100, 21.1], [100, 36], [83, 36], [83, 21.1]], centro: [91.5, 28.5] },
+  { zona: "areaChica", poligono: [[100, 36], [100, 64], [94, 64], [94, 36]], centro: [97, 50] },
+  { zona: "segundoPalo", poligono: [[100, 64], [100, 78.9], [83, 78.9], [83, 64]], centro: [91.5, 71.5] },
   { zona: "penalti", poligono: [[94, 36], [94, 64], [83, 64], [83, 36]], centro: [88.5, 50] },
   { zona: "frontal", poligono: [[83, 21.1], [83, 78.9], [72, 78.9], [72, 21.1]], centro: [77.5, 50] },
 ];
 
 const puntos = (p: Poligono) => p.map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ");
 
-export function MapaCaida({ acciones, porZona }: { acciones: AccionAbp[]; porZona: Record<string, number> }) {
-  /* La cifra de cada zona, a 14 px de verdad en cualquier ancho (el campo escala con la caja). */
+/*
+| LOS MAPAS (07/12/2026, jueces): marcadores el doble de grandes, rótulo sólo
+| en los hitos (gol y a puerta, con el nombre del jugador), un recuadro-dato
+| de una línea encima con la conclusión y, en el móvil, el campo a todo el
+| ancho. La letra se escala a la inversa del ancho (12-14 px de verdad).
+*/
+function useEscala() {
   const [ref, W] = useAncho<HTMLDivElement>();
-  const k = W ? 720 / W : 1.4;
+  return [ref, W ? 720 / W : 1.4] as const;
+}
+
+/** El recuadro-dato de una línea sobre el campo. */
+function Dato({ texto }: { texto?: string }) {
+  if (!texto) return null;
+  return (
+    <p className="mb-2 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium leading-snug text-white/90" style={{ borderColor: "color-mix(in srgb, var(--ai-oro) 45%, transparent)", background: "color-mix(in srgb, var(--ai-oro) 9%, transparent)" }}>
+      {texto}
+    </p>
+  );
+}
+
+const apellido = (n: string) => n.split(" ").slice(-1)[0] ?? n;
+
+/** Los rótulos de los hitos, en unidades del campo, sin pisarse. */
+function Hitos({ hitos, k, desde }: { hitos: { id: string; x: number; y: number; r: number; texto: string; color: string }[]; k: number; desde: number }) {
+  const fs = 12.5 * k;
+  const colocados = colocaRotulos(
+    hitos.map((h) => ({ id: h.id, cx: h.x, cy: h.y, r: h.r, texto: h.texto, escudo: false })),
+    { x0: -18, y0: -28, x1: 698, y1: (100 - desde) * 10.5 + 8 },
+    hitos.map((h) => ({ x0: h.x - h.r, y0: h.y - h.r, x1: h.x + h.r, y1: h.y + h.r })),
+    fs,
+    0,
+  );
+  return (
+    <>
+      {colocados.map((c) => {
+        const h = hitos.find((x) => x.id === c.id)!;
+        const cy = c.y + c.h / 2;
+        return (
+          <g key={c.id}>
+            {c.guia && <line x1={c.cx} y1={c.cy} x2={Math.max(c.x, Math.min(c.x + c.w, c.cx))} y2={cy} style={{ stroke: h.color }} strokeWidth={1.5 * k} />}
+            <rect x={c.x - 3 * k} y={c.y - 1 * k} width={c.w + 6 * k} height={c.h + 2 * k} rx={4 * k} style={{ fill: C.fondo, fillOpacity: 0.85 }} />
+            <text x={c.x} y={cy} dominantBaseline="central" fontSize={fs} fontWeight={700} style={{ fill: h.color }}>
+              {c.texto}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+export function MapaCaida({ acciones, porZona, dato }: { acciones: AccionAbp[]; porZona: Record<string, number>; dato?: string }) {
+  const [ref, k] = useEscala();
   const directos = acciones.filter((a) => a.tipo === "directo" && a.finX != null && a.finY != null);
   const max = Math.max(1, ...Object.values(porZona));
+  const hitos = directos
+    .filter((a) => a.gol || a.aPuerta)
+    .map((a) => ({ id: a.id, x: sx(espeja(a.finY!, a.y)), y: sy(a.finX!), r: (a.gol ? 22 : 16) * Math.max(1, k / 1.4), texto: `${apellido(a.remates[0]?.tirador ?? a.lanzador)}${a.gol ? " · gol" : ""}`, color: a.gol ? C.gol : C.remate }));
   return (
-    <div ref={ref} className="min-w-0">
-      <Campo desde={66} etiqueta="Córners directos: de la esquina a donde cae el primer pase, todos puestos como si salieran desde la derecha">
-        {ZONAS_DIBUJO.map((z) => (
-          <polygon key={z.zona} points={puntos(z.poligono)} style={{ fill: C.directo, fillOpacity: 0.04 + 0.22 * ((porZona[z.zona] ?? 0) / max), stroke: C.directo, strokeOpacity: 0.35, strokeWidth: 1.5 }} />
-        ))}
-        {directos.map((a) => {
-          const y0 = espeja(a.y, a.y);
-          const y1 = espeja(a.finY!, a.y);
-          const color = a.gol ? C.gol : a.rematado ? C.remate : C.nada;
-          return (
-            <g key={a.id}>
-              <title>{`${a.minuto}′ · ${a.rival} · ${a.lanzador}${a.gol ? " · gol" : a.rematado ? " · rematado" : ""}`}</title>
-              <line x1={sx(y0)} y1={sy(a.x)} x2={sx(y1)} y2={sy(a.finX!)} style={{ stroke: color, strokeOpacity: a.rematado ? 0.9 : 0.55 }} strokeWidth={a.gol ? 5 : a.rematado ? 3.5 : 2.2} strokeDasharray={a.rematado ? undefined : "8 6"} />
-              {a.gol ? (
-                <circle cx={sx(y1)} cy={sy(a.finX!)} r={11} style={{ fill: C.gol, stroke: C.fondo, strokeWidth: 3 }} />
-              ) : a.rematado ? (
-                <circle cx={sx(y1)} cy={sy(a.finX!)} r={8} style={{ fill: C.remate }} />
-              ) : (
-                <circle cx={sx(y1)} cy={sy(a.finX!)} r={6} style={{ fill: "none", stroke: C.nada, strokeWidth: 2.5 }} />
-              )}
-            </g>
-          );
-        })}
-        {ZONAS_DIBUJO.map((z) =>
-          (porZona[z.zona] ?? 0) > 0 ? (
-            <g key={`n-${z.zona}`}>
-              <circle cx={sx(z.centro[1])} cy={sy(z.centro[0])} r={13 * k} style={{ fill: C.fondo, stroke: C.directo, strokeWidth: 2.5 }} />
-              <text x={sx(z.centro[1])} y={sy(z.centro[0])} textAnchor="middle" dominantBaseline="central" fontSize={14 * k} fontWeight={700} style={{ fill: C.tinta(0.9) }}>
-                {porZona[z.zona]}
-              </text>
-            </g>
-          ) : null,
-        )}
-      </Campo>
+    <div className="min-w-0">
+      <Dato texto={dato} />
+      <div ref={ref} className="-mx-3 min-w-0 sm:mx-0">
+        <Campo desde={66} etiqueta="Córners directos: de la esquina a donde cae el primer pase, todos puestos como si salieran desde la derecha">
+          {ZONAS_DIBUJO.map((z) => (
+            <polygon key={z.zona} points={puntos(z.poligono)} style={{ fill: C.directo, fillOpacity: 0.04 + 0.22 * ((porZona[z.zona] ?? 0) / max), stroke: C.directo, strokeOpacity: 0.35, strokeWidth: 1.5 }} />
+          ))}
+          {directos.map((a) => {
+            const y0 = espeja(a.y, a.y);
+            const y1 = espeja(a.finY!, a.y);
+            const color = a.gol ? C.gol : a.rematado ? C.remate : C.nada;
+            return (
+              <g key={a.id}>
+                <title>{`${a.minuto}′ · ${a.rival} · ${a.lanzador}${a.gol ? " · gol" : a.rematado ? " · rematado" : ""}`}</title>
+                <line x1={sx(y0)} y1={sy(a.x)} x2={sx(y1)} y2={sy(a.finX!)} style={{ stroke: color, strokeOpacity: a.rematado ? 0.9 : 0.5 }} strokeWidth={a.gol ? 8 : a.rematado ? 6 : 3.5} strokeDasharray={a.rematado ? undefined : "12 9"} />
+                {a.gol ? (
+                  <circle cx={sx(y1)} cy={sy(a.finX!)} r={22} style={{ fill: C.gol, stroke: C.fondo, strokeWidth: 4 }} />
+                ) : a.rematado ? (
+                  <circle cx={sx(y1)} cy={sy(a.finX!)} r={16} style={{ fill: C.remate, stroke: C.fondo, strokeWidth: 3 }} />
+                ) : (
+                  <circle cx={sx(y1)} cy={sy(a.finX!)} r={12} style={{ fill: "none", stroke: C.nada, strokeWidth: 4 }} />
+                )}
+              </g>
+            );
+          })}
+          {ZONAS_DIBUJO.map((z) =>
+            (porZona[z.zona] ?? 0) > 0 ? (
+              <g key={`n-${z.zona}`}>
+                <circle cx={sx(z.centro[1])} cy={sy(z.centro[0])} r={13 * k} style={{ fill: C.fondo, stroke: C.directo, strokeWidth: 2.5 }} />
+                <text x={sx(z.centro[1])} y={sy(z.centro[0])} textAnchor="middle" dominantBaseline="central" fontSize={14 * k} fontWeight={700} style={{ fill: C.tinta(0.9) }}>
+                  {porZona[z.zona]}
+                </text>
+              </g>
+            ) : null,
+          )}
+          <Hitos hitos={hitos} k={k} desde={66} />
+        </Campo>
+      </div>
       <Leyenda
         items={[
           { texto: "Gol", muestra: <Muestra color={C.gol} /> },
-          { texto: "Rematado", muestra: <Muestra color={C.remate} /> },
+          { texto: "Rematado (con nombre si fue a puerta)", muestra: <Muestra color={C.remate} /> },
           { texto: "Sin remate (trazo discontinuo)", muestra: <Muestra color={C.nada} hueca /> },
           { texto: "Nº de córners en la zona", muestra: <Muestra color={C.directo} hueca /> },
         ]}
@@ -252,33 +309,41 @@ const FORMA_TIPO = { faltaTiro: "triangulo", faltaCentro: "punto", faltaCorta: "
 const COLOR_TIPO = { faltaTiro: C.tiro, faltaCentro: C.directo, faltaCorta: C.corto } as const;
 
 function Marca({ x, y, forma, color, r, hueca }: { x: number; y: number; forma: "punto" | "cuadrado" | "triangulo"; color: string; r: number; hueca?: boolean }) {
-  const estilo = hueca ? { fill: C.fondo, stroke: color, strokeWidth: 3 } : { fill: color, stroke: C.fondo, strokeWidth: 2 };
+  const estilo = hueca ? { fill: C.fondo, stroke: color, strokeWidth: 4 } : { fill: color, stroke: C.fondo, strokeWidth: 3 };
   if (forma === "cuadrado") return <rect x={x - r} y={y - r} width={r * 2} height={r * 2} style={estilo} />;
   if (forma === "triangulo") return <path d={`M ${x} ${y - r * 1.2} L ${x + r * 1.1} ${y + r * 0.8} L ${x - r * 1.1} ${y + r * 0.8} Z`} style={estilo} />;
   return <circle cx={x} cy={y} r={r} style={estilo} />;
 }
 
-export function MapaFaltas({ acciones }: { acciones: AccionAbp[] }) {
+export function MapaFaltas({ acciones, dato }: { acciones: AccionAbp[]; dato?: string }) {
+  const [ref, k] = useEscala();
   const faltas = acciones.filter((a) => a.abp === "falta");
+  const hitos = faltas
+    .filter((a) => a.gol || a.aPuerta)
+    .map((a) => ({ id: a.id, x: sx(a.y), y: sy(a.x), r: 22, texto: `${apellido(a.remates[0]?.tirador ?? a.lanzador)}${a.gol ? " · gol" : ""}`, color: a.gol ? C.gol : COLOR_TIPO[a.tipo as keyof typeof COLOR_TIPO] }));
   return (
     <div className="min-w-0">
-      <Campo desde={50} etiqueta="De dónde salen nuestras faltas en campo rival, por tipo">
-        {faltas.map((a) => {
-          const t = a.tipo as keyof typeof FORMA_TIPO;
-          return (
-            <g key={a.id}>
-              <title>{`${a.minuto}′ · ${a.rival} · ${a.lanzador}${a.rematado ? " · rematada" : ""}`}</title>
-              <Marca x={sx(a.y)} y={sy(a.x)} forma={FORMA_TIPO[t]} color={COLOR_TIPO[t]} r={a.rematado ? 11 : 8} hueca={!a.rematado} />
-            </g>
-          );
-        })}
-      </Campo>
+      <Dato texto={dato} />
+      <div ref={ref} className="-mx-3 min-w-0 sm:mx-0">
+        <Campo desde={50} etiqueta="De dónde salen nuestras faltas en campo rival, por tipo">
+          {faltas.map((a) => {
+            const t = a.tipo as keyof typeof FORMA_TIPO;
+            return (
+              <g key={a.id}>
+                <title>{`${a.minuto}′ · ${a.rival} · ${a.lanzador}${a.rematado ? " · rematada" : ""}`}</title>
+                <Marca x={sx(a.y)} y={sy(a.x)} forma={FORMA_TIPO[t]} color={COLOR_TIPO[t]} r={a.rematado ? 22 : 16} hueca={!a.rematado} />
+              </g>
+            );
+          })}
+          <Hitos hitos={hitos} k={k} desde={50} />
+        </Campo>
+      </div>
       <Leyenda
         items={[
           { texto: "Tiro directo", muestra: <Muestra color={C.tiro} forma="triangulo" /> },
           { texto: "Centro al área", muestra: <Muestra color={C.directo} /> },
           { texto: "En corto", muestra: <Muestra color={C.corto} forma="cuadrado" /> },
-          { texto: "Hueca: sin remate", muestra: <Muestra color={C.tinta(0.6)} hueca /> },
+          { texto: "Hueca: sin remate · con nombre: a puerta o gol", muestra: <Muestra color={C.tinta(0.6)} hueca /> },
         ]}
       />
     </div>
@@ -289,27 +354,36 @@ export function MapaFaltas({ acciones }: { acciones: AccionAbp[] }) {
 /*  Bloque 5: mapa de remates                                          */
 /* ------------------------------------------------------------------ */
 
-export function MapaRemates({ remates }: { remates: RemateAbp[] }) {
+export function MapaRemates({ remates, dato }: { remates: RemateAbp[]; dato?: string }) {
+  const [ref, k] = useEscala();
   const orden = [...remates].sort((a, b) => Number(a.gol) - Number(b.gol) || b.xG - a.xG);
+  const radio = (r: RemateAbp) => 14 + Math.sqrt(r.xG) * 64;
+  const hitos = orden
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => r.gol || r.aPuerta)
+    .map(({ r, i }) => ({ id: `h${i}`, x: sx(espeja(r.y, r.saqueY)), y: sy(r.x), r: radio(r), texto: `${apellido(r.tirador)}${r.gol ? " · gol" : ""}`, color: r.gol ? C.gol : C.remate }));
   return (
     <div className="min-w-0">
-      <Campo desde={66} etiqueta="Remates de córner y falta, con el saque puesto en la derecha: tamaño según el xG">
-        {orden.map((r, i) => {
-          const y = espeja(r.y, r.saqueY);
-          const color = r.gol ? C.gol : r.aPuerta ? C.remate : C.nada;
-          const radio = 7 + Math.sqrt(r.xG) * 34;
-          return (
-            <g key={`${r.partido}-${r.segundo}-${i}`}>
-              <title>{`${r.tirador} · ${coma(r.xG, 2)} xG · ${r.gol ? "gol" : r.aPuerta ? "a puerta" : "fuera o bloqueado"}${r.segundaJugada ? " · segunda jugada" : ""}`}</title>
-              <Marca x={sx(y)} y={sy(r.x)} forma={r.abp === "corner" ? "punto" : "cuadrado"} color={color} r={radio} hueca={!r.gol && !r.aPuerta} />
-            </g>
-          );
-        })}
-      </Campo>
+      <Dato texto={dato} />
+      <div ref={ref} className="-mx-3 min-w-0 sm:mx-0">
+        <Campo desde={66} etiqueta="Remates de córner y falta, con el saque puesto en la derecha: tamaño según el xG">
+          {orden.map((r, i) => {
+            const y = espeja(r.y, r.saqueY);
+            const color = r.gol ? C.gol : r.aPuerta ? C.remate : C.nada;
+            return (
+              <g key={`${r.partido}-${r.segundo}-${i}`}>
+                <title>{`${r.tirador} · ${coma(r.xG, 2)} xG · ${r.gol ? "gol" : r.aPuerta ? "a puerta" : "fuera o bloqueado"}${r.segundaJugada ? " · segunda jugada" : ""}`}</title>
+                <Marca x={sx(y)} y={sy(r.x)} forma={r.abp === "corner" ? "punto" : "cuadrado"} color={color} r={radio(r)} hueca={!r.gol && !r.aPuerta} />
+              </g>
+            );
+          })}
+          <Hitos hitos={hitos} k={k} desde={66} />
+        </Campo>
+      </div>
       <Leyenda
         items={[
           { texto: "Gol", muestra: <Muestra color={C.gol} /> },
-          { texto: "A puerta", muestra: <Muestra color={C.remate} /> },
+          { texto: "A puerta (con nombre)", muestra: <Muestra color={C.remate} /> },
           { texto: "Fuera o bloqueado (hueco)", muestra: <Muestra color={C.nada} hueca /> },
           { texto: "Círculo: córner · cuadrado: falta", muestra: <Muestra color={C.tinta(0.6)} forma="cuadrado" /> },
           { texto: "Tamaño: xG", muestra: <span aria-hidden /> },
@@ -354,7 +428,7 @@ export function CalorZonas({ celdas }: { celdas: CeldaCalor[] }) {
     const fuerza = Math.round(12 + 60 * (c.xGPorSaque / max));
     return (
       <td className="px-2 py-2 text-center" style={{ background: `color-mix(in srgb, ${C.remate} ${fuerza}%, transparent)` }}>
-        <span className="block fuente-club text-[17px] font-semibold tabular-nums text-white/90">{coma(c.xGPorSaque, 3)}</span>
+        <span className="block fuente-club text-[17px] font-semibold tabular-nums text-white/90">{coma(c.xGPorSaque * 100, 1)}</span>
         <span className="block text-[12px] text-white/70">
           {c.remates} {c.remates === 1 ? "remate" : "remates"}
         </span>
@@ -381,7 +455,7 @@ export function CalorZonas({ celdas }: { celdas: CeldaCalor[] }) {
           ))}
         </tbody>
       </table>
-      <p className="border-t border-white/10 px-2 py-1.5 text-[12px] text-white/55">Cifra grande: xG por saque de ese tipo desde esa zona. Más color, más xG.</p>
+      <p className="border-t border-white/10 px-2 py-1.5 text-[12px] text-white/55">Cifra grande: xG cada 100 saques de ese tipo (córner o falta) desde esa zona. Más color, más xG.</p>
     </div>
   );
 }
@@ -505,7 +579,7 @@ export function DispersionVolumenCalidad({ equipos, soloFiliales }: { equipos: R
   const [ref, W] = useAncho<HTMLDivElement>();
   const [modo] = useModoEquipo();
   const escudoDe = useEscudoDe();
-  const ps = equipos.filter((e) => e.partidos > 0 && e.todos.n > 0).map((e) => ({ e, x: e.todos.n / e.partidos, y: e.todos.xGPorSaque }));
+  const ps = equipos.filter((e) => e.partidos > 0 && e.todos.n > 0).map((e) => ({ e, x: e.todos.n / e.partidos, y: e.todos.xGPorSaque * 100 }));
   if (ps.length < 3) return null;
   const estrecho = W < 480;
   const H = estrecho ? 320 : 380;
@@ -552,7 +626,7 @@ export function DispersionVolumenCalidad({ equipos, soloFiliales }: { equipos: R
             <g key={`y${v}`}>
               <line x1={m.i} x2={W - m.d} y1={py(v)} y2={py(v)} style={{ stroke: C.tinta(0.07) }} />
               <text x={m.i - 6} y={py(v)} textAnchor="end" dominantBaseline="middle" fontSize={fs} style={{ fill: C.tinta(0.6) }}>
-                {coma(v, 3)}
+                {coma(v, 1)}
               </text>
             </g>
           ))}
@@ -579,7 +653,7 @@ export function DispersionVolumenCalidad({ equipos, soloFiliales }: { equipos: R
           })}
         </svg>
       )}
-      <p className="mt-1 text-[12px] text-white/55">Eje vertical: xG por saque ↑ (más arriba, más peligro por cada saque).</p>
+      <p className="mt-1 text-[12px] text-white/55">Eje vertical: xG cada 100 saques ↑ (más arriba, más peligro por cada saque).</p>
     </div>
   );
 }
@@ -674,7 +748,7 @@ export function BulletPercentiles({ filas }: { filas: { m: MetricaComp; pos: Pos
           ? "muestra corta"
           : m.mejorAlto === null
             ? ""
-            : [pos.categoria?.p != null ? `P${pos.categoria.p}` : "", pos.filiales ? `${pos.filiales.puesto}.º de ${pos.filiales.de} filiales` : ""].filter(Boolean).join(" · ");
+            : [pos.categoria?.p != null ? `percentil ${pos.categoria.p}` : "", pos.filiales ? `${pos.filiales.puesto}.º de ${pos.filiales.de} filiales` : ""].filter(Boolean).join(" · ");
         return (
           <li key={m.clave} className="min-w-0">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px]">
@@ -720,6 +794,7 @@ export function EvolucionJornadas({ puntos }: { puntos: PuntoEvolucion[] }) {
   const H = 240;
   const fs = LETRA;
   const m = { i: 48, d: 8, a: 10, b: 26 };
+  /* En «xG cada 100 saques» (1,2), que se lee; el dato va por saque. */
   const max = Math.max(0.005, ...puntos.map((p) => Math.max(p.xGPorSaque, p.movil ?? 0, p.bandaMax ?? 0))) * 1.1;
   const paso = W ? (W - m.i - m.d) / puntos.length : 0;
   const px = (i: number) => m.i + paso * (i + 0.5);
@@ -736,7 +811,7 @@ export function EvolucionJornadas({ puntos }: { puntos: PuntoEvolucion[] }) {
             <g key={v}>
               <line x1={m.i} x2={W - m.d} y1={py(v)} y2={py(v)} style={{ stroke: C.tinta(0.07) }} />
               <text x={m.i - 6} y={py(v)} textAnchor="end" dominantBaseline="middle" fontSize={fs} style={{ fill: C.tinta(0.6) }}>
-                {coma(v, 3)}
+                {coma(v * 100, 1)}
               </text>
             </g>
           ))}
@@ -748,7 +823,7 @@ export function EvolucionJornadas({ puntos }: { puntos: PuntoEvolucion[] }) {
           )}
           {puntos.map((p, i) => (
             <g key={`${p.jornada}-${i}`}>
-              <title>{`J${p.jornada} · ${p.rival}: ${coma(p.xGPorSaque, 3)} xG por saque (${p.n} saques)`}</title>
+              <title>{`J${p.jornada} · ${p.rival}: ${coma(p.xGPorSaque * 100, 1)} xG cada 100 saques (${p.n} saques)`}</title>
               <rect x={px(i) - paso * 0.3} y={py(p.xGPorSaque)} width={paso * 0.6} height={Math.max(0, H - m.b - py(p.xGPorSaque))} style={{ fill: C.tinta(0.22) }} />
               {i % cada === 0 && (
                 <text x={px(i)} y={H - m.b + 16} textAnchor="middle" fontSize={fs} style={{ fill: C.tinta(0.6) }}>
@@ -765,7 +840,7 @@ export function EvolucionJornadas({ puntos }: { puntos: PuntoEvolucion[] }) {
       )}
       <Leyenda
         items={[
-          { texto: "xG por saque del partido", muestra: <Muestra color={C.tinta(0.3)} forma="cuadrado" /> },
+          { texto: "xG cada 100 saques en el partido", muestra: <Muestra color={C.tinta(0.3)} forma="cuadrado" /> },
           { texto: "Castilla, media de los 5 últimos", muestra: <Muestra color={C.oro} forma="linea" /> },
           { texto: "Banda: las otras filiales (mínimo y máximo de su media de 5)", muestra: <Muestra color={C.filial} forma="cuadrado" /> },
         ]}

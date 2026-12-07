@@ -1,61 +1,217 @@
 /**
- * INFORME DE ABP OFENSIVO · LOS TITULARES Y EL «QUÉ HACER» (07/12/2026).
+ * INFORME DE ABP OFENSIVO · LOS TITULARES Y LAS ÓRDENES (07/12/2026).
  *
- * Cada bloque abre con una conclusión con dato (no una etiqueta) y cierra,
- * sólo si la diferencia es clara y hay muestra, con una orden de campo atada
- * a ese dato. Lo que no tiene dato no se nombra: una función que no tiene qué
- * decir devuelve cadena vacía o lista vacía y el bloque no pinta esa línea.
+ * Cada bloque abre con una conclusión con dato (no una etiqueta). Las órdenes
+ * («Qué hacer») van todas juntas debajo del veredicto, cada una con verbo,
+ * zona y criterio de éxito («Éxito: rematar 1 de cada 5 córners; hoy 6 de
+ * 65»), y sólo salen si la diferencia es clara y hay muestra. Lo que no tiene
+ * dato no se nombra: sin nada que decir, cadena o lista vacía.
  *
  * Reglas:
  * - Tasas con su denominador («14 de 61 córners»).
- * - Por debajo de 25 saques (40 para el xG por saque) se dice el recuento con
- *   «muestra corta» y sin puesto.
+ * - Por debajo de 25 saques (40 para el xG) se dice el recuento con «muestra
+ *   corta» y sin puesto. Un porcentaje de xG de una zona sólo con 5 saques
+ *   rematados o más; con menos, el recuento.
  * - Frente a las filiales, puesto («3.º de 5»); frente a la categoría,
- *   percentil. Corto frente a directo como estilo de los demás equipos: sin
- *   «mejor» ni «peor»; en lo nuestro, qué rinde más, con los dos datos.
+ *   «percentil 41» (nunca «P41»). Corto frente a directo en los demás es
+ *   estilo: sin «mejor» ni «peor».
  * - «Diferencia clara» = `diferenciaClara` (intervalos de Wilson que no se
- *   tocan o 12 puntos con muestra en los dos lados). Un percentil «claro» es
- *   P25 o menos, o P75 o más.
+ *   tocan o 12 puntos con muestra en los dos lados). Percentil «claro»: 25 o
+ *   menos, o 75 o más.
+ * - xG en titulares: «xG cada 100 saques» (1,2), no «por saque» (0,012).
+ * - Córner y falta por separado (jueces, 07/12/2026): el tiro directo de
+ *   falta es remate siempre e inflaba el porcentaje conjunto.
+ * - Una orden sólo sale si su criterio de éxito HOY NO se cumple (jueces,
+ *   07/12/2026: «más de la mitad dentro del área» ya se cumplía).
  *
  * Puro: sin React.
  */
 
-import type { ClaveMetrica, Informe, Posicion, Tasa } from "@/lib/abp-informe/calcula";
-import { metrica, formatoMetrica } from "@/lib/abp-informe/calcula";
-import {
-  NOMBRE_CAIDA,
-  NOMBRE_ZONA_REMATE,
-  UMBRALES,
-  coma,
-  diferenciaClara,
-  fechaCorta,
-  ordinal,
-  pct,
-  unoDeCada,
-  type ZonaCaida,
-} from "@/lib/abp-informe/definiciones";
+import type { Informe, Posicion, Tasa } from "@/lib/abp-informe/calcula";
+import { NOMBRE_CAIDA, NOMBRE_ZONA_REMATE, UMBRALES, coma, diferenciaClara, fechaCorta, ordinal, pct, unoDeCada, type ZonaCaida, type ZonaRemate } from "@/lib/abp-informe/definiciones";
 
-export type Lectura = { titular: string; queHacer: string[] };
+/** Una orden de campo: qué hacer (verbo, zona) y cómo se sabe que sale. */
+export type Orden = { bloque: string; texto: string; exito: string };
+
+export type Lectura = {
+  titular: string;
+  /** Línea gris pequeña bajo el titular: puestos y percentiles, o la nota de método. */
+  posicion?: string;
+  nota?: string;
+  /** El recuadro-dato de una línea sobre el campo (bloques 3, 4 y 5). */
+  dato?: string;
+  /** El titular-asunto de la portada del PDF («ABP ofensivo · hasta la J14: 0 goles en 168 saques»). */
+  asunto?: string;
+  queHacer: Orden[];
+};
+
+const VACIA: Lectura = { titular: "", queHacer: [] };
 
 const xg = (v: number) => coma(v, 2);
-const xgs = (v: number) => coma(v, 3);
+/** xG cada 100 saques: «1,2». */
+const x100 = (porSaque: number) => coma(porSaque * 100, 1);
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-/** «2.º de 5 filiales y P78 de la categoría» (sólo lo que hay). */
+/** «5.º de 5 filiales · percentil 9 de la categoría» (sólo lo que hay). */
 export function textoPosicion(p: Posicion): string {
   if (p.muestraCorta) return "muestra corta";
   const partes: string[] = [];
   if (p.filiales) partes.push(`${ordinal(p.filiales.puesto)} de ${p.filiales.de} filiales`);
-  if (p.categoria?.p != null) partes.push(`P${p.categoria.p} de la categoría`);
-  return partes.join(" y ");
+  if (p.categoria?.p != null) partes.push(`percentil ${p.categoria.p} de la categoría`);
+  return partes.join(" · ");
 }
 
-const tasaTexto = (t: Tasa, que: string) => `${t.rematados} de ${plural(t.n, que, `${que}s`)}`;
-
-/** El periodo en palabras: «la temporada (hasta la J14)» o «la J9 contra el Algeciras». */
+/** El periodo en palabras: «Temporada · hasta la J14» o «J9 · Algeciras (12/10)». */
 export function textoPeriodo(inf: Informe): string {
   if (inf.partido) return `J${inf.partido.jornada} · ${inf.partido.rival} (${fechaCorta(inf.partido.fecha)})`;
   return `Temporada · hasta la J${inf.hastaJornada}`;
+}
+
+const ARTICULO: Record<string, string> = { primerPalo: "el primer palo", areaChica: "el área chica", segundoPalo: "el segundo palo", penalti: "el punto de penalti", frontal: "el frontal" };
+const conArticulo = (k: string) => ARTICULO[k] ?? (NOMBRE_CAIDA[k as ZonaCaida] ?? NOMBRE_ZONA_REMATE[k as ZonaRemate] ?? k).toLowerCase();
+const deZona = (k: string) => `de ${conArticulo(k)}`.replace(/^de el /, "del ");
+
+/* ------------------------------------------------------------------ */
+/*  Las órdenes (todas, para debajo del veredicto)                     */
+/* ------------------------------------------------------------------ */
+
+function ordenes(inf: Informe): Orden[] {
+  const salida: Orden[] = [];
+  const r = inf.nuestro;
+  const clave = (c: string) => inf.claves.find((k) => k.clave === c);
+
+  /* 1. El primer remate del córner. */
+  const cc = clave("pctRematadoCorner");
+  if (cc && !cc.pos.muestraCorta) {
+    const p = cc.pos.categoria?.p;
+    const ref = cc.mediaFiliales ?? cc.pos.categoria?.mediana ?? null;
+    if ((p != null && p <= 25) || (ref != null && ref - r.corners.pctRematado >= 0.08)) {
+      salida.push({
+        bloque: "Veredicto",
+        texto: "MD-3 · Atacar el primer contacto: dos rematadores al primer palo y al punto de penalti en cada córner directo, con un bloqueo para liberar al mejor cabeceador",
+        exito: `rematar al menos 1 de cada 5 córners (hoy ${r.corners.rematados} de ${r.corners.n}, ${pct(r.corners.pctRematado)}${ref != null ? `; ${cc.mediaFiliales != null ? "filiales" : "mediana de la categoría"} ${pct(ref)}` : ""})`,
+      });
+    }
+  }
+
+  /* 2. Corto frente a directo, si uno rinde claramente más. */
+  const { corto, directo } = r;
+  const mejorCorto = corto.pctRematado > directo.pctRematado;
+  const [a, b] = mejorCorto ? [corto, directo] : [directo, corto];
+  if (diferenciaClara(corto.rematados, corto.n, directo.rematados, directo.n) && a.n / Math.max(1, r.corners.n) < 0.6) {
+    salida.push({
+      bloque: "Corto o directo",
+      texto: mejorCorto
+        ? "MD-3 · Dar más peso al córner en corto: salida en corto y segundo pase al área desde la frontal del área chica"
+        : "MD-3 · Más córner directo al área y menos salida en corto que no acaba en remate",
+      exito: `que 6 de cada 10 córners sean ${mejorCorto ? "en corto" : "directos"} (hoy ${a.n} de ${r.corners.n}; rematan ${pct(a.pctRematado)} frente a ${pct(b.pctRematado)})`,
+    });
+  }
+
+  /* 3. Una zona de caída que remata claramente mejor. */
+  const filas = inf.caidas.filter((f) => f.n > 0);
+  for (const f of filas) {
+    const resto = filas.filter((g) => g !== f);
+    const kR = resto.reduce((s, g) => s + g.rematados, 0);
+    const nR = resto.reduce((s, g) => s + g.n, 0);
+    if (f.n >= UMBRALES.minLado && diferenciaClara(f.rematados, f.n, kR, nR, UMBRALES.minLado) && f.rematados / f.n > kR / Math.max(1, nR) && f.n / (f.n + nR) < 0.4) {
+      salida.push({
+        bloque: "Dónde cae",
+        texto: `MD-3 · Cargar más córners directos a ${conArticulo(f.clave)}: ahí rematamos ${f.rematados} de ${f.n}`,
+        exito: `que al menos 4 de cada 10 córners directos caigan ahí (hoy ${f.n} de ${filas.reduce((s, g) => s + g.n, 0)})`,
+      });
+    }
+  }
+
+  /* 4. La falta centrada frente a la categoría. */
+  const fc = r.faltaCentro;
+  const otros = inf.equipos.filter((e) => e.faltaCentro.n >= UMBRALES.minTasa).map((e) => e.faltaCentro.pctRematado).sort((a, b) => a - b);
+  if (fc.n >= UMBRALES.minTasa && otros.length >= 10) {
+    const med = otros[Math.floor(otros.length / 2)];
+    if (med - fc.pctRematado >= 0.12)
+      salida.push({
+        bloque: "Faltas",
+        texto: "MD-3 · Falta lateral: carrera de los rematadores desde fuera del área y bloqueo al primer defensor de la línea",
+        exito: `rematar ${pct(med)} de las faltas centradas, la mediana de la categoría (hoy ${fc.rematados} de ${fc.n})`,
+      });
+  }
+
+  /* 5. Cabeza dentro del área (sin los tiros directos: no salen de un envío). */
+  const rs = inf.remates.filter((x) => x.tipoSaque !== "faltaTiro");
+  const cabezaCat = inf.equipos.filter((e) => e.rematesSinTiro >= 15).map((e) => e.cabezaDentro / e.rematesSinTiro).sort((x, y) => x - y);
+  if (r.rematesSinTiro >= 12 && cabezaCat.length >= 10) {
+    const med = cabezaCat[Math.floor(cabezaCat.length / 2)];
+    const hoy = r.cabezaDentro / r.rematesSinTiro;
+    if (med - hoy >= 0.08)
+      salida.push({
+        bloque: "Remate",
+        texto: "MD-3 · Atacar el balón de cabeza dentro del área: carrera al primer palo y al punto de penalti, no esperar el rechace en la frontal",
+        exito: `que ${Math.round(med * 10)} de cada 10 remates sean de cabeza dentro del área, la mediana de la categoría (hoy ${r.cabezaDentro} de ${r.rematesSinTiro}, sin tiros directos de falta)`,
+      });
+  }
+
+  /* 5b. Falta en el último tercio: centrar en vez de jugar en corto. */
+  const fa = r.faltasAlto;
+  const nAlto = fa.centro.n + fa.corta.n;
+  const centroCat = inf.equipos
+    .filter((e) => e.faltasAlto.centro.n + e.faltasAlto.corta.n >= 10)
+    .map((e) => e.faltasAlto.centro.n / (e.faltasAlto.centro.n + e.faltasAlto.corta.n))
+    .sort((x, y) => x - y);
+  if (nAlto >= 10 && centroCat.length >= 10) {
+    const med = centroCat[Math.floor(centroCat.length / 2)];
+    const hoy = fa.centro.n / nAlto;
+    if (med - hoy >= 0.15 && fa.centro.xGPorSaque > fa.corta.xGPorSaque)
+      salida.push({
+        bloque: "Faltas",
+        texto: "MD-3 · Falta en el último tercio: centrar al área en vez de jugarla en corto",
+        exito: `centrar ${Math.round(med * 10)} de cada 10, la mediana de la categoría (hoy ${fa.centro.n} de ${nAlto}; centrada da ${x100(fa.centro.xGPorSaque)} xG cada 100 y en corto ${x100(fa.corta.xGPorSaque)})`,
+      });
+  }
+
+  /* 6. Presión al rematar. */
+  const presion = rs.filter((x) => x.presion === "High").length;
+  if (rs.length >= 12 && presion / rs.length >= 0.5)
+    salida.push({
+      bloque: "Remate",
+      texto: "MD-3 · Liberar al rematador: bloqueos y cortinas en la salida de la carrera",
+      exito: `menos de la mitad de los remates con presión alta (hoy ${presion} de ${rs.length})`,
+    });
+
+  /* 7. El rechace. */
+  const s = inf.segunda;
+  const ps = inf.posiciones.pctSegunda;
+  if (s && s.despejes >= UMBRALES.minTasa && s.recuperados / s.despejes < 0.15)
+    salida.push({
+      bloque: "Segunda jugada",
+      texto: "MD-2 · Ocupar el rechace: dos jugadores fijos en la frontal y el lateral contrario cerrando por dentro en cada córner y falta lateral",
+      exito: `recuperar en campo rival 1 de cada 5 despejes (hoy ${s.recuperados} de ${s.despejes})`,
+    });
+  else if (!ps.muestraCorta && ps.categoria?.p != null && ps.categoria.p <= 25)
+    salida.push({
+      bloque: "Segunda jugada",
+      texto: "MD-2 · Ocupar la frontal para el rechace en cada córner y falta lateral",
+      exito: `remate de segunda jugada en la mediana de la categoría, ${pct(ps.categoria.mediana)} de los saques (hoy ${pct(ps.valor ?? 0)})`,
+    });
+
+  /* 8. La vigilancia. */
+  const pt = inf.posiciones.transic100;
+  if (!pt.muestraCorta && pt.categoria?.p != null && pt.categoria.p <= 25)
+    salida.push({
+      bloque: "Coste",
+      texto: "MD-3 · Vigilancia: dos jugadores por detrás del balón y uno pegado al más rápido del rival en cada saque",
+      exito: `menos de ${coma(pt.categoria.mediana, 1)} transiciones con remate cada 100 saques, la mediana (hoy ${coma(pt.valor ?? 0, 1)})`,
+    });
+
+  /* 9. Calidad frente a volumen. */
+  const q = inf.posiciones.xGPorSaque;
+  const v = inf.posiciones.saquesPP;
+  if (!q.muestraCorta && q.categoria?.p != null && q.categoria.p <= 25 && v.categoria && (v.valor ?? 0) >= v.categoria.mediana)
+    salida.push({
+      bloque: "Comparativa",
+      texto: "MD-3 · Calidad antes que número: cada saque con su rutina ensayada y un rematador designado",
+      exito: `llegar a ${coma(q.categoria.mediana, 1)} xG cada 100 saques, la mediana (hoy ${coma(q.valor ?? 0, 1)})`,
+    });
+  return salida;
 }
 
 /* ------------------------------------------------------------------ */
@@ -63,54 +219,36 @@ export function textoPeriodo(inf: Informe): string {
 /* ------------------------------------------------------------------ */
 
 export function lecturaVeredicto(inf: Informe): Lectura {
-  const t = inf.nuestro.todos;
-  if (!t.n) return { titular: "", queHacer: [] };
-  const rem = inf.posiciones.pctRematado;
-  const xgpp = inf.posiciones.xGPP;
-  const goles = t.goles ? `, ${plural(t.goles, "gol", "goles")}` : ", sin gol";
-  let titular: string;
-  if (inf.partido) {
-    titular = `Contra ${inf.partido.rival}: ${plural(t.n, "córner o falta", "córners y faltas")}, ${t.rematados} rematados y ${xg(t.xG)} xG${goles}`;
-  } else {
-    const pos = textoPosicion(xgpp);
-    titular = `${xg(t.xG / Math.max(1, inf.nuestro.partidos))} xG de córner y falta por partido${pos && pos !== "muestra corta" ? ` (${pos})` : ""} y ${t.rematados} de ${t.n} saques rematados${goles}`;
-  }
-  const queHacer: string[] = [];
-  const p = rem.categoria?.p;
-  if (!rem.muestraCorta && p != null && rem.categoria) {
-    if (p <= 25)
-      queHacer.push(
-        `Ganar el primer remate: rematamos ${pct(t.pctRematado)} de los saques (${t.rematados} de ${t.n}) y la mediana de la categoría está en ${pct(rem.categoria.mediana)}. Más gente atacando el balón en la zona de caída y bloqueos para liberar al rematador.`,
-      );
-    else if (p >= 75) queHacer.push(`Sostener lo que funciona: ${pct(t.pctRematado)} de saques rematados, P${p} de la categoría.`);
-  }
-  return { titular, queHacer };
+  const r = inf.nuestro;
+  const t = r.todos;
+  if (!t.n) return VACIA;
+  const cc = inf.claves.find((k) => k.clave === "pctRematadoCorner");
+  const xc = inf.claves.find((k) => k.clave === "xGPorSaque");
+  const goles = `${t.goles === 0 ? "0 goles" : plural(t.goles, "gol", "goles")} en ${t.n} saques`;
+  const ref = cc?.mediaFiliales != null ? `las filiales, el ${pct(cc.mediaFiliales)}` : cc?.pos.categoria ? `la mediana de la categoría, el ${pct(cc.pos.categoria.mediana)}` : "";
+  const titular = inf.partido
+    ? `Contra ${inf.partido.rival}: ${goles}; rematamos ${r.corners.rematados} de ${r.corners.n} córners`
+    : `${goles}: rematamos el ${pct(r.corners.pctRematado)} de los córners${ref ? `; ${ref}` : ""}`;
+  const posicion = [t.golesSegunda ? `Y ${plural(t.golesSegunda, "gol", "goles")} en segunda jugada` : "", cc && textoPosicion(cc.pos) && cc.pos.valor != null ? `Córners rematados: ${textoPosicion(cc.pos)}` : "", xc && textoPosicion(xc.pos) ? `xG cada 100 saques: ${textoPosicion(xc.pos)}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const xGTotal = t.xG + t.xGSegunda;
+  const nota = t.xGSegunda > 0 ? `${xg(t.xG)} xG en la jugada del saque; ${xg(xGTotal)} contando la segunda jugada (rechaces y segundos centros), la cifra del bloque de remate.` : "";
+  const asunto = `ABP ofensivo · ${inf.partido ? `J${inf.partido.jornada} · ${inf.partido.rival}` : `hasta la J${inf.hastaJornada}`}: ${goles}`;
+  return { titular, posicion, nota, asunto, queHacer: ordenes(inf) };
 }
 
 /* ------------------------------------------------------------------ */
 /*  2. Corto frente a directo                                          */
 /* ------------------------------------------------------------------ */
 
+const tasaTexto = (t: Tasa) => `${t.rematados} de ${plural(t.n, "córner", "córners")}`;
+
 export function lecturaCortoDirecto(inf: Informe): Lectura {
   const { corto, directo, corners } = inf.nuestro;
-  if (!corners.n) return { titular: "", queHacer: [] };
-  const cortoT = corto.n ? `en corto, ${tasaTexto(corto, "córner")} (${pct(corto.pctRematado)})` : "";
-  const directoT = directo.n ? `en directo, ${tasaTexto(directo, "córner")} (${pct(directo.pctRematado)})` : "";
-  const titular = `Rematamos ${[directoT, cortoT].filter(Boolean).join("; ")}${corners.n < UMBRALES.minTasa ? " · muestra corta" : ""}`;
-  const queHacer: string[] = [];
-  if (diferenciaClara(corto.rematados, corto.n, directo.rematados, directo.n)) {
-    const mejor = corto.pctRematado > directo.pctRematado ? "corto" : "directo";
-    const [a, b] = mejor === "corto" ? [corto, directo] : [directo, corto];
-    queHacer.push(
-      `El córner ${mejor === "corto" ? "en corto" : "directo"} nos da más remate (${pct(a.pctRematado)} frente a ${pct(b.pctRematado)}, ${a.rematados} de ${a.n} y ${b.rematados} de ${b.n}): ${mejor === "corto" ? "darle más peso a la salida en corto y trabajar el segundo pase al área" : "más envíos directos al área y menos salida en corto sin remate"}.`,
-    );
-  }
-  const t100 = (t: Tasa) => (t.n ? (t.transicionesConRemate / t.n) * 100 : 0);
-  if (corto.n >= UMBRALES.minTasa && directo.n >= UMBRALES.minTasa && Math.abs(t100(corto) - t100(directo)) >= 8) {
-    const peor = t100(corto) > t100(directo) ? "corto" : "directo";
-    queHacer.push(`Ojo a la vigilancia tras el córner ${peor === "corto" ? "en corto" : "directo"}: ${coma(Math.max(t100(corto), t100(directo)), 1)} transiciones del rival con remate cada 100 saques.`);
-  }
-  return { titular, queHacer };
+  if (!corners.n) return VACIA;
+  const partes = [directo.n ? `en directo, ${tasaTexto(directo)} (${pct(directo.pctRematado)})` : "", corto.n ? `en corto, ${tasaTexto(corto)} (${pct(corto.pctRematado)})` : ""].filter(Boolean);
+  return { titular: `Rematamos ${partes.join("; ")}${corners.n < UMBRALES.minTasa ? " · muestra corta" : ""}`, queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -120,25 +258,20 @@ export function lecturaCortoDirecto(inf: Informe): Lectura {
 export function lecturaCaida(inf: Informe): Lectura {
   const filas = inf.caidas.filter((f) => f.n > 0);
   const total = filas.reduce((s, f) => s + f.n, 0);
-  if (!total) return { titular: "", queHacer: [] };
+  if (!total) return VACIA;
   const masUsada = [...filas].sort((a, b) => b.n - a.n)[0];
+  const rematados = filas.reduce((s, f) => s + f.rematados, 0);
   const xGTotal = filas.reduce((s, f) => s + f.xG, 0);
   const masXG = [...filas].sort((a, b) => b.xG - a.xG)[0];
-  const ARTICULO: Record<string, string> = { primerPalo: "el primer palo", areaChica: "el centro del área chica", segundoPalo: "el segundo palo", penalti: "el punto de penalti", frontal: "el frontal" };
-  const zona = (k: string) => ARTICULO[k] ?? NOMBRE_CAIDA[k as ZonaCaida].toLowerCase();
-  let titular = `El córner directo cae sobre todo en ${zona(masUsada.clave)}: ${masUsada.n} de ${total}`;
-  if (xGTotal > 0 && masXG.xG > 0) titular += masXG.clave === masUsada.clave ? `, y de ahí sale el ${pct(masXG.xG / xGTotal)} de su xG` : `; el xG sale más ${`de ${zona(masXG.clave)}`.replace(/^de el /, "del ")} (${pct(masXG.xG / xGTotal)})`;
-  const queHacer: string[] = [];
-  /* Una zona que remata clara mejor que el resto, con muestra. */
-  for (const f of filas) {
-    const resto = filas.filter((g) => g !== f);
-    const kR = resto.reduce((s, g) => s + g.rematados, 0);
-    const nR = resto.reduce((s, g) => s + g.n, 0);
-    if (f.n >= UMBRALES.minLado && diferenciaClara(f.rematados, f.n, kR, nR, UMBRALES.minLado) && f.rematados / f.n > kR / Math.max(1, nR)) {
-      queHacer.push(`Cargar más balones a ${zona(f.clave)}: rematamos ${f.rematados} de ${f.n} (${pct(f.rematados / f.n)}), por ${pct(kR / Math.max(1, nR))} en el resto.`);
-    }
+  let titular = `El córner directo cae sobre todo en ${conArticulo(masUsada.clave)}: ${masUsada.n} de ${total}`;
+  if (rematados === 0) titular += "; ninguno acabó en remate";
+  else if (masXG.rematados >= 5 && xGTotal > 0) titular += `; el ${pct(masXG.xG / xGTotal)} del xG sale ${deZona(masXG.clave)} (${masXG.rematados} rematados)`;
+  else {
+    /* Con menos de 5 rematados en una zona, el recuento y no el porcentaje. */
+    const donde = filas.filter((f) => f.rematados > 0).map((f) => `${f.rematados} ${f.rematados === 1 ? "cayó" : "cayeron"} en ${conArticulo(f.clave)}`);
+    titular += `; ${plural(rematados, "rematado", "rematados")}: ${donde.join(", ")}`;
   }
-  return { titular, queHacer };
+  return { titular, dato: `${masUsada.n} de ${total} en ${conArticulo(masUsada.clave)} · ${plural(rematados, "rematado", "rematados")}${xGTotal > 0 ? ` · ${xg(xGTotal)} xG` : ""}`, queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -147,7 +280,7 @@ export function lecturaCaida(inf: Informe): Lectura {
 
 export function lecturaFaltas(inf: Informe): Lectura {
   const { faltas, faltaTiro, faltaCentro, faltaCorta } = inf.nuestro;
-  if (!faltas.n) return { titular: "", queHacer: [] };
+  if (!faltas.n) return VACIA;
   const partes = [
     faltaTiro.n ? plural(faltaTiro.n, "tiro directo", "tiros directos") : "",
     faltaCentro.n ? plural(faltaCentro.n, "centro al área", "centros al área") : "",
@@ -155,19 +288,13 @@ export function lecturaFaltas(inf: Informe): Lectura {
   ].filter(Boolean);
   let titular = `De ${plural(faltas.n, "falta en campo rival", "faltas en campo rival")}: ${partes.join(", ")}`;
   if (faltaCentro.n && faltaCentro.rematados) titular += `; el centro remata ${unoDeCada(faltaCentro.rematados, faltaCentro.n)}`;
-  const queHacer: string[] = [];
-  /* El centro de falta frente a la mediana de la categoría, con muestra en los dos lados. */
-  const otros = inf.equipos.filter((e) => e.faltaCentro.n >= UMBRALES.minTasa).map((e) => e.faltaCentro.pctRematado).sort((a, b) => a - b);
-  if (faltaCentro.n >= UMBRALES.minTasa && otros.length >= 10) {
-    const med = otros[Math.floor(otros.length / 2)];
-    if (Math.abs(faltaCentro.pctRematado - med) >= 0.12)
-      queHacer.push(
-        faltaCentro.pctRematado < med
-          ? `La falta centrada remata poco (${pct(faltaCentro.pctRematado)}, ${faltaCentro.rematados} de ${faltaCentro.n}; mediana de la categoría ${pct(med)}): trabajar la carrera y el bloqueo de los rematadores.`
-          : `La falta centrada es un arma (${pct(faltaCentro.pctRematado)}, ${faltaCentro.rematados} de ${faltaCentro.n}; mediana de la categoría ${pct(med)}): buscar provocar faltas laterales.`,
-      );
-  }
-  return { titular, queHacer };
+  const fa = inf.nuestro.faltasAlto;
+  if (fa.centro.n + fa.corta.n >= 5) titular += `; desde el último tercio centramos ${fa.centro.n} de ${fa.centro.n + fa.corta.n}`;
+  const datos = [
+    faltaCentro.n ? `Centro: ${faltaCentro.rematados} de ${faltaCentro.n} rematadas` : "",
+    faltaTiro.n ? `tiro directo: ${faltaTiro.aPuerta} de ${faltaTiro.n} a puerta` : "",
+  ].filter(Boolean);
+  return { titular, dato: datos.join(" · "), queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -176,28 +303,27 @@ export function lecturaFaltas(inf: Informe): Lectura {
 
 export function lecturaRemate(inf: Informe): Lectura {
   const rs = inf.remates;
-  if (!rs.length) return { titular: "", queHacer: [] };
+  if (!rs.length) return VACIA;
+  const t = inf.nuestro.todos;
   const xGTotal = rs.reduce((s, r) => s + r.xG, 0);
   const cabeza = rs.filter((r) => r.cuerpo === "Head").length;
-  const porZona = new Map<string, { n: number; xG: number }>();
-  for (const r of rs) {
-    if (!r.zona) continue;
-    const z = porZona.get(r.zona) ?? { n: 0, xG: 0 };
-    z.n++;
-    z.xG += r.xG;
-    porZona.set(r.zona, z);
-  }
-  const top = [...porZona.entries()].sort((a, b) => b[1].xG - a[1].xG)[0];
-  const goles = rs.filter((r) => r.gol).length;
-  let titular = `${plural(rs.length, "remate", "remates")} de córner y falta, con la segunda jugada${cabeza ? ` (${cabeza} de cabeza)` : ""}: ${xg(xGTotal)} xG${goles ? ` y ${plural(goles, "gol", "goles")}` : ""}`;
-  if (top && xGTotal > 0) titular += `; el ${pct(top[1].xG / xGTotal)} del xG, desde ${top[0] === "frontal" ? "el" : "la zona de"} ${top[0] === "penalti" ? "penalti" : NOMBRE_ZONA_REMATE[top[0] as keyof typeof NOMBRE_ZONA_REMATE].toLowerCase()}`;
-  const queHacer: string[] = [];
-  const lejos = rs.filter((r) => !r.zona || r.zona === "frontal").length;
-  if (rs.length >= 12 && lejos / rs.length >= 0.4)
-    queHacer.push(`Rematar más cerca: ${lejos} de ${rs.length} remates salen del frontal o de más lejos. Atacar el área pequeña y el punto de penalti con la segunda oleada.`);
-  const presion = rs.filter((r) => r.presion === "High").length;
-  if (rs.length >= 12 && presion / rs.length >= 0.5) queHacer.push(`Liberar al rematador: ${presion} de ${rs.length} remates con presión alta. Bloqueos y cortinas en la salida de la carrera.`);
-  return { titular, queHacer };
+  const golesJugada = rs.filter((r) => r.gol && !r.segundaJugada).length;
+  const golesSegunda = rs.filter((r) => r.gol && r.segundaJugada).length;
+  const goles = golesJugada + golesSegunda ? `; ${[golesJugada ? `${plural(golesJugada, "gol", "goles")} en la jugada del saque` : "", golesSegunda ? `${plural(golesSegunda, "gol", "goles")} en segunda jugada` : ""].filter(Boolean).join(" y ")}` : "";
+  const titular = `${plural(rs.length, "remate", "remates")} de córner y falta${cabeza ? ` (${cabeza} de cabeza)` : ""}: ${xg(xGTotal)} xG contando la segunda jugada, ${xg(t.xG)} en la jugada del saque${goles}`;
+  const sinTiro = rs.filter((r) => r.tipoSaque !== "faltaTiro");
+  const dentro = sinTiro.filter((r) => r.zona && r.zona !== "frontal").length;
+  return { titular, dato: sinTiro.length ? `${dentro} de ${sinTiro.length} remates dentro del área (sin tiros directos de falta)${cabeza ? ` · ${cabeza} de cabeza` : ""}` : "", queHacer: [] };
+}
+
+export function lecturaRematadores(inf: Informe): Lectura {
+  const rr = inf.rematadores;
+  if (!rr.length) return VACIA;
+  const top = rr[0];
+  return {
+    titular: `${plural(rr.length, "jugador se reparte", "jugadores se reparten")} los ${plural(rr.reduce((s, x) => s + x.remates, 0), "remate", "remates")} de nuestro balón parado; ${top.tirador} es quien más peligro saca: ${xg(top.xG)} xG en ${plural(top.remates, "remate", "remates")}${top.goles ? ` y ${plural(top.goles, "gol", "goles")}` : ""}`,
+    queHacer: [],
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -207,16 +333,11 @@ export function lecturaRemate(inf: Informe): Lectura {
 export function lecturaSegunda(inf: Informe): Lectura {
   const s = inf.segunda;
   const t = inf.nuestro.todos;
-  const pos = inf.posiciones.pctSegunda;
   const partes: string[] = [];
   if (s && s.despejes) partes.push(`Tras ${plural(s.despejes, "despeje", "despejes")} del rival recuperamos ${s.recuperados} en su campo en 10 s${s.conRemate ? ` (${s.conRemate} con remate)` : ""}`);
-  if (t.n) partes.push(`${t.segunda} de ${t.n} saques con remate de segunda jugada${pos.muestraCorta ? "" : textoPosicion(pos) ? ` (${textoPosicion(pos)})` : ""}`);
-  const queHacer: string[] = [];
-  if (s && s.despejes >= UMBRALES.minTasa && s.recuperados / s.despejes < 0.15)
-    queHacer.push(`Poblar el rechace: sólo ${s.recuperados} de ${s.despejes} despejes vuelven a ser nuestros en campo rival. Dos jugadores fijos en la frontal y el lateral contrario cerrando por dentro.`);
-  else if (!pos.muestraCorta && pos.categoria?.p != null && pos.categoria.p <= 25)
-    queHacer.push(`Poco remate de segunda jugada (${pct(t.segunda / Math.max(1, t.n))}, P${pos.categoria.p}): ocupar la frontal para el rechace.`);
-  return { titular: partes.join(". "), queHacer };
+  if (t.n) partes.push(`${t.segunda} de ${t.n} saques con remate de segunda jugada`);
+  /* El puesto va en el cuerpo del bloque, con la media y la mediana. */
+  return { titular: partes.join(". "), queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -226,19 +347,13 @@ export function lecturaSegunda(inf: Informe): Lectura {
 export function lecturaCoste(inf: Informe): Lectura {
   const c = inf.coste;
   const t = c.total;
-  if (!t.n) return { titular: "", queHacer: [] };
-  const pos = inf.posiciones.transic100;
+  if (!t.n) return VACIA;
   let titular =
     t.transicionesConRemate === 0
       ? `Ninguno de nuestros ${t.n} córners y faltas acabó en remate del rival en los 25 s siguientes`
       : `${t.transicionesConRemate} de ${t.n} saques ${t.transicionesConRemate === 1 ? "acabó" : "acabaron"} en remate del rival en 25 s (${xg(t.xGConcedido)} xG en contra${t.golesConcedidos ? `, ${plural(t.golesConcedidos, "gol", "goles")}` : ""})`;
   if (c.rivalCruza && c.conEventos) titular += `; en ${c.rivalCruza} el rival llegó a nuestro campo con el balón`;
-  const queHacer: string[] = [];
-  if (!pos.muestraCorta && pos.categoria?.p != null && pos.categoria.p <= 25)
-    queHacer.push(`Vigilancia: ${coma(pos.valor ?? 0, 1)} transiciones con remate cada 100 saques (P${pos.categoria.p}). Dos jugadores por detrás del balón y uno vigilando al más rápido del rival.`);
-  const peor = [...c.porTipo].filter((x) => x.n >= UMBRALES.minTasa).sort((a, b) => b.transiciones / b.n - a.transiciones / a.n)[0];
-  if (peor && peor.transiciones >= 3) queHacer.push(`Las transiciones nacen sobre todo de ${peor.tipo === "falta" ? "las faltas" : peor.tipo === "corto" ? "el córner en corto" : "el córner directo"}: ${peor.transiciones} de ${peor.n}.`);
-  return { titular, queHacer };
+  return { titular, queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -248,15 +363,16 @@ export function lecturaCoste(inf: Informe): Lectura {
 export function lecturaComparativa(inf: Informe): Lectura {
   const v = inf.posiciones.saquesPP;
   const q = inf.posiciones.xGPorSaque;
-  if (v.valor == null) return { titular: "", queHacer: [] };
-  const vol = `${formatoMetrica(metrica("saquesPP"), v.valor)} córners y faltas por partido${v.categoria?.mediana != null ? ` (mediana ${coma(v.categoria.mediana, 1)})` : ""}`;
+  if (v.valor == null || !v.categoria) return VACIA;
+  const masVol = v.valor >= v.categoria.mediana;
+  const vol = `sacamos ${masVol ? "más" : "menos"} que la mediana (${coma(v.valor, 1)} córners y faltas por partido; mediana ${coma(v.categoria.mediana, 1)})`;
+  if (q.valor == null) return { titular: `Volumen: ${vol}`, queHacer: [] };
   const cal = q.muestraCorta
-    ? `${xgs(q.valor ?? 0)} xG por saque con muestra corta (${q.casos} saques)`
-    : `${xgs(q.valor ?? 0)} xG por saque${textoPosicion(q) ? ` (${textoPosicion(q)})` : ""}`;
-  const queHacer: string[] = [];
-  if (!q.muestraCorta && q.categoria?.p != null && q.categoria.p <= 25 && v.categoria && (v.valor ?? 0) >= v.categoria.mediana)
-    queHacer.push(`Sacamos tanto como la media y sacamos poco de cada saque: priorizar la calidad del primer envío y la rutina del rematador sobre el número de saques.`);
-  return { titular: `Volumen y calidad: ${vol}; ${cal}`, queHacer };
+    ? `; ${coma(q.valor, 1)} xG cada 100 saques, con muestra corta (${q.casos} saques)`
+    : q.categoria
+      ? `y ${q.valor >= q.categoria.mediana ? "sacamos más" : "sacamos menos"} de cada saque (${coma(q.valor, 1)} xG cada 100; mediana ${coma(q.categoria.mediana, 1)})`
+      : `y ${coma(q.valor, 1)} xG cada 100 saques`;
+  return { titular: `Frente a la categoría, ${vol} ${cal}`, queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -265,15 +381,12 @@ export function lecturaComparativa(inf: Informe): Lectura {
 
 export function lecturaEvolucion(inf: Informe): Lectura {
   const ev = inf.evolucion;
-  if (ev.length < 5) return { titular: "", queHacer: [] };
+  if (ev.length < 5) return VACIA;
   const ult = ev.slice(-5);
   const n = ult.reduce((s, p) => s + p.n, 0);
   const x = ult.reduce((s, p) => s + p.xG, 0);
   const t = inf.nuestroTemporada.todos;
-  return {
-    titular: `Últimos 5 partidos: ${xgs(n ? x / n : 0)} xG por saque (${n} saques), frente a ${xgs(t.xGPorSaque)} de toda la temporada`,
-    queHacer: [],
-  };
+  return { titular: `Últimos 5 partidos: ${x100(n ? x / n : 0)} xG cada 100 saques (${n} saques), frente a ${x100(t.xGPorSaque)} de toda la temporada`, queHacer: [] };
 }
 
 /** Todas, en el orden de los bloques. */
@@ -284,11 +397,10 @@ export function lecturas(inf: Informe): Record<string, Lectura> {
     caida: lecturaCaida(inf),
     faltas: lecturaFaltas(inf),
     remate: lecturaRemate(inf),
+    rematadores: lecturaRematadores(inf),
     segunda: lecturaSegunda(inf),
     coste: lecturaCoste(inf),
     comparativa: lecturaComparativa(inf),
     evolucion: lecturaEvolucion(inf),
   };
 }
-
-export type { ClaveMetrica };
