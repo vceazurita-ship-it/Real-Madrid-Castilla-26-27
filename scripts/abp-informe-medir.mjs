@@ -157,6 +157,26 @@ try {
   console.log(`Córners rematados ${c.corners.rematados} de ${c.corners.n}; faltas al área rematadas ${c.faltaCentro.rematados} de ${c.faltaCentro.n}; tiros directos ${c.faltaTiro.n} (${c.faltaTiro.aPuerta} a puerta)`);
   console.log(`xG cada 100 saques ${(c.todos.xGPorSaque * 100).toFixed(1)}; goles en la jugada ${c.todos.goles}, en segunda jugada ${c.todos.golesSegunda}; xG con la segunda jugada ${(c.todos.xG + c.todos.xGSegunda).toFixed(2)}`);
   console.log("Veredicto:", inf.claves.map((k) => `${k.nombre}: ${k.texto} (${k.detalle}; filiales ${k.filiales ? `${k.filiales.puesto}.º de ${k.filiales.de}` : "sin puesto"}, otras filiales ${k.mediaFiliales ?? "-"}, percentil ${k.categoria?.p ?? "-"}, mediana ${k.categoria?.mediana ?? "-"}, semáforo ${k.semaforo ?? "-"})`).join(" | "));
+
+  /* ---------- 6. Lo que dice la pantalla (titulares, órdenes y cuadres) ---------- */
+  const { lecturas } = require("../lib/abp-informe/textos.ts");
+  const ls = lecturas(inf);
+  console.log("\n=== CASTILLA · LO QUE DICE LA PANTALLA ===");
+  for (const [k, l] of Object.entries(ls)) {
+    if (!l.titular) continue;
+    console.log(`[${k}] ${l.titular}${l.dato ? `\n    dato: ${l.dato}` : ""}${l.nota ? `\n    nota: ${l.nota}` : ""}`);
+    for (const o of l.queHacer) console.log(`    · ${o.texto}\n      Éxito: ${o.exito}`);
+  }
+  const ps = inf.posiciones.pctSegunda;
+  console.log(`
+Segunda jugada frente a la categoría: ${(100 * (ps.valor ?? 0)).toFixed(1)} % (mediana ${ps.categoria ? (100 * ps.categoria.mediana).toFixed(1) : "-"} %, percentil ${ps.categoria?.p ?? "-"})`);
+  /* El cuadre del bloque 5: remates sin tiro directo = todos − los de las acciones de tiro directo (con su rechace). */
+  const sinTiro = inf.remates.filter((r) => r.tipoSaque !== "faltaTiro");
+  const deTiro = inf.remates.filter((r) => r.tipoSaque === "faltaTiro");
+  const sinZona = sinTiro.filter((r) => !r.zona);
+  console.log(`\nRemates ${inf.remates.length} = ${deTiro.length} de las faltas de tiro directo (${inf.nuestro.faltaTiro.n} tiros + ${deTiro.length - inf.nuestro.faltaTiro.n} rechaces y segundas jugadas) + ${sinTiro.length} del resto; de esos, ${sinZona.length} sin zona (lejos o muy abiertos)`);
+  for (const r of sinZona) console.log(`    sin zona: ${r.tirador} · ${r.minuto}′ · x ${r.x} y ${r.y} · ${r.tipoSaque}${r.segundaJugada ? " · 2.ª jugada" : ""}`);
+  console.log("Lanzadores de falta:", inf.lanzadoresFalta.map((f) => `${f.lanzador} ${f.n} (tiros ${f.tiros}, a puerta ${f.tirosAPuerta}; centros ${f.centros}, rematados ${f.centrosRematados})`).join(" | "));
 } catch (e) {
   console.log("\n(lib/abp-informe aún no está:", e.message, ")");
 }

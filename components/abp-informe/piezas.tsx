@@ -12,13 +12,13 @@
  */
 
 import type { ReactNode } from "react";
-import { ClipboardCheck } from "lucide-react";
+import { CalendarDays, ClipboardCheck, ClipboardList, Presentation, Shield } from "lucide-react";
 
 import { C } from "@/components/abp-informe/estilo";
 import { SelloFuente } from "@/components/ui/SelloFuente";
 import type { AccionAbp, ClaveVeredicto, FilaAtacante, FilaLanzador, FilaRematador, Semaforo } from "@/lib/abp-informe/calcula";
 import { NOMBRE_CAIDA, NOMBRE_TIPO_CORTO, NOMBRE_ZONA_REMATE, ZONAS_REMATE, coma, fechaCorta, ordinal, pct, type ZonaCaida } from "@/lib/abp-informe/definiciones";
-import type { Lectura, Orden } from "@/lib/abp-informe/textos";
+import { MIN_REMATES_TITULAR, type Lectura, type Orden } from "@/lib/abp-informe/textos";
 import { minutoTexto } from "@/lib/opta-eventos";
 import { VerAccion } from "@/components/video/VerAccion";
 import Link from "next/link";
@@ -34,6 +34,7 @@ export function Bloque({
   poblacion,
   children,
   ordenesPrimero = false,
+  pieOrdenes,
 }: {
   id: string;
   numero: number;
@@ -44,8 +45,16 @@ export function Bloque({
   children: ReactNode;
   /** Las órdenes justo debajo del titular (el veredicto). */
   ordenesPrimero?: boolean;
+  /** Lo que va al pie de las órdenes (los enlaces a las pantallas de ABP); fuera del PDF. */
+  pieOrdenes?: ReactNode;
 }) {
-  const ordenes = lectura.queHacer.length > 0 && <Ordenes ordenes={lectura.queHacer} />;
+  /* El pie va fuera del trozo del PDF (data-pdf-parte), justo debajo de las órdenes: así no deja hueco en la hoja. */
+  const ordenes = lectura.queHacer.length > 0 && (
+    <>
+      <Ordenes ordenes={lectura.queHacer} />
+      {pieOrdenes}
+    </>
+  );
   return (
     <section data-bloque-abp={id} id={`bloque-${id}`} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
       <header data-pdf-cabecera className="min-w-0">
@@ -90,6 +99,34 @@ export function Ordenes({ ordenes }: { ordenes: Orden[] }) {
         ))}
       </ol>
     </div>
+  );
+}
+
+/*
+| AL PIE DE «QUÉ HACER» (jueces, 07/12/2026, tarde): de la orden a donde se
+| prepara, el ABP del rival, el microciclo de ABP y la pizarra. Fuera del PDF.
+*/
+export function EnlacesAbp({ abpRival }: { abpRival: string }) {
+  const enlaces = [
+    { href: abpRival, texto: "ABP del rival", icono: <Shield size={13} aria-hidden /> },
+    { href: "/abp-microciclo", texto: "Microciclo de ABP", icono: <CalendarDays size={13} aria-hidden /> },
+    { href: "/abp-pizarra", texto: "Pizarra de ABP", icono: <Presentation size={13} aria-hidden /> },
+  ];
+  return (
+    <nav data-export-hide aria-label="Dónde se prepara" className="mt-2 flex flex-wrap items-center gap-1.5">
+      {enlaces.map((e) => (
+        <Link
+          key={e.texto}
+          prefetch={false}
+          href={e.href}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-semibold max-sm:min-h-11"
+          style={{ borderColor: "color-mix(in srgb, var(--ai-oro) 45%, transparent)", color: C.oroTexto }}
+        >
+          {e.icono}
+          {e.texto}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -146,42 +183,74 @@ export function TarjetaClave({ c }: { c: ClaveVeredicto }) {
   );
 }
 
-export function TablaLanzadores({ filas, conLado = true }: { filas: FilaLanzador[]; conLado?: boolean }) {
+/** Saques de un lanzador por debajo de los cuales su porcentaje no se da (muestra corta). */
+export const MIN_SAQUES_LANZADOR = 8;
+
+/*
+| LANZADORES DE FALTA (jueces, 07/12/2026, tarde): tiro directo y centro por
+| separado. El tiro directo es remate siempre; sumado a los centros salía Meso
+| con un 83 % «rematado». Ahora: tiros (cuántos a puerta) y centros (cuántos
+| rematados). Con menos de 8, el recuento sin porcentaje. En el móvil, una
+| tarjeta por lanzador.
+*/
+export function TablaLanzadores({ filas }: { filas: FilaLanzador[] }) {
   if (!filas.length) return null;
+  const parte = (k: number, n: number, que: string) => (n ? `${k} de ${n}${que ? ` ${que}` : ""}${n >= MIN_SAQUES_LANZADOR ? ` · ${pct(k / n)}` : ""}` : "");
+  const vistas = filas.slice(0, 8);
+  const hayCorta = vistas.some((f) => (f.tiros > 0 && f.tiros < MIN_SAQUES_LANZADOR) || (f.centros > 0 && f.centros < MIN_SAQUES_LANZADOR));
   return (
-    <div className="min-w-0 overflow-x-auto">
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr className="whitespace-nowrap text-left text-[12px] uppercase tracking-wide text-white/55">
-            <th className="py-1.5 pr-2 font-semibold">Lanzador</th>
-            <th className="px-1.5 py-1.5 text-right font-semibold">Saques</th>
-            {conLado && (
-              <th className="px-1.5 py-1.5 text-right font-semibold" title="Desde la derecha / desde la izquierda">
-                D / I
-              </th>
+    <div className="min-w-0">
+      <ul className="space-y-2 sm:hidden">
+        {vistas.map((f) => (
+          <li key={f.lanzador} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]">
+            <p className="flex justify-between gap-2">
+              <span className="font-semibold text-white/90">{f.lanzador}</span>
+              <span className="whitespace-nowrap tabular-nums text-white/70">
+                {f.n} · {coma(f.xG, 2)} xG
+              </span>
+            </p>
+            {f.tiros > 0 && (
+              <p className="mt-0.5 tabular-nums text-white/80">
+                <span style={{ color: C.tiro }}>Tiro directo</span> {parte(f.tirosAPuerta, f.tiros, "a puerta")}
+              </p>
             )}
-            <th className="px-1.5 py-1.5 text-right font-semibold">Remat.</th>
-            <th className="py-1.5 pl-1.5 text-right font-semibold">xG</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filas.slice(0, 8).map((f) => (
-            <tr key={f.lanzador} className="border-t border-white/10">
-              <td className="py-1.5 pr-2 text-white/85">{f.lanzador}</td>
-              <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{f.n}</td>
-              {conLado && (
-                <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-white/75">
-                  {f.derecha}/{f.izquierda}
-                </td>
-              )}
-              <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">
-                {f.rematados} <span className="text-white/50">· {pct(f.rematados / Math.max(1, f.n))}</span>
-              </td>
-              <td className="whitespace-nowrap py-1.5 pl-1.5 text-right tabular-nums">{coma(f.xG, 2)}</td>
+            {f.centros > 0 && (
+              <p className="mt-0.5 tabular-nums text-white/80">
+                <span style={{ color: C.directo }}>Centro</span> {parte(f.centrosRematados, f.centros, "rematados")}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden min-w-0 overflow-x-auto sm:block">
+        <table className="w-full min-w-[440px] text-[13px]">
+          <thead>
+            <tr className="whitespace-nowrap text-left text-[12px] uppercase tracking-wide text-white/55">
+              <th className="py-1.5 pr-2 font-semibold">Lanzador</th>
+              <th className="px-1.5 py-1.5 text-right font-semibold">Saques</th>
+              <th className="px-1.5 py-1.5 text-right font-semibold" style={{ color: C.tiro }} title="Tiros directos y cuántos fueron a puerta">
+                Tiro directo (a puerta)
+              </th>
+              <th className="px-1.5 py-1.5 text-right font-semibold" style={{ color: C.directo }} title="Centros al área y cuántos acabaron en remate">
+                Centro (rematados)
+              </th>
+              <th className="py-1.5 pl-1.5 text-right font-semibold">xG</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {vistas.map((f) => (
+              <tr key={f.lanzador} className="border-t border-white/10">
+                <td className="py-1.5 pr-2 text-white/85">{f.lanzador}</td>
+                <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{f.n}</td>
+                <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{parte(f.tirosAPuerta, f.tiros, "")}</td>
+                <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{parte(f.centrosRematados, f.centros, "")}</td>
+                <td className="whitespace-nowrap py-1.5 pl-1.5 text-right tabular-nums">{coma(f.xG, 2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {hayCorta && <p className="mt-1 text-[12px] text-white/55">Con menos de {MIN_SAQUES_LANZADOR} tiros o centros, muestra corta: el recuento, sin porcentaje.</p>}
     </div>
   );
 }
@@ -295,11 +364,26 @@ export function TablaAcciones({
 export function TablaRematadores({ filas, conFicha = true }: { filas: FilaRematador[]; conFicha?: boolean }) {
   if (!filas.length) return null;
   /* La ficha es de nuestros jugadores: con otro equipo, el nombre a secas. */
+  /* La ficha en el nombre y, al lado, su seguimiento (jueces, 07/12/2026, tarde); fuera del PDF. */
   const nombre = (f: FilaRematador) => !conFicha ? <span>{f.tirador}</span> : (
-    <Link prefetch={false} href={hrefJugador("ficha", { nombre: f.tirador })} className="underline-offset-2 hover:text-[#C8A96B] hover:underline">
-      {f.tirador}
-    </Link>
+    <>
+      <Link prefetch={false} href={hrefJugador("ficha", { nombre: f.tirador })} className="underline-offset-2 hover:text-[#C8A96B] hover:underline">
+        {f.tirador}
+      </Link>
+      <Link
+        prefetch={false}
+        data-export-hide
+        href={hrefJugador("seguimiento", { nombre: f.tirador })}
+        title={`Su seguimiento · ${f.tirador}`}
+        aria-label={`Seguimiento de ${f.tirador}`}
+        className="ml-1.5 inline-flex items-center align-middle text-white/45 hover:text-[#C8A96B]"
+      >
+        <ClipboardList size={13} aria-hidden />
+      </Link>
+    </>
   );
+  /* Con menos de 3 remates, el xG es tendencia (no se cita en el titular). */
+  const tendencia = (f: FilaRematador) => (f.remates < MIN_REMATES_TITULAR ? <span className="ml-1 text-[11px] font-normal text-white/45">tendencia</span> : null);
   const zona = (f: FilaRematador) => (f.zona ? NOMBRE_ZONA_REMATE[f.zona] : "");
   const total = {
     jugadores: filas.length,
@@ -316,7 +400,9 @@ export function TablaRematadores({ filas, conFicha = true }: { filas: FilaRemata
           <li key={f.tiradorId || f.tirador} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]">
             <p className="flex justify-between gap-2">
               <span className="font-semibold text-white/90">{nombre(f)}</span>
-              <span className="whitespace-nowrap tabular-nums text-white/85">{coma(f.xG, 2)} xG</span>
+              <span className={`whitespace-nowrap tabular-nums ${f.remates < MIN_REMATES_TITULAR ? "text-white/55" : "text-white/85"}`}>
+                {coma(f.xG, 2)} xG{tendencia(f)}
+              </span>
             </p>
             <p className="mt-0.5 text-white/70">
               {f.remates} {f.remates === 1 ? "remate" : "remates"}
@@ -349,7 +435,10 @@ export function TablaRematadores({ filas, conFicha = true }: { filas: FilaRemata
                 <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{f.cabeza || ""}</td>
                 <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{f.aPuerta || ""}</td>
                 <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{f.goles || ""}</td>
-                <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{coma(f.xG, 2)}</td>
+                <td className={`whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums ${f.remates < MIN_REMATES_TITULAR ? "text-white/55" : ""}`}>
+                  {coma(f.xG, 2)}
+                  {tendencia(f)}
+                </td>
                 <td className="whitespace-nowrap py-1.5 pl-1.5 text-white/75">{zona(f)}</td>
               </tr>
             ))}
@@ -415,9 +504,27 @@ const ROSCA_CORTA: Record<string, string> = { Inswinger: "Cerrado", Outswinger: 
 /** Cada lanzador de córner con su rosca y su caída más habituales y su % rematado (para decidir quién saca cada perfil). */
 export function TablaLanzadoresCorner({ filas }: { filas: FilaLanzador[] }) {
   if (!filas.length) return null;
+  const caeEn = (f: FilaLanzador) => [f.caida ? `${NOMBRE_CAIDA[f.caida.clave]} ${f.caida.n}` : "", f.cortos ? `en corto ${f.cortos}` : ""].filter(Boolean).join(" · ");
   return (
-    <div className="min-w-0 overflow-x-auto">
-      <table className="w-full text-[13px]">
+    <>
+      {/* En el móvil, una tarjeta por lanzador (jueces, 07/12/2026, tarde: la tabla no cabía a 390 px). */}
+      <ul className="space-y-2 sm:hidden">
+        {filas.slice(0, 8).map((f) => (
+          <li key={f.lanzador} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]">
+            <p className="flex justify-between gap-2">
+              <span className="font-semibold text-white/90">{f.lanzador}</span>
+              <span className="whitespace-nowrap tabular-nums text-white/85">
+                {f.rematados}/{f.n} rematados{f.n >= MIN_SAQUES_LANZADOR ? ` · ${pct(f.rematados / f.n)}` : ""}
+              </span>
+            </p>
+            <p className="mt-0.5 text-white/70">
+              {[`${f.derecha} desde la derecha, ${f.izquierda} desde la izquierda`, f.rosca ? `${(ROSCA_CORTA[f.rosca.clave] ?? f.rosca.clave).toLowerCase()} ${f.rosca.n}` : "", caeEn(f) ? `cae en: ${caeEn(f).toLowerCase()}` : ""].filter(Boolean).join(" · ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    <div className="hidden min-w-0 overflow-x-auto sm:block">
+      <table className="w-full min-w-[520px] text-[13px]">
         <thead>
           <tr className="whitespace-nowrap text-left text-[12px] uppercase tracking-wide text-white/55">
             <th className="py-1.5 pr-2 font-semibold">Lanzador</th>
@@ -437,9 +544,7 @@ export function TablaLanzadoresCorner({ filas }: { filas: FilaLanzador[] }) {
                 {f.n} <span className="text-white/55">({f.derecha}/{f.izquierda})</span>
               </td>
               <td className="whitespace-nowrap px-1.5 py-1.5 text-white/80">{f.rosca ? `${ROSCA_CORTA[f.rosca.clave] ?? f.rosca.clave} ${f.rosca.n}` : ""}</td>
-              <td className="whitespace-nowrap px-1.5 py-1.5 text-white/80">
-                {[f.caida ? `${NOMBRE_CAIDA[f.caida.clave]} ${f.caida.n}` : "", f.cortos ? `en corto ${f.cortos}` : ""].filter(Boolean).join(" · ")}
-              </td>
+              <td className="whitespace-nowrap px-1.5 py-1.5 text-white/80">{caeEn(f)}</td>
               <td className="whitespace-nowrap py-1.5 pl-1.5 text-right tabular-nums">
                 {f.rematados}/{f.n} <span className="text-white/55">· {pct(f.rematados / Math.max(1, f.n))}</span>
               </td>
@@ -448,6 +553,7 @@ export function TablaLanzadoresCorner({ filas }: { filas: FilaLanzador[] }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

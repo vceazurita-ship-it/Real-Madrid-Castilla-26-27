@@ -20,6 +20,21 @@
 | minutos de cada lado. Un momento con menos de 2′ en cualquiera de los dos
 | lados no se compara (y se dice); un GPS no fiable no entra.
 |
+| Jueces, 07/12/2026, tarde:
+| - «Su media» de menos de 3 jornadas es tendencia: lo dice la tarjeta B y la
+|   frase no afirma; cita siempre la base («95′ frente a 95′ de 1 jornada»).
+| - Momento con menos de 10′ en A o en B: el % atenuado y «tendencia», con las
+|   cifras absolutas al lado (m/min y HSR/min de A y de B).
+| - Acciones por 90′: la cuenta real al lado («0 frente a 1»); con menos de 5
+|   acciones entre los dos, sin porcentaje.
+| - La diferencia ya no usa el azul/naranja de A y B: va en tinta neutra (el
+|   signo dice el sentido, la intensidad cuánto se separa), con su leyenda al
+|   lado. Más no es siempre mejor.
+| - Métrica a métrica: B siempre a media barra y una raya común en ese nivel
+|   en el lado de A, para leer la diferencia de un vistazo.
+| - Ficha y seguimiento del jugador A (y del B si es otro jugador), con el
+|   jugador ya elegido.
+|
 | Datos: condicional:indice (qué jornadas tienen a cada jugador fiable, sin
 | bajar nada) y condicional:partido:<id> sólo de las jornadas elegidas
 | (useDocsOpta, con su caché).
@@ -30,11 +45,20 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { MEJOR, PEOR } from "@/components/data/graficas";
-import { deCampo, docPartidoCondicional, fmt, type ClaveMomento, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
+import { EnlacesJugador, type JugadorEnlazable } from "@/components/individual/EnlacesJugador";
+import { deCampo, docPartidoCondicional, fmt as fmtLib, type ClaveMomento, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
+/* Lo que no tiene dato no se nombra: sin guion en vacío (el fmt de lib/condicional da «—»). */
+const fmt = (n: number | null | undefined, dec = 0) => (n == null || !Number.isFinite(n) ? "" : fmtLib(n, dec));
+
+/* Colores de A y de B (barras y tarjetas). La diferencia NO los usa: va en tinta neutra. */
 const MAS = "#4F8FE8";
 const MENOS = PEOR;
 const MIN_COMPARA = 2;
+/* Por debajo, tendencia: minutos de un momento en A o en B, jornadas de una media y acciones entre los dos. */
+const MIN_MOMENTO_FIRME = 10;
+const MIN_JORNADAS_MEDIA = 3;
+const MIN_ACCIONES = 5;
 
 const MOMENTOS: { k: ClaveMomento; t: string }[] = [
   { k: "total", t: "Partido" },
@@ -138,12 +162,21 @@ const METRICAS: Metrica[] = [
   { k: "dec", t: "Frenadas", u: "por 90′", dec: 1, valor: (s) => (s.dec / s.min) * 90, abs: (s) => `${fmt(s.dec)}` },
   { k: "vmax", t: "Velocidad punta", u: "km/h", dec: 1, valor: (s) => (s.vmaxN ? s.vmaxSuma / s.vmaxN : null) },
 ];
-const ACC_T: Record<ClaveAcc, string> = { R: "Rupturas", D: "Desmarques (rupturas, apoyos, laterales, se suma)", C: "Conducciones", P: "Repliegues", Q: "Presiones", TP: "Presión tras pérdida" };
+const ACC_T: Record<ClaveAcc, string> = { R: "Rupturas", D: "Desmarques (suma de rupturas, apoyos y desmarques laterales)", C: "Conducciones", P: "Repliegues", Q: "Presiones", TP: "Presión tras pérdida" };
 
 const difPct = (a: number | null, b: number | null) => (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) || b === 0 ? null : ((a - b) / b) * 100);
 const signo = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${fmt(Math.abs(d), 0)} %`;
 
-type Lado = { titulo: string; sub: string; per: Perfil | null; vacio?: string };
+type Lado = {
+  titulo: string;
+  sub: string;
+  per: Perfil | null;
+  vacio?: string;
+  /** Es una media de varias jornadas (con menos de 3, tendencia). */
+  media?: boolean;
+  /** El jugador, para sus enlaces a ficha y seguimiento. */
+  jugador?: JugadorEnlazable;
+};
 
 export function VistaComparar({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[] }) {
   const [que, setQue] = useState<"jugador" | "equipo">("jugador");
@@ -194,13 +227,14 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
   const jugadoresB = (docB?.jugadores ?? []).filter((j) => j.jugo && j.momentos && !(bJornada === p.partido && j.playerId === aId));
   const bElegido = jugadoresB.some((j) => j.playerId === bId) ? bId : (jugadoresB.find((j) => j.fiable && j.puesto === jA?.puesto)?.playerId ?? jugadoresB.find((j) => j.fiable)?.playerId ?? "");
   const filaDe = (id: string) => todos.find((f) => f.partido === id);
-  const corto = (j?: JugadorCondicional) => j?.nombre ?? "—";
+  const corto = (j?: JugadorCondicional) => j?.nombre ?? "";
 
   const a: Lado = {
     titulo: corto(jA),
     sub: `${etiquetaJ(filaDe(p.partido) ?? p)} · ${fmt(jA?.momentos?.total.min)}′`,
     per: jA && jA.fiable ? perfilJugador([p], aId) : null,
     vacio: jA && !jA.fiable ? `GPS no fiable en esta jornada (${jA.motivo ?? "fuera de las cuentas"}): no se compara` : undefined,
+    jugador: jA?.nombre ? { nombre: jA.nombre } : undefined,
   };
   let b: Lado;
   if (modo === "otro") {
@@ -210,6 +244,7 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
       sub: docB ? `${etiquetaJ(filaDe(bJornada) ?? docB)} · ${fmt(jB?.momentos?.total.min)}′` : "Cargando la jornada…",
       per: jB && jB.fiable && docB ? perfilJugador([docB], bElegido) : null,
       vacio: !docB ? (cargando ? "Cargando…" : "No se encuentra esa jornada") : !jB ? "Elige un jugador" : !jB.fiable ? `GPS no fiable (${jB.motivo ?? "fuera de las cuentas"}): no se compara` : undefined,
+      jugador: jB?.nombre ? { nombre: jB.nombre } : undefined,
     };
   } else if (modo === "jornada") {
     const d = porId.get(suJ);
@@ -223,10 +258,13 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
   } else {
     const docs = media.map((id) => porId.get(id)).filter((x): x is PartidoCondicional => Boolean(x));
     const per = perfilJugador(docs, aId);
+    /* Qué jornadas entran, con nombre si son pocas (jueces: la base junto a la cifra). */
+    const cuales = per.jornadas && per.jornadas <= 3 ? ` (${media.map((id) => filaDe(id)?.jornada).filter(Boolean).map((j) => `J${j}`).join(", ")})` : "";
     b = {
       titulo: `Su media`,
-      sub: per.jornadas ? `${per.jornadas} ${per.jornadas === 1 ? "jornada" : "jornadas"} · ${fmt((per.momentos.total?.min ?? 0) / per.jornadas)}′ por partido` : "",
+      sub: per.jornadas ? `${per.jornadas} ${per.jornadas === 1 ? "jornada" : "jornadas"}${cuales} · ${fmt((per.momentos.total?.min ?? 0) / per.jornadas)}′ por partido` : "",
       per: per.jornadas ? per : null,
+      media: true,
       vacio: !deA.length ? "No tiene otra jornada con GPS fiable: aún no hay media con la que comparar" : !media.length ? "Marca al menos una jornada" : cargando && !per.jornadas ? "Cargando…" : undefined,
     };
   }
@@ -239,7 +277,8 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
           <select value={aId} onChange={(e) => { setAId(e.target.value); setMarcadas(null); }} className="min-h-[40px] w-full min-w-0 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white">
             {jugadores.map((j) => (
               <option key={j.playerId} value={j.playerId}>
-                {j.nombre} · {fmt(j.momentos?.total.min)}′{j.fiable ? "" : " (GPS no fiable)"}
+                {/* La misma razón que la cabecera («fuera de las cuentas»), no otra explicación. */}
+                {j.nombre} · {fmt(j.momentos?.total.min)}′{j.fiable ? "" : " · fuera de las cuentas"}
               </option>
             ))}
           </select>
@@ -265,7 +304,7 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
               <select value={bElegido} onChange={(e) => setBId(e.target.value)} className="min-h-[40px] w-full min-w-0 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white" disabled={!jugadoresB.length}>
                 {jugadoresB.map((j) => (
                   <option key={j.playerId} value={j.playerId}>
-                    {j.nombre} · {fmt(j.momentos?.total.min)}′{j.fiable ? "" : " (GPS no fiable)"}
+                    {j.nombre} · {fmt(j.momentos?.total.min)}′{j.fiable ? "" : " · fuera de las cuentas"}
                   </option>
                 ))}
               </select>
@@ -314,6 +353,7 @@ function CompararEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice
     const docs = media.map((id) => porId.get(id)).filter((x): x is PartidoCondicional => Boolean(x));
     const per = perfilEquipo(docs);
     b = {
+      media: true,
       titulo: "Media de la temporada",
       sub: per.jornadas ? `${per.jornadas} ${per.jornadas === 1 ? "jornada" : "jornadas"} · ${fmt(per.enJuego / per.jornadas, 1)}′ en juego por partido` : "",
       per: per.jornadas ? per : null,
@@ -409,6 +449,18 @@ function Chips<T extends string>({ valor, onCambia, opciones, etiqueta }: { valo
 /*  LA COMPARACIÓN                                                     */
 /* ------------------------------------------------------------------ */
 
+/* La diferencia, en tinta neutra (no el azul/naranja de A y B): el signo da el sentido y la intensidad, cuánto se separa. */
+const TINTA_DIF = "rgb(var(--rmcf-ink-rgb) / .85)";
+const fondoDif = (d: number | null, tenue = false) => (d == null || tenue ? "transparent" : `rgb(var(--rmcf-ink-rgb) / ${(0.05 + Math.min(0.2, Math.abs(d) / 250)).toFixed(3)})`);
+
+function LeyendaDif({ className = "" }: { className?: string }) {
+  return (
+    <p className={`text-xs text-white/55 ${className}`}>
+      Diferencia = (A − B) / B, en gris: <b className="text-white/75">+</b> A hace más, <b className="text-white/75">−</b> A hace menos; más oscuro, más se separa. Más no es siempre mejor. <span className="text-white/45">Atenuado y «tendencia»: menos de {MIN_MOMENTO_FIRME}′ en un lado.</span>
+    </p>
+  );
+}
+
 function Comparacion({ a, b, quien, frente, equipo = false }: { a: Lado; b: Lado; quien: string; frente: string; equipo?: boolean }) {
   const [mom, setMom] = useState<ClaveMomento>("total");
   const listo = a.per && b.per;
@@ -417,34 +469,45 @@ function Comparacion({ a, b, quien, frente, equipo = false }: { a: Lado; b: Lado
   const conMuestra = (s?: Suma) => Boolean(s && s.min >= MIN_COMPARA);
   /* Los momentos que no se comparan: menos de 2′ en cualquiera de los dos lados. */
   const sinMuestra = listo ? MOMENTOS.filter(({ k }) => !conMuestra(a.per!.momentos[k]) || !conMuestra(b.per!.momentos[k])) : [];
+  /* Una media de menos de 3 jornadas es tendencia (jueces, 07/12/2026, tarde). */
+  const nB = b.per?.jornadas ?? 0;
+  const tendenciaB = Boolean(b.media && nB > 0 && nB < MIN_JORNADAS_MEDIA);
+  const baseB = b.media && nB ? `media de ${nB} ${nB === 1 ? "jornada" : "jornadas"}` : "";
+  const tenueMom = Boolean(sA && sB && (sA.min < MIN_MOMENTO_FIRME || sB.min < MIN_MOMENTO_FIRME));
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
         <Tarjeta lado={a} color={MAS} letra="A" />
-        <Tarjeta lado={b} color={MENOS} letra="B" />
+        <Tarjeta lado={b} color={MENOS} letra="B" aviso={tendenciaB ? `tendencia · ${nB} ${nB === 1 ? "jornada" : "jornadas"}` : undefined} />
       </div>
       {!listo ? (
         <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/65">{a.vacio ?? b.vacio ?? "Cargando…"}</p>
       ) : (
         <>
-          <Lectura a={a.per!} b={b.per!} quien={quien} frente={frente} equipo={equipo} />
+          <Lectura a={a.per!} b={b.per!} quien={quien} frente={frente} equipo={equipo} tendencia={tendenciaB} baseB={baseB} />
           <PerfilMomentos a={a.per!} b={b.per!} actual={mom} elige={setMom} />
           <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Métrica a métrica">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-sm font-semibold text-white">Métrica a métrica · {nombreMomento(mom)}</h3>
               <span className="text-xs text-white/55">
-                A {fmt(sA?.min, 1)}′ · B {fmt(sB?.min, 1)}′{equipo ? " (minutos de jugador)" : ""}
+                A {fmt(sA?.min, 1)}′ · B {fmt(sB?.min, 1)}′{baseB ? ` (${baseB})` : ""}{equipo ? " (minutos de jugador)" : ""}
               </span>
             </div>
             <div className="mt-2">
               <Chips valor={mom} onCambia={setMom} etiqueta="Momento" opciones={MOMENTOS.map((m) => ({ k: m.k, t: m.t }))} />
             </div>
             {conMuestra(sA) && conMuestra(sB) ? (
-              <ul className="mt-3 space-y-2.5">
-                {METRICAS.map((m) => (
-                  <Barras key={m.k} t={m.t} u={m.u} dec={m.dec} va={m.valor(sA!)} vb={m.valor(sB!)} pieA={m.abs?.(sA!)} pieB={m.abs?.(sB!)} />
-                ))}
-              </ul>
+              <>
+                <p className="mt-2 text-xs text-white/55">
+                  B siempre a media barra; la raya del lado de A marca ese mismo nivel: si la barra de A la pasa, A hace más.
+                  {tenueMom ? ` Tendencia: menos de ${MIN_MOMENTO_FIRME}′ en un lado.` : ""}
+                </p>
+                <ul className="mt-2 space-y-2.5">
+                  {METRICAS.map((m) => (
+                    <Barras key={m.k} t={m.t} u={m.u} dec={m.dec} va={m.valor(sA!)} vb={m.valor(sB!)} pieA={m.abs?.(sA!)} pieB={m.abs?.(sB!)} tenue={tenueMom} />
+                  ))}
+                </ul>
+              </>
             ) : (
               <p className="mt-3 text-sm text-white/60">En «{nombreMomento(mom)}» hay menos de {MIN_COMPARA}′ en un lado ({fmt(sA?.min, 1)}′ frente a {fmt(sB?.min, 1)}′): no se compara.</p>
             )}
@@ -453,15 +516,31 @@ function Comparacion({ a, b, quien, frente, equipo = false }: { a: Lado; b: Lado
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-sm font-semibold text-white">Acciones por 90′{equipo ? " (por jugador de campo)" : ""}</h3>
               <span className="text-xs text-white/55">
-                A {fmt(a.per!.minAcc)}′ · B {fmt(b.per!.minAcc)}′
+                A {fmt(a.per!.minAcc)}′ · B {fmt(b.per!.minAcc)}′{baseB ? ` (${baseB})` : ""}
               </span>
             </div>
             {a.per!.minAcc >= MIN_COMPARA && b.per!.minAcc >= MIN_COMPARA ? (
-              <ul className="mt-3 space-y-2.5">
-                {ACC.map((k) => (
-                  <Barras key={k} t={ACC_T[k]} u="por 90′" dec={1} va={(a.per!.acciones[k] / a.per!.minAcc) * 90} vb={(b.per!.acciones[k] / b.per!.minAcc) * 90} pieA={`${a.per!.acciones[k]}`} pieB={`${b.per!.acciones[k]}`} />
-                ))}
-              </ul>
+              <>
+                <p className="mt-2 text-xs text-white/55">Al lado de cada tasa, cuántas hizo cada uno{b.media && nB > 1 ? " (B, sumadas sus jornadas)" : ""}. Con menos de {MIN_ACCIONES} entre los dos, sin porcentaje.</p>
+                <ul className="mt-2 space-y-2.5">
+                  {ACC.map((k) => {
+                    const ka = a.per!.acciones[k];
+                    const kb = b.per!.acciones[k];
+                    return (
+                      <Barras
+                        key={k}
+                        t={ACC_T[k]}
+                        u="por 90′"
+                        dec={1}
+                        va={(ka / a.per!.minAcc) * 90}
+                        vb={(kb / b.per!.minAcc) * 90}
+                        cuenta={`${fmt(ka)} frente a ${fmt(kb)}`}
+                        sinPct={ka + kb < MIN_ACCIONES}
+                      />
+                    );
+                  })}
+                </ul>
+              </>
             ) : (
               <p className="mt-3 text-sm text-white/60">Menos de {MIN_COMPARA}′ en un lado: no se compara.</p>
             )}
@@ -472,7 +551,7 @@ function Comparacion({ a, b, quien, frente, equipo = false }: { a: Lado; b: Lado
             </p>
           )}
           <p className="text-xs text-white/45">
-            Todo por minuto o por 90′ (metros entre minutos de todas las jornadas juntas, no la media de medias); la velocidad punta, la media de sus puntas. Diferencia = (A − B) / B. Azul, A más; naranja, A menos: más no es siempre mejor.
+            Todo por minuto o por 90′ (metros entre minutos de todas las jornadas juntas, no la media de medias); la velocidad punta, la media de sus puntas. Diferencia = (A − B) / B, en gris: el azul y el naranja son sólo A y B.
           </p>
         </>
       )}
@@ -480,74 +559,106 @@ function Comparacion({ a, b, quien, frente, equipo = false }: { a: Lado; b: Lado
   );
 }
 
-function Tarjeta({ lado, color, letra }: { lado: Lado; color: string; letra: string }) {
+function Tarjeta({ lado, color, letra, aviso }: { lado: Lado; color: string; letra: string; aviso?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2" style={{ borderTopColor: color, borderTopWidth: 3 }}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color }}>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color }}>
         {letra}
+        {aviso && <span className="rounded-full border border-white/15 px-1.5 py-px text-[10.5px] normal-case tracking-normal text-white/65">{aviso}</span>}
       </p>
       <p className="truncate text-sm font-semibold text-white" title={lado.titulo}>
         {lado.titulo}
       </p>
       <p className="text-xs text-white/55">{lado.sub}</p>
+      {/* Ficha y seguimiento con el jugador ya elegido (jueces, 07/12/2026, tarde). */}
+      {lado.jugador && <EnlacesJugador jugador={lado.jugador} destinos={["ficha", "seguimiento"]} className="mt-1.5" />}
     </div>
   );
 }
 
-/* Barras enfrentadas: A hacia la izquierda, B hacia la derecha, a la misma escala; en medio, la diferencia. */
-function Barras({ t, u, dec, va, vb, pieA, pieB }: { t: string; u: string; dec: number; va: number | null; vb: number | null; pieA?: string; pieB?: string }) {
-  const max = Math.max(va ?? 0, vb ?? 0) || 1;
+/*
+| Barras enfrentadas: A hacia la izquierda, B hacia la derecha. B siempre a
+| media barra y A en proporción (A = B × su cociente, hasta la barra entera);
+| en el lado de A, una raya común al nivel de B. Sin B (cero), escala propia.
+*/
+function Barras({ t, u, dec, va, vb, pieA, pieB, tenue = false, cuenta, sinPct = false }: { t: string; u: string; dec: number; va: number | null; vb: number | null; pieA?: string; pieB?: string; tenue?: boolean; cuenta?: string; sinPct?: boolean }) {
   const d = difPct(va, vb);
-  const color = d == null || Math.abs(d) < 0.5 ? "rgb(var(--rmcf-ink-rgb) / .45)" : d > 0 ? MAS : MENOS;
+  const conBase = vb != null && vb > 0 && va != null;
+  const max = Math.max(va ?? 0, vb ?? 0) || 1;
+  const wA = conBase ? Math.min(100, ((va ?? 0) / vb) * 50) : ((va ?? 0) / max) * 90;
+  const wB = conBase ? 50 : ((vb ?? 0) / max) * 90;
+  const pastilla = d == null || sinPct ? "" : Math.abs(d) < 0.5 ? "=" : signo(d);
   return (
-    <li className="min-w-0">
+    <li className="min-w-0" style={tenue ? { opacity: 0.6 } : undefined}>
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="min-w-0 truncate text-white/75" title={t}>
+        <span className="min-w-0 text-white/75" title={t}>
           {t} <span className="text-white/45">({u})</span>
+          {cuenta && <span className="ml-1.5 whitespace-nowrap tabular-nums text-white/60">· {cuenta}</span>}
         </span>
-        <span className="shrink-0 rounded-full px-1.5 font-semibold tabular-nums" style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>
-          {d == null ? "—" : signo(d)}
-        </span>
+        {pastilla && (
+          <span className="shrink-0 rounded-full px-1.5 font-semibold tabular-nums" style={{ color: TINTA_DIF, background: fondoDif(d, tenue) }}>
+            {pastilla}
+          </span>
+        )}
       </div>
-      <div className="mt-1 grid grid-cols-[1fr_1fr] items-center gap-1">
-        <div className="flex items-center justify-end gap-1.5">
-          <span className="shrink-0 text-xs font-semibold tabular-nums text-white" title={pieA}>
-            {fmt(va, dec)}
-          </span>
-          <span className="block h-2.5 rounded-l-full" style={{ width: `${((va ?? 0) / max) * 80}%`, background: MAS }} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="block h-2.5 rounded-r-full" style={{ width: `${((vb ?? 0) / max) * 80}%`, background: MENOS, opacity: 0.85 }} />
-          <span className="shrink-0 text-xs font-semibold tabular-nums text-white" title={pieB}>
-            {fmt(vb, dec)}
-          </span>
-        </div>
+      <div className="mt-1 grid grid-cols-[2.6rem_minmax(0,1fr)_minmax(0,1fr)_2.6rem] items-center gap-1.5">
+        <span className="text-right text-xs font-semibold tabular-nums text-white" title={pieA}>
+          {fmt(va, dec)}
+        </span>
+        <span className="relative block h-2.5">
+          <span className="absolute inset-y-0 right-0 block rounded-l-full" style={{ width: `${wA}%`, background: MAS }} />
+          {conBase && <span aria-hidden className="absolute -inset-y-1 block w-px" style={{ right: "50%", background: "rgb(var(--rmcf-ink-rgb) / .55)" }} />}
+        </span>
+        <span className="relative block h-2.5">
+          <span className="absolute inset-y-0 left-0 block rounded-r-full" style={{ width: `${wB}%`, background: MENOS, opacity: 0.85 }} />
+        </span>
+        <span className="text-xs font-semibold tabular-nums text-white" title={pieB}>
+          {fmt(vb, dec)}
+        </span>
       </div>
     </li>
   );
 }
 
-/* El perfil por momentos: m/min y HSR/min de A frente a B en cada momento, la diferencia en color. Tocando uno, se ve métrica a métrica. */
+/*
+| El perfil por momentos: m/min y HSR/min de A frente a B en cada momento,
+| con la diferencia y, debajo, las cifras de A y de B. Con menos de 10′ en un
+| lado, atenuado y «tendencia». Tocando uno, se ve métrica a métrica.
+*/
 function PerfilMomentos({ a, b, actual, elige }: { a: Perfil; b: Perfil; actual: ClaveMomento; elige: (k: ClaveMomento) => void }) {
   const fila = (k: ClaveMomento) => {
     const sa = a.momentos[k];
     const sb = b.momentos[k];
-    const ok = sa && sb && sa.min >= MIN_COMPARA && sb.min >= MIN_COMPARA;
-    return { ok, m: ok ? difPct(sa.m / sa.min, sb.m / sb.min) : null, h: ok ? difPct(sa.hsr / sa.min, sb.hsr / sb.min) : null, sa, sb };
+    const ok = Boolean(sa && sb && sa.min >= MIN_COMPARA && sb.min >= MIN_COMPARA);
+    const tenue = ok && (sa!.min < MIN_MOMENTO_FIRME || sb!.min < MIN_MOMENTO_FIRME);
+    return {
+      ok,
+      tenue,
+      m: ok ? { d: difPct(sa!.m / sa!.min, sb!.m / sb!.min), va: sa!.m / sa!.min, vb: sb!.m / sb!.min, dec: 0 } : null,
+      h: ok ? { d: difPct(sa!.hsr / sa!.min, sb!.hsr / sb!.min), va: sa!.hsr / sa!.min, vb: sb!.hsr / sb!.min, dec: 1 } : null,
+      sa,
+      sb,
+    };
   };
-  const celda = (d: number | null) => {
-    const color = d == null ? "rgb(var(--rmcf-ink-rgb) / .35)" : Math.abs(d) < 0.5 ? "rgb(var(--rmcf-ink-rgb) / .55)" : d > 0 ? MAS : MENOS;
-    const fuerza = d == null ? 0 : Math.min(40, 8 + Math.abs(d));
+  const celda = (x: { d: number | null; va: number; vb: number; dec: number } | null, tenue: boolean) => {
+    if (!x) return <span className="block text-center text-[11px] text-white/40">sin muestra</span>;
+    const { d } = x;
     return (
-      <span className="block rounded-md px-1.5 py-1 text-center text-xs font-semibold tabular-nums" style={{ color, background: `color-mix(in srgb, ${color} ${fuerza}%, transparent)` }}>
-        {d == null ? "sin muestra" : signo(d)}
+      <span className="block rounded-md px-1 py-0.5 text-center" style={{ background: fondoDif(d, tenue), opacity: tenue ? 0.6 : 1 }}>
+        <span className="block text-xs font-semibold tabular-nums" style={{ color: TINTA_DIF }}>
+          {d == null ? "" : Math.abs(d) < 0.5 ? "=" : signo(d)}
+        </span>
+        <span className="block text-[10.5px] tabular-nums text-white/55">
+          {fmt(x.va, x.dec)} · {fmt(x.vb, x.dec)}
+        </span>
       </span>
     );
   };
   return (
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Perfil por momentos">
       <h3 className="text-sm font-semibold text-white">Perfil por momentos: A frente a B</h3>
-      <p className="mt-0.5 text-xs text-white/55">Metros por minuto y HSR por minuto en cada momento; toca uno para verlo métrica a métrica.</p>
+      <p className="mt-0.5 text-xs text-white/55">Metros por minuto y HSR por minuto en cada momento: arriba la diferencia, debajo A · B. Toca uno para verlo métrica a métrica.</p>
+      <LeyendaDif className="mt-1" />
       <div className="mt-2 grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-x-2 gap-y-1 text-xs">
         <span />
         <span className="text-center text-white/50">m/min</span>
@@ -556,14 +667,14 @@ function PerfilMomentos({ a, b, actual, elige }: { a: Perfil; b: Perfil; actual:
           const f = fila(k);
           return (
             <button key={k} type="button" onClick={() => elige(k)} className={`col-span-3 grid grid-cols-subgrid items-center rounded-lg px-1 py-0.5 text-left ${actual === k ? "bg-white/[0.06]" : "hover:bg-white/[0.04]"}`} aria-pressed={actual === k}>
-              <span className="min-w-0 truncate text-white/80">
-                {t}
-                <span className="ml-1 text-white/40">
-                  {fmt(f.sa?.min, 0)}′/{fmt(f.sb?.min, 0)}′
+              <span className="min-w-0 text-white/80">
+                <span className="block truncate">{t}</span>
+                <span className="block text-white/40">
+                  {fmt(f.sa?.min, 0)}′/{fmt(f.sb?.min, 0)}′{f.tenue ? " · tendencia" : ""}
                 </span>
               </span>
-              {celda(f.m)}
-              {celda(f.h)}
+              {celda(f.m, f.tenue)}
+              {celda(f.h, f.tenue)}
             </button>
           );
         })}
@@ -572,24 +683,36 @@ function PerfilMomentos({ a, b, actual, elige }: { a: Perfil; b: Perfil; actual:
   );
 }
 
-/* La línea de lectura: lo que más se separa en con balón, sin balón y HSR. */
-function Lectura({ a, b, quien, frente, equipo }: { a: Perfil; b: Perfil; quien: string; frente: string; equipo: boolean }) {
+/* La línea de lectura: lo que más se separa en con balón, sin balón y HSR, con su base; con una media de menos de 3 jornadas, como tendencia. */
+function Lectura({ a, b, quien, frente, equipo, tendencia, baseB }: { a: Perfil; b: Perfil; quien: string; frente: string; equipo: boolean; tendencia: boolean; baseB: string }) {
   const d = (k: ClaveMomento, campo: "m" | "hsr") => {
     const sa = a.momentos[k];
     const sb = b.momentos[k];
     return sa && sb && sa.min >= MIN_COMPARA && sb.min >= MIN_COMPARA ? difPct(sa[campo] / sa.min, sb[campo] / sb.min) : null;
   };
+  /* Un momento con menos de 10′ en un lado no entra en la frase. */
+  const firme = (k: ClaveMomento) => (a.momentos[k]?.min ?? 0) >= MIN_MOMENTO_FIRME && (b.momentos[k]?.min ?? 0) >= MIN_MOMENTO_FIRME;
   const total = d("total", "m");
-  const sin = d("sinBalon", "m");
-  const con = d("conBalon", "m");
+  const sin = firme("sinBalon") ? d("sinBalon", "m") : null;
+  const con = firme("conBalon") ? d("conBalon", "m") : null;
   const hsr = d("total", "hsr");
   const partes: string[] = [];
   const dicho = (x: number) => (Math.abs(x) < 3 ? "lo mismo" : `un ${fmt(Math.abs(x))} % ${x > 0 ? "más" : "menos"}`);
-  if (total != null) partes.push(`${quien} ${equipo ? "corrió (por jugador)" : "corrió"} ${dicho(total)} por minuto que ${frente}`);
+  /* La base: minutos de A frente a minutos de B (por partido si es media) y de cuántas jornadas. */
+  const minA = a.momentos.total?.min ?? 0;
+  const minB = (b.momentos.total?.min ?? 0) / Math.max(1, b.jornadas);
+  const base = `${fmt(minA)}′ frente a ${fmt(minB)}′${baseB ? ` de ${baseB.replace(/^media de /, "")}` : ""}${equipo ? " (minutos de jugador)" : ""}`;
+  if (total != null) partes.push(`${quien} ${equipo ? "corrió (por jugador)" : "corrió"} ${dicho(total)} por minuto que ${frente} (${base})`);
   if (sin != null && con != null) partes.push(`sin balón ${Math.abs(sin) < 3 ? "igual" : signo(sin)}; con balón ${Math.abs(con) < 3 ? "igual" : signo(con)}`);
   if (hsr != null) partes.push(`HSR ${Math.abs(hsr) < 3 ? "igual" : signo(hsr)}`);
   if (!partes.length) return null;
-  return <p className="rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm font-medium text-white">{partes.join(" · ")}.</p>;
+  return (
+    <p className="rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm font-medium text-white">
+      {tendencia && <span className="mr-1.5 rounded-full border border-white/20 px-1.5 py-px text-[11px] font-semibold text-white/70">Tendencia</span>}
+      {partes.join(" · ")}.
+      {tendencia && <span className="font-normal text-white/65"> Con menos de {MIN_JORNADAS_MEDIA} jornadas en la media, es una pista, no una conclusión.</span>}
+    </p>
+  );
 }
 
 /* El reparto del tiempo por fases (equipo): minutos y % del balón en juego, A encima de B. */
@@ -645,7 +768,7 @@ function RepartoFases({ a, b }: { a: Lado; b: Lado }) {
               <span className="shrink-0 tabular-nums text-white/70">
                 {fmt(fa.mins[i], 1)}′ ({fmt(pa)} %) · {fmt(fb.mins[i], 1)}′ ({fmt(pb)} %)
               </span>
-              <span className="w-12 shrink-0 text-right font-semibold tabular-nums" style={{ color: Math.abs(dp) < 1 ? "rgb(var(--rmcf-ink-rgb) / .55)" : dp > 0 ? MAS : MENOS }}>
+              <span className="w-12 shrink-0 text-right font-semibold tabular-nums" style={{ color: Math.abs(dp) < 1 ? "rgb(var(--rmcf-ink-rgb) / .55)" : TINTA_DIF }}>
                 {Math.abs(dp) < 0.5 ? "=" : `${dp > 0 ? "+" : "−"}${fmt(Math.abs(dp))} pt`}
               </span>
             </li>

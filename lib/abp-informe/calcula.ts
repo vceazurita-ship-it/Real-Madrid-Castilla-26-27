@@ -686,6 +686,15 @@ export type FilaLanzador = {
   /** De los que no saca en corto. */
   caida: { clave: ZonaCaida; n: number } | null;
   cortos: number;
+  /**
+   * Faltas, por separado (jueces, 07/12/2026, tarde): el tiro directo es
+   * remate siempre y, sumado a los centros, inflaba el «rematadas» (Meso, 5
+   * de 6). Tiros directos y los que fueron a puerta; centros y los rematados.
+   */
+  tiros: number;
+  tirosAPuerta: number;
+  centros: number;
+  centrosRematados: number;
 };
 
 function moda<T extends string>(xs: (T | null | undefined)[]): { clave: T; n: number } | null {
@@ -710,6 +719,10 @@ export function lanzadoresDe(as: AccionAbp[]): FilaLanzador[] {
       rosca: moda(ss.map((a) => (a.rosca && a.rosca !== "Short" ? a.rosca : null))),
       caida: moda(ss.map((a) => (a.caida === "corto" ? null : a.caida))),
       cortos: ss.filter((a) => a.tipo === "corto").length,
+      tiros: ss.filter((a) => a.tipo === "faltaTiro").length,
+      tirosAPuerta: ss.filter((a) => a.tipo === "faltaTiro" && a.aPuerta).length,
+      centros: ss.filter((a) => a.tipo === "faltaCentro").length,
+      centrosRematados: ss.filter((a) => a.tipo === "faltaCentro" && a.rematado).length,
     }))
     .sort((a, b) => b.n - a.n || b.xG - a.xG);
 }
