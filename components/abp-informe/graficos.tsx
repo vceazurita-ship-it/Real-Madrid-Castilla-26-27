@@ -748,7 +748,13 @@ export function BulletPercentiles({ filas, sinCastilla = false }: { filas: { m: 
           ? "muestra corta"
           : m.mejorAlto === null
             ? ""
-            : [pos.categoria?.p != null ? `percentil ${pos.categoria.p}` : "", pos.filiales ? `${pos.filiales.puesto}.º de ${pos.filiales.de} filiales` : ""].filter(Boolean).join(" · ");
+            : [
+                pos.categoria?.p != null ? `percentil ${pos.categoria.p} de la categoría` : "",
+                pos.filiales ? `${pos.filiales.puesto}.º de ${pos.filiales.de} filiales` : "",
+                pos.tendencia ? `tendencia, no dato (${pos.aciertos} casos)` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
         return (
           <li key={m.clave} className="min-w-0">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px]">

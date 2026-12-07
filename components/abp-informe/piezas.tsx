@@ -69,7 +69,8 @@ export function Bloque({
 /** Las órdenes: verbo y zona, y debajo el criterio de éxito con el dato de hoy. */
 export function Ordenes({ ordenes }: { ordenes: Orden[] }) {
   return (
-    <div data-pdf-parte className="mt-4 rounded-xl border px-3.5 py-3" style={{ borderColor: "color-mix(in srgb, var(--ai-oro) 45%, transparent)", background: "color-mix(in srgb, var(--ai-oro) 8%, transparent)" }}>
+    /* data-pdf-junto: en el PDF, las órdenes van en la misma hoja que lo de antes (las tarjetas del veredicto). */
+    <div data-pdf-parte data-pdf-junto className="mt-4 rounded-xl border px-3.5 py-3" style={{ borderColor: "color-mix(in srgb, var(--ai-oro) 45%, transparent)", background: "color-mix(in srgb, var(--ai-oro) 8%, transparent)" }}>
       <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: C.oroTexto }}>
         <ClipboardCheck size={14} aria-hidden /> {ordenes.every((o) => o.bloque === "Cómo defenderle") ? "Cómo defenderle" : "Qué hacer"}
       </p>
@@ -118,9 +119,11 @@ export function TarjetaClave({ c }: { c: ClaveVeredicto }) {
   const gris = c.pos.muestraCorta
     ? [`muestra corta: sin puesto`, c.mediaFiliales != null ? `media de las otras filiales ${fmt(c.mediaFiliales)}` : ""]
     : [
+        /* Primero el percentil (el semáforo le sigue), luego el puesto entre filiales. */
+        c.categoria?.p != null ? `percentil ${c.categoria.p} de la categoría · mediana ${fmt(c.categoria.mediana)}` : "",
         c.filiales ? `${ordinal(c.filiales.puesto)} de ${c.filiales.de} filiales` : "",
         c.mediaFiliales != null ? `otras filiales ${fmt(c.mediaFiliales)}` : "",
-        c.categoria?.p != null ? `percentil ${c.categoria.p} · mediana ${fmt(c.categoria.mediana)}` : "",
+        c.pos.tendencia ? `tendencia, no dato (${c.pos.aciertos} casos)` : "",
       ];
   return (
     <div className="min-w-0 rounded-xl border border-white/10 p-3.5" style={{ background: "color-mix(in srgb, var(--ai-oro) 6%, transparent)", borderLeft: sem ? `4px solid ${sem.color}` : undefined }}>

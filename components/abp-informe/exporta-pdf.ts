@@ -295,8 +295,16 @@ export async function exportaInformePdf(opciones: {
     |    hoja, se encoge (nunca se corta).
     */
     const libre = ALTO - MARGEN * 2;
-    type Foto = { im: CanvasImageSource; x: number; w: number; h: number; cabecera: boolean };
-    const porBloque: { titulo: string; fotos: Foto[] }[] = [];
+    type Foto = { im: CanvasImageSource; x: number; w: number; h: number; cabecera: boolean; junto: boolean };
+    /*
+    | GRUPOS QUE VAN JUNTOS (07/12/2026): la cabecera con su primer trozo, y
+    | lo marcado con `data-pdf-junto` con el trozo de antes (las órdenes del
+    | veredicto con sus tarjetas). Un grupo entra entero en la hoja o pasa
+    | entero a la siguiente; si no cabe ni en una hoja vacía, se encoge todo
+    | el grupo por igual.
+    */
+    const porBloque: { titulo: string; grupos: Foto[][] }[] = [];
+    const total = (fs: Foto[]) => fs.reduce((t, f) => t + f.h, 0) + HUECO * Math.max(0, fs.length - 1);
     for (const [i, b] of bloques.entries()) {
       alPaso?.(`Fotografiando «${b.titulo}» (${i + 1} de ${bloques.length})`, i / (bloques.length + 1));
       const raiz = b.nodo.getBoundingClientRect();
@@ -307,22 +315,27 @@ export async function exportaInformePdf(opciones: {
         try {
           const f = await fotografia(p, comunes, fondo);
           const r = p.getBoundingClientRect();
-          fotos.push({ im: f.imagen, x: Math.max(0, r.left - raiz.left), w: f.w, h: f.h, cabecera: p.hasAttribute("data-pdf-cabecera") });
+          fotos.push({ im: f.imagen, x: Math.max(0, r.left - raiz.left), w: f.w, h: f.h, cabecera: p.hasAttribute("data-pdf-cabecera"), junto: p.hasAttribute("data-pdf-junto") });
         } catch {
           /* un trozo que no se deja fotografiar no tumba el PDF */
         }
       }
-      const encoge = (f: Foto, alto: number) => {
-        if (f.h <= alto) return;
-        const k = alto / f.h;
-        f.w *= k;
-        f.h = alto;
-        f.x = (ANCHO - f.w) / 2;
-      };
-      fotos.forEach((f) => encoge(f, libre));
-      /* La cabecera y su primer trozo, juntos en una hoja. */
-      if (fotos[0]?.cabecera && fotos[1]) encoge(fotos[1], libre - fotos[0].h - HUECO);
-      if (fotos.length) porBloque.push({ titulo: b.titulo, fotos });
+      const grupos: Foto[][] = [];
+      for (const f of fotos) {
+        const ultimo = grupos.at(-1);
+        if (ultimo && (f.junto || (ultimo.length === 1 && ultimo[0].cabecera))) ultimo.push(f);
+        else grupos.push([f]);
+      }
+      for (const g of grupos) {
+        if (total(g) <= libre) continue;
+        const k = (libre - HUECO * (g.length - 1)) / g.reduce((t, f) => t + f.h, 0);
+        for (const f of g) {
+          f.w *= k;
+          f.h *= k;
+          f.x = Math.min(f.x, (ANCHO - f.w) / 2);
+        }
+      }
+      if (grupos.length) porBloque.push({ titulo: b.titulo, grupos });
     }
 
     let hoja = lienzoNuevo(fondo);
@@ -337,24 +350,17 @@ export async function exportaInformePdf(opciones: {
       y = MARGEN;
       titulos = [];
     };
-    const arranque = (fs: Foto[]) => fs[0].h + (fs[0].cabecera && fs[1] ? HUECO + fs[1].h : 0);
-    const total = (fs: Foto[]) => fs.reduce((t, f) => t + f.h, 0) + HUECO * (fs.length - 1);
-    const pinta = (b: { titulo: string; fotos: Foto[] }) => {
+    const pinta = (b: { titulo: string; grupos: Foto[][] }) => {
       titulos.push(b.titulo);
-      for (const [k, f] of b.fotos.entries()) {
-        /* La cabecera no se separa de su primer trozo. */
-        if (k === 1 && b.fotos[0].cabecera) {
-          hoja.ctx.drawImage(f.im, f.x * NITIDEZ, y * NITIDEZ, f.w * NITIDEZ, f.h * NITIDEZ);
-          y += f.h + HUECO;
-          continue;
-        }
-        const alto = f.cabecera && b.fotos[k + 1] ? f.h + HUECO + b.fotos[k + 1].h : f.h;
-        if (y > MARGEN && y + alto > ALTO - MARGEN) {
+      for (const g of b.grupos) {
+        if (y > MARGEN && y + total(g) > ALTO - MARGEN) {
           cierra();
           titulos.push(b.titulo);
         }
-        hoja.ctx.drawImage(f.im, f.x * NITIDEZ, y * NITIDEZ, f.w * NITIDEZ, f.h * NITIDEZ);
-        y += f.h + HUECO;
+        for (const f of g) {
+          hoja.ctx.drawImage(f.im, f.x * NITIDEZ, y * NITIDEZ, f.w * NITIDEZ, f.h * NITIDEZ);
+          y += f.h + HUECO;
+        }
       }
     };
 
@@ -364,17 +370,17 @@ export async function exportaInformePdf(opciones: {
       if (titulos.length) {
         const queda = ALTO - MARGEN - y - HUECO * 2;
         const masDeMedia = y <= MARGEN + libre / 2;
-        const k = Math.min(1, queda / arranque(b.fotos));
+        const k = Math.min(1, queda / total(b.grupos[0]));
         if (masDeMedia && k >= 0.7) {
           y += HUECO * 2;
           if (k < 1)
-            for (const f of b.fotos.slice(0, b.fotos[0].cabecera ? 2 : 1)) {
+            for (const f of b.grupos[0]) {
               f.w *= k;
               f.h *= k;
             }
         } else if (masDeMedia) {
           /* Un bloque de más adelante que quepa entero aquí. */
-          const otro = cola.findIndex((c, n) => n > 0 && total(c.fotos) <= queda);
+          const otro = cola.findIndex((c, n) => n > 0 && c.grupos.reduce((t, g) => t + total(g) + HUECO, -HUECO) <= queda);
           if (otro > 0) {
             const [c] = cola.splice(otro, 1);
             y += HUECO * 2;

@@ -50,7 +50,7 @@ import { cargaCalendario } from "@/hooks/useCalendario";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { informeDe, metrica, preparaBase, type AccionAbp, type Informe, type ResumenEquipo, type Tasa } from "@/lib/abp-informe/calcula";
 import { NOMBRE_TIPO, UMBRALES, coma, fechaCorta, nombreEquipo, pct, wilson } from "@/lib/abp-informe/definiciones";
-import { lecturas, textoPeriodo, textoPosicion, type Lectura } from "@/lib/abp-informe/textos";
+import { lecturas, textoHasta, textoPeriodo, textoPosicion, type Lectura } from "@/lib/abp-informe/textos";
 import { CUERPO, PRESION, minutoTexto } from "@/lib/opta-eventos";
 import { CASTILLA_OPTA, DOCS_OPTA, traeOpta, type TablaOpta } from "@/lib/opta";
 import { gruposDePartidos } from "@/lib/opta-abp";
@@ -421,23 +421,35 @@ function BloqueFaltas({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta
           </div>
           <div className="min-w-0 space-y-3">
             {tipos.map(({ t, nombre, color, de }) => {
-              const ref = referencia(inf.equipos, de, (x) => x.pctRematado, modo);
+              /* El tiro directo es remate siempre: se da a puerta y goles, sin «% rematado» ni comparación de ese %. */
+              const esTiro = t === r.faltaTiro;
+              const ref = esTiro ? referencia(inf.equipos, de, (x) => x.pctPuerta, modo) : referencia(inf.equipos, de, (x) => x.pctRematado, modo);
               return (
                 <div key={nombre} className="rounded-xl border border-white/10 p-3">
                   <p className="fuente-club text-[16px] font-semibold uppercase tracking-wide" style={{ color }}>
                     {nombre}
                   </p>
                   <p className="mt-1 text-[14px] text-white/85">
-                    <b className="tabular-nums">{t.n}</b> {t.n === 1 ? "falta" : "faltas"} · <b className="tabular-nums">{t.rematados}</b> rematadas ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
+                    <b className="tabular-nums">{t.n}</b> {t.n === 1 ? "falta" : "faltas"} ·{" "}
+                    {esTiro ? (
+                      <>
+                        <b className="tabular-nums">{t.aPuerta}</b> a puerta ({pct(t.pctPuerta)})
+                      </>
+                    ) : (
+                      <>
+                        <b className="tabular-nums">{t.rematados}</b> rematadas ({pct(t.pctRematado)})
+                      </>
+                    )}{" "}
+                    · <b className="tabular-nums">{coma(t.xGPorSaque * 100, 1)}</b> xG cada 100
                     {t.goles ? ` · ${t.goles} gol${t.goles > 1 ? "es" : ""}` : ""}
                   </p>
-                  {t.n < UMBRALES.minTasa ? <p className="text-[12px] text-white/55">Muestra corta</p> : ref != null ? <p className="text-[12px] text-white/55">Rematadas, {nombreRef(modo)}: {pct(ref)}</p> : null}
+                  {t.n < UMBRALES.minTasa ? <p className="text-[12px] text-white/55">Muestra corta</p> : ref != null ? <p className="text-[12px] text-white/55">{esTiro ? "A puerta" : "Rematadas"}, {nombreRef(modo)}: {pct(ref)}</p> : null}
                 </div>
               );
             })}
             {r.faltasAlto.centro.n + r.faltasAlto.corta.n > 0 && (
               <div className="rounded-xl border border-white/10 p-3">
-                <p className="fuente-club text-[16px] font-semibold uppercase tracking-wide text-white/85">Desde el último tercio (x ≥ 67)</p>
+                <p className="fuente-club text-[16px] font-semibold uppercase tracking-wide text-white/85">A {UMBRALES.faltaCercaM} m o menos de la portería</p>
                 <ul className="mt-1 space-y-0.5 text-[14px] text-white/85">
                   {(
                     [
@@ -589,7 +601,7 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
         </ul>
         {!pos.muestraCorta && textoPosicion(pos) && (
           <p className="mt-3 text-[13px] text-white/70">
-            Frente a los demás: {textoPosicion(pos)} (menos es mejor){modo === "filiales" && pos.filiales ? `; media de las filiales ${coma(pos.filiales.media, 1)}` : pos.categoria ? `; mediana ${coma(pos.categoria.mediana, 1)}` : ""}.
+            Transiciones del rival con remate cada 100 saques, frente a los demás: {textoPosicion(pos)} (menos es mejor){modo === "filiales" && pos.filiales ? `; media de las filiales ${coma(pos.filiales.media, 1)}` : pos.categoria ? `; mediana ${coma(pos.categoria.mediana, 1)}` : ""}.
           </p>
         )}
       </Parte>
@@ -729,7 +741,7 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla, onCastil
 function BloqueEvolucion({ inf, l }: { inf: Informe; l: Lectura }) {
   if (inf.partido || inf.evolucion.length < 5) return null;
   return (
-    <Bloque id="evolucion" numero={10} etiqueta="Evolución por jornada" lectura={l} hasta={`hasta la J${inf.hastaJornada}`} poblacion="5 filiales">
+    <Bloque id="evolucion" numero={10} etiqueta="Evolución por jornada" lectura={l} hasta={textoHasta(inf)} poblacion="5 filiales">
       <Parte>
         <EvolucionJornadas puntos={inf.evolucion} nombre={inf.equipo.nombre} />
       </Parte>
@@ -833,7 +845,7 @@ export function InformeAbpOfensivo() {
     /* Los cortes son de nuestros partidos: con otro equipo, sin vídeo. */
     return (a: AccionAbp) => (inf?.equipo.esCastilla ? videoDeAccion(cortes, porPartido.get(a.partido) ?? null, a) : null);
   }, [cortes, inf]);
-  const hasta = inf ? (inf.partido ? `J${inf.partido.jornada}` : `hasta la J${inf.hastaJornada}`) : "";
+  const hasta = inf ? textoHasta(inf) : "";
 
   const bloques: BloqueInforme[] = useMemo(() => {
     if (!inf || !ls) return [];
@@ -918,13 +930,13 @@ export function InformeAbpOfensivo() {
                   className="min-h-[40px] min-w-0 rounded-xl border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[14px] text-white"
                   disabled={!inf}
                 >
-                  <option value="">{inf ? `Temporada (hasta la J${inf.hastaJornada})` : "Temporada"}</option>
+                  <option value="">{inf ? `Temporada (${textoHasta(inf)})` : "Temporada"}</option>
                   {inf?.jornadas
                     .slice()
                     .reverse()
                     .map((j) => (
                       <option key={j.partido} value={j.jornada}>
-                        {`J${j.jornada} · ${j.rival} · ${fechaCorta(j.fecha)}`}
+                        {`${inf.equipo.esCastilla ? `J${j.jornada}` : `Partido ${j.jornada}`} · ${j.rival} · ${fechaCorta(j.fecha)}`}
                       </option>
                     ))}
                 </select>

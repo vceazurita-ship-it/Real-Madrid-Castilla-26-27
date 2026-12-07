@@ -14,7 +14,7 @@ import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 
 import type { Informe, Semaforo } from "@/lib/abp-informe/calcula";
-import { textoPeriodo, type Lectura } from "@/lib/abp-informe/textos";
+import { textoHasta, textoPeriodo, type Lectura } from "@/lib/abp-informe/textos";
 import { encargaDescarga } from "@/lib/trabajos/descargas";
 
 const W = 1080;
@@ -65,137 +65,186 @@ export async function imagenWhatsapp(inf: Informe, l: Lectura): Promise<Blob> {
   } catch {
     /* sin la letra del club, la de respaldo */
   }
-  const M = 64;
-  ctx.fillStyle = AZUL;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = ROSA;
-  ctx.fillRect(0, H - 14, W, 14);
-  ctx.textBaseline = "top";
+  /* Primero con la cabecera normal; si no caben todas las órdenes, se repite más compacta (titular y tarjetas más bajos). */
+  const dibuja = async (compacta: boolean): Promise<boolean> => {
+    const M = 64;
+    ctx.fillStyle = AZUL;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = ROSA;
+    ctx.fillRect(0, H - 14, W, 14);
+    ctx.textBaseline = "top";
 
-  /* Cabecera */
-  try {
-    ctx.drawImage(await cargaImagen("/logo.png"), M, 56, 92, 92);
-  } catch {
-    /* sin escudo */
-  }
-  ctx.fillStyle = ORO;
-  ctx.font = `600 28px ${FAMILIA}`;
-  ctx.fillText("REAL MADRID CASTILLA · BALÓN PARADO", M + 116, 64);
-  ctx.fillStyle = CREMA;
-  ctx.font = `700 52px ${FAMILIA}`;
-  ctx.fillText(inf.equipo.esCastilla ? "ABP OFENSIVO" : `ABP · ${inf.equipo.nombre.toUpperCase()}`, M + 116, 96);
-  ctx.font = `500 26px ${FAMILIA}`;
-  ctx.fillStyle = "rgba(247,244,236,0.75)";
-  ctx.fillText(`Córners y faltas · ${textoPeriodo(inf)}`, M + 116, 156);
-  ctx.fillStyle = ORO;
-  ctx.fillRect(M, 208, 110, 5);
-
-  /* Titular */
-  let y = 236;
-  ctx.fillStyle = CREMA;
-  ctx.font = `700 48px ${FAMILIA}`;
-  for (const t of lineas(ctx, l.titular, W - M * 2)) {
-    ctx.fillText(t, M, y);
-    y += 56;
-  }
-  /* Sin la línea gris de apoyo (07/12/2026, comunicación): repetía el titular. */
-  y += 24;
-
-  /* Las tres cifras */
-  const claves = inf.claves.filter((c) => c.pos.casos > 0);
-  const hueco = 20;
-  const ancho = (W - M * 2 - hueco * (claves.length - 1)) / Math.max(1, claves.length);
-  const alto = 232;
-  claves.forEach((c, i) => {
-    const x = M + i * (ancho + hueco);
-    const sem = c.semaforo ? SEMAFORO[c.semaforo] : null;
-    ctx.fillStyle = "rgba(247,244,236,0.07)";
-    ctx.fillRect(x, y, ancho, alto);
-    if (sem) {
-      ctx.fillStyle = sem.color;
-      ctx.fillRect(x, y, 8, alto);
-    }
-    ctx.fillStyle = "rgba(247,244,236,0.75)";
-    ctx.font = `600 24px ${FAMILIA}`;
-    let yy = y + 18;
-    for (const t of lineas(ctx, c.nombre.toUpperCase(), ancho - 40)) {
-      ctx.fillText(t, x + 24, yy);
-      yy += 28;
+    /* Cabecera */
+    try {
+      ctx.drawImage(await cargaImagen("/logo.png"), M, 56, 92, 92);
+    } catch {
+      /* sin escudo */
     }
     ctx.fillStyle = ORO;
-    ctx.font = `700 72px ${FAMILIA}`;
-    ctx.fillText(c.texto, x + 24, yy + 2);
-    yy += 82;
-    ctx.fillStyle = "rgba(247,244,236,0.8)";
-    ctx.font = `500 22px ${FAMILIA}`;
-    for (const t of lineas(ctx, c.detalle, ancho - 40).slice(0, 2)) {
-      ctx.fillText(t, x + 24, yy);
-      yy += 26;
-    }
-    ctx.font = `600 22px ${FAMILIA}`;
-    ctx.fillStyle = sem ? sem.color : "rgba(247,244,236,0.6)";
-    for (const t of lineas(ctx, sem ? sem.texto : "Muestra corta", ancho - 40).slice(0, 2)) {
-      ctx.fillText(t, x + 24, yy + 4);
-      yy += 26;
-    }
-  });
-  y += alto + 40;
+    ctx.font = `600 28px ${FAMILIA}`;
+    ctx.fillText("REAL MADRID CASTILLA · BALÓN PARADO", M + 116, 64);
+    ctx.fillStyle = CREMA;
+    ctx.font = `700 52px ${FAMILIA}`;
+    ctx.fillText(inf.equipo.esCastilla ? "ABP OFENSIVO" : `ABP · ${inf.equipo.nombre.toUpperCase()}`, M + 116, 96);
+    ctx.font = `500 26px ${FAMILIA}`;
+    ctx.fillStyle = "rgba(247,244,236,0.75)";
+    ctx.fillText(`Córners y faltas · ${textoPeriodo(inf)}`, M + 116, 156);
+    ctx.fillStyle = ORO;
+    ctx.fillRect(M, 208, 110, 5);
 
-  /* Las órdenes, con letra grande para llenar la hoja; abajo, la llamada a la acción. */
-  const corners = inf.nuestro.corners.rematados;
-  const llamada = !inf.equipo.esCastilla
-    ? `MD-3: cómo defender su córner y su falta`
-    : corners
-      ? `MD-3: vídeo de los ${corners} córners rematados`
-      : "MD-3: vídeo del córner directo";
-  const pieAlto = 120;
-  if (l.queHacer.length) {
-    ctx.fillStyle = ROSA;
-    ctx.font = `700 30px ${FAMILIA}`;
-    ctx.fillText(inf.equipo.esCastilla ? "QUÉ HACER" : "CÓMO DEFENDERLE", M, y);
-    y += 46;
-    for (const [i, o] of l.queHacer.entries()) {
-      ctx.font = `600 34px ${FAMILIA}`;
-      const texto = lineas(ctx, o.texto, W - M * 2 - 64);
-      ctx.font = `500 28px ${FAMILIA}`;
-      const exito = lineas(ctx, `Éxito: ${o.exito}`, W - M * 2 - 64);
-      const altoOrden = texto.length * 40 + exito.length * 34 + 24;
-      if (y + altoOrden > H - pieAlto) break;
-      ctx.fillStyle = ORO;
-      ctx.beginPath();
-      ctx.arc(M + 22, y + 18, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = AZUL;
-      ctx.font = `700 28px ${FAMILIA}`;
-      ctx.textAlign = "center";
-      ctx.fillText(String(i + 1), M + 22, y + 4);
-      ctx.textAlign = "left";
-      ctx.fillStyle = CREMA;
-      ctx.font = `600 34px ${FAMILIA}`;
-      for (const t of texto) {
-        ctx.fillText(t, M + 64, y);
-        y += 40;
+    /* Titular */
+    let y = 236;
+    ctx.fillStyle = CREMA;
+    ctx.font = `700 ${compacta ? 40 : 48}px ${FAMILIA}`;
+    for (const t of lineas(ctx, l.titular, W - M * 2)) {
+      ctx.fillText(t, M, y);
+      y += compacta ? 46 : 56;
+    }
+    /* Sin la línea gris de apoyo (07/12/2026, comunicación): repetía el titular. */
+    y += 24;
+
+    /* Las tres cifras */
+    const claves = inf.claves.filter((c) => c.pos.casos > 0);
+    const hueco = 20;
+    const ancho = (W - M * 2 - hueco * (claves.length - 1)) / Math.max(1, claves.length);
+    const alto = compacta ? 178 : 232;
+    claves.forEach((c, i) => {
+      const x = M + i * (ancho + hueco);
+      const sem = c.semaforo ? SEMAFORO[c.semaforo] : null;
+      ctx.fillStyle = "rgba(247,244,236,0.07)";
+      ctx.fillRect(x, y, ancho, alto);
+      if (sem) {
+        ctx.fillStyle = sem.color;
+        ctx.fillRect(x, y, 8, alto);
       }
       ctx.fillStyle = "rgba(247,244,236,0.75)";
-      ctx.font = `500 28px ${FAMILIA}`;
-      for (const t of exito) {
-        ctx.fillText(t, M + 64, y);
-        y += 34;
+      ctx.font = `600 24px ${FAMILIA}`;
+      let yy = y + 18;
+      for (const t of lineas(ctx, c.nombre.toUpperCase(), ancho - 40)) {
+        ctx.fillText(t, x + 24, yy);
+        yy += 28;
       }
-      y += 24;
-    }
-  }
+      ctx.fillStyle = ORO;
+      ctx.font = `700 ${compacta ? 56 : 72}px ${FAMILIA}`;
+      ctx.fillText(c.texto, x + 24, yy + 2);
+      yy += compacta ? 62 : 82;
+      ctx.fillStyle = "rgba(247,244,236,0.8)";
+      ctx.font = `500 22px ${FAMILIA}`;
+      for (const t of lineas(ctx, c.detalle, ancho - 40).slice(0, compacta ? 1 : 2)) {
+        ctx.fillText(t, x + 24, yy);
+        yy += 26;
+      }
+      ctx.font = `600 22px ${FAMILIA}`;
+      ctx.fillStyle = sem ? sem.color : "rgba(247,244,236,0.6)";
+      for (const t of lineas(ctx, sem ? sem.texto : "Muestra corta", ancho - 40).slice(0, compacta ? 1 : 2)) {
+        ctx.fillText(t, x + 24, yy + 4);
+        yy += 26;
+      }
+    });
+    y += alto + 40;
 
-  /* La llamada a la acción y la fuente, mínima. */
-  ctx.fillStyle = ROSA;
-  ctx.fillRect(M, H - 104, 8, 40);
-  ctx.font = `700 34px ${FAMILIA}`;
-  ctx.fillText(llamada, M + 22, H - 102);
-  ctx.fillStyle = "rgba(247,244,236,0.45)";
-  ctx.font = `500 18px ${FAMILIA}`;
-  ctx.textAlign = "right";
-  ctx.fillText(`Opta · ${inf.partido ? `J${inf.partido.jornada}` : `hasta la J${inf.hastaJornada}`}`, W - M, H - 44);
-  ctx.textAlign = "left";
+    /*
+    | LAS ÓRDENES, TODAS (hasta 5) (07/12/2026): se busca la letra más grande con
+    | la que caben todas (de 34 a 26 px el texto, de 28 a 22 el éxito); si ni así,
+    | se quita la llamada a la acción del pie para hacer sitio; y sólo en último
+    | caso se dejan fuera las que no quepan. La llamada sólo nombra la falta si
+    | su orden está en la imagen.
+    */
+    const ordenes = l.queHacer.slice(0, 5);
+    const anchoOrden = W - M * 2 - 64;
+    const medidas = (t: number) => {
+      const e = Math.max(22, t - 6);
+      return ordenes.map((o) => {
+        ctx.font = `600 ${t}px ${FAMILIA}`;
+        const texto = lineas(ctx, o.texto, anchoOrden);
+        ctx.font = `500 ${e}px ${FAMILIA}`;
+        const exito = lineas(ctx, `Éxito: ${o.exito}`, anchoOrden);
+        return { o, texto, exito, alto: texto.length * Math.round(t * 1.18) + exito.length * Math.round(e * 1.22) + 18 };
+      });
+    };
+    const arriba = y + 46;
+    let eleccion: { t: number; pie: number; lista: ReturnType<typeof medidas> } | null = null;
+    for (const pie of [120, 64]) {
+      for (const t of [34, 32, 30, 28, 26]) {
+        const m = medidas(t);
+        if (arriba + m.reduce((s2, x) => s2 + x.alto, 0) <= H - pie) {
+          eleccion = { t, pie, lista: m };
+          break;
+        }
+      }
+      if (eleccion) break;
+    }
+    if (!eleccion) {
+      /* Ni con la letra mínima y sin llamada: las que quepan. */
+      const m = medidas(26);
+      const lista: typeof m = [];
+      let alto = arriba;
+      for (const x of m) {
+        if (alto + x.alto > H - 64) break;
+        lista.push(x);
+        alto += x.alto;
+      }
+      eleccion = { t: 26, pie: 64, lista };
+    }
+    const { t: letra, pie: pieAlto, lista } = eleccion;
+    const letraExito = Math.max(22, letra - 6);
+    const corners = inf.nuestro.corners.rematados;
+    const hayFalta = lista.some((x) => /falta/i.test(x.o.texto));
+    const llamada =
+      pieAlto < 120
+        ? ""
+        : !inf.equipo.esCastilla
+          ? `MD-3: cómo defender su córner${hayFalta ? " y su falta" : ""}`
+          : corners
+            ? `MD-3: vídeo de los ${corners} córners rematados`
+            : "MD-3: vídeo del córner directo";
+    if (lista.length) {
+      ctx.fillStyle = ROSA;
+      ctx.font = `700 30px ${FAMILIA}`;
+      ctx.fillText(inf.equipo.esCastilla ? "QUÉ HACER" : "CÓMO DEFENDERLE", M, y);
+      y += 46;
+      for (const [i, x] of lista.entries()) {
+        ctx.fillStyle = ORO;
+        ctx.beginPath();
+        ctx.arc(M + 22, y + letra / 2, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = AZUL;
+        ctx.font = `700 26px ${FAMILIA}`;
+        ctx.textAlign = "center";
+        ctx.fillText(String(i + 1), M + 22, y + letra / 2 - 13);
+        ctx.textAlign = "left";
+        ctx.fillStyle = CREMA;
+        ctx.font = `600 ${letra}px ${FAMILIA}`;
+        for (const t of x.texto) {
+          ctx.fillText(t, M + 64, y);
+          y += Math.round(letra * 1.18);
+        }
+        ctx.fillStyle = "rgba(247,244,236,0.75)";
+        ctx.font = `500 ${letraExito}px ${FAMILIA}`;
+        for (const t of x.exito) {
+          ctx.fillText(t, M + 64, y);
+          y += Math.round(letraExito * 1.22);
+        }
+        y += 18;
+      }
+    }
+
+    /* La llamada a la acción y la fuente, mínima. */
+    if (llamada) {
+      ctx.fillStyle = ROSA;
+      ctx.fillRect(M, H - 104, 8, 40);
+      ctx.font = `700 34px ${FAMILIA}`;
+      ctx.fillText(llamada, M + 22, H - 102);
+    }
+    ctx.fillStyle = "rgba(247,244,236,0.45)";
+    ctx.font = `500 18px ${FAMILIA}`;
+    ctx.textAlign = "right";
+    ctx.fillText(`Opta · ${textoHasta(inf)}`, W - M, H - 44);
+    ctx.textAlign = "left";
+
+    return lista.length === ordenes.length;
+  };
+  if (!(await dibuja(false))) await dibuja(true);
 
   return new Promise<Blob>((listo, falla) => lienzo.toBlob((b) => (b ? listo(b) : falla(new Error("La imagen ha salido vacía."))), "image/png"));
 }

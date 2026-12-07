@@ -48,6 +48,8 @@ export const UMBRALES = {
    */
   faltaCortaMaxM: 40,
   faltaCentroMaxM: 45,
+  /** «Cerca del área» para comparar centrar o jugar en corto: a 35 m o menos (antes x ≥ 67; una sola medida, en metros). */
+  faltaCercaM: 35,
   /**
    * Remate «de la jugada»: del mismo equipo, misma secuencia de Opta y como
    * mucho 30 s después del saque. Medido: mediana 4 s, p90 18 s, p95 28 s;

@@ -36,6 +36,7 @@ import {
   UMBRALES,
   ZONAS_CAIDA,
   ZONAS_REMATE,
+  distanciaPorteria,
   esFaltaConOpcion,
   esFilial,
   metros,
@@ -134,6 +135,7 @@ export type Base = {
   equipos: { teamId: string; equipo: string; filial: boolean }[];
   extra: Map<string, ExtraCastilla>;
   hayEventosCastilla: boolean;
+  lejanas: { teamId: string; partido: string }[];
 };
 
 /* ------------------------------------------------------------------ */
@@ -228,6 +230,8 @@ export function preparaBase(d: DocsInforme): Base {
   const porRemates = indiceRemates(remates);
 
   const usados = new Set<Remate>();
+  /* Las faltas de campo rival que no tienen opción de gol (para decir cuántas quedan fuera). */
+  const lejanas: { teamId: string; partido: string }[] = [];
   const crudas: Omit<AccionAbp, "rematado" | "aPuerta" | "gol" | "xG" | "primerContacto">[] = [];
 
   const deSuJugada = (s: { partido: string; parte: number; segundo: number; teamId: string; secuencia: number | null }, propios: Remate[]) => {
@@ -245,7 +249,10 @@ export function preparaBase(d: DocsInforme): Base {
     const suyos = deSuJugada(s, s.remates).filter((r) => !usados.has(r));
     suyos.forEach((r) => usados.add(r));
     /* Falta con opción de gol (07/12/2026): las de lejos que sólo reanudan no son ABP (sus remates quedan fuera de todo). */
-    if (s.abp === "falta" && !esFaltaConOpcion(tipo, s.x, s.y)) continue;
+    if (s.abp === "falta" && !esFaltaConOpcion(tipo, s.x, s.y)) {
+      lejanas.push({ teamId: s.teamId, partido: s.partido });
+      continue;
+    }
     crudas.push({
       id: `${s.partido}|${s.parte}|${s.segundo}|${s.abp}|${s.lanzador}|${s.x}|${s.y}`,
       partido: s.partido,
@@ -373,7 +380,7 @@ export function preparaBase(d: DocsInforme): Base {
     }
   }
 
-  return { acciones, partidos, equipos, extra, hayEventosCastilla };
+  return { acciones, partidos, equipos, extra, hayEventosCastilla, lejanas };
 }
 
 /* ------------------------------------------------------------------ */
@@ -447,6 +454,7 @@ export type ResumenEquipo = {
    * Faltas desde el último tercio (x ≥ 67), sin los tiros directos: centradas
    * o en corto (07/12/2026, jueces de fútbol: cuándo centrar en vez de jugar).
    */
+  /** Cerca del área (a 35 m o menos de la portería), con la misma medida que el corte de faltas. */
   faltasAlto: { centro: Tasa; corta: Tasa };
   /** Remates de cabeza dentro del área y remates en total, sin los tiros directos de falta. */
   cabezaDentro: number;
@@ -478,7 +486,10 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
     faltaCentro: tasa(de("faltaCentro")),
     faltaCorta: tasa(de("faltaCorta")),
     pctCorto: corners.length ? corto.length / corners.length : 0,
-    faltasAlto: { centro: tasa(as.filter((a) => a.tipo === "faltaCentro" && a.x >= 67)), corta: tasa(as.filter((a) => a.tipo === "faltaCorta" && a.x >= 67)) },
+    faltasAlto: {
+      centro: tasa(as.filter((a) => a.tipo === "faltaCentro" && distanciaPorteria(a.x, a.y) <= UMBRALES.faltaCercaM)),
+      corta: tasa(as.filter((a) => a.tipo === "faltaCorta" && distanciaPorteria(a.x, a.y) <= UMBRALES.faltaCercaM)),
+    },
     ...cabezas(as),
   };
 }
@@ -504,14 +515,14 @@ export type MetricaComp = {
 };
 
 export const METRICAS: MetricaComp[] = [
-  { clave: "xGPP", nombre: "xG de córner y falta por partido", mejorAlto: true, valor: (r) => (r.partidos ? r.todos.xG / r.partidos : null), casos: (r) => r.todos.n, minimo: 1, formato: "xg", comoLeer: "Goles esperados de los remates de la jugada de cada córner y falta ofensiva, por partido: el volumen de peligro." },
+  { clave: "xGPP", nombre: "xG por partido (jugada del saque)", mejorAlto: true, valor: (r) => (r.partidos ? r.todos.xG / r.partidos : null), casos: (r) => r.todos.n, minimo: 1, formato: "xg", comoLeer: "Goles esperados de los remates de la jugada de cada córner y falta ofensiva, por partido: el volumen de peligro." },
   { clave: "pctRematado", nombre: "Saques rematados", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.pctRematado : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "De cada 100 córners y faltas, cuántos acaban en al menos un remate propio de su jugada." },
   /* 07/12/2026 (jueces): córner y falta por separado; los tiros directos de falta son remate siempre e inflaban el % conjunto. */
   { clave: "pctRematadoCorner", nombre: "Córners rematados", mejorAlto: true, valor: (r) => (r.corners.n ? r.corners.pctRematado : null), casos: (r) => r.corners.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "De cada 100 córners, cuántos acaban en al menos un remate propio de su jugada (Opta: CrnrsLeadingShot ÷ Corners)." },
   { clave: "pctRematadoCentro", nombre: "Faltas al área rematadas", mejorAlto: true, valor: (r) => (r.faltaCentro.n ? r.faltaCentro.pctRematado : null), casos: (r) => r.faltaCentro.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "De cada 100 faltas centradas al área, cuántas acaban en remate propio de su jugada. Sin los tiros directos, que son remate siempre." },
   { clave: "goles", nombre: "Goles de córner y falta", mejorAlto: true, valor: (r) => r.todos.goles, casos: (r) => r.todos.n, minimo: 1, formato: "entero", comoLeer: "Goles en la jugada del saque (sin penaltis ni segunda jugada)." },
   /* «xG cada 100 saques» (1,2) se lee mejor que «xG por saque» (0,012): 07/12/2026, jueces de comunicación. */
-  { clave: "xGPorSaque", nombre: "xG cada 100 saques", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.xGPorSaque * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minXG, formato: "dec1", comoLeer: "Goles esperados que dan 100 córners y faltas: la calidad, sin el volumen." },
+  { clave: "xGPorSaque", nombre: "xG cada 100 saques (jugada del saque)", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.xGPorSaque * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minXG, formato: "dec1", comoLeer: "Goles esperados que dan 100 córners y faltas: la calidad, sin el volumen." },
   { clave: "saquesPP", nombre: "Córners y faltas por partido", mejorAlto: null, valor: (r) => (r.partidos ? r.todos.n / r.partidos : null), casos: (r) => r.todos.n, minimo: 1, formato: "dec1", comoLeer: "Cuántos córners y faltas ofensivas se sacan por partido. Es volumen." },
   { clave: "pctCorto", nombre: "Córners en corto", mejorAlto: null, valor: (r) => (r.corners.n ? r.pctCorto : null), casos: (r) => r.corners.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Qué parte de los córners se saca en corto. Es estilo: ni mejor ni peor." },
   { clave: "pctSegunda", nombre: "Saques con remate de segunda jugada", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.segunda / r.todos.n : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Saques tras los que rematamos entre 3 y 15 s después, ya fuera de la jugada del saque." },
@@ -525,6 +536,14 @@ export type Posicion = {
   casos: number;
   /** Por debajo de la muestra mínima: se enseña el recuento, sin puesto. */
   muestraCorta: boolean;
+  /** En los porcentajes, cuántos aciertos hay detrás (con menos de 10, «tendencia, no dato»). */
+  aciertos: number | null;
+  /**
+   * «Tendencia, no dato»: menos de 10 aciertos y su intervalo de Wilson al 95 %
+   * contiene la mediana de la categoría (no se distingue de ella). Con pocos
+   * aciertos pero lejos de la mediana (8 de 73 córners frente a un 25 %), sí es dato.
+   */
+  tendencia: boolean;
   filiales: { puesto: number; de: number; media: number } | null;
   categoria: { p: number | null; mediana: number; p10: number; p90: number; n: number } | null;
 };
@@ -565,7 +584,10 @@ export function posicion(m: MetricaComp, equipos: ResumenEquipo[], teamId: strin
     valor != null && !muestraCorta && vals.length >= 10
       ? { p: m.mejorAlto === null ? percentil(valor, vals) : percentil(valor, vals, m.mejorAlto === false), mediana: mediana(vals), p10: cuantil(vals, 0.1), p90: cuantil(vals, 0.9), n: vals.length }
       : null;
-  return { valor, casos, muestraCorta, filiales, categoria };
+  const aciertos = m.formato === "pct" && valor != null ? Math.round(valor * casos) : null;
+  const ic = aciertos != null ? wilson(aciertos, casos) : null;
+  const tendencia = aciertos != null && aciertos < 10 && ic != null && categoria != null && ic[0] <= categoria.mediana && ic[1] >= categoria.mediana;
+  return { valor, casos, muestraCorta, aciertos, tendencia, filiales, categoria };
 }
 
 /* ------------------------------------------------------------------ */
@@ -898,6 +920,10 @@ export type ClaveVeredicto = {
 
 export type Informe = {
   equipo: EquipoInforme;
+  /** Faltas de campo rival del equipo que no cuentan (lejos: sólo reanudan). */
+  faltasFuera: number;
+  /** Partidos del equipo y mediana de la categoría en el periodo. */
+  partidosMediana: number;
   periodo: Periodo;
   /** Última jornada nuestra con datos (la del periodo si es una jornada). */
   hastaJornada: number;
@@ -986,6 +1012,8 @@ export function informeDe(base: Base, periodo: Periodo, elegido: string = CASTIL
   });
 
   return {
+    faltasFuera: base.lejanas.filter((l) => l.teamId === elegido && delPeriodo.has(l.partido)).length,
+    partidosMediana: mediana(equipos.map((e) => e.partidos)) || 0,
     equipo: { teamId: elegido, equipo: nombre, nombre: elegido === CASTILLA_OPTA ? "Castilla" : nombreEquipo(nombre), esCastilla: elegido === CASTILLA_OPTA, filial: esFilial(nombre) },
     periodo,
     hastaJornada: partido?.jornada ?? jornadas.at(-1)?.jornada ?? 0,
