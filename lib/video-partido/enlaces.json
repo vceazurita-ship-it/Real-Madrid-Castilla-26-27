@@ -214,6 +214,15 @@
         "canal": "Real Federación Española Fútbol",
         "titulo": "Resumen #PrimeraFederación | Rayo Majadahonda 0-0 RM Castilla | Jornada 14 | Temporada 2026/2027"
       }
+    },
+    {
+      "jornada": 15,
+      "fecha": "2026-12-06",
+      "partido": "Real Madrid Castilla - Real Jaén",
+      "hudl": {
+        "id": "VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+        "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y="
+      }
     }
   ]
 }
