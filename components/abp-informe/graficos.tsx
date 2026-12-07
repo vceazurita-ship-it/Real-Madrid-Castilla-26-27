@@ -751,7 +751,7 @@ export function BulletPercentiles({ filas, sinCastilla = false }: { filas: { m: 
             : [
                 pos.categoria?.p != null ? `percentil ${pos.categoria.p} de la categoría` : "",
                 pos.filiales ? `${pos.filiales.puesto}.º de ${pos.filiales.de} filiales` : "",
-                pos.tendencia ? `tendencia, no dato (${pos.aciertos} casos)` : "",
+                pos.tendencia ? `tendencia: pocos casos (${pos.aciertos} casos)` : "",
               ]
                 .filter(Boolean)
                 .join(" · ");
@@ -797,7 +797,8 @@ export function BulletPercentiles({ filas, sinCastilla = false }: { filas: { m: 
 export function EvolucionJornadas({ puntos, nombre = "Castilla" }: { puntos: PuntoEvolucion[]; nombre?: string }) {
   const [ref, W] = useAncho<HTMLDivElement>();
   if (puntos.length < 2) return null;
-  const H = 240;
+  /* Más alto (07/12/2026): en el PDF la evolución ocupa su hoja. */
+  const H = W < 480 ? 260 : 340;
   const fs = LETRA;
   const m = { i: 48, d: 8, a: 10, b: 26 };
   /* En «xG cada 100 saques» (1,2), que se lee; el dato va por saque. */

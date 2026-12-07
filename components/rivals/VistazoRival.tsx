@@ -598,8 +598,8 @@ export function VistazoRival({
             pie={
               tabla && tabla.favor > 0
                 ? /* Una línea (17/11/2026, ronda 20, marketing): la salvedad de Opta, al pasar el ratón. */
-                  <span title="BeSoccer, todos los jugados. «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).">
-                    {goleadores.reduce((suma, g) => suma + g.goles, 0)} de sus {tabla.favor} goles en {tabla.jugados} {tabla.jugados === 1 ? "partido" : "partidos"} (BeSoccer)
+                  <span title="BeSoccer y Opta, todos los jugados. «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).">
+                    {goleadores.reduce((suma, g) => suma + g.goles, 0)} de sus {tabla.favor} goles en {tabla.jugados} {tabla.jugados === 1 ? "partido" : "partidos"} (BeSoccer y Opta)
                   </span>
                 : undefined
             }

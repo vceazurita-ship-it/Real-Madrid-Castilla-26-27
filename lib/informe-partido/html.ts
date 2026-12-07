@@ -1006,18 +1006,18 @@ ${pr ? barraPronostico(pr, esPost ? "LO QUE DABA EL PRONÓSTICO" : "EL PRONÓSTI
            entero del rival ya fue en la previa: aquí sólo lo que lo contrasta. */
         [
           { id: "esencial", titulo: "Lo esencial", html: seccion("Lo esencial", "Lo mismo que el resumen en diapositivas, en texto.", esencial) },
-          { id: "cronica", titulo: "El partido", html: seccion("El partido", "Goles, cambios y tarjetas (BeSoccer).", cronica) },
+          { id: "cronica", titulo: "El partido", html: seccion("El partido", `Goles, cambios y tarjetas (${cr?.origenOnce === "opta" ? "Opta" : "BeSoccer"}).`, cronica) },
           { id: "datos", titulo: "El partido en datos", html: seccion("El partido en datos", `Wyscout${optaDelPartido(inf) ? ` (${optaDelPartido(inf)}, según Opta)` : ""}: lo nuestro, lo suyo y nuestra media de la temporada.`, partidoDatos) },
           { id: "pronostico", titulo: "El pronóstico, frente al resultado", html: seccion("El pronóstico, frente al resultado", "Lo que daban los números de los dos antes del partido.", veredicto) },
           {
             id: "once",
             titulo: "Su once",
-            html: seccion(`Su once${cr?.estructura ? ` · ${cr.estructura}` : ""}`, cr?.acierto ? "El que sacaron, frente al que habíamos previsto en Plantillas." : "El que sacaron (BeSoccer).", onceReal),
+            html: seccion(`Su once${cr?.estructura ? ` · ${cr.estructura}` : ""}`, cr?.acierto ? "El que sacaron, frente al que habíamos previsto en Plantillas." : `El que sacaron (${cr?.origenOnce === "opta" ? "Opta" : "BeSoccer"}).`, onceReal),
           },
           { id: "plan", titulo: "El plan, a revisión", html: seccion("El plan, a revisión", "Lo que nos propusimos en Preparación de Partido y, en las claves que mide el partido, si se cumplió.", revision) },
           { id: "duelos", titulo: "Los duelos que planteamos", html: seccion("Los duelos que planteamos", "Competición → Duelos: lo previsto, para contrastarlo con lo que pasó.", duelosCap) },
           { id: "semana", titulo: "La semana que lo preparó", html: seccion("La semana que lo preparó", "El microciclo de la hoja de registro de tareas.", semana) },
-          { id: "contexto", titulo: "Dónde quedamos", html: seccion("Dónde quedamos", "Clasificación y racha (BeSoccer).", contexto) },
+          { id: "contexto", titulo: "Dónde quedamos", html: seccion("Dónde quedamos", "Clasificación y racha (BeSoccer y Opta).", contexto) },
           { id: "vistazo", titulo: `${rival}, actualizado`, html: seccion(`${rival}, actualizado`, "DATA → Un equipo de un vistazo, ya con este partido si Wyscout lo tiene.", vistazoCap) },
           {
             id: "duelo",
@@ -1029,7 +1029,7 @@ ${pr ? barraPronostico(pr, esPost ? "LO QUE DABA EL PRONÓSTICO" : "EL PRONÓSTI
         ]
       : [
           { id: "esencial", titulo: "Lo esencial", html: seccion("Lo esencial", "Lo mismo que el resumen en diapositivas, en texto.", esencial) },
-          { id: "contexto", titulo: `${rival}: su momento`, html: seccion(`${rival}: su momento`, "Clasificación, racha y quién marca (BeSoccer).", contexto) },
+          { id: "contexto", titulo: `${rival}: su momento`, html: seccion(`${rival}: su momento`, "Clasificación, racha y quién marca (BeSoccer y Opta).", contexto) },
           { id: "vistazo", titulo: `${rival} de un vistazo`, html: seccion(`${rival} de un vistazo`, "DATA → Un equipo de un vistazo: cómo le va, cómo juega y quién lo hace.", vistazoCap) },
           { id: "pronostico", titulo: "El pronóstico y cómo lo inclinamos", html: seccion("El pronóstico y cómo lo inclinamos", "Lo que vienen siendo los dos, y lo que mueve cada parte del plan.", pronostico) },
           { id: "duelos", titulo: "Los duelos: dónde se gana el partido", html: seccion("Los duelos: dónde se gana el partido", "Competición → Duelos: nuestro once contra su once probable, jugador a jugador.", duelosCap) },

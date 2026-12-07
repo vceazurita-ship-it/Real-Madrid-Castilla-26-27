@@ -117,17 +117,20 @@ export function TarjetaClave({ c }: { c: ClaveVeredicto }) {
   const sem = c.semaforo ? SEMAFORO[c.semaforo] : null;
   const fmt = (v: number) => (c.clave === "xGPorSaque" ? coma(v, 1) : pct(v));
   const gris = c.pos.muestraCorta
-    ? [`muestra corta: sin puesto`, c.mediaFiliales != null ? `media de las otras filiales ${fmt(c.mediaFiliales)}` : ""]
+    ? [c.mediaFiliales != null ? `media de las otras filiales ${fmt(c.mediaFiliales)}` : "", "pocos casos para compararla"]
     : [
         /* Primero el percentil (el semáforo le sigue), luego el puesto entre filiales. */
         c.categoria?.p != null ? `percentil ${c.categoria.p} de la categoría · mediana ${fmt(c.categoria.mediana)}` : "",
         c.filiales ? `${ordinal(c.filiales.puesto)} de ${c.filiales.de} filiales` : "",
         c.mediaFiliales != null ? `otras filiales ${fmt(c.mediaFiliales)}` : "",
-        c.pos.tendencia ? `tendencia, no dato (${c.pos.aciertos} casos)` : "",
+        c.pos.tendencia ? `tendencia: pocos casos (${c.pos.aciertos} casos)` : "",
       ];
   return (
     <div className="min-w-0 rounded-xl border border-white/10 p-3.5" style={{ background: "color-mix(in srgb, var(--ai-oro) 6%, transparent)", borderLeft: sem ? `4px solid ${sem.color}` : undefined }}>
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/60">{c.nombre}</p>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-white/60">
+        {c.nombre}
+        {c.pos.muestraCorta && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] normal-case tracking-normal text-white/60">Muestra corta</span>}
+      </p>
       <p className="fuente-club mt-1 text-[40px] font-bold leading-none tabular-nums" style={{ color: C.oroTexto }}>
         {c.texto}
       </p>
@@ -445,5 +448,34 @@ export function TablaLanzadoresCorner({ filas }: { filas: FilaLanzador[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+const AL: Record<string, string> = { primerPalo: "al primer palo", areaChica: "al área chica", segundoPalo: "al segundo palo", penalti: "al punto de penalti", frontal: "al frontal" };
+
+/**
+ * Sacador → caída, en frases de banquillo (07/12/2026, fútbol): «Si saca
+ * Barattucci (cerrado): al área chica o en corto». Una línea por lanzador con
+ * 5 córners o más; «en corto» si saca así 3 de cada 10 o más.
+ */
+export function FrasesSacador({ filas }: { filas: FilaLanzador[] }) {
+  const lineas = filas
+    .filter((f) => f.n >= 5)
+    .map((f) => {
+      const destinos = [f.caida ? AL[f.caida.clave] : "", f.cortos / f.n >= 0.3 ? "en corto" : ""].filter(Boolean);
+      if (!destinos.length) return null;
+      const rosca = f.rosca ? (ROSCA_CORTA[f.rosca.clave] ?? "").toLowerCase() : "";
+      return { clave: f.lanzador, texto: `Si saca ${f.lanzador.split(" ").slice(-1)[0]}${rosca ? ` (${rosca})` : ""}: ${destinos.join(" o ")}`, detalle: `${f.n} córners, ${f.rematados} rematados` };
+    })
+    .filter((x): x is { clave: string; texto: string; detalle: string } => Boolean(x));
+  if (!lineas.length) return null;
+  return (
+    <ul className="space-y-1">
+      {lineas.map((x) => (
+        <li key={x.clave} className="text-[14px] leading-snug text-white/85">
+          <b>{x.texto}</b> <span className="text-[12px] text-white/55">· {x.detalle}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

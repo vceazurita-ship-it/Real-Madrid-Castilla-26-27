@@ -286,7 +286,7 @@ function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: Tab
       </div>
       <p className="mt-2 text-[11px] text-white/60">
         Tras la J{tabla.jornada}
-        {tabla.jornada < ultimaNuestra ? ", la última jornada con todos los partidos de la liga" : ""}, con los marcadores de BeSoccer. En el borde: 1º, ascenso; 2º a 5º, promoción
+        {tabla.jornada < ultimaNuestra ? ", la última jornada con todos los partidos de la liga" : ""}, con los marcadores de BeSoccer y Opta. En el borde: 1º, ascenso; 2º a 5º, promoción
         {tabla.filas.length >= 18 ? "; 16º a 20º, descenso" : ""}. En oro, el Castilla{proximoRival ? "; en azul, el próximo rival" : ""}. Toca un equipo para abrir su ficha. Desempate: diferencia de goles y goles a favor.
       </p>
     </div>
@@ -803,7 +803,7 @@ const laminaCalendario =
   ) : anclaPedida("x-idea-2127727489107595759-1") ? (
     /* 04/12/2026: llegando desde la idea de X, aunque falten los marcadores de la liga, el enlace aterriza y lo dice. */
     <p id="x-idea-2127727489107595759-1" className="mb-4 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">
-      Dificultad del calendario: aparece en cuanto cargan los marcadores de la liga (BeSoccer).
+      Dificultad del calendario: aparece en cuanto cargan los marcadores de la liga (BeSoccer y Opta).
     </p>
   ) : null;
 
@@ -903,7 +903,7 @@ useEffect(() => {
               </div>
 
               {/* 20/11/2026 (jueces, ronda 8): hasta qué jornada llega, como el resto de pantallas del área. */}
-              <SelloDeFechas fuente="BeSoccer" fechas={fechasJugadas} queEs="marcadores" cuantos={jugados.length} compacto />
+              <SelloDeFechas fuente="BeSoccer y Opta" fechas={fechasJugadas} queEs="marcadores" cuantos={jugados.length} compacto />
               {/* 07/11/2026: el titular con el dato, no sólo la etiqueta de la sección. */}
               {tabla && tabla.jugados > 0 ? (
                 <p className="mt-3 text-base font-medium text-white/85 sm:text-lg">
@@ -1037,7 +1037,7 @@ useEffect(() => {
                     /* 27/11/2026 (jueces, ronda 10): `laminas-quietas`, sin el fundido de entrada; salían atenuadas al abrir. */
                     <div className="laminas-quietas grid min-w-0 gap-4">
                       <Lamina>
-                        <TituloConclusion pregunta="¿Vamos por encima de la media?" fuente={`Calendario y marcadores de BeSoccer · la media, de los ${liga.equipos || 20} equipos`}>
+                        <TituloConclusion pregunta="¿Vamos por encima de la media?" fuente={`Calendario de BeSoccer, marcadores de BeSoccer y Opta · la media, de los ${liga.equipos || 20} equipos`}>
                           {tituloPuntos}
                         </TituloConclusion>
                         <GraficaPuntos jugados={jugados} liga={liga.acumuladaLiga} equipos={liga.equipos} />
@@ -1241,7 +1241,7 @@ useEffect(() => {
             {/* 16/11/2026 (expertos, ronda 18): la fuente y el corte, una vez encima de las cuatro tarjetas. */}
             {tabla && corte ? (
               <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-white/55">
-                Clasificación y marcadores · BeSoccer · {tabla.deCalendario ? `hasta ${corte}` : `tras ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"}`}
+                Clasificación y marcadores · BeSoccer y Opta · {tabla.deCalendario ? `hasta ${corte}` : `tras ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"}`}
               </p>
             ) : null}
             {tabla ? (

@@ -391,7 +391,7 @@ function Bloque({ partidos, proximoRival, encabezado }: { partidos: PartidoGoles
       ) : null}
 
       <p className="mt-2 text-[11px] leading-snug text-white/60">
-        Lo jugado, de BeSoccer; lo que queda, los cruces de ida y vuelta que faltan. Cada partido se simula con Poisson a partir del xG a favor y en
+        Lo jugado, de BeSoccer y Opta; lo que queda, los cruces de ida y vuelta que faltan. Cada partido se simula con Poisson a partir del xG a favor y en
         contra por partido de cada equipo en Opta (encogido hacia la media), con el factor campo de la liga ({coma(base.campo)} goles en casa por
         cada uno fuera). Play-off: 2º a 5º; descenso: los cinco últimos. Horquilla: la línea es el 90 % de las temporadas, la caja el 50 % y el
         punto la media.{base.sinOpta.length ? ` Sin xG en Opta, con la media: ${base.sinOpta.join(", ")}.` : ""}

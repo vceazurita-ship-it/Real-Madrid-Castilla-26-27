@@ -207,7 +207,7 @@ export async function suOnceTeorico(rival: string) {
 
     if (deBeSoccer.length >= 7) {
       base = deBeSoccer;
-      fuente = `Su último once en BeSoccer${ultimo?.estructura ? ` (${ultimo.estructura})` : ""}`;
+      fuente = `Su último once en ${ultimo?.origen === "opta" ? "Opta" : "BeSoccer"}${ultimo?.estructura ? ` (${ultimo.estructura})` : ""}`;
     } else {
       base = [];
       fuente = "Sin once marcado ni alineaciones: su plantilla por puesto";

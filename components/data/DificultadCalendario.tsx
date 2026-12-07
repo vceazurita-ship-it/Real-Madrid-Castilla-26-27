@@ -237,7 +237,7 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
 
   return (
     <div className="min-w-0">
-      <TituloConclusion pregunta="¿Viene un tramo duro o asequible?" fuente={`Resultados y calendario de BeSoccer${deOpta ? " · xG de Opta" : ""} · los 5 últimos y los 5 próximos de cada equipo`}>
+      <TituloConclusion pregunta="¿Viene un tramo duro o asequible?" fuente={`Resultados de BeSoccer y Opta, calendario de BeSoccer${deOpta ? " · xG de Opta" : ""} · los 5 últimos y los 5 próximos de cada equipo`}>
         {titulo}
       </TituloConclusion>
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/70">
@@ -334,7 +334,7 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
       </div>
       <p className="mt-2 text-[11px] text-white/60">
         Dificultad = fuerza del rival en ese escenario: sus puntos por partido en su campo (si vamos nosotros) o fuera (si viene él) más su diferencia de{" "}
-        {deOpta ? "xG por partido (Opta)" : "goles por partido (BeSoccer; falta Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. Ordenado por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival. En el móvil, la tabla se desliza de lado.
+        {deOpta ? "xG por partido (Opta)" : "goles por partido (resultados de BeSoccer y Opta; falta el xG de Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. Ordenado por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival. En el móvil, la tabla se desliza de lado.
       </p>
     </div>
   );

@@ -37,7 +37,7 @@ import {
   Reparto,
   nombreCaida,
 } from "@/components/abp-informe/graficos";
-import { Bloque, Parte, Subtitulo, TablaAcciones, TablaAtacantes, TablaLanzadores, TablaLanzadoresCorner, TablaRematadores, TarjetaClave } from "@/components/abp-informe/piezas";
+import { Bloque, FrasesSacador, Parte, Subtitulo, TablaAcciones, TablaAtacantes, TablaLanzadores, TablaLanzadoresCorner, TablaRematadores, TarjetaClave } from "@/components/abp-informe/piezas";
 import { BotonWhatsapp } from "@/components/abp-informe/ImagenWhatsapp";
 import { VerAccion } from "@/components/video/VerAccion";
 import { DOC_CORTES_ABP, type DocCortesAbp, type EnlaceAccionAbp } from "@/lib/abp/cortes-abp";
@@ -138,7 +138,7 @@ const nombreRef = (modo: Modo) => (modo === "filiales" ? "media de las otras fil
 
 function BloqueVeredicto({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: string }) {
   return (
-    <Bloque id="veredicto" numero={1} etiqueta="Veredicto" lectura={l} hasta={hasta} poblacion="5 filiales y 40 equipos">
+    <Bloque id="veredicto" numero={1} etiqueta={`Veredicto · ${inf.equipo.nombre}`} lectura={l} hasta={hasta} poblacion="5 filiales y 40 equipos">
       <Parte>
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
           {inf.claves
@@ -306,6 +306,9 @@ function BloqueCaida({ inf, l, hasta, videoDe }: { inf: Informe; l: Lectura; has
             {inf.lanzadoresCorner.length > 0 && (
               <div className="mt-5">
                 <Subtitulo>Quién saca: rosca y caída más habituales</Subtitulo>
+                <div className="mt-2">
+                  <FrasesSacador filas={inf.lanzadoresCorner} />
+                </div>
                 <div className="mt-2">
                   <TablaLanzadoresCorner filas={inf.lanzadoresCorner} />
                 </div>
@@ -508,13 +511,14 @@ function BloqueRemate({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: stri
             <Reparto titulo="Con qué" filas={cuerpo} />
             <Reparto titulo="Presión al rematar" filas={presion} />
             <Reparto titulo="Rivales entre el balón y la portería" filas={entre} />
+            {/* El mapa de calor, en la misma parte: en el PDF ya no ocupa una hoja casi vacía. */}
+            <div>
+              <Subtitulo>Desde dónde se remata (zonas del bloque 3)</Subtitulo>
+              <div className="mt-2">
+                <CalorZonas celdas={inf.calor} />
+              </div>
+            </div>
           </div>
-        </div>
-      </Parte>
-      <Parte>
-        <Subtitulo>Desde dónde se remata: córner y falta (las mismas zonas que la caída del bloque 3)</Subtitulo>
-        <div className="mt-2 max-w-2xl">
-          <CalorZonas celdas={inf.calor} />
         </div>
       </Parte>
     </Bloque>
@@ -545,15 +549,13 @@ function BloqueSegunda({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hast
           {s && s.recuperados > 0 && <Cifra valor={String(s.conRemate)} texto="De esas recuperaciones, con remate" />}
           <Cifra valor={String(t.segunda)} texto="Saques con remate de segunda jugada" detalle={`${t.segunda} de ${t.n} · ${coma(t.xGSegunda, 2)} xG`} />
         </div>
-      </Parte>
       {!pos.muestraCorta && pos.valor != null && (
-        <Parte>
-          <p className="text-[14px] text-white/80">
+          <p className="mt-3 text-[14px] text-white/80">
             Frente a los demás (remates de segunda jugada, sólo Opta): <b>{pct(pos.valor)}</b> de los saques{textoPosicion(pos) ? `, ${textoPosicion(pos)}` : ""}
             {modo === "filiales" && pos.filiales ? ` (media de las filiales ${pct(pos.filiales.media)})` : pos.categoria ? ` (mediana ${pct(pos.categoria.mediana)})` : ""}.
           </p>
-        </Parte>
       )}
+      </Parte>
     </Bloque>
   );
 }
@@ -599,9 +601,11 @@ function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta:
               );
             })}
         </ul>
-        {!pos.muestraCorta && textoPosicion(pos) && (
+        {!pos.muestraCorta && pos.valor != null && pos.categoria && (
           <p className="mt-3 text-[13px] text-white/70">
-            Transiciones del rival con remate cada 100 saques, frente a los demás: {textoPosicion(pos)} (menos es mejor){modo === "filiales" && pos.filiales ? `; media de las filiales ${coma(pos.filiales.media, 1)}` : pos.categoria ? `; mediana ${coma(pos.categoria.mediana, 1)}` : ""}.
+            {/* En claro (07/12/2026, comunicación): la cifra y la mediana, sin «percentil… menos es mejor». */}
+            {inf.equipo.esCastilla ? "Concedemos" : "Concede"} {coma(pos.valor, 1)} transiciones con remate cada 100 saques; la mediana de la categoría, {coma(pos.categoria.mediana, 1)}
+            {pos.filiales ? `; la media de las filiales, ${coma(pos.filiales.media, 1)}` : ""}.
           </p>
         )}
       </Parte>
@@ -950,7 +954,10 @@ export function InformeAbpOfensivo() {
                 value={modo}
                 onChange={setModo}
               />
-              {inf && ls && <ExportarInforme equipo={inf.equipo.esCastilla ? "" : inf.equipo.nombre} bloques={bloques} titular={ls.veredicto.asunto ?? ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
+              {inf && ls && <ExportarInforme
+                  equipo={inf.equipo.esCastilla ? "" : inf.equipo.nombre}
+                  conclusiones={(ls.veredicto.queHacer.length ? ls.veredicto.queHacer.map((o) => o.texto.replace(/^MD-\d · /, "")) : [ls.cortoDirecto.titular, ls.caida.titular, ls.remate.titular].filter(Boolean)).slice(0, 3)}
+                  bloques={bloques} titular={ls.veredicto.asunto ?? ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
               {inf && ls && <BotonWhatsapp inf={inf} l={ls.veredicto} />}
             </div>
 

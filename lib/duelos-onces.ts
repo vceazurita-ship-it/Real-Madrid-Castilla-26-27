@@ -225,7 +225,7 @@ export function baseSuyaDe(
   const ultimo = informe?.onces?.find((o) => o.jugadores.length > 0);
   if (ultimo) {
     const lista = ultimo.jugadores.map((u) => casaNombre(u.nombre, suyos, (j) => j.nombre)).filter((j): j is JugadorDuelo => Boolean(j));
-    if (lista.length >= 7) return { lista: sinBajas(lista), fuente: `Su último once en BeSoccer (${ultimo.estructura || "sin dibujo"})${nota(lista)}: nadie ha marcado el once probable` };
+    if (lista.length >= 7) return { lista: sinBajas(lista), fuente: `Su último once en ${ultimo.origen === "opta" ? "Opta" : "BeSoccer"} (${ultimo.estructura || "sin dibujo"})${nota(lista)}: nadie ha marcado el once probable` };
   }
   return { lista: sinBajas(suyos), fuente: "Los de más minutos: no hay once marcado ni alineaciones de BeSoccer" };
 }

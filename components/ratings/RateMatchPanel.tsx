@@ -375,7 +375,7 @@ export function RateMatchPanel({
   const copia = useCopiaSinGuardar(selectedId);
   /*
   | Se ofrece si trae algo que lo guardado no tiene (nota, «sin valorar»,
-  | comentario o áreas distintos), no por fechas: BeSoccer reescribe cada
+  | comentario o áreas distintos), no por fechas: Opta (antes BeSoccer) reescribe cada
   | noche la fecha del partido y escondía la copia de un guardado fallido.
   */
   const guardados = season.matches[selectedId]?.players ?? {};

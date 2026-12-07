@@ -51,6 +51,7 @@ const idsDe = (p: (typeof PLANTILLAS)[number], todos: BloqueInforme[]) =>
 
 export function ExportarInforme({
   equipo = "",
+  conclusiones = [],
   bloques,
   titular,
   periodo,
@@ -60,6 +61,8 @@ export function ExportarInforme({
 }: {
   /** El equipo del informe si no es el Castilla (para la portada, el pie y el fichero). */
   equipo?: string;
+  /** Las 3 conclusiones u órdenes principales, para la portada. */
+  conclusiones?: string[];
   bloques: BloqueInforme[];
   titular: string;
   periodo: string;
@@ -128,7 +131,7 @@ export function ExportarInforme({
           const nodos = elegidos
             .map((b) => ({ ...b, nodo: document.querySelector<HTMLElement>(`[data-bloque-abp="${b.id}"]`) }))
             .filter((b): b is BloqueInforme & { nodo: HTMLElement } => Boolean(b.nodo));
-          const hecho = await exportaInformePdf({ bloques: nodos, titular, periodo, hasta, nombre, equipo, alPaso: avanza, alSoltar: sueltaPantalla });
+          const hecho = await exportaInformePdf({ bloques: nodos, titular, periodo, hasta, nombre, equipo, conclusiones, alPaso: avanza, alSoltar: sueltaPantalla });
           return { blob: hecho.blob, nombre: hecho.nombre };
         } finally {
           setOcupado(false);

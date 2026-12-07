@@ -990,7 +990,7 @@ export function PantallaGoles() {
       <div className="grid min-w-0 gap-4">
         {tituloFranjas ? (
           <Lamina>
-            <TituloConclusion pregunta="¿Cuándo marca y cuándo encaja?" fuente={`BeSoccer · ${poblacion}`}>
+            <TituloConclusion pregunta="¿Cuándo marca y cuándo encaja?" fuente={`BeSoccer y Opta · ${poblacion}`}>
               {tituloFranjas}
             </TituloConclusion>
             <GraficaFranjas filas={filasFranja} />
@@ -1000,7 +1000,7 @@ export function PantallaGoles() {
           <Lamina>
             <TituloConclusion
               pregunta="¿Dónde está en la liga?"
-              fuente={`BeSoccer · ${nubeLiga.length} equipos con sus partidos, J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}${fueraDelMapa.length ? ` · ${fueraDelMapa.length} fuera del mapa por partidos incompletos` : ""}`}
+              fuente={`BeSoccer y Opta · ${nubeLiga.length} equipos con sus partidos, J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}${fueraDelMapa.length ? ` · ${fueraDelMapa.length} fuera del mapa por partidos incompletos` : ""}`}
             >
               {tituloNube || `${nombreEquipo(equipo)} no se pinta en el mapa: BeSoccer sólo trae ${partidosDelEquipo} de sus partidos (los demás, hasta ${maxPartidosLiga}), y su media no se compara con la liga`}
             </TituloConclusion>
@@ -1161,7 +1161,7 @@ export function PantallaGoles() {
             {cargandoBeSoccer ? (
               <span className="inline-block h-3 w-44 animate-pulse rounded bg-white/10 align-middle" role="status" aria-label="Cargando los goles y minutos de BeSoccer" />
             ) : hayBeSoccer ? (
-              `Goles y minutos: BeSoccer, hasta la J${jHasta}`
+              `Goles y minutos: BeSoccer y Opta, hasta la J${jHasta}`
             ) : null}
             {/* 05/12/2026 (jueces, fútbol): la cobertura real del equipo elegido si BeSoccer no trae todos sus partidos. */}
             {yoSinCobertura ? ` (de ${nombreEquipo(equipo)}, sólo ${partidosDelEquipo} ${partidosDelEquipo === 1 ? "partido" : "partidos"})` : ""}
@@ -1334,7 +1334,7 @@ export function PantallaGoles() {
 
           {fraseAbre ? (
             <p className="text-[15px] font-semibold leading-snug text-white">
-              {fraseAbre} <span className="text-[12px] font-normal text-white/55">Fuente: BeSoccer (goles y minutos) y Hudl (cómo llegan).</span>
+              {fraseAbre} <span className="text-[12px] font-normal text-white/55">Fuente: BeSoccer y Opta (goles y minutos) y Hudl (cómo llegan).</span>
             </p>
           ) : null}
 

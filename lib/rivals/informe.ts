@@ -105,6 +105,8 @@ export type Partido = {
   resultado: "" | "G" | "E" | "P";
   /** Sólo de los partidos a los que se les ha pedido la ficha. */
   goles?: GolPartido[];
+  /** "opta" si el marcador y los goles los puso Opta porque BeSoccer no dejaba leer (scripts/rivals-informe-opta.cjs, 07/12/2026). */
+  origen?: "opta";
 };
 
 /** Portero, defensa, medio o delantero, tal y como los agrupa BeSoccer. */
@@ -166,6 +168,8 @@ export type OncePartido = {
   suplentes?: SuplenteOnce[];
   cambios?: CambioPartido[];
   tarjetas?: TarjetaPartido[];
+  /** "opta" si la alineación es de Opta (sin dibujo: `estructura` vacía), porque BeSoccer no dejaba leer. */
+  origen?: "opta";
 };
 
 /** Una etapa del entrenador en un club, de su ficha de BeSoccer. */

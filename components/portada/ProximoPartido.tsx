@@ -1080,7 +1080,7 @@ function Clasificacion({ informe, jugados = 0 }: { informe: RespuestaPortada | n
       <span className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold uppercase tracking-[0.18em] text-white/60">
           Liga
-          <span className="ml-1.5 font-medium normal-case tracking-normal text-white/55">· BeSoccer</span>
+          <span className="ml-1.5 font-medium normal-case tracking-normal text-white/55">· BeSoccer y Opta</span>
         </span>
         <Trophy className="h-4 w-4 shrink-0 text-white/40 transition-colors group-hover:text-[#D8B45A]" />
       </span>
@@ -1105,7 +1105,7 @@ function Clasificacion({ informe, jugados = 0 }: { informe: RespuestaPortada | n
           {/* Si el calendario ya tiene más partidos jugados que la tabla, se dice (expertos: 11 frente a 12 confundía). */}
           {jugados > pj && (
             <span className="text-[12px] font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>
-              BeSoccer aún no ha puesto al día su tabla: cuenta {pj} de nuestros {jugados} partidos
+              La tabla aún no está al día: cuenta {pj} de nuestros {jugados} partidos
             </span>
           )}
         </>

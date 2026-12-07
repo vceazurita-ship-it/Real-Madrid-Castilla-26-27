@@ -107,7 +107,10 @@ export async function imagenWhatsapp(inf: Informe, l: Lectura): Promise<Blob> {
     const claves = inf.claves.filter((c) => c.pos.casos > 0);
     const hueco = 20;
     const ancho = (W - M * 2 - hueco * (claves.length - 1)) / Math.max(1, claves.length);
-    const alto = compacta ? 178 : 232;
+    /* 07/12/2026: el alto crece con el título más largo (dos líneas, «XG CADA 100 SAQUES (JUGADA DEL SAQUE)») para que el semáforo no se salga. */
+    ctx.font = `600 24px ${FAMILIA}`;
+    const lineasTitulo = Math.max(1, ...claves.map((c) => lineas(ctx, c.nombre.toUpperCase(), ancho - 40).length));
+    const alto = (compacta ? 178 : 232) + 28 * (lineasTitulo - 1);
     claves.forEach((c, i) => {
       const x = M + i * (ancho + hueco);
       const sem = c.semaforo ? SEMAFORO[c.semaforo] : null;
@@ -162,47 +165,48 @@ export async function imagenWhatsapp(inf: Informe, l: Lectura): Promise<Blob> {
         return { o, texto, exito, alto: texto.length * Math.round(t * 1.18) + exito.length * Math.round(e * 1.22) + 18 };
       });
     };
-    const arriba = y + 46;
-    let eleccion: { t: number; pie: number; lista: ReturnType<typeof medidas> } | null = null;
-    for (const pie of [120, 64]) {
-      for (const t of [34, 32, 30, 28, 26]) {
-        const m = medidas(t);
-        if (arriba + m.reduce((s2, x) => s2 + x.alto, 0) <= H - pie) {
-          eleccion = { t, pie, lista: m };
-          break;
-        }
+    /* La llamada a la acción va ARRIBA, bajo «Qué hacer»/«Cómo defenderle», con verbo (07/12/2026, comunicación). */
+    const arriba = y + 46 + 46;
+    const PIE = 70;
+    let eleccion: { t: number; lista: ReturnType<typeof medidas> } | null = null;
+    for (const t of [34, 32, 30, 28, 26]) {
+      const m = medidas(t);
+      if (arriba + m.reduce((s2, x) => s2 + x.alto, 0) <= H - PIE) {
+        eleccion = { t, lista: m };
+        break;
       }
-      if (eleccion) break;
     }
     if (!eleccion) {
-      /* Ni con la letra mínima y sin llamada: las que quepan. */
+      /* Ni con la letra mínima: las que quepan. */
       const m = medidas(26);
       const lista: typeof m = [];
       let alto = arriba;
       for (const x of m) {
-        if (alto + x.alto > H - 64) break;
+        if (alto + x.alto > H - PIE) break;
         lista.push(x);
         alto += x.alto;
       }
-      eleccion = { t: 26, pie: 64, lista };
+      eleccion = { t: 26, lista };
     }
-    const { t: letra, pie: pieAlto, lista } = eleccion;
+    const { t: letra, lista } = eleccion;
     const letraExito = Math.max(22, letra - 6);
     const corners = inf.nuestro.corners.rematados;
+    /* Sólo nombra la falta si su orden está en la imagen. */
     const hayFalta = lista.some((x) => /falta/i.test(x.o.texto));
-    const llamada =
-      pieAlto < 120
-        ? ""
-        : !inf.equipo.esCastilla
-          ? `MD-3: cómo defender su córner${hayFalta ? " y su falta" : ""}`
-          : corners
-            ? `MD-3: vídeo de los ${corners} córners rematados`
-            : "MD-3: vídeo del córner directo";
+    const llamada = !inf.equipo.esCastilla
+      ? `Trabajar en el MD-3: cómo defender su córner${hayFalta ? " y su falta" : ""}`
+      : corners
+        ? `Trabajar en el MD-3: vídeo de los ${corners} córners rematados`
+        : "Trabajar en el MD-3: vídeo del córner directo";
     if (lista.length) {
       ctx.fillStyle = ROSA;
       ctx.font = `700 30px ${FAMILIA}`;
       ctx.fillText(inf.equipo.esCastilla ? "QUÉ HACER" : "CÓMO DEFENDERLE", M, y);
-      y += 46;
+      y += 42;
+      ctx.fillRect(M, y + 2, 6, 30);
+      ctx.font = `700 30px ${FAMILIA}`;
+      ctx.fillText(llamada, M + 18, y);
+      y += 50;
       for (const [i, x] of lista.entries()) {
         ctx.fillStyle = ORO;
         ctx.beginPath();
@@ -229,17 +233,11 @@ export async function imagenWhatsapp(inf: Informe, l: Lectura): Promise<Blob> {
       }
     }
 
-    /* La llamada a la acción y la fuente, mínima. */
-    if (llamada) {
-      ctx.fillStyle = ROSA;
-      ctx.fillRect(M, H - 104, 8, 40);
-      ctx.font = `700 34px ${FAMILIA}`;
-      ctx.fillText(llamada, M + 22, H - 102);
-    }
-    ctx.fillStyle = "rgba(247,244,236,0.45)";
-    ctx.font = `500 18px ${FAMILIA}`;
+    /* La fuente, más grande y con más contraste. */
+    ctx.fillStyle = "rgba(247,244,236,0.78)";
+    ctx.font = `600 24px ${FAMILIA}`;
     ctx.textAlign = "right";
-    ctx.fillText(`Opta · ${textoHasta(inf)}`, W - M, H - 44);
+    ctx.fillText(`Fuente: Opta · ${textoHasta(inf)}`, W - M, H - 52);
     ctx.textAlign = "left";
 
     return lista.length === ordenes.length;

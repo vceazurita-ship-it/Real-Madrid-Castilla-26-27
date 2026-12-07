@@ -255,16 +255,37 @@ async function horariosDelGrupo(ahora, apunta) {
 
   const partidos = [];
 
+  let bloqueado = false;
+
   for (const jornada of jornadas) {
     try {
       const lectura = await traeResultados(jornada, traePagina);
 
       for (const p of lectura.partidos) if (p.cuando) partidos.push({ cuando: p.cuando, local: p.local, visitante: p.visitante });
 
-      if (lectura.bloqueado) apunta(`Directo de Opta: BeSoccer no deja leer la jornada ${jornada}; sólo el Castilla.`);
+      if (lectura.bloqueado) bloqueado = true;
     } catch (error) {
       apunta(`Directo de Opta: no se han podido leer las horas de la jornada ${jornada} (${error.message}).`);
     }
+  }
+
+  /*
+  | 07/12/2026: BeSoccer no deja leer la jornada desde el 02/12 y el directo se
+  | quedaba sólo con el Castilla. Sin horas de BeSoccer, las del informe de
+  | rivales (las bajó BeSoccer antes del bloqueo; rivals-informe-opta.cjs las
+  | deja en su caché cada vez que lo lee). Las de hora desconocida (00:00) no
+  | entran: el Castilla sigue llegando por castilla:calendario.
+  */
+  if (!partidos.length) {
+    const respaldo = leeJson(path.join(RAIZ, ".cache", "rivals-informe-opta", "horarios.json"), null);
+    const cerca = (respaldo?.partidos ?? []).filter((p) => {
+      const t = madridAInstante(p.cuando);
+      return Number.isFinite(t) && Math.abs(t - ahora) <= 6 * 86_400_000 && !/castilla/i.test(`${p.local} ${p.visitante}`);
+    });
+    for (const p of cerca) partidos.push({ cuando: p.cuando, local: p.local, visitante: p.visitante });
+    if (bloqueado || jornadas.length) apunta(`Directo de Opta: BeSoccer no deja leer la jornada; ${cerca.length ? `${cerca.length} partido(s) del grupo con la hora del informe de rivales` : "sólo el Castilla (el informe de rivales no tiene horas de estos días)"}.`);
+  } else if (bloqueado) {
+    apunta("Directo de Opta: BeSoccer no deja leer alguna jornada; sigo con las horas que sí ha dado.");
   }
 
   /* Si no ha salido nada, se reintenta en una hora y no en seis. */
@@ -427,6 +448,53 @@ async function calendarioConOpta({ supabase, apunta }) {
   if (hecho?.length) apunta(`Calendario del Castilla: ${puestos} marcador(es) puestos con Opta (BeSoccer no contesta).`);
 }
 
+/*
+| EL INFORME DE RIVALES Y LOS GOLES DE LA LIGA, CON OPTA (07/12/2026). Con
+| BeSoccer bloqueado, rivals:informe (resultados, goles, onces, clasificación)
+| y goles:analisis se quedaron en la J14. A la vez que la quiniela (cuando el
+| directo o el repaso guardan algo), `rivals-informe-opta.cjs --escribir`
+| completa el informe con Opta (mira los sellos primero: si no hay nada nuevo
+| acaba en un segundo) y, si ha escrito, `goles-liga.mjs` rehace los goles de
+| la liga. Uno a la vez; si llega otro aviso en marcha, se repite al acabar.
+*/
+const INFORME = Symbol.for("rmcf.informeOpta.v1");
+
+function informeConOpta({ apunta }) {
+  const yo = (globalThis[INFORME] ??= { enMarcha: false, pendiente: false, ultimo: 0, programado: null });
+  if (yo.enMarcha) {
+    yo.pendiente = true;
+    return;
+  }
+  /* Durante un directo el aviso llega cada minuto: como mucho una pasada cada cinco, y la última no se pierde. */
+  const espera = yo.ultimo + 5 * 60_000 - Date.now();
+  if (espera > 0) {
+    yo.programado ??= setTimeout(() => {
+      yo.programado = null;
+      informeConOpta({ apunta });
+    }, espera);
+    return;
+  }
+  yo.ultimo = Date.now();
+  yo.enMarcha = true;
+  yo.pendiente = false;
+  const acaba = () => {
+    yo.enMarcha = false;
+    if (yo.pendiente) informeConOpta({ apunta });
+  };
+  execFile(process.execPath, [path.join(RAIZ, "scripts", "rivals-informe-opta.cjs"), "--escribir"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (fallo, salida) => {
+    const dice = (String(salida ?? "").match(/^RESUMEN: (.*)$/m) || [])[1] || "";
+    if (fallo && !dice) apunta(`Informe de rivales con Opta: ha fallado (${String(fallo.message ?? fallo).slice(0, 160)}).`);
+    else if (/ha fallado|cambiado/.test(dice)) apunta(`Informe de rivales con Opta: ${dice}.`);
+    if (!/escrito/.test(dice)) return acaba();
+    apunta(`Informe de rivales con Opta: ${dice}.`);
+    execFile(process.execPath, [path.join(RAIZ, "scripts", "goles-liga.mjs")], { cwd: RAIZ, timeout: 15 * 60_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (fallo2, salida2) => {
+      const dice2 = (String(salida2 ?? "").match(/^RESUMEN: (.*)$/m) || [])[1] || "";
+      apunta(fallo2 && !dice2 ? `Goles de la liga: no se han rehecho (${String(fallo2.message ?? fallo2).slice(0, 160)}).` : `Goles de la liga: ${dice2 || "rehechos"}.`);
+      acaba();
+    });
+  });
+}
+
 async function quinielaConOpta({ supabase, apunta, ahora }) {
   const yo = (globalThis[QUINIELA] ??= { mirado: 0, selloDia: null, selloArchivo: null, acabados: null, enMarcha: false, pendiente: false });
   if (ahora - yo.mirado < 55_000) return;
@@ -458,6 +526,7 @@ async function quinielaConOpta({ supabase, apunta, ahora }) {
   } catch (error) {
     apunta(`Calendario con Opta: no se ha podido (${String(error?.message ?? error).slice(0, 160)}).`);
   }
+  informeConOpta({ apunta });
   /* Si ya hay una pasada en marcha, se repite al acabar (no se pierde el cambio). */
   if (yo.enMarcha) {
     yo.pendiente = true;
@@ -691,7 +760,7 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
   }
 }
 
-module.exports = { miraDirectoOpta, optaTrasNuestroPartido, calendarioConOpta, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
+module.exports = { miraDirectoOpta, optaTrasNuestroPartido, calendarioConOpta, horariosDelGrupo, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
 
 /* ------------------------------------------------------------------ */
 /*  PRUEBA EN SECO                                                     */

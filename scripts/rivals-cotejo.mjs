@@ -462,6 +462,18 @@ async function main() {
  * diecinueve clasificaciones.
  */
 async function publica(informe) {
+  /*
+  | SEGURO (07/12/2026): con BeSoccer sirviendo antirrobots (desde el 02/12)
+  | ningún equipo baja y se publicaba un cotejo vacío encima del bueno: la
+  | portada dejaba de avisar de 28 altas y 7 bajas. Si se han mirado menos de
+  | la mitad de los equipos, se queda el de la pasada anterior.
+  */
+  if (informe.length < 10) {
+    console.log(`  (sólo se han podido mirar ${informe.length} equipos: no se publica; rivals:cotejo se queda como estaba)`);
+
+    return;
+  }
+
   const pendientes = informe
     .filter((uno) => uno.altas.length || uno.bajas.length || uno.vueltas.length)
     .map((uno) => ({

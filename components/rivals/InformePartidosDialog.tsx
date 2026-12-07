@@ -203,7 +203,7 @@ export default function InformePartidosDialog({
               Todavía no hay alineaciones de este equipo.
               {/* Lo que puede hacer el cuerpo técnico, no el comando (19/10/2026). */}
               <span className="mt-1 block text-xs">
-                Se bajan de BeSoccer cada noche; para tenerlas ya, pulsa «Jornada de BeSoccer» en Ajustes.
+                Se bajan de BeSoccer cada noche (mientras BeSoccer no deja leer, las de Opta, al acabar cada partido); para tenerlas ya, pulsa «Jornada de BeSoccer» en Ajustes.
               </span>
               <Explicativo> Por dentro: «node scripts/rivals-informe.mjs».</Explicativo>
             </p>

@@ -170,7 +170,7 @@ function escribe(ctx: CanvasRenderingContext2D, texto: string, x: number, y: num
 }
 
 /** La portada, con la paleta de la plantilla del club (azul tinta, filo rosa, oro). */
-async function portada(opciones: { titular: string; periodo: string; fecha: string; bloques: string[]; equipo?: string }): Promise<string> {
+async function portada(opciones: { titular: string; periodo: string; fecha: string; indice: { titulo: string; hoja: number }[]; conclusiones: string[]; equipo?: string }): Promise<string> {
   const { lienzo, ctx } = lienzoNuevo("#0F1E3D");
   const s = NITIDEZ;
   const familia = '"Barlow Condensed Club", "Arial Narrow", sans-serif';
@@ -206,11 +206,24 @@ async function portada(opciones: { titular: string; periodo: string; fecha: stri
   y += 26 * s;
   ctx.font = `600 ${18 * s}px ${familia}`;
   ctx.fillStyle = "#F6AFB6";
-  ctx.fillText("EN ESTE INFORME", 60 * s, y);
-  y += 30 * s;
-  ctx.font = `500 ${19 * s}px ${familia}`;
-  ctx.fillStyle = "rgba(247,244,236,0.85)";
-  escribe(ctx, opciones.bloques.join(" · "), 60 * s, y, (ANCHO - 120) * s, 26 * s);
+  /* Las 3 conclusiones u órdenes principales (07/12/2026, comunicación), no la lista de bloques. */
+  if (opciones.conclusiones.length) {
+    ctx.fillText(opciones.equipo ? "CÓMO DEFENDERLE" : "LO PRINCIPAL", 60 * s, y);
+    y += 30 * s;
+    for (const [i, c] of opciones.conclusiones.slice(0, 3).entries()) {
+      ctx.font = `600 ${21 * s}px ${familia}`;
+      ctx.fillStyle = "#C8A96B";
+      ctx.fillText(`${i + 1}.`, 60 * s, y);
+      ctx.fillStyle = "rgba(247,244,236,0.92)";
+      y = escribe(ctx, c, 86 * s, y, (ANCHO - 146) * s, 27 * s) + 6 * s;
+    }
+  }
+  /* Índice de una línea: la hoja de cada sección. */
+  if (opciones.indice.length) {
+    ctx.font = `500 ${16 * s}px ${familia}`;
+    ctx.fillStyle = "rgba(247,244,236,0.7)";
+    escribe(ctx, `Índice · ${opciones.indice.map((x) => `${x.titulo} ${x.hoja}`).join(" · ")}`, 60 * s, (ALTO - 66) * s, (ANCHO - 120) * s, 20 * s);
+  }
   const url = lienzo.toDataURL("image/jpeg", 0.92);
   lienzo.width = 0;
   lienzo.height = 0;
@@ -249,6 +262,8 @@ export async function exportaInformePdf(opciones: {
   nombre: string;
   /** El equipo del informe si no es el Castilla. */
   equipo?: string;
+  /** Las 3 conclusiones u órdenes principales, para la portada. */
+  conclusiones?: string[];
   alPaso?: (texto: string, fraccion?: number) => void;
   alSoltar?: () => void;
 }): Promise<{ blob: Blob; nombre: string; paginas: number }> {
@@ -265,6 +280,8 @@ export async function exportaInformePdf(opciones: {
   let vuelvenColores = () => {};
 
   const imagenes: { imagen: string; titulo: string }[] = [];
+  /* La hoja en la que empieza cada bloque (la 1 es la portada), para el índice. */
+  const hojaDe = new Map<string, number>();
   try {
     await espera(500);
     await respira(2);
@@ -352,10 +369,15 @@ export async function exportaInformePdf(opciones: {
     };
     const pinta = (b: { titulo: string; grupos: Foto[][] }) => {
       titulos.push(b.titulo);
+      let primera = true;
       for (const g of b.grupos) {
         if (y > MARGEN && y + total(g) > ALTO - MARGEN) {
           cierra();
           titulos.push(b.titulo);
+        }
+        if (primera) {
+          hojaDe.set(b.titulo, imagenes.length + 2);
+          primera = false;
         }
         for (const f of g) {
           hoja.ctx.drawImage(f.im, f.x * NITIDEZ, y * NITIDEZ, f.w * NITIDEZ, f.h * NITIDEZ);
@@ -371,7 +393,8 @@ export async function exportaInformePdf(opciones: {
         const queda = ALTO - MARGEN - y - HUECO * 2;
         const masDeMedia = y <= MARGEN + libre / 2;
         const k = Math.min(1, queda / total(b.grupos[0]));
-        if (masDeMedia && k >= 0.7) {
+        /* Si su arranque cabe entero, empieza aquí aunque quede menos de media hoja (segunda jugada y coste comparten hoja). */
+        if (k >= 1 || (masDeMedia && k >= 0.7)) {
           y += HUECO * 2;
           if (k < 1)
             for (const f of b.grupos[0]) {
@@ -403,7 +426,14 @@ export async function exportaInformePdf(opciones: {
   opciones.alSoltar?.();
   alPaso?.("Montando el PDF…", 0.95);
 
-  const imagenPortada = await portada({ titular: opciones.titular, periodo: opciones.periodo, fecha, bloques: bloques.map((b) => b.titulo), equipo: opciones.equipo });
+  const imagenPortada = await portada({
+    titular: opciones.titular,
+    periodo: opciones.periodo,
+    fecha,
+    indice: bloques.map((b) => ({ titulo: b.titulo, hoja: hojaDe.get(b.titulo) ?? 0 })).filter((x) => x.hoja > 0),
+    conclusiones: opciones.conclusiones ?? [],
+    equipo: opciones.equipo,
+  });
   const todas = [{ imagen: imagenPortada, titulo: "Portada" }, ...imagenes];
   const total = todas.length;
   const hojas: HojaPdf[] = todas.map((h, i) => ({

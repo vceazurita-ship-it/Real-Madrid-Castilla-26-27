@@ -178,6 +178,13 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Clasificación y escudos", es: "La tabla del grupo sale del informe de rivales: BeSoccer hasta la J14 y, desde la J15, recalculada con los resultados de Opta." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): posesión y secuencias de pase por zona",
         filas: [
           { que: "Dónde está", es: "Nuestro equipo → Partido en el campo → «Posesión por zonas» (/data-analisis?area=posesion). Abre en el Castilla; el desplegable «Equipo» deja elegir cualquier equipo de Primera RFEF (los dos grupos)", cuenta: "app/data-analisis/page.tsx (LECTURAS.campo) y components/data/PosesionSecuencias.tsx" },
@@ -551,8 +558,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Microciclo",
     resumen: "Cada tarea de cada sesión, con su contenido, su carga y su valoración, micro a micro.",
     origen: "Hoja de microciclos, una fila por tarea (la escribe el cuerpo técnico). Los equipos del día, de Jugadores sesión; lo medido en la sesión, del análisis de entrenamiento. El micro de hoy y el MD de cada día, de la regla común de las cuatro pantallas de planificación (lib/microciclo/semana-de-hoy.ts).",
-    revisada: "2026-12-01",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Informe del partido: crónica, su once y la tabla", es: "BeSoccer no deja leer desde el 02/12. En el post de la J15 en adelante, los goles, cambios, tarjetas y su once salen de Opta (y lo dice: «(Opta)»; su once, sin dibujo) y la clasificación, recalculada con los resultados de Opta («BeSoccer y Opta»).", cuenta: "rivals:informe completado por scripts/rivals-informe-opta.cjs; el informe lo lee en lib/informe-partido/carga.ts (origenOnce)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -847,6 +860,9 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Cómo defenderle", es: "Con otro equipo, las órdenes son para defenderle, cada una con su dato y un éxito que hoy no se cumple. Sólo lo que destaca: (1) cerrar la zona de su córner directo con MÁS PELIGRO (la del xG, con 5 córners y 3 rematados o más), no la que más recibe, y «que ninguno remate allí»; si ninguna zona lo concentra, ganar el primer contacto si remata por encima de la mediana; (2) marcaje al hombre a su rematador de cabeza dentro del área (más cabezazos, a puerta y goles); (3) un hombre en el frontal para el rechace si alguien remata desde ahí (no es un marcaje); (4) no hacer faltas en el frontal si su tiro directo es su balón parado más peligroso o le da goles, con sus tiradores; (5) su córner en corto, por lado si un lado concentra el peligro («desde la izquierda, dos al corto»); (6) su falta centrada; (7) salir rápido si concede transiciones. La imagen de WhatsApp sólo dice «y su falta» si hay orden de falta" },
           { que: "Percentil con su base", es: "Cada percentil dice qué mide y va primero, con su relación con la mediana («percentil 44 de la categoría (por debajo de la mediana) · 1.º de 5 filiales»); el semáforo sigue al percentil. El xG es el de la jugada del saque, sin segunda jugada. Con menos de 10 aciertos y un intervalo de Wilson que contiene la mediana, «tendencia, no dato»; los últimos 5 partidos con menos de 40 saques, también" },
           { que: "Jornada de otro equipo", es: "Su «partido N» por fecha, siempre con rival y fecha («hasta su partido 15 (Real Jaén, 06/12)»). Si lleva más o menos partidos que la mediana de la categoría, el veredicto lo dice" },
+          { que: "Más claro (cuarta ronda de jueces)", es: "El titular del veredicto da los goles de la jugada y los de segunda jugada («2 goles en 102 saques (1 en el saque y 1 en segunda jugada)») y debajo una sola línea gris con el xG contando rechaces; los percentiles van en las tarjetas. «Muestra corta» va arriba en la tarjeta, junto al título, y abajo «pocos casos para compararla». El coste dice la cifra y la mediana («concede 2,0 transiciones con remate cada 100 saques; la mediana de la categoría, 1,0»). La evolución dice si va al alza, a la baja o estable y, con menos de 40 saques, «tendencia: sólo 5 partidos de muestra»; el gráfico es más alto" },
+          { que: "Córner directo de un vistazo", es: "El titular del bloque 3 abre con la zona de PELIGRO (más xG, con 5 rematados o más) y después con la de más volumen si es otra y remata poco («balones al área chica, para el portero», si es un rival). Encima de «Quién saca», una frase por lanzador con 5 córners o más: «Si saca Barattucci (cerrado): al área chica o en corto»" },
+          { que: "Goleador de falta directa", es: "La orden de la falta de un rival nombra a quien la marcó («1 gol de Bonafé»), que no tiene por qué ser el que más tira" },
           { que: "Tiro directo de falta", es: "Siempre es remate: se da «X de N a puerta» y goles, y su comparación es el % a puerta, no el % rematado" },
           { que: "Mostrar al Castilla", es: "En la comparativa, con otro equipo elegido, el Castilla sale como una filial más; con «Mostrar al Castilla: No», fuera" },
           { que: "Faltas con opción de gol", es: "Ya no cuentan todas las faltas de campo rival: sólo los tiros directos, las centradas al área desde 45 m o menos de la portería y las jugadas en corto desde 40 m o menos. Las de más lejos sólo reanudan el juego y no entran en nada (ni sus remates). El bloque de faltas lo dice en una línea, con cuántas quedan fuera. «Cerca del área» (centrar o jugar en corto) es a 35 m o menos, la misma medida en metros (antes x ≥ 67)", cuenta: "Matiz: el corto de 40 a 45 m remata el 10,7 % y el centro de 45 a 50 m el 10,5 %: casi lo mismo, por eso el centro llega 5 m más lejos (a 40-45 m centrado remata el 16,4 %). Medido con los 40 (2.982 faltas con pase): en corto rematan el 18-29 % hasta 40 m (como un córner), el 11 % de 40 a 45 m, el 7,5 % de 45 a 50 y el 4-5 % más lejos; centradas, el 16 % de 40 a 45 m y el 10,5 % de 45 a 50. Castilla: de 103 faltas de campo rival a 39 (13 tiros, 15 centros, 11 en corto)" },
@@ -857,8 +873,8 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Periodo", es: "«Temporada (hasta la J·)» o una jornada. Con una jornada: nuestros saques de ese partido, y los demás con su partido de esa misma semana (a ±3 días del nuestro); la temporada sale de referencia donde ayuda" },
           { que: "Filiales (5) / Categoría (40)", es: "Con quién se compara en los bloques: la media de las otras filiales (Atlético Madrileño, Villarreal B, Bilbao Athletic, Fabril) o la mediana de los 40 equipos. El veredicto da siempre los dos" },
-          { que: "PDF a elegir", es: "Casillas por bloque y tres plantillas: Cuerpo técnico (todos los bloques), Jugadores (veredicto con qué hacer, dónde cae, remate, rematadores y coste) y Completo (todo y el saque a saque). Unas 8-9 hojas: los bloques van seguidos y la cabecera de cada bloque va siempre en la misma hoja que su primer trozo, y las órdenes del veredicto en la misma hoja que sus tarjetas (si no caben juntos, se encoge el conjunto); un bloque empieza en la hoja del anterior si allí queda media página o más (si su arranque no cabe por poco, se encoge hasta un 70 %) y, si no cabe, se adelanta a esa hoja un bloque posterior que quepa entero (la evolución detrás del coste); las tablas de lanzadores van en la misma hoja que su campo; las capturas se maquetan a 1040 px para que la letra salga grande. Recuerda la última elección en este aparato y dice cuántas hojas saldrán. A4 apaisado, portada con escudo, el asunto («ABP ofensivo · hasta la J14: 0 goles en 168 saques»), periodo y fecha; cada bloque desde hoja nueva, repartido en trozos enteros (tarjetas, gráfico, tabla, «Qué hacer»): lo que no cabe pasa a la hoja siguiente y lo más alto que una hoja se encoge, nunca se corta; los colores de los gráficos salen como en pantalla; pie «Fuente: Opta · hasta la J· · generado dd/mm/aaaa · n/total». Se hace en segundo plano" },
-          { que: "Imagen para WhatsApp", es: "PNG vertical de 1080 × 1350 con el titular, las tres cifras del veredicto con su semáforo (en texto y color), todas las órdenes (hasta 5) con su criterio de éxito, con la letra más grande con la que caben (de 34 a 26 px; si no, cabecera y tarjetas más bajas, y sin la llamada del pie) y una llamada a la acción al pie («MD-3: vídeo de los N córners rematados»; con un rival, «cómo defender su córner», y «y su falta» sólo si su orden de falta está en la imagen), con la paleta del club y la fuente en pequeño. Se dibuja con los datos, no con una foto de la pantalla; se baja en segundo plano" },
+          { que: "PDF a elegir", es: "Casillas por bloque y tres plantillas: Cuerpo técnico (todos los bloques), Jugadores (veredicto con qué hacer, dónde cae, remate, rematadores y coste) y Completo (todo y el saque a saque). Unas 8-9 hojas: los bloques van seguidos y la cabecera de cada bloque va siempre en la misma hoja que su primer trozo, y las órdenes del veredicto en la misma hoja que sus tarjetas (si no caben juntos, se encoge el conjunto); un bloque empieza en la hoja del anterior si su arranque cabe entero, o si allí queda media página o más y cabe encogido hasta un 70 % (segunda jugada y coste comparten hoja; el mapa de calor va junto al de remates) y, si no cabe, se adelanta a esa hoja un bloque posterior que quepa entero (la evolución detrás del coste); las tablas de lanzadores van en la misma hoja que su campo; las capturas se maquetan a 1040 px para que la letra salga grande. Recuerda la última elección en este aparato y dice cuántas hojas saldrán. A4 apaisado, portada con escudo, el asunto («ABP ofensivo · hasta la J14: 0 goles en 168 saques»), periodo y fecha, las 3 órdenes principales (o, sin órdenes, las 3 conclusiones) y un índice de una línea con la hoja de cada sección; el nombre del equipo va en la cabecera del veredicto; cada bloque desde hoja nueva, repartido en trozos enteros (tarjetas, gráfico, tabla, «Qué hacer»): lo que no cabe pasa a la hoja siguiente y lo más alto que una hoja se encoge, nunca se corta; los colores de los gráficos salen como en pantalla; pie «Fuente: Opta · hasta la J· · generado dd/mm/aaaa · n/total». Se hace en segundo plano" },
+          { que: "Imagen para WhatsApp", es: "PNG vertical de 1080 × 1350 con el titular, las tres cifras del veredicto con su semáforo (en texto y color), todas las órdenes (hasta 5) con su criterio de éxito, con la letra más grande con la que caben (de 34 a 26 px; si no, cabecera y tarjetas más bajas, y sin la llamada del pie) y la llamada a la acción arriba, bajo «Qué hacer»/«Cómo defenderle», con verbo («Trabajar en el MD-3: vídeo de los N córners rematados»; con un rival, «cómo defender su córner», y «y su falta» sólo si su orden de falta está en la imagen); al pie, la fuente en grande y con contraste, con la paleta del club y la fuente en pequeño. Se dibuja con los datos, no con una foto de la pantalla; se baja en segundo plano" },
           { que: "Pendiente de Opta", es: "Si Opta aún no trae nuestro último partido, la línea ámbar de arriba lo dice" },
         ],
       },
@@ -1593,6 +1609,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
         filas: [
+          { que: "Minutos de Valoraciones, de Opta", es: "«810′ de 1080′ · Valoraciones»: los minutos, titularidades, goles, asistencias y tarjetas de Valoraciones salen ahora de Opta (BeSoccer dejó de servir la ficha del partido el 02/12)", cuenta: "scripts/valoraciones-opta.mjs cada noche: Min, GS, Goal, Ast y tarjetas del directo de cada partido; 90′ de tope" },
           { que: "Pendiente de Wyscout (u Opta)", es: "Si un proveedor ya tiene nuestro último partido, se usa ya; si el otro aún no, una línea ámbar lo dice: «Pendiente del análisis de Wyscout: J15 · Real Jaén (6/12). Lo de Opta ya lo incluye.» Sin nada pendiente, no sale", cuenta: "El último partido sale del directo de Opta; Wyscout, de su último partido del Castilla en la descarga de los martes; Opta de la temporada, de si se bajó después del partido (el ordenador del club la pide la mañana siguiente, sin esperar al lunes)" },
         ],
       },
@@ -1689,14 +1706,14 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "A quién atender (gráfico)", es: "Junto a la lista de «A quién toca seguir», un gráfico de puntos: cada jugador de campo del Castilla con ficha de scout, por días desde su último seguimiento (horizontal) y su nota del scout (vertical). La franja de la derecha, pasados los 14 días, es «a atender»; el titular dice cuántos caen ahí y el mejor valorado de ellos. Quien no tiene ficha de scout no sale en el gráfico, sí en la lista. Un toque en un punto abre su ficha." },
           { que: "Un solo umbral de 14 días", es: "Cuenta quien lleva más de 14 días sin seguimiento (15 o más), la misma regla de lib/seguimiento.ts que Calendario y Dashboard Seguimiento. La lista enseña de entrada sólo a esos, los mismos que la cifra del titular; «Ver los N» enseña a todos." },
           { que: "Las dos notas de cada ficha", es: "Dos renglones fijos, en el mismo orden en todas: «scout», la media de las competencias de su ficha de scout (0-10), y «partidos (últ. 3)», la media de sus 3 últimas notas en Valoraciones (con menos, «tend.»). En la lista, la del scout va a la derecha, rotulada «scout»." },
-          { que: "Minutos con su fuente", es: "«810′ de 1080′ · Valoraciones»: sus minutos de los posibles en Valoraciones (BeSoccer, 90′ por partido). El Dashboard de plantilla cuenta los de Wyscout, por eso las cifras pueden no coincidir. Sin minutos, la línea no sale (la misma regla para todos)." },
+          { que: "Minutos con su fuente", es: "«810′ de 1080′ · Valoraciones»: sus minutos de los posibles en Valoraciones (Opta, 90′ por partido). El Dashboard de plantilla cuenta los de Wyscout, por eso las cifras pueden no coincidir. Sin minutos, la línea no sale (la misma regla para todos)." },
           { que: "Accesos con nombre", es: "Cada ficha y cada fila de la lista llevan sus accesos rotulados, con el jugador ya elegido: Notas (Valoraciones), Comparativa, Vídeos, Data (Data análisis), Seguimiento (Dashboard Seguimiento) y Calendario. Los porteros no llevan los dos de seguimiento: lo hacen con su entrenador, en un registro aparte." },
           { que: "Datos al día", es: "Si la pantalla se abre con la copia guardada en el aparato, se repinta sola en cuanto llega lo nuevo: jugadores, seguimiento, vídeos e informes. Así el aviso de 14 días y las cifras dicen lo mismo que Calendario y Dashboard Seguimiento" },
           { que: "«A quién toca seguir», plegado", es: "Enseña los seis que más días llevan sin registro; «Ver los N» abre a todos los jugadores de campo del Castilla" },
           { que: "Cifra «Seguimientos»", es: "Registros con fecha hasta hoy de los jugadores de campo del filtro; lo programado no cuenta. Es la misma cuenta que el Dashboard Seguimiento" },
           { que: "«Cómo se lee cada ficha»", es: "Plegado bajo las cifras: qué es «últ. 3», los minutos, «scout», «Sin seguir · N días» y qué abre cada icono de la ficha (Notas, Comparativa, Vídeos, Data análisis, Dashboard Seguimiento y Calendario, con el jugador ya elegido)" },
           { que: "Nota del scout en la ficha", es: "Va junto al nombre, bajo la foto: punto de color y «scout 7,6»; «tend.» si tiene menos de 3 competencias valoradas; el detalle, al pasar el ratón" },
-          { que: "Minutos de la ficha", es: "«702′ de 1080′»: sus minutos en Valoraciones (BeSoccer, 90′ por partido) sobre los posibles; el Dashboard de plantilla cuenta los de Wyscout. «tend.» junto a «últ. N» si tiene menos de 3 notas" },
+          { que: "Minutos de la ficha", es: "«702′ de 1080′»: sus minutos en Valoraciones (Opta, 90′ por partido) sobre los posibles; el Dashboard de plantilla cuenta los de Wyscout. «tend.» junto a «últ. N» si tiene menos de 3 notas" },
           { que: "Iconos de la ficha", es: "Vídeos, Data análisis, Seguimiento y Calendario con el jugador ya elegido (los porteros, sin seguimiento)" },
           { que: "Notas al día", es: "Si la ficha se abre con la copia del aparato, las notas se vuelven a pedir al servidor y se pintan las nuevas" },
           {
@@ -2019,9 +2036,16 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/ratings",
     titulo: "Valoraciones",
     resumen: "La nota que el cuerpo técnico pone a cada jugador en cada partido y lo que sale de ella: ranking, campograma, comparativa e histórico.",
-    origen: "Supabase (tabla match_ratings, temporada 2026-2027); los partidos, de la hoja del calendario (la misma que Planes de partido). Minutos, titularidad, goles, asistencias y tarjetas los rellena cada noche BeSoccer (scripts/valoraciones-besoccer.mjs); la nota, las áreas y el comentario, sólo el cuerpo técnico.",
-    revisada: "2026-12-06",
+    origen: "Supabase (tabla match_ratings, temporada 2026-2027); los partidos, de la hoja del calendario (la misma que Planes de partido). Minutos, titularidad, goles, asistencias y tarjetas los rellena cada noche Opta (scripts/valoraciones-opta.mjs, con el directo de cada partido; BeSoccer sólo de reserva); la nota, las áreas y el comentario, sólo el cuerpo técnico.",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026)",
+        filas: [
+          { que: "Datos del partido desde Opta", es: "Minutos, titular, goles, asistencias y tarjetas de cada jugador salen ahora de Opta: BeSoccer dejó de servir la ficha el 02/12. La J15 (Real Jaén) ya está; la nota, «sin valorar», las áreas y el comentario no se tocan nunca", cuenta: "Opta: Min, GS (titular), Goal, Ast y las tarjetas del directo de cada partido (opta:directo:<partido>). Lo ya escrito que no coincide (p. ej. 46′ de BeSoccer frente a 45′ de Opta en un cambio al descanso) no se pisa: se avisa" },
+          { que: "Minutos", es: "Los de Opta, con 90′ como tope: el añadido no cuenta. Un cambio al descanso son 45′ para cada uno" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
@@ -2034,7 +2058,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Lo nuevo (05/12/2026)",
         filas: [
           { que: "Ranking con su base en el título", es: "«Ranking de la plantilla · 16 de 21 con 4 o más partidos» (la misma base que «Nota y minutos»); ordenado por nota, los de menos de 4 partidos van aparte, al final, bajo «Tendencia»", cuenta: "Partidos con nota en Valoraciones; con menos de 4, la media es tendencia" },
-          { que: "G+A sólo si aportan", es: "La columna G+A se queda vacía cuando no hay ni gol ni asistencia, para que destaquen los que sí", cuenta: "Goles y asistencias de Valoraciones (BeSoccer)" },
+          { que: "G+A sólo si aportan", es: "La columna G+A se queda vacía cuando no hay ni gol ni asistencia, para que destaquen los que sí", cuenta: "Goles y asistencias de Valoraciones (Opta desde el 07/12; antes BeSoccer)" },
           { que: "Ficha y vídeos a la vista", es: "En cada fila del ranking, «Ficha» y «Vídeos» con el jugador ya elegido; seguimiento y comparativa, en «Más»", cuenta: "lib: hrefJugador (components/individual/EnlacesJugador.tsx)" },
           { que: "Evolución del equipo", es: "La lectura va de titular encima del gráfico y cada punto tiene un área de toque más grande: abre el análisis del partido (jugado) o el rival", cuenta: "Media de las notas de cada partido" },
           { que: "Media por línea", es: "«tend.» va bajo el eje, junto al nº de jugadores de la línea, y no dentro de la barra con trama", cuenta: "Con menos de 3 jugadores con nota, la línea es tendencia" },
@@ -2092,7 +2116,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Progresión y goles + asistencias", es: "Bajo las tarjetas, en una línea secundaria (no en titular): quien más sube (3 últimas notas frente a 3 anteriores, tendencia) y quien más goles + asistencias suma (con 3 o más), cada uno con sus PJ" },
                     { que: "Nombres", es: "Cada nombre (tarjetas, podio, ranking, mejores actuaciones) abre su ficha en Plantilla; el resto de la fila, sus notas" },
           { que: "Evolución del equipo", es: "La media de cada partido: lleno en casa, hueco fuera; la línea de puntos, la media de la temporada; el resultado, con el Castilla primero" },
-          { que: "Ranking de la plantilla", es: "Por defecto PJ, Media, Forma, Tend. y G+A en todos los anchos; Tit., Min, Pond., Máx y Mín en «Ver más columnas». Cada fila lleva sus accesos a Seguimiento, Comparativa y Vídeos (con su rótulo en pantalla ancha; en el móvil, el icono); quien tiene menos de 4 PJ lleva la chapa «N PJ · tendencia» junto a su media; filtro Todos, 3+ PJ o 5+ PJ", cuenta: "Pond. = media pesada por minutos; Forma = media de los 5 últimos; Min = minutos de Valoraciones (90′ por partido completo, BeSoccer), por eso no cuadra al minuto con el Dashboard de plantilla (Wyscout); con menos de 4 partidos, fila atenuada" },
+          { que: "Ranking de la plantilla", es: "Por defecto PJ, Media, Forma, Tend. y G+A en todos los anchos; Tit., Min, Pond., Máx y Mín en «Ver más columnas». Cada fila lleva sus accesos a Seguimiento, Comparativa y Vídeos (con su rótulo en pantalla ancha; en el móvil, el icono); quien tiene menos de 4 PJ lleva la chapa «N PJ · tendencia» junto a su media; filtro Todos, 3+ PJ o 5+ PJ", cuenta: "Pond. = media pesada por minutos; Forma = media de los 5 últimos; Min = minutos de Valoraciones (90′ por partido completo, Opta), por eso no cuadra al minuto con el Dashboard de plantilla (Wyscout); con menos de 4 partidos, fila atenuada" },
           { que: "Nota y minutos · Media por línea · Podio", es: "El título de «Nota y minutos» dice «N de M con 4+ PJ»; cada punto lleva su nombre donde cabe (arriba o debajo) y el que no cabe, al tocarlo. En «Media por línea», la línea con menos de 3 jugadores va con trama (rayas) y «tend.» dentro de la barra. Las marcas de minutos van sin repetirse y con techo redondo. Los de 4 partidos o más en dos ejes, la media de porteros, defensas, medios y ataque, y el podio de la forma (media de los 5 últimos, entre los de 4+ PJ; ya no repite los tres primeros del ranking); la lectura acaba en el último de la lista con «Vídeos», «Registrar seguimiento» y «Ficha»" },
           { que: "Partido a partido · Mejores actuaciones", es: "Marcador con el Castilla primero y V/E/D; el último partido lleva «Análisis post» (Data análisis) y cada uno, «Rival →» con el rival ya elegido" },
         ],
@@ -2277,9 +2301,16 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/duelos",
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
-    origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once de BeSoccer; si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales).",
+    origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once (BeSoccer; desde la J15, de Opta); si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales).",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Su último once", es: "Si no hay once marcado, el último de su informe: BeSoccer hasta la J14 y, desde la J15, el de Opta (sin dibujo)." },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
         filas: [
@@ -3027,9 +3058,15 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/analisis-goles",
     titulo: "Sus goles",
     resumen: "Lo primero, los goles del equipo elegido (el próximo rival por defecto) en el campo y en vídeo; debajo, sus goles y los de toda la liga por tramos de minutos, en casa y fuera, con remates y xG al lado, quién marca primero, cómo llega cada gol y la ficha técnica de los nuestros.",
-    origen: "Goles, minutos y marcadores: BeSoccer, todos los partidos de liga. Remates, a puerta y xG por partido: Wyscout (sin minuto). Remates por minuto, tipología, corte de vídeo y enlace de cada gol: el timeline de Hudl de nuestros partidos. «En el campo»: los remates uno a uno de Opta (doc opta:remates). Lo cambiado a mano se guarda en Supabase («goles:tipologia-manual» y «goles:tecnico-manual»). Se rehace cada noche en el ordenador del club (scripts/goles-liga.mjs).",
-    revisada: "2026-12-06",
+    origen: "Goles, minutos y marcadores: todos los partidos de liga del informe de rivales (BeSoccer; desde la J15, que BeSoccer no deja leer, de Opta). Remates, a puerta y xG por partido: Wyscout (sin minuto). Remates por minuto, tipología, corte de vídeo y enlace de cada gol: el timeline de Hudl de nuestros partidos. «En el campo»: los remates uno a uno de Opta (doc opta:remates). Lo cambiado a mano se guarda en Supabase («goles:tipologia-manual» y «goles:tecnico-manual»). Se rehace cada noche en el ordenador del club (scripts/goles-liga.mjs).",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026): segunda vuelta de los expertos",
         filas: [
@@ -3176,9 +3213,15 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/collective_history",
     titulo: "Clasificación",
     resumen: "Cómo va el Castilla en la liga: puesto, puntos, balance y goles, la curva de puntos frente a la media de la liga y la tabla jornada a jornada.",
-    origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer). La media de la liga y el puesto de cada jornada: todos los partidos de liga de BeSoccer («goles:analisis»). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
-    revisada: "2026-12-06",
+    origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer; desde la J15, recalculada con los resultados de Opta). La media de la liga y el puesto de cada jornada: todos los partidos de liga («goles:analisis»: BeSoccer y, desde la J15, Opta). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026): segunda vuelta de los expertos",
         filas: [
@@ -3325,6 +3368,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Tira de jornadas del rival", es: "Sus resultados de liga: BeSoccer hasta la J14 y Opta desde la J15." },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): un proveedor sin esperar al otro",
         filas: [
@@ -3723,9 +3773,16 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/rivals",
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
-    origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
+    origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Alineaciones de Opta (J15 en adelante)", es: "Titulares, suplentes que entraron, cambios y amarillas, con el nombre de BeSoccer de cada jugador cuando ya lo conocía. Van sin dibujo (Opta no lo da): no cuentan para el dibujo que más repite ni para los sitios de cada uno; el once probable sí cuenta quién jugó.", cuenta: "OncePartido con estructura vacía y origen «opta»; nombres casados por nombre y dorsal (622 de 627 iguales en el cotejo J12-J14)" },
+        ],
+      },
       {
         titulo: "Caras nuevas en su once (07/12/2026)",
         filas: [
@@ -4080,6 +4137,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «¿Cambia su sistema según el rival?»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con su sistema y el del adversario, y el tablero «Once 4-2-3-1» de la pizarra táctica (sólo lectura) para nuestro dibujo. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Pases en profundidad y duelo aéreo» (dentro de «Datos del rival»): Wyscout, informes de equipo, igual que en Análisis de datos. «Por arriba»: Opta, los remates de toda la temporada (opta:remates) para las cifras, y el evento a evento (opta:directo:<partido>) de sus últimos 8 partidos para el mapa.",
     revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Tira de jornadas del rival", es: "Sus resultados de liga: BeSoccer hasta la J14 y Opta desde la J15." },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): estructura con balón en cuatro alturas",
         filas: [
@@ -5105,6 +5169,13 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-07",
     bloques: [
       {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Puesto y balance de cada equipo", es: "De la clasificación del informe de rivales, que desde la J15 se recalcula con los resultados de Opta." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): los resultados, de Opta",
         filas: [
           { que: "De dónde sale el 1-X-2", es: "De Opta: los partidos de Primera RFEF que guarda el directo y el repaso de cada mañana. BeSoccer bloquea desde el 02/12 y la J15 se había quedado en 2 de 9. Bajo la jornada se lee «Opta» como origen", cuenta: "Sólo partidos acabados («Played») y, si son del día, con los goles oficiales casados con el evento a evento. Cotejado con lo ya puesto de la J4 a la J14: 100 de 100 iguales" },
@@ -5656,9 +5727,16 @@ export const AYUDAS: AyudaDePagina[] = [
     /* Sin número de áreas: era «36» y ya no lo era (19/10/2026). */
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
-      "El calendario y la clasificación de BeSoccer (se ponen al día cada noche), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-06",
+      "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
+    revisada: "2026-12-07",
     bloques: [
+      {
+        titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
+        filas: [
+          { que: "Resultados, goles y tabla con Opta", es: "BeSoccer no deja leer desde el 02/12 (página antirrobots). Los partidos de liga que le faltan, desde la J15, entran solos de Opta al acabar cada partido: marcador, goles con minuto, autor y asistente, la alineación y la clasificación recalculada en el mismo orden que BeSoccer (puntos, diferencia de goles y goles a favor). Por eso la fuente dice «BeSoccer y Opta».", cuenta: "scripts/rivals-informe-opta.cjs completa rivals:informe con opta:directo:archivo y opta:directo:<partido> (lo lanza el vigía al acabar cada partido y la pasada de la noche) y goles-liga.mjs rehace goles:analisis. Cotejo con la J1-J14 de BeSoccer: 140 de 140 marcadores, 145 de 145 goleadores y la tabla idéntica" },
+          { que: "Tarjeta «Liga · BeSoccer y Opta»", es: "Puesto, puntos y balance del Castilla en la tabla del informe de rivales: BeSoccer hasta la J14 y, desde la J15, recalculada con los resultados de Opta." },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
@@ -6063,7 +6141,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "El ordenador del club", es: "Si el vigía está encendido (y su último aviso) o apagado: lo que se pida espera a que se encienda" },
           { que: "Datos de Opta", es: "Primera RFEF entera de Opta ProVision; corre en GitHub cada lunes y al pulsar. «Seguir en directo» mira los partidos del día" },
           { que: "Resultados de la quiniela", es: "Pone el 1-X-2 de la jornada en curso y la anterior desde BeSoccer; no toca una jornada que no apostó nadie" },
-          { que: "Jornada de BeSoccer", es: "Resultados, goleadores, alineaciones, clasificación, fichas, altas, bajas y dorsales: la pasada de cada noche, lanzada ahora" },
+          { que: "Jornada de BeSoccer", es: "Resultados, goleadores, alineaciones, clasificación, fichas, altas, bajas y dorsales: la pasada de cada noche, lanzada ahora. Mientras BeSoccer no deja leer (desde el 02/12), los resultados, goles, alineaciones y la clasificación que falten salen de Opta en la misma pasada (y solos al acabar cada partido)" },
           { que: "Datos de Wyscout", es: "Baja sólo lo cambiado (equipos con un partido jugado que falta y jugadores de quien ha jugado) y lo publica. «Desde cero» lo baja todo" },
           { que: "Hasta qué jornada (Wyscout)", es: "Jornada completa, último partido del Castilla que hay, partidos que faltan y cómo fue la última pasada" },
           { que: "Análisis del partido", es: "El partido elegido (por defecto, el último jugado) en todas las secciones que lo leen, y su vídeo. «Sólo el vídeo» rehace sólo el vídeo" },

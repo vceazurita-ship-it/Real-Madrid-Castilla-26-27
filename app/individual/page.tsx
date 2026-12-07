@@ -1924,7 +1924,7 @@ function LineaMinutos({ rinde }: { rinde?: Rinde }) {
   return (
     <span
       className="whitespace-nowrap text-xs tabular-nums text-white/70"
-      title={`${rinde.minutos}′ de ${rinde.posibles}′ posibles (${pct} %) · minutos de Valoraciones (BeSoccer, 90′ por partido); el Dashboard de plantilla cuenta los de Wyscout`}
+      title={`${rinde.minutos}′ de ${rinde.posibles}′ posibles (${pct} %) · minutos de Valoraciones (Opta, 90′ por partido); el Dashboard de plantilla cuenta los de Wyscout`}
     >
       <span className="font-semibold text-white/85">{rinde.minutos}′</span> de {rinde.posibles}′ · Valoraciones
     </span>
@@ -4402,7 +4402,7 @@ export default function IndividualPage() {
                     <div className="mt-1 space-y-1.5 pl-5">
                       {posiblesValoraciones > 0 && (
                         <p>
-                          «scout», la nota de su ficha de scout · «media últ. 3 partidos», la nota media de sus 3 últimos partidos en Valoraciones (con menos de 4 partidos con nota en la temporada, «tend.»); las dos notas, de 0 a 10, más es mejor · «810′ de {posiblesValoraciones}′ · Valoraciones», sus minutos de los posibles en Valoraciones (BeSoccer; la misma cuenta que el Dashboard de plantilla, que pone primero los de Wyscout). Sin minutos, la línea no sale.
+                          «scout», la nota de su ficha de scout · «media últ. 3 partidos», la nota media de sus 3 últimos partidos en Valoraciones (con menos de 4 partidos con nota en la temporada, «tend.»); las dos notas, de 0 a 10, más es mejor · «810′ de {posiblesValoraciones}′ · Valoraciones», sus minutos de los posibles en Valoraciones (Opta; la misma cuenta que el Dashboard de plantilla, que pone primero los de Wyscout). Sin minutos, la línea no sale.
                         </p>
                       )}
                       <p>

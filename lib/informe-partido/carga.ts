@@ -398,6 +398,7 @@ function cronicaDe(informe: InformeEquipo | null, partido: PartidoNuestro | null
   return {
     goles,
     estructura: suOnce?.estructura ?? "",
+    ...(suOnce?.origen ? { origenOnce: suOnce.origen } : {}),
     onceReal,
     acierto,
     avisoOnce: avisoOnce || undefined,

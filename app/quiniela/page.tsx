@@ -2563,7 +2563,7 @@ function BarraVed({ texto }: { texto?: string }) {
   const total = ved.v + ved.e + ved.d;
 
   return (
-    <span className="inline-flex items-center gap-1.5" title={`${ved.v} ganados, ${ved.e} empatados y ${ved.d} perdidos (BeSoccer)`}>
+    <span className="inline-flex items-center gap-1.5" title={`${ved.v} ganados, ${ved.e} empatados y ${ved.d} perdidos (BeSoccer y Opta)`}>
       {total > 0 ? (
         <span aria-hidden className="flex h-2 w-14 overflow-hidden rounded-full bg-white/[0.08]">
           <span className="h-full bg-emerald-400" style={{ width: `${(ved.v / total) * 100}%` }} />
@@ -2618,7 +2618,7 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
         {liga?.puesto ? (
           <span
             className="whitespace-nowrap text-[12px] font-semibold tabular-nums text-white/70"
-            title={`${liga.puesto}.º de la liga con ${liga.puntos ?? 0} puntos (BeSoccer)`}
+            title={`${liga.puesto}.º de la liga con ${liga.puntos ?? 0} puntos (BeSoccer y Opta)`}
           >
             {liga.puesto}.º
           </span>

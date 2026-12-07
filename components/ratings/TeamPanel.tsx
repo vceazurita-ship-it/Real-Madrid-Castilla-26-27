@@ -1219,7 +1219,7 @@ export function TeamPanel({
           <ul className="mt-1.5 space-y-0.5 leading-relaxed">
             <li><b>Media (n)</b>: media sobre 0-10, más es mejor, con su número de notas. <b>Pond.</b>: media por minutos.</li>
             <li><b>Forma</b>: sus 5 últimos partidos. <b>Tend.</b>: 3 últimas frente a las 3 anteriores (con menos de 8 notas, «tend.»).</li>
-            <li><b>G+A</b> vacío: ninguno. <b>Min</b>: minutos de Valoraciones (90′ por partido completo, de BeSoccer); por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout.</li>
+            <li><b>G+A</b> vacío: ninguno. <b>Min</b>: minutos de Valoraciones (90′ por partido completo, de Opta); por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout.</li>
             <li><b>Ir a</b>: su ficha a la vista; vídeos, seguimiento y comparativa en «Más», con él ya elegido.</li>
           </ul>
         </details>

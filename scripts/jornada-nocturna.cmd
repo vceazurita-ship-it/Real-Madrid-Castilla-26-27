@@ -123,11 +123,13 @@ if "%SALIDA_CURL%"=="60" (
   goto :limpieza
 )
 
+rem  07/12/2026: si BeSoccer no contesta bien YA NO se para la pasada. Desde el
+rem  02/12 sirve una pagina antirrobots y media noche (informe de rivales y
+rem  goles con Opta, video de Opta, clips...) no depende de el. Sus pasos
+rem  fallan solos con su aviso y no suben nada vacio.
 if not "%CODIGO_BESOCCER%"=="200" (
-  echo BESOCCER NO CONTESTA BIEN ^(HTTP %CODIGO_BESOCCER%^). Se reintenta en la siguiente pasada. >> "%LOG%"
-  echo BESOCCER NO CONTESTA BIEN ^(HTTP %CODIGO_BESOCCER%^). Se reintentara.
-  if defined PEDIDO call node scripts\peticion-nocturna.cjs --hecho rivales "BeSoccer no contesta bien (HTTP %CODIGO_BESOCCER%)" --fallo >> "%LOG%" 2>&1
-  goto :limpieza
+  echo AVISO: BESOCCER NO CONTESTA BIEN ^(HTTP %CODIGO_BESOCCER%^): se sigue con lo que no depende de el. >> "%LOG%"
+  echo AVISO: BeSoccer no contesta bien ^(HTTP %CODIGO_BESOCCER%^); se sigue con lo demas.
 )
 
 curl -s -o NUL --max-time 20 https://script.google.com/ 2>NUL
@@ -140,7 +142,7 @@ if errorlevel 60 (
   goto :limpieza
 )
 
-echo Red correcta: BeSoccer responde 200 y la hoja es alcanzable. >> "%LOG%"
+echo Red correcta: la hoja es alcanzable ^(BeSoccer: HTTP %CODIGO_BESOCCER%^). >> "%LOG%"
 
 rem --- 1. resultados, goleadores y alineaciones de los rivales ---
 if defined SOLO if not defined HACER_1 (
@@ -156,6 +158,21 @@ if errorlevel 1 (
   set "HUBO_FALLO=1"
 )
 :tras_1
+
+rem --- 1a. lo que BeSoccer no deja leer, de Opta (07/12/2026) ---
+rem
+rem  BeSoccer sirve una pagina antirrobots desde el 02/12. Los partidos de
+rem  liga que el informe de rivales tiene sin jugar y Opta ya da por jugados
+rem  (directo y repaso de la manana) entran con su marcador, goles, once y la
+rem  clasificacion recalculada, en el mismo formato. Si BeSoccer vuelve, el
+rem  paso 1 lo rehace con lo suyo y aqui no queda nada que anadir. El vigia lo
+rem  lanza tambien al acabar cada partido. Si falla, solo se avisa.
+echo. >> "%LOG%"
+echo --- Informe de rivales: lo que falta, de Opta --- >> "%LOG%"
+call node scripts\rivals-informe-opta.cjs --escribir >> "%LOG%" 2>&1
+if errorlevel 1 (
+  echo AVISO: rivals-informe-opta ha fallado ^(codigo !errorlevel!^); el informe se queda como estaba >> "%LOG%"
+)
 
 rem --- 1b. los goles de la liga por minuto y la tipologia de los nuestros ---
 rem
@@ -250,11 +267,21 @@ curl -s -m 180 -o NUL -w "HTTP %%{http_code}" https://rmcf-castilla.onrender.com
 echo. >> "%LOG%"
 rem  Valoraciones: minutos, titulares, goles, asistencias y tarjetas de cada
 rem  partido jugado (y el partido, si no estaba). Las notas no se tocan.
+rem  07/12/2026: de Opta (BeSoccer sirve antirrobots desde el 02/12). Si Opta
+rem  no tiene ningun partido (codigo 2), BeSoccer de reserva.
 echo. >> "%LOG%"
-echo --- Valoraciones con los datos de BeSoccer --- >> "%LOG%"
-call node scripts\valoraciones-besoccer.mjs --escribir >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo FALLO en valoraciones-besoccer ^(codigo !errorlevel!^) >> "%LOG%"
+echo --- Valoraciones con los datos de Opta --- >> "%LOG%"
+call node scripts\valoraciones-opta.mjs --escribir >> "%LOG%" 2>&1
+set "COD_VAL=!errorlevel!"
+if "!COD_VAL!"=="2" (
+  echo Opta sin partidos: valoraciones con BeSoccer de reserva >> "%LOG%"
+  call node scripts\valoraciones-besoccer.mjs --escribir >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo FALLO en valoraciones-besoccer ^(codigo !errorlevel!^) >> "%LOG%"
+    set "HUBO_FALLO=1"
+  )
+) else if not "!COD_VAL!"=="0" (
+  echo FALLO en valoraciones-opta ^(codigo !COD_VAL!^) >> "%LOG%"
   set "HUBO_FALLO=1"
 )
 :tras_3

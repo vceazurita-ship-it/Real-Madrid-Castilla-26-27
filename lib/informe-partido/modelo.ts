@@ -311,6 +311,8 @@ export type Cronica = {
   estructura: string;
   /** Su once de verdad, colocado por líneas. */
   onceReal: JugadorRival[];
+  /** "opta" si su once salió de Opta (BeSoccer no dejaba leer, 07/12/2026). */
+  origenOnce?: "opta";
   /** El once previsto frente al real: sólo si había uno marcado. */
   acierto: { acertados: number; total: number; noSalieron: string[]; sorpresas: string[] } | null;
   /** Si su once no se sostiene (dos porteros, un expulsado que no sale), el aviso para el analista; entonces `acierto` es null. */
