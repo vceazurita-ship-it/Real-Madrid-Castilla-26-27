@@ -84,14 +84,16 @@ export type PruebasReloj = {
   difAncho: number;
   saque: Record<string, { enSuMitad: number; de: number; velMediana: number }>;
   jugadoresFuera: { parte: number; nombre: string; err: number; n: number }[];
-  coherenciaPosesion: number;
+  /** null sin Hudl (07/12/2026): la posesión sale de Opta y compararla consigo misma no prueba nada. */
+  coherenciaPosesion: number | null;
+  sinHudl?: boolean;
   sensibilidad: Record<"menos2" | "cero" | "mas2", { con: number; sin: number; brecha: number }>;
 };
 
 export type Controles = {
   odometro?: { tolerancia: number; peor: number; jugadores: { playerId: string; nombre: string; dif: number }[] };
   rango?: { fuera: { nombre: string; por90: number }[] };
-  cambiosOpta?: { n: number; conOpta: number; pct: number | null };
+  cambiosOpta?: { n: number; conOpta: number; pct: number | null; sinHudl?: boolean };
   brecha?: { n: number; mediana: number | null; ic90: [number, number] | null; aFavor: number };
   secuencias?: { n: number; dudosas: number; videoExacto: number };
   acciones?: { carreras: number; conBalonPct: number | null; clasificadas: number; perdidasConBalon: number; perdidas: number };
@@ -170,6 +172,12 @@ export type PartidoCondicional = {
   hecho: string;
   version: number;
   fuentes: Record<string, string>;
+  /**
+   * De dónde salen balón en juego, posesiones y ABP (07/12/2026): «hudl» (lo normal)
+   * u «opta» mientras Hudl no tenga el partido (se rehace solo cuando llega).
+   * Sin el campo (partidos de antes), «hudl».
+   */
+  momentosDe?: "opta" | "hudl";
   relojes: { gpsOpta: RelojGpsOpta[]; optaHudl: Record<string, { s: number; cuadran: number; n: number; alAzar?: number }>; pruebas?: PruebasReloj };
   /** Controles fuera del ajuste (03/12/2026, auditoría). */
   controles?: Controles;
@@ -199,7 +207,7 @@ export type ResumenPartido = {
   transDefHmld: number | null;
   jugadores?: Record<string, { min: number; m: number; mMin: number; hsr: number; hmld?: number; sprints: number; vmax: number; nombre?: string; acc?: AccTemporada }>;
 };
-export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string; resumen?: ResumenPartido };
+export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string; resumen?: ResumenPartido; carpeta?: string; /** 07/12/2026: «opta» mientras Hudl no tenga el partido. */ momentos?: "opta" | "hudl" };
 export type IndiceCondicional = { partidos: FilaIndice[] };
 
 export const HX = 16;

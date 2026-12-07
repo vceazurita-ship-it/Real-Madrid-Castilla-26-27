@@ -240,7 +240,7 @@ function Cabecera({ p, sub, derecha }: { p: PartidoCondicional; sub: string; der
         <div style={{ fontSize: 16, color: C.suave, marginTop: 2 }}>
           {fechaLarga(p.fecha)}
           {p.campo ? ` · ${p.campo}` : ""}
-          {fechaLarga(p.fecha) || p.campo ? " · " : ""}GPS Catapult 10 Hz + Opta + Hudl, sincronizados al segundo
+          {fechaLarga(p.fecha) || p.campo ? " · " : ""}{p.momentosDe === "opta" ? "GPS Catapult 10 Hz + Opta, sincronizados al segundo (Hudl, pendiente)" : "GPS Catapult 10 Hz + Opta + Hudl, sincronizados al segundo"}
         </div>
       </div>
       {derecha}

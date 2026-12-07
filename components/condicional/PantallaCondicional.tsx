@@ -17,9 +17,10 @@
 | cada gráfico lleva su lectura táctica.
 */
 
+import { ProcesarAhora } from "@/components/condicional/ProcesarAhora";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, CheckCircle2, Clapperboard, ClipboardList, Film, Flame, Gauge, Grid3x3, Map as MapaIcono, PieChart, Presentation, Rocket, ShieldCheck, Swords, Target, Timer, TrendingUp, Users, XCircle, Zap } from "lucide-react";
+import { Activity, CheckCircle2, Clapperboard, ClipboardList, Film, Flame, Gauge, Grid3x3, Hourglass, Map as MapaIcono, PieChart, Presentation, Rocket, ShieldCheck, Swords, Target, Timer, TrendingUp, Users, XCircle, Zap } from "lucide-react";
 
 import { EnlacesJugador, hrefJugador } from "@/components/individual/EnlacesJugador";
 
@@ -130,6 +131,8 @@ export function PantallaCondicional() {
               lead="El GPS de cada jugador, décima a décima, repartido por lo que pasaba en el partido: con balón, sin balón, transiciones, ABP y juego detenido. GPS, Opta y Hudl van sincronizados al segundo, y se comprueba en cada partido."
               aside={partidos.length ? <Jornadas partidos={partidos} actual={partidoId} elige={setElegido} /> : null}
             />
+            {/* 07/12/2026 (el analista): lanzarlo desde la app sin esperar a la pasada automática. */}
+            <ProcesarAhora />
             {cargando && !indice && !partidoId ? (
               <Esperando titulo="Condicional" />
             ) : !partidoId ? (
@@ -385,6 +388,7 @@ function Cabecera({ p, otros }: { p: PartidoCondicional; otros: FilaIndice[] }) 
             Relojes comprobados (±{fmt(err, 1)} m) · cómo se calcula ›
           </EnlaceVista>
         )}
+        {p.momentosDe === "opta" && <MomentosDeOpta />}
         {fuera.length > 0 && (
           <span className="text-[#D95F02]" title={fuera.map((j) => `${j.nombre}: ${coma(j.motivo)}`).join(" · ")}>
             Fuera de las cuentas: {fuera.map((j) => `${j.nombre}${j.motivo ? ` (${coma(j.motivo)})` : ""}`).join(" · ")}. Su GPS no es fiable en este partido: no entra en medias, rankings ni mapas.
@@ -2130,10 +2134,21 @@ function Bandas({ p, j }: { p: PartidoCondicional; j: JugadorCondicional }) {
 /* ------------------------------------------------------------------ */
 
 /* Una prueba con su marca: verde si pasa, roja si no. */
-function Prueba({ ok, titulo, children }: { ok: boolean; titulo: string; children: ReactNode }) {
+/* La línea ámbar (07/12/2026), con el estilo de components/ui/PendienteFuente.tsx: los momentos salen de Opta hasta que llegue Hudl. */
+function MomentosDeOpta({ className = "" }: { className?: string }) {
+  return (
+    <p className={`flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-2.5 py-1.5 text-[12px] leading-snug text-amber-200/90 ${className}`} role="note" data-export-hide>
+      <Hourglass size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+      <span className="min-w-0">Momentos del juego sacados de Opta: pendiente de Hudl, se actualiza solo cuando llegue.</span>
+    </p>
+  );
+}
+
+function Prueba({ ok, titulo, children, sinDato = false }: { ok: boolean; titulo: string; children: ReactNode; sinDato?: boolean }) {
   return (
     <li className="flex gap-2">
-      {ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" style={{ color: VERDE }} aria-label="Pasa" /> : <XCircle size={16} className="mt-0.5 shrink-0" style={{ color: ROJO }} aria-label="No pasa" />}
+      {/* sinDato (07/12/2026): la prueba no se puede hacer todavía (sin Hudl); ni pasa ni falla. */}
+      {sinDato ? <Hourglass size={16} className="mt-0.5 shrink-0 text-amber-300" aria-label="Sin Hudl todavía" /> : ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" style={{ color: VERDE }} aria-label="Pasa" /> : <XCircle size={16} className="mt-0.5 shrink-0" style={{ color: ROJO }} aria-label="No pasa" />}
       <span>
         <b className="text-white">{titulo}</b> {children}
       </span>
@@ -2184,14 +2199,16 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
   const h = p.relojes.optaHudl;
   const pr = p.relojes.pruebas;
   const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const hudl = Object.values(h);
+  const hudl = Object.values(h ?? {});
+  /* 07/12/2026: sin Hudl todavía, los momentos salen de Opta; sus pruebas con Hudl se marcan «sin Hudl» y no cuentan. */
+  const sinHudl = p.momentosDe === "opta";
   const relojOk = [r1, r2].every((r) => r.ok);
-  const hudlOk = hudl.every((x) => x.cuadran >= 70);
+  const hudlOk = sinHudl || hudl.every((x) => x.cuadran >= 70);
   const fuera = p.jugadores.filter((j) => j.jugo && !j.fiable);
   const conGps = p.jugadores.filter((j) => j.jugo).length;
   const fiable = relojOk && hudlOk;
   const ct = p.controles;
-  const azares = Object.values(h).map((x) => x.alAzar).filter((x): x is number => x != null);
+  const azares = hudl.map((x) => x.alAzar).filter((x): x is number => x != null);
   const hudlAzar = azares.length ? Math.max(...azares) : null;
   const eq = mediaEquipo(p.jugadores, "total");
   /* La base de las medidas (04/12/2026, expertos): «Hoy, X jugadores, Y minutos». */
@@ -2207,11 +2224,11 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
     ? [
         pr.centros <= 4 && pr.difLargo <= 4 && pr.difAncho <= 4,
         ...Object.values(pr.saque).map((sq) => sq.enSuMitad >= sq.de - 1 && sq.velMediana < 8),
-        pr.coherenciaPosesion >= 80,
+        ...(pr.coherenciaPosesion != null ? [pr.coherenciaPosesion >= 80] : []),
         !pr.jugadoresFuera.length,
         Math.sign(pr.sensibilidad.menos2.brecha) === Math.sign(pr.sensibilidad.mas2.brecha),
         ...(ct?.odometro ? [ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5)] : []),
-        ...(ct?.cambiosOpta?.pct != null ? [ct.cambiosOpta.pct >= 80] : []),
+        ...(ct?.cambiosOpta?.pct != null && !ct.cambiosOpta.sinHudl ? [ct.cambiosOpta.pct >= 80] : []),
         ...(hudlAzar != null ? [hudlAzar < 20] : []),
         ...(ct?.rango ? [!ct.rango.fuera.length] : []),
         ...(ct?.secuencias ? [ct.secuencias.dudosas / Math.max(1, ct.secuencias.n) < 0.1] : []),
@@ -2229,12 +2246,12 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
         <p className="text-base font-semibold text-white sm:text-lg">
           {fiable ? "Confianza alta: las conclusiones de este partido se pueden usar." : "Alguna prueba no pasa: este partido no se debería usar."}
           <span className="block text-sm font-normal text-white/60">
-            {3 + pasan.filter(Boolean).length} de {3 + pasan.length} comprobaciones pasan{fuera.length ? `; ${fuera.length} ${fuera.length === 1 ? "jugador queda" : "jugadores quedan"} fuera de las cuentas` : ""}.
+            {(sinHudl ? 2 : 3) + pasan.filter(Boolean).length} de {(sinHudl ? 2 : 3) + pasan.length} comprobaciones pasan{sinHudl ? " (las de Hudl, cuando llegue)" : ""}{fuera.length ? `; ${fuera.length} ${fuera.length === 1 ? "jugador queda" : "jugadores quedan"} fuera de las cuentas` : ""}.
           </span>
           {/* 05/12/2026 (expertos): el semáforo, una luz por comprobación (las tres que importan primero). */}
           <span className="mt-1.5 flex flex-wrap gap-1" aria-hidden>
             {[relojOk, hudlOk, campoFiable.length > 0, ...pasan].map((ok, i) => (
-              <span key={i} className={`h-2.5 w-5 rounded-full ${i === 2 ? "mr-1.5" : ""}`} style={{ background: ok ? VERDE : ROJO }} />
+              <span key={i} className={`h-2.5 w-5 rounded-full ${i === 2 ? "mr-1.5" : ""}`} style={{ background: i === 1 && sinHudl ? "#FBBF24" : ok ? VERDE : ROJO }} />
             ))}
           </span>
         </p>
@@ -2253,10 +2270,16 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
             Donde Opta pone una acción, el GPS pone al jugador a {fmt(Math.max(r1.err, r2.err), 1)} m.
             <Medidor valor={Math.max(r1.err, r2.err)} umbral={8} max={12} unidad="m" mejorAbajo />
           </Prueba>
-          <Prueba ok={hudlOk} titulo="El vídeo y los datos van a la misma hora.">
-            Hudl y Opta coinciden (±3 s) en el {Math.min(...hudl.map((x) => x.cuadran))} % de las acciones.
-            <Medidor valor={Math.min(...hudl.map((x) => x.cuadran))} umbral={70} max={100} unidad="%" />
-          </Prueba>
+          {sinHudl ? (
+            <Prueba ok sinDato titulo="Sin Hudl todavía.">
+              Los momentos del juego salen de Opta; esta prueba (Hudl frente a Opta) se hará cuando Hudl tenga el partido. No cuenta como fallo.
+            </Prueba>
+          ) : (
+            <Prueba ok={hudlOk} titulo="El vídeo y los datos van a la misma hora.">
+              Hudl y Opta coinciden (±3 s) en el {Math.min(...hudl.map((x) => x.cuadran))} % de las acciones.
+              <Medidor valor={Math.min(...hudl.map((x) => x.cuadran))} umbral={70} max={100} unidad="%" />
+            </Prueba>
+          )}
           <Prueba ok={campoFiable.length > 0} titulo={`${campoFiable.length} de ${campoConGps} jugadores de campo con GPS fiable${hayPortero ? "; el portero, aparte" : ""}.`}>
             {fuera.length ? (
               <>
@@ -2293,9 +2316,15 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
                 {sq.enSuMitad} de {sq.de} en su campo y parados ({fmt(sq.velMediana, 1)} km/h), como en un saque de verdad.
               </Prueba>
             ))}
-            <Prueba ok={pr.coherenciaPosesion >= 80} titulo="Opta y Hudl dicen lo mismo:">
-              cuando uno de los nuestros toca el balón, Hudl dice que el balón es nuestro el {fmt(pr.coherenciaPosesion, 1)} % de las veces.
-            </Prueba>
+            {pr.coherenciaPosesion == null ? (
+              <Prueba ok sinDato titulo="Opta y Hudl dicen lo mismo:">
+                sin Hudl todavía (la posesión sale de las mismas acciones de Opta); no cuenta como fallo.
+              </Prueba>
+            ) : (
+              <Prueba ok={pr.coherenciaPosesion >= 80} titulo="Opta y Hudl dicen lo mismo:">
+                cuando uno de los nuestros toca el balón, Hudl dice que el balón es nuestro el {fmt(pr.coherenciaPosesion, 1)} % de las veces.
+              </Prueba>
+            )}
             <Prueba ok={!pr.jugadoresFuera.length} titulo={`${conGps - pr.jugadoresFuera.length} de ${conGps} jugadores cuadran con sus acciones`}>
               {pr.jugadoresFuera.length ? `(se apartan ${pr.jugadoresFuera.map((x) => `${x.nombre}, ${fmt(x.err, 1)} m`).join("; ")})` : "(ninguno se aparta del resto)"}.
             </Prueba>
@@ -2308,7 +2337,7 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
                 el odómetro de cada GPS y su velocidad dan lo mismo con un {fmt(Math.abs(ct.odometro.peor), 1)} % de diferencia en el peor caso (tope: 3 %, el portero 5 %; si no, el jugador queda fuera).
               </Prueba>
             )}
-            {ct?.cambiosOpta?.pct != null && (
+            {ct?.cambiosOpta?.pct != null && !ct.cambiosOpta.sinHudl && (
               <Prueba ok={ct.cambiosOpta.pct >= 80} titulo="Los robos y pérdidas los confirma Opta:">
                 {ct.cambiosOpta.conOpta} de {ct.cambiosOpta.n} cambios de posesión de Hudl tienen una acción del nuevo dueño en Opta en esos segundos ({ct.cambiosOpta.pct} %; por debajo del 60 % no se publica).
               </Prueba>
@@ -2344,21 +2373,22 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
       {/* Las dos listas a todo el ancho y abiertas: nada de columnas vacías. */}
       <details open className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="Qué es cada momento">
         <summary className="cursor-pointer text-sm font-semibold text-white">Qué es cada momento</summary>
+        {sinHudl && <MomentosDeOpta className="mt-3" />}
         <ul className="mt-3 grid gap-x-6 gap-y-2 text-sm text-white/70 md:grid-cols-2">
           <li>
-            <b className="text-white">Balón en juego ({fmt(p.equipo.enJuegoMin)}′):</b> desde que se pone en juego hasta que sale o se para, como lo etiqueta Hudl. Incluye la jugada viva que sigue a un saque de esquina, falta o banda (eso es el ABP).<VerEn ir={ir} ancla="pulso" texto="el pulso" />
+            <b className="text-white">Balón en juego ({fmt(p.equipo.enJuegoMin)}′):</b> desde que se pone en juego hasta que sale o se para, {sinHudl ? "según el evento a evento de Opta (de cada saque a la falta, el córner, el fuera de juego o 1,5 s después de la última acción antes de un saque de banda o de puerta)" : "como lo etiqueta Hudl"}. Incluye la jugada viva que sigue a un saque de esquina, falta o banda (eso es el ABP).<VerEn ir={ir} ancla="pulso" texto="el pulso" />
           </li>
           <li>
             <b className="text-white">Parado o fuera:</b> el resto: balón fuera, faltas, cambios, celebraciones. Ahí también se corre (se ve en gris).
           </li>
           <li>
-            <b className="text-white">Con balón / sin balón:</b> la posesión de cada equipo según Hudl.{f ? ` Con balón, ${fmt((f.ataqueOrg ?? 0) + (f.transOf ?? 0) + (f.abpOf ?? 0))}′; sin balón, ${fmt((f.defensaOrg ?? 0) + (f.transDef ?? 0) + (f.abpDef ?? 0))}′.` : ""}<VerEn ir={ir} ancla="fases" texto="el reloj de fases" />
+            <b className="text-white">Con balón / sin balón:</b> la posesión de cada equipo según {sinHudl ? "Opta (el equipo de la última acción con el balón)" : "Hudl"}.{f ? ` Con balón, ${fmt((f.ataqueOrg ?? 0) + (f.transOf ?? 0) + (f.abpOf ?? 0))}′; sin balón, ${fmt((f.defensaOrg ?? 0) + (f.transDef ?? 0) + (f.abpDef ?? 0))}′.` : ""}<VerEn ir={ir} ancla="fases" texto="el reloj de fases" />
           </li>
           <li>
             <b className="text-white">Transición:</b> los {p.reglas.transicion} primeros segundos tras robar o perder con el balón en juego, si la nueva posesión dura 3 s o más (un despeje que vuelve no cuenta).{f ? ` ${fmt(f.transOf ?? 0, 1)}′ tras robar y ${fmt(f.transDef ?? 0, 1)}′ tras perder.` : ""}<VerEn ir={ir} ancla="diez" texto="los 10 segundos" />
           </li>
           <li>
-            <b className="text-white">ABP a favor / en contra:</b> la jugada viva de un saque de esquina, falta o banda, como la etiqueta Hudl.{f ? ` ${fmt(f.abpOf ?? 0, 1)}′ a favor y ${fmt(f.abpDef ?? 0, 1)}′ en contra.` : ""}
+            <b className="text-white">ABP a favor / en contra:</b> la jugada viva de un saque de esquina, falta o banda, {sinHudl ? "sacada de Opta hasta que toca el otro equipo (faltas, sólo las del último tercio, como las etiqueta Hudl)" : "como la etiqueta Hudl"}.{f ? ` ${fmt(f.abpOf ?? 0, 1)}′ a favor y ${fmt(f.abpDef ?? 0, 1)}′ en contra.` : ""}
           </li>
           <li>
             <b className="text-white">Ataque y defensa organizados:</b> lo demás con balón o sin balón.{f ? ` ${fmt(f.ataqueOrg ?? 0)}′ y ${fmt(f.defensaOrg ?? 0)}′; las seis fases suman ${fmt(enFases)}′ de ${fmt(p.equipo.enJuegoMin)}′ en juego.` : ""}
@@ -2416,7 +2446,7 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
               <b className="text-white">Opta ↔ Hudl, {parte}.ª parte.</b> Desfase de {fmt(x.s, 1)} s; el {x.cuadran} % de {x.n} acciones a ±3 s de su etiqueta en Hudl.
             </li>
           ))}
-          <li><b className="text-white">De dónde sale cada dato:</b> el CSV en bruto de Catapult de cada jugador (10 por segundo): distancia de «Odometer», velocidad de «Velocity», aceleración de «Acceleration», posición de «Latitude»/«Longitude» y calidad de «HDOP», «#Sats» y «Positional Quality (%)». Posesiones, balón en juego y ABP, del timeline de Hudl; acciones con balón, de Opta. Minutos: los del GPS, con descuento (Opta redondea a 90).</li>
+          <li><b className="text-white">De dónde sale cada dato:</b> el CSV en bruto de Catapult de cada jugador (10 por segundo): distancia de «Odometer», velocidad de «Velocity», aceleración de «Acceleration», posición de «Latitude»/«Longitude» y calidad de «HDOP», «#Sats» y «Positional Quality (%)». Posesiones, balón en juego y ABP, {sinHudl ? "de Opta mientras Hudl no tenga el partido (se rehace solo cuando llegue)" : "del timeline de Hudl"}; acciones con balón, de Opta. Minutos: los del GPS, con descuento (Opta redondea a 90).</li>
           <li><b className="text-white">HMLD:</b> potencia metabólica de cada décima con el modelo de di Prampero (Osgnach 2010): ES = a/g, EM = √(ES² + 1), CE = (155,4·ES⁵ − 30,4·ES⁴ − 43,3·ES³ + 46,3·ES² + 19,5·ES + 3,6)·EM·1,29 y P = CE·v (m/s). Cuentan los metros de las décimas con P &gt; 25,5 W/kg.</li>
           <li><b className="text-white">GPS fiable:</b> el 90 % de la señal buena (HDOP ≤ 2, 6 satélites o más y calidad posicional de Catapult), dentro del campo el 95 % del tiempo y sin huecos largos. Los porteros van aparte.</li>
         </ul>
