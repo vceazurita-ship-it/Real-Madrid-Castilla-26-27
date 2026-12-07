@@ -1,0 +1,806 @@
+"use client";
+
+/**
+ * INFORME DE ABP OFENSIVO PROPIO (/abp-informe, 07/12/2026).
+ *
+ * Petición del analista: «una sección de ABP que sea informe y que relacione
+ * nuestras acciones, sólo faltas y córner, sacadas en corto y directas,
+ * rematadas, dónde y cómo, xG, transición del rival con remate o no… y lo
+ * comparemos con el resto de filiales de los dos grupos y con la categoría»,
+ * por jornada y por temporada, muy visual y en un PDF a elegir.
+ *
+ * Todo sale de Opta (evento a evento, los 40 equipos de Primera RFEF). Las
+ * cuentas viven en lib/abp-informe/ (calcula.ts, definiciones.ts con los
+ * umbrales medidos, textos.ts con titulares y «Qué hacer»); aquí sólo se
+ * pinta. Bloques, en orden: veredicto, corto frente a directo, dónde cae el
+ * córner directo, faltas, remate, segunda jugada, coste, comparativa y
+ * evolución; al final, las órdenes juntas y el saque a saque.
+ */
+
+import { useEffect, useMemo, useState } from "react";
+import { FileDown, Loader2 } from "lucide-react";
+
+import { C, EstiloInforme } from "@/components/abp-informe/estilo";
+import { ExportarInforme, type BloqueInforme } from "@/components/abp-informe/ExportarInforme";
+import {
+  BarrasEnfrentadas,
+  BulletPercentiles,
+  CalorZonas,
+  DispersionVolumenCalidad,
+  Embudo,
+  EstiloEquipos,
+  EvolucionJornadas,
+  MapaCaida,
+  MapaFaltas,
+  MapaRemates,
+  Reparto,
+  nombreCaida,
+} from "@/components/abp-informe/graficos";
+import { Bloque, Parte, Subtitulo, TablaAcciones, TablaLanzadores, TarjetaClave } from "@/components/abp-informe/piezas";
+import { AbpHeader, Segmented } from "@/components/abp/ui";
+import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { PendienteFuente } from "@/components/ui/PendienteFuente";
+import { Sidebar } from "@/components/ui/sidebar";
+import { Topbar } from "@/components/ui/topbar";
+import { cargaCalendario } from "@/hooks/useCalendario";
+import { useDocsOpta } from "@/hooks/useDocsOpta";
+import { informeDe, metrica, preparaBase, type Informe, type ResumenEquipo, type Tasa } from "@/lib/abp-informe/calcula";
+import { NOMBRE_TIPO, UMBRALES, coma, fechaCorta, nombreEquipo, pct, wilson } from "@/lib/abp-informe/definiciones";
+import { lecturas, textoPeriodo, textoPosicion, type Lectura } from "@/lib/abp-informe/textos";
+import { CUERPO, PRESION } from "@/lib/opta-eventos";
+import { DOCS_OPTA, type TablaOpta } from "@/lib/opta";
+
+type Modo = "filiales" | "categoria";
+
+const VACIA: Lectura = { titular: "", queHacer: [] };
+
+/* ------------------------------------------------------------------ */
+/*  Datos                                                              */
+/* ------------------------------------------------------------------ */
+
+function useInforme(jornada: number | null) {
+  const { docs, cargando } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta]>(
+    DOCS_OPTA.abpEventos,
+    DOCS_OPTA.remates,
+    DOCS_OPTA.partidos,
+    DOCS_OPTA.castillaEventos,
+    DOCS_OPTA.jugadores,
+    DOCS_OPTA.castilla,
+    DOCS_OPTA.castillaPartidos,
+  );
+  const [calendario, setCalendario] = useState<{ jornada: number; cuando: string }[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void cargaCalendario().then((ps) => {
+      if (vivo) setCalendario(ps.map((p) => ({ jornada: p.jornada, cuando: p.cuando })));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos] = docs;
+  const base = useMemo(
+    () => (abp && remates && partidos && calendario ? preparaBase({ abpEventos: abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario }) : null),
+    [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario],
+  );
+  const informe = useMemo(() => (base ? informeDe(base, { jornada }) : null), [base, jornada]);
+  return { informe, cargando: cargando || !calendario, falta: !cargando && (!abp || !remates || !partidos) };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Referencias (filiales o categoría)                                 */
+/* ------------------------------------------------------------------ */
+
+const mediana = (xs: number[]) => {
+  const o = [...xs].sort((a, b) => a - b);
+  if (!o.length) return null;
+  const k = Math.floor(o.length / 2);
+  return o.length % 2 ? o[k] : (o[k - 1] + o[k]) / 2;
+};
+
+/** La referencia de una tasa: la media de las otras filiales o la mediana de la categoría (con muestra). */
+function referencia(equipos: ResumenEquipo[], de: (r: ResumenEquipo) => Tasa, valor: (t: Tasa) => number, modo: Modo): number | null {
+  const minimo = modo === "filiales" ? UMBRALES.minLado : UMBRALES.minTasa;
+  const lista = equipos.filter((e) => !e.nuestro && (modo === "categoria" || e.filial) && de(e).n >= minimo).map((e) => valor(de(e)));
+  if (!lista.length) return null;
+  return modo === "filiales" ? lista.reduce((s, v) => s + v, 0) / lista.length : mediana(lista);
+}
+
+const nombreRef = (modo: Modo) => (modo === "filiales" ? "media de las otras filiales" : "mediana de la categoría");
+
+/* ------------------------------------------------------------------ */
+/*  Bloques                                                            */
+/* ------------------------------------------------------------------ */
+
+function BloqueVeredicto({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: string }) {
+  return (
+    <Bloque id="veredicto" numero={1} etiqueta="Veredicto" lectura={l} hasta={hasta} poblacion="5 filiales y 40 equipos">
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
+          {inf.claves.map((c) => (
+            <TarjetaClave key={c.clave} c={c} />
+          ))}
+        </div>
+      </Parte>
+    </Bloque>
+  );
+}
+
+function BloqueCortoDirecto({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
+  const { corto, directo } = inf.nuestro;
+  const pasos = (t: Tasa) => [
+    { etiqueta: "Córners", n: t.n },
+    { etiqueta: "Rematados", n: t.rematados },
+    { etiqueta: "Con remate a puerta", n: t.aPuerta },
+    { etiqueta: "Con gol", n: t.goles },
+  ];
+  const t100 = (t: Tasa) => (t.n ? (t.transicionesConRemate / t.n) * 100 : 0);
+  const icP = (k: number, n: number) => wilson(k, n);
+  const maxPct = Math.max(0.05, icP(corto.rematados, corto.n)?.[1] ?? 0, icP(directo.rematados, directo.n)?.[1] ?? 0);
+  const maxPuerta = Math.max(0.05, icP(corto.aPuerta, corto.n)?.[1] ?? 0, icP(directo.aPuerta, directo.n)?.[1] ?? 0);
+  const refC = referencia(inf.equipos, (e) => e.corto, (t) => t.pctRematado, modo);
+  const refD = referencia(inf.equipos, (e) => e.directo, (t) => t.pctRematado, modo);
+  const tempo = inf.partido ? inf.nuestroTemporada : null;
+  const notaRem = [
+    refC != null || refD != null ? `${nombreRef(modo)}: ${[refC != null ? `corto ${pct(refC)}` : "", refD != null ? `directo ${pct(refD)}` : ""].filter(Boolean).join(", ")}` : "",
+    tempo ? `temporada: corto ${pct(tempo.corto.pctRematado)}, directo ${pct(tempo.directo.pctRematado)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const lado = (t: "corto" | "directo", l2: "derecha" | "izquierda") => {
+    const as = inf.acciones.filter((a) => a.tipo === t && a.lado === l2);
+    return { n: as.length, k: as.filter((a) => a.rematado).length };
+  };
+  const conLado = (["corto", "directo"] as const).some((t) => (["derecha", "izquierda"] as const).some((l2) => lado(t, l2).n >= UMBRALES.minLado));
+  if (!inf.nuestro.corners.n) return null;
+  return (
+    <Bloque id="cortoDirecto" numero={2} etiqueta="Córner corto frente a directo" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <Subtitulo>Del saque al gol</Subtitulo>
+            <div className="mt-2">
+              <Embudo
+                columnas={[
+                  { titulo: `En corto · ${pct(inf.nuestro.pctCorto)} de los córners`, color: C.corto, pasos: pasos(corto) },
+                  { titulo: "Directo", color: C.directo, pasos: pasos(directo) },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <Subtitulo>Cara a cara</Subtitulo>
+            <div className="mt-2">
+              <BarrasEnfrentadas
+                izq={{ nombre: "En corto", color: C.corto }}
+                der={{ nombre: "Directo", color: C.directo }}
+                filas={[
+                  {
+                    nombre: "Córners rematados (raya: intervalo al 95 %)",
+                    max: maxPct,
+                    izq: corto.n ? { valor: corto.pctRematado, texto: pct(corto.pctRematado), detalle: `${corto.rematados} de ${corto.n}`, ic: corto.ic } : null,
+                    der: directo.n ? { valor: directo.pctRematado, texto: pct(directo.pctRematado), detalle: `${directo.rematados} de ${directo.n}`, ic: directo.ic } : null,
+                    nota: notaRem,
+                  },
+                  {
+                    nombre: "xG por saque",
+                    max: Math.max(0.001, corto.xGPorSaque, directo.xGPorSaque),
+                    izq: corto.n ? { valor: corto.xGPorSaque, texto: coma(corto.xGPorSaque, 3), detalle: corto.n < UMBRALES.minXG ? "muestra corta" : `${coma(corto.xG, 2)} xG` } : null,
+                    der: directo.n ? { valor: directo.xGPorSaque, texto: coma(directo.xGPorSaque, 3), detalle: directo.n < UMBRALES.minXG ? "muestra corta" : `${coma(directo.xG, 2)} xG` } : null,
+                  },
+                  {
+                    nombre: "Con remate a puerta",
+                    max: maxPuerta,
+                    izq: corto.n ? { valor: corto.pctPuerta, texto: pct(corto.pctPuerta), detalle: `${corto.aPuerta} de ${corto.n}`, ic: icP(corto.aPuerta, corto.n) } : null,
+                    der: directo.n ? { valor: directo.pctPuerta, texto: pct(directo.pctPuerta), detalle: `${directo.aPuerta} de ${directo.n}`, ic: icP(directo.aPuerta, directo.n) } : null,
+                  },
+                  {
+                    nombre: "Transiciones del rival con remate, cada 100 saques",
+                    max: Math.max(1, t100(corto), t100(directo)),
+                    izq: corto.n ? { valor: t100(corto), texto: coma(t100(corto), 1), detalle: `${corto.transicionesConRemate} de ${corto.n}` } : null,
+                    der: directo.n ? { valor: t100(directo), texto: coma(t100(directo), 1), detalle: `${directo.transicionesConRemate} de ${directo.n}` } : null,
+                  },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+      </Parte>
+      {conLado && (
+        <Parte>
+          <Subtitulo>Por lado</Subtitulo>
+          {/* En el móvil, dos líneas por lado (la tabla no cabe a 390 px). */}
+          <ul className="mt-2 space-y-2 sm:hidden">
+            {(["derecha", "izquierda"] as const).map((l2) => (
+              <li key={l2} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]">
+                <p className="font-semibold text-white/85">Desde la {l2}</p>
+                {(["corto", "directo"] as const).map((t) => {
+                  const v = lado(t, l2);
+                  if (!v.n) return null;
+                  return (
+                    <p key={t} className="mt-0.5 flex justify-between gap-2 tabular-nums">
+                      <span style={{ color: t === "corto" ? C.corto : C.directo }}>{t === "corto" ? "En corto" : "Directo"}</span>
+                      <span className="whitespace-nowrap text-white/85">{v.n >= UMBRALES.minLado ? `${v.k}/${v.n} rematados · ${pct(v.k / v.n)}` : `${v.n} · muestra corta`}</span>
+                    </p>
+                  );
+                })}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 hidden overflow-x-auto sm:block">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="whitespace-nowrap text-left text-[12px] uppercase tracking-wide text-white/55">
+                  <th className="py-1.5 pr-2 font-semibold">Desde</th>
+                  <th className="px-2 py-1.5 font-semibold" style={{ color: C.corto }}>
+                    En corto
+                  </th>
+                  <th className="py-1.5 pl-2 font-semibold" style={{ color: C.directo }}>
+                    Directo
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {(["derecha", "izquierda"] as const).map((l2) => (
+                  <tr key={l2} className="border-t border-white/10">
+                    <td className="py-1.5 pr-2 text-white/80">La {l2}</td>
+                    {(["corto", "directo"] as const).map((t) => {
+                      const v = lado(t, l2);
+                      return (
+                        <td key={t} className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                          {v.n >= UMBRALES.minLado ? `${v.k}/${v.n} rematados · ${pct(v.k / v.n)}` : v.n ? `${v.n} · muestra corta` : ""}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Parte>
+      )}
+    </Bloque>
+  );
+}
+
+function BloqueCaida({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: string }) {
+  const directos = inf.acciones.filter((a) => a.tipo === "directo");
+  if (!directos.length) return null;
+  const porZona = Object.fromEntries(inf.caidas.map((f) => [f.clave, f.n]));
+  const ROSCA: Record<string, string> = { Inswinger: "Cerrado (hacia la portería)", Outswinger: "Abierto (hacia fuera)", Straight: "Recto" };
+  return (
+    <Bloque id="caida" numero={3} etiqueta="Córner directo: dónde cae" lectura={l} hasta={hasta}>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr]">
+          <div className="min-w-0">
+            <Subtitulo>De la esquina a la caída · todos desde la derecha</Subtitulo>
+            <div className="mt-2">
+              <MapaCaida acciones={directos} porZona={porZona} />
+            </div>
+          </div>
+          <div className="min-w-0 space-y-5">
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px] [&_td.tabular-nums]:whitespace-nowrap">
+                <thead>
+                  <tr className="text-left text-[12px] uppercase tracking-wide text-white/55">
+                    <th className="py-1.5 pr-2 font-semibold">Zona</th>
+                    <th className="px-2 py-1.5 text-right font-semibold">Córners</th>
+                    <th className="px-2 py-1.5 text-right font-semibold">Rematados</th>
+                    <th className="py-1.5 pl-2 text-right font-semibold">xG</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inf.caidas
+                    .filter((f) => f.n > 0)
+                    .map((f) => (
+                      <tr key={f.clave} className="border-t border-white/10">
+                        <td className="py-1.5 pr-2 text-white/85">{nombreCaida(f.clave)}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{f.n}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">
+                          {f.rematados} <span className="text-white/55">({pct(f.rematados / f.n)})</span>
+                        </td>
+                        <td className="py-1.5 pl-2 text-right tabular-nums">
+                          {coma(f.xG, 2)}
+                          {f.goles ? <span className="text-white/60"> · {f.goles} gol{f.goles > 1 ? "es" : ""}</span> : null}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            {inf.roscas.length > 0 && (
+              <div>
+                <Subtitulo>Rosca del envío</Subtitulo>
+                <ul className="mt-1.5 space-y-1 text-[13px]">
+                  {inf.roscas.map((r) => (
+                    <li key={r.clave} className="flex flex-wrap justify-between gap-x-3 border-t border-white/10 pt-1">
+                      <span className="text-white/80">{ROSCA[r.clave] ?? r.clave}</span>
+                      <span className="tabular-nums text-white/85">
+                        {r.n} · {r.rematados} rematados ({pct(r.rematados / r.n)}) · {coma(r.n ? r.xG / r.n : 0, 3)} xG por saque
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </Parte>
+      {inf.lanzadoresCorner.length > 0 && (
+        <Parte>
+          <Subtitulo>Lanzadores de córner (desde la derecha / la izquierda)</Subtitulo>
+          <div className="mt-2">
+            <TablaLanzadores filas={inf.lanzadoresCorner} />
+          </div>
+        </Parte>
+      )}
+    </Bloque>
+  );
+}
+
+function BloqueFaltas({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
+  const r = inf.nuestro;
+  if (!r.faltas.n) return null;
+  const tipos = [
+    { t: r.faltaTiro, nombre: NOMBRE_TIPO.faltaTiro, color: C.tiro, de: (e: ResumenEquipo) => e.faltaTiro },
+    { t: r.faltaCentro, nombre: NOMBRE_TIPO.faltaCentro, color: C.directo, de: (e: ResumenEquipo) => e.faltaCentro },
+    { t: r.faltaCorta, nombre: NOMBRE_TIPO.faltaCorta, color: C.corto, de: (e: ResumenEquipo) => e.faltaCorta },
+  ].filter((x) => x.t.n > 0);
+  return (
+    <Bloque id="faltas" numero={4} etiqueta="Faltas: tiro directo, centro o en corto" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr]">
+          <div className="min-w-0">
+            <Subtitulo>De dónde salen (campo rival)</Subtitulo>
+            <div className="mt-2">
+              <MapaFaltas acciones={inf.acciones} />
+            </div>
+          </div>
+          <div className="min-w-0 space-y-3">
+            {tipos.map(({ t, nombre, color, de }) => {
+              const ref = referencia(inf.equipos, de, (x) => x.pctRematado, modo);
+              return (
+                <div key={nombre} className="rounded-xl border border-white/10 p-3">
+                  <p className="fuente-club text-[16px] font-semibold uppercase tracking-wide" style={{ color }}>
+                    {nombre}
+                  </p>
+                  <p className="mt-1 text-[14px] text-white/85">
+                    <b className="tabular-nums">{t.n}</b> {t.n === 1 ? "falta" : "faltas"} · <b className="tabular-nums">{t.rematados}</b> rematadas ({pct(t.pctRematado)}) · <b className="tabular-nums">{coma(t.xGPorSaque, 3)}</b> xG por saque
+                    {t.goles ? ` · ${t.goles} gol${t.goles > 1 ? "es" : ""}` : ""}
+                  </p>
+                  {t.n < UMBRALES.minTasa ? <p className="text-[12px] text-white/55">Muestra corta</p> : ref != null ? <p className="text-[12px] text-white/55">Rematadas, {nombreRef(modo)}: {pct(ref)}</p> : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Parte>
+      {inf.lanzadoresFalta.length > 0 && (
+        <Parte>
+          <Subtitulo>Lanzadores (tiro directo y centro)</Subtitulo>
+          <div className="mt-2">
+            <TablaLanzadores filas={inf.lanzadoresFalta} conLado={false} />
+          </div>
+        </Parte>
+      )}
+    </Bloque>
+  );
+}
+
+function BloqueRemate({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: string }) {
+  const rs = inf.remates;
+  if (!rs.length) return null;
+  const cuenta = (de: (r: (typeof rs)[number]) => string, orden: string[], nombre: (k: string) => string) =>
+    orden
+      .map((k) => {
+        const ss = rs.filter((r) => de(r) === k);
+        return { etiqueta: nombre(k), n: ss.length, detalle: ss.length ? `${coma(ss.reduce((s, r) => s + r.xG, 0), 2)} xG` : undefined };
+      })
+      .filter((f) => f.n > 0);
+  const cuerpo = cuenta((r) => (CUERPO[r.cuerpo] ? r.cuerpo : "Otro"), ["Head", "Right Foot", "Left Foot", "Otro"], (k) => CUERPO[k] ?? "Otra parte");
+  const presion = cuenta((r) => r.presion, ["High", "Moderate", "Low"], (k) => PRESION[k] ?? k);
+  const entre = cuenta((r) => r.entre, ["0", "1", "2", "3+"], (k) => (k === "0" ? "Nadie entre el balón y la portería" : `${k} ${k === "1" ? "rival" : "rivales"} entre medias`));
+  return (
+    <Bloque id="remate" numero={5} etiqueta="Remate: dónde y cómo" lectura={l} hasta={hasta}>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr]">
+          <div className="min-w-0">
+            <Subtitulo>Cada remate · saque puesto en la derecha</Subtitulo>
+            <div className="mt-2">
+              <MapaRemates remates={rs} />
+            </div>
+          </div>
+          <div className="min-w-0 space-y-4">
+            <Reparto titulo="Con qué" filas={cuerpo} />
+            <Reparto titulo="Presión al rematar" filas={presion} />
+            <Reparto titulo="Rivales entre el balón y la portería" filas={entre} />
+          </div>
+        </div>
+      </Parte>
+      <Parte>
+        <Subtitulo>Zonas de remate: córner y falta</Subtitulo>
+        <div className="mt-2 max-w-2xl">
+          <CalorZonas celdas={inf.calor} />
+        </div>
+      </Parte>
+    </Bloque>
+  );
+}
+
+function Cifra({ valor, texto, detalle }: { valor: string; texto: string; detalle?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-white/10 p-3">
+      <p className="fuente-club text-[32px] font-bold leading-none tabular-nums text-white">{valor}</p>
+      <p className="mt-1 text-[13px] text-white/75">{texto}</p>
+      {detalle && <p className="text-[12px] text-white/55">{detalle}</p>}
+    </div>
+  );
+}
+
+function BloqueSegunda({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
+  const s = inf.segunda;
+  const t = inf.nuestro.todos;
+  const pos = inf.posiciones.pctSegunda;
+  if (!t.n || (!s && !t.segunda)) return null;
+  return (
+    <Bloque id="segunda" numero={6} etiqueta="Segunda jugada" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
+          {s && s.despejes > 0 && <Cifra valor={String(s.despejes)} texto="Despejes del rival tras nuestro saque" detalle="en los 15 s siguientes" />}
+          {s && s.despejes > 0 && <Cifra valor={String(s.recuperados)} texto="Recuperados en su campo en 10 s" detalle={pct(s.recuperados / s.despejes)} />}
+          {s && s.recuperados > 0 && <Cifra valor={String(s.conRemate)} texto="De esas recuperaciones, con remate" />}
+          <Cifra valor={String(t.segunda)} texto="Saques con remate de segunda jugada" detalle={`${t.segunda} de ${t.n} · ${coma(t.xGSegunda, 2)} xG`} />
+        </div>
+      </Parte>
+      {!pos.muestraCorta && pos.valor != null && (
+        <Parte>
+          <p className="text-[14px] text-white/80">
+            Frente a los demás (remates de segunda jugada, sólo Opta): <b>{pct(pos.valor)}</b> de los saques{textoPosicion(pos) ? `, ${textoPosicion(pos)}` : ""}
+            {modo === "filiales" && pos.filiales ? ` (media de las filiales ${pct(pos.filiales.media)})` : pos.categoria ? ` (mediana ${pct(pos.categoria.mediana)})` : ""}.
+          </p>
+        </Parte>
+      )}
+    </Bloque>
+  );
+}
+
+function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
+  const c = inf.coste;
+  if (!c.total.n) return null;
+  const pos = inf.posiciones.transic100;
+  const NOMBRE = { corto: "Córner en corto", directo: "Córner directo", falta: "Falta" } as const;
+  const COLOR = { corto: C.corto, directo: C.directo, falta: C.tiro } as const;
+  const max = Math.max(1, ...c.porTipo.map((x) => (x.n ? (x.transiciones / x.n) * 100 : 0)));
+  return (
+    <Bloque id="coste" numero={7} etiqueta="Coste: la transición del rival" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
+          <Cifra valor={String(c.total.transicionesConRemate)} texto="Saques con remate del rival en 25 s" detalle={`de ${c.total.n} · ${coma(pos.valor ?? 0, 1)} cada 100`} />
+          <Cifra valor={coma(c.total.xGConcedido, 2)} texto="xG en contra en esas transiciones" />
+          <Cifra valor={String(c.total.golesConcedidos)} texto="Goles en contra en esas transiciones" />
+          {c.rivalCruza != null && c.conEventos > 0 && <Cifra valor={String(c.rivalCruza)} texto="Veces que el rival llegó a nuestro campo con el balón (25 s)" detalle={`de ${c.conEventos} saques · ${pct(c.rivalCruza / c.conEventos)}`} />}
+        </div>
+      </Parte>
+      <Parte>
+        <Subtitulo>De qué saque nace (transiciones con remate cada 100 saques)</Subtitulo>
+        <ul className="mt-2 space-y-2">
+          {c.porTipo
+            .filter((x) => x.n > 0)
+            .map((x) => {
+              const v = (x.transiciones / x.n) * 100;
+              return (
+                <li key={x.tipo} className="min-w-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+                    <span style={{ color: COLOR[x.tipo] }} className="font-semibold">
+                      {NOMBRE[x.tipo]}
+                    </span>
+                    <span className="tabular-nums text-white/85">
+                      {coma(v, 1)} <span className="text-white/55">· {x.transiciones} de {x.n}{x.xG > 0 ? ` · ${coma(x.xG, 2)} xG` : ""}{x.goles ? ` · ${x.goles} gol${x.goles > 1 ? "es" : ""}` : ""}{x.n < UMBRALES.minTasa ? " · muestra corta" : ""}</span>
+                    </span>
+                  </div>
+                  <div className="mt-0.5 h-2.5 rounded-sm" style={{ background: C.tinta(0.06) }}>
+                    <div className="h-2.5 rounded-sm" style={{ width: `${(v / max) * 100}%`, background: COLOR[x.tipo] }} />
+                  </div>
+                </li>
+              );
+            })}
+        </ul>
+        {!pos.muestraCorta && textoPosicion(pos) && (
+          <p className="mt-3 text-[13px] text-white/70">
+            Frente a los demás: {textoPosicion(pos)} (menos es mejor){modo === "filiales" && pos.filiales ? `; media de las filiales ${coma(pos.filiales.media, 1)}` : pos.categoria ? `; mediana ${coma(pos.categoria.mediana, 1)}` : ""}.
+          </p>
+        )}
+      </Parte>
+    </Bloque>
+  );
+}
+
+function BloqueComparativa({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
+  const fil = inf.equipos.filter((e) => e.filial).sort((a, b) => Number(b.nuestro) - Number(a.nuestro) || b.corners.n - a.corners.n);
+  const claves = ["xGPP", "pctRematado", "xGPorSaque", "saquesPP", "pctCorto", "pctSegunda", "transic100"] as const;
+  const filas = claves.map((k) => {
+    const m = metrica(k);
+    const validos = inf.equipos.filter((e) => m.casos(e) >= m.minimo && m.valor(e) != null);
+    return {
+      m,
+      pos: inf.posiciones[k],
+      todos: validos.map((e) => m.valor(e) as number),
+      filiales: validos.filter((e) => e.filial && !e.nuestro).map((e) => ({ equipo: e.equipo, valor: m.valor(e) as number })),
+    };
+  });
+  /* Compacto y sin partir: «3/28 · 11 %». */
+  const celda = (t: Tasa) => (t.n ? `${t.rematados}/${t.n} · ${pct(t.pctRematado)}` : "");
+  return (
+    <Bloque id="comparativa" numero={8} etiqueta={modo === "filiales" ? "Comparativa con las filiales" : "Comparativa con la categoría"} lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
+      <div data-export-hide className="flex justify-end">
+        <SelectorModoEquipo />
+      </div>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <Subtitulo>Volumen y calidad</Subtitulo>
+            <div className="mt-2">
+              <DispersionVolumenCalidad equipos={inf.equipos} soloFiliales={modo === "filiales"} />
+            </div>
+            <p className="mt-1 text-[12px] text-white/55">Oro: Castilla · rombo azul: filiales · gris: el resto de la categoría. Las rayas son las medianas de los {inf.equipos.length} equipos.</p>
+          </div>
+          <div className="min-w-0">
+            <Subtitulo>Estilo del córner: en corto o directo</Subtitulo>
+            <div className="mt-2">
+              <EstiloEquipos equipos={inf.equipos} soloFiliales={modo === "filiales"} />
+            </div>
+            <p className="mt-1 text-[12px] text-white/55">Abajo, en corto; arriba, directo. En color las filiales (Castilla con marco oro); en gris el resto. Es estilo: ni mejor ni peor.</p>
+          </div>
+        </div>
+      </Parte>
+      <Parte>
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <Subtitulo>Dónde estamos (franja: del 10 % al 90 % de la categoría)</Subtitulo>
+            <div className="mt-3">
+              <BulletPercentiles filas={filas} />
+            </div>
+          </div>
+          {fil.length > 1 && (
+            <div className="min-w-0">
+              <Subtitulo>Corto frente a directo en las filiales</Subtitulo>
+              {/* En el móvil, una tarjeta por filial: equipo arriba, cifras debajo. */}
+              <ul className="mt-2 space-y-2 sm:hidden">
+                {fil.map((e) => (
+                  <li key={e.teamId} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]" style={e.nuestro ? { background: "color-mix(in srgb, var(--ai-oro) 10%, transparent)" } : undefined}>
+                    <p className="flex justify-between gap-2">
+                      <span className="font-semibold" style={{ color: e.nuestro ? C.oroTexto : undefined }}>
+                        {e.nuestro ? "Castilla" : nombreEquipo(e.equipo)}
+                      </span>
+                      <span className="whitespace-nowrap tabular-nums text-white/70">
+                        {e.corners.n} córners · {pct(e.pctCorto)} en corto
+                      </span>
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap justify-between gap-x-3 tabular-nums">
+                      <span className="whitespace-nowrap">
+                        <span style={{ color: C.corto }}>Corto rem.</span> {celda(e.corto)}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        <span style={{ color: C.directo }}>Directo rem.</span> {celda(e.directo)}
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2 hidden overflow-x-auto sm:block">
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="whitespace-nowrap text-left text-[12px] uppercase tracking-wide text-white/55">
+                      <th className="py-1.5 pr-2 font-semibold">Equipo</th>
+                      <th className="px-1.5 py-1.5 text-right font-semibold">Córn.</th>
+                      <th className="px-1.5 py-1.5 text-right font-semibold">% corto</th>
+                      <th className="px-1.5 py-1.5 text-right font-semibold" style={{ color: C.corto }} title="Córners en corto rematados">
+                        Corto rem.
+                      </th>
+                      <th className="py-1.5 pl-1.5 text-right font-semibold" style={{ color: C.directo }} title="Córners directos rematados">
+                        Directo rem.
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fil.map((e) => (
+                      <tr key={e.teamId} className="border-t border-white/10" style={e.nuestro ? { background: "color-mix(in srgb, var(--ai-oro) 10%, transparent)" } : undefined}>
+                        <td className="py-1.5 pr-2 font-medium" style={{ color: e.nuestro ? C.oroTexto : undefined }}>
+                          {e.nuestro ? "Castilla" : nombreEquipo(e.equipo)}
+                        </td>
+                        <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{e.corners.n}</td>
+                        <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{pct(e.pctCorto)}</td>
+                        <td className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{celda(e.corto)}</td>
+                        <td className="whitespace-nowrap py-1.5 pl-1.5 text-right tabular-nums">{celda(e.directo)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </Parte>
+    </Bloque>
+  );
+}
+
+function BloqueEvolucion({ inf, l }: { inf: Informe; l: Lectura }) {
+  if (inf.partido || inf.evolucion.length < 5) return null;
+  return (
+    <Bloque id="evolucion" numero={9} etiqueta="Evolución por jornada" lectura={l} hasta={`hasta la J${inf.hastaJornada}`} poblacion="5 filiales">
+      <Parte>
+        <EvolucionJornadas puntos={inf.evolucion} />
+      </Parte>
+    </Bloque>
+  );
+}
+
+function BloqueOrdenes({ ls, hasta }: { ls: Record<string, Lectura>; hasta: string }) {
+  const NOMBRES: Record<string, string> = {
+    veredicto: "Veredicto",
+    cortoDirecto: "Corto frente a directo",
+    caida: "Dónde cae",
+    faltas: "Faltas",
+    remate: "Remate",
+    segunda: "Segunda jugada",
+    coste: "Coste",
+    comparativa: "Comparativa",
+    evolucion: "Evolución",
+  };
+  const todas = Object.entries(ls).flatMap(([k, l]) => l.queHacer.map((q) => ({ k, q })));
+  if (!todas.length) return null;
+  return (
+    <Bloque id="ordenes" numero={10} etiqueta="Qué hacer" lectura={{ titular: `${todas.length} ${todas.length === 1 ? "orden" : "órdenes"} para el campo, cada una atada a su dato`, queHacer: [] }} hasta={hasta}>
+      <Parte>
+        <ol className="space-y-2.5">
+          {todas.map(({ k, q }, i) => (
+            <li key={`${k}-${i}`} className="flex gap-3 text-[15px] leading-snug text-white/85">
+              <span className="fuente-club flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[16px] font-bold" style={{ background: C.oro, color: "var(--rmcf-on-gold)" }}>
+                {i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="text-[12px] font-semibold uppercase tracking-wide text-white/55">{NOMBRES[k] ?? k} · </span>
+                {q}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Parte>
+    </Bloque>
+  );
+}
+
+function BloqueAcciones({ inf, hasta, todas, onTodas }: { inf: Informe; hasta: string; todas: boolean; onTodas: () => void }) {
+  if (!inf.acciones.length) return null;
+  const jornadaDe = (p: string) => inf.jornadas.find((j) => j.partido === p)?.jornada ?? null;
+  const lista = [...inf.acciones].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.parte - b.parte || a.segundo - b.segundo);
+  const vistas = todas ? lista : lista.slice(0, 18);
+  return (
+    <Bloque id="acciones" numero={11} etiqueta="Saque a saque" lectura={{ titular: `${inf.acciones.length} córners y faltas, del último partido al primero`, queHacer: [] }} hasta={hasta}>
+      <TablaAcciones acciones={vistas} jornadaDe={jornadaDe} />
+      {!todas && lista.length > vistas.length && (
+        <div data-export-hide>
+          <button type="button" onClick={onTodas} className="rounded-xl border border-white/12 px-3 py-1.5 text-[13px] text-white/75 hover:text-white max-sm:min-h-[44px]">
+            Ver los {lista.length}
+          </button>
+        </div>
+      )}
+    </Bloque>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Pantalla                                                           */
+/* ------------------------------------------------------------------ */
+
+export function InformeAbpOfensivo() {
+  const [jornada, setJornada] = useState<number | null>(null);
+  const [modo, setModo] = useState<Modo>("filiales");
+  const [todas, setTodas] = useState(false);
+  const { informe: inf, cargando, falta } = useInforme(jornada);
+  const ls = useMemo(() => (inf ? lecturas(inf) : null), [inf]);
+  const hasta = inf ? (inf.partido ? `J${inf.partido.jornada}` : `hasta la J${inf.hastaJornada}`) : "";
+
+  const bloques: BloqueInforme[] = useMemo(() => {
+    if (!inf || !ls) return [];
+    const lista: (BloqueInforme & { hay: boolean })[] = [
+      { id: "veredicto", titulo: "Veredicto", hay: inf.nuestro.todos.n > 0 },
+      { id: "cortoDirecto", titulo: "Córner corto frente a directo", hay: inf.nuestro.corners.n > 0 },
+      { id: "caida", titulo: "Córner directo: dónde cae", hay: inf.nuestro.directo.n > 0 },
+      { id: "faltas", titulo: "Faltas", hay: inf.nuestro.faltas.n > 0 },
+      { id: "remate", titulo: "Remate: dónde y cómo", hay: inf.remates.length > 0 },
+      { id: "segunda", titulo: "Segunda jugada", hay: inf.nuestro.todos.n > 0 && (Boolean(inf.segunda) || inf.nuestro.todos.segunda > 0) },
+      { id: "coste", titulo: "Coste: transición del rival", hay: inf.nuestro.todos.n > 0 },
+      { id: "comparativa", titulo: "Comparativa", hay: inf.equipos.length > 2 },
+      { id: "evolucion", titulo: "Evolución por jornada", hay: !inf.partido && inf.evolucion.length >= 5 },
+      { id: "ordenes", titulo: "Qué hacer", hay: Object.values(ls).some((l) => l.queHacer.length > 0) },
+      { id: "acciones", titulo: "Saque a saque", hay: inf.acciones.length > 0 },
+    ];
+    return lista.filter((b) => b.hay).map(({ id, titulo }) => ({ id, titulo }));
+  }, [inf, ls]);
+
+  return (
+    <main className="min-h-screen bg-[#0B0F14] text-white">
+      <div className="flex">
+        <Sidebar />
+        <section className="flex min-w-0 flex-1 flex-col">
+          <Topbar />
+          <div className="abp-informe laminas-quietas min-w-0 px-4 py-6 sm:px-6 lg:px-10">
+            <EstiloInforme />
+            <AbpHeader
+              area="Balón parado"
+              title="Informe de ABP ofensivo"
+              lead="Nuestros córners y faltas a favor, de Opta: en corto o directos, dónde caen, quién remata y con qué peligro, y qué nos cuestan en la transición del rival. Frente a las otras cuatro filiales de los dos grupos y a los 40 equipos de Primera RFEF."
+            />
+            <PendienteFuente fuente="opta" className="mt-3" />
+
+            <div data-export-hide className="mt-4 flex flex-wrap items-center gap-3">
+              <label className="flex min-w-0 items-center gap-2 text-[13px] text-white/70">
+                <span>Periodo</span>
+                <select
+                  value={jornada == null ? "" : String(jornada)}
+                  onChange={(e) => setJornada(e.target.value ? Number(e.target.value) : null)}
+                  className="min-h-[40px] min-w-0 rounded-xl border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[14px] text-white"
+                  disabled={!inf}
+                >
+                  <option value="">{inf ? `Temporada (hasta la J${inf.hastaJornada})` : "Temporada"}</option>
+                  {inf?.jornadas
+                    .slice()
+                    .reverse()
+                    .map((j) => (
+                      <option key={j.partido} value={j.jornada}>
+                        {`J${j.jornada} · ${j.rival} · ${fechaCorta(j.fecha)}`}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <Segmented
+                ariaLabel="Con quién se compara"
+                options={[
+                  { key: "filiales", label: "Filiales (5)" },
+                  { key: "categoria", label: "Categoría (40)" },
+                ]}
+                value={modo}
+                onChange={setModo}
+              />
+              {inf && ls && <ExportarInforme bloques={bloques} titular={ls.veredicto.titular} periodo={textoPeriodo(inf)} hasta={hasta} jornada={inf.partido?.jornada ?? null} antes={(ids) => ids.includes("acciones") && setTodas(true)} />}
+            </div>
+
+            {cargando && !inf && (
+              <p className="mt-8 flex items-center gap-2 text-[14px] text-white/60">
+                <Loader2 size={16} className="animate-spin" aria-hidden /> Leyendo los saques y los remates de Opta…
+              </p>
+            )}
+            {falta && <p className="mt-8 text-[14px] text-white/60">Los datos de Opta de la temporada aún no están en la plataforma: se bajan cada lunes y la mañana siguiente a nuestro partido.</p>}
+
+            {inf && ls && (
+              <div className="mt-5 space-y-5">
+                {inf.partido && inf.nuestro.todos.n < UMBRALES.minTasa && (
+                  <p className="rounded-xl border border-white/10 px-3 py-2 text-[13px] text-white/65" data-export-hide>
+                    Un partido es muestra corta: las tasas van con su recuento y sin puesto; la temporada sale como referencia donde ayuda.
+                  </p>
+                )}
+                <BloqueVeredicto inf={inf} l={ls.veredicto} hasta={hasta} />
+                <BloqueCortoDirecto inf={inf} l={ls.cortoDirecto} hasta={hasta} modo={modo} />
+                <BloqueCaida inf={inf} l={ls.caida} hasta={hasta} />
+                <BloqueFaltas inf={inf} l={ls.faltas} hasta={hasta} modo={modo} />
+                <BloqueRemate inf={inf} l={ls.remate} hasta={hasta} />
+                <BloqueSegunda inf={inf} l={ls.segunda} hasta={hasta} modo={modo} />
+                <BloqueCoste inf={inf} l={ls.coste} hasta={hasta} modo={modo} />
+                <BloqueComparativa inf={inf} l={ls.comparativa ?? VACIA} hasta={hasta} modo={modo} />
+                <BloqueEvolucion inf={inf} l={ls.evolucion} />
+                <BloqueOrdenes ls={ls} hasta={hasta} />
+                <BloqueAcciones inf={inf} hasta={hasta} todas={todas} onTodas={() => setTodas(true)} />
+                <p className="flex items-center gap-1.5 text-[12px] text-white/50">
+                  <FileDown size={13} aria-hidden /> Definiciones y umbrales medidos: botón de ayuda (?) de esta pantalla. Penaltis y saques de banda, fuera.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+

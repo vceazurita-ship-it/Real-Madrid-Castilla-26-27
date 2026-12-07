@@ -1,0 +1,144 @@
+/**
+ * INFORME DE ABP OFENSIVO: MEDIR ANTES DE FIJAR UMBRALES (07/12/2026).
+ *
+ *   node --env-file=.env.local scripts/abp-informe-medir.mjs
+ *
+ * Sólo lectura. Lee los documentos de Opta por `scripts/docs-base.mjs` (el
+ * cliente de lib/datos/cliente.cjs, con la copia en disco por sello: sólo baja
+ * lo que cambió) y saca:
+ *
+ * 1. La distribución de la distancia del primer pase de los córners y de las
+ *    faltas ofensivas (x ≥ 50) de los 40 equipos, separando lo que Opta marca
+ *    «Short», lo que cae dentro del área y lo que cae fuera. Con eso se fijan
+ *    los umbrales de corto / directo de lib/abp-informe/definiciones.ts.
+ * 2. Cómo casan los tiros directos de falta (remates «Direct Free Kick») con
+ *    los saques de abp-eventos (que sólo trae pases).
+ * 3. El tiempo entre el saque y sus remates de la misma secuencia.
+ * 4. Las cifras del Castilla en la temporada con lib/abp-informe (para
+ *    cotejarlas con la pantalla).
+ *
+ * No escribe nada en la base.
+ */
+import { createRequire } from "node:module";
+
+import { leeDocs } from "./docs-base.mjs";
+
+const require = createRequire(import.meta.url);
+require("./cargador-ts.cjs");
+
+const { aObjetos } = require("../lib/opta.ts");
+const { pistaDe, rematesDe, saquesDe, enArea } = require("../lib/opta-eventos.ts");
+
+const CLAVES = ["opta:abp-eventos", "opta:remates", "opta:partidos", "opta:castilla-eventos", "opta:jugadores", "opta:castilla", "castilla:calendario"];
+const docs = await leeDocs(CLAVES);
+for (const k of CLAVES.slice(0, 4)) if (!docs[k]?.cols) throw new Error(`Falta ${k}`);
+
+const pista = pistaDe(aObjetos(docs["opta:jugadores"]), aObjetos(docs["opta:castilla"]));
+const remates = rematesDe(docs["opta:remates"], pista);
+const saques = saquesDe(docs["opta:abp-eventos"], remates, pista);
+
+/* Metros: x × 1,05 y y × 0,68 (campo de 105 × 68). */
+const metros = (s) => Math.hypot((s.finX - s.x) * 1.05, (s.finY - s.y) * 0.68);
+
+const cuantiles = (xs, qs = [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95]) => {
+  const o = [...xs].sort((a, b) => a - b);
+  return Object.fromEntries(qs.map((q) => [`p${Math.round(q * 100)}`, o.length ? +o[Math.min(o.length - 1, Math.floor(q * o.length))].toFixed(1) : null]));
+};
+
+const histograma = (xs, paso = 2.5, tope = 60) => {
+  const cubos = new Map();
+  for (const x of xs) {
+    const k = Math.min(tope, Math.floor(x / paso) * paso);
+    cubos.set(k, (cubos.get(k) ?? 0) + 1);
+  }
+  return [...cubos.entries()].sort((a, b) => a[0] - b[0]).map(([k, n]) => `${String(k).padStart(4)}-${String(k + paso).padEnd(4)} ${"█".repeat(Math.ceil(n / Math.max(1, xs.length / 400)))} ${n}`);
+};
+
+console.log(`Saques deduplicados: ${saques.length} (córners ${saques.filter((s) => s.abp === "corner").length}, faltas ${saques.filter((s) => s.abp === "falta").length})`);
+console.log(`Remates deduplicados: ${remates.length}\n`);
+
+/* ---------- 1. Córners ---------- */
+const corners = saques.filter((s) => s.abp === "corner");
+const cShort = corners.filter((s) => s.rosca === "Short");
+const cNoShort = corners.filter((s) => s.rosca !== "Short");
+const cDentro = cNoShort.filter((s) => enArea(s.finX, s.finY));
+const cFuera = cNoShort.filter((s) => !enArea(s.finX, s.finY));
+console.log("=== CÓRNERS: distancia del primer pase (m) ===");
+console.log(`Short de Opta (${cShort.length}):`, cuantiles(cShort.map(metros)));
+console.log(`No Short y dentro del área (${cDentro.length}):`, cuantiles(cDentro.map(metros)));
+console.log(`No Short y fuera del área (${cFuera.length}):`, cuantiles(cFuera.map(metros)));
+console.log("Histograma de los no Short que caen fuera del área:");
+console.log(histograma(cFuera.map(metros)).join("\n"));
+console.log("Dónde caen los no Short de fuera del área (x de destino):", cuantiles(cFuera.map((s) => s.finX)));
+const cFueraLargos = cFuera.filter((s) => metros(s) >= 20);
+console.log(`  de ellos, a 20 m o más: ${cFueraLargos.length}; x destino`, cuantiles(cFueraLargos.map((s) => s.finX)));
+console.log("Short de Opta que acaban dentro del área:", cShort.filter((s) => enArea(s.finX, s.finY)).length);
+console.log("Histograma de los Short:");
+console.log(histograma(cShort.map(metros)).join("\n"));
+
+/* ---------- 2. Faltas ---------- */
+const faltas = saques.filter((s) => s.abp === "falta" && s.x >= 50);
+const fDentro = faltas.filter((s) => enArea(s.finX, s.finY));
+const fFuera = faltas.filter((s) => !enArea(s.finX, s.finY));
+console.log("\n=== FALTAS OFENSIVAS (x ≥ 50): distancia del primer pase (m) ===");
+console.log(`Total ${faltas.length}; al área ${fDentro.length}; fuera del área ${fFuera.length}`);
+console.log("Al área:", cuantiles(fDentro.map(metros)));
+console.log("Fuera del área:", cuantiles(fFuera.map(metros)));
+console.log("Histograma de las de fuera del área:");
+console.log(histograma(fFuera.map(metros)).join("\n"));
+console.log("x del saque de las que van al área:", cuantiles(fDentro.map((s) => s.x)));
+console.log("x del saque de las que no van al área:", cuantiles(fFuera.map((s) => s.x)));
+for (const desde of [50, 60, 67, 75]) {
+  const ss = faltas.filter((s) => s.x >= desde);
+  console.log(`  desde x ≥ ${desde}: ${ss.length} faltas; al área ${ss.filter((s) => enArea(s.finX, s.finY)).length}`);
+}
+
+/* ---------- 3. Tiros directos de falta ---------- */
+const directos = remates.filter((r) => r.situacion === "Direct Free Kick");
+let conPase = 0;
+for (const r of directos) {
+  const s = saques.find((x) => x.abp === "falta" && x.partido === r.partido && x.parte === r.parte && x.teamId === r.teamId && Math.abs(x.segundo - r.segundo) <= 2 && x.lanzador === r.tirador);
+  if (s) conPase++;
+}
+console.log(`\n=== TIROS DIRECTOS DE FALTA ===\nRemates «Direct Free Kick»: ${directos.length}; con un pase de falta del mismo jugador a ≤ 2 s en abp-eventos: ${conPase}`);
+console.log("x del tiro directo:", cuantiles(directos.map((r) => r.x)));
+console.log("Distancia a portería (m):", cuantiles(directos.map((r) => Math.hypot((100 - r.x) * 1.05, (50 - r.y) * 0.68))));
+
+/* ---------- 4. Tiempo saque → remate ---------- */
+const dts = saques.filter((s) => s.abp !== "banda").flatMap((s) => s.remates.map((r) => r.segundo - s.segundo));
+console.log("\n=== SEGUNDOS ENTRE EL SAQUE Y SUS REMATES DE LA MISMA SECUENCIA ===");
+console.log(cuantiles(dts));
+console.log(histograma(dts, 1, 30).join("\n"));
+const sinSec = saques.filter((s) => s.abp !== "banda" && s.secuencia == null).length;
+console.log(`Saques sin secuencia: ${sinSec}`);
+
+/* ---------- 5. Castilla con el informe ---------- */
+try {
+  const { preparaBase, informeDe } = require("../lib/abp-informe/calcula.ts");
+  const calendario = docs["castilla:calendario"]?.partidos ?? [];
+  const base = preparaBase({
+    abpEventos: docs["opta:abp-eventos"],
+    remates: docs["opta:remates"],
+    partidos: docs["opta:partidos"],
+    castillaEventos: docs["opta:castilla-eventos"],
+    jugadores: docs["opta:jugadores"],
+    castilla: docs["opta:castilla"],
+    calendario,
+  });
+  const inf = informeDe(base, { jornada: null });
+  const c = inf.nuestro;
+  console.log("\n=== CASTILLA · TEMPORADA (lib/abp-informe) ===");
+  console.log(`Partidos ${c.partidos} · hasta la J${inf.hastaJornada}`);
+  console.log(`Córners ${c.corners.n} (corto ${c.corto.n} = ${(c.pctCorto * 100).toFixed(1)} %, directo ${c.directo.n})`);
+  console.log(`Faltas ofensivas ${c.faltas.n} (tiro directo ${c.faltaTiro.n}, centro ${c.faltaCentro.n}, corta ${c.faltaCorta.n})`);
+  console.log(`Saques rematados ${c.todos.rematados} de ${c.todos.n} = ${(c.todos.pctRematado * 100).toFixed(1)} %`);
+  console.log(`  córner corto ${c.corto.rematados}/${c.corto.n}, directo ${c.directo.rematados}/${c.directo.n}`);
+  console.log(`xG ${c.todos.xG.toFixed(2)} → xG por saque ${c.todos.xGPorSaque.toFixed(3)}; por partido ${(c.todos.xG / c.partidos).toFixed(2)}`);
+  console.log(`Goles ${c.todos.goles}`);
+  console.log(`Transiciones del rival con remate (≤ 25 s): ${c.todos.transicionesConRemate} de ${c.todos.n} saques; xG concedido ${c.todos.xGConcedido.toFixed(2)}`);
+  if (inf.segunda) console.log(`Segunda jugada (castilla-eventos): despejes ${inf.segunda.despejes}, recuperados arriba ≤ 10 s ${inf.segunda.recuperados}, con remate ${inf.segunda.conRemate}`);
+  if (inf.coste.rivalCruza != null) console.log(`Transiciones rivales que pasan del medio campo: ${inf.coste.rivalCruza}`);
+  console.log("Veredicto:", inf.claves.map((k) => `${k.nombre}: ${k.texto} (filiales ${k.filiales?.puesto ?? "?"}.º de ${k.filiales?.de ?? "?"}, P${k.categoria?.p ?? "?"})`).join(" | "));
+} catch (e) {
+  console.log("\n(lib/abp-informe aún no está:", e.message, ")");
+}

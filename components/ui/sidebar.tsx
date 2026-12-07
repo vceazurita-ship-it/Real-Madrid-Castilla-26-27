@@ -83,6 +83,7 @@ import {
   Sparkles,
   FileText,
   FileSearch,
+  FileChartColumn,
 } from "lucide-react"
 
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
@@ -272,6 +273,8 @@ export const SECCIONES: Seccion[] = [
           { href: "/throw-ins-def", label: "Banda en contra", titulo: "Banda en contra", claves: ["Saque de Banda Defensivo", "saque de banda"] },
         ],
       },
+      /* 07/12/2026: el informe de nuestro ABP ofensivo (Opta), frente a filiales y categoría, con PDF a elegir. */
+      { href: "/abp-informe", label: "Informe de ABP ofensivo", icon: FileChartColumn, claves: ["informe ABP", "córner corto", "córner directo", "falta", "xG", "filiales", "transición", "PDF"] },
       { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores", "córner", "falta"] },
       { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP", "córner", "falta"] },
       /* «Solo que lo vea yo» (20/10/2026): referentes, taller, retos y datos de ABP. */
