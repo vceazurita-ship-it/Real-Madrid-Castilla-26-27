@@ -58,6 +58,10 @@ export function Campograma({
 
       {/* 19/10/2026: a 390 px el campo entero dejaba las cifras en 7 px; por
           debajo de 520 px se desliza en vez de encogerse. */}
+      {/* 07/12/2026: en el móvil se veía «cortado»; se dice que se desliza. */}
+      <p className="mb-1 text-[11px] text-white/50 sm:hidden" aria-hidden>
+        ← Desliza para ver el campo entero →
+      </p>
       <div className="overflow-x-auto">
       <svg
         viewBox={`0 0 ${W} ${H}`}
