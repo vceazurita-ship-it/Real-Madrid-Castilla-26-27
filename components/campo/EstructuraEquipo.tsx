@@ -29,6 +29,13 @@ const ENTRE = "#8E7CF0";
 const COLOR_LINEA: Record<LineaUb, string> = { atras: "#4F8FE8", medio: "#2EC4B6", arriba: "#E5484D" };
 const NOMBRE_LINEA: Record<LineaUb, string> = { atras: "Atrás", medio: "Medio", arriba: "Arriba" };
 const COLOR_BLOQUE: Record<Bloque, string> = { alto: "#E5484D", medio: ORO, bajo: "#4F8FE8" };
+/* 07/12/2026 (el analista): con balón, cuatro alturas de abajo arriba; la base es la segunda. */
+const ALTURAS = [
+  { t: "Primera línea", corto: "1ª", color: "#4F8FE8" },
+  { t: "Segunda línea · base", corto: "2ª BASE", color: ORO },
+  { t: "Tercera altura", corto: "3ª", color: "#2EC4B6" },
+  { t: "Última altura", corto: "ÚLTIMA", color: "#E5484D" },
+] as const;
 const m = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v)} m`);
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)} %`);
 const corto = (n: string) => {
@@ -176,34 +183,76 @@ function Cifra({ t, v, sub, color }: { t: string; v: string; sub?: string; color
 
 function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, varios, grande, centrales }: { e: Estructura; c: ReturnType<typeof leeCon>; ref_: ReturnType<typeof leeCon> | null; nombreRef?: string; nombre: string; nosotros: boolean; nombreDe: (id: string) => string; nombres: Nombres; varios: boolean; grande: boolean; centrales: number | null }) {
   const top = c.quien.slice(0, 3);
-  const sujeto = nosotros ? "Salimos" : `${nombre} sale`;
+  const [h1, h2, h3, h4] = c.alturas;
+  const [n1] = c.nAlturas;
+  const nuestra = nosotros ? "nuestra" : "su";
+  /*
+  | 07/12/2026 (el analista): «lo más bajo es primera línea, la base sería la
+  | segunda, luego una tercera altura y por último la última altura». Cuatro
+  | alturas por dónde juega cada uno con balón (lib/sala/ubicacion.ts).
+  */
   const frase =
-    c.base == null
+    h1 == null
       ? null
-      : `${sujeto}${c.nBase != null ? ` de ${c.nBase}` : ""} a ${m(c.base)} de ${nosotros ? "nuestra" : "su"} portería${c.anchoBase != null ? `, abiertos ${m(c.anchoBase)}` : ""}. ` +
+      : `${nosotros ? "Salimos" : `${nombre} sale`}${n1 != null ? ` de ${n1}` : ""} con la primera línea a ${m(h1)} de ${nuestra} portería${c.anchoPrimera != null ? `, abiertos ${m(c.anchoPrimera)}` : ""}; ` +
+        `la base (segunda línea) a ${m(h2)}, la tercera altura a ${m(h3)} y la última a ${m(h4)}. ` +
         (c.recepciones
-          ? `Entre líneas ${nosotros ? "recibimos" : "recibe"} ${c.porPartido.toLocaleString("es-ES")} ${varios ? "balones por partido" : "balones"} (${pct(c.parte)} de lo que ${nosotros ? "recibimos" : "recibe"} en campo rival)${top.length ? `, sobre todo ${top.map((q) => `${nombreDe(q.id)} (${q.n})`).join(", ")}` : ""}. `
-          : "Casi no recibe entre líneas. ") +
-        (c.baseEntre != null ? `De la base a esa zona hay ${m(c.baseEntre)}${c.largo != null ? `; de la base a la punta, ${m(c.largo)}` : ""}.` : "");
-  const destacadosIds = new Set([...e.jugadores.filter((j) => j.base).map((j) => j.id), ...top.map((q) => q.id)]);
-  const pintadosBase = e.jugadores.filter((j) => j.base).length;
+          ? `Entre líneas ${nosotros ? "recibimos" : "recibe"} ${c.porPartido.toLocaleString("es-ES")} ${varios ? "balones por partido" : "balones"} (${pct(c.parte)} de lo que ${nosotros ? "recibimos" : "recibe"} en campo rival)${top.length ? `, sobre todo ${top.map((q) => `${nombreDe(q.id)} (${q.n})`).join(", ")}` : ""}.`
+          : "Casi no recibe entre líneas.");
+  const destacadosIds = new Set([...e.jugadores.filter((j) => j.altura === 1 || j.altura === 2).map((j) => j.id), ...top.map((q) => q.id)]);
+  const enCampo = (h: number) => e.jugadores.filter((j) => j.altura === h).length;
   /* Lo que no tiene dato no sale (revisión 04/12: «Entre líneas → punta —»). */
   const cifras: { t: string; v: number | string | null; sub?: string; color?: string }[] = [
-    { t: "Altura de la base", v: c.base != null ? m(c.base) : null, sub: [ref_?.base != null && nombreRef ? `${nombreRef}: ${m(ref_.base)}` : "desde su portería", centrales != null ? `centrales solos: ${m(centrales)}` : null].filter(Boolean).join(" · "), color: ORO },
-    { t: "En la base", v: c.nBase != null ? `Salida de ${c.nBase}` : null, sub: [c.anchoBase != null ? `${m(c.anchoBase)} de ancho` : null, varios && pintadosBase && pintadosBase !== c.nBase ? `media de ${e.partidos}; en el campo, el último (${pintadosBase})` : null].filter(Boolean).join(" · ") || undefined },
+    ...ALTURAS.map((a, i) => {
+      const n = c.nAlturas[i];
+      const refH = ref_?.alturas?.[i];
+      return {
+        t: a.t,
+        v: c.alturas[i] != null ? m(c.alturas[i]) : null,
+        sub: [
+          n != null ? (i === 0 ? `salida de ${n}` : `${n} jugador${n === 1 ? "" : "es"}`) : null,
+          i === 0 && c.anchoPrimera != null ? `${m(c.anchoPrimera)} de ancho` : null,
+          i > 0 && c.saltos[i - 1] != null ? `a ${m(c.saltos[i - 1])} de la anterior` : null,
+          refH != null && nombreRef ? `${nombreRef}: ${m(refH)}` : null,
+          varios && n != null && enCampo(i + 1) && enCampo(i + 1) !== n ? `en el campo, el último (${enCampo(i + 1)})` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        color: a.color,
+      };
+    }),
     { t: "Entre líneas", v: c.recepciones ? `${c.porPartido.toLocaleString("es-ES")}` : "0", sub: `recepciones${varios ? " por partido" : ""}${c.parte != null ? ` · ${pct(c.parte)} de las de campo rival` : ""}`, color: ENTRE },
-    { t: "Base → entre líneas", v: c.baseEntre != null ? m(c.baseEntre) : null, sub: ref_?.baseEntre != null && nombreRef ? `${nombreRef}: ${m(ref_.baseEntre)}` : "lo que tiene que saltar el pase" },
-    { t: "Entre líneas → punta", v: c.entrePunta != null ? m(c.entrePunta) : null, sub: ref_?.entrePunta != null && nombreRef ? `${nombreRef}: ${m(ref_.entrePunta)}` : "hasta su delantera" },
-    { t: "Base → punta", v: c.largo != null ? m(c.largo) : null, sub: ref_?.largo != null && nombreRef ? `${nombreRef}: ${m(ref_.largo)}` : "largo del equipo" },
+    { t: "Largo · 1ª → última", v: c.largoAlturas != null ? m(c.largoAlturas) : null, sub: [ref_?.largoAlturas != null && nombreRef ? `${nombreRef}: ${m(ref_.largoAlturas)}` : "largo del equipo con balón", centrales != null ? `centrales solos (bloque de líneas): ${m(centrales)}` : null].filter(Boolean).join(" · ") },
   ];
   /* Para el plan (revisión 04/12, juez de fútbol: «Estructura tiene que acabar en una orden atada al dato»): sólo del rival. */
   /* Con un solo partido no se da una orden (revisión 04/12, comunicación): se marca como tendencia. */
   const plan = nosotros || !varios
     ? null
     : [
-        c.nBase != null && c.base != null ? `Su salida es de ${c.nBase} a ${m(c.base)}: presionarla con ${c.nBase} para igualar o con ${Math.max(1, c.nBase - 1)} cerrando el pase interior.` : null,
+        n1 != null && h1 != null ? `Su primera línea sale de ${n1} a ${m(h1)}: presionarla con ${n1} para igualar o con ${Math.max(1, n1 - 1)} cerrando el pase a la base (${m(h2)}).` : null,
         top[0] && c.recepciones >= 3 ? `Recibe ${c.porPartido.toLocaleString("es-ES")} ${varios ? "por partido" : "balones"} entre líneas, sobre todo ${nombreDe(top[0].id)} (${top[0].n}): nuestro pivote no pierde su espalda.` : null,
       ].filter(Boolean).join(" ");
+  /* Rótulos de las alturas: ancho aproximado por letra; fila 0 si cabe, si no la 1, y si tampoco, se corre a la derecha. */
+  const rotulosAltura = (() => {
+    const filas: [number, number][][] = [[], []];
+    const out: { i: number; x: number; tx: number; fila: number; texto: string }[] = [];
+    c.alturas.forEach((x, i) => {
+      if (x == null) return;
+      const texto = `${ALTURAS[i].corto} · ${m(x)}`;
+      const w = texto.length * 1.45 + 1.5;
+      let tx = Math.min(L - w / 2, Math.max(w / 2, x));
+      const libre = (f: number, cx: number) => filas[f].every(([a, b]) => cx + w / 2 <= a || cx - w / 2 >= b);
+      let fila = libre(0, tx) ? 0 : libre(1, tx) ? 1 : -1;
+      if (fila < 0) {
+        fila = 1;
+        const ultimo = Math.max(...filas[1].map(([, b]) => b));
+        tx = Math.min(L - w / 2, ultimo + w / 2);
+      }
+      filas[fila].push([tx - w / 2, tx + w / 2]);
+      out.push({ i, x, tx, fila, texto });
+    });
+    return out;
+  })();
   const zonaRot = { x0: (c.zona[0] + c.zona[1]) / 2 - 22, x1: (c.zona[0] + c.zona[1]) / 2 + 22, y0: A - 54 - 0.5, y1: A - 54 + 4.2 };
   const rotulos = colocaRotulos(
     [...e.jugadores]
@@ -232,12 +281,12 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
           ))}
       </div>
       <p className="text-[11px] leading-snug text-white/50">
-        La base son los {c.nBase ?? 2}-{(c.nBase ?? 2) + 1} más retrasados cuando {nosotros ? "tenemos" : "tiene"} el balón (los de atrás y el medio que baja a su altura), por eso no es la misma cifra que la altura de los centrales solos del bloque de líneas.
+        Cuatro alturas por dónde juega cada uno cuando {nosotros ? "tenemos" : "tiene"} el balón, no por su puesto: la primera línea saca el balón, la segunda es la base (los que dan el primer pase hacia delante), la tercera altura juega entre líneas y por fuera, y la última es la punta. Los cambios con pocos minutos se pintan en tenue y no cuentan.
       </p>
       </div>
       <div className="min-w-0 space-y-2">
       <div className={`mx-auto overflow-hidden rounded-2xl ${grande ? "max-w-[calc((100vh-150px)*1.45)]" : "max-w-[calc((100vh-260px)*1.45)]"}`}>
-        <Campo etiqueta="Estructura con balón: base, entre líneas y punta">
+        <Campo etiqueta="Estructura con balón: primera línea, segunda (base), tercera altura y última altura">
           <defs>
             <marker id="est-punta" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">
               <path d="M0,0 L4,2 L0,4 Z" fill="#fff" />
@@ -253,31 +302,26 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
           <text x={(c.zona[0] + c.zona[1]) / 2} y={A - 54 + 2.9} textAnchor="middle" fontSize={2.5} fontWeight={700} fill="#B9ADF7" letterSpacing={0.3}>
             ENTRE LÍNEAS DEL RIVAL
           </text>
-          {/* La base. */}
-          {c.base != null && (
-            <>
-              <rect x={c.base - 2.5} y={0} width={5} height={A} fill={ORO} fillOpacity={0.16} />
-              <line x1={c.base} x2={c.base} y1={0} y2={A} stroke={ORO} strokeWidth={2.4} strokeOpacity={0.25} />
-              <line x1={c.base} x2={c.base} y1={0} y2={A} stroke={ORO} strokeWidth={0.7} />
-              <text x={c.base} y={A + 4.2} textAnchor="middle" fontSize={2.8} fontWeight={700} fill={ORO}>
-                BASE · {m(c.base)}
+          {/* Las cuatro alturas (07/12/2026); cada rótulo en la primera de dos filas donde no pise a otro. */}
+          {rotulosAltura.map((r) => (
+            <g key={`alt-${r.i}`}>
+              {r.i === 1 && <rect x={r.x - 2.5} y={0} width={5} height={A} fill={ORO} fillOpacity={0.14} />}
+              <line x1={r.x} x2={r.x} y1={0} y2={A} stroke={ALTURAS[r.i].color} strokeWidth={r.i === 1 ? 0.7 : 0.5} strokeDasharray={r.i === 1 ? undefined : "2 1.2"} />
+              <text x={r.tx} y={A + (r.fila ? 7.2 : 3.9)} textAnchor="middle" fontSize={2.4} fontWeight={700} fill={ALTURAS[r.i].color}>
+                {r.texto}
               </text>
-            </>
-          )}
-          {c.punta != null && (
-            <>
-              <line x1={c.punta} x2={c.punta} y1={0} y2={A} stroke="#E5484D" strokeWidth={0.5} strokeDasharray="2 1.2" />
-              <text x={c.punta} y={A + 4.2} textAnchor="middle" fontSize={2.8} fontWeight={700} fill="#E5484D">
-                PUNTA · {m(c.punta)}
-              </text>
-            </>
-          )}
-          {/* Las distancias, arriba. */}
-          {c.base != null && c.entreX != null && <Distancia x1={c.base} x2={c.entreX} y={-6} texto={m(c.baseEntre)} color={ORO} />}
-          {c.entreX != null && c.punta != null && c.punta > c.entreX && <Distancia x1={c.entreX} x2={c.punta} y={-6} texto={m(c.entrePunta)} color="#E5484D" />}
+            </g>
+          ))}
+          {/* Las distancias de una altura a la siguiente, arriba (alternando fila). */}
+          {c.saltos.map((d, i) => {
+            const x1 = c.alturas[i];
+            const x2 = c.alturas[i + 1];
+            return d != null && x1 != null && x2 != null ? <Distancia key={`d-${i}`} x1={x1} x2={x2} y={i % 2 ? -9.4 : -4.2} texto={m(d)} color={ALTURAS[i + 1].color} /> : null;
+          })}
           {/* Los jugadores (del último partido) en su sitio con balón, del color de su línea por ubicación. */}
           {e.jugadores.map((j) => (
-            <circle key={j.id} cx={j.x} cy={A - j.y} r={j.base ? 1.9 : j.entre >= 2 ? 1.7 : 1.3} fill={j.base ? ORO : j.entre >= 2 ? ENTRE : COLOR_LINEA[j.linea]} stroke="#fff" strokeWidth={destacadosIds.has(j.id) ? 0.4 : 0.15} />
+            /* 07/12/2026: con pocos minutos (un cambio), en tenue y con borde de puntos: está donde jugó, pero no decide la base ni las líneas. */
+            <circle key={j.id} cx={j.x} cy={A - j.y} r={j.altura === 2 ? 1.9 : j.entre >= 2 ? 1.7 : 1.4} fill={j.altura ? ALTURAS[j.altura - 1].color : COLOR_LINEA[j.linea]} fillOpacity={j.poca ? 0.4 : 1} stroke={j.entre >= 2 ? ENTRE : "#fff"} strokeDasharray={j.poca ? "0.6 0.5" : undefined} strokeWidth={j.entre >= 2 ? 0.6 : destacadosIds.has(j.id) ? 0.4 : 0.15} />
           ))}
           {rotulos.map((r) => (
             <g key={`r-${r.id}`}>
@@ -293,11 +337,13 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
         </Campo>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/60">
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: ORO }} /> base de la salida{varios ? " (jugadores: su último partido)" : ""}</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: ENTRE }} /> entre líneas: de su línea de medios a su defensa (puntos pequeños: cada recepción)</span>
-        {(["atras", "medio", "arriba"] as LineaUb[]).map((l) => (
-          <span key={l} className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR_LINEA[l] }} /> {NOMBRE_LINEA[l].toLowerCase()} (por dónde juega)</span>
+        {ALTURAS.map((x) => (
+          <span key={x.t} className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: x.color }} /> {x.t.toLowerCase()}</span>
         ))}
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: ENTRE }} /> entre líneas: de su línea de medios a su defensa (borde morado: recibe ahí 2 o más; puntos pequeños: cada recepción){varios ? " · jugadores: su último partido" : ""}</span>
+        {e.jugadores.some((j) => j.poca) && (
+          <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-full border border-dashed border-white/70 bg-white/20" /> pocos minutos o acciones (un cambio): donde jugó, sin contar para la base ni las líneas</span>
+        )}
       </div>
       </div>
     </div>

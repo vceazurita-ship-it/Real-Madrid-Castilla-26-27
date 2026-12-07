@@ -37,7 +37,7 @@
  */
 
 import { cuenta } from "@/lib/sala/lineas";
-import { lineasPorUbicacion, type LineaUb } from "@/lib/sala/ubicacion";
+import { alturasPorUbicacion, lineasPorUbicacion, type Altura, type LineaUb } from "@/lib/sala/ubicacion";
 
 export { lineasPorUbicacion, type LineaUb };
 import type { Ev, Lado, Partido } from "@/lib/sala/modelo";
@@ -54,7 +54,9 @@ export type Bloque = "bajo" | "medio" | "alto";
 export const BLOQUES: Bloque[] = ["alto", "medio", "bajo"];
 export const NOMBRE_BLOQUE: Record<Bloque, string> = { alto: "Presión alta", medio: "Bloque medio", bajo: "Bloque bajo" };
 
-export type JugadorUb = { id: string; linea: LineaUb; x: number; y: number; n: number; base: boolean; entre: number };
+/** `poca`: pocas acciones (un cambio de pocos minutos): se pinta, pero no decide la base, las líneas ni la punta. */
+export type JugadorUb = { id: string; linea: LineaUb; x: number; y: number; n: number; base: boolean; entre: number; poca?: boolean; /** Con balón: 1 primera línea, 2 segunda (la base), 3 tercera altura, 4 última altura. */ altura?: Altura };
+export type { Altura };
 
 /** Lo de un partido (o la suma de varios): datos crudos que se pueden juntar. */
 export type Estructura = {
@@ -71,6 +73,8 @@ export type Estructura = {
     zonas: [number, number][];
     /** Altura de la línea más adelantada en cada partido. */
     punta: { x: number; peso: number }[];
+    /** 07/12/2026: las cuatro alturas con balón de cada partido (primera, segunda/base, tercera, última), cuántos en cada una y el ancho de la primera. */
+    alturas?: { x: [number, number, number, number]; n: [number, number, number, number]; ancho: number | null; peso: number }[];
   };
   /** Sin balón: por bloque, las x de las acciones defensivas de cada línea (redondeadas) y el reparto. */
   /** `segundos`: tiempo defendiendo en ese bloque; `tramos`: las veces que entra en él (cada tramo seguido del rival en ese tercio). */
@@ -128,14 +132,41 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
       conBalon.set(e.jugador, a);
     }
   }
-  const sitios = [...todas.entries()].filter(([, a]) => a.x.length >= MIN_ACC).map(([id, a]) => ({ id, x: mediana(a.x) }));
-  const lineaDe = lineasPorUbicacion(sitios);
+  /*
+  | 07/12/2026 (el analista, Castilla-Jaén: «no le veo lógica dónde pintamos a
+  | Fortuny»). Entró con 23′ y 8 acciones con balón: su mediana caía a 35 m,
+  | por detrás de los centrales (44 m), y él solo era «la base» («salida de 1»).
+  | Ahora las líneas, la base y la punta se deciden con los que tienen muestra:
+  | al menos un cuarto de la mediana de acciones del equipo (y 12 como poco).
+  | Los demás se pintan donde jugaron, en tenue, en la línea más cercana.
+  */
+  const todosSitios = [...todas.entries()].filter(([, a]) => a.x.length >= MIN_ACC).map(([id, a]) => ({ id, x: mediana(a.x), n: a.x.length }));
+  const umbral = Math.max(12, Math.round(0.25 * mediana(todosSitios.map((q) => q.n))));
+  const nCon = (id: string) => conBalon.get(id)?.x.length ?? 0;
+  const umbralCon = Math.max(10, Math.round(0.25 * mediana(todosSitios.map((q) => nCon(q.id)).filter((n) => n > 0))));
+  const minutosDe = (id: string) => {
+    const v = Number((p.jugadores.get(id) as { minutos?: number } | undefined)?.minutos);
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const firmes = todosSitios.filter((q) => q.n >= umbral && nCon(q.id) >= umbralCon && (minutosDe(q.id) ?? 90) >= 30);
+  const sitios = firmes.length >= 6 ? firmes : todosSitios;
+  const lineaDe = lineasPorUbicacion(sitios.map(({ id, x }) => ({ id, x })));
+  const firme = new Set(sitios.map((q) => q.id));
+  {
+    const centro = (l: LineaUb) => mediana(sitios.filter((q) => lineaDe.get(q.id) === l).map((q) => q.x));
+    const centros = (["atras", "medio", "arriba"] as LineaUb[]).map((l) => [l, centro(l)] as const).filter(([, x]) => Number.isFinite(x));
+    for (const q of todosSitios) {
+      if (lineaDe.has(q.id) || !centros.length) continue;
+      lineaDe.set(q.id, centros.reduce((a, b) => (Math.abs(b[1] - q.x) < Math.abs(a[1] - q.x) ? b : a))[0]);
+    }
+  }
 
   /* 2. Con balón: la base. */
   const conSitio = [...conBalon.entries()].filter(([id, a]) => a.x.length >= MIN_ACC && lineaDe.has(id)).map(([id, a]) => ({ id, x: mediana(a.x), y: mediana(a.y), n: a.x.length }));
-  const fondo = conSitio.length ? Math.min(...conSitio.map((q) => q.x)) : NaN;
+  const conFirme = conSitio.filter((q) => firme.has(q.id));
+  const fondo = conFirme.length ? Math.min(...conFirme.map((q) => q.x)) : NaN;
   /* La base: los de la línea de atrás cerca del más retrasado y, de los demás, sólo quien baja a su altura (el pivote que se mete). */
-  const base = conSitio.filter((q) => q.x < LARGO / 2 && (lineaDe.get(q.id) === "atras" ? q.x <= fondo + BASE_MARGEN : q.x <= fondo + 5));
+  const base = conFirme.filter((q) => q.x < LARGO / 2 && (lineaDe.get(q.id) === "atras" ? q.x <= fondo + BASE_MARGEN : q.x <= fondo + 5));
   const peso = base.reduce((a, q) => a + q.n, 0);
   const baseX = peso ? base.reduce((a, q) => a + q.x * q.n, 0) / peso : NaN;
   const ysBase = base.map((q) => q.y);
@@ -177,7 +208,18 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
     if (x > LARGO / 2) enCampoRival += 1;
     if (x >= zona[0] && x <= zona[1] && y >= PASILLO[0] && y <= PASILLO[1]) entre.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, e.receptor]);
   }
-  const arriba = conSitio.filter((q) => lineaDe.get(q.id) === "arriba");
+  const arriba = conFirme.filter((q) => lineaDe.get(q.id) === "arriba");
+
+  /* Las cuatro alturas con balón (07/12/2026): con los que tienen muestra, por dónde juegan con balón. */
+  const alturaDe = alturasPorUbicacion(conFirme.map(({ id, x }) => ({ id, x })));
+  const deAltura = (h: Altura) => conFirme.filter((q) => alturaDe.get(q.id) === h);
+  const alturaX = (h: Altura) => {
+    const qs = deAltura(h);
+    const w = qs.reduce((a, q) => a + q.n, 0);
+    return w ? qs.reduce((a, q) => a + q.x * q.n, 0) / w : NaN;
+  };
+  const xsAlt = ([1, 2, 3, 4] as Altura[]).map(alturaX) as [number, number, number, number];
+  const ysPrimera = deAltura(1).map((q) => q.y);
   const pesoArriba = arriba.reduce((a, q) => a + q.n, 0);
 
   /* 4. Sin balón, por bloque. */
@@ -256,6 +298,8 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
     n: q.n,
     base: base.some((b) => b.id === q.id),
     entre: entre.filter((r) => r[2] === q.id).length,
+    ...(firme.has(q.id) ? {} : { poca: true }),
+    ...(alturaDe.has(q.id) ? { altura: alturaDe.get(q.id) } : {}),
   }));
 
   return {
@@ -266,6 +310,9 @@ export function estructuraDe(p: Partido, lado: Lado, filtro: { hasta?: number; p
       enCampoRival,
       zonas: [zona],
       punta: pesoArriba ? [{ x: arriba.reduce((a, q) => a + q.x * q.n, 0) / pesoArriba, peso: pesoArriba }] : [],
+      alturas: xsAlt.every(Number.isFinite)
+        ? [{ x: xsAlt, n: ([1, 2, 3, 4] as Altura[]).map((h) => deAltura(h).length) as [number, number, number, number], ancho: ysPrimera.length >= 2 ? Math.max(...ysPrimera) - Math.min(...ysPrimera) : null, peso: conFirme.reduce((a, q) => a + q.n, 0) }]
+        : [],
     },
     sin,
     jugadores,
@@ -295,6 +342,7 @@ export function sumaEstructuras(lista: Estructura[]): Estructura | null {
       enCampoRival: lista.reduce((a, e) => a + e.con.enCampoRival, 0),
       zonas: lista.flatMap((e) => e.con.zonas),
       punta: lista.flatMap((e) => e.con.punta),
+      alturas: lista.flatMap((e) => e.con.alturas ?? []),
     },
     sin,
     jugadores: lista[0].jugadores,
@@ -307,6 +355,15 @@ export function sumaEstructuras(lista: Estructura[]): Estructura | null {
 /* ------------------------------------------------------------------ */
 
 export type LecturaCon = {
+  /** 07/12/2026: primera línea, segunda (la base), tercera altura y última altura (m desde su portería). */
+  alturas: [number | null, number | null, number | null, number | null];
+  /** Cuántos en cada altura (redondeo de la media de partidos). */
+  nAlturas: [number | null, number | null, number | null, number | null];
+  /** Ancho de la primera línea. */
+  anchoPrimera: number | null;
+  /** De cada altura a la siguiente (1ª→2ª, 2ª→3ª, 3ª→última) y de la primera a la última. */
+  saltos: [number | null, number | null, number | null];
+  largoAlturas: number | null;
   base: number | null;
   anchoBase: number | null;
   /** Jugadores en la base (redondeado de la media de partidos): salida de 2, de 3… */
@@ -343,7 +400,17 @@ export function leeCon(e: Estructura): LecturaCon {
   const punta = pesada(e.con.punta);
   const quien = new Map<string, number>();
   for (const r of e.con.entre) quien.set(r[2], (quien.get(r[2]) ?? 0) + 1);
+  const alts = e.con.alturas ?? [];
+  const pesoAlts = alts.reduce((a, h) => a + h.peso, 0);
+  const alturas = [0, 1, 2, 3].map((i) => (pesoAlts ? r1(alts.reduce((a, h) => a + h.x[i] * h.peso, 0) / pesoAlts) : null)) as LecturaCon["alturas"];
+  const nAlturas = [0, 1, 2, 3].map((i) => (alts.length ? Math.round(alts.reduce((a, h) => a + h.n[i], 0) / alts.length) : null)) as LecturaCon["nAlturas"];
+  const anchosP = alts.map((h) => h.ancho).filter((v): v is number => v != null);
   return {
+    alturas,
+    nAlturas,
+    anchoPrimera: anchosP.length ? r1(mediana(anchosP)) : null,
+    saltos: [positivo(alturas[0], alturas[1]), positivo(alturas[1], alturas[2]), positivo(alturas[2], alturas[3])],
+    largoAlturas: positivo(alturas[0], alturas[3]),
     base: r1(base),
     anchoBase: anchos.length ? r1(mediana(anchos)) : null,
     nBase: e.con.base.length ? Math.round(e.con.base.reduce((a, b) => a + b.n, 0) / e.con.base.length) : null,

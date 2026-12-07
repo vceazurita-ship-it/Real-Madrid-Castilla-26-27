@@ -136,10 +136,10 @@ function EstructuraSala({ p, t, v, orden }: { p: Partido; t: number; v: Ventana;
   const nombreDe = (l: Lado) => nombreEquipoCorto(l === "L" ? p.local.nombre : p.visitante.nombre);
   if (!e.jugadores.length) return null;
   return (
-    <section className="mt-5 border-t pt-4" style={{ borderColor: S.borde }} aria-label="Estructura: base, entre líneas y bloques">
+    <section className="mt-5 border-t pt-4" style={{ borderColor: S.borde }} aria-label="Estructura: alturas con balón y bloques sin balón">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <p className="text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: S.oro }}>
-          Estructura · base, entre líneas y bloques
+          Estructura · alturas con balón y bloques
         </p>
         <div className="ml-auto flex flex-wrap gap-1.5" role="group" aria-label="Equipo">
           {orden.map((l) => (

@@ -184,7 +184,9 @@ export function PanelPostPartido({
   /** 17/11/2026 (ronda 21): las tres claves llevan a su área de Análisis de datos. */
   onIr?: (area: string) => void;
 }) {
-  const { datos, cargando } = useOpta();
+  const { datos: datosTemporada, cargando } = useOpta();
+  /* 07/12/2026: el último partido sale ya con el directo, aunque la descarga de la temporada no lo traiga. */
+  const datos = useConDirecto(datosTemporada);
   const calendario = useCalendarioCastilla();
   /*
   | 28/11/2026 (estilo, fútbol): tope de 8 s al esqueleto. En el móvil se
@@ -717,6 +719,61 @@ function LecturaCara({ datos, partido, rival }: { datos: DatosOpta; partido: str
 }
 
 /** El cara a cara, el momentum y los remates de los dos, del partido de Opta. */
+/*
+| OPTA DEL ÚLTIMO PARTIDO, SIN ESPERAR A LA DESCARGA (07/12/2026).
+|
+| El analista: «todo lo de Opta del último partido nuestro debería aparecer
+| ya». Los documentos de la temporada (opta:partidos…) se bajan la mañana
+| siguiente (o el lunes); el directo (opta:directo:<partido>) lo tiene en cuanto
+| acaba, con las mismas claves de equipo y la mitad de las cifras. Si un
+| partido del Castilla acabado está en el directo y no en la temporada, sus
+| dos filas (equipo × partido) se añaden con lo que traiga: el cara a cara, el
+| marcador y las claves salen ya; lo que no trae (remates, acción a acción) no
+| se pinta hasta la descarga. Cuando la temporada lo trae, manda la temporada.
+*/
+function useConDirecto(datos: DatosOpta | null): DatosOpta | null {
+  const [extra, setExtra] = useState<Record<string, unknown>[]>([]);
+  const ultimaTemporada = useMemo(() => {
+    let u = "";
+    for (const f of datos?.partidos ?? []) if (f.teamId === CASTILLA_OPTA && String(f.fecha ?? "") > u) u = String(f.fecha ?? "");
+    return u.slice(0, 10);
+  }, [datos]);
+  useEffect(() => {
+    if (!datos || !ultimaTemporada) return;
+    let vivo = true;
+    void (async () => {
+      const archivo = await traeOpta<{ partidos?: { partido: string; fecha: string; equipos?: string[]; estado?: string }[] }>("opta:directo:archivo");
+      const nuevos = (archivo?.partidos ?? [])
+        .filter((p) => (p.equipos ?? []).includes(NOMBRE_CASTILLA_DIRECTO) && /played|full/i.test(String(p.estado ?? "")) && String(p.fecha).slice(0, 10) > ultimaTemporada)
+        .slice(0, 3);
+      const filas: Record<string, unknown>[] = [];
+      for (const p of nuevos) {
+        const doc = await traeOpta<{ fecha?: string; equipos?: TablaOpta }>(DOCS_OPTA.directo(p.partido));
+        const dos = aObjetos(doc?.equipos);
+        if (dos.length !== 2) continue;
+        const fecha = String(doc?.fecha ?? p.fecha);
+        dos.forEach((f, i) => {
+          const o = dos[1 - i];
+          const contra = (k: string) => (typeof o[k] === "number" ? o[k] : null);
+          filas.push({ ...f, fecha, deDirecto: true, GA: contra("Goal"), ExpGAg: contra("ExpG"), ShotsAg: contra("Shot"), SOGAg: contra("SOG") });
+        });
+      }
+      if (vivo) setExtra(filas);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [datos, ultimaTemporada]);
+  return useMemo(() => {
+    if (!datos || !extra.length) return datos;
+    const ya = new Set(datos.partidos.map((f) => String(f.partido ?? "")));
+    const nuevas = extra.filter((f) => !ya.has(String(f.partido ?? "")));
+    return nuevas.length ? { ...datos, partidos: [...datos.partidos, ...(nuevas as DatosOpta["partidos"])] } : datos;
+  }, [datos, extra]);
+}
+
+const NOMBRE_CASTILLA_DIRECTO = "Real Madrid II";
+
 function BloqueOpta({ datos, partido, hasta }: { datos: DatosOpta; partido: PartidoPost; hasta?: string }) {
   const p = partido.opta!;
   const id = partido.clave;
@@ -735,6 +792,12 @@ function BloqueOpta({ datos, partido, hasta }: { datos: DatosOpta; partido: Part
       sello={<SelloFuente fuente="opta" poblacion="cifras del partido" hasta={hasta} partidos={1} className="shrink-0" />}
     >
       <LecturaCara datos={datos} partido={id} rival={lados[1].n} />
+      {datos.partidos.some((f) => String(f.partido ?? "") === id && (f as { deDirecto?: boolean }).deDirecto) && (
+        <p className="mt-2 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-1.5 text-[12px] leading-snug text-amber-200/90" role="note">
+          <Hourglass size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+          <span className="min-w-0">Cifras del directo de Opta, las de este partido ya están. Pendiente de la descarga de Opta de la temporada: los remates uno a uno, los tramos y el acción a acción (se pide sola la mañana siguiente al partido).</span>
+        </p>
+      )}
       {/* 16/11/2026 (expertos, ronda 17): 24 filas sin jerarquía; las 8 clave
           a la vista y el resto bajo «Ver todas las cifras». */}
       {/*
