@@ -394,6 +394,39 @@ const FALLO = "__optaDirectoUltimoFallo";
 */
 const QUINIELA = Symbol.for("rmcf.quinielaOpta.v2");
 
+/*
+| EL MARCADOR DE NUESTROS PARTIDOS, DE OPTA (07/12/2026). BeSoccer bloquea desde
+| el 02/12 y castilla:calendario se quedó sin el 0-0 del Jaén: el análisis del
+| partido (encargo «partido») elige el último partido con marcador y se paraba.
+| Cuando el directo o el repaso guardan algo, cada partido nuestro ya jugado y
+| sin marcador toma el de Opta (acabado; local primero, como en el calendario).
+*/
+async function calendarioConOpta({ supabase, apunta }) {
+  const { data: cal } = await supabase.from("app_documents").select("data, updated_at").eq("key", "castilla:calendario").maybeSingle();
+  const lista = cal?.data?.partidos ?? [];
+  const ahora = Date.now();
+  const faltan = lista.filter((p) => p && p.cuando && p.golesLocal == null && Date.parse(p.cuando) < ahora - 2.5 * 3_600_000);
+  if (!faltan.length) return;
+  const { data: arch } = await supabase.from("app_documents").select("data").eq("key", "opta:directo:archivo").maybeSingle();
+  const nuestros = (arch?.data?.partidos ?? []).filter((p) => (p.equipos ?? []).includes("Real Madrid II") && /played|full/i.test(String(p.estado ?? "")) && (p.goles ?? []).every((g) => typeof g === "number"));
+  const dia = (t) => Date.parse(`${String(t).slice(0, 10)}T12:00:00Z`);
+  let puestos = 0;
+  const nueva = lista.map((p) => {
+    if (!faltan.includes(p)) return p;
+    const o = nuestros.find((x) => Math.abs(dia(x.fecha) - dia(p.cuando)) <= 86_400_000);
+    if (!o) return p;
+    const casaNuestra = /castilla|real madrid/i.test(String(p.local));
+    const optaCasaNuestra = o.equipos[0] === "Real Madrid II";
+    const [gl, gv] = casaNuestra === optaCasaNuestra ? [o.goles[0], o.goles[1]] : [o.goles[1], o.goles[0]];
+    puestos++;
+    return { ...p, golesLocal: gl, golesVisitante: gv, marcadorDe: "opta" };
+  });
+  if (!puestos) return;
+  /* Sólo si nadie lo ha cambiado mientras tanto. */
+  const { data: hecho } = await supabase.from("app_documents").update({ data: { ...cal.data, partidos: nueva }, updated_at: new Date().toISOString() }).eq("key", "castilla:calendario").eq("updated_at", cal.updated_at).select("key");
+  if (hecho?.length) apunta(`Calendario del Castilla: ${puestos} marcador(es) puestos con Opta (BeSoccer no contesta).`);
+}
+
 async function quinielaConOpta({ supabase, apunta, ahora }) {
   const yo = (globalThis[QUINIELA] ??= { mirado: 0, selloDia: null, selloArchivo: null, acabados: null, enMarcha: false, pendiente: false });
   if (ahora - yo.mirado < 55_000) return;
@@ -420,6 +453,11 @@ async function quinielaConOpta({ supabase, apunta, ahora }) {
     }
   }
   if (!toca) return;
+  try {
+    await calendarioConOpta({ supabase, apunta });
+  } catch (error) {
+    apunta(`Calendario con Opta: no se ha podido (${String(error?.message ?? error).slice(0, 160)}).`);
+  }
   /* Si ya hay una pasada en marcha, se repite al acabar (no se pierde el cambio). */
   if (yo.enMarcha) {
     yo.pendiente = true;
@@ -478,6 +516,15 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
     await quinielaConOpta({ supabase, apunta, ahora });
   } catch (error) {
     apunta(`Quiniela con Opta: no se ha podido mirar (${String(error?.message ?? error).slice(0, 160)}).`);
+  }
+
+  /* 07/12/2026: «Procesar ahora» del Condicional (botón de /condicional); se recarga cada pasada. */
+  try {
+    const modulo = path.join(RAIZ, "scripts", "condicional", "encargo-vigia.cjs");
+    delete require.cache[require.resolve(modulo)];
+    await require(modulo).miraEncargoCondicional({ supabase, apunta });
+  } catch (error) {
+    apunta(`Condicional: no se ha podido mirar el encargo (${String(error?.message ?? error).slice(0, 160)}).`);
   }
 
   try {
@@ -563,7 +610,9 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
       estado.repasoRmIntento = ahora;
       guardaJson(FICHERO_ESTADO, estado);
       const ayer = diaDe(ahora - 86_400_000);
-      const { data } = await supabase.from("app_documents").select("data->dia, data->liga").eq("key", "opta:rm").maybeSingle();
+      /* 07/12/2026: «data->dia» es sintaxis de Supabase y la base de reserva no la entiende («columna no válida»): se lee el documento (pequeño, el índice del día). */
+      const { data: fila } = await supabase.from("app_documents").select("data").eq("key", "opta:rm").maybeSingle();
+      const data = fila?.data ? { dia: fila.data.dia, liga: fila.data.liga } : null;
       if (!data || String(data.dia ?? "").slice(0, 10) !== ayer || !data.liga) {
         estado.repasoRmDe = diaDe(ahora);
         guardaJson(FICHERO_ESTADO, estado);
@@ -642,7 +691,7 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
   }
 }
 
-module.exports = { miraDirectoOpta, optaTrasNuestroPartido, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
+module.exports = { miraDirectoOpta, optaTrasNuestroPartido, calendarioConOpta, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
 
 /* ------------------------------------------------------------------ */
 /*  PRUEBA EN SECO                                                     */
