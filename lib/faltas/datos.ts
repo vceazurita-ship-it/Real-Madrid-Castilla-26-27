@@ -5,7 +5,7 @@
  * scripts/faltas-datos.mjs a partir de los CSV de
  * Downloads/RMCF CASTILLA/ANALISIS FALTAS.
  *
- * Generado: 2026-12-02
+ * Generado: 2026-12-07
  */
 
 export type LadoFalta = "ofensivo" | "defensivo";
@@ -5864,6 +5864,485 @@ export const PARTIDOS: PartidoFaltas[] = [
         },
         "jugador": "Jorge Cestero",
         "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j14-rayo-majadahonda-of-5626.mp4"
+      }
+    ]
+  },
+  {
+    "jornada": "J15",
+    "rival": "Real Jaén",
+    "local": true,
+    "fecha": "2026-12-06",
+    "resultado": "0-0",
+    "clips": "Hudl · Castilla · «2026-12-06 Real Madrid Castilla - Real Jaén 0 - 0» (timeline de Sportscode) y la cámara táctica J 15 RM CASTILLA - REAL JAEN.mov",
+    "notas": [
+      "Sale del timeline de Sportscode subido a Hudl —minuto, quién la hace, sobre quién y la tarjeta— y cada falta se mira después en la retransmisión y en la cámara táctica del club: zona, carril, distancia, defensores y la nota salen de la imagen.",
+      "El campo se cuenta siempre hacia la portería que ataca quien saca la falta."
+    ],
+    "id": "j15-real-jaen",
+    "faltas": [
+      {
+        "clip": "of-c01",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Falta de Siverio (9) sobre Joan (5) en un duelo aéreo tras saque de banda, justo en campo propio pegado a la línea divisoria y cerca de la banda derecha (TV 0:51), y Cestero la saca en corto para seguir la circulación. En la táctica los 9 de campo del Jaén más el portero quedan por delante del balón (3 de ellos sólo 3-5 m, casi a su altura, si se descuentan serían 7).",
+        "minuto": "0'50\" (táctica 0:55)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 48
+        },
+        "jugador": "Joan Martínez"
+      },
+      {
+        "clip": "of-c02",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Entrada de Caballero (8) sobre Aguado (3) recién pasada la línea divisoria (TV 1:14), el árbitro deja seguir un par de segundos, para el juego y Cestero la saca en corto para seguir la circulación. En la táctica la falta queda a unos 16-18 m de la banda izquierda (Hudl dice centro en la falta pero izquierda en el saque) y hay 8 del Jaén por delante del balón con el portero, más uno casi a su altura que no cuento.",
+        "minuto": "1'14\" (táctica 1:18)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 72
+        },
+        "jugador": "Diego Aguado"
+      },
+      {
+        "clip": "def-c01",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 4,
+        "nota": "Falta del Castilla (Hudl: 16 Martínez sobre 6 José Álvarez, dorsales no legibles en la TV) a las 02:31 de la TV en campo del Jaén unos 15 m pasada la divisoria, carril izquierdo del Jaén algo hacia el centro, con el jaenero en el suelo (táctica 153-154) y Meso (22) al lado. En la táctica entre balón y portería del Castilla quedan Navarro y 3 blancos claramente por detrás del balón (uno en la izquierda de nuestra defensa, uno en el círculo central y el lateral derecho abierto), con otros dos blancos a unos 2 m por delante del balón en la derecha, a su altura, no contados (dudosos). El saque no se ve en las imágenes.",
+        "minuto": "2'31\" (táctica 2:35)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 149
+        },
+        "jugador": "Martínez"
+      },
+      {
+        "clip": "def-c02",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "No hay imágenes de TV de esta jugada (sólo táctica). Tras el ataque del Castilla por la derecha, a unos 25-30 m de la portería del Jaén y a medio camino entre el centro y su banda izquierda, choque de un blanco (Hudl: 6 Cestero sobre 19 Keita) con dos jaeneros pidiendo falta con los brazos abiertos y el juego parado hacia el segundo 302. Con el Castilla volcado arriba sólo quedan detrás del balón Navarro (fuera de plano, la cámara no baja a nuestra área pero se ven los 10 de campo) y 2 blancos claros (el que está abierto a la derecha y el 21 junto al círculo central), con dos más a la altura del balón no contados (uno en la izquierda a 3-4 m por delante, dudoso, y otro abierto a la derecha). El saque no se ve con claridad.",
+        "minuto": "4'56\" (táctica 5:00)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 294
+        },
+        "jugador": "Jorge Cestero"
+      },
+      {
+        "clip": "def-c03",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Falta de Carvajal (19, se ve en la TV) sobre Alejandro Pérez (24) a las 05:25 de la TV cuando el 24 conducía pegado a la banda derecha del Jaén a unos 25-30 m de su portería, con Ciria (17) también encima. El Jaén la saca rápido en corto hacia las 05:32 (Hudl: Pérez para Jaume Pol, que conduce y lanza en largo a Siverio). En la táctica el Castilla presiona arriba y todos sus jugadores menos los dos que están encima del balón (Carvajal, que la comete, y Ciria, a su altura, no contados) quedan entre balón y portería: 8 de campo más Navarro.",
+        "minuto": "5'24\" (táctica 5:29)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 322
+        },
+        "jugador": "Ángel Carvajal"
+      },
+      {
+        "clip": "def-c04",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 4,
+        "nota": "Tras el saque largo de la falta de Morillas, duelo aéreo de Óscar (Hudl: 21 sobre 9 Siverio, dorsales no legibles) a las 12:02 de la TV sobre la divisoria, en el carril izquierdo del Jaén a unos 15 m de la banda, y el jaenero queda en el suelo (táctica 727-728). Entre balón y portería del Castilla quedan Navarro y 3 blancos (uno en la izquierda de nuestra defensa, uno por dentro y otro a unos 4-5 m por detrás del duelo en la derecha, este algo dudoso), sin contar a otro blanco pegado al duelo a la altura del balón. El saque no se ve en las imágenes.",
+        "minuto": "12'02\" (táctica 12:07)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 720
+        },
+        "jugador": "Oscar Naasei"
+      },
+      {
+        "clip": "of-c03",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "media",
+        "entre": 10,
+        "nota": "Tras un córner corto en la derecha, Meso (22) conduce hacia dentro y Keita (19) le derriba justo en la esquina derecha del área, en el borde y escorado (TV 13:43-13:44), el árbitro pita falta (protesta Keita) en el borde del área. En la táctica los 9 de campo del Jaén y el portero quedan más cerca de su línea de fondo que el balón (todos metidos en el área por el córner), y la dejo en media por el ángulo aunque está casi al borde del área.",
+        "minuto": "13'43\" (táctica 13:48)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 821
+        },
+        "jugador": "Dani Meso"
+      },
+      {
+        "clip": "def-c05",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Falta del Castilla (Hudl: 5 Joan sobre 9 Siverio, dorsales no legibles) a las 16:56 de la TV, recién pasada la divisoria en campo del Castilla y por el centro, tras la secuencia del saque de puerta de Morillas, con el jaenero en el suelo junto al círculo central (táctica 1019). Entre balón y portería del Castilla quedan Navarro (fuera de plano en ese segundo, visible en su frontal segundos antes) y 2 blancos (uno por dentro unos 7 m por detrás y otro en la izquierda unos 4 m por detrás, este algo dudoso), sin contar al que comete ni al blanco a la altura del balón. El saque no se ve en las imágenes.",
+        "minuto": "16'56\" (táctica 17:00)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 1014
+        },
+        "jugador": "Joan Martínez"
+      },
+      {
+        "clip": "def-c06",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 5,
+        "nota": "Falta de Aguado (3, se ve en la repetición) sobre Keita (19, sentado junto al banquillo a las 18:54) a las 18:42 de la TV, en campo del Castilla a unos 35-40 m de su portería y a 10-15 m de la banda del banquillo, que en la táctica es la derecha del Castilla (izquierda del Jaén, Hudl la da por la otra banda). En la táctica quedan 4 blancos y Navarro más cerca de la portería que el balón (uno a la altura del balón no contado) y el saque (centro según Hudl) cae fuera de las imágenes.",
+        "minuto": "18'45\" (táctica 18:50)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 1123
+        },
+        "jugador": "Diego Aguado"
+      },
+      {
+        "clip": "of-c04",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Keita (19) derriba a Yáñez (7) pegado a la banda derecha unos 15-20 m dentro de nuestro campo cuando salía conduciendo tras la recuperación de Fortea (TV 19:16, en el límite entre campo propio y medio campo), Fortea la saca y el Castilla reinicia por dentro. En la táctica quedan 7 de campo del Jaén y el portero por delante del balón y uno a su altura en el carril izquierdo que no cuento (antes, en el segundo 1136, hay otro derribo parecido en la misma zona que no es esta falta).",
+        "minuto": "19'16\" (táctica 19:20)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 1154
+        },
+        "jugador": "Daniel Yáñez"
+      },
+      {
+        "clip": "def-c07",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Entrada en plancha de Ciria (17) sobre Fuentes (16) a las 21:43 de la TV, tras perder Aguado el balón en el ataque del Castilla, junto a la banda derecha del Jaén a la altura del borde de su área (unos 18-20 m de su línea de fondo), y Ciria protesta al árbitro. En la táctica quedan 4 blancos y Navarro más cerca de su portería que el balón (uno casi a la altura del balón, en duda, no contado) y el saque no se ve en las imágenes.",
+        "minuto": "21'42\" (táctica 21:47)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 1300
+        },
+        "jugador": "Alexis Ciria"
+      },
+      {
+        "clip": "of-c05",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Mano de Dani Rodríguez (23) del Jaén al disputar el balón largo de Pol dentro del círculo central, recién pasado a nuestro campo y algo escorado a la derecha (TV 22:14, los blancos piden la mano y el árbitro la señala a las 22:16), Joan la pone en juego rápido y Cestero filtra hacia Meso. En la táctica quedan 7 de campo del Jaén y el portero por delante del balón y un octavo a unos 3 m casi a su altura que no cuento (el desfase sale aquí ≈ +5 s sobre la TV, no −18 como estimaba la ventana).",
+        "minuto": "22'14\" (táctica 22:18)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 1332
+        }
+      },
+      {
+        "clip": "def-c08",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 4,
+        "nota": "Ciria (17) pierde el balón ante Caballero (8) y le derriba por detrás a las 30:37 de la TV, recién pasada la divisoria en campo del Jaén y por su carril derecho (izquierdo del Castilla), el árbitro da ventaja (Siverio sigue la jugada) y luego amonesta a Ciria (amarilla según Hudl, la tarjeta no sale en las imágenes). En la táctica quedan 3 blancos y Navarro por detrás del balón (uno casi en la divisoria, un poco por delante, no contado) y como hubo ventaja no hay saque de falta en las imágenes.",
+        "minuto": "30'38\" (táctica 30:43)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 1838
+        },
+        "jugador": "Alexis Ciria"
+      },
+      {
+        "clip": "of-c06",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 9,
+        "nota": "Dani Rodríguez (23) agarra y derriba a Cestero (6) tras el pase de Ciria (17) por la izquierda, a unos 30-35 m de la portería del Jaén entre el área y el círculo central (TV 35:22-35:23), y los dos quedan tendidos con el juego parado para atenderles. En la táctica (desfase −34) la falta queda en el carril izquierdo a unos 32-35 m de la línea de fondo (límite entre media y lejana) con 8 jaeneros de campo y el portero más cerca de su portería que el balón (el que comete y uno por detrás no contados), y tras la pausa se ve hacia el segundo 2126-2129 la colocación para el saque con jugadores en el área.",
+        "minuto": "35'22\" (táctica 34:50)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 2120
+        },
+        "jugador": "Jorge Cestero"
+      },
+      {
+        "clip": "def-c09",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Falta de Cestero (6, Hudl, dorsal no legible) sobre Keita (19), que queda en el suelo a las 37:11 de la TV tras conducir por el carril izquierdo del Jaén, unos 10-15 m pasada la divisoria en campo del Castilla y a unos 10-15 m de la banda del banquillo. En la táctica sólo quedan 2 blancos y Navarro claramente por detrás del balón (otro defensor en el lado contrario está a la altura del balón, en duda, no contado) y el saque no sale en las imágenes.",
+        "minuto": "37'10\" (táctica 36:39)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 2228
+        },
+        "jugador": "Jorge Cestero"
+      },
+      {
+        "clip": "def-c10",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Falta en ataque de Martínez (16, Hudl, dorsal no legible) sobre Caballero (8) dentro del área del Jaén, entre el punto de penalti y el área pequeña, a las 46:11 de la TV tras el centro de Yáñez (7) en la jugada del córner, el jaenero queda en el suelo y el árbitro la pita como falta a favor del Jaén. En la táctica sólo quedan claramente por detrás 2 blancos y Navarro (adelantado cerca del centro del campo) y otros 4 blancos rondan la línea del área 1-2 m más atrás que el balón, en duda y no contados, el saque no sale en las imágenes.",
+        "minuto": "46'10\" (táctica 45:48)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 2778
+        },
+        "jugador": "Martínez"
+      },
+      {
+        "clip": "of-c07",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Tras recuperar Fortea (2) junto a nuestra área, conduce por la banda derecha y al llegar a la línea divisoria, a unos 10-15 m de la banda, le encierran dos jaeneros y José Álvarez (6, Hudl, dorsal no legible) le derriba (TV 56:44), el asistente levanta la bandera y el árbitro enseña amarilla a las 56:46-56:47 mientras un blanco ya coloca el balón para sacar rápido. En la táctica (desfase −35) quedan 5 jaeneros de campo y el portero más cerca de su portería que el balón (3 por detrás y los 2 que presionaban a la altura del balón no contados, la cuenta es dudosa por la distancia y podría ser 6-7).",
+        "minuto": "56'41\" (táctica 56:20)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 3409
+        },
+        "jugador": "Jesús Fortea"
+      },
+      {
+        "clip": "def-c11",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 4,
+        "nota": "Tras perder Yáñez (7) el balón en la derecha, Keita (19) conduce y Meso (22, se lee D. MESONERO) le derriba sobre la línea divisoria junto al círculo central (TV 57:36) y el árbitro le enseña la ROJA directa a las 57:38-57:39, confirmando a Hudl. En la táctica (desfase −34) la falta queda en el borde derecho del círculo central, casi por el centro (Hudl la pone en la izquierda del Jaén), con sólo 3 blancos de campo y Navarro claramente más cerca de nuestra portería que el balón (uno sobre la línea en la derecha, a la altura del balón, no contado) y el saque no se ve en las imágenes.",
+        "minuto": "57'36\" (táctica 57:15)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 3464
+        },
+        "jugador": "Dani Meso"
+      },
+      {
+        "clip": "def-c12",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Tras el pase largo de Jaume Pol, Ciria (17) derriba a Fuentes (16) pegado a la banda derecha del Jaén unos 12-15 m dentro de nuestro campo (TV 61:55, el jaenero queda en el suelo y el juego se para hacia 61:58), y el Jaén la saca rápido en corto por la banda (Hudl: Moyano para Alejandro Pérez). En la táctica (desfase −36) quedan 6 blancos de campo y Navarro más cerca de nuestra portería que el balón, uno de ellos sólo 3-4 m por detrás del balón (si se descuenta serían 6).",
+        "minuto": "61'54\" (táctica 61:32)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 3722
+        },
+        "jugador": "Alexis Ciria"
+      },
+      {
+        "clip": "of-c08",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Dani Rodríguez (23) derriba a Martínez (16) en el borde inferior del círculo central, unos 8-10 m dentro de nuestro campo (TV 65:48), el árbitro pita y le enseña amarilla (65:52-53) y el Castilla se dispone a sacarla desde el borde del círculo. En la táctica quedan 5 de campo del Jaén y el portero por delante del balón (uno de ellos a sólo 6-7 m, junto a la línea divisoria), con 3 por detrás y los 2 del duelo a su altura que no cuento.",
+        "minuto": "65'45\" (táctica 65:24)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 3953
+        },
+        "jugador": "Martínez"
+      },
+      {
+        "clip": "of-c09",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "En una contra del Jaén por nuestra banda izquierda, Dani Rodríguez (23) y Roberto Martín (20) caen enredados pegados a la línea de banda unos 10 m dentro de nuestro campo (TV 67:17-18) y el árbitro da falta para el Castilla, que Rober saca rápido en corto (67:21) para seguir circulando con Óscar y Joan. En la táctica quedan 8 de campo del Jaén y el portero por delante del balón (el más cercano, en la banda, a unos 6-7 m) y sólo uno por detrás además del infractor.",
+        "minuto": "67'16\" (táctica 66:55)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 4044
+        },
+        "jugador": "Roberto Martín"
+      },
+      {
+        "clip": "of-c10",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Caballero (8) derriba a Fortuny (10) dentro del círculo central, 3-4 m pasada la línea divisoria en campo del Jaén y algo escorado a nuestra izquierda (TV 69:01, en el suelo a las 69:02), tras un balón dividido de cabeza, y el Castilla la reanuda junto a la divisoria en corto (Hudl: Óscar a Cestero, 69:09-69:11). En la táctica quedan 5 de campo del Jaén y el portero claramente por delante del balón, más uno en la banda izquierda a sólo ~3 m y dos a su altura que no cuento (si se contara ese, serían 7).",
+        "minuto": "69'00\" (táctica 68:39)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 4148
+        },
+        "jugador": "Pol Fortuny"
+      },
+      {
+        "clip": "def-c13",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Tras el córner de Aguado (72:01) y el cabezazo de Joan que despeja Morillas, Leiva (11) va al balón suelto y choca con el portero dentro del área pequeña o junto a ella (TV 72:05-72:06, Morillas queda tendido con el balón a las 72:09) y el árbitro pita falta a favor del Jaén, que saca el portero. En la táctica (desfase −36, antes del corte) el balón queda a unos 6-8 m de la portería del Jaén con los otros 8 blancos de campo y Navarro más lejos de esa portería que el balón (dos dentro del área a pocos metros del portero, si se descuentan serían 7).",
+        "minuto": "72'05\" (táctica 71:44)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 4333
+        },
+        "jugador": "Álvaro Leiva"
+      },
+      {
+        "clip": "def-c14",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "media",
+        "entre": 6,
+        "nota": "Tras un duelo junto a la banda izquierda del Castilla (derecha del Jaén), el balón entra hacia dentro y Rober (20) derriba a un jaenero (José Álvarez según Hudl, dorsal no legible) a unos 25 m de nuestra portería (TV 76:13-76:14), los blancos protestan con los brazos en alto y el árbitro pita y Rober le devuelve el balón al rival a las 76:18. En la táctica (desfase −36, todavía antes del corte) la falta queda unos 8-9 m por fuera del área y unos 11-12 m a la derecha del eje (límite entre carril derecho y centro), con 5 blancos de campo y Navarro claramente más cerca de nuestra portería (uno en la banda casi a la altura del balón no contado, serían 7 con él).",
+        "minuto": "76'13\" (táctica 75:51)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 4581
+        },
+        "jugador": "Roberto Martín"
+      },
+      {
+        "clip": "def-c15",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Aguado (3) derriba a un jaenero (Javi Moyano según Hudl, dorsal no legible) pegado a la banda izquierda del Castilla (derecha del Jaén) unos 6-10 m dentro de nuestro campo (TV 78:31, el jaenero queda en el suelo y el juego se para), y según Hudl la saca Moyano y sigue Alejandro Pérez con un pase largo. En la táctica (desfase −73, ya después del corte) quedan 7 blancos de campo y Navarro más cerca de nuestra portería que el balón (uno sobre la línea divisoria, a la altura del balón, no contado).",
+        "minuto": "78'33\" (táctica 77:37)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 4721
+        },
+        "jugador": "Diego Aguado"
+      },
+      {
+        "clip": "of-c11",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Cea (7) derriba a Leiva (11) cuando conducía pegado a la banda izquierda unos 10-15 m pasada la línea divisoria, ya en campo del Jaén (TV 82:15, Leiva en el suelo a las 82:16), y el juego queda parado con el Castilla esperando para sacar. En la táctica (segundo 4877, Leiva en el suelo en el 4878) quedan 4 de campo del Jaén y el portero claramente más cerca de su portería que el balón, con otros dos a la altura del balón y uno a 3-5 m por delante que no cuento (si se contase serían 6).",
+        "minuto": "82'15\" (táctica 81:19)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 4943
+        },
+        "jugador": "Álvaro Leiva"
+      },
+      {
+        "clip": "of-c12",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Tras el saque de banda de Aguado (3) junto a los banquillos, Caballero (8) hace falta en la disputa del balón unos 10 m dentro de nuestro campo y a unos 10 m de la banda izquierda (TV 85:52, jugador del Castilla en el suelo y árbitro señalando a las 85:53), Hudl dice que sobre Rober (20) y en la TV no se lee el dorsal. En la táctica (saque de banda en el 5089, falta en el 5092 y el balón se va rodando por la banda) quedan 4 de campo del Jaén y el portero claramente por delante del balón, con dos a su altura y uno a unos 3 m por delante que no cuento (serían 6).",
+        "minuto": "85'51\" (táctica 84:54)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 5159
+        },
+        "jugador": "Roberto Martín"
+      },
+      {
+        "clip": "def-c16",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Sin TV (el tramo de Hudl no baja), vista sólo en la táctica: tras robar Joan (5) cerca de nuestra área, la jugada sube por la banda derecha del Castilla (izquierda del Jaén) y Joan choca con un jaenero (Antonio Caballero según Hudl, que añade amarilla a Joan, no se ve) pegado a la banda unos 8-10 m dentro de nuestro campo, y el jaenero queda en el suelo junto a la línea. En la táctica (desfase −68) quedan 5 blancos de campo y Navarro claramente más cerca de nuestra portería que el balón (uno en el carril izquierdo apenas por detrás y otro a la altura del balón no contados, serían 7 con el primero).",
+        "minuto": "89'57\" (táctica 89:00)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 5405
+        },
+        "jugador": "Joan Martínez"
+      },
+      {
+        "clip": "def-c17",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Tras el saque de puerta de Navarro y el balón dividido, Cestero (6, Hudl) derriba a Cea (7, Hudl, dorsales no legibles) en el carril derecho del Jaén a unos 12-15 m de la banda, prácticamente sobre la línea divisoria (TV 91:17-91:18), el árbitro señala y el Jaén la saca en corto (Hudl: Alejandro Pérez). En la táctica (desfase −69) quedan 5 blancos de campo y Navarro más cerca de nuestra portería que el balón (dos de ellos sólo 4-6 m por detrás y uno en un duelo, si se descuentan serían 4) y otro blanco junto al círculo a la altura del balón no contado.",
+        "minuto": "90+1'19\" (táctica 90:23)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 5487
+        },
+        "jugador": "Jorge Cestero"
+      },
+      {
+        "clip": "def-c18",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Tras perder Leiva (11) el balón arriba, el Jaén sale pegado a la banda derecha y Leiva derriba por detrás a Fuentes (16, Hudl, dorsales no legibles) a unos 8-12 m de la línea divisoria dentro del campo del Jaén y a pocos metros de la banda (TV 92:19, jaenero en el suelo a las 92:20), con amarilla según Hudl (no se ve la tarjeta en la TV) y saque de Javi Moyano según Hudl. En la táctica (desfase −72) el Castilla está volcado y sólo 2 blancos de campo, ambos sobre la divisoria, y Navarro quedan más cerca de nuestra portería que el balón (otro blanco en la derecha del Jaén a la altura del balón no contado, serían 4).",
+        "minuto": "90+2'18\" (táctica 91:22)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 5546
+        },
+        "jugador": "Álvaro Leiva"
+      },
+      {
+        "clip": "of-c13",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Moyano (17) derriba por detrás a Leiva (11), que salía conduciendo pegado a la banda izquierda a la altura de nuestra área (TV 92:56, Leiva en el suelo a las 92:57, la repetición confirma la falta), y el juego se para con el Castilla esperando para sacar desde muy atrás. En la táctica (segundo 5518) quedan 8 de campo del Jaén y el portero claramente más cerca de su portería que el balón, más uno metido en nuestra área a 3-4 m por delante que no cuento (serían 10, es decir todos menos el infractor).",
+        "minuto": "90+2'56\" (táctica 91:59)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
+          "seg": 5584
+        },
+        "jugador": "Álvaro Leiva"
       }
     ]
   }
