@@ -1588,7 +1588,17 @@ for (const { r, g, v } of fiables) {
       */
       const recibeEnCarrera = evs.some((ev) => ev.tipo === "Pass" && ev.ok && ev.receptorId === r.playerId);
       const antesDelBalon = c.primerConmigo ?? c.n;
-      if (c.conmigo >= c.n * 0.3 && !(recibeEnCarrera && antesDelBalon >= Math.max(HZ, c.n / 3) && dx >= 8 && dx >= Math.abs(dy) && p1[0] >= 50)) tipo = "conduccion";
+      /*
+      | 07/12/2026, tarde (el analista: «hay acciones que tipificas como conducción
+      | —la de Carvajal que coge un pico alto de velocidad— y para mí es una
+      | ruptura»): en el Majadahonda, Carvajal 47′ y 59′ (27 km/h hacia delante,
+      | recibe un pase buscado) seguían siendo conducción porque el balón se le
+      | asigna desde que sale el pase hacia él. Ahora: si en la carrera hacia
+      | delante RECIBE un pase, es ruptura aunque acabe con el balón; conducción
+      | sólo si ya lo llevaba (sin pase de por medio).
+      */
+      void antesDelBalon;
+      if (c.conmigo >= c.n * 0.3 && !(recibeEnCarrera && dx >= 8 && dx >= Math.abs(dy) && p1[0] >= 50)) tipo = "conduccion";
       else if (c.conmigo >= c.n * 0.3) tipo = "ruptura";
       else if (dx >= 8 && dx >= Math.abs(dy) && p1[0] >= 50 && bB && p1[0] >= bB[0] + 2) tipo = "ruptura";
       else if (cierraBalon != null && cierraBalon >= 5 && dx < 3) tipo = "apoyo";
