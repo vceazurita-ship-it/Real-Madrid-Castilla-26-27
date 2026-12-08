@@ -66,6 +66,8 @@ const GRUPOS = {
   semana1: ["/condicional?vista=comparar", "/data-analisis?area=post&desde=60&min=75", "/data-analisis?area=campo", "/data-analisis?area=posesion", "/abp-informe"],
   /* 08/12/2026: el informe post partido del Condicional (pantalla y, en paginas/, las hojas de su PDF). */
   informecond: ["/condicional?partido=b95scisy5vfg5u91wfwpj4es&vista=post"],
+  /* 08/12/2026: el buscador del menú (Ctrl+K). Sin captura automática: las capturas y la salida del intérprete se dejan a mano en la carpeta. */
+  buscadormenu: ["buscador del menú (Ctrl+K) en cualquier pantalla: paleta, respuesta, destino y bajada al bloque"],
   semana2: ["/quiniela", "/directo", "/rivals", "/individual", "/ratings"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
   ficha: ["/individual (ficha completa del jugador: Perfil, Seguimiento, Valoraciones, Área de mejora, Tendencia, Opta, Vídeos e Informe; captura propia scripts/agentes/captura-ficha.cjs)"],
