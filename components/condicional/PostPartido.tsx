@@ -56,6 +56,7 @@ import {
   MIN_JORNADAS,
   TIROS,
   accionesEquipo,
+  accionesFrente,
   accionesJugador,
   baseDelInforme,
   caidaJugador,
@@ -73,8 +74,9 @@ import {
   motivoGps,
   optaPorJugador,
   pctDif,
-  posesionPor15,
+  perfilFisico,
   refFirme,
+  posesionPor15,
   resumenEquipo,
   ritmo5,
   sostuvieron,
@@ -82,12 +84,13 @@ import {
   tareaJugador,
   temporadaJugador,
   titularEquipo,
-  UMBRAL_HSR,
   type AccEquipo,
   type Conclusion,
   type FilaEquipo,
   type FilaJugador,
+  type MetaTarea,
   type OptaJugador,
+  type Pista,
   type Tramo5,
 } from "@/lib/condicional-post";
 
@@ -941,115 +944,615 @@ function Conclusiones({ conc, movil }: { conc: Conclusion[]; movil: boolean }) {
 /*  LA LÁMINA DE UN JUGADOR                                            */
 /* ------------------------------------------------------------------ */
 
+/*
+| Versión gráfica (analista, 08/12/2026: «que hable de él y se compare con el
+| promedio del equipo, con sus compañeros de posición y con él mismo en otros
+| partidos; menos texto explicativo; visualizaciones muy top»).
+| Un solo lenguaje en toda la lámina, la PISTA: los compañeros de hoy (puntos;
+| violeta, los de su puesto), la mediana del resto del equipo (raya gris), la
+| de su línea (raya violeta), su media de otras jornadas (anillo) y él (oro).
+| - Cabecera: sus cuatro cifras con su serie de partidos y su diferencia con su media.
+| - Tira: el dato que manda (dos líneas, sin frase) y su tarea con la barra «hoy → objetivo».
+| - Campo, perfil físico (6 pistas) y por momentos (metros y carrera rápida).
+| - Con y sin balón frente al equipo (por 90′), minuto a minuto y partido a partido.
+*/
+
+const MARCA = { equipo: "#AEB8C8", linea: "#A594FF", media: "#FFFFFF" };
+
+function escala(vals: (number | null | undefined)[], pad = 0.12) {
+  const v = vals.filter((x): x is number => x != null && Number.isFinite(x));
+  let lo = v.length ? Math.min(...v) : 0;
+  let hi = v.length ? Math.max(...v) : 1;
+  if (hi - lo < 1e-9) {
+    lo -= Math.max(1, Math.abs(lo) * 0.1);
+    hi += Math.max(1, Math.abs(hi) * 0.1);
+  }
+  const r = hi - lo;
+  return { lo: lo - r * pad, hi: hi + r * pad };
+}
+
+/** Una pista: compañeros (puntos), equipo (raya gris), su línea (raya violeta), su media (anillo) y él (oro con halo). */
+function PistaSvg({ ancho, alto = 24, lo, hi, valor, puntos = [], equipo, linea, media }: { ancho: number; alto?: number; lo: number; hi: number; valor: number; puntos?: { v: number; linea: boolean }[]; equipo?: number | null; linea?: number | null; media?: number | null }) {
+  const x = (v: number) => 9 + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo || 1)) * (ancho - 18);
+  const cy = alto / 2;
+  const xv = x(valor);
+  const r = alto < 20 ? 0.75 : 1;
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", flex: "none", overflow: "visible" }}>
+      <defs>
+        <linearGradient id="post-pista-oro" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor={C.oro} stopOpacity={0} />
+          <stop offset="1" stopColor={C.oro} stopOpacity={0.6} />
+        </linearGradient>
+        <radialGradient id="post-halo">
+          <stop offset="0" stopColor={C.oro} stopOpacity={0.6} />
+          <stop offset="1" stopColor={C.oro} stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <rect x={9} y={cy - 2} width={ancho - 18} height={4} rx={2} fill="rgba(255,255,255,0.07)" />
+      <rect x={9} y={cy - 2} width={Math.max(0, xv - 9)} height={4} rx={2} fill="url(#post-pista-oro)" />
+      {puntos.map((p, i) => (
+        <circle key={i} cx={x(p.v)} cy={cy} r={3.3 * r} fill={p.linea ? MARCA.linea : "rgba(255,255,255,0.34)"} fillOpacity={p.linea ? 0.85 : 1} />
+      ))}
+      {equipo != null && <rect x={x(equipo) - 1.25} y={cy - 9 * r} width={2.5} height={18 * r} rx={1.2} fill={MARCA.equipo} />}
+      {linea != null && <rect x={x(linea) - 1.25} y={cy - 9 * r} width={2.5} height={18 * r} rx={1.2} fill={MARCA.linea} />}
+      {media != null && <circle cx={x(media)} cy={cy} r={6.2 * r} fill="none" stroke={MARCA.media} strokeWidth={2} />}
+      <circle cx={xv} cy={cy} r={13 * r} fill="url(#post-halo)" />
+      <circle cx={xv} cy={cy} r={6.5 * r} fill={C.oro} stroke={C.fondo} strokeWidth={2} />
+    </svg>
+  );
+}
+
+/** La leyenda de las pistas, con las mismas marcas. */
+function LeyendaPista({ equipo = true, linea = true, media = true, lineaEs }: { equipo?: boolean; linea?: boolean; media?: boolean; lineaEs?: string }) {
+  const it = (marca: ReactNode, t: string) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}>
+      <svg width={14} height={14} viewBox="0 0 14 14" style={{ display: "block" }}>
+        {marca}
+      </svg>
+      {t}
+    </span>
+  );
+  return (
+    <div style={{ display: "flex", gap: "2px 12px", fontSize: 11.5, color: C.suave, flexWrap: "wrap", marginBottom: 4 }}>
+      {it(<circle cx={7} cy={7} r={5} fill={C.oro} />, "él")}
+      {media && it(<circle cx={7} cy={7} r={4.6} fill="none" stroke="#fff" strokeWidth={1.8} />, "su media")}
+      {equipo && it(<rect x={6} y={1} width={2.4} height={12} rx={1} fill={MARCA.equipo} />, "equipo")}
+      {linea && it(<rect x={6} y={1} width={2.4} height={12} rx={1} fill={MARCA.linea} />, lineaEs ?? "su línea")}
+      {equipo && it(<circle cx={7} cy={7} r={3} fill="rgba(255,255,255,0.4)" />, "compañeros")}
+    </div>
+  );
+}
+
+/** La diferencia con una referencia, con el color de su marca. Más no es siempre mejor: tinta neutra. */
+function DifMarca({ v, base, color, etq, aro = false }: { v: number; base: number | null; color: string; etq: string; aro?: boolean }) {
+  if (base == null || !base) return null;
+  const d = Math.round(((v - base) / Math.abs(base)) * 100);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+      <span style={{ width: 7, height: 7, borderRadius: 99, background: aro ? "transparent" : color, border: aro ? `1.5px solid ${color}` : "none", boxSizing: "border-box" }} />
+      <span style={{ color: C.tenue }}>{etq}</span>
+      <b style={{ color: C.texto, fontWeight: 650 }}>{d === 0 ? "=" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`}</b>
+    </span>
+  );
+}
+
+/** Su físico del partido: seis pistas frente al equipo, a su línea y a su media. */
+function PerfilFisico({ filas, ancho, etMedia, portero }: { filas: Pista[]; ancho: number; etMedia: string; portero: boolean }) {
+  /* Sin nadie con quien compararse (el portero sin otra jornada): sus cifras, grandes; una pista vacía no dice nada. */
+  if (!filas.some((f) => f.puntos.length || f.equipo != null || f.linea != null || f.media != null))
+    return (
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "14px 18px", alignContent: "start" }}>
+        {filas.map((f) => (
+          <div key={f.k} style={{ borderLeft: `3px solid ${C.oro}55`, paddingLeft: 12 }}>
+            <div style={{ fontSize: 12.5, color: C.suave, textTransform: "uppercase", letterSpacing: "0.08em" }}>{f.t}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+              <span style={{ fontSize: 34, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums", lineHeight: 1.05 }}>{coma(f.valor, f.dec)}</span>
+              <span style={{ fontSize: 12.5, color: C.tenue }}>{f.unidad}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  const wp = ancho - 132 - 80 - 16;
+  const etM = etMedia && etMedia.length <= 5 ? etMedia : "media";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+      <LeyendaPista equipo={!portero} linea={!portero && filas.some((f) => f.linea != null)} media={filas.some((f) => f.media != null)} />
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, minHeight: 0 }}>
+        {filas.map((f) => {
+          const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v), f.equipo, f.linea, f.media]);
+          return (
+            <div key={f.k} style={{ display: "grid", gridTemplateColumns: `132px ${wp}px 80px`, gap: 8, alignItems: "center" }}>
+              <div style={{ minWidth: 0, lineHeight: 1.15 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 650 }}>{f.t}</div>
+                <div style={{ fontSize: 11.5, color: C.tenue, whiteSpace: "nowrap" }}>{f.unidad}</div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+                <PistaSvg ancho={wp} alto={22} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} equipo={f.equipo} linea={f.linea} media={f.media} />
+                <div style={{ display: "flex", gap: 10, fontSize: 11.5, paddingLeft: 9 }}>
+                  <DifMarca v={f.valor} base={f.equipo} color={MARCA.equipo} etq="eq." />
+                  <DifMarca v={f.valor} base={f.linea} color={MARCA.linea} etq="línea" />
+                  <DifMarca v={f.valor} base={f.media} color="#fff" etq={etM} aro />
+                </div>
+              </div>
+              <div style={{ textAlign: "right", lineHeight: 1.05 }}>
+                <div style={{ fontSize: 24, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(f.valor, f.dec)}</div>
+                {f.puesto != null && (
+                  <div style={{ fontSize: 11.5, color: C.suave, marginTop: 2 }}>
+                    <b style={{ color: C.texto }}>{f.puesto}.º</b> de {f.de}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const CORTO_MOMENTO: Partial<Record<ClaveMomento, string>> = { ataqueOrg: "Ataque org.", defensaOrg: "Defensa org." };
+
+/** Por momentos: metros y carrera rápida por minuto, con la misma escala en toda la columna (los momentos se comparan entre sí). */
+function MomentosPistas({ filas, kTarea, ancho, etMedia }: { filas: FilaJugador[]; kTarea: ClaveMomento | null; ancho: number; etMedia: string }) {
+  const sM = escala(filas.flatMap((f) => [f.suyo.mMin, f.media?.mMin, f.linea?.mMin, f.equipo?.mMin]), 0.06);
+  const sH = escala(filas.flatMap((f) => [f.suyo.hsrMin, f.media?.hsrMin, f.linea?.hsrMin, f.equipo?.hsrMin]), 0.06);
+  const lab = 122;
+  const col = (ancho - lab - 16) / 2;
+  const wp = col - 50;
+  const etM = etMedia && etMedia.length <= 5 ? etMedia : "su media";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `${lab}px ${col}px ${col}px`, gap: 8, fontSize: 12, color: C.suave, marginBottom: 2 }}>
+        <span style={{ color: C.tenue }}>{etM !== "su media" ? `◯ = ${etM}` : ""}</span>
+        <span style={{ paddingLeft: 9 }}>Metros / min</span>
+        <span style={{ paddingLeft: 9 }}>Carrera rápida / min</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: filas.length >= 5 ? "space-between" : "flex-start", gap: filas.length >= 5 ? 0 : 12, flex: 1, minHeight: 0 }}>
+        {filas.map((f) => {
+          const oro = f.k === kTarea;
+          const celda = (v: number, dec: number, s: { lo: number; hi: number }, e?: number | null, l?: number | null, m?: number | null) => (
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <PistaSvg ancho={wp} alto={20} lo={s.lo} hi={s.hi} valor={v} equipo={e} linea={l} media={m} />
+              <b style={{ fontSize: 16, fontVariantNumeric: "tabular-nums", color: oro ? C.oro : C.texto, minWidth: 38, textAlign: "right" }}>{coma(v, dec)}</b>
+            </div>
+          );
+          return (
+            <div
+              key={f.k}
+              style={{ display: "grid", gridTemplateColumns: `${lab}px ${col}px ${col}px`, gap: 8, alignItems: "center", opacity: f.corto ? 0.5 : 1, borderRadius: 10, padding: "1px 6px", margin: "0 -6px", background: oro ? "linear-gradient(90deg, rgba(200,169,107,0.22), rgba(200,169,107,0.04))" : undefined, boxShadow: oro ? `inset 3px 0 0 ${C.oro}` : undefined }}
+            >
+              <div style={{ minWidth: 0, lineHeight: 1.12 }}>
+                <div style={{ fontSize: 14, fontWeight: 650, color: oro ? C.oro : C.texto, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{CORTO_MOMENTO[f.k] ?? f.t}</div>
+                <div style={{ fontSize: 11.5, color: C.tenue }}>
+                  {coma(f.suyo.min)}′{f.corto ? " · tendencia" : oro ? " · su tarea" : ""}
+                </div>
+              </div>
+              {celda(f.suyo.mMin, 0, sM, f.equipo?.mMin, f.linea?.mMin, f.media?.mMin)}
+              {celda(f.suyo.hsrMin, 1, sH, f.equipo?.hsrMin, f.linea?.hsrMin, f.media?.hsrMin)}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Con y sin balón frente al resto del equipo: el número del partido; la pista, por 90′ (minutos distintos). */
+function AccionesFrente({ con, sin, ancho, movil }: { con: Pista[]; sin: Pista[]; ancho: number; movil: boolean }) {
+  const dos = con.length > 0 && sin.length > 0;
+  const wcol = dos && !movil ? (ancho - 22) / 2 : ancho;
+  const grupo = (t: string, color: string, filas: Pista[]) =>
+    filas.length > 0 && (
+      <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, width: wcol }}>
+        <div style={{ fontSize: 11.5, letterSpacing: "0.12em", textTransform: "uppercase", color, fontWeight: 700 }}>{t}</div>
+        {filas.map((f) => {
+          const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v), f.equipo]);
+          return (
+            <div key={f.k} style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 6, lineHeight: 1.1 }}>
+                <span style={{ fontSize: 12.5, color: C.suave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flex: 1, minWidth: 0 }}>
+                  {f.t}
+                  {f.sub ? <span style={{ color: C.tenue }}> · {f.sub}</span> : null}
+                </span>
+                {f.puesto != null && (
+                  <span style={{ fontSize: 11.5, color: C.tenue, whiteSpace: "nowrap" }}>
+                    <b style={{ color: C.texto }}>{f.puesto}.º</b>/{f.de}
+                  </span>
+                )}
+                <b style={{ fontSize: 18, fontVariantNumeric: "tabular-nums", color: C.oro, minWidth: 34, textAlign: "right" }}>{f.txt ?? coma(f.valor, f.dec)}</b>
+              </div>
+              {f.puntos.length >= 3 && <PistaSvg ancho={wcol} alto={14} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} equipo={f.equipo} />}
+            </div>
+          );
+        })}
+      </div>
+    );
+  return (
+    <div style={{ display: "flex", gap: 22, flex: 1, minHeight: 0, flexDirection: movil && dos ? "column" : "row" }}>
+      {grupo("Con balón · Opta", C.azul, con)}
+      {grupo("Sin balón · GPS + Opta", C.naranja, sin)}
+    </div>
+  );
+}
+
+/** Un área suave (con su línea) de una serie por minuto, en tramos (cada parte, la suya). */
+function areaDe(pts: { x: number; y: number }[], base: number) {
+  if (pts.length < 2) return { area: "", linea: "" };
+  const linea = pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  return { area: `${linea} L${pts[pts.length - 1].x.toFixed(1)},${base} L${pts[0].x.toFixed(1)},${base} Z`, linea };
+}
+
+/** Su partido minuto a minuto: metros (oro) y carrera rápida (rojo) suavizados, el equipo de fondo y sus acciones de Opta arriba. */
+function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j: JugadorCondicional; o: OptaJugador | null; mejor: ReturnType<typeof minutosJugador>["mejor"]; ancho: number; alto: number }) {
+  const lat = useMemo(() => latido(p, null, null), [p]);
+  const x = (pos: number) => 30 + (pos / lat.eje.total) * (ancho - 36);
+  const pm = j.porMinuto ?? [];
+  const base = alto - 20;
+  const top = 36;
+  const max = Math.max(150, ...pm.map((q) => q[2]));
+  const y = (v: number) => top + (1 - Math.max(0, v) / max) * (base - top);
+  const partes = [1, 2].map((parte) => {
+    const xs = pm.filter((q) => q[0] === parte);
+    const m = suaviza(xs.map((q) => q[2]), 3);
+    const ai = suaviza(xs.map((q) => q[3]), 3);
+    const px = xs.map((q) => x(lat.eje.pos(parte, q[1]) + 0.5));
+    return { m: areaDe(px.map((xx, i) => ({ x: xx, y: y(m[i]) })), base), ai: areaDe(px.map((xx, i) => ({ x: xx, y: y(ai[i]) })), base) };
+  });
+  const eq = lat.minutos.filter((m) => m.mMin != null);
+  const eqLinea = [1, 2].map((parte) =>
+    eq
+      .filter((m) => m.parte === parte)
+      .map((m, i) => `${i ? "L" : "M"}${x(m.pos + 0.5).toFixed(1)},${y(m.mMin!).toFixed(1)}`)
+      .join(" "),
+  );
+  const porMin = new Map<string, Ev[]>();
+  for (const e of o?.eventos ?? []) {
+    const k = `${e.parte}-${Math.floor(e.reloj)}`;
+    porMin.set(k, [...(porMin.get(k) ?? []), e]);
+  }
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", maxWidth: "100%", flex: "none" }}>
+      <defs>
+        <linearGradient id="post-area-oro" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={C.oro} stopOpacity={0.55} />
+          <stop offset="1" stopColor={C.oro} stopOpacity={0.02} />
+        </linearGradient>
+        <linearGradient id="post-area-rojo" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#FF5A4E" stopOpacity={0.85} />
+          <stop offset="1" stopColor="#FF5A4E" stopOpacity={0.08} />
+        </linearGradient>
+      </defs>
+      {[50, 100, 150].map((v) =>
+        v <= max ? (
+          <g key={v}>
+            <line x1={30} x2={ancho - 6} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,0.06)" />
+            <text x={24} y={y(v) + 4} fontSize={10.5} fill={C.tenue} textAnchor="end">
+              {v}
+            </text>
+          </g>
+        ) : null,
+      )}
+      {mejor && (
+        <>
+          <rect x={x(lat.eje.pos(mejor.parte, mejor.desde))} y={top - 2} width={x(lat.eje.pos(mejor.parte, mejor.hasta + 1)) - x(lat.eje.pos(mejor.parte, mejor.desde))} height={base - top + 2} fill={C.oro} opacity={0.1} rx={4} />
+          <text x={Math.min(ancho - 150, Math.max(32, x(lat.eje.pos(mejor.parte, mejor.desde))))} y={top - 5} fontSize={11} fontWeight={700} fill={C.oro}>
+            mejor 5′ · {coma(mejor.mMin)} m/min
+          </text>
+        </>
+      )}
+      {partes.map((q, i) => (
+        <g key={i}>
+          <path d={q.m.area} fill="url(#post-area-oro)" />
+          <path d={q.m.linea} fill="none" stroke={C.oro} strokeWidth={2} strokeLinejoin="round" />
+          <path d={q.ai.area} fill="url(#post-area-rojo)" />
+          <path d={q.ai.linea} fill="none" stroke="#FF7A6E" strokeWidth={1.4} strokeLinejoin="round" />
+        </g>
+      ))}
+      {eqLinea.map((d, i) => (d ? <path key={i} d={d} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="3 3" /> : null))}
+      {[...porMin.entries()].map(([k, evs]) => {
+        const [parte, mi] = k.split("-").map(Number);
+        const cx = x(lat.eje.pos(parte, mi) + 0.5);
+        const gol = evs.some((e) => e.tipo === "Goal");
+        const tiro = evs.some((e) => TIROS.has(e.tipo));
+        const rec = evs.some((e) => e.tipo === "BallRecovery" || e.tipo === "Interception" || (e.tipo === "Tackle" && e.ok));
+        const pierde = evs.some((e) => (e.tipo === "Pass" && !e.ok && !e.saque) || e.tipo === "Dispossessed");
+        const c = gol || tiro ? C.oro : rec ? C.verde : pierde ? C.rojo : C.azul;
+        return <circle key={k} cx={cx} cy={14} r={gol || tiro ? 4.5 : 2 + Math.min(2.5, evs.length * 0.6)} fill={gol ? C.oro : c} fillOpacity={gol || tiro ? 1 : 0.85} stroke={tiro && !gol ? C.oro : "none"} />;
+      })}
+      <line x1={x(lat.eje.inicio2)} x2={x(lat.eje.inicio2)} y1={6} y2={base} stroke="rgba(255,255,255,0.25)" strokeDasharray="2 3" />
+      <line x1={30} x2={ancho - 6} y1={base} y2={base} stroke="rgba(255,255,255,0.22)" />
+      {[0, 15, 30, 45, 60, 75, 90].map((mi) => (
+        <text key={mi} x={x(mi < 45 ? lat.eje.pos(1, mi) : lat.eje.pos(2, mi))} y={base + 14} fontSize={11} fill={C.tenue} textAnchor="middle">
+          {mi}′
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+/** Él, partido a partido: cuatro series pequeñas (esta jornada en oro, su media de las otras en discontinua). */
+function PartidoAPartido({ filas, ancho, alto }: { filas: ReturnType<typeof temporadaJugador>; ancho: number; alto: number }) {
+  const v = filas.slice(-8);
+  const series = [
+    { t: "Metros / min", dec: 0, f: (r: (typeof v)[number]) => r.mMin },
+    { t: "Carrera rápida / min", dec: 1, f: (r: (typeof v)[number]) => r.hsrMin },
+    { t: "Sprints / 90′", dec: 1, f: (r: (typeof v)[number]) => (r.min ? (r.sprints / r.min) * 90 : 0) },
+    { t: "Punta · km/h", dec: 1, f: (r: (typeof v)[number]) => r.vmax },
+  ];
+  const w = (ancho - 14) / 2;
+  const h = (alto - 10) / 2;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: `${w}px ${w}px`, gap: "10px 14px", flex: 1 }}>
+      {series.map((s) => {
+        const ys = v.map(s.f);
+        const est = v.findIndex((r) => r.este);
+        const otras = ys.filter((_, i) => i !== est);
+        const med = otras.length ? otras.reduce((a, b) => a + b, 0) / otras.length : null;
+        const hoy = est >= 0 ? ys[est] : null;
+        const { lo, hi } = escala([...ys, med], 0.18);
+        const gh = h - 34;
+        const gx = (i: number) => 8 + (v.length === 1 ? (w - 16) / 2 : (i / (v.length - 1)) * (w - 16));
+        const gy = (val: number) => 4 + (1 - (val - lo) / (hi - lo || 1)) * (gh - 8);
+        const pts = ys.map((val, i) => ({ x: gx(i), y: gy(val) }));
+        const { area, linea } = areaDe(pts, gh);
+        const d = hoy != null && med ? Math.round(((hoy - med) / med) * 100) : null;
+        return (
+          <div key={s.t} style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6, lineHeight: 1.1 }}>
+              <span style={{ fontSize: 12, color: C.suave, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.t}</span>
+              {d != null && <span style={{ fontSize: 11.5, color: C.texto, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{d === 0 ? "=" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`}</span>}
+              {hoy != null && <b style={{ fontSize: 17, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(hoy, s.dec)}</b>}
+            </div>
+            <svg width={w} height={gh + 16} viewBox={`0 0 ${w} ${gh + 16}`} style={{ display: "block", overflow: "visible" }}>
+              <defs>
+                <linearGradient id="post-serie" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stopColor="#fff" stopOpacity={0.16} />
+                  <stop offset="1" stopColor="#fff" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              {area && <path d={area} fill="url(#post-serie)" />}
+              {linea && <path d={linea} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.6} strokeLinejoin="round" />}
+              {med != null && <line x1={4} x2={w - 4} y1={gy(med)} y2={gy(med)} stroke="#fff" strokeOpacity={0.45} strokeDasharray="3 3" />}
+              {pts.map((pt, i) =>
+                i === est ? (
+                  <g key={i}>
+                    <circle cx={pt.x} cy={pt.y} r={11} fill="url(#post-halo)" />
+                    <circle cx={pt.x} cy={pt.y} r={5} fill={C.oro} stroke={C.fondo} strokeWidth={1.5} />
+                  </g>
+                ) : (
+                  <circle key={i} cx={pt.x} cy={pt.y} r={3} fill="#fff" fillOpacity={0.75} />
+                ),
+              )}
+              {v.map((r, i) =>
+                r.jornada != null && (v.length <= 5 || i === est || i === 0 || i === v.length - 1) ? (
+                  <text key={r.partido} x={gx(i)} y={gh + 13} fontSize={10.5} textAnchor="middle" fill={i === est ? C.oro : C.tenue} fontWeight={i === est ? 700 : 400}>
+                    J{r.jornada}
+                  </text>
+                ) : null,
+              )}
+            </svg>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Una cifra de cabecera con su serie de partidos y su diferencia con su media. */
+function KpiSerie({ titulo, valor, unidad, serie, d, etq, movil }: { titulo: string; valor: string; unidad?: string; serie: number[]; d: number | null; etq: string; movil: boolean }) {
+  const w = 74;
+  const h = 20;
+  const { lo, hi } = escala(serie, 0.15);
+  const pts = serie.map((v, i) => ({ x: 3 + (serie.length === 1 ? (w - 6) / 2 : (i / (serie.length - 1)) * (w - 6)), y: 3 + (1 - (v - lo) / (hi - lo || 1)) * (h - 6) }));
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 12, letterSpacing: "0.14em", textTransform: "uppercase", color: C.suave, whiteSpace: "nowrap" }}>{titulo}</div>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+        <span style={{ fontSize: movil ? 28 : 38, fontWeight: 800, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{valor}</span>
+        {unidad && <span style={{ fontSize: 14.5, color: C.suave }}>{unidad}</span>}
+      </div>
+      {serie.length > 1 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 1 }}>
+          <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block" }}>
+            <path d={pts.map((pt, i) => `${i ? "L" : "M"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")} fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth={1.4} />
+            <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={3.4} fill={C.oro} />
+          </svg>
+          {d != null && (
+            <span style={{ fontSize: 12, color: C.tenue, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+              {etq} <b style={{ color: C.texto }}>{d === 0 ? "=" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`}</b>
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** La barra de su tarea: dónde está hoy y dónde está el objetivo. */
+function Medidor({ meta, ancho }: { meta: MetaTarea; ancho: number }) {
+  const max = Math.max(meta.hoy, meta.obj) * 1.12 || 1;
+  const x = (v: number) => 4 + (Math.max(0, v) / max) * (ancho - 8);
+  const fmtv = (v: number) => `${coma(v, meta.dec)}${meta.unidad === "%" ? " %" : ""}`;
+  const xo = x(meta.obj);
+  const xh = x(meta.hoy);
+  return (
+    <svg width={ancho} height={34} viewBox={`0 0 ${ancho} 34`} style={{ display: "block", flex: "none", overflow: "visible" }}>
+      <defs>
+        <linearGradient id="post-medidor" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor={C.naranja} stopOpacity={0.25} />
+          <stop offset="1" stopColor={C.naranja} stopOpacity={1} />
+        </linearGradient>
+      </defs>
+      <rect x={4} y={18} width={ancho - 8} height={9} rx={4.5} fill="rgba(255,255,255,0.08)" />
+      <rect x={4} y={18} width={Math.max(6, xh - 4)} height={9} rx={4.5} fill="url(#post-medidor)" />
+      <rect x={xo - 1.5} y={13} width={3} height={19} rx={1.5} fill={C.oro} />
+      <text x={Math.max(4, Math.min(xh, xo - 70))} y={11} fontSize={12} fill={C.naranja} fontWeight={700} textAnchor={xh < xo - 70 ? "middle" : "start"}>
+        hoy {fmtv(meta.hoy)}
+      </text>
+      <text x={Math.min(ancho - 2, xo + 6)} y={11} fontSize={12} fill={C.oro} fontWeight={800} textAnchor={xo > ancho - 150 ? "end" : "start"}>
+        objetivo ≥ {fmtv(meta.obj)}
+        {meta.unidad !== "%" ? ` ${meta.unidad}` : ""}
+      </text>
+    </svg>
+  );
+}
+
 function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: PartidoCondicional; j: JugadorCondicional; opta: Map<string, OptaJugador>; inf: Informe; todos: FilaIndice[]; numero: number; de: number; movil: boolean }) {
   const d = useDatosJugador(p, j, inf, todos);
   const o = opta.get(j.playerId) ?? null;
+  const acciones = useMemo(() => accionesFrente(p, j, opta), [p, j, opta]);
   const foto = getPlayerImage(j.nombre, "cerca");
   const t = j.momentos?.total;
-  const amenazaEq = useMemo(() => [...opta.values()].reduce((a, x) => a + x.amenaza, 0), [opta]);
-  const puestoAmenaza = o ? [...opta.values()].filter((x) => x.amenaza > o.amenaza).length + 1 : null;
   const entra = (p.equipo.cambios ?? []).find((c) => c.entra === j.nombre);
   const sale = (p.equipo.cambios ?? []).find((c) => c.sale === j.nombre);
-  const conTabla = d.gpsOk && d.mj.filas.length > 0;
-  /* Sin GPS fiable no hay temporada ni minuto a minuto que enseñar (jueces, 08/12/2026): una sola fila, más grande. */
-  const colsA = conTabla ? "430px 600px minmax(0,1fr)" : "900px minmax(0,1fr)";
-  const bloquesB = [d.temporada.length > 0, Boolean(d.tarea)];
-  const colsB = ["minmax(0,1fr)", ...(bloquesB[0] ? ["360px"] : []), ...(bloquesB[1] ? ["430px"] : [])].join(" ");
-  const tituloTabla = d.portero
-    ? d.mj.jornadas
-      ? "Frente a su media"
-      : "Por momentos"
-    : d.mj.jornadas && d.mj.filas.some((f) => f.linea)
-      ? "Frente a su media y a su línea"
-      : d.mj.jornadas
-        ? "Frente a su media"
-        : d.mj.filas.some((f) => f.linea)
-          ? "Frente a su línea"
-          : "Por momentos";
+  const conAcc = acciones.con.length + acciones.sin.length > 0;
+  const conSerie = d.temporada.length >= 2;
+  /* Sus cifras de cabecera, con su serie y su diferencia con su media (por minuto: los minutos cambian). */
+  const otras = d.temporada.filter((r) => !r.este);
+  const prom = (f: (r: (typeof otras)[number]) => number) => (otras.length ? otras.reduce((a, r) => a + f(r), 0) / otras.length : null);
+  const dd = (hoy: number, ref: number | null) => (ref ? Math.round(((hoy - ref) / ref) * 100) : null);
+  const etqK = d.etMedia && d.etMedia.length <= 5 ? d.etMedia : "media";
+  const s90 = (r: { sprints: number; min: number }) => (r.min ? (r.sprints / r.min) * 90 : 0);
+  const kpis = t && d.gpsOk
+    ? [
+        { titulo: "Distancia", valor: coma(t.m / 1000, 2), unidad: "km", serie: d.temporada.map((r) => (r.mMin * r.min) / 1000), d: dd(t.mMin, prom((r) => r.mMin)) },
+        { titulo: "Carrera rápida", valor: coma(t.hsr), unidad: "m", serie: d.temporada.map((r) => r.hsrMin * r.min), d: dd(t.hsrMin, prom((r) => r.hsrMin)) },
+        { titulo: "Sprints", valor: coma(t.sprints), unidad: "", serie: d.temporada.map((r) => r.sprints), d: dd((t.sprints / Math.max(1, t.min)) * 90, prom(s90)) },
+        { titulo: "Punta", valor: coma(t.vmax, 1), unidad: "km/h", serie: d.temporada.map((r) => r.vmax), d: dd(t.vmax, prom((r) => r.vmax)) },
+      ]
+    : [];
+  const tarea = d.tarea;
+  const tendencia = inf.aviso ? `media de ${inf.nMedia} ${inf.nMedia === 1 ? "jornada" : "jornadas"} · tendencia` : "";
 
   return (
     <Lamina etiqueta={`Post partido de ${j.nombre}`} movil={movil} pie={d.pie}>
-      <header style={{ display: "flex", alignItems: movil ? "flex-start" : "center", gap: movil ? 12 : 20, height: movil ? undefined : 88, flex: "none", flexWrap: movil ? "wrap" : "nowrap" }}>
-        <div style={{ width: movil ? 76 : 88, height: movil ? 76 : 88, borderRadius: 999, overflow: "hidden", flex: "none", background: `radial-gradient(circle at 50% 30%, ${C.oro}55, rgba(255,255,255,0.04))`, border: `2px solid ${C.oro}`, display: "grid", placeItems: "center" }}>
-          {foto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={foto} alt="" crossOrigin="anonymous" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} />
-          ) : (
-            <span style={{ fontSize: 40, fontWeight: 800, color: C.oro }}>{j.dorsal ?? ""}</span>
-          )}
+      <header style={{ display: "flex", alignItems: movil ? "flex-start" : "center", gap: movil ? 12 : 22, height: movil ? undefined : 96, flex: "none", flexWrap: movil ? "wrap" : "nowrap" }}>
+        <div style={{ width: movil ? 78 : 92, height: movil ? 78 : 92, borderRadius: 999, padding: 3, flex: "none", background: `conic-gradient(from 210deg, ${C.oro}, #fff3d6, ${C.oro}, #6b5426, ${C.oro})` }}>
+          <div style={{ width: "100%", height: "100%", borderRadius: 999, overflow: "hidden", background: `radial-gradient(circle at 50% 30%, ${C.oro}55, ${C.fondo})`, display: "grid", placeItems: "center" }}>
+            {foto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={foto} alt="" crossOrigin="anonymous" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} />
+            ) : (
+              <span style={{ fontSize: 40, fontWeight: 800, color: C.oro }}>{j.dorsal ?? ""}</span>
+            )}
+          </div>
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 14, letterSpacing: "0.2em", textTransform: "uppercase", color: C.oro, fontWeight: 700 }}>
-            Post partido{p.jornada ? ` · J${p.jornada}` : ""} · {p.goles.nuestros != null && p.goles.suyos != null ? `${p.goles.nuestros}-${p.goles.suyos} ` : ""}vs {p.rival} · {numero} de {de}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 13.5, letterSpacing: "0.2em", textTransform: "uppercase", color: C.oro, fontWeight: 700 }}>
+              Post partido{p.jornada ? ` · J${p.jornada}` : ""} · {p.goles.nuestros != null && p.goles.suyos != null ? `${p.goles.nuestros}-${p.goles.suyos} ` : ""}vs {p.rival} · {numero}/{de}
+            </span>
+            {tendencia && d.gpsOk && <Tend texto={tendencia} />}
           </div>
-          <div style={{ fontSize: movil ? 32 : 44, fontWeight: 800, lineHeight: 1.05, whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div style={{ fontSize: movil ? 32 : 48, fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.015em", whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {j.dorsal != null && <span style={{ color: C.oro, marginRight: 12 }}>{j.dorsal}</span>}
             {j.nombre}
           </div>
-          <div style={{ fontSize: 15.5, color: C.suave }}>
-            {PUESTO_ES[j.puesto ?? ""] ?? j.puesto ?? ""}
-            {t ? (d.gpsOk ? ` · ${coma(t.min)}′ con GPS` : ` · ${coma(t.min)}′ jugados · GPS no fiable`) : ""}
-            {j.minOpta != null ? ` · ${j.minOpta}′ en Opta` : ""}
-            {entra ? ` · entró en el ${entra.minuto + 1}′` : ""}
-            {sale ? ` · se fue en el ${sale.minuto + 1}′` : ""}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+            {[
+              PUESTO_ES[j.puesto ?? ""] ?? j.puesto ?? "",
+              t ? `${coma(t.min)}′ ${d.gpsOk ? "con GPS" : "jugados · GPS no fiable"}` : j.minOpta != null ? `${j.minOpta}′ en Opta` : "",
+              entra ? `entró en el ${entra.minuto + 1}′` : "",
+              sale ? `se fue en el ${sale.minuto + 1}′` : "",
+            ]
+              .filter(Boolean)
+              .map((x) => (
+                <span key={x} style={{ fontSize: 13, padding: "2px 10px", borderRadius: 999, border: `1px solid ${C.borde}`, background: "rgba(255,255,255,0.04)", color: C.suave, whiteSpace: "nowrap" }}>
+                  {x}
+                </span>
+              ))}
           </div>
         </div>
-        {t && d.gpsOk && (
-          <div style={{ display: "flex", gap: movil ? 14 : 26, flex: "none", flexWrap: "wrap", maxWidth: "100%" }}>
-            <Kpi movil={movil} titulo="Distancia" valor={coma(t.m / 1000, 2)} unidad="km" color={C.oro} />
-            <Kpi movil={movil} titulo="Carrera rápida" valor={coma(t.hsr)} unidad="m" pie={`> ${UMBRAL_HSR}`} />
-            <Kpi movil={movil} titulo="Sprints" valor={coma(t.sprints)} pie="> 25,2 km/h" />
-            <Kpi movil={movil} titulo="Punta" valor={coma(t.vmax, 1)} unidad="km/h" />
+        {kpis.length > 0 && (
+          <div style={movil ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "10px 16px", width: "100%" } : { display: "flex", gap: 26, flex: "none", flexWrap: "nowrap" }}>
+            {kpis.map((k) => (
+              <KpiSerie key={k.titulo} movil={movil} titulo={k.titulo} valor={k.valor} unidad={k.unidad} serie={conSerie ? k.serie : []} d={conSerie ? k.d : null} etq={etqK} />
+            ))}
           </div>
         )}
       </header>
 
-      {d.frase ? (
-        <Titular
-          movil={movil}
-          alto={76}
-          fs={21}
-          texto={d.frase.texto}
-          segunda={d.frase.positivo || undefined}
-          aviso={inf.aviso || undefined}
-          base={[d.refTxt, d.mejorTxt, entra ? "entró de cambio: por minuto corre más porque entra fresco" : ""].filter(Boolean).join(" · ")}
-        />
-      ) : !d.gpsOk ? (
-        <Titular movil={movil} alto={76} fs={21} texto={`GPS no fiable (${motivoGps(j.motivo) || "fuera de las cuentas"}): no entra en las medias del equipo. Aquí va lo suyo de Opta.`} />
-      ) : null}
-
-      <Fila movil={movil} cols={colsA} h={d.gpsOk ? 366 : 620}>
-        <Tarjeta titulo="Sus acciones en el campo" fuente={d.gpsOk ? "GPS (carreras) + Opta (balón)" : "Opta"}>
-          <CampoJugador p={p} j={j} o={o} acc={d.acc} gpsOk={d.gpsOk} ancho={movil ? A_MOVIL : d.gpsOk ? 380 : 860} />
-        </Tarjeta>
-        {conTabla && (
-          <Tarjeta titulo={tituloTabla} fuente="por momentos · GPS">
-            <TablaJugador filas={d.mj.filas} jornadas={d.mj.jornadas} etMedia={d.etMedia} lineaEs={d.lineaEs} portero={d.portero} kTarea={d.tarea?.k ?? null} />
-          </Tarjeta>
-        )}
-        <Tarjeta titulo={d.acc && !d.portero ? "Con y sin balón" : "Con balón"} fuente={d.acc && !d.portero ? "Opta · GPS + Opta" : "Opta"}>
-          <ConSinBalon o={o} acc={d.acc} puestoAmenaza={puestoAmenaza} amenazaEq={amenazaEq} medias={d.mediasAcc} etMedia={d.etMedia} portero={d.portero} />
-        </Tarjeta>
-      </Fila>
-
-      {d.gpsOk && (
-        <Fila movil={movil} cols={colsB} h={240}>
-          <Tarjeta titulo="Su partido minuto a minuto" fuente="claro: metros · fuerte: > 19,8 km/h · - - - el equipo · azul: Opta">
-            <MinutoAMinuto p={p} j={j} o={o} mejor={d.mins.mejor} gpsOk ancho={movil ? A_MOVIL : 600} alto={168} />
-          </Tarjeta>
-          {bloquesB[0] && (
-            <Tarjeta titulo="Su temporada" fuente="jornada a jornada · GPS fiable">
-              <Temporada filas={d.temporada} ancho={movil ? A_MOVIL : 326} alto={movil ? 190 : 156} />
-            </Tarjeta>
-          )}
-          {d.tarea && (
-            <Tarjeta titulo={`Su tarea · ${d.tarea.md}`} fuente={d.tarea.baseCorta ? "base corta: menos de 30′" : "se mide en la sesión"} style={{ borderColor: `${C.oro}66` }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
-                <div style={{ fontSize: 15.5, lineHeight: 1.25, color: C.texto, fontWeight: 650 }}>{d.tarea.tarea}</div>
-                <div style={{ fontSize: 14.5, lineHeight: 1.25, color: C.oro, fontWeight: 750 }}>Objetivo: {d.tarea.objetivo}</div>
-                <div style={{ fontSize: 13, lineHeight: 1.25, color: C.suave }}>Qué contar: {d.tarea.contar}</div>
-                <div style={{ fontSize: 12.5, lineHeight: 1.25, color: C.tenue, marginTop: "auto" }}>Por qué: {d.tarea.porque}.</div>
+      {/* La tira: el dato que manda (sin frase) y su tarea con la barra hoy → objetivo. */}
+      <div style={{ display: "flex", gap: 16, height: movil ? undefined : 70, flex: "none", flexDirection: movil ? "column" : "row" }}>
+        <div style={{ flex: 1, minWidth: 0, borderLeft: `5px solid ${C.oro}`, paddingLeft: 16, display: "flex", flexDirection: "column", justifyContent: "center", gap: 3 }}>
+          {!d.gpsOk ? (
+            <div style={{ fontSize: movil ? 18 : 22, fontWeight: 750 }}>GPS no fiable{motivoGps(j.motivo) ? `: ${motivoGps(j.motivo)}` : ""} · va lo suyo de Opta</div>
+          ) : tarea ? (
+            <>
+              <div style={{ fontSize: movil ? 21 : 26, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em", whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tarea.corto}</div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 14.5, color: C.suave }}>
+                <span>{tarea.dato}</span>
+                {d.frase?.mejorCorto && (
+                  <span style={{ fontSize: 13, padding: "1px 10px", borderRadius: 999, background: "rgba(60,203,127,0.14)", border: "1px solid rgba(60,203,127,0.35)", color: "#7BE3AA", whiteSpace: "nowrap" }}>▲ {d.frase.mejorCorto}</span>
+                )}
               </div>
+            </>
+          ) : d.sinTarea ? (
+            <>
+              <div style={{ fontSize: movil ? 21 : 26, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em" }}>{d.sinTarea.corto}</div>
+              <div style={{ fontSize: 14.5, color: C.suave }}>{d.sinTarea.dato}</div>
+            </>
+          ) : null}
+        </div>
+        {tarea && (
+          <div style={{ width: movil ? "100%" : 600, flex: "none", borderRadius: 14, border: `1px solid ${C.oro}66`, background: "linear-gradient(135deg, rgba(200,169,107,0.14), rgba(200,169,107,0.03))", padding: "7px 14px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, boxSizing: "border-box" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.1em", color: C.fondo, background: C.oro, borderRadius: 6, padding: "1px 7px", flex: "none" }}>{tarea.md}</span>
+              <span style={{ fontSize: 13.5, fontWeight: 650, whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{tarea.tarea}</span>
+            </div>
+            {tarea.meta ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Medidor meta={tarea.meta} ancho={movil ? 300 : 380} />
+                {tarea.meta.nota && <span style={{ fontSize: 12, color: C.suave, lineHeight: 1.2 }}>{tarea.meta.nota}</span>}
+              </div>
+            ) : (
+              <div style={{ fontSize: 13, color: C.oro, fontWeight: 700 }}>{tarea.objetivo}</div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {d.gpsOk ? (
+        <>
+          <Fila movil={movil} cols={`400px minmax(0,1fr) ${d.mj.filas.length ? "560px" : ""}`} h={328}>
+            <Tarjeta titulo="Su partido en el campo" fuente="GPS + Opta">
+              <CampoJugador p={p} j={j} o={o} acc={d.acc} gpsOk ancho={movil ? A_MOVIL : 366} />
+            </Tarjeta>
+            <Tarjeta titulo="Su físico frente a todos" fuente="partido entero">
+              <PerfilFisico filas={d.perfil} ancho={movil ? A_MOVIL : 486} etMedia={d.etMedia} portero={d.portero} />
+            </Tarjeta>
+            {d.mj.filas.length > 0 && (
+              <Tarjeta titulo="Por momentos" fuente="misma escala por columna">
+                <MomentosPistas filas={d.mj.filas} kTarea={tarea?.k ?? null} ancho={movil ? A_MOVIL : 526} etMedia={d.etMedia} />
+              </Tarjeta>
+            )}
+          </Fila>
+          <Fila movil={movil} cols={[conAcc ? "470px" : "", "minmax(0,1fr)", conSerie ? "430px" : ""].filter(Boolean).join(" ")} h={262}>
+            {conAcc && (
+              <Tarjeta titulo="Con y sin balón" fuente="pista: por 90′ en el equipo">
+                <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL : 436} movil={movil} />
+              </Tarjeta>
+            )}
+            <Tarjeta titulo="Minuto a minuto" fuente="oro: metros · rojo: > 19,8 km/h · - - equipo">
+              <MinutoArea p={p} j={j} o={o} mejor={d.mins.mejor} ancho={movil ? A_MOVIL : conAcc && conSerie ? 546 : conAcc ? 992 : conSerie ? 1032 : 1478} alto={190} />
+            </Tarjeta>
+            {conSerie && (
+              <Tarjeta titulo="Partido a partido" fuente={`${d.temporada.length} jornadas con su GPS`}>
+                <PartidoAPartido filas={d.temporada} ancho={movil ? A_MOVIL : 396} alto={196} />
+              </Tarjeta>
+            )}
+          </Fila>
+        </>
+      ) : (
+        <Fila movil={movil} cols="880px minmax(0,1fr)" h={604}>
+          <Tarjeta titulo="Su partido en el campo" fuente="Opta">
+            <CampoJugador p={p} j={j} o={o} acc={null} gpsOk={false} ancho={movil ? A_MOVIL : 846} />
+          </Tarjeta>
+          {conAcc && (
+            <Tarjeta titulo="Con balón y sin balón" fuente="pista: por 90′ en el equipo">
+              <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL : 560} movil />
             </Tarjeta>
           )}
         </Fila>
@@ -1069,154 +1572,36 @@ function useDatosJugador(p: PartidoCondicional, j: JugadorCondicional, inf: Info
     const caida = gpsOk ? caidaJugador(j) : null;
     /* Su temporada sólo con su GPS fiable de hoy (si no, una barra suelta de otra jornada no dice nada). */
     const temporada = gpsOk ? temporadaJugador(todos, j.playerId, p.partido) : [];
+    const perfil = gpsOk ? perfilFisico(p, j, todos) : [];
     const conSuGps = inf.media.filter((x) => x.jugadores.some((y) => y.playerId === j.playerId && y.jugo && y.fiable && y.momentos));
     const etMedia = etiquetaJornadas(conSuGps);
     const lineaEs = `los otros ${LINEA_ES[j.puesto ?? ""] ?? "de su puesto"}`;
     const tarea = gpsOk ? tareaJugador(p, j, mj.filas, acc, caida, etMedia, lineaEs) : null;
     const frase = gpsOk ? fraseJugador(j, mj.filas, tarea, etMedia, lineaEs) : null;
-    const mejorTxt = gpsOk && mins.mejor ? `tu mejor 5′: del ${mins.mejor.desde + 1}′ al ${mins.mejor.hasta + 1}′ (${coma(mins.mejor.mMin)} m/min)` : "";
-    /* De dónde sale la comparación de la frase y de la tarea (jueces: «sin umbrales fijos sin fuente»). */
+    /* Sin tarea (portero, o menos de 30′): el dato del partido en dos líneas, como el resto (sin frase). */
     const total = mj.filas.find((f) => f.k === "total");
-    const ref = total ? refFirme(total, etMedia, lineaEs) : null;
-    const refTxt = ref ? (ref.quien === "media" ? `frente a su media (${etMedia})` : ref.quien === "linea" ? `frente a la mediana de ${lineaEs} hoy (45′ o más)${mj.jornadas ? `: su media de ${mj.jornadas} ${mj.jornadas === 1 ? "jornada" : "jornadas"} no basta` : ""}` : "frente a la mediana del resto del equipo hoy") : "";
-    /* Sus acciones de media (rupturas y repliegues por partido), del índice: las jornadas de su media. */
-    const otras = temporada.filter((x) => !x.este && conSuGps.some((d) => d.partido === x.partido));
-    const med = (f: (x: (typeof otras)[number]) => number | null) => {
-      const v = otras.map(f).filter((x): x is number => x != null);
-      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-    };
-    const mediasAcc = { R: med((x) => x.R), P: med((x) => x.P) };
+    const ref = total && !portero ? refFirme(total, etMedia, lineaEs) : null;
+    const corta = total && total.suyo.min < 30 ? ` · base corta: ${coma(total.suyo.min)}′` : "";
+    const sinTarea =
+      gpsOk && !tarea && total
+        ? ref
+          ? { corto: `Partido: metros por minuto ${signo(Math.round(((total.suyo.mMin - ref.mMin) / ref.mMin) * 100))}${corta}`, dato: `${coma(total.suyo.mMin)} m/min frente a ${coma(ref.mMin)} ${ref.quien === "media" ? `de ${ref.corto}` : ref.quien === "linea" ? `de ${ref.corto.replace(/^la de /, "")}` : "del resto del equipo hoy"} · carrera rápida ${coma(total.suyo.hsrMin, 1)} m/min` }
+          : { corto: `${coma(total.suyo.mMin)} metros por minuto${corta}`, dato: `${coma((j.momentos?.total.m ?? 0) / 1000, 1)} km en ${coma(total.suyo.min)}′ · carrera rápida ${coma(total.suyo.hsrMin, 1)} m/min` }
+        : null;
     const pie = [
-      portero ? "Porteros aparte: sin línea ni medias del equipo" : "",
-      !gpsOk ? "GPS no fiable: fuera de las medias del equipo" : "",
-      gpsOk && mj.jornadas ? `su media: ${etMedia}` : gpsOk ? "sin otra jornada con su GPS fiable: sin media" : "",
-      gpsOk && !portero && mj.filas.some((f) => f.linea) ? `su línea: la mediana de ${lineaEs} con 45′ o más` : "",
-      gpsOk ? "momento de menos de 10′: tendencia" : "",
-      gpsOk ? "sin %: carrera rápida de referencia por debajo de 4 m/min" : "",
+      portero ? "Porteros aparte: sin equipo ni línea" : "",
+      !gpsOk ? "GPS no fiable: fuera de las medias" : "",
+      gpsOk && !portero ? "equipo: mediana del resto de los de campo con 45′ o más" : "",
+      gpsOk && !portero ? `línea: ${lineaEs}` : "",
+      gpsOk && mj.jornadas ? `su media: ${etMedia}` : "",
+      "acciones: por 90′ entre los de 30′ o más",
+      gpsOk ? "atenuado: menos de 10′" : "",
       "más no es siempre mejor",
     ]
       .filter(Boolean)
       .join(" · ");
-    return { gpsOk, portero, mj, acc, mins, caida, temporada, etMedia, lineaEs, frase, tarea, mejorTxt, mediasAcc, pie, refTxt };
+    return { gpsOk, portero, mj, acc, mins, caida, temporada, perfil, etMedia, lineaEs, frase, tarea, sinTarea, pie };
   }, [p, j, inf.media, todos]);
-}
-
-/*
-| Su tabla por momentos (jueces, 08/12/2026): las filas sin ninguna
-| comparación se quitan y se dice por qué; la fila de la que sale su tarea va
-| en oro. El % en gris neutro; atenuado sólo con menos de 10′ en ese momento.
-*/
-function TablaJugador({ filas, jornadas, etMedia, lineaEs, portero, kTarea }: { filas: FilaJugador[]; jornadas: number; etMedia: string; lineaEs: string; portero: boolean; kTarea: ClaveMomento | null }) {
-  const etq = jornadas === 1 ? etMedia : "su media";
-  const conAlgo = (f: FilaJugador) => [f.dM, f.dH, portero ? null : f.dMl, portero ? null : f.dHl].some((x) => x != null);
-  /* Como mucho 6 filas: el partido, la de su tarea y las que más se separan (jueces: «si no cabe, las filas que más difieren»). */
-  /* El portero sin otra jornada no tiene con quién compararse: sus cifras por momento, todas. */
-  const todas = portero && !jornadas;
-  const conComp = todas ? filas : filas.filter((f) => f.k === "total" || conAlgo(f));
-  const separa = (f: FilaJugador) => Math.max(0, ...[f.dM, f.dH, portero ? null : f.dMl, portero ? null : f.dHl].filter((x): x is number => x != null).map(Math.abs));
-  const elegidas = new Set([...conComp].sort((x, y) => Number(y.k === "total" || y.k === kTarea) - Number(x.k === "total" || x.k === kTarea) || separa(y) - separa(x)).slice(0, todas ? 7 : 6));
-  const visibles = conComp.filter((f) => elegidas.has(f));
-  const quitadas = todas ? [] : filas.filter((f) => !conAlgo(f) && f.k !== "total");
-  const menos = conComp.length - visibles.length;
-  const celda = (v: number, dec: number, dm: number | null, dl: number | null, tenue: boolean) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", minWidth: 0 }}>
-      <b style={{ fontSize: 17, fontVariantNumeric: "tabular-nums", minWidth: 34 }}>{coma(v, dec)}</b>
-      <Dif d={dm} etq={etq} tenue={tenue} />
-      {!portero && <Dif d={dl} etq="línea" tenue={tenue} />}
-    </div>
-  );
-  const conLinea = !portero && filas.some((f) => f.linea);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minHeight: 0 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,0.86fr) minmax(0,1.07fr) minmax(0,1.07fr)", gap: 8, fontSize: 12.5, color: C.suave }}>
-        <span />
-        <span>Metros / min</span>
-        <span>Carrera rápida / min</span>
-      </div>
-      {visibles.map((f) => {
-        const oro = f.k === kTarea;
-        return (
-          <div
-            key={f.k}
-            style={{ display: "grid", gridTemplateColumns: "minmax(0,0.86fr) minmax(0,1.07fr) minmax(0,1.07fr)", gap: 8, alignItems: "center", padding: oro ? "2px 6px" : "1px 0", margin: oro ? "0 -6px" : undefined, borderRadius: oro ? 8 : 0, borderTop: oro ? "none" : `1px solid ${C.borde}`, background: oro ? "rgba(200,169,107,0.16)" : undefined, boxShadow: oro ? `inset 3px 0 0 ${C.oro}` : undefined }}
-          >
-            <div style={{ minWidth: 0, opacity: f.corto ? 0.7 : 1, lineHeight: 1.15 }}>
-              <div style={{ fontSize: 14, fontWeight: 650, color: oro ? C.oro : C.texto }}>{f.t}</div>
-              <div style={{ fontSize: 12, color: C.tenue }}>
-                {coma(f.suyo.min)}′{f.corto ? " · tendencia" : ""}
-                {oro ? " · su tarea" : ""}
-                {!conAlgo(f) && !todas ? ` · sin ${jornadas ? etMedia : "media"}${portero ? "" : " ni línea"}` : ""}
-              </div>
-            </div>
-            {celda(f.suyo.mMin, 0, f.dM, portero ? null : f.dMl, f.corto)}
-            {celda(f.suyo.hsrMin, 1, f.dH, portero ? null : f.dHl, f.corto || f.hsrTenue)}
-          </div>
-        );
-      })}
-      <div style={{ fontSize: 11.5, color: C.tenue, marginTop: "auto", lineHeight: 1.3 }}>
-        {jornadas ? `${etq === "su media" ? `Su media: ${etMedia}` : `${etMedia}: su única otra jornada con GPS fiable`}. ` : ""}
-        {conLinea ? `Línea: mediana de ${lineaEs} hoy (45′ o más). ` : ""}
-        {quitadas.length ? `Sin fila: ${quitadas.map((f) => `${f.t.toLowerCase()} (sin ${jornadas ? etMedia : "media"}${portero ? "" : " ni línea"})`).join(", ")}. ` : ""}
-        {menos > 0 ? `${menos === 1 ? "Un momento" : `${menos} momentos`} con menos diferencia, fuera (en Comparar). ` : ""}
-        Atenuado: menos de 10′.
-      </div>
-    </div>
-  );
-}
-
-function ConSinBalon({ o, acc, puestoAmenaza, amenazaEq, medias, etMedia, portero }: { o: OptaJugador | null; acc: ReturnType<typeof accionesJugador>; puestoAmenaza: number | null; amenazaEq: number; medias: { R: number | null; P: number | null }; etMedia: string; portero: boolean }) {
-  const conB = o
-    ? [
-        { t: "Toques", v: String(o.toques) },
-        { t: "Pases", v: o.pases ? `${Math.round((o.pasesOk / o.pases) * 100)} %` : "0", pie: o.pases ? `${o.pasesOk} de ${o.pases}` : undefined },
-        { t: "Progresivos", v: String(o.progresivos) },
-        { t: "Remates", v: String(o.remates), pie: o.remates ? `xG ${coma(o.xg, 2)}` : undefined },
-        { t: "Amenaza", v: coma(o.amenaza, 2), pie: puestoAmenaza && amenazaEq > 0 && o.amenaza / amenazaEq >= 0.01 ? `${Math.round((o.amenaza / amenazaEq) * 100)} % del equipo · ${puestoAmenaza}.º` : undefined },
-        { t: "Recupera", v: String(o.recuperaciones), pie: `${o.perdidas} pérdidas` },
-      ]
-    : [];
-  const vR = acc ? acc.lista.filter((a) => a[0] === "R").reduce((m, a) => Math.max(m, a[8]), 0) : 0;
-  const sinB =
-    acc && !portero
-      ? [
-          { t: "Rupturas", v: String(acc.rupturas), pie: `${acc.rupturasBuscadas} buscadas${medias.R != null ? ` · ${etMedia}: ${coma(medias.R)}` : vR ? ` · ${coma(vR, 1)} km/h` : ""}` },
-          { t: "Desmarques", v: String(acc.desmarques), pie: `${acc.desmarquesBuscados} con pase` },
-          { t: "Llega al área", v: String(acc.area) },
-          { t: "Repliegues", v: String(acc.repliegues), pie: medias.P != null ? `${etMedia}: ${coma(medias.P)}` : undefined },
-          { t: "Tras pérdida", v: acc.tp ? `${acc.tp.presiona}/${acc.tp.cerca}` : "0", pie: acc.tp && acc.tp.cerca < 15 ? "base corta" : acc.tp?.llega != null ? `presiona · llega en ${coma(acc.tp.llega, 1)} s` : "presiona / cerca" },
-          { t: "Conducciones", v: String(acc.conducciones) },
-        ]
-      : [];
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 0 }}>
-      {conB.length > 0 && (
-        <div>
-          <div style={{ fontSize: 12, letterSpacing: "0.12em", textTransform: "uppercase", color: C.azul, fontWeight: 700, marginBottom: 2 }}>Con balón · Opta</div>
-          <Fichas datos={conB} />
-        </div>
-      )}
-      {sinB.length > 0 && (
-        <div style={{ borderTop: `1px solid ${C.borde}`, paddingTop: 6 }}>
-          <div style={{ fontSize: 12, letterSpacing: "0.12em", textTransform: "uppercase", color: C.naranja, fontWeight: 700, marginBottom: 2 }}>Sin balón y carreras · GPS + Opta</div>
-          <Fichas datos={sinB} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Fichas({ datos }: { datos: { t: string; v: string; pie?: string }[] }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "3px 10px" }}>
-      {datos.map((d) => (
-        <div key={d.t} style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 11.5, color: C.suave, textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.t}</div>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.08, fontVariantNumeric: "tabular-nums" }}>{d.v}</div>
-          {d.pie && <div style={{ fontSize: 11.5, color: C.tenue, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.pie}</div>}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 /*
@@ -1315,125 +1700,6 @@ function CampoJugador({ p, j, o, acc, gpsOk, ancho }: { p: PartidoCondicional; j
             <b style={{ color: C.azul }}>●</b>/<b style={{ color: C.naranja }}>○</b> su sitio con / sin balón
           </span>
         )}
-      </div>
-    </>
-  );
-}
-
-function MinutoAMinuto({ p, j, o, mejor, gpsOk, ancho, alto }: { p: PartidoCondicional; j: JugadorCondicional; o: OptaJugador | null; mejor: ReturnType<typeof minutosJugador>["mejor"]; gpsOk: boolean; ancho: number; alto: number }) {
-  const lat = useMemo(() => latido(p, null, null), [p]);
-  const x = (pos: number) => 30 + (pos / lat.eje.total) * (ancho - 36);
-  const pm = gpsOk ? (j.porMinuto ?? []) : [];
-  const max = Math.max(150, ...pm.map((q) => q[2]));
-  const base = alto - 22;
-  const top = 34;
-  const y = (v: number) => top + (1 - v / max) * (base - top);
-  const porMin = new Map<string, Ev[]>();
-  for (const e of o?.eventos ?? []) {
-    const k = `${e.parte}-${Math.floor(e.reloj)}`;
-    porMin.set(k, [...(porMin.get(k) ?? []), e]);
-  }
-  /* La media del equipo minuto a minuto, de fondo: dónde iba él frente a los demás. */
-  const eq = lat.minutos.map((m) => (m.mMin != null ? `${x(m.pos + 0.5)},${y(m.mMin)}` : null)).filter(Boolean);
-  return (
-    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", maxWidth: "100%", flex: "none" }}>
-      {gpsOk && (
-        <text x={0} y={top + 10} fontSize={11} fill={C.oro}>
-          m
-        </text>
-      )}
-      <text x={0} y={16} fontSize={11} fill={C.azul}>
-        Opta
-      </text>
-      {mejor && (
-        <>
-          <rect x={x(lat.eje.pos(mejor.parte, mejor.desde))} y={top - 4} width={x(lat.eje.pos(mejor.parte, mejor.hasta + 1)) - x(lat.eje.pos(mejor.parte, mejor.desde))} height={base - top + 4} fill={C.oro} opacity={0.14} rx={4} />
-          <text x={Math.min(ancho - 170, x(lat.eje.pos(mejor.parte, mejor.desde)))} y={top - 7} fontSize={11.5} fontWeight={700} fill={C.oro}>
-            mejor 5′: {mejor.desde + 1}-{mejor.hasta + 1}′ · {coma(mejor.mMin)} m/min
-          </text>
-        </>
-      )}
-      {pm.map(([parte, mi, m, ai], i) => {
-        const x0 = x(lat.eje.pos(parte, mi));
-        const w = Math.max(1.5, x(lat.eje.pos(parte, mi) + 1) - x0 - 1.2);
-        return (
-          <g key={i}>
-            <rect x={x0} y={y(m)} width={w} height={base - y(m)} fill={C.oro} opacity={0.35} />
-            <rect x={x0} y={y(ai)} width={w} height={base - y(ai)} fill={C.oro} />
-          </g>
-        );
-      })}
-      {gpsOk && eq.length > 1 && <polyline points={eq.join(" ")} fill="none" stroke="#fff" strokeOpacity={0.45} strokeWidth={1.2} strokeDasharray="3 3" />}
-      {[...porMin.entries()].map(([k, evs]) => {
-        const [parte, mi] = k.split("-").map(Number);
-        const cx = x(lat.eje.pos(parte, mi) + 0.5);
-        const tiro = evs.some((e) => TIROS.has(e.tipo));
-        const gol = evs.some((e) => e.tipo === "Goal");
-        const rec = evs.some((e) => e.tipo === "BallRecovery" || e.tipo === "Interception" || (e.tipo === "Tackle" && e.ok));
-        const pierde = evs.some((e) => (e.tipo === "Pass" && !e.ok && !e.saque) || e.tipo === "Dispossessed");
-        return (
-          <g key={k}>
-            <rect x={cx - 1} y={18 - Math.min(14, evs.length * 2.5)} width={2} height={Math.min(14, evs.length * 2.5)} fill={C.azul} />
-            {(tiro || gol) && <circle cx={cx} cy={6} r={4} fill={gol ? C.oro : "none"} stroke={C.oro} strokeWidth={1.5} />}
-            {rec && <rect x={cx - 3} y={20} width={6} height={6} transform={`rotate(45 ${cx} 23)`} fill={C.verde} />}
-            {pierde && !rec && <circle cx={cx} cy={23} r={2.5} fill={C.rojo} />}
-          </g>
-        );
-      })}
-      <line x1={x(lat.eje.inicio2)} x2={x(lat.eje.inicio2)} y1={0} y2={base} stroke="rgba(255,255,255,0.3)" />
-      <line x1={30} x2={ancho - 6} y1={base} y2={base} stroke="rgba(255,255,255,0.25)" />
-      {[0, 15, 30, 45, 60, 75, 90].map((mi) => (
-        <text key={mi} x={x(mi < 45 ? lat.eje.pos(1, mi) : lat.eje.pos(2, mi))} y={base + 14} fontSize={11} fill={C.tenue} textAnchor="middle">
-          {mi}′
-        </text>
-      ))}
-    </svg>
-  );
-}
-
-/* Su temporada: metros por minuto (barra) y carrera rápida por minuto (punto, eje propio) de cada jornada con su GPS fiable; oro, esta. */
-function Temporada({ filas, ancho, alto }: { filas: ReturnType<typeof temporadaJugador>; ancho: number; alto: number }) {
-  const v = filas.slice(-10);
-  const maxM = Math.max(...v.map((f) => f.mMin)) * 1.18;
-  const maxH = Math.max(1, ...v.map((f) => f.hsrMin)) * 1.25;
-  const base = alto - 34;
-  const top = 18;
-  const paso = (ancho - 20) / v.length;
-  const bw = Math.min(48, paso * 0.55);
-  const cx = (i: number) => 10 + (i + 0.5) * paso;
-  const yM = (m: number) => base - (m / maxM) * (base - top);
-  const yH = (h: number) => base - (h / maxH) * (base - top);
-  const pts = v.map((f, i) => `${cx(i)},${yH(f.hsrMin)}`).join(" ");
-  return (
-    <>
-      <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", flex: "none" }}>
-        {v.map((f, i) => (
-          <g key={f.partido}>
-            <rect x={cx(i) - bw / 2} y={yM(f.mMin)} width={bw} height={base - yM(f.mMin)} rx={4} fill={f.este ? C.oro : "rgba(255,255,255,0.22)"} />
-            <text x={cx(i)} y={yM(f.mMin) - 5} textAnchor="middle" fontSize={13} fontWeight={800} fill={f.este ? C.oro : C.texto}>
-              {coma(f.mMin)}
-            </text>
-            <text x={cx(i)} y={base + 15} textAnchor="middle" fontSize={12.5} fontWeight={f.este ? 800 : 500} fill={f.este ? C.oro : C.suave}>
-              {f.jornada != null ? `J${f.jornada}` : ""}
-            </text>
-            <text x={cx(i)} y={base + 29} textAnchor="middle" fontSize={11} fill={C.tenue}>
-              {coma(f.min)}′
-            </text>
-          </g>
-        ))}
-        {v.length > 1 && <polyline points={pts} fill="none" stroke={C.rojo} strokeWidth={2} opacity={0.8} />}
-        {v.map((f, i) => (
-          <g key={`h${f.partido}`}>
-            <circle cx={cx(i)} cy={yH(f.hsrMin)} r={5} fill={C.rojo} stroke={C.fondo} strokeWidth={1.5} />
-            <text x={cx(i) + bw / 2 + 2} y={yH(f.hsrMin) + 4} fontSize={11.5} fontWeight={700} fill="#ff9a9d">
-              {coma(f.hsrMin, 1)}
-            </text>
-          </g>
-        ))}
-        <line x1={4} x2={ancho - 4} y1={base} y2={base} stroke="rgba(255,255,255,0.25)" />
-      </svg>
-      <div style={{ fontSize: 12, color: C.tenue, marginTop: 4 }}>
-        barra: metros/min · <span style={{ color: "#ff9a9d" }}>●</span> carrera rápida/min (eje propio) · {v.length === 1 ? "primera jornada con su GPS" : `${v.length} jornadas`}
       </div>
     </>
   );
