@@ -3023,6 +3023,20 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-08",
     bloques: [
       {
+        titulo: "Lo nuevo (08/12/2026, noche): las láminas en modo día y noche, y la revisión de los jueces",
+        filas: [
+          { que: "Modo día y noche", es: "Las láminas del post partido (equipo y jugadores) y su PDF salen con el tema de la app: en modo día, fondo claro, tarjetas blancas y tinta oscura; en modo noche, como antes. El oro de las cifras se oscurece en el día para leerse sobre blanco; el césped pasa a verde claro", cuenta: "Dos paletas en components/condicional/PostPartido.tsx (OSCURO y CLARO); el texto pasa 7:1 y el secundario 4,5:1 sobre blanco" },
+          { que: "Letra", es: "Ninguna letra de lámina por debajo de 12,5 px (antes había de 10,5 y 11): pies, ejes, píldoras y leyendas se leen en el PDF y en el móvil. Sin «más no es siempre mejor» repetido en cada pie" },
+          { que: "Pistas más limpias", es: "En «Su físico frente a todos» cada pista lleva tres marcas: él (oro), la mediana de su puesto (raya violeta) y sus compañeros (puntos; violeta, los de su puesto). La diferencia con el puesto, con el equipo y con su media va en cifra debajo. Su puesto en el equipo («4.º de 9»), más grande. En «Por momentos», él, su puesto y su media (anillo)" },
+          { que: "Bases cortas", es: "Con menos de 30′ no hay % frente a su media (ni en la cabecera ni en las pistas) ni puesto en «Con y sin balón»: la cifra sola. «Partido a partido» sale con 3 jornadas con su GPS o más; con dos, la diferencia de la cabecera ya lo dice" },
+          { que: "El cambio, en sus minutos", es: "El que jugó menos de 60′ se compara en metros y carrera rápida con los compañeros EN SUS MISMOS MINUTOS de reloj (p. ej. 67′-95′), no con su partido entero; el titular lo dice («67′-95′: 116 m/min frente a 122 de los centrocampistas en esos minutos»)", cuenta: "Cuenta quien estuvo en el campo el 60 % o más de esos minutos con GPS fiable (lib/condicional-post.ts, perfilFisico)" },
+          { que: "Portero y GPS no fiable", es: "El portero abre con el pie («Con el pie: 12 de 18 pases buenos») y sus cifras físicas grandes con su diferencia con su media; «Por momentos», sólo metros. Sin GPS fiable: el motivo («Señal GPS buena sólo el 63,2 % del tiempo: fuera de las cuentas físicas») y su partido de Opta (pases, remates, recuperaciones); su foto ya sale" },
+          { que: "Lo mejor, frente a quién", es: "La píldora verde dice con qué se compara («Ataque organizado: metros +18 % frente a J14»)" },
+          { que: "Lámina 1 del equipo", es: "El titular en dos alturas: la cifra grande («0-0 con un 6 % menos de metros por minuto que en la J14») y la causa debajo. En «El ritmo del partido», la amenaza dice qué mide y cuánto vale la barra más alta, y cada cambio lleva el nombre de los que entran («⇄ 67′ R. Martín, Fortuny, Leiva»)" },
+          { que: "Lámina 2 del equipo", es: "«Acciones frente a la J14»: la cifra de la J14 llevada a los minutos de jugador de hoy, así el número y el % cuentan lo mismo. Las tres conclusiones en tres líneas: la cifra con su base, la tarea con su día y la barra «hoy → objetivo»; el texto entero y qué contar, debajo de la lámina. En «Tras perder», el número sólo de 3 encima en adelante", cuenta: "El objetivo por bloque dice su cuenta: «17,4 × 4′ = 70 m a más de 19,8 km/h por bloque»" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (08/12/2026, tarde): la lámina de cada jugador, en gráficos",
         filas: [
           { que: "Qué cambia", es: "La lámina del jugador habla de él y lo compara con el equipo, con los de su puesto y con él mismo en otros partidos, con gráficos en vez de frases y tablas. Un solo lenguaje en toda la lámina, la pista: los compañeros de hoy (puntos; en violeta, los de su puesto), la mediana del resto del equipo (raya gris), la de su línea (raya violeta), su media de otras jornadas (anillo blanco) y él (oro). A la derecha de cada pista, su cifra y su puesto en el equipo («4.º de 9»)" },
@@ -5153,8 +5167,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Emocional",
     resumen: "El estado emocional del once de la pizarra táctica, línea a línea, en cuatro dimensiones de 0 a 10.",
     origen: "La hoja emocional (una fila por jugador, que se sobrescribe) y, encima, lo editado aquí en «Editar valoraciones» (documento «emotion:valoraciones» de Supabase), que manda jugador a jugador. El once, del tablero de la pizarra táctica. La flecha compara con la foto anterior guardada en este aparato.",
-    revisada: "2026-12-06",
+    revisada: "2026-12-08",
     bloques: [
+      {
+        titulo: "Lo nuevo (08/12/2026)",
+        filas: [
+          { que: "Radares que se leen", es: "En los seis radares del campo, los ejes de los lados (Ejecutar a la izquierda, Controlar a la derecha) se escriben hacia fuera del rombo: antes se escribían hacia dentro y se montaban uno encima del otro. El rombo es un poco mayor" },
+          { que: "Banquillo", es: "Los nombres del banquillo van sin recuadro oscuro (salía en los de dos renglones); la pastilla oscura queda sólo para los nombres que van encima del campo" },
+          { que: "Móvil", es: "El índice «1 de 6 · desliza» ya no lo pisa la esquina del campo" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [

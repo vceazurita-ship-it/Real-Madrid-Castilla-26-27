@@ -785,7 +785,7 @@ function RadaresEnCampo({
         <>
           {/* Índice del carrusel: «1 de 6» arriba y las seis líneas en una sola fila
               que se desplaza (01/12/2026, S23: antes, dos renglones de chips). */}
-          <p className="relative px-3 pt-3 text-[11px] tabular-nums sm:hidden" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }} aria-live="polite">
+          <p className="relative px-6 pt-4 text-[11px] tabular-nums sm:hidden" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }} aria-live="polite">
             <span className="font-semibold">{visible + 1} de {zonas.length}</span> · desliza para ver el resto
           </p>
           <div ref={fila} className="sin-barra relative flex gap-1.5 overflow-x-auto overscroll-x-contain px-3 pt-2 sm:hidden" role="tablist" aria-label="Radares por línea">
@@ -827,7 +827,8 @@ function RadaresEnCampo({
 }
 
 /* Cuatro ejes en rombo: arriba, derecha, abajo, izquierda. */
-const R = 40;
+/* 08/12/2026 (analista: «hay cosas que se ven mal»): los ejes de los lados van centrados encima de su vértice y un poco hacia fuera; escritos hacia dentro, «Ejecutar» y «Controlar» chocaban en el centro («Ejecutantrolar»). Así el lienzo sigue estrecho y el rombo es mayor. */
+const R = 44;
 const punto = (i: number, v: number) => {
   const ang = (-90 + i * 90) * (Math.PI / 180);
   const r = (Math.max(0, Math.min(10, v)) / 10) * R;
@@ -904,7 +905,7 @@ function RadarLinea({
   ) : null;
 
   const lienzo = (clase: string, grande = false) => (
-  <svg viewBox="-90 -57 180 114" style={{ opacity: corta && !grande ? 0.6 : 1 }} className={`mx-auto w-full ${clase}`} role="img" aria-label={`Radar de ${titulo}`}>
+  <svg viewBox="-90 -61 180 122" style={{ opacity: corta && !grande ? 0.6 : 1 }} className={`mx-auto w-full ${clase}`} role="img" aria-label={`Radar de ${titulo}`}>
     {[2.5, 5, 7.5, 10].map((v) => (
       <polygon
         key={v}
@@ -954,23 +955,23 @@ function RadarLinea({
          grande de «Perfiles por línea»), para que la letra crezca sin
          salirse del lienzo. */
       const lado = i === 1 || i === 3;
-      const dx = i === 1 ? 2 : i === 3 ? -2 : 0;
+      const dx = i === 1 ? 14 : i === 3 ? -14 : 0;
       /* 27/11/2026 (marketing, ronda 11): las cifras salen del radar a las
          barras de debajo, en 12 px; en el lienzo, sólo el nombre del eje. */
-      const dy = i === 0 ? -3.5 : i === 2 ? 10 : -3;
+      const dy = i === 0 ? -4 : i === 2 ? 11 : -7;
       return (
         <text
           key={a.key}
           x={x + dx}
           y={y + dy}
-          textAnchor={i === 1 ? "end" : i === 3 ? "start" : "middle"}
+          textAnchor="middle"
           paintOrder="stroke"
           strokeWidth={lado ? 2.4 : 0}
           /* 08/11/2026: 8,6 sobre 180 de lienzo y 248 px de ancho mínimo
              en escritorio: ~11,8 px, legible a 1440 (antes ~10). */
           /* 17/11/2026 (ronda 19): un punto más y más blanco; en modo
              día el tablero sigue oscuro y los ejes se leían flojos. */
-          fontSize={11.5}
+          fontSize={12}
           fontWeight={700}
           /* El halo va en `style`: como atributo, var() no se resuelve. */
           style={{ fill: "var(--ce-tinta, rgba(240,250,255,.95))", stroke: "var(--ce-tarjeta-solida, rgba(3,12,22,.9))" }}
@@ -1250,9 +1251,11 @@ function FichaJugador({
       </span>
 
       <span
-        /* 07/11/2026: hasta dos renglones; «Álvaro Lez…» se cortaba en el móvil. */
-        className="line-clamp-2 max-w-[84px] break-words rounded-lg px-2 py-[2px] text-center text-[12px] font-semibold leading-tight sm:max-w-[100px] sm:text-[11px]"
-        style={{ background: "rgba(3,8,17,.72)", color: "#F5F7FA" }}
+        /* 07/11/2026: hasta dos renglones; «Álvaro Lez…» se cortaba en el móvil.
+           08/12/2026: la pastilla oscura, sólo sobre el campo; en el banquillo
+           salía un recuadro negro en los nombres de dos renglones. */
+        className={`line-clamp-2 max-w-[84px] break-words rounded-lg px-2 py-[2px] text-center text-[12px] font-semibold leading-tight sm:max-w-[100px] ${pequena ? "text-white sm:text-[12px]" : "sm:text-[11px]"}`}
+        style={pequena ? undefined : { background: "rgba(3,8,17,.72)", color: "#F5F7FA" }}
       >
         {c.nombre}
       </span>

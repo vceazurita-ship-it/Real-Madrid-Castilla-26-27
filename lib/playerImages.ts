@@ -185,6 +185,8 @@ const NAME_ALIASES: Record<string, PlayerImageSlug> = {
   lezca: "alvaro-lezcano",
   laco: "diego-lacosta",
   meso: "daniel-mesonero",
+  /* Opta lo escribe «Dani Meso» (08/12/2026: su lámina del Condicional salía sin foto). */
+  "dani meso": "daniel-mesonero",
   dani: "daniel-yanez",
   mami: "manuel-angel",
   beto: "diego-martinez",

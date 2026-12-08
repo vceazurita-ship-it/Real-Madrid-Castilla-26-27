@@ -124,6 +124,8 @@ const PARTIDOS = 5;
 const VERSION = "v10-rotulos";
 const MAX_CAPITULOS = 6;
 const MAX_POR_CAPITULO = 4;
+/* Los de ataque van primero en cada equipo (08/12/2026): delanteros, extremos, mediapuntas y medios de banda. */
+const ataque = (f) => (/Forward|Striker|Winger|Attacking Midfielder|^(Left|Right) Midfielder$/.test(String(f.puesto ?? "")) ? 1 : 0);
 /* La vara de las fortalezas: los de la categoría con 360' o más. */
 const MIN_MINUTOS = 360;
 /* Quién tiene vídeo: todo el que haya jugado 90' o más (30/11/2026: «faltan jugadores»). Con menos de 270', sin fortalezas de temporada (el percentil con tan pocos minutos no dice nada): sólo los rasgos y lo mejor que ha hecho. */
@@ -867,7 +869,15 @@ for (const r of rivales) {
   const delEquipo = new Set(jugadoresOpta.filter((f) => String(f.teamId) === r.teamId).map((f) => String(f.playerId)));
   const suyos = jugadoresOpta
     .filter((f) => String(f.teamId) === r.teamId && conAcciones.has(String(f.playerId)) && (Number(temporadaDe.get(String(f.playerId))?.Min) || 0) >= MIN_MINUTOS_VIDEO)
-    .sort((a, b) => (Number(temporadaDe.get(String(b.playerId))?.Min) || 0) - (Number(temporadaDe.get(String(a.playerId))?.Min) || 0));
+    /*
+    | 08/12/2026, el analista: «en clips del rival faltan jugadores del Zaragoza;
+    | sobre todo delanteros, extremos y mediapuntas, tienen que estar todos».
+    | Iban sólo por minutos y el tope de la noche dejaba fuera a los de arriba
+    | (Delgado, Pau Sans, Espiau, Saidu, Cuenca). Ahora van primero los de
+    | ataque (delantero, extremo, mediapunta, interior de banda) y después el
+    | resto, cada grupo por minutos.
+    */
+    .sort((a, b) => ataque(b) - ataque(a) || (Number(temporadaDe.get(String(b.playerId))?.Min) || 0) - (Number(temporadaDe.get(String(a.playerId))?.Min) || 0));
   const ctx = contexto(eventos, delEquipo);
 
   /* completo: false hasta pasar por todos; si el tope corta, la noche siguiente sigue con él (--lunes). */

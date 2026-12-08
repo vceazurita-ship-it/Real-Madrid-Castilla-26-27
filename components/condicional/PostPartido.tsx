@@ -35,7 +35,7 @@
 |   aquí, una vez (useDocsOpta, con su caché). Cuentas en lib/condicional-post.ts.
 */
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Expand, ListChecks, Loader2 } from "lucide-react";
 
@@ -44,6 +44,7 @@ import { EnlaceVista, useEstrecho } from "@/components/condicional/utiles";
 import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
 import { LlevarAlMicrociclo } from "@/components/microciclo/LlevarAlMicrociclo";
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { useTheme } from "@/components/theme-provider";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso, enPalabras } from "@/lib/avisos";
 import { capturaNodo, fuentesIncrustadas, fuentesListas, respira } from "@/lib/export/captura";
@@ -104,43 +105,106 @@ const H = 900;
 const W_MOVIL = 480;
 /** Ancho útil de un gráfico dentro de una tarjeta en la columna del móvil. */
 const A_MOVIL = 412;
-const C = {
+/*
+| Dos paletas (analista, 08/12/2026: «que se vea como la app en modo día o
+| noche según se tenga puesto»). La lámina y su PDF siguen el tema de la app.
+| La clara la propusieron los jueces: texto ≥ 7:1, secundario ≥ 4,5:1 sobre
+| blanco; el oro de texto oscurecido (el #C8A96B no llega a 2,5:1 en blanco)
+| y el oro claro sólo en rellenos.
+*/
+const OSCURO = {
   fondo: "#060A11",
+  fondoLamina: "radial-gradient(1200px 600px at 85% -10%, rgba(200,169,107,0.10), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(79,143,232,0.10), transparent 60%), #060A11",
   tarjeta: "rgba(255,255,255,0.035)",
   borde: "rgba(255,255,255,0.09)",
+  sombra: "none",
   texto: "#EEF2F7",
-  suave: "#A3AEBF",
-  tenue: "#6B7686",
+  suave: "#A9B4C4",
+  tenue: "#7D889A",
   oro: "#C8A96B",
   azul: "#4F8FE8",
+  azulClaro: "#9CC0FF",
   naranja: "#F08A3C",
   verde: "#3CCB7F",
+  verdeTexto: "#7BE3AA",
   rojo: "#E5484D",
+  rojoArea: "#FF5A4E",
+  rojoLinea: "#FF7A6E",
   violeta: "#8E7CF0",
   tendencia: "#D95F02",
   cesped: "#0D1A14",
+  cesped2: "#0F1F18",
   linea: "rgba(255,255,255,0.22)",
+  /** «El color de la tinta» en rgb, para los velos: rgba(${C.ink}, a). */
+  ink: "255,255,255",
+  /** Rótulos sobre el campo (con su borde, `halo`). */
+  rotulo: "#FFFFFF",
+  halo: "#060A11",
+  mEquipo: "#AEB8C8",
+  mLinea: "#A594FF",
+  mMedia: "#FFFFFF",
+  tipo: { R: "#4F8FE8", A: "#8E7CF0", L: "#2EC4B6", S: "#7FB3F0", C: "#C8A96B", P: "#F08A3C", Q: "#E5484D" } as Record<string, string>,
+  vel: [
+    [79, 143, 232],
+    [200, 169, 107],
+    [229, 72, 77],
+  ],
+  /** siempre-oscuro (05/12/2026): sin ella, el modo día traducía el oro escrito en línea. */
+  clase: "siempre-oscuro",
 };
-/* Los tipos de carrera, con los colores de la pestaña Acciones. */
-const TIPO_C: Record<string, { t: string; c: string }> = {
-  R: { t: "ruptura", c: "#4F8FE8" },
-  A: { t: "apoyo", c: "#8E7CF0" },
-  L: { t: "lateral", c: "#2EC4B6" },
-  S: { t: "incorporación", c: "#7FB3F0" },
-  C: { t: "conducción", c: "#C8A96B" },
-  P: { t: "repliegue", c: "#F08A3C" },
-  Q: { t: "presión", c: "#E5484D" },
+type Paleta = typeof OSCURO;
+const CLARO: Paleta = {
+  fondo: "#F3F4F6",
+  fondoLamina: "radial-gradient(1200px 600px at 85% -10%, rgba(200,169,107,0.18), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(31,95,191,0.07), transparent 60%), #F3F4F6",
+  tarjeta: "#FFFFFF",
+  borde: "rgba(11,18,32,0.11)",
+  sombra: "0 1px 2px rgba(16,24,40,0.06), 0 1px 1px rgba(16,24,40,0.03)",
+  texto: "#0B1220",
+  suave: "#475467",
+  tenue: "#5D6676",
+  oro: "#8A6A1F",
+  azul: "#1F5FBF",
+  azulClaro: "#1F5FBF",
+  naranja: "#C2560C",
+  verde: "#0F7A43",
+  verdeTexto: "#0F7A43",
+  rojo: "#C62828",
+  rojoArea: "#D93A2F",
+  rojoLinea: "#C62828",
+  violeta: "#5B47C9",
+  tendencia: "#B54A00",
+  cesped: "#E3EEE5",
+  cesped2: "#D9E8DC",
+  linea: "rgba(0,60,25,0.32)",
+  ink: "11,18,32",
+  rotulo: "#0B1220",
+  halo: "#FFFFFF",
+  mEquipo: "#7A8494",
+  mLinea: "#5B47C9",
+  mMedia: "#0B1220",
+  tipo: { R: "#1F5FBF", A: "#5B47C9", L: "#0E8C80", S: "#3B7DD8", C: "#A07A1E", P: "#C2560C", Q: "#C62828" },
+  vel: [
+    [31, 95, 191],
+    [184, 134, 11],
+    [198, 40, 40],
+  ],
+  clase: "",
 };
+const PaletaCtx = createContext<Paleta>(OSCURO);
+const usePaleta = () => useContext(PaletaCtx);
+
+/* Los tipos de carrera, con los nombres de la pestaña Acciones (el color, en la paleta). */
+const TIPO_T: Record<string, string> = { R: "ruptura", A: "apoyo", L: "lateral", S: "incorporación", C: "conducción", P: "repliegue", Q: "presión" };
 const LINEA_ES: Record<string, string> = { Defender: "defensas", Midfielder: "centrocampistas", Attacker: "delanteros" };
 const coma = (n: number, d = 0) => fmt(n, d);
 const signo = (v: number | null) => (v == null ? "" : v > 0 ? `+${v} %` : v < 0 ? `−${Math.abs(v)} %` : "±0 %");
 
 /* Velocidad → color: azul (19,8) → oro (26) → rojo (32+), como en Acciones. */
-function colorVel(v: number) {
+function colorVel(v: number, C: Paleta) {
   const paradas: [number, number[]][] = [
-    [19.8, [79, 143, 232]],
-    [26, [200, 169, 107]],
-    [32, [229, 72, 77]],
+    [19.8, C.vel[0]],
+    [26, C.vel[1]],
+    [32, C.vel[2]],
   ];
   const x = Math.max(19.8, Math.min(32, v));
   const i = x < 26 ? 0 : 1;
@@ -151,18 +215,18 @@ function colorVel(v: number) {
 }
 
 function Lamina({ children, etiqueta, movil, pie }: { children: ReactNode; etiqueta: string; movil: boolean; pie?: string }) {
+  const C = usePaleta();
   return (
     <div
       role="img"
       aria-label={etiqueta}
-      /* siempre-oscuro (05/12/2026, revisión): sin ella, el modo día traducía el oro escrito en línea y la lámina (y el PDF) cambiaba de color según el tema. */
-      className="siempre-oscuro"
+      className={C.clase || undefined}
       style={{
         width: movil ? W_MOVIL : W,
         height: movil ? undefined : H,
         position: "relative",
         overflow: "hidden",
-        background: `radial-gradient(1200px 600px at 85% -10%, rgba(200,169,107,0.10), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(79,143,232,0.10), transparent 60%), ${C.fondo}`,
+        background: C.fondoLamina,
         color: C.texto,
         fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
         /* Interlineado propio (08/12/2026): sin él heredaba el 1,5 de la página y, con Geist, el texto se salía al pie de las tarjetas. */
@@ -176,7 +240,7 @@ function Lamina({ children, etiqueta, movil, pie }: { children: ReactNode; etiqu
         <svg width={W} height={H} style={{ position: "absolute", inset: 0, opacity: 0.05, pointerEvents: "none" }} aria-hidden>
           <defs>
             <pattern id="post-rejilla" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M40 0H0V40" fill="none" stroke="#fff" strokeWidth="1" />
+              <path d="M40 0H0V40" fill="none" stroke={C.rotulo} strokeWidth="1" />
             </pattern>
           </defs>
           <rect width={W} height={H} fill="url(#post-rejilla)" />
@@ -184,7 +248,7 @@ function Lamina({ children, etiqueta, movil, pie }: { children: ReactNode; etiqu
       )}
       <div style={{ position: "relative", height: movil ? undefined : "100%", display: "flex", flexDirection: "column", gap: movil ? 12 : 14 }}>{children}</div>
       {pie && (
-        <div style={movil ? { position: "relative", marginTop: 12, fontSize: 12.5, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 44, right: 44, bottom: 14, fontSize: 13, color: C.tenue, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pie}</div>
+        <div style={movil ? { position: "relative", marginTop: 12, fontSize: 14, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 44, right: 44, bottom: 14, fontSize: 14, color: C.tenue, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pie}</div>
       )}
     </div>
   );
@@ -197,50 +261,54 @@ function Fila({ movil, cols, h, children }: { movil: boolean; cols: string; h: n
 }
 
 function Tend({ texto = "tendencia" }: { texto?: string }) {
+  const C = usePaleta();
   return (
-    <span style={{ display: "inline-block", marginLeft: 8, padding: "1px 8px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#fff", background: C.tendencia, verticalAlign: "middle", whiteSpace: "nowrap" }}>
+    <span style={{ display: "inline-block", marginLeft: 8, padding: "1px 8px", borderRadius: 999, fontSize: 13, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#fff", background: C.tendencia, verticalAlign: "middle", whiteSpace: "nowrap" }}>
       {texto}
     </span>
   );
 }
 
 function Tarjeta({ titulo, fuente, children, style, tendencia }: { titulo: string; fuente?: string; children: ReactNode; style?: CSSProperties; tendencia?: string }) {
+  const C = usePaleta();
   return (
-    <section style={{ background: C.tarjeta, border: `1px solid ${C.borde}`, borderRadius: 18, padding: "12px 16px", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, ...style }}>
+    <section style={{ background: C.tarjeta, border: `1px solid ${C.borde}`, boxShadow: C.sombra, borderRadius: 18, padding: "12px 16px", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, ...style }}>
       <header style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
         <h3 style={{ margin: 0, fontSize: 14.5, letterSpacing: "0.14em", textTransform: "uppercase", color: C.oro, fontWeight: 700 }}>
           {titulo}
           {tendencia && <Tend texto={tendencia} />}
         </h3>
-        {fuente && <span style={{ fontSize: 12.5, color: C.tenue }}>{fuente}</span>}
+        {fuente && <span style={{ fontSize: 14, color: C.tenue }}>{fuente}</span>}
       </header>
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{children}</div>
     </section>
   );
 }
 
-function Kpi({ valor, unidad, titulo, pie, color = C.texto, movil = false }: { valor: string; unidad?: string; titulo: string; pie?: string; color?: string; movil?: boolean }) {
+function Kpi({ valor, unidad, titulo, pie, color, movil = false }: { valor: string; unidad?: string; titulo: string; pie?: string; color?: string; movil?: boolean }) {
+  const C = usePaleta();
   /* Lo que no tiene dato no se nombra: sin cifra, no hay tarjeta. */
   if (!valor || valor === "—") return null;
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 12.5, letterSpacing: "0.14em", textTransform: "uppercase", color: C.suave, whiteSpace: "nowrap" }}>{titulo}</div>
+      <div style={{ fontSize: 14, letterSpacing: "0.14em", textTransform: "uppercase", color: C.suave, whiteSpace: "nowrap" }}>{titulo}</div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-        <span style={{ fontSize: movil ? 28 : 42, fontWeight: 800, lineHeight: 1.05, color, fontVariantNumeric: "tabular-nums" }}>{valor}</span>
+        <span style={{ fontSize: movil ? 28 : 42, fontWeight: 800, lineHeight: 1.05, color: color ?? C.texto, fontVariantNumeric: "tabular-nums" }}>{valor}</span>
         {unidad && <span style={{ fontSize: 16, color: C.suave }}>{unidad}</span>}
       </div>
-      {pie && <div style={{ fontSize: 13, color: C.tenue, marginTop: 1, whiteSpace: "nowrap" }}>{pie}</div>}
+      {pie && <div style={{ fontSize: 14, color: C.tenue, marginTop: 1, whiteSpace: "nowrap" }}>{pie}</div>}
     </div>
   );
 }
 
 /** La diferencia, en tinta neutra (como Comparar): el signo da el sentido; el fondo, cuánto se separa. Más no es siempre mejor. */
 function Dif({ d, etq, tenue = false, puntos = false }: { d: number | null | undefined; etq: string; tenue?: boolean; puntos?: boolean }) {
+  const C = usePaleta();
   if (d == null || !Number.isFinite(d)) return null;
   const r = Math.round(Math.abs(d));
   const txt = r === 0 ? "=" : `${d > 0 ? "+" : "−"}${r}${puntos ? " pt" : " %"}`;
   return (
-    <span style={{ display: "inline-flex", alignItems: "baseline", gap: 3, padding: "1px 6px", borderRadius: 999, fontSize: 12, background: `rgba(255,255,255,${(0.07 + Math.min(0.22, Math.abs(d) / (puntos ? 60 : 220))).toFixed(3)})`, color: C.texto, opacity: tenue ? 0.5 : 1, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+    <span style={{ display: "inline-flex", alignItems: "baseline", gap: 3, padding: "1px 6px", borderRadius: 999, fontSize: 13.5, background: `rgba(${C.ink},${(0.07 + Math.min(0.22, Math.abs(d) / (puntos ? 60 : 220))).toFixed(3)})`, color: C.texto, opacity: tenue ? 0.5 : 1, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
       <span style={{ color: C.suave }}>{etq}</span>
       <b>{txt}</b>
     </span>
@@ -249,14 +317,15 @@ function Dif({ d, etq, tenue = false, puntos = false }: { d: number | null | und
 
 /* El campo (105 × 68): 1 m = k px. Atacamos a la derecha; arriba, nuestra banda izquierda (y de Opta = 100). */
 function Campo({ ancho, children, rotulo = true }: { ancho: number; children: (sx: (x: number) => number, sy: (y: number) => number) => ReactNode; rotulo?: boolean }) {
+  const C = usePaleta();
   const k = ancho / 105;
   const alto = 68 * k;
   const sx = (x: number) => (Math.max(-1, Math.min(101, x)) / 100) * ancho;
   const sy = (y: number) => alto - (Math.max(-1, Math.min(101, y)) / 100) * alto;
   const ln = { fill: "none", stroke: C.linea, strokeWidth: 1.5 } as const;
   return (
-    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", borderRadius: 10, background: `linear-gradient(90deg, ${C.cesped}, #0F1F18 50%, ${C.cesped})`, flex: "none" }}>
-      {Array.from({ length: 10 }, (_, i) => (i % 2 ? <rect key={i} x={(i * ancho) / 10} y={0} width={ancho / 10} height={alto} fill="rgba(255,255,255,0.018)" /> : null))}
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", borderRadius: 10, background: `linear-gradient(90deg, ${C.cesped}, ${C.cesped2} 50%, ${C.cesped})`, flex: "none" }}>
+      {Array.from({ length: 10 }, (_, i) => (i % 2 ? <rect key={i} x={(i * ancho) / 10} y={0} width={ancho / 10} height={alto} fill={`rgba(${C.ink},0.018)`} /> : null))}
       <rect x={1} y={1} width={ancho - 2} height={alto - 2} {...ln} />
       <line x1={ancho / 2} x2={ancho / 2} y1={0} y2={alto} {...ln} />
       <circle cx={ancho / 2} cy={alto / 2} r={9.15 * k} {...ln} />
@@ -266,7 +335,7 @@ function Campo({ ancho, children, rotulo = true }: { ancho: number; children: (s
       <rect x={ancho - 1 - 5.5 * k} y={alto / 2 - 9.15 * k} width={5.5 * k} height={18.3 * k} {...ln} />
       {children(sx, sy)}
       {rotulo && (
-        <text x={ancho - 10} y={alto - 10} textAnchor="end" fontSize={13} fill="rgba(255,255,255,0.45)">
+        <text x={ancho - 10} y={alto - 10} textAnchor="end" fontSize={14} fill={`rgba(${C.ink},0.45)`}>
           ataque →
         </text>
       )}
@@ -287,17 +356,19 @@ function Flecha({ x1, y1, x2, y2, c, w, op = 0.9 }: { x1: number; y1: number; x2
 }
 
 /* Rótulos sin pisarse: encima del punto; si choca con uno ya puesto, debajo; si también, más arriba. */
-function rotulos(ps: { id: string; x: number; y: number; t: string }[]) {
+function rotulos(ps: { id: string; x: number; y: number; t: string }[], ancho = Infinity) {
   const puestos: { x: number; y: number; w: number }[] = [];
   const choca = (x: number, y: number, w: number) => puestos.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 4 && Math.abs(q.y - y) < 15);
   return [...ps]
     .sort((a, b) => a.y - b.y)
     .map((p) => {
       const w = p.t.length * 7.6;
-      const opciones = [p.y - 13, p.y + 24, p.y - 28, p.y + 39];
-      const y = opciones.find((o) => !choca(p.x, o, w)) ?? opciones[0];
-      puestos.push({ x: p.x, y, w });
-      return { ...p, y };
+      /* Que no se salga por los lados del campo (el «30» de Aguado salía cortado). */
+      const x = Math.max(w / 2 + 4, Math.min(ancho - w / 2 - 4, p.x));
+      const opciones = [p.y - 13, p.y + 24, p.y - 28, p.y + 39].filter((o) => o > 12);
+      const y = opciones.find((o) => !choca(x, o, w)) ?? opciones[0] ?? p.y + 24;
+      puestos.push({ x, y, w });
+      return { ...p, x, y };
     });
 }
 
@@ -308,6 +379,7 @@ function fechaLarga(fecha: string) {
 }
 
 function Cabecera({ p, sub, derecha, movil, aviso }: { p: PartidoCondicional; sub: string; derecha?: ReactNode; movil: boolean; aviso?: string }) {
+  const C = usePaleta();
   return (
     <header style={{ display: "flex", alignItems: movil ? "flex-start" : "flex-end", justifyContent: "space-between", gap: movil ? 10 : 24, height: movil ? undefined : 78, flex: "none", flexDirection: movil ? "column" : "row" }}>
       <div style={{ minWidth: 0 }}>
@@ -343,13 +415,15 @@ function Cabecera({ p, sub, derecha, movil, aviso }: { p: PartidoCondicional; su
 }
 
 /** El titular de una lámina: una frase con la conclusión (oro a la izquierda). */
-function Titular({ texto, segunda, aviso, base, movil, alto = 76, fs = 23 }: { texto: string; segunda?: string; aviso?: string; base?: string; movil: boolean; alto?: number; fs?: number }) {
+function Titular({ texto, causa, segunda, aviso, base, movil, alto = 76, fs = 23 }: { texto: string; causa?: string; segunda?: string; aviso?: string; base?: string; movil: boolean; alto?: number; fs?: number }) {
+  const C = usePaleta();
   return (
     <div style={{ borderLeft: `5px solid ${C.oro}`, padding: "2px 0 2px 16px", flex: "none", height: movil ? undefined : alto, display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0 }}>
       <div style={{ fontSize: movil ? 20 : fs, fontWeight: 750, lineHeight: 1.18, color: C.texto }}>{texto}</div>
+      {causa && <div style={{ fontSize: movil ? 15 : 18, fontWeight: 600, lineHeight: 1.25, color: C.suave, marginTop: 2 }}>{causa}</div>}
       {segunda && <div style={{ fontSize: movil ? 15 : 15.5, fontWeight: 600, color: C.verde, marginTop: 1 }}>{segunda}</div>}
       {(aviso || base) && (
-        <div style={{ fontSize: 13, color: C.tenue, marginTop: 1 }}>
+        <div style={{ fontSize: 14, color: C.tenue, marginTop: 1 }}>
           {aviso && <b style={{ color: C.tendencia, fontWeight: 700 }}>{aviso}</b>}
           {aviso && base ? " · " : ""}
           {base}
@@ -408,7 +482,6 @@ function construyeInforme(p: PartidoCondicional, op: Partido | null, todos: Fila
     "Sin porteros en las medias del equipo",
     fuera.length ? `fuera de las medias por GPS no fiable: ${fuera.map((j) => `${j.nombre}${j.motivo ? `, ${motivoGps(j.motivo)}` : ""}`).join("; ")}` : "",
     media.length ? `media: ${etMedia}` : "primera jornada con GPS: sin media",
-    "más no es siempre mejor",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -421,6 +494,7 @@ function construyeInforme(p: PartidoCondicional, op: Partido | null, todos: Fila
 /* ------------------------------------------------------------------ */
 
 function DiapoEquipo({ p, op, inf, movil }: { p: PartidoCondicional; op: Partido | null; inf: Informe; movil: boolean }) {
+  const C = usePaleta();
   const total = inf.filas.find((f) => f.k === "total");
   const refEt = inf.mismo || inf.nMedia === 1 ? inf.etMedia : "media";
   return (
@@ -440,7 +514,10 @@ function DiapoEquipo({ p, op, inf, movil }: { p: PartidoCondicional; op: Partido
       {inf.titular && (
         <Titular
           movil={movil}
-          texto={inf.titular.texto}
+          texto={inf.titular.principal}
+          causa={inf.titular.causa || undefined}
+          fs={30}
+          alto={96}
           aviso={inf.aviso}
           base={inf.posesion.length ? `Posesión (Opta) por cuartos de hora: ${inf.posesion.map((x) => `${x.t} ${Math.round(x.pos * 100)} %`).join(" · ")}` : undefined}
         />
@@ -460,14 +537,15 @@ function DiapoEquipo({ p, op, inf, movil }: { p: PartidoCondicional; op: Partido
           </Tarjeta>
         ) : null}
       </Fila>
-      <Tarjeta titulo="El ritmo del partido" fuente={op ? "GPS: m/min de los que estaban en el campo · Opta: posesión y amenaza por tramos de 5′" : "GPS: m/min de los que estaban en el campo, tramos de 5′"} style={movil ? undefined : { height: 278, flex: "none" }}>
-        <Ritmo p={p} op={op} tramos={inf.tramos} cortos={inf.cortos} ancho={movil ? A_MOVIL : 1478} alto={movil ? 220 : 214} />
+      <Tarjeta titulo="El ritmo del partido" fuente={op ? `GPS: m/min de los que estaban en el campo · Opta, por tramos de 5′: posesión y amenaza (xG + xPV; la barra más alta, ${coma(Math.max(0.15, ...inf.tramos.flatMap((t) => [t.amN, t.amS])), 2)})` : "GPS: m/min de los que estaban en el campo, tramos de 5′"} style={movil ? undefined : { height: 258, flex: "none" }}>
+        <Ritmo p={p} op={op} tramos={inf.tramos} cortos={inf.cortos} ancho={movil ? A_MOVIL : 1478} alto={movil ? 230 : 196} />
       </Tarjeta>
     </Lamina>
   );
 }
 
 function TablaEquipo({ inf }: { inf: Informe }) {
+  const C = usePaleta();
   const etMedia = inf.mismo || inf.nMedia === 1 ? inf.etMedia : "media";
   const celda = (v: number, dec: number, d: number | null, da: number | null, tenue: boolean) => (
     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
@@ -478,7 +556,7 @@ function TablaEquipo({ inf }: { inf: Informe }) {
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minHeight: 0 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,0.8fr) minmax(0,1.1fr) minmax(0,1.1fr)", gap: 10, fontSize: 12.5, color: C.suave }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,0.8fr) minmax(0,1.1fr) minmax(0,1.1fr)", gap: 10, fontSize: 14, color: C.suave }}>
         <span />
         <span>Metros por minuto</span>
         <span>Carrera rápida / min (&gt; 19,8 km/h)</span>
@@ -487,7 +565,7 @@ function TablaEquipo({ inf }: { inf: Informe }) {
         <div key={f.k} style={{ display: "grid", gridTemplateColumns: "minmax(0,0.8fr) minmax(0,1.1fr) minmax(0,1.1fr)", gap: 10, alignItems: "center", padding: 0, borderTop: `1px solid ${C.borde}` }}>
           <div style={{ minWidth: 0, opacity: f.corto ? 0.7 : 1, lineHeight: 1.15 }}>
             <div style={{ fontSize: 15, fontWeight: 650 }}>{f.t}</div>
-            <div style={{ fontSize: 12, color: C.tenue }}>
+            <div style={{ fontSize: 13.5, color: C.tenue }}>
               {f.este.reloj != null ? `${coma(f.este.reloj)}′ de reloj` : ""}
               {f.corto ? " · tendencia" : ""}
             </div>
@@ -496,7 +574,7 @@ function TablaEquipo({ inf }: { inf: Informe }) {
           {celda(f.este.hsrMin, 1, f.dH, f.dHa, f.corto)}
         </div>
       ))}
-      <div style={{ fontSize: 12, color: C.tenue, marginTop: "auto", lineHeight: 1.3 }}>
+      <div style={{ fontSize: 13.5, color: C.tenue, marginTop: "auto", lineHeight: 1.3 }}>
         Gris: + más, − menos. Atenuado: menos de 10′ de reloj.
       </div>
     </div>
@@ -504,6 +582,7 @@ function TablaEquipo({ inf }: { inf: Informe }) {
 }
 
 function DuelosOpta({ r, rival }: { r: Informe["r"]; rival: string }) {
+  const C = usePaleta();
   const o = r.opta!;
   return (
     <>
@@ -525,16 +604,17 @@ function DuelosOpta({ r, rival }: { r: Informe["r"]; rival: string }) {
 }
 
 function Duelo({ t, a, b, dec = 0, sufijo = "", invertido = false, txtA, txtB }: { t: string; a: number; b: number; dec?: number; sufijo?: string; invertido?: boolean; txtA?: string; txtB?: string }) {
+  const C = usePaleta();
   const s = a + b || 1;
   const gana = invertido ? a < b : a > b;
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: 17.5, fontVariantNumeric: "tabular-nums" }}>
         <b style={{ color: gana ? C.texto : C.suave }}>{txtA ?? `${coma(a, dec)}${sufijo}`}</b>
-        <span style={{ fontSize: 13, color: C.suave }}>{t}</span>
+        <span style={{ fontSize: 14, color: C.suave }}>{t}</span>
         <b style={{ color: !gana && a !== b ? C.texto : C.suave }}>{txtB ?? `${coma(b, dec)}${sufijo}`}</b>
       </div>
-      <div style={{ display: "flex", height: 6, borderRadius: 4, overflow: "hidden", marginTop: 2, background: "rgba(255,255,255,0.06)" }}>
+      <div style={{ display: "flex", height: 6, borderRadius: 4, overflow: "hidden", marginTop: 2, background: `rgba(${C.ink},0.06)` }}>
         <div style={{ width: `${(a / s) * 100}%`, background: C.azul, opacity: gana ? 1 : 0.55 }} />
         <div style={{ width: 3 }} />
         <div style={{ flex: 1, background: C.rojo, opacity: gana ? 0.5 : 0.95 }} />
@@ -545,6 +625,7 @@ function Duelo({ t, a, b, dec = 0, sufijo = "", invertido = false, txtA, txtB }:
 
 /* Quién sostuvo el esfuerzo: sus primeros 15′ (○) frente a sus últimos 15′ (●) en el campo, de más a menos sostenido. */
 function Sostuvo({ sost, cortos }: { sost: Informe["sost"]; cortos: Map<string, string> }) {
+  const C = usePaleta();
   const vs = sost.flatMap((s) => [s.inicio, s.final]);
   const lo = Math.min(...vs) - 6;
   const hi = Math.max(...vs) + 6;
@@ -570,17 +651,17 @@ function Sostuvo({ sost, cortos }: { sost: Informe["sost"]; cortos: Map<string, 
       {sost.slice(0, 10).map((s) => (
         <div key={s.id} style={{ display: "grid", gridTemplateColumns: "112px minmax(0,1fr) 54px", alignItems: "center", gap: 8, fontSize: 14 }}>
           <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {n(s)} <span style={{ color: C.tenue, fontSize: 12 }}>{coma(s.min)}′</span>
+            {n(s)} <span style={{ color: C.tenue, fontSize: 13.5 }}>{coma(s.min)}′</span>
           </span>
           <div style={{ position: "relative", height: 14 }}>
             <div style={{ position: "absolute", top: 6, height: 2, left: x(Math.min(s.inicio, s.final)), width: `calc(${x(Math.max(s.inicio, s.final))} - ${x(Math.min(s.inicio, s.final))})`, background: col(s.d), opacity: 0.7 }} />
-            <div style={{ position: "absolute", top: 1, left: x(s.inicio), width: 12, height: 12, marginLeft: -6, borderRadius: 999, border: `2px solid ${C.suave}`, background: C.fondo, boxSizing: "border-box" }} />
+            <div style={{ position: "absolute", top: 1, left: x(s.inicio), width: 12, height: 12, marginLeft: -6, borderRadius: 999, border: `2px solid ${C.suave}`, background: C.halo, boxSizing: "border-box" }} />
             <div style={{ position: "absolute", top: 1, left: x(s.final), width: 12, height: 12, marginLeft: -6, borderRadius: 999, background: col(s.d) }} />
           </div>
           <b style={{ textAlign: "right", color: col(s.d), fontVariantNumeric: "tabular-nums" }}>{signo(Math.round(s.d))}</b>
         </div>
       ))}
-      <div style={{ fontSize: 12, color: C.tenue, marginTop: "auto" }}>○ primeros 15′ · ● últimos 15′ en el campo (m/min) · 30′ o más con GPS fiable</div>
+      <div style={{ fontSize: 13.5, color: C.tenue, marginTop: "auto" }}>○ primeros 15′ · ● últimos 15′ en el campo (m/min) · 30′ o más con GPS fiable</div>
     </div>
   );
 }
@@ -593,10 +674,11 @@ function Sostuvo({ sost, cortos }: { sost: Informe["sost"]; cortos: Map<string, 
 | cambios en su minuto.
 */
 function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; op: Partido | null; tramos: Tramo5[]; cortos: Map<string, string>; ancho: number; alto: number }) {
+  const C = usePaleta();
   const lat = useMemo(() => latido(p, op, op?.nuestro ?? null), [p, op]);
   const marcas = useMemo(() => marcasRitmo(op), [op]);
   const eje = lat.eje;
-  const x0 = 44;
+  const x0 = ancho < 600 ? 58 : 84;
   const x = (pos: number) => x0 + (pos / eje.total) * (ancho - x0 - 8);
   const finParte = (parte: number) => Math.max(...lat.minutos.filter((m) => m.parte === parte).map((m) => m.minuto), parte === 1 ? 44 : 89);
   const desde = (t: Tramo5) => eje.pos(t.parte, t.k * 5);
@@ -609,8 +691,9 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
   const media = ints.reduce((a, b) => a + b, 0) / ints.length;
   const lo = Math.min(...ints) * 0.86;
   const hi = Math.max(...ints) * 1.04;
-  const yT = 26;
-  const yB = 112;
+  /* Arriba, dos renglones para los cambios con nombre (que no se pisen). */
+  const yT = 40;
+  const yB = alto < 205 ? 102 : 114;
   const yI = (v: number) => yB - ((v - lo) / (hi - lo || 1)) * (yB - yT);
   const linea = suaviza(
     lat.minutos.map((m) => m.mMin ?? (null as unknown as number)),
@@ -619,34 +702,36 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
   const pts = lat.minutos.map((m, i) => (m.mMin != null && linea[i] > 0 ? `${x(m.pos + 0.5)},${yI(Math.max(lo, linea[i]))}` : null)).filter(Boolean);
   const maxT = tramos.reduce((a, t) => (t.mMin != null && t.mMin > (a?.mMin ?? -1) ? t : a), null as Tramo5 | null);
   const minT = tramos.reduce((a, t) => (t.mMin != null && t.mMin < (a?.mMin ?? 1e9) ? t : a), null as Tramo5 | null);
-  const yP = 122;
+  const yP = yB + 8;
   const hP = 20;
-  const baseA = 178;
+  const baseA = yP + hP + 30;
   const maxA = Math.max(0.15, ...tramos.flatMap((t) => [t.amN, t.amS]));
-  const hA = 24;
+  const hA = Math.min(24, (alto - 18 - baseA) / 1.15);
   /* Los cambios, juntos por minuto. */
-  const cambios = new Map<string, { parte: number; minuto: number; n: string[] }>();
+  const cambios = new Map<string, { parte: number; minuto: number; n: string[]; e: string[] }>();
   for (const c of p.equipo.cambios ?? []) {
     const k = `${c.parte}-${c.minuto}`;
-    const v = cambios.get(k) ?? { parte: c.parte, minuto: c.minuto, n: [] };
+    const v = cambios.get(k) ?? { parte: c.parte, minuto: c.minuto, n: [], e: [] };
     v.n.push(`${cortos.get(c.entra) ?? c.entra} por ${cortos.get(c.sale) ?? c.sale}`);
+    v.e.push(cortos.get(c.entra) ?? c.entra);
     cambios.set(k, v);
   }
-  const fs = ancho < 600 ? 10.5 : 12;
+  const fs = ancho < 600 ? 12.5 : 14;
   return (
     <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", flex: "none" }}>
-      <text x={0} y={yT + 4} fontSize={fs} fill={C.oro}>
+      <text x={0} y={yT + 4} fontSize={fs} fontWeight={700} fill={C.oro}>
         m/min
       </text>
-      <text x={0} y={yP + 14} fontSize={fs} fill={C.suave}>
-        posesión
+      <text x={0} y={yP + 15} fontSize={fs} fontWeight={700} fill={C.suave}>
+        posesión %
       </text>
-      <text x={0} y={baseA - 6} fontSize={fs} fill={C.azul}>
-        amenaza
+      <text x={0} y={baseA - 5} fontSize={fs} fontWeight={700} fill={C.azul}>
+        amenaza ↑
       </text>
-      <text x={0} y={baseA + 14} fontSize={fs} fill={C.rojo}>
-        rival
+      <text x={0} y={baseA + 15} fontSize={fs} fontWeight={700} fill={C.rojo}>
+        rival ↓
       </text>
+
       {tramos.map((t, i) => {
         if (t.mMin == null) return null;
         const a = x(desde(t));
@@ -655,14 +740,14 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
         const c = d >= 0.04 ? C.oro : d <= -0.04 ? C.azul : C.suave;
         return <rect key={`i${i}`} x={a + 1} y={yI(t.mMin)} width={Math.max(2, b - a - 2)} height={yB - yI(t.mMin)} fill={c} opacity={d >= 0.04 || d <= -0.04 ? 0.55 : 0.3} rx={2} />;
       })}
-      {pts.length > 1 && <polyline points={pts.join(" ")} fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={1.5} />}
-      <line x1={x0} x2={ancho - 8} y1={yI(media)} y2={yI(media)} stroke="rgba(255,255,255,0.4)" strokeDasharray="4 5" />
+      {pts.length > 1 && <polyline points={pts.join(" ")} fill="none" stroke={C.mMedia} strokeOpacity={0.55} strokeWidth={1.5} />}
+      <line x1={x0} x2={ancho - 8} y1={yI(media)} y2={yI(media)} stroke={`rgba(${C.ink},0.4)`} strokeDasharray="4 5" />
       <text x={ancho - 8} y={yI(media) - 4} textAnchor="end" fontSize={fs} fill={C.suave}>
         media de los tramos {coma(media)}
       </text>
       {[maxT, minT].map((t, k) =>
         t && t.mMin != null ? (
-          <text key={`e${k}`} x={(x(desde(t)) + x(hasta(t, tramos.indexOf(t)))) / 2} y={yI(t.mMin) - 4} textAnchor="middle" fontSize={fs + 1} fontWeight={800} fill={k === 0 ? C.oro : "#9cc0ff"}>
+          <text key={`e${k}`} x={(x(desde(t)) + x(hasta(t, tramos.indexOf(t)))) / 2} y={yI(t.mMin) - 4} textAnchor="middle" fontSize={fs + 1} fontWeight={800} fill={k === 0 ? C.oro : C.azulClaro}>
             {coma(t.mMin)}
           </text>
         ) : null,
@@ -678,7 +763,7 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
           <g key={`p${i}`}>
             <rect x={a + 1} y={yP} width={Math.max(2, b - a - 2)} height={hP} fill={nuestra ? C.azul : C.rojo} opacity={op2} rx={2} />
             {b - a >= 15 && (
-              <text x={(a + b) / 2} y={yP + 14} textAnchor="middle" fontSize={fs - 0.5} fontWeight={700} fill="#fff">
+              <text x={(a + b) / 2} y={yP + 14} textAnchor="middle" fontSize={fs - 0.5} fontWeight={700} fill={op2 >= 0.5 ? "#fff" : C.texto}>
                 {Math.round(t.pos * 100)}
               </text>
             )}
@@ -698,20 +783,25 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
           </g>
         );
       })}
-      <line x1={x0} x2={ancho - 8} y1={baseA} y2={baseA} stroke="rgba(255,255,255,0.25)" />
-      <line x1={x(eje.inicio2)} x2={x(eje.inicio2)} y1={yT - 14} y2={alto - 16} stroke="rgba(255,255,255,0.35)" />
+      <line x1={x0} x2={ancho - 8} y1={baseA} y2={baseA} stroke={`rgba(${C.ink},0.25)`} />
+      <line x1={x(eje.inicio2)} x2={x(eje.inicio2)} y1={yT - 14} y2={alto - 16} stroke={`rgba(${C.ink},0.35)`} />
       {[0, 15, 30, 45, 60, 75, 90].map((mi) => (
         <text key={mi} x={x(mi < 45 ? eje.pos(1, mi) : eje.pos(2, mi))} y={alto - 3} fontSize={fs} fill={C.tenue} textAnchor="middle">
           {mi}′
         </text>
       ))}
-      {[...cambios.values()].map((c, i) => {
+      {[...cambios.values()].map((c, i, todos) => {
         const cx = x(eje.pos(c.parte, c.minuto) + 0.5);
+        const txt = `⇄ ${c.minuto + 1}′ ${c.e.join(", ")}`;
+        /* Si el rótulo de antes llega hasta aquí, este baja un renglón (y, si no cabe a la derecha, va a la izquierda de su raya). */
+        const prev = i > 0 ? x(eje.pos(todos[i - 1].parte, todos[i - 1].minuto) + 0.5) + 3 + (`⇄ ${todos[i - 1].minuto + 1}′ ${todos[i - 1].e.join(", ")}`.length * fs * 0.56) : -1;
+        const fila = i % 2 === 1 && prev > cx ? 1 : 0;
+        const izq = cx + 3 + txt.length * fs * 0.56 > ancho - 4;
         return (
           <g key={`c${i}`}>
-            <line x1={cx} x2={cx} y1={12} y2={baseA + hA} stroke={C.violeta} strokeWidth={1.5} strokeDasharray="3 3" />
-            <text x={cx + 3} y={10} fontSize={fs} fontWeight={700} fill={C.violeta}>
-              ⇄ {c.minuto + 1}′{c.n.length > 1 ? ` ×${c.n.length}` : ""}
+            <line x1={cx} x2={cx} y1={13 + fila * 14} y2={baseA + hA} stroke={C.violeta} strokeWidth={1.5} strokeDasharray="3 3" />
+            <text x={izq ? cx - 3 : cx + 3} y={10 + fila * 14} textAnchor={izq ? "end" : "start"} fontSize={fs} fontWeight={700} fill={C.violeta}>
+              {txt}
             </text>
             <title>{c.n.join(", ")}</title>
           </g>
@@ -742,6 +832,7 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
 /* ------------------------------------------------------------------ */
 
 function DiapoEquipo2({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; movil: boolean }) {
+  const C = usePaleta();
   const a = inf.acc;
   const m = inf.accMedia?.media ?? null;
   const refEt = inf.nMedia === 1 ? inf.etMedia : "media";
@@ -755,8 +846,8 @@ function DiapoEquipo2({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; 
         derecha={
           a ? (
             <div style={{ display: "flex", gap: movil ? 18 : 30, flex: "none", flexWrap: "wrap" }}>
-              <Kpi movil={movil} titulo="Rupturas" valor={String(a.R)} pie={`${a.Rok} buscadas${m ? ` · ${refEt} ${coma(m.R)}` : ""}`} color={TIPO_C.R.c} />
-              <Kpi movil={movil} titulo="Repliegues" valor={String(a.P)} pie={`${a.Pdet} por detrás${m ? ` · ${refEt} ${coma(m.P)}` : ""}`} color={TIPO_C.P.c} />
+              <Kpi movil={movil} titulo="Rupturas" valor={String(a.R)} pie={`${a.Rok} buscadas${m ? ` · ${refEt} ${coma(m.R * (a.min / m.min), 1)}` : ""}`} color={C.tipo.R} />
+              <Kpi movil={movil} titulo="Repliegues" valor={String(a.P)} pie={`${a.Pdet} por detrás${m ? ` · ${refEt} ${coma(m.P * (a.min / m.min), 1)}` : ""}`} color={C.tipo.P} />
               {a.perd > 0 && <Kpi movil={movil} titulo="Tras perder, 2+ encima" valor={`${Math.round((a.dos / a.perd) * 100)}`} unidad="%" pie={`${a.dos} de ${a.perd} pérdidas en 5 s`} color={C.rojo} />}
             </div>
           ) : undefined
@@ -780,7 +871,7 @@ function DiapoEquipo2({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; 
         )}
       </Fila>
       {inf.conc.length > 0 && (
-        <Tarjeta titulo="Tres conclusiones · qué entrenamos" fuente="la cifra, su base, la tarea, el objetivo con la cifra de hoy y qué contar en la sesión" style={movil ? undefined : { height: 336, flex: "none" }}>
+        <Tarjeta titulo="Tres conclusiones · qué entrenamos" fuente="la cifra, la tarea y hoy → objetivo · qué contar, debajo de la lámina" style={movil ? undefined : { height: 336, flex: "none" }}>
           <Conclusiones conc={inf.conc} movil={movil} />
         </Tarjeta>
       )}
@@ -789,15 +880,18 @@ function DiapoEquipo2({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; 
 }
 
 function TablaAcciones({ a, m, etq, tenue }: { a: AccEquipo; m: AccEquipo | null; etq: string; tenue: boolean }) {
+  const C = usePaleta();
   /* Por minuto de jugador (la media y hoy pueden tener distinto GPS fiable); con menos de 10 entre los dos, sin %. */
   const porMin = (v: number, mv: number | undefined) => (m && mv != null && mv > 0 && v + mv >= 10 ? ((v / a.min) / (mv / m.min) - 1) * 100 : null);
+  /* Jueces, 08/12/2026 (tarde): la media en la misma unidad que el %, llevada a los minutos de jugador de hoy (si no, 22 frente a 24 no da −5 %). */
+  const aj = (mv: number) => coma(m ? mv * (a.min / m.min) : mv, 1);
   const filas: { t: string; v: string; pie?: string; med?: string; d: number | null; puntos?: boolean; c: string }[] = [
-    { t: "Rupturas", v: String(a.R), pie: `${a.Rok} buscadas con pase`, med: m ? coma(m.R) : undefined, d: porMin(a.R, m?.R), c: TIPO_C.R.c },
-    { t: "Desmarques", v: String(a.D), pie: `${a.Dok} con pase`, med: m ? coma(m.D) : undefined, d: porMin(a.D, m?.D), c: TIPO_C.A.c },
-    { t: "Llegadas al área", v: String(a.area), med: m ? coma(m.area) : undefined, d: porMin(a.area, m?.area), c: C.verde },
-    { t: "Conducciones", v: String(a.C), med: m ? coma(m.C) : undefined, d: porMin(a.C, m?.C), c: TIPO_C.C.c },
-    { t: "Repliegues", v: String(a.P), pie: `${a.Pdet} acaban por detrás del balón`, med: m ? coma(m.P) : undefined, d: porMin(a.P, m?.P), c: TIPO_C.P.c },
-    { t: "Presiones", v: String(a.Q), med: m ? coma(m.Q) : undefined, d: porMin(a.Q, m?.Q), c: TIPO_C.Q.c },
+    { t: "Rupturas", v: String(a.R), pie: `${a.Rok} buscadas con pase`, med: m ? aj(m.R) : undefined, d: porMin(a.R, m?.R), c: C.tipo.R },
+    { t: "Desmarques", v: String(a.D), pie: `${a.Dok} con pase`, med: m ? aj(m.D) : undefined, d: porMin(a.D, m?.D), c: C.tipo.A },
+    { t: "Llegadas al área", v: String(a.area), med: m ? aj(m.area) : undefined, d: porMin(a.area, m?.area), c: C.verde },
+    { t: "Conducciones", v: String(a.C), med: m ? aj(m.C) : undefined, d: porMin(a.C, m?.C), c: C.tipo.C },
+    { t: "Repliegues", v: String(a.P), pie: `${a.Pdet} acaban por detrás del balón`, med: m ? aj(m.P) : undefined, d: porMin(a.P, m?.P), c: C.tipo.P },
+    { t: "Presiones", v: String(a.Q), med: m ? aj(m.Q) : undefined, d: porMin(a.Q, m?.Q), c: C.tipo.Q },
   ];
   if (a.perd > 0) {
     const pc = (x: number, de: number) => (de ? (x / de) * 100 : 0);
@@ -813,12 +907,12 @@ function TablaAcciones({ a, m, etq, tenue }: { a: AccEquipo; m: AccEquipo | null
               <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: f.c, marginRight: 7, verticalAlign: "middle" }} />
               {f.t}
             </div>
-            {f.pie && <div style={{ fontSize: 12, color: C.tenue, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.pie}</div>}
+            {f.pie && <div style={{ fontSize: 13.5, color: C.tenue, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.pie}</div>}
           </div>
           <b style={{ fontSize: 22, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{f.v}</b>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             {f.med != null && (
-              <span style={{ fontSize: 12.5, color: C.suave, whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 14, color: C.suave, whiteSpace: "nowrap" }}>
                 {etq} {f.med}
               </span>
             )}
@@ -826,14 +920,15 @@ function TablaAcciones({ a, m, etq, tenue }: { a: AccEquipo; m: AccEquipo | null
           </div>
         </div>
       ))}
-      <div style={{ fontSize: 12, color: C.tenue, marginTop: "auto", lineHeight: 1.3 }}>
-        Carreras de 1 s o más a más de 19,8 km/h, de campo con GPS fiable ({coma(a.min)}′). % por minuto jugado; con menos de 10, sin %; pt = puntos.
+      <div style={{ fontSize: 13.5, color: C.tenue, marginTop: "auto", lineHeight: 1.3 }}>
+        Carreras de 1 s o más a más de 19,8 km/h ({coma(a.min)}′ de jugador con GPS fiable). {etq}, llevada a esos minutos · pt = puntos
       </div>
     </div>
   );
 }
 
 function CampoRupturas({ p, cortos, ancho }: { p: PartidoCondicional; cortos: Map<string, string>; ancho: number }) {
+  const C = usePaleta();
   const vale = new Set(p.jugadores.map((j, i) => (deCampo(j) ? i : -1)).filter((i) => i >= 0));
   const rs = (p.acciones?.lista ?? []).filter((a) => a[0] === "R" && vale.has(a[1])).sort((a, b) => a[8] - b[8]);
   const top = [...rs].sort((a, b) => b[8] - a[8]).slice(0, 3);
@@ -845,22 +940,22 @@ function CampoRupturas({ p, cortos, ancho }: { p: PartidoCondicional; cortos: Ma
           <>
             {rs.map((a, i) => (
               <g key={i}>
-                <Flecha x1={sx(a[4])} y1={sy(a[5])} x2={sx(a[6])} y2={sy(a[7])} c={colorVel(a[8])} w={(a[10] ? 3.4 : 2.2) * Math.max(0.8, w)} />
-                {a[12] & 1 ? <circle cx={sx(a[6])} cy={sy(a[7])} r={4.5} fill="#fff" stroke={C.fondo} strokeWidth={1.5} /> : null}
+                <Flecha x1={sx(a[4])} y1={sy(a[5])} x2={sx(a[6])} y2={sy(a[7])} c={colorVel(a[8], C)} w={(a[10] ? 3.4 : 2.2) * Math.max(0.8, w)} />
+                {a[12] & 1 ? <circle cx={sx(a[6])} cy={sy(a[7])} r={4.5} fill={C.rotulo} stroke={C.halo} strokeWidth={1.5} /> : null}
               </g>
             ))}
-            {rotulos(top.map((a, i) => ({ id: String(i), x: sx(a[6]), y: sy(a[7]), t: `${cortos.get(p.jugadores[a[1]]?.nombre ?? "") ?? ""} ${coma(a[8], 1)}` }))).map((r) => (
-              <text key={r.id} x={r.x} y={r.y} textAnchor="middle" fontSize={13} fontWeight={700} fill="#fff" stroke={C.fondo} strokeWidth={3} paintOrder="stroke">
+            {rotulos(top.map((a, i) => ({ id: String(i), x: sx(a[6]), y: sy(a[7]), t: `${cortos.get(p.jugadores[a[1]]?.nombre ?? "") ?? ""} ${coma(a[8], 1)}` })), sx(100)).map((r) => (
+              <text key={r.id} x={r.x} y={r.y} textAnchor="middle" fontSize={14} fontWeight={700} fill={C.rotulo} stroke={C.halo} strokeWidth={3} paintOrder="stroke">
                 {r.t}
               </text>
             ))}
           </>
         )}
       </Campo>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6, fontSize: 12.5, color: C.suave, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6, fontSize: 14, color: C.suave, flexWrap: "wrap" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           19,8
-          <span style={{ display: "inline-block", width: 70, height: 7, borderRadius: 4, background: `linear-gradient(90deg, ${colorVel(19.8)}, ${colorVel(26)}, ${colorVel(32)})` }} />
+          <span style={{ display: "inline-block", width: 70, height: 7, borderRadius: 4, background: `linear-gradient(90deg, ${colorVel(19.8, C)}, ${colorVel(26, C)}, ${colorVel(32, C)})` }} />
           32+ km/h
         </span>
         <span>gruesa: sprint</span>
@@ -871,6 +966,7 @@ function CampoRupturas({ p, cortos, ancho }: { p: PartidoCondicional; cortos: Ma
 }
 
 function CampoPerdidas({ p, ancho }: { p: PartidoCondicional; ancho: number }) {
+  const C = usePaleta();
   const perd = p.acciones?.presionTrasPerdida.perdidas ?? [];
   const k = ancho / 450;
   return (
@@ -885,8 +981,8 @@ function CampoPerdidas({ p, ancho }: { p: PartidoCondicional; ancho: number }) {
               return (
                 <g key={i}>
                   <circle cx={sx(px)} cy={sy(py)} r={r} fill={c} fillOpacity={0.3} stroke={c} strokeWidth={quien.length >= 2 ? 2.4 : 1.2} />
-                  {quien.length > 0 && r >= 9 && (
-                    <text x={sx(px)} y={sy(py) + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">
+                  {quien.length >= 3 && (
+                    <text x={sx(px)} y={sy(py) + 4} textAnchor="middle" fontSize={13} fontWeight={700} fill={C.rotulo}>
                       {quien.length}
                     </text>
                   )}
@@ -896,42 +992,47 @@ function CampoPerdidas({ p, ancho }: { p: PartidoCondicional; ancho: number }) {
           </>
         )}
       </Campo>
-      <div style={{ display: "flex", gap: 12, marginTop: 6, fontSize: 12.5, color: C.suave, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 12, marginTop: 6, fontSize: 14, color: C.suave, flexWrap: "wrap" }}>
         <span>
           <b style={{ color: C.verde }}>●</b> robamos en 8 s
         </span>
         <span>
           <b style={{ color: C.rojo }}>●</b> no
         </span>
-        <span>número y tamaño: cuántos se echan encima</span>
+        <span>tamaño: cuántos encima (número, de 3)</span>
       </div>
     </>
   );
 }
 
-const ESTADO: Record<Conclusion["estado"], { t: string; c: string }> = {
+const estadoDe = (C: Paleta): Record<Conclusion["estado"], { t: string; c: string }> => ({
   corregir: { t: "A corregir", c: C.naranja },
   vigilar: { t: "A vigilar", c: C.suave },
   bien: { t: "Va bien", c: C.verde },
-};
+});
 
 function Conclusiones({ conc, movil }: { conc: Conclusion[]; movil: boolean }) {
+  const C = usePaleta();
+  /* Tres líneas por tarjeta (jueces, 08/12/2026, tarde): la cifra con su base, la tarea y la barra hoy → objetivo. El texto entero, debajo de la lámina. */
+  const ancho = movil ? A_MOVIL - 30 : Math.floor((1478 - 24) / Math.max(1, conc.length)) - 30;
   return (
     <div style={{ display: "grid", gridTemplateColumns: movil ? "minmax(0,1fr)" : `repeat(${conc.length}, minmax(0,1fr))`, gap: 12, flex: 1, minHeight: 0 }}>
       {conc.map((c) => {
-        const e = ESTADO[c.estado];
+        const e = estadoDe(C)[c.estado];
         return (
-          <div key={c.clave} style={{ borderTop: `4px solid ${e.c}`, background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: "9px 14px", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ fontSize: 12.5, letterSpacing: "0.1em", textTransform: "uppercase", color: e.c, fontWeight: 800 }}>
+          <div key={c.clave} style={{ borderTop: `4px solid ${e.c}`, background: `rgba(${C.ink},0.03)`, borderRadius: 12, padding: "10px 14px", minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
+            <div style={{ fontSize: 13.5, letterSpacing: "0.1em", textTransform: "uppercase", color: e.c, fontWeight: 800 }}>
               {e.t} · {c.t}
             </div>
-            <div style={{ fontSize: 14.5, lineHeight: 1.28, color: C.texto }}>{c.dato}</div>
-            <div style={{ fontSize: 12, color: C.tenue }}>Base: {c.base}</div>
-            <div style={{ marginTop: "auto", borderTop: `1px solid ${C.borde}`, paddingTop: 5, display: "flex", flexDirection: "column", gap: 2 }}>
-              <div style={{ fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: C.oro, fontWeight: 700 }}>Qué entrenamos · {c.md}</div>
-              <div style={{ fontSize: 14, lineHeight: 1.28, color: C.texto }}>{c.tarea}</div>
-              <div style={{ fontSize: 14, lineHeight: 1.28, color: C.oro, fontWeight: 700 }}>Objetivo: {c.objetivo}</div>
-              <div style={{ fontSize: 13, lineHeight: 1.28, color: C.suave }}>Qué contar: {c.contar}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: C.texto }}>{c.corto}</div>
+            {c.extra && <div style={{ fontSize: 14.5, lineHeight: 1.3, color: C.suave }}>{c.extra}</div>}
+            <div style={{ marginTop: "auto", borderTop: `1px solid ${C.borde}`, paddingTop: 7, display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                <span style={{ fontSize: 14, fontWeight: 800, letterSpacing: "0.08em", color: C.fondo, background: C.oro, borderRadius: 6, padding: "1px 7px", flex: "none", marginTop: 1 }}>{c.md}</span>
+                <span style={{ fontSize: 15, lineHeight: 1.28, color: C.texto, fontWeight: 600 }}>{c.tarea}</span>
+              </div>
+              <Medidor meta={c.meta} ancho={ancho} />
+              {c.meta.nota && <div style={{ fontSize: 13.5, color: C.suave, lineHeight: 1.25 }}>{c.meta.nota}</div>}
             </div>
           </div>
         );
@@ -957,8 +1058,6 @@ function Conclusiones({ conc, movil }: { conc: Conclusion[]; movil: boolean }) {
 | - Con y sin balón frente al equipo (por 90′), minuto a minuto y partido a partido.
 */
 
-const MARCA = { equipo: "#AEB8C8", linea: "#A594FF", media: "#FFFFFF" };
-
 function escala(vals: (number | null | undefined)[], pad = 0.12) {
   const v = vals.filter((x): x is number => x != null && Number.isFinite(x));
   let lo = v.length ? Math.min(...v) : 0;
@@ -973,6 +1072,7 @@ function escala(vals: (number | null | undefined)[], pad = 0.12) {
 
 /** Una pista: compañeros (puntos), equipo (raya gris), su línea (raya violeta), su media (anillo) y él (oro con halo). */
 function PistaSvg({ ancho, alto = 24, lo, hi, valor, puntos = [], equipo, linea, media }: { ancho: number; alto?: number; lo: number; hi: number; valor: number; puntos?: { v: number; linea: boolean }[]; equipo?: number | null; linea?: number | null; media?: number | null }) {
+  const C = usePaleta();
   const x = (v: number) => 9 + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo || 1)) * (ancho - 18);
   const cy = alto / 2;
   const xv = x(valor);
@@ -989,22 +1089,23 @@ function PistaSvg({ ancho, alto = 24, lo, hi, valor, puntos = [], equipo, linea,
           <stop offset="1" stopColor={C.oro} stopOpacity={0} />
         </radialGradient>
       </defs>
-      <rect x={9} y={cy - 2} width={ancho - 18} height={4} rx={2} fill="rgba(255,255,255,0.07)" />
+      <rect x={9} y={cy - 2} width={ancho - 18} height={4} rx={2} fill={`rgba(${C.ink},0.07)`} />
       <rect x={9} y={cy - 2} width={Math.max(0, xv - 9)} height={4} rx={2} fill="url(#post-pista-oro)" />
       {puntos.map((p, i) => (
-        <circle key={i} cx={x(p.v)} cy={cy} r={3.3 * r} fill={p.linea ? MARCA.linea : "rgba(255,255,255,0.34)"} fillOpacity={p.linea ? 0.85 : 1} />
+        <circle key={i} cx={x(p.v)} cy={cy} r={3.3 * r} fill={p.linea ? C.mLinea : `rgba(${C.ink},0.34)`} fillOpacity={p.linea ? 0.85 : 1} />
       ))}
-      {equipo != null && <rect x={x(equipo) - 1.25} y={cy - 9 * r} width={2.5} height={18 * r} rx={1.2} fill={MARCA.equipo} />}
-      {linea != null && <rect x={x(linea) - 1.25} y={cy - 9 * r} width={2.5} height={18 * r} rx={1.2} fill={MARCA.linea} />}
-      {media != null && <circle cx={x(media)} cy={cy} r={6.2 * r} fill="none" stroke={MARCA.media} strokeWidth={2} />}
+      {equipo != null && <rect x={x(equipo) - 1.25} y={cy - 9 * r} width={2.5} height={18 * r} rx={1.2} fill={C.mEquipo} />}
+      {linea != null && <rect x={x(linea) - 1.25} y={cy - 9 * r} width={2.5} height={18 * r} rx={1.2} fill={C.mLinea} />}
+      {media != null && <circle cx={x(media)} cy={cy} r={6.2 * r} fill="none" stroke={C.mMedia} strokeWidth={2} />}
       <circle cx={xv} cy={cy} r={13 * r} fill="url(#post-halo)" />
-      <circle cx={xv} cy={cy} r={6.5 * r} fill={C.oro} stroke={C.fondo} strokeWidth={2} />
+      <circle cx={xv} cy={cy} r={6.5 * r} fill={C.oro} stroke={C.halo} strokeWidth={2} />
     </svg>
   );
 }
 
-/** La leyenda de las pistas, con las mismas marcas. */
-function LeyendaPista({ equipo = true, linea = true, media = true, lineaEs }: { equipo?: boolean; linea?: boolean; media?: boolean; lineaEs?: string }) {
+/** La leyenda de las pistas: tres marcas (jueces, 08/12/2026, tarde: «máximo 3 símbolos por gráfico»). */
+function LeyendaPista({ linea = true }: { linea?: boolean }) {
+  const C = usePaleta();
   const it = (marca: ReactNode, t: string) => (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}>
       <svg width={14} height={14} viewBox="0 0 14 14" style={{ display: "block" }}>
@@ -1014,18 +1115,23 @@ function LeyendaPista({ equipo = true, linea = true, media = true, lineaEs }: { 
     </span>
   );
   return (
-    <div style={{ display: "flex", gap: "2px 12px", fontSize: 11.5, color: C.suave, flexWrap: "wrap", marginBottom: 4 }}>
-      {it(<circle cx={7} cy={7} r={5} fill={C.oro} />, "él")}
-      {media && it(<circle cx={7} cy={7} r={4.6} fill="none" stroke="#fff" strokeWidth={1.8} />, "su media")}
-      {equipo && it(<rect x={6} y={1} width={2.4} height={12} rx={1} fill={MARCA.equipo} />, "equipo")}
-      {linea && it(<rect x={6} y={1} width={2.4} height={12} rx={1} fill={MARCA.linea} />, lineaEs ?? "su línea")}
-      {equipo && it(<circle cx={7} cy={7} r={3} fill="rgba(255,255,255,0.4)" />, "compañeros")}
+    <div style={{ display: "flex", gap: "2px 14px", fontSize: 14, color: C.suave, flexWrap: "wrap", marginBottom: 4 }}>
+      {it(<circle cx={7} cy={7} r={5.5} fill={C.oro} />, "él")}
+      {linea && it(<rect x={5.8} y={1} width={2.6} height={12} rx={1} fill={C.mLinea} />, "mediana de su puesto")}
+      {it(
+        <>
+          <circle cx={4} cy={7} r={3} fill={`rgba(${C.ink},0.4)`} />
+          <circle cx={10.5} cy={7} r={3} fill={C.mLinea} fillOpacity={0.85} />
+        </>,
+        "compañeros (violeta, su puesto)",
+      )}
     </div>
   );
 }
 
 /** La diferencia con una referencia, con el color de su marca. Más no es siempre mejor: tinta neutra. */
 function DifMarca({ v, base, color, etq, aro = false }: { v: number; base: number | null; color: string; etq: string; aro?: boolean }) {
+  const C = usePaleta();
   if (base == null || !base) return null;
   const d = Math.round(((v - base) / Math.abs(base)) * 100);
   return (
@@ -1037,50 +1143,62 @@ function DifMarca({ v, base, color, etq, aro = false }: { v: number; base: numbe
   );
 }
 
-/** Su físico del partido: seis pistas frente al equipo, a su línea y a su media. */
-function PerfilFisico({ filas, ancho, etMedia, portero }: { filas: Pista[]; ancho: number; etMedia: string; portero: boolean }) {
-  /* Sin nadie con quien compararse (el portero sin otra jornada): sus cifras, grandes; una pista vacía no dice nada. */
-  if (!filas.some((f) => f.puntos.length || f.equipo != null || f.linea != null || f.media != null))
+/** Su físico del partido: seis pistas frente a sus compañeros y a la mediana de su puesto; equipo y su media, en cifra debajo. */
+function PerfilFisico({ filas, ancho, etMedia, portero, corto = false }: { filas: Pista[]; ancho: number; etMedia: string; portero: boolean; corto?: boolean }) {
+  const C = usePaleta();
+  const etM = etMedia && etMedia.length <= 5 ? etMedia : "media";
+  /* El portero (o quien no tiene con quién compararse): sus cifras, grandes, y su diferencia con su media si la hay. */
+  if (portero || !filas.some((f) => f.puntos.length || f.equipo != null || f.linea != null))
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "14px 18px", alignContent: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "16px 18px", alignContent: "start" }}>
         {filas.map((f) => (
           <div key={f.k} style={{ borderLeft: `3px solid ${C.oro}55`, paddingLeft: 12 }}>
-            <div style={{ fontSize: 12.5, color: C.suave, textTransform: "uppercase", letterSpacing: "0.08em" }}>{f.t}</div>
+            <div style={{ fontSize: 13.5, color: C.suave, textTransform: "uppercase", letterSpacing: "0.08em" }}>{f.t}</div>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-              <span style={{ fontSize: 34, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums", lineHeight: 1.05 }}>{coma(f.valor, f.dec)}</span>
-              <span style={{ fontSize: 12.5, color: C.tenue }}>{f.unidad}</span>
+              <span style={{ fontSize: 36, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums", lineHeight: 1.05 }}>{coma(f.valor, f.dec)}</span>
+              <span style={{ fontSize: 13.5, color: C.tenue }}>{f.unidad}</span>
             </div>
+            {f.media != null && (
+              <div style={{ fontSize: 13.5 }}>
+                <DifMarca v={f.valor} base={f.media} color={C.mMedia} etq={etM} aro />
+              </div>
+            )}
           </div>
         ))}
       </div>
     );
-  const wp = ancho - 132 - 80 - 16;
-  const etM = etMedia && etMedia.length <= 5 ? etMedia : "media";
+  const wp = ancho - 132 - 84 - 16;
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <LeyendaPista equipo={!portero} linea={!portero && filas.some((f) => f.linea != null)} media={filas.some((f) => f.media != null)} />
+      <LeyendaPista linea={filas.some((f) => f.linea != null)} />
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, minHeight: 0 }}>
         {filas.map((f) => {
-          const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v), f.equipo, f.linea, f.media]);
+          const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v), f.linea]);
+          /* Con menos de 30′, fuera de sus minutos (sprints, punta…), la cifra sola: sin % ni puesto (jueces, 08/12/2026, tarde). */
+          const sinComp = corto && !f.sub;
           return (
-            <div key={f.k} style={{ display: "grid", gridTemplateColumns: `132px ${wp}px 80px`, gap: 8, alignItems: "center" }}>
+            <div key={f.k} style={{ display: "grid", gridTemplateColumns: `132px ${wp}px 84px`, gap: 8, alignItems: "center" }}>
               <div style={{ minWidth: 0, lineHeight: 1.15 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 650 }}>{f.t}</div>
-                <div style={{ fontSize: 11.5, color: C.tenue, whiteSpace: "nowrap" }}>{f.unidad}</div>
+                <div style={{ fontSize: 15, fontWeight: 650 }}>{f.t}</div>
+                <div style={{ fontSize: 14, color: C.tenue, whiteSpace: "nowrap" }}>{f.unidad}</div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
-                <PistaSvg ancho={wp} alto={22} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} equipo={f.equipo} linea={f.linea} media={f.media} />
-                <div style={{ display: "flex", gap: 10, fontSize: 11.5, paddingLeft: 9 }}>
-                  <DifMarca v={f.valor} base={f.equipo} color={MARCA.equipo} etq="eq." />
-                  <DifMarca v={f.valor} base={f.linea} color={MARCA.linea} etq="línea" />
-                  <DifMarca v={f.valor} base={f.media} color="#fff" etq={etM} aro />
-                </div>
+                <PistaSvg ancho={wp} alto={22} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} linea={f.linea} />
+                {sinComp ? (
+                  <div style={{ fontSize: 14, paddingLeft: 9, color: C.tenue }}>base corta: sin %</div>
+                ) : (
+                  <div style={{ display: "flex", gap: 8, fontSize: 13.5, paddingLeft: 9, whiteSpace: "nowrap" }}>
+                    <DifMarca v={f.valor} base={f.linea} color={C.mLinea} etq="puesto" />
+                    <DifMarca v={f.valor} base={f.equipo} color={C.mEquipo} etq="eq." />
+                    <DifMarca v={f.valor} base={f.media} color={C.mMedia} etq={etM} aro />
+                  </div>
+                )}
               </div>
               <div style={{ textAlign: "right", lineHeight: 1.05 }}>
-                <div style={{ fontSize: 24, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(f.valor, f.dec)}</div>
-                {f.puesto != null && (
-                  <div style={{ fontSize: 11.5, color: C.suave, marginTop: 2 }}>
-                    <b style={{ color: C.texto }}>{f.puesto}.º</b> de {f.de}
+                <div style={{ fontSize: 26, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(f.valor, f.dec)}</div>
+                {f.puesto != null && !sinComp && (
+                  <div style={{ fontSize: 15, color: C.suave, marginTop: 2, whiteSpace: "nowrap" }}>
+                    <b style={{ color: C.texto, fontWeight: 800 }}>{f.puesto}.º</b> de {f.de}
                   </div>
                 )}
               </div>
@@ -1094,43 +1212,62 @@ function PerfilFisico({ filas, ancho, etMedia, portero }: { filas: Pista[]; anch
 
 const CORTO_MOMENTO: Partial<Record<ClaveMomento, string>> = { ataqueOrg: "Ataque org.", defensaOrg: "Defensa org." };
 
-/** Por momentos: metros y carrera rápida por minuto, con la misma escala en toda la columna (los momentos se comparan entre sí). */
-function MomentosPistas({ filas, kTarea, ancho, etMedia }: { filas: FilaJugador[]; kTarea: ClaveMomento | null; ancho: number; etMedia: string }) {
-  const sM = escala(filas.flatMap((f) => [f.suyo.mMin, f.media?.mMin, f.linea?.mMin, f.equipo?.mMin]), 0.06);
-  const sH = escala(filas.flatMap((f) => [f.suyo.hsrMin, f.media?.hsrMin, f.linea?.hsrMin, f.equipo?.hsrMin]), 0.06);
+/** Por momentos: metros y carrera rápida por minuto, con la misma escala en toda la columna (los momentos se comparan entre sí). Marcas: él, su puesto, su media. */
+function MomentosPistas({ filas, kTarea, ancho, etMedia, soloMetros = false }: { filas: FilaJugador[]; kTarea: ClaveMomento | null; ancho: number; etMedia: string; soloMetros?: boolean }) {
+  const C = usePaleta();
+  const sM = escala(filas.flatMap((f) => [f.suyo.mMin, f.media?.mMin, f.linea?.mMin]), 0.06);
+  const sH = escala(filas.flatMap((f) => [f.suyo.hsrMin, f.media?.hsrMin, f.linea?.hsrMin]), 0.06);
   const lab = 122;
-  const col = (ancho - lab - 16) / 2;
-  const wp = col - 50;
+  const col = soloMetros ? ancho - lab - 8 : (ancho - lab - 16) / 2;
+  const wp = col - 52;
   const etM = etMedia && etMedia.length <= 5 ? etMedia : "su media";
+  const cols = soloMetros ? `${lab}px ${col}px` : `${lab}px ${col}px ${col}px`;
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <div style={{ display: "grid", gridTemplateColumns: `${lab}px ${col}px ${col}px`, gap: 8, fontSize: 12, color: C.suave, marginBottom: 2 }}>
-        <span style={{ color: C.tenue }}>{etM !== "su media" ? `◯ = ${etM}` : ""}</span>
+      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 8, fontSize: 14, color: C.suave, marginBottom: 2, alignItems: "center" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", color: C.tenue }}>
+          {filas.some((f) => f.linea) && (
+            <>
+              <svg width={10} height={14} viewBox="0 0 10 14" style={{ display: "block" }}>
+                <rect x={3.7} y={1} width={2.6} height={12} rx={1} fill={C.mLinea} />
+              </svg>
+              puesto
+            </>
+          )}
+          {filas.some((f) => f.media) && (
+            <>
+              <svg width={14} height={14} viewBox="0 0 14 14" style={{ display: "block", marginLeft: 4 }}>
+                <circle cx={7} cy={7} r={4.6} fill="none" stroke={C.mMedia} strokeWidth={1.8} />
+              </svg>
+              {etM}
+            </>
+          )}
+        </span>
         <span style={{ paddingLeft: 9 }}>Metros / min</span>
-        <span style={{ paddingLeft: 9 }}>Carrera rápida / min</span>
+        {!soloMetros && <span style={{ paddingLeft: 9 }}>Carrera rápida / min</span>}
       </div>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: filas.length >= 5 ? "space-between" : "flex-start", gap: filas.length >= 5 ? 0 : 12, flex: 1, minHeight: 0 }}>
         {filas.map((f) => {
           const oro = f.k === kTarea;
-          const celda = (v: number, dec: number, s: { lo: number; hi: number }, e?: number | null, l?: number | null, m?: number | null) => (
+          const celda = (v: number, dec: number, s: { lo: number; hi: number }, l?: number | null, m?: number | null) => (
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <PistaSvg ancho={wp} alto={20} lo={s.lo} hi={s.hi} valor={v} equipo={e} linea={l} media={m} />
-              <b style={{ fontSize: 16, fontVariantNumeric: "tabular-nums", color: oro ? C.oro : C.texto, minWidth: 38, textAlign: "right" }}>{coma(v, dec)}</b>
+              <PistaSvg ancho={wp} alto={20} lo={s.lo} hi={s.hi} valor={v} linea={l} media={m} />
+              <b style={{ fontSize: 17, fontVariantNumeric: "tabular-nums", color: oro ? C.oro : C.texto, minWidth: 40, textAlign: "right" }}>{coma(v, dec)}</b>
             </div>
           );
           return (
             <div
               key={f.k}
-              style={{ display: "grid", gridTemplateColumns: `${lab}px ${col}px ${col}px`, gap: 8, alignItems: "center", opacity: f.corto ? 0.5 : 1, borderRadius: 10, padding: "1px 6px", margin: "0 -6px", background: oro ? "linear-gradient(90deg, rgba(200,169,107,0.22), rgba(200,169,107,0.04))" : undefined, boxShadow: oro ? `inset 3px 0 0 ${C.oro}` : undefined }}
+              style={{ display: "grid", gridTemplateColumns: cols, gap: 8, alignItems: "center", opacity: f.corto ? 0.5 : 1, borderRadius: 10, padding: "1px 6px", margin: "0 -6px", background: oro ? "linear-gradient(90deg, rgba(200,169,107,0.22), rgba(200,169,107,0.04))" : undefined, boxShadow: oro ? `inset 3px 0 0 ${C.oro}` : undefined }}
             >
               <div style={{ minWidth: 0, lineHeight: 1.12 }}>
-                <div style={{ fontSize: 14, fontWeight: 650, color: oro ? C.oro : C.texto, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{CORTO_MOMENTO[f.k] ?? f.t}</div>
-                <div style={{ fontSize: 11.5, color: C.tenue }}>
+                <div style={{ fontSize: 15, fontWeight: 650, color: oro ? C.oro : C.texto, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{CORTO_MOMENTO[f.k] ?? f.t}</div>
+                <div style={{ fontSize: 14, color: C.tenue, whiteSpace: "nowrap" }}>
                   {coma(f.suyo.min)}′{f.corto ? " · tendencia" : oro ? " · su tarea" : ""}
                 </div>
               </div>
-              {celda(f.suyo.mMin, 0, sM, f.equipo?.mMin, f.linea?.mMin, f.media?.mMin)}
-              {celda(f.suyo.hsrMin, 1, sH, f.equipo?.hsrMin, f.linea?.hsrMin, f.media?.hsrMin)}
+              {celda(f.suyo.mMin, 0, sM, f.linea?.mMin, f.media?.mMin)}
+              {!soloMetros && celda(f.suyo.hsrMin, 1, sH, f.linea?.hsrMin, f.media?.hsrMin)}
             </div>
           );
         })}
@@ -1141,29 +1278,30 @@ function MomentosPistas({ filas, kTarea, ancho, etMedia }: { filas: FilaJugador[
 
 /** Con y sin balón frente al resto del equipo: el número del partido; la pista, por 90′ (minutos distintos). */
 function AccionesFrente({ con, sin, ancho, movil }: { con: Pista[]; sin: Pista[]; ancho: number; movil: boolean }) {
+  const C = usePaleta();
   const dos = con.length > 0 && sin.length > 0;
   const wcol = dos && !movil ? (ancho - 22) / 2 : ancho;
   const grupo = (t: string, color: string, filas: Pista[]) =>
     filas.length > 0 && (
       <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, width: wcol }}>
-        <div style={{ fontSize: 11.5, letterSpacing: "0.12em", textTransform: "uppercase", color, fontWeight: 700 }}>{t}</div>
+        <div style={{ fontSize: 14, letterSpacing: "0.12em", textTransform: "uppercase", color, fontWeight: 700 }}>{t}</div>
         {filas.map((f) => {
-          const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v), f.equipo]);
+          const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v)]);
           return (
             <div key={f.k} style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 6, lineHeight: 1.1 }}>
-                <span style={{ fontSize: 12.5, color: C.suave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: 14, color: C.suave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flex: 1, minWidth: 0 }}>
                   {f.t}
                   {f.sub ? <span style={{ color: C.tenue }}> · {f.sub}</span> : null}
                 </span>
                 {f.puesto != null && (
-                  <span style={{ fontSize: 11.5, color: C.tenue, whiteSpace: "nowrap" }}>
+                  <span style={{ fontSize: 13.5, color: C.tenue, whiteSpace: "nowrap" }}>
                     <b style={{ color: C.texto }}>{f.puesto}.º</b>/{f.de}
                   </span>
                 )}
                 <b style={{ fontSize: 18, fontVariantNumeric: "tabular-nums", color: C.oro, minWidth: 34, textAlign: "right" }}>{f.txt ?? coma(f.valor, f.dec)}</b>
               </div>
-              {f.puntos.length >= 3 && <PistaSvg ancho={wcol} alto={14} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} equipo={f.equipo} />}
+              {f.puntos.length >= 3 && <PistaSvg ancho={wcol} alto={14} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} />}
             </div>
           );
         })}
@@ -1186,6 +1324,7 @@ function areaDe(pts: { x: number; y: number }[], base: number) {
 
 /** Su partido minuto a minuto: metros (oro) y carrera rápida (rojo) suavizados, el equipo de fondo y sus acciones de Opta arriba. */
 function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j: JugadorCondicional; o: OptaJugador | null; mejor: ReturnType<typeof minutosJugador>["mejor"]; ancho: number; alto: number }) {
+  const C = usePaleta();
   const lat = useMemo(() => latido(p, null, null), [p]);
   const x = (pos: number) => 30 + (pos / lat.eje.total) * (ancho - 36);
   const pm = j.porMinuto ?? [];
@@ -1220,15 +1359,15 @@ function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j:
           <stop offset="1" stopColor={C.oro} stopOpacity={0.02} />
         </linearGradient>
         <linearGradient id="post-area-rojo" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#FF5A4E" stopOpacity={0.85} />
-          <stop offset="1" stopColor="#FF5A4E" stopOpacity={0.08} />
+          <stop offset="0" stopColor={C.rojoArea} stopOpacity={0.85} />
+          <stop offset="1" stopColor={C.rojoArea} stopOpacity={0.08} />
         </linearGradient>
       </defs>
       {[50, 100, 150].map((v) =>
         v <= max ? (
           <g key={v}>
-            <line x1={30} x2={ancho - 6} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,0.06)" />
-            <text x={24} y={y(v) + 4} fontSize={10.5} fill={C.tenue} textAnchor="end">
+            <line x1={30} x2={ancho - 6} y1={y(v)} y2={y(v)} stroke={`rgba(${C.ink},0.06)`} />
+            <text x={24} y={y(v) + 4} fontSize={12.5} fill={C.tenue} textAnchor="end">
               {v}
             </text>
           </g>
@@ -1237,7 +1376,7 @@ function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j:
       {mejor && (
         <>
           <rect x={x(lat.eje.pos(mejor.parte, mejor.desde))} y={top - 2} width={x(lat.eje.pos(mejor.parte, mejor.hasta + 1)) - x(lat.eje.pos(mejor.parte, mejor.desde))} height={base - top + 2} fill={C.oro} opacity={0.1} rx={4} />
-          <text x={Math.min(ancho - 150, Math.max(32, x(lat.eje.pos(mejor.parte, mejor.desde))))} y={top - 5} fontSize={11} fontWeight={700} fill={C.oro}>
+          <text x={Math.min(ancho - 150, Math.max(32, x(lat.eje.pos(mejor.parte, mejor.desde))))} y={top - 5} fontSize={13} fontWeight={700} fill={C.oro}>
             mejor 5′ · {coma(mejor.mMin)} m/min
           </text>
         </>
@@ -1247,10 +1386,10 @@ function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j:
           <path d={q.m.area} fill="url(#post-area-oro)" />
           <path d={q.m.linea} fill="none" stroke={C.oro} strokeWidth={2} strokeLinejoin="round" />
           <path d={q.ai.area} fill="url(#post-area-rojo)" />
-          <path d={q.ai.linea} fill="none" stroke="#FF7A6E" strokeWidth={1.4} strokeLinejoin="round" />
+          <path d={q.ai.linea} fill="none" stroke={C.rojoLinea} strokeWidth={1.4} strokeLinejoin="round" />
         </g>
       ))}
-      {eqLinea.map((d, i) => (d ? <path key={i} d={d} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="3 3" /> : null))}
+      {eqLinea.map((d, i) => (d ? <path key={i} d={d} fill="none" stroke={C.mMedia} strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="3 3" /> : null))}
       {[...porMin.entries()].map(([k, evs]) => {
         const [parte, mi] = k.split("-").map(Number);
         const cx = x(lat.eje.pos(parte, mi) + 0.5);
@@ -1261,10 +1400,10 @@ function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j:
         const c = gol || tiro ? C.oro : rec ? C.verde : pierde ? C.rojo : C.azul;
         return <circle key={k} cx={cx} cy={14} r={gol || tiro ? 4.5 : 2 + Math.min(2.5, evs.length * 0.6)} fill={gol ? C.oro : c} fillOpacity={gol || tiro ? 1 : 0.85} stroke={tiro && !gol ? C.oro : "none"} />;
       })}
-      <line x1={x(lat.eje.inicio2)} x2={x(lat.eje.inicio2)} y1={6} y2={base} stroke="rgba(255,255,255,0.25)" strokeDasharray="2 3" />
-      <line x1={30} x2={ancho - 6} y1={base} y2={base} stroke="rgba(255,255,255,0.22)" />
+      <line x1={x(lat.eje.inicio2)} x2={x(lat.eje.inicio2)} y1={6} y2={base} stroke={`rgba(${C.ink},0.25)`} strokeDasharray="2 3" />
+      <line x1={30} x2={ancho - 6} y1={base} y2={base} stroke={`rgba(${C.ink},0.22)`} />
       {[0, 15, 30, 45, 60, 75, 90].map((mi) => (
-        <text key={mi} x={x(mi < 45 ? lat.eje.pos(1, mi) : lat.eje.pos(2, mi))} y={base + 14} fontSize={11} fill={C.tenue} textAnchor="middle">
+        <text key={mi} x={x(mi < 45 ? lat.eje.pos(1, mi) : lat.eje.pos(2, mi))} y={base + 14} fontSize={13} fill={C.tenue} textAnchor="middle">
           {mi}′
         </text>
       ))}
@@ -1274,6 +1413,7 @@ function MinutoArea({ p, j, o, mejor, ancho, alto }: { p: PartidoCondicional; j:
 
 /** Él, partido a partido: cuatro series pequeñas (esta jornada en oro, su media de las otras en discontinua). */
 function PartidoAPartido({ filas, ancho, alto }: { filas: ReturnType<typeof temporadaJugador>; ancho: number; alto: number }) {
+  const C = usePaleta();
   const v = filas.slice(-8);
   const series = [
     { t: "Metros / min", dec: 0, f: (r: (typeof v)[number]) => r.mMin },
@@ -1301,33 +1441,33 @@ function PartidoAPartido({ filas, ancho, alto }: { filas: ReturnType<typeof temp
         return (
           <div key={s.t} style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6, lineHeight: 1.1 }}>
-              <span style={{ fontSize: 12, color: C.suave, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.t}</span>
-              {d != null && <span style={{ fontSize: 11.5, color: C.texto, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{d === 0 ? "=" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`}</span>}
+              <span style={{ fontSize: 13.5, color: C.suave, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.t}</span>
+              {d != null && <span style={{ fontSize: 13, color: C.texto, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{d === 0 ? "=" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`}</span>}
               {hoy != null && <b style={{ fontSize: 17, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(hoy, s.dec)}</b>}
             </div>
             <svg width={w} height={gh + 16} viewBox={`0 0 ${w} ${gh + 16}`} style={{ display: "block", overflow: "visible" }}>
               <defs>
                 <linearGradient id="post-serie" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#fff" stopOpacity={0.16} />
-                  <stop offset="1" stopColor="#fff" stopOpacity={0} />
+                  <stop offset="0" stopColor={C.mMedia} stopOpacity={0.16} />
+                  <stop offset="1" stopColor={C.mMedia} stopOpacity={0} />
                 </linearGradient>
               </defs>
               {area && <path d={area} fill="url(#post-serie)" />}
-              {linea && <path d={linea} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.6} strokeLinejoin="round" />}
-              {med != null && <line x1={4} x2={w - 4} y1={gy(med)} y2={gy(med)} stroke="#fff" strokeOpacity={0.45} strokeDasharray="3 3" />}
+              {linea && <path d={linea} fill="none" stroke={`rgba(${C.ink},0.55)`} strokeWidth={1.6} strokeLinejoin="round" />}
+              {med != null && <line x1={4} x2={w - 4} y1={gy(med)} y2={gy(med)} stroke={C.mMedia} strokeOpacity={0.45} strokeDasharray="3 3" />}
               {pts.map((pt, i) =>
                 i === est ? (
                   <g key={i}>
                     <circle cx={pt.x} cy={pt.y} r={11} fill="url(#post-halo)" />
-                    <circle cx={pt.x} cy={pt.y} r={5} fill={C.oro} stroke={C.fondo} strokeWidth={1.5} />
+                    <circle cx={pt.x} cy={pt.y} r={5} fill={C.oro} stroke={C.halo} strokeWidth={1.5} />
                   </g>
                 ) : (
-                  <circle key={i} cx={pt.x} cy={pt.y} r={3} fill="#fff" fillOpacity={0.75} />
+                  <circle key={i} cx={pt.x} cy={pt.y} r={3} fill={C.mMedia} fillOpacity={0.75} />
                 ),
               )}
               {v.map((r, i) =>
                 r.jornada != null && (v.length <= 5 || i === est || i === 0 || i === v.length - 1) ? (
-                  <text key={r.partido} x={gx(i)} y={gh + 13} fontSize={10.5} textAnchor="middle" fill={i === est ? C.oro : C.tenue} fontWeight={i === est ? 700 : 400}>
+                  <text key={r.partido} x={gx(i)} y={gh + 13} fontSize={12.5} textAnchor="middle" fill={i === est ? C.oro : C.tenue} fontWeight={i === est ? 700 : 400}>
                     J{r.jornada}
                   </text>
                 ) : null,
@@ -1342,13 +1482,14 @@ function PartidoAPartido({ filas, ancho, alto }: { filas: ReturnType<typeof temp
 
 /** Una cifra de cabecera con su serie de partidos y su diferencia con su media. */
 function KpiSerie({ titulo, valor, unidad, serie, d, etq, movil }: { titulo: string; valor: string; unidad?: string; serie: number[]; d: number | null; etq: string; movil: boolean }) {
+  const C = usePaleta();
   const w = 74;
   const h = 20;
   const { lo, hi } = escala(serie, 0.15);
   const pts = serie.map((v, i) => ({ x: 3 + (serie.length === 1 ? (w - 6) / 2 : (i / (serie.length - 1)) * (w - 6)), y: 3 + (1 - (v - lo) / (hi - lo || 1)) * (h - 6) }));
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 12, letterSpacing: "0.14em", textTransform: "uppercase", color: C.suave, whiteSpace: "nowrap" }}>{titulo}</div>
+      <div style={{ fontSize: 13.5, letterSpacing: "0.14em", textTransform: "uppercase", color: C.suave, whiteSpace: "nowrap" }}>{titulo}</div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
         <span style={{ fontSize: movil ? 28 : 38, fontWeight: 800, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{valor}</span>
         {unidad && <span style={{ fontSize: 14.5, color: C.suave }}>{unidad}</span>}
@@ -1356,11 +1497,11 @@ function KpiSerie({ titulo, valor, unidad, serie, d, etq, movil }: { titulo: str
       {serie.length > 1 && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 1 }}>
           <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block" }}>
-            <path d={pts.map((pt, i) => `${i ? "L" : "M"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")} fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth={1.4} />
+            <path d={pts.map((pt, i) => `${i ? "L" : "M"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")} fill="none" stroke={`rgba(${C.ink},0.5)`} strokeWidth={1.4} />
             <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={3.4} fill={C.oro} />
           </svg>
           {d != null && (
-            <span style={{ fontSize: 12, color: C.tenue, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: 13.5, color: C.tenue, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
               {etq} <b style={{ color: C.texto }}>{d === 0 ? "=" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`}</b>
             </span>
           )}
@@ -1370,28 +1511,29 @@ function KpiSerie({ titulo, valor, unidad, serie, d, etq, movil }: { titulo: str
   );
 }
 
-/** La barra de su tarea: dónde está hoy y dónde está el objetivo. */
+/** La barra de su tarea: dónde está hoy y dónde está el objetivo. Los dos rótulos, a los extremos (jueces, 08/12/2026, tarde: «objetivo» pisaba el «92 %»). */
 function Medidor({ meta, ancho }: { meta: MetaTarea; ancho: number }) {
+  const C = usePaleta();
   const max = Math.max(meta.hoy, meta.obj) * 1.12 || 1;
   const x = (v: number) => 4 + (Math.max(0, v) / max) * (ancho - 8);
   const fmtv = (v: number) => `${coma(v, meta.dec)}${meta.unidad === "%" ? " %" : ""}`;
   const xo = x(meta.obj);
   const xh = x(meta.hoy);
   return (
-    <svg width={ancho} height={34} viewBox={`0 0 ${ancho} 34`} style={{ display: "block", flex: "none", overflow: "visible" }}>
+    <svg width={ancho} height={38} viewBox={`0 0 ${ancho} 38`} style={{ display: "block", flex: "none", overflow: "visible" }}>
       <defs>
         <linearGradient id="post-medidor" x1="0" x2="1" y1="0" y2="0">
           <stop offset="0" stopColor={C.naranja} stopOpacity={0.25} />
           <stop offset="1" stopColor={C.naranja} stopOpacity={1} />
         </linearGradient>
       </defs>
-      <rect x={4} y={18} width={ancho - 8} height={9} rx={4.5} fill="rgba(255,255,255,0.08)" />
-      <rect x={4} y={18} width={Math.max(6, xh - 4)} height={9} rx={4.5} fill="url(#post-medidor)" />
-      <rect x={xo - 1.5} y={13} width={3} height={19} rx={1.5} fill={C.oro} />
-      <text x={Math.max(4, Math.min(xh, xo - 70))} y={11} fontSize={12} fill={C.naranja} fontWeight={700} textAnchor={xh < xo - 70 ? "middle" : "start"}>
+      <rect x={4} y={22} width={ancho - 8} height={10} rx={5} fill={`rgba(${C.ink},0.09)`} />
+      <rect x={4} y={22} width={Math.max(6, xh - 4)} height={10} rx={5} fill="url(#post-medidor)" />
+      <rect x={xo - 1.5} y={17} width={3} height={20} rx={1.5} fill={C.oro} />
+      <text x={4} y={13} fontSize={14} fill={C.naranja} fontWeight={800}>
         hoy {fmtv(meta.hoy)}
       </text>
-      <text x={Math.min(ancho - 2, xo + 6)} y={11} fontSize={12} fill={C.oro} fontWeight={800} textAnchor={xo > ancho - 150 ? "end" : "start"}>
+      <text x={ancho - 2} y={13} fontSize={14} fill={C.oro} fontWeight={800} textAnchor="end">
         objetivo ≥ {fmtv(meta.obj)}
         {meta.unidad !== "%" ? ` ${meta.unidad}` : ""}
       </text>
@@ -1400,6 +1542,7 @@ function Medidor({ meta, ancho }: { meta: MetaTarea; ancho: number }) {
 }
 
 function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: PartidoCondicional; j: JugadorCondicional; opta: Map<string, OptaJugador>; inf: Informe; todos: FilaIndice[]; numero: number; de: number; movil: boolean }) {
+  const C = usePaleta();
   const d = useDatosJugador(p, j, inf, todos);
   const o = opta.get(j.playerId) ?? null;
   const acciones = useMemo(() => accionesFrente(p, j, opta), [p, j, opta]);
@@ -1408,11 +1551,13 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: Partid
   const entra = (p.equipo.cambios ?? []).find((c) => c.entra === j.nombre);
   const sale = (p.equipo.cambios ?? []).find((c) => c.sale === j.nombre);
   const conAcc = acciones.con.length + acciones.sin.length > 0;
-  const conSerie = d.temporada.length >= 2;
+  /* Partido a partido, con 3 jornadas o más (jueces, 08/12/2026, tarde: dos puntos dicen lo mismo que la diferencia de la cabecera). */
+  const conSerie = d.temporada.length >= 3;
   /* Sus cifras de cabecera, con su serie y su diferencia con su media (por minuto: los minutos cambian). */
   const otras = d.temporada.filter((r) => !r.este);
   const prom = (f: (r: (typeof otras)[number]) => number) => (otras.length ? otras.reduce((a, r) => a + f(r), 0) / otras.length : null);
-  const dd = (hoy: number, ref: number | null) => (ref ? Math.round(((hoy - ref) / ref) * 100) : null);
+  /* Con menos de 30′, la cifra sin % (un −100 % en sprints sobre 28′ no es un hecho). */
+  const dd = (hoy: number, ref: number | null) => (ref && t && t.min >= 30 ? Math.round(((hoy - ref) / ref) * 100) : null);
   const etqK = d.etMedia && d.etMedia.length <= 5 ? d.etMedia : "media";
   const s90 = (r: { sprints: number; min: number }) => (r.min ? (r.sprints / r.min) * 90 : 0);
   const kpis = t && d.gpsOk
@@ -1424,7 +1569,27 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: Partid
       ]
     : [];
   const tarea = d.tarea;
-  const tendencia = inf.aviso ? `media de ${inf.nMedia} ${inf.nMedia === 1 ? "jornada" : "jornadas"} · tendencia` : "";
+  const tendencia = inf.aviso ? `${inf.nMedia === 1 ? `sólo ${d.etMedia || "1 jornada"}` : `media de ${inf.nMedia} jornadas`} · tendencia` : "";
+  /* El titular de los casos aparte (jueces, 08/12/2026, tarde): sin GPS fiable, lo suyo de Opta; el portero, con el pie; el cambio, en sus minutos. */
+  const pct = (a: number, b: number) => Math.round((a / b) * 100);
+  const lineaOpta = o
+    ? [o.pases >= 5 ? `${o.pasesOk} de ${o.pases} pases buenos (${pct(o.pasesOk, o.pases)} %)` : "", o.remates ? `${o.remates} ${o.remates === 1 ? "remate" : "remates"} (xG ${coma(o.xg, 2)})` : "", o.recuperaciones ? `${o.recuperaciones} ${o.recuperaciones === 1 ? "recuperación" : "recuperaciones"}` : ""].filter(Boolean).join(" · ")
+    : "";
+  const mtv = motivoGps(j.motivo);
+  const fm = d.perfil.find((f) => f.k === "mMin");
+  const fh = d.perfil.find((f) => f.k === "hsrMin");
+  const tramo = fm?.sub ?? "";
+  const lineaCorta = d.lineaEs.replace(/^los otros /, "los ");
+  const aparte: { corto: string; dato: string } | null = !d.gpsOk
+    ? { corto: `${mtv ? mtv.charAt(0).toUpperCase() + mtv.slice(1) : "GPS no fiable"}: fuera de las cuentas físicas`, dato: lineaOpta ? `Su partido (Opta): ${lineaOpta}` : "" }
+    : d.portero && t && o && o.pases >= 5
+      ? { corto: `Con el pie: ${o.pasesOk} de ${o.pases} pases buenos (${pct(o.pasesOk, o.pases)} %)`, dato: `${coma(t.mMin)} m/min · ${coma(t.m / 1000, 1)} km en ${coma(t.min)}′${fm?.media ? ` · ${d.etMedia || "su media"}: ${coma(fm.media)} m/min` : ""}` }
+      : tramo && fm && t
+        ? {
+            corto: `${tramo}: ${coma(fm.valor)} m/min${fm.linea != null ? ` frente a ${coma(fm.linea)} de ${lineaCorta}` : fm.equipo != null ? ` frente a ${coma(fm.equipo)} del equipo` : ""} en esos minutos`,
+            dato: `Carrera rápida ${coma(fh?.valor ?? t.hsrMin, 1)} m/min${fh?.linea != null ? ` (${lineaCorta}: ${coma(fh.linea, 1)})` : ""}${t.min < 30 ? ` · base corta: ${coma(t.min)}′` : ""}`,
+          }
+        : null;
 
   return (
     <Lamina etiqueta={`Post partido de ${j.nombre}`} movil={movil} pie={d.pie}>
@@ -1459,7 +1624,7 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: Partid
             ]
               .filter(Boolean)
               .map((x) => (
-                <span key={x} style={{ fontSize: 13, padding: "2px 10px", borderRadius: 999, border: `1px solid ${C.borde}`, background: "rgba(255,255,255,0.04)", color: C.suave, whiteSpace: "nowrap" }}>
+                <span key={x} style={{ fontSize: 14, padding: "2px 10px", borderRadius: 999, border: `1px solid ${C.borde}`, background: `rgba(${C.ink},0.04)`, color: C.suave, whiteSpace: "nowrap" }}>
                   {x}
                 </span>
               ))}
@@ -1477,38 +1642,36 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: Partid
       {/* La tira: el dato que manda (sin frase) y su tarea con la barra hoy → objetivo. */}
       <div style={{ display: "flex", gap: 16, height: movil ? undefined : 70, flex: "none", flexDirection: movil ? "column" : "row" }}>
         <div style={{ flex: 1, minWidth: 0, borderLeft: `5px solid ${C.oro}`, paddingLeft: 16, display: "flex", flexDirection: "column", justifyContent: "center", gap: 3 }}>
-          {!d.gpsOk ? (
-            <div style={{ fontSize: movil ? 18 : 22, fontWeight: 750 }}>GPS no fiable{motivoGps(j.motivo) ? `: ${motivoGps(j.motivo)}` : ""} · va lo suyo de Opta</div>
-          ) : tarea ? (
+          {tarea ? (
             <>
               <div style={{ fontSize: movil ? 21 : 26, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em", whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tarea.corto}</div>
-              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 14.5, color: C.suave }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 15.5, color: C.suave }}>
                 <span>{tarea.dato}</span>
                 {d.frase?.mejorCorto && (
-                  <span style={{ fontSize: 13, padding: "1px 10px", borderRadius: 999, background: "rgba(60,203,127,0.14)", border: "1px solid rgba(60,203,127,0.35)", color: "#7BE3AA", whiteSpace: "nowrap" }}>▲ {d.frase.mejorCorto}</span>
+                  <span style={{ fontSize: 14, padding: "1px 10px", borderRadius: 999, background: "rgba(60,203,127,0.14)", border: "1px solid rgba(60,203,127,0.35)", color: C.verdeTexto, whiteSpace: "nowrap" }}>▲ {d.frase.mejorCorto}</span>
                 )}
               </div>
             </>
-          ) : d.sinTarea ? (
+          ) : aparte || d.sinTarea ? (
             <>
-              <div style={{ fontSize: movil ? 21 : 26, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em" }}>{d.sinTarea.corto}</div>
-              <div style={{ fontSize: 14.5, color: C.suave }}>{d.sinTarea.dato}</div>
+              <div style={{ fontSize: movil ? 21 : 26, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em", whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{(aparte ?? d.sinTarea)!.corto}</div>
+              {(aparte ?? d.sinTarea)!.dato && <div style={{ fontSize: 15.5, color: C.suave }}>{(aparte ?? d.sinTarea)!.dato}</div>}
             </>
           ) : null}
         </div>
         {tarea && (
           <div style={{ width: movil ? "100%" : 600, flex: "none", borderRadius: 14, border: `1px solid ${C.oro}66`, background: "linear-gradient(135deg, rgba(200,169,107,0.14), rgba(200,169,107,0.03))", padding: "7px 14px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, boxSizing: "border-box" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.1em", color: C.fondo, background: C.oro, borderRadius: 6, padding: "1px 7px", flex: "none" }}>{tarea.md}</span>
+              <span style={{ fontSize: 13.5, fontWeight: 800, letterSpacing: "0.1em", color: C.fondo, background: C.oro, borderRadius: 6, padding: "1px 7px", flex: "none" }}>{tarea.md}</span>
               <span style={{ fontSize: 13.5, fontWeight: 650, whiteSpace: movil ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{tarea.tarea}</span>
             </div>
             {tarea.meta ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <Medidor meta={tarea.meta} ancho={movil ? 300 : 380} />
-                {tarea.meta.nota && <span style={{ fontSize: 12, color: C.suave, lineHeight: 1.2 }}>{tarea.meta.nota}</span>}
+                {tarea.meta.nota && <span style={{ fontSize: 13.5, color: C.suave, lineHeight: 1.2 }}>{tarea.meta.nota}</span>}
               </div>
             ) : (
-              <div style={{ fontSize: 13, color: C.oro, fontWeight: 700 }}>{tarea.objetivo}</div>
+              <div style={{ fontSize: 14, color: C.oro, fontWeight: 700 }}>{tarea.objetivo}</div>
             )}
           </div>
         )}
@@ -1518,25 +1681,25 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: Partid
         <>
           <Fila movil={movil} cols={`400px minmax(0,1fr) ${d.mj.filas.length ? "560px" : ""}`} h={328}>
             <Tarjeta titulo="Su partido en el campo" fuente="GPS + Opta">
-              <CampoJugador p={p} j={j} o={o} acc={d.acc} gpsOk ancho={movil ? A_MOVIL : 366} />
+              <CampoJugador p={p} j={j} o={o} acc={d.acc} gpsOk ancho={movil ? A_MOVIL : 344} />
             </Tarjeta>
-            <Tarjeta titulo="Su físico frente a todos" fuente="partido entero">
-              <PerfilFisico filas={d.perfil} ancho={movil ? A_MOVIL : 486} etMedia={d.etMedia} portero={d.portero} />
+            <Tarjeta titulo={d.portero ? "Su físico" : "Su físico frente a todos"} fuente={tramo ? `en sus minutos: ${tramo}` : "partido entero"}>
+              <PerfilFisico filas={d.perfil} ancho={movil ? A_MOVIL : 486} etMedia={d.etMedia} portero={d.portero} corto={(t?.min ?? 0) < 30} />
             </Tarjeta>
             {d.mj.filas.length > 0 && (
-              <Tarjeta titulo="Por momentos" fuente="misma escala por columna">
-                <MomentosPistas filas={d.mj.filas} kTarea={tarea?.k ?? null} ancho={movil ? A_MOVIL : 526} etMedia={d.etMedia} />
+              <Tarjeta titulo="Por momentos" fuente={d.portero ? "metros por minuto" : "misma escala por columna"}>
+                <MomentosPistas filas={d.mj.filas} kTarea={tarea?.k ?? null} ancho={movil ? A_MOVIL : 526} etMedia={d.etMedia} soloMetros={d.portero} />
               </Tarjeta>
             )}
           </Fila>
-          <Fila movil={movil} cols={[conAcc ? "470px" : "", "minmax(0,1fr)", conSerie ? "430px" : ""].filter(Boolean).join(" ")} h={262}>
+          <Fila movil={movil} cols={[conAcc ? "530px" : "", "minmax(0,1fr)", conSerie ? "430px" : ""].filter(Boolean).join(" ")} h={262}>
             {conAcc && (
-              <Tarjeta titulo="Con y sin balón" fuente="pista: por 90′ en el equipo">
-                <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL : 436} movil={movil} />
+              <Tarjeta titulo="Con y sin balón" fuente="el número, del partido · la pista y el puesto, por 90′">
+                <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL : 496} movil={movil} />
               </Tarjeta>
             )}
-            <Tarjeta titulo="Minuto a minuto" fuente="oro: metros · rojo: > 19,8 km/h · - - equipo">
-              <MinutoArea p={p} j={j} o={o} mejor={d.mins.mejor} ancho={movil ? A_MOVIL : conAcc && conSerie ? 546 : conAcc ? 992 : conSerie ? 1032 : 1478} alto={190} />
+            <Tarjeta titulo="Minuto a minuto" fuente="oro: metros · rojo: > 19,8 km/h · - - el equipo">
+              <MinutoArea p={p} j={j} o={o} mejor={d.mins.mejor} ancho={movil ? A_MOVIL : conAcc && conSerie ? 486 : conAcc ? 932 : conSerie ? 1032 : 1478} alto={190} />
             </Tarjeta>
             {conSerie && (
               <Tarjeta titulo="Partido a partido" fuente={`${d.temporada.length} jornadas con su GPS`}>
@@ -1546,13 +1709,13 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil }: { p: Partid
           </Fila>
         </>
       ) : (
-        <Fila movil={movil} cols="880px minmax(0,1fr)" h={604}>
+        <Fila movil={movil} cols="780px minmax(0,1fr)" h={604}>
           <Tarjeta titulo="Su partido en el campo" fuente="Opta">
-            <CampoJugador p={p} j={j} o={o} acc={null} gpsOk={false} ancho={movil ? A_MOVIL : 846} />
+            <CampoJugador p={p} j={j} o={o} acc={null} gpsOk={false} ancho={movil ? A_MOVIL : 746} />
           </Tarjeta>
           {conAcc && (
             <Tarjeta titulo="Con balón y sin balón" fuente="pista: por 90′ en el equipo">
-              <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL : 560} movil />
+              <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL : 660} movil />
             </Tarjeta>
           )}
         </Fila>
@@ -1589,14 +1752,12 @@ function useDatosJugador(p: PartidoCondicional, j: JugadorCondicional, inf: Info
           : { corto: `${coma(total.suyo.mMin)} metros por minuto${corta}`, dato: `${coma((j.momentos?.total.m ?? 0) / 1000, 1)} km en ${coma(total.suyo.min)}′ · carrera rápida ${coma(total.suyo.hsrMin, 1)} m/min` }
         : null;
     const pie = [
-      portero ? "Porteros aparte: sin equipo ni línea" : "",
+      portero ? "Porteros aparte: sin equipo ni puesto" : "",
       !gpsOk ? "GPS no fiable: fuera de las medias" : "",
-      gpsOk && !portero ? "equipo: mediana del resto de los de campo con 45′ o más" : "",
-      gpsOk && !portero ? `línea: ${lineaEs}` : "",
+      gpsOk && !portero ? "equipo y puesto: medianas de los de campo con 45′ o más" : "",
       gpsOk && mj.jornadas ? `su media: ${etMedia}` : "",
       "acciones: por 90′ entre los de 30′ o más",
       gpsOk ? "atenuado: menos de 10′" : "",
-      "más no es siempre mejor",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1610,6 +1771,7 @@ function useDatosJugador(p: PartidoCondicional, j: JugadorCondicional, inf: Info
 | se echó encima (anillo rojo) y lo de Opta: recupera ◆, pierde ✕, remata ○.
 */
 function CampoJugador({ p, j, o, acc, gpsOk, ancho }: { p: PartidoCondicional; j: JugadorCondicional; o: OptaJugador | null; acc: ReturnType<typeof accionesJugador>; gpsOk: boolean; ancho: number }) {
+  const C = usePaleta();
   const con = gpsOk ? (j.huella?.conBalon ?? []) : [];
   const sin = gpsOk ? (j.huella?.sinBalon ?? []) : [];
   const maxC = Math.max(1, ...con);
@@ -1642,15 +1804,21 @@ function CampoJugador({ p, j, o, acc, gpsOk, ancho }: { p: PartidoCondicional; j
                 <circle key={`q${i}`} cx={sx(q[2])} cy={sy(q[3])} r={9} fill="none" stroke={C.rojo} strokeWidth={2} opacity={0.85} />
               ))}
               {carreras.map((a, i) => (
-                <Flecha key={`r${i}`} x1={sx(a[4])} y1={sy(a[5])} x2={sx(a[6])} y2={sy(a[7])} c={TIPO_C[a[0]]?.c ?? C.verde} w={a[10] ? 3.2 : 2.2} />
+                <Flecha key={`r${i}`} x1={sx(a[4])} y1={sy(a[5])} x2={sx(a[6])} y2={sy(a[7])} c={C.tipo[a[0]] ?? C.verde} w={a[10] ? 3.2 : 2.2} />
               ))}
-              {carreras
-                .filter((a) => a[0] === "R")
-                .map((a, i) => (
-                  <text key={`v${i}`} x={sx(a[6])} y={sy(a[7]) - 8} textAnchor="middle" fontSize={12} fontWeight={700} fill="#fff" stroke={C.fondo} strokeWidth={3} paintOrder="stroke">
-                    {coma(a[8], 1)}
-                  </text>
-                ))}
+              {/* Sólo las 3 rupturas más rápidas, sin pisarse (jueces, 08/12/2026, tarde). */}
+              {rotulos(
+                carreras
+                  .filter((a) => a[0] === "R")
+                  .sort((a, b) => b[8] - a[8])
+                  .slice(0, 3)
+                  .map((a, i) => ({ id: String(i), x: sx(a[6]), y: sy(a[7]), t: coma(a[8], 1) })),
+                sx(100),
+              ).map((r) => (
+                <text key={`v${r.id}`} x={r.x} y={r.y} textAnchor="middle" fontSize={14} fontWeight={800} fill={C.rotulo} stroke={C.halo} strokeWidth={3.5} paintOrder="stroke">
+                  {r.t}
+                </text>
+              ))}
               {ev
                 .filter((e) => (e.tipo === "Pass" && !e.ok && !e.saque) || e.tipo === "Dispossessed" || (e.tipo === "TakeOn" && !e.ok))
                 .map((e, i) => (
@@ -1662,7 +1830,7 @@ function CampoJugador({ p, j, o, acc, gpsOk, ancho }: { p: PartidoCondicional; j
               {ev
                 .filter((e) => e.tipo === "BallRecovery" || e.tipo === "Interception" || (e.tipo === "Tackle" && e.ok))
                 .map((e, i) => (
-                  <rect key={`d${i}`} x={sx(e.x) - 5.5} y={sy(e.y) - 5.5} width={11} height={11} transform={`rotate(45 ${sx(e.x)} ${sy(e.y)})`} fill={C.verde} stroke={C.fondo} strokeWidth={1.5} />
+                  <rect key={`d${i}`} x={sx(e.x) - 5.5} y={sy(e.y) - 5.5} width={11} height={11} transform={`rotate(45 ${sx(e.x)} ${sy(e.y)})`} fill={C.verde} stroke={C.halo} strokeWidth={1.5} />
                 ))}
               {ev
                 .filter((e) => TIROS.has(e.tipo))
@@ -1671,20 +1839,20 @@ function CampoJugador({ p, j, o, acc, gpsOk, ancho }: { p: PartidoCondicional; j
                 ))}
               {cCon && cSin && (
                 <>
-                  <line x1={sx(cSin.x)} y1={sy(cSin.y)} x2={sx(cCon.x)} y2={sy(cCon.y)} stroke="#fff" strokeWidth={1.5} strokeDasharray="3 4" opacity={0.7} />
-                  <circle cx={sx(cSin.x)} cy={sy(cSin.y)} r={8} fill={C.fondo} stroke={C.naranja} strokeWidth={3} />
-                  <circle cx={sx(cCon.x)} cy={sy(cCon.y)} r={8} fill={C.azul} stroke="#fff" strokeWidth={1.5} />
+                  <line x1={sx(cSin.x)} y1={sy(cSin.y)} x2={sx(cCon.x)} y2={sy(cCon.y)} stroke={C.rotulo} strokeWidth={1.5} strokeDasharray="3 4" opacity={0.7} />
+                  <circle cx={sx(cSin.x)} cy={sy(cSin.y)} r={8} fill={C.halo} stroke={C.naranja} strokeWidth={3} />
+                  <circle cx={sx(cCon.x)} cy={sy(cCon.y)} r={8} fill={C.azul} stroke={C.halo} strokeWidth={1.5} />
                 </>
               )}
             </>
           );
         }}
       </Campo>
-      <div style={{ display: "flex", gap: "1px 9px", marginTop: 5, fontSize: 11.5, color: C.suave, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: "1px 10px", marginTop: 5, fontSize: 13.5, color: C.suave, flexWrap: "wrap", flex: "none", lineHeight: 1.25 }}>
         {tipos.map((k) => (
           <span key={k}>
-            <b style={{ color: TIPO_C[k]?.c }}>➜</b> {TIPO_C[k]?.t}
-            {k === "R" ? " (km/h)" : ""}
+            <b style={{ color: C.tipo[k] }}>➜</b> {TIPO_T[k]}
+            {k === "R" ? " (km/h: las 3 más rápidas)" : ""}
           </span>
         ))}
         {presiono.length > 0 && (
@@ -1692,12 +1860,12 @@ function CampoJugador({ p, j, o, acc, gpsOk, ancho }: { p: PartidoCondicional; j
             <b style={{ color: C.rojo }}>◯</b> presionó tras perder ({presiono.length})
           </span>
         )}
-        <span>
+        <span style={{ whiteSpace: "nowrap" }}>
           <b style={{ color: C.verde }}>◆</b> recupera <b style={{ color: C.rojo }}>✕</b> pierde <b style={{ color: C.oro }}>○</b> remata
         </span>
         {gpsOk && (
-          <span>
-            <b style={{ color: C.azul }}>●</b>/<b style={{ color: C.naranja }}>○</b> su sitio con / sin balón
+          <span style={{ whiteSpace: "nowrap" }}>
+            <b style={{ color: C.azul }}>●</b>/<b style={{ color: C.naranja }}>○</b> su sitio con/sin balón
           </span>
         )}
       </div>
@@ -1757,6 +1925,9 @@ function EscaladaMovil({ children }: { children: ReactNode }) {
 }
 
 export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: JugadorCondicional[]; otros: FilaIndice[]; todos?: FilaIndice[] }) {
+  /* La lámina y su PDF, con el tema de la app (08/12/2026). */
+  const { theme } = useTheme();
+  const paleta = theme === "light" ? CLARO : OSCURO;
   const { docs: [doc], cargando } = useDocsOpta<[DocPartido]>(`opta:directo:${p.partido}`);
   const op = useMemo(() => (doc ? partidoDe(doc) : null), [doc]);
   const lado: Lado | null = op?.nuestro ?? null;
@@ -1839,7 +2010,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
       const fontEmbedCSS = nodos[0] ? await fuentesIncrustadas(nodos[0], {}) : undefined;
       for (let k = 0; k < nodos.length; k++) {
         const nodo = nodos[k];
-        const foto = await capturaNodo(nodo, { formato: "jpeg", quality: 0.88, pixelRatio: 1.5, width: W, height: H, backgroundColor: C.fondo, ...(fontEmbedCSS ? { fontEmbedCSS } : {}) });
+        const foto = await capturaNodo(nodo, { formato: "jpeg", quality: 0.88, pixelRatio: 1.5, width: W, height: H, backgroundColor: paleta.fondo, ...(fontEmbedCSS ? { fontEmbedCSS } : {}) });
         if (k > 0) pdf.addPage([W * 0.6, H * 0.6], "landscape");
         pdf.addImage(foto.dataUrl, "JPEG", 0, 0, W * 0.6, H * 0.6, undefined, "FAST");
         setExportando({ hecho: k + 1, de: cuales.length, cuales });
@@ -1880,6 +2051,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
   const boton = "inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 px-3 text-sm text-white/85 transition hover:border-white/30 hover:bg-white/[0.04] disabled:opacity-50";
   const bloqueado = Boolean(exportando) || faltaBase;
   return (
+    <PaletaCtx.Provider value={paleta}>
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-2" data-export-hide>
         <button type="button" className={`${boton} border-[#C8A96B]/60 bg-[#C8A96B]/10 font-semibold text-[#C8A96B]`} onClick={() => void exporta()} disabled={bloqueado}>
@@ -1943,7 +2115,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
         ))}
       </nav>
 
-      <div ref={marco} className={grande ? "fixed inset-0 z-[80] min-w-0" : "relative min-w-0"} style={completa ? { background: "#000" } : undefined}>
+      <div ref={marco} className={grande ? "fixed inset-0 z-[80] min-w-0" : "relative min-w-0"} style={completa ? { background: theme === "light" ? paleta.fondo : "#000" } : undefined}>
         {grande && (
           <button type="button" onClick={() => setGrande(false)} className="absolute right-3 top-3 z-10 min-h-[44px] rounded-full bg-black/70 px-4 text-sm font-semibold text-white">
             Cerrar ✕
@@ -1986,6 +2158,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
         </div>
       )}
     </div>
+    </PaletaCtx.Provider>
   );
 }
 
@@ -2039,7 +2212,7 @@ function DebajoJugador({ p, j, inf, todos }: { p: PartidoCondicional; j: Jugador
   const d = useDatosJugador(p, j, inf, todos);
   /* Su ruptura más rápida (o su carrera más rápida), con su vídeo de Opta. */
   const top = [...(d.acc?.lista ?? [])].sort((a, b) => Number(b[0] === "R") - Number(a[0] === "R") || b[8] - a[8])[0];
-  const nombreTipo = top ? (TIPO_C[top[0]]?.t ?? "carrera") : "";
+  const nombreTipo = top ? (TIPO_T[top[0]] ?? "carrera") : "";
   const minuto = top ? `${Math.floor(top[3] / 60) + 1}′` : "";
   return (
     <section className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" data-export-hide aria-label={`Más de ${j.nombre}`}>
