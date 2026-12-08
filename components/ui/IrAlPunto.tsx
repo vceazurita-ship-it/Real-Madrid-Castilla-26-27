@@ -188,6 +188,29 @@ export function IrAlPunto() {
         quitaMarco?.();
         quitaMarco = null;
       }, RESALTE_MS);
+
+      /* 08/12/2026: la pantalla sigue cargando bloques por encima tras el salto (la ficha del
+         rival) y el destino se quedaba abajo. Durante 3 s se vuelve a centrar si se ha movido,
+         salvo que quien mira ya haya tocado la página (rueda, dedo o teclado). */
+      let tocado = false;
+      const toca = () => { tocado = true; };
+      const opciones = { passive: true, once: true } as const;
+      window.addEventListener("wheel", toca, opciones);
+      window.addEventListener("touchstart", toca, opciones);
+      window.addEventListener("keydown", toca, opciones);
+      for (const ms of [700, 1500, 2300, 3100]) {
+        window.setTimeout(() => {
+          if (tocado || !el.isConnected) return;
+          const r = el.getBoundingClientRect();
+          const centro = window.innerHeight / 2;
+          if (Math.abs(r.top + r.height / 2 - centro) > 160) el.scrollIntoView({ behavior: "auto", block: "center" });
+        }, ms);
+      }
+      window.setTimeout(() => {
+        window.removeEventListener("wheel", toca);
+        window.removeEventListener("touchstart", toca);
+        window.removeEventListener("keydown", toca);
+      }, 3500);
     };
 
     const empieza = (encargo: Encargo) => {
