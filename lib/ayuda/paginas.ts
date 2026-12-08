@@ -3461,8 +3461,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Clasificación",
     resumen: "Cómo va el Castilla en la liga: puesto, puntos, balance y goles, la curva de puntos frente a la media de la liga y la tabla jornada a jornada.",
     origen: "Nuestros resultados: el calendario de BeSoccer («castilla:calendario»). Puesto y totales: la tabla más reciente del informe de rivales (BeSoccer; desde la J15, recalculada con los resultados de Opta). La media de la liga y el puesto de cada jornada: todos los partidos de liga («goles:analisis»: BeSoccer y, desde la J15, Opta). El informe de Power BI sólo está en esta ayuda (abajo): la pantalla no depende de él.",
-    revisada: "2026-12-07",
+    revisada: "2026-12-08",
     bloques: [
+      {
+        titulo: "Lo nuevo (08/12/2026): más fácil de tocar y de leer",
+        filas: [
+          { que: "Enlaces «ABP»", es: "El enlace «ABP» de cada partido mide ya 36 px y su letra es de 11 px: en el móvil y en la tableta se acierta con el dedo" },
+          { que: "Rótulos de pregunta", es: "Las preguntas de encima de cada gráfico («¿Vamos por encima de la media?», «¿Cómo va la racha?»…) pasan de 10 a 11 px" },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
         filas: [
