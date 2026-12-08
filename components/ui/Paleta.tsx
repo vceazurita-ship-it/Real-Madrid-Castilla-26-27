@@ -4,7 +4,7 @@ import { useEsJugador } from "@/hooks/useRolPlataforma"
 import { pantallaDeJugador } from "@/lib/acceso/rutas"
 import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { CornerDownLeft, History, Search, User, Users, X } from "lucide-react"
+import { CornerDownLeft, CornerDownRight, History, Lightbulb, Navigation, Search, User, Users, X } from "lucide-react"
 
 import { AJUSTES, entradasDelMenu, pantallasDe, SECCIONES, type Entrada } from "@/components/ui/sidebar"
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock"
@@ -17,6 +17,8 @@ import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso"
 import { hrefJugador } from "@/components/individual/EnlacesJugador"
 import { foldText } from "@/lib/modules"
 import { cn } from "@/lib/utils"
+import { encargaIrAlPunto } from "@/components/ui/IrAlPunto"
+import { interpreta, type ContextoBusqueda, type IndiceBusqueda, type Respuesta } from "@/lib/busqueda/interprete"
 
 /*
 |--------------------------------------------------------------------------
@@ -42,7 +44,44 @@ import { cn } from "@/lib/utils"
 |
 | Navega con el `router` y no con un `<Link>`: la fila activa se elige con el
 | teclado y hay que poder entrar sin haberla tocado nunca.
+|
+| BUSCAR DENTRO DE LAS PANTALLAS (08/12/2026, petición del analista: «que
+| cualquier sección / subsección o palabra de alguna página sea buscable y me
+| lleve a ese punto, y si es interpretando lo que necesito mucho mejor»):
+|
+| - Al abrirla por primera vez se baja el índice de todas las pantallas
+|   (`/data/indice-busqueda.json`, lo escribe scripts/indice-busqueda.mjs):
+|   secciones, pestañas, vistas, títulos de los bloques y la ayuda de cada una.
+| - Lo escrito pasa por el intérprete (lib/busqueda/interprete.ts): equipos,
+|   rivales, jugadores, métricas, puestos y superlativos. Salen, por grupos:
+|   «Respuesta» (si se puede contestar aquí: «delantero que más remata»),
+|   «Ir a» (destinos ya con su equipo, jugador, vista o área), «En las
+|   pantallas» (bloques del índice, con la ruta en gris) y, debajo, lo de
+|   siempre: pantallas, rivales y jugadores.
+| - Cada destino lleva `#ir=<título>`: `IrAlPunto` (en el layout) baja hasta
+|   ese bloque y lo resalta.
+| - Los permisos, los del menú: lo que no se ve en el menú no sale aquí.
 */
+
+/* El índice se baja una vez por pestaña y se comparte entre aperturas. */
+let indiceEnVuelo: Promise<IndiceBusqueda | null> | null = null
+
+function cargaIndice(): Promise<IndiceBusqueda | null> {
+  indiceEnVuelo ??= fetch("/data/indice-busqueda.json")
+    .then((r) => (r.ok ? (r.json() as Promise<IndiceBusqueda>) : null))
+    .catch(() => {
+      indiceEnVuelo = null
+      return null
+    })
+  return indiceEnVuelo
+}
+
+/** ¿Esta ruta (sin consulta) cuelga de alguna de las que se ven en el menú? */
+function rutaPermitida(ruta: string, permitidas: Set<string>) {
+  if (permitidas.has(ruta)) return true
+  for (const r of permitidas) if (r !== "/" && ruta.startsWith(`${r}/`)) return true
+  return false
+}
 
 /** Para abrirla desde fuera (el botón de la cabecera) sin pasar props. */
 const EVENTO_ABRIR = "rmcf-abre-paleta"
@@ -51,8 +90,13 @@ export function abrePaleta() {
   window.dispatchEvent(new Event(EVENTO_ABRIR))
 }
 
-/** `destino`: adónde lleva, en gris al lado (rivales y jugadores: 01/12/2026). */
-type Fila = { seccion: string; entrada: Entrada; destino?: string }
+/** `destino`: adónde lleva, en gris al lado (rivales y jugadores: 01/12/2026). `respuesta`: la que se contesta en la propia paleta (08/12/2026). */
+type Fila = { seccion: string; entrada: Entrada; destino?: string; respuesta?: Respuesta }
+
+/* Los grupos de lo interpretado (08/12/2026). */
+const RESPUESTA = "Respuesta"
+const IR_A = "Ir a"
+const EN_PANTALLAS = "En las pantallas"
 
 /*
 | Cuánto se parece lo escrito a una entrada. Cero = nada.
@@ -197,11 +241,16 @@ export function Paleta() {
   */
   const [objetos, setObjetos] = useState<Fila[]>([])
   const pedidos = useRef(false)
+  /* Para el intérprete (08/12/2026): el índice, los rivales, el próximo y la plantilla. */
+  const [indice, setIndice] = useState<IndiceBusqueda | null>(null)
+  const [datos, setDatos] = useState<Pick<ContextoBusqueda, "rivales" | "proximo" | "plantilla">>({ rivales: [], proximo: null, plantilla: [] })
 
   useEffect(() => {
     if (!abierta || pedidos.current) return
 
     pedidos.current = true
+
+    void cargaIndice().then((i) => setIndice(i))
 
     Promise.all([cargaOrdenRivales().catch(() => null), esJugador ? Promise.resolve([]) : cargaPlantilla().catch(() => [])]).then(([orden, plantilla]) => {
       /* 01/12/2026 (2.ª ronda, usabilidad): cada uno dice adónde lleva, y el próximo rival trae también sus pantallas («Real Jaén › Su balón parado»). */
@@ -238,8 +287,33 @@ export function Paleta() {
       }))
 
       setObjetos([...rivales, ...jugadores])
+      setDatos({
+        rivales: orden?.equipos ?? [],
+        proximo: proximo || null,
+        plantilla: plantilla.map((j) => ({ id: j.id, nombre: j.nombre, apodo: j.apodo })),
+      })
     })
   }, [abierta, esJugador])
+
+  /* Las rutas que se ven en el menú: lo interpretado y el índice no enseñan otras. */
+  const permitidas = useMemo(() => new Set(todas.map((f) => f.entrada.href.split(/[?#]/)[0])), [todas])
+
+  const contexto = useMemo<ContextoBusqueda>(
+    () => ({ indice, ...datos, puede: (ruta: string) => rutaPermitida(ruta, permitidas) }),
+    [indice, datos, permitidas],
+  )
+
+  /* Lo interpretado: respuesta, destinos y bloques de las pantallas (08/12/2026). */
+  const interpretadas = useMemo<{ cabeza: Fila[]; bloques: Fila[] }>(() => {
+    const buscado = clave.trim()
+    if (buscado.length < 2) return { cabeza: [], bloques: [] }
+    const r = interpreta(buscado, contexto)
+    const cabeza: Fila[] = []
+    if (r.respuesta) cabeza.push({ seccion: RESPUESTA, entrada: { href: r.respuesta.href, label: r.respuesta.titulo, icon: Lightbulb }, respuesta: r.respuesta })
+    for (const d of r.irA) cabeza.push({ seccion: IR_A, entrada: { href: d.href, label: d.titulo, icon: Navigation }, destino: d.detalle })
+    const bloques = r.enPantallas.map((d): Fila => ({ seccion: EN_PANTALLAS, entrada: { href: d.href, label: d.titulo, icon: CornerDownRight }, destino: d.detalle }))
+    return { cabeza, bloques }
+  }, [clave, contexto])
 
   /* Las filas que se ven, ya en orden: es sobre esta lista sobre la que se
      mueve la flecha, por eso es plana y los grupos se pintan después. */
@@ -251,12 +325,26 @@ export function Paleta() {
     /* Rivales y jugadores, desde dos letras y sólo por su nombre (no por las claves comunes). */
     const conObjetos = buscado.length >= 2 ? [...todas, ...objetos.filter((f) => [f.entrada.label, ...(f.entrada.claves ?? [])].some((c) => foldText(c).includes(buscado)))] : todas
 
-    return conObjetos
+    const deSiempre = conObjetos
       .map((fila, orden) => ({ fila, puntos: puntua(buscado, fila), orden }))
       .filter((x) => x.puntos > 0)
       .sort((a, b) => b.puntos - a.puntos || a.orden - b.orden)
-      .map((x) => x.fila)
-  }, [clave, recientes, todas, objetos])
+
+    /*
+    | El orden (08/12/2026): la respuesta y los destinos interpretados; luego
+    | las pantallas, rivales y jugadores que se llaman como lo escrito (lo de
+    | siempre: «pizarra» sigue sacando la Pizarra arriba); luego los bloques de
+    | dentro de las pantallas; y al final lo que sólo casa de lejos. Sin
+    | repetir dirección.
+    */
+    const ya = new Set<string>()
+    const sinRepetir = (fs: Fila[]) => fs.filter((f) => (ya.has(f.entrada.href) ? false : (ya.add(f.entrada.href), true)))
+    const cabeza = sinRepetir(interpretadas.cabeza)
+    const fuertes = sinRepetir(deSiempre.filter((x) => x.puntos >= 80).map((x) => x.fila))
+    const bloques = sinRepetir(interpretadas.bloques)
+    const flojas = sinRepetir(deSiempre.filter((x) => x.puntos < 80).map((x) => x.fila))
+    return [...cabeza, ...fuertes, ...bloques, ...flojas]
+  }, [clave, recientes, todas, objetos, interpretadas])
 
   /* La fila activa, a la vista cuando se baja con la flecha. */
   useEffect(() => {
@@ -269,9 +357,13 @@ export function Paleta() {
 
   const entra = useCallback(
     (fila: Fila) => {
-      trackModuleVisit(fila.entrada.href)
+      const href = fila.entrada.href
+      /* Lo reciente cuenta pantallas: sin el ancla del bloque (ni la consulta, si la lleva el ancla). */
+      trackModuleVisit(href.includes("#") ? href.split(/[?#]/)[0] : href)
       cierra()
-      router.push(fila.entrada.href)
+      /* Que baje al bloque aunque la pantalla reescriba su dirección al cargar. */
+      encargaIrAlPunto(href)
+      router.push(href)
     },
     [cierra, router],
   )
@@ -322,8 +414,8 @@ export function Paleta() {
               setActiva(0)
             }}
             onKeyDown={alTeclear}
-            placeholder="Ir a… (una pantalla, un rival, un jugador o «córner», «xG»…)"
-            aria-label="Buscar una pantalla"
+            placeholder="Busca o pregunta: «posesión del Zaragoza», «córner»…"
+            aria-label="Buscar en la plataforma o hacer una pregunta"
             aria-controls="paleta-filas"
             aria-activedescendant={filas[activa] ? `paleta-fila-${activa}` : undefined}
             autoComplete="off"
@@ -352,7 +444,7 @@ export function Paleta() {
         >
           {filas.length === 0 && (
             <p className="px-3 py-8 text-center text-[13px] text-white/35">
-              Ninguna pantalla se llama «{clave}».
+              Nada para «{clave}». Prueba con un equipo, un jugador o una palabra («córner», «xG», «posesión»).
             </p>
           )}
 
@@ -364,7 +456,7 @@ export function Paleta() {
             const nuevoGrupo = i === 0 || filas[i - 1].seccion !== fila.seccion
 
             return (
-              <div key={`${fila.seccion}-${fila.entrada.href}`}>
+              <div key={`${fila.seccion}-${fila.entrada.href}-${i}`}>
                 {nuevoGrupo && (
                   <p
                     className={cn(
@@ -376,6 +468,36 @@ export function Paleta() {
                     {fila.seccion}
                   </p>
                 )}
+
+                {fila.respuesta ? (
+                  <button
+                    type="button"
+                    role="option"
+                    id={`paleta-fila-${i}`}
+                    data-fila={i}
+                    aria-selected={esActiva}
+                    onMouseMove={() => setActiva(i)}
+                    onClick={() => entra(fila)}
+                    className={cn(
+                      "relative flex w-full min-w-0 items-start gap-3 rounded-2xl px-4 py-3 text-left text-sm transition-colors",
+                      esActiva ? "border border-white/10 bg-white/5 text-white" : "border border-white/[0.06] bg-white/[0.03] text-gray-300",
+                    )}
+                  >
+                    <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full" style={{ background: "#D8B45A" }} />
+                    <Icono size={18} className="mt-0.5 shrink-0 text-[#C8A96B]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-white [overflow-wrap:anywhere]">{fila.respuesta.titulo}</span>
+                      <span className="mt-1 block space-y-0.5">
+                        {fila.respuesta.lineas.map((l) => (
+                          <span key={l} className="block text-[13px] leading-snug text-white/75 [overflow-wrap:anywhere]">
+                            {l}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="mt-1.5 block text-[11px] text-white/40 [overflow-wrap:anywhere]">{fila.respuesta.fuente} · Intro para verlo entero</span>
+                    </span>
+                  </button>
+                ) : (
 
                 <button
                   type="button"
@@ -400,15 +522,17 @@ export function Paleta() {
 
                   <Icono size={18} className={cn("shrink-0", esActiva && "text-[#F7D98B]")} />
 
-                  <span className="min-w-0 flex-1 truncate">
-                    {fila.entrada.label}
-                    {fila.destino && <span className="ml-2 text-[12px] text-white/40">{fila.destino}</span>}
+                  {/* 08/12/2026: adónde lleva, debajo y en gris (al lado no cabía a 390 px con las rutas del buscador). */}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{fila.entrada.label}</span>
+                    {fila.destino && <span className="block truncate text-[12px] text-white/40">{fila.destino}</span>}
                   </span>
 
                   {esActiva && (
                     <CornerDownLeft size={14} className="hidden shrink-0 text-white/30 sm:block" />
                   )}
                 </button>
+                )}
               </div>
             )
           })}

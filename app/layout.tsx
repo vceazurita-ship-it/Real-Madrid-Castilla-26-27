@@ -25,6 +25,7 @@ import { TrabajoInformes } from "@/components/informes/TrabajoInformes";
 import { AvisoEncargos } from "@/components/ui/AvisoEncargos";
 import { AvisoExternos } from "@/components/abp-lab/AvisoExternos";
 import { ResaltaAncla } from "@/components/ui/ResaltaAncla";
+import { IrAlPunto } from "@/components/ui/IrAlPunto";
 import { FocoLuz } from "@/components/ui/FocoLuz";
 import { ChuletaAtajos } from "@/components/ui/ChuletaAtajos";
 import { DescargasEnSegundoPlano } from "@/components/ui/DescargasEnSegundoPlano";
@@ -168,6 +169,8 @@ export default function RootLayout({
             <AvisoExternos />
             {/* El enlace de una idea de X baja hasta lo nuevo y lo resalta (22/11/2026). */}
             <ResaltaAncla />
+            {/* Lo que se busca en Ctrl+K baja hasta su bloque y lo resalta (#ir=…, 08/12/2026). */}
+            <IrAlPunto />
             <FocoLuz />
             <ChuletaAtajos />
             {/* Al entrar, lo que quedó sin hacer de días anteriores en «Mis tareas» (31/10/2026). */}

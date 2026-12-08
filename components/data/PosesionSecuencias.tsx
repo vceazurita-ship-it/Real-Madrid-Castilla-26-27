@@ -62,6 +62,8 @@ import {
 import { CASTILLA_EN_OPTA, estructuraLiga, nombreLista, type EntradaLiga } from "@/lib/sala/liga";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
 import { urlPostDelPartido } from "@/lib/post-partido";
+import { casaEquipo } from "@/lib/opta-eventos";
+import { useEquipoElegido } from "@/lib/data-analisis/eleccion-compartida";
 import { chipInk } from "@/lib/theme";
 
 type Archivo = { partidos?: EntradaLiga[] };
@@ -221,7 +223,9 @@ type MedidaInicio = "salen" | "tercio" | "remate";
 export function PosesionSecuencias() {
   const { docs: [archivo], cargando } = useDocsOpta<[Archivo]>("opta:directo:archivo");
   const { docs: [liga] } = useDocsOpta<[DocPosesionLiga]>(DOC_POSESION_LIGA);
-  const [equipo, setEquipo] = useState(CASTILLA_EN_OPTA);
+  /* 08/12/2026 (buscador del menú): `?equipo=` —o el último elegido en otra lectura— abre con ese equipo; elegir uno a mano manda. */
+  const [elegido, setEquipo] = useState<string | null>(null);
+  const pedido = useEquipoElegido();
   const [sel, setSel] = useState<{ equipo: string; ids: string[] } | null>(null);
 
   const estructura = useMemo(() => {
@@ -234,6 +238,10 @@ export function PosesionSecuencias() {
     /* 07/12/2026 (jueces): los dos grupos de Primera RFEF, con su rótulo en el desplegable (y el Castilla una sola vez). */
     return l.equipos.map((n) => ({ nombre: n, grupo: l.grupoDe.get(n) === 0 ? "Primera RFEF · grupo del Castilla" : "Primera RFEF · el otro grupo" }));
   }, [estructura]);
+
+  /* El nombre de otra fuente («Real Zaragoza» de Wyscout) casado con el de Opta, como en el resto de áreas de Opta. */
+  const delPedido = useMemo(() => (pedido ? casaEquipo(pedido, opcionesEquipo.map((o) => ({ teamId: o.nombre, equipo: o.nombre }))) : null), [pedido, opcionesEquipo]);
+  const equipo = elegido ?? delPedido ?? CASTILLA_EN_OPTA;
 
   const partidos = useMemo(
     () =>

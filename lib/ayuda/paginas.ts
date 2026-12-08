@@ -178,6 +178,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (08/12/2026): Posesión por zonas con el equipo de la dirección",
+        filas: [
+          { que: "Abre con el equipo pedido", es: "«Posesión por zonas» abre con el equipo de la dirección (?area=posesion&equipo=Real Zaragoza) o con el último elegido en otra lectura de equipo; elegir otro en el desplegable manda. Así lo abre el buscador del menú (Ctrl+K) al preguntar «posesión del Zaragoza»", cuenta: "components/data/PosesionSecuencias.tsx: el nombre (de Wyscout, de la hoja o de BeSoccer) se casa con el de Opta con casaEquipo (lib/opta-eventos.ts), como en el resto de áreas de Opta; sin casar, el Castilla" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): segunda ronda de los jueces",
         filas: [
           { que: "Ver estos minutos en vídeo", es: "Con un tramo elegido (en El partido y en Partido en el campo), bajo la frase del tramo, «Ver estos minutos en vídeo (Opta)»: abre en Opta ProVision el registro de eventos de esos minutos, con el vídeo de la primera acción abierto y el de cada una a un toque. Hace falta la sesión de Opta del club en ese navegador. Coding y Hudl no aceptan un minuto en la dirección, por eso es Opta", cuenta: "El Event Log de ProVision filtrado por reloj (desde y hasta del tramo, en el reloj corrido de Opta: la 2.ª parte empieza en el 45:00) y por parte, el mismo formato que «▶ Vídeo en Opta» de cada evento (lib/opta-video.ts). components/data/TramoOpta.tsx (urlTramoEnOpta)" },
@@ -599,7 +605,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-07",
+    revisada: "2026-12-08",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -2870,8 +2876,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Jugadores de la liga",
     resumen: "Avisos de los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos; el mapa de cada puesto, la clasificación y la ficha de cada jugador con su radar. Su pareja, «Equipos», está en /scout-liga-equipos.",
     origen: "Wyscout: los «Search results» de jugadores de toda la categoría (public/data/analisis.json, por /api/data-analisis?scout=1), ya por 90′. Opta: los documentos opta:jugadores (totales de la temporada), opta:equipos y opta:partidos (Supabase, los baja scripts/opta-liga.mjs cada lunes). Sólo lectura. Las cuentas en lib/scout-liga/ (fuentes.ts, jugadores.ts) y se prueban con node scripts/scout-liga-prueba.cjs.",
-    revisada: "2026-12-04",
+    revisada: "2026-12-08",
     bloques: [
+      {
+        titulo: "Lo nuevo (08/12/2026): puesto y orden en la dirección",
+        filas: [
+          { que: "?puesto=", es: "Abre con ese puesto ya elegido (POR, CEN, LAT, MED, BAN, DEL); cambiarlo en el desplegable también cambia la dirección. Lo usa el buscador del menú (Ctrl+K) al preguntar «delantero que más y mejor remata»" },
+          { que: "?orden= · «Ordenar por índice»", es: "La clasificación se ordena por esas columnas de Wyscout (p. ej. ?orden=Remates/90,xG/90) y sale una columna con sus cifras; el título dice por qué se ordena. «Ordenar por índice» lo quita. Los que no tienen esa cifra (sin Wyscout o con menos de 270′) van al final, por índice", cuenta: "Una columna: por su valor. Varias: por la media de sus percentiles en su puesto, contra los de 270′ o más de los dos grupos (la vara de la pantalla). Es la misma cuenta que la respuesta de la paleta (scripts/indice-busqueda.mjs), con 450′ o más para salir" },
+          { que: "?sentido=menos", es: "De menos a más («el delantero que menos remata»)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
@@ -3006,8 +3020,25 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Condicional",
     resumen: "El GPS de cada jugador en el partido, décima a décima, repartido por lo que pasaba en el juego: con balón y sin balón del equipo, transiciones tras robar y tras perder, ataque y defensa organizados, balón parado y él en la jugada. Vistas de equipo, de jugador, «Acciones» (rupturas, desmarques, presión tras pérdida, repliegues, conducciones y llegadas al área, cada una con su vídeo), «Jugadas» (cada secuencia en el campo con su vídeo de Opta) y «Cómo se calcula».",
     origen: "GPS: exportación en bruto de Catapult OpenField (10 Hz) que se deja en la carpeta CONDICIONAL de cada jornada («J NN - …»). Momentos del juego: el timeline de Hudl (balón en juego, posesiones, balón parado); mientras Hudl no tiene el partido, el evento a evento de Opta (se rehace solo con Hudl cuando llega). Acciones y cambios: Opta. Lo calcula scripts/condicional/gps-partido.mjs en el ordenador del club (documentos condicional:indice y condicional:partido:<partido>). Sólo staff.",
-    revisada: "2026-12-07",
+    revisada: "2026-12-08",
     bloques: [
+      {
+        titulo: "Lo nuevo (08/12/2026): informe post partido, segunda vuelta",
+        filas: [
+          { que: "Nada se corta", es: "Las láminas llevan su propio interlineado (antes heredaban el 1,5 de la página y, con la fuente Geist, se cortaban las notas al pie, la última fila de «Quién sostuvo el esfuerzo», la leyenda del campo y las fichas de «Con y sin balón»). Las tarjetas ya no esconden lo que no cabe. «La forma con el GPS» sale de la segunda lámina: las tres conclusiones ocupan todo el ancho", cuenta: "Comprobado lámina a lámina con Geist (las 17 de la J15): ningún elemento se sale de su tarjeta ni se corta con «…»" },
+          { que: "Un solo umbral", es: "Carrera rápida = más de 19,8 km/h en todo el informe, también en las láminas de jugador y en sus frases (antes «más de 20 km/h»); sprint, más de 25,2 km/h" },
+          { que: "Tendencia, una vez", es: "Con la media de menos de 3 jornadas, cada lámina lo dice una vez arriba («Media de 1 jornada con GPS (J14): todo es tendencia hasta tener 3») y ya no lleva la pastilla en cada tarjeta. Los % van en gris neutro; atenuado sólo un momento de menos de 10′. Con 3 jornadas o más, sin aviso" },
+          { que: "Objetivos con su cifra de hoy y qué contar", es: "Cada objetivo en la unidad del dato y con la cifra de partida: «hoy 7,5 m/min → ≥ 14,3 m/min de carrera rápida (≈ 57 m a más de 19,8 km/h en cada bloque de 4′); la de los defensas hoy: 14,3». Debajo, «Qué contar» en la sesión. Ningún umbral fijo sin fuente: el tramo final se mide contra los que mejor sostuvieron hoy o la mediana del equipo; la presión, contra la J14 o el resto del equipo", cuenta: "Referencia del jugador: su media sólo si tiene 2 jornadas o más y 15′ o más por partido en ese momento; si no, la mediana de los otros de su puesto hoy (45′ o más); si no hay dos, la mediana del resto del equipo hoy (lib/condicional-post.ts, refFirme)" },
+          { que: "Base corta", es: "Un jugador con menos de 30′ no lleva tarea (todo su partido es tendencia, entra fresco) y su frase lo dice («Base corta: 20′»). Con menos de 15 pérdidas cerca, «base corta» en su ficha de presión y sin orden" },
+          { que: "La frase del jugador", es: "Una sola idea, la que alimenta su tarea (p. ej. Aguado: «Sin balón hiciste un 48 % menos de carrera rápida (más de 19,8 km/h) que los otros defensas hoy: 7,5 frente a 14,3 m/min»); lo positivo, en verde en una segunda línea («Lo mejor: en ataque organizado corriste un 18 % más…»), sólo con 8 m/min o más de carrera rápida de referencia" },
+          { que: "Su tabla por momentos", es: "Las filas sin ninguna comparación se quitan y el pie dice cuáles y por qué («Sin fila: tras robar (sin J14 ni línea)»); la fila de la que sale su tarea va en oro con «su tarea»" },
+          { que: "Defensa organizada, cruzada con Opta", es: "Antes de pedir corregir la carrera rápida en defensa organizada, se mira lo que concedimos en esos minutos: si el rival sacó en ellos menos xG del que pesa ese tiempo en su posesión, la conclusión pasa a «A vigilar · bloque más bajo». J15: −41 % de carrera rápida (10,3 frente a 17,4 m/min) con 4 remates (xG 0,18 de 1,03) y 5 pases al área en 16′", cuenta: "Con el evento a evento: el balón cambia de dueño con la primera acción con balón del otro (pase, regate, toque, remate, recuperación, atrapada). Remates y pases al área del rival: «tras perder» si llevan 10 s o menos con el balón; «balón parado» si el remate viene de córner, falta o penalti o el pase es un saque; el resto, defensa organizada (lib/condicional-post.ts, concedidoPorFase)" },
+          { que: "Conclusiones del equipo", es: "«A corregir» (naranja), «A vigilar» (gris: lo que sale de una media de menos de 3 jornadas o lo que el cruce con Opta deja en duda) y «Va bien» (verde). Los nombres van con inicial cuando hay dos iguales («S. Martínez», «J. Martínez»)" },
+          { que: "Contexto del partido", es: "Debajo del titular de la primera lámina, la posesión oficial de Opta por cuartos de hora (J15: 0-15′ 63 % · 15-30′ 62 % · 30-45+′ 57 % · 45-60′ 79 % · 60-75′ 37 % · 75-90+′ 21 %)" },
+          { que: "GPS no fiable", es: "«95′ jugados · GPS no fiable» y el motivo en claro («señal GPS buena sólo el 63,2 % del tiempo»); sin «Su temporada» ni minuto a minuto vacíos: su campo de Opta, más grande, y lo suyo con balón" },
+          { que: "Debajo de la lámina del equipo", es: "Además de «Qué hacemos esta semana»: el análisis del partido (Data análisis, área post, con el partido elegido), las jugadas de vídeo del partido, la presión tras pérdida una a una, robos y transiciones, pérdidas y el microciclo" },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): informe post partido",
         filas: [
@@ -5961,8 +5992,27 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-07",
+    revisada: "2026-12-08",
     bloques: [
+      {
+        titulo: "Lo nuevo (08/12/2026): el buscador del menú busca dentro de las pantallas y entiende preguntas",
+        filas: [
+          { que: "Qué encuentra", es: "Además de pantallas, rivales y jugadores, cualquier sección, pestaña, vista o bloque de cualquier pantalla («Zona de caída», «Quién marca sus goles», «Posesión por zonas») y las palabras de su ayuda", cuenta: "public/data/indice-busqueda.json (unos 200 KB, se baja la primera vez que se abre). Lo escribe scripts/indice-busqueda.mjs con el menú, las vistas de cada pantalla, los títulos de sus bloques en el código y lib/ayuda/paginas.ts; se rehace solo en npm run build y en npm run datos:publicar" },
+          { que: "Preguntas", es: "«posesión del Zaragoza», «delantero que más y mejor remata», «córners del Castilla», «ABP del rival», «goles del Jaén en vídeo», «GPS de Carvajal», «rupturas de Carvajal», «valoraciones de Aguado», «plan de partido», «cómo juega el próximo rival», «quién marca los goles del Zaragoza»…", cuenta: "lib/busqueda/interprete.ts: reconoce equipos (los 40 de los dos grupos y sus apodos), el próximo rival, nuestros jugadores y los de la liga, el tema, el puesto, «más/mejor/menos/peor» y «a favor/en contra». Sólo reglas y vocabulario (lib/busqueda/vocabulario.ts: ABP = balón parado, córner, xG = goles esperados, HSR = carrera rápida, PPDA = presión…), ninguna IA de pago" },
+        ],
+      },
+      {
+        titulo: "Buscador del menú (Ctrl+K)",
+        filas: [
+          { que: "Abrirlo", es: "Ctrl+K (⌘K en el Mac) en cualquier pantalla, o el botón «Buscar» de la cabecera (la lupa en el móvil)" },
+          { que: "Respuesta", es: "Lo que se contesta en la propia paleta, con su cifra y su fuente: los mejores de un puesto en una métrica (Wyscout, los dos grupos, 450′ o más) o quién marca los goles de un equipo. Intro abre la pantalla donde se ve entero", cuenta: "Una métrica: por su valor. Dos («más y mejor remata» = remates y xG por 90′): por la media de sus percentiles en el puesto, contra los de 270′ o más; la misma cuenta que /scout-liga?orden=" },
+          { que: "Ir a", es: "Destinos ya preparados: la pantalla con su pestaña, vista o área y el equipo, rival o jugador elegido («Posesión por zonas · Real Zaragoza»)" },
+          { que: "En las pantallas", es: "Bloques de cualquier pantalla que casan con lo escrito; en gris, dónde están (pantalla › pestaña › bloque)" },
+          { que: "Llevar al punto", es: "Al entrar, la pantalla baja sola hasta ese bloque y lo resalta un momento en oro; si está plegado, se abre. Si el bloque no sale con lo que hay (otro rival, sin datos), la pantalla se queda arriba", cuenta: "La dirección lleva #ir=<título> (y #pulsa=<botón> para abrir, p. ej., la vista de un jugador en Condicional); lo atiende components/ui/IrAlPunto.tsx, que busca el título sin acentos ni mayúsculas durante 15 s mientras cargan los datos" },
+          { que: "Lo que ve cada uno", es: "Lo mismo que el menú: lo que un jugador o quien no es administrador no ve en el menú tampoco sale aquí" },
+          { que: "Sin escribir", es: "Lo reciente (lo que más se abre en este aparato) y el menú entero, como siempre" },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026): lo que BeSoccer no deja leer, de Opta",
         filas: [

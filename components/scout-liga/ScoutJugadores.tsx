@@ -19,16 +19,27 @@
 |
 | Las cuentas, en lib/scout-liga/*. La vara es fija (los dos grupos, 270′):
 | los filtros eligen a quién se enseña, no contra quién se mide.
+|
+| Por la dirección (08/12/2026, para el buscador del menú, Ctrl+K):
+|   ?puesto=DEL            abre con ese puesto (POR, CEN, LAT, MED, BAN, DEL);
+|   ?orden=Remates/90,xG/90  la clasificación ordenada por esas columnas de
+|                          Wyscout: con una, por su valor; con varias, por la
+|                          media de sus percentiles en el puesto (los de 270′
+|                          o más de los dos grupos), la misma cuenta que la
+|                          respuesta de la paleta;
+|   ?sentido=menos         de menos a más.
 */
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { BellRing, ExternalLink, Microscope, Search, Sparkles, Trophy, UserSearch } from "lucide-react";
 
 import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
 import { COMPARADO, LeyendaPercentil, ORO, tinta } from "@/components/data/graficas";
 import { PUESTOS, type Puesto } from "@/lib/data-analisis/individual";
+import { usePestanaUrl } from "@/components/analisis/Pestanas";
+import { percentil } from "@/lib/opta";
 import { CORTO_GRUPO, FILTROS_EDAD, type FiltroEdad, type FiltroGrupo } from "@/lib/scout-liga/fuentes";
 import {
   FILTROS_POR_DEFECTO,
@@ -42,7 +53,10 @@ import {
   alertasJugadores,
   ejesRadar,
   filtra,
+  nombreDe,
   perfilesDe,
+  textoValor,
+  valorMetrica,
   type AvisoJugador,
   type FichaJugador,
   type FiltrosJugadores,
@@ -61,6 +75,70 @@ import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, Se
 const ETIQUETA_TIPO: Record<TipoAlerta, string> = { puesto: "Puesto", perfil: "Perfil", edad: "Edad", pico: "Pico" };
 const ICONO_TIPO = { puesto: Trophy, perfil: UserSearch, edad: Sparkles, pico: BellRing } as const;
 
+/* ------------------------------------------------------------------ */
+/*  EL ORDEN DE LA DIRECCIÓN (08/12/2026)                              */
+/* ------------------------------------------------------------------ */
+
+/* El mismo aviso que escucha `usePestanaUrl` al cambiar la dirección sin recargar. */
+const EVENTO_URL = "rmcf-pestana-url";
+
+function suscribeUrl(aviso: () => void) {
+  window.addEventListener("popstate", aviso);
+  window.addEventListener(EVENTO_URL, aviso);
+  return () => {
+    window.removeEventListener("popstate", aviso);
+    window.removeEventListener(EVENTO_URL, aviso);
+  };
+}
+
+/** Un parámetro cualquiera de la dirección, tras hidratar (en el servidor, «»). */
+function useParametroUrl(nombre: string): string {
+  return useSyncExternalStore(
+    suscribeUrl,
+    () => new URLSearchParams(window.location.search).get(nombre) ?? "",
+    () => "",
+  );
+}
+
+function quitaOrdenDeUrl() {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("orden");
+    url.searchParams.delete("sentido");
+    window.history.replaceState(window.history.state, "", url);
+  } catch {
+    /* Sin dirección que tocar. */
+  }
+  window.dispatchEvent(new Event(EVENTO_URL));
+}
+
+export type OrdenScout = { claves: string[]; menos: boolean; nota: Map<string, { nota: number; valores: (number | null)[] }> };
+
+/** La nota de cada uno para `?orden=`: el valor (una columna) o la media de sus percentiles en el puesto (varias). */
+function notasDeOrden(fichas: FichaJugador[], columnas: string[], menos: boolean): OrdenScout {
+  const claves = columnas.map((c) => (c.startsWith("wy:") || c.startsWith("op:") ? c : `wy:${c}`));
+  const vara = new Map<string, number[]>();
+  for (const f of fichas)
+    for (const k of claves) {
+      const v = valorMetrica(f, k);
+      if (v == null) continue;
+      const clave = `${f.puesto}|${k}`;
+      vara.set(clave, [...(vara.get(clave) ?? []), v]);
+    }
+  const nota = new Map<string, { nota: number; valores: (number | null)[] }>();
+  for (const f of fichas) {
+    const valores = claves.map((k) => valorMetrica(f, k));
+    if (valores[0] == null) continue;
+    let n: number | null = valores[0];
+    if (claves.length > 1) {
+      const ps = claves.map((k, i) => percentil(valores[i], vara.get(`${f.puesto}|${k}`) ?? []));
+      n = ps.every((p) => p != null) ? (ps as number[]).reduce((s, p) => s + p, 0) / ps.length : null;
+    }
+    if (n != null) nota.set(f.id, { nota: n, valores });
+  }
+  return { claves, menos, nota };
+}
+
 const apellido = (n: string) => {
   const p = n.trim().split(/\s+/);
   return p.length > 1 ? p.slice(1).join(" ") : n;
@@ -73,6 +151,20 @@ export function ScoutJugadores() {
   const [verTodas, setVerTodas] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+
+  /* ?puesto= (08/12/2026): se lee tras hidratar y se ajusta el filtro durante el render, sin efecto. */
+  const [puestoUrl, setPuestoUrl] = usePestanaUrl<Puesto | "todos">("puesto", ["todos", ...ORDEN_PUESTOS], "todos");
+  const [puestoVisto, setPuestoVisto] = useState<Puesto | "todos">("todos");
+  if (puestoUrl !== puestoVisto) {
+    setPuestoVisto(puestoUrl);
+    setFiltros((f) => (f.puesto === puestoUrl ? f : { ...f, puesto: puestoUrl, perfil: "todos" }));
+  }
+  const ordenUrl = useParametroUrl("orden");
+  const menos = useParametroUrl("sentido") === "menos";
+  const orden = useMemo(() => {
+    const columnas = ordenUrl.split(",").map((c) => c.trim()).filter(Boolean);
+    return scout && columnas.length ? notasDeOrden(scout.fichas, columnas, menos) : null;
+  }, [scout, ordenUrl, menos]);
 
   const alertas = useMemo(() => (scout ? alertasJugadores(scout.fichas, filtros) : []), [scout, filtros]);
   const visibles = useMemo(() => (scout ? filtra(scout.fichas, filtros) : []), [scout, filtros]);
@@ -91,6 +183,8 @@ export function ScoutJugadores() {
     );
 
   const cambia = (parte: Partial<FiltrosJugadores>) => {
+    /* El puesto elegido a mano también va a la dirección (y un enlace con otro manda sobre él). */
+    if (parte.puesto) setPuestoUrl(parte.puesto);
     setFiltros((f) => {
       const n = { ...f, ...parte };
       if (parte.puesto && n.perfil !== "todos" && PERFILES.find((p) => p.clave === n.perfil)?.puesto !== parte.puesto) n.perfil = "todos";
@@ -235,7 +329,7 @@ export function ScoutJugadores() {
       </section>
 
       {/* CLASIFICACIÓN */}
-      <Clasificacion fichas={visibles} minutos={filtros.minutos} total={scout.fichas.length} onAbre={setAbierto} />
+      <Clasificacion fichas={visibles} minutos={filtros.minutos} total={scout.fichas.length} onAbre={setAbierto} orden={orden} />
 
       <div className="mt-6">
         <LeyendaPercentil poblacion="los de su puesto de los dos grupos" />
@@ -435,10 +529,21 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
 /*  CLASIFICACIÓN                                                      */
 /* ------------------------------------------------------------------ */
 
-function Clasificacion({ fichas, minutos, total, onAbre }: { fichas: FichaJugador[]; minutos: number; total: number; onAbre: (id: string) => void }) {
+function Clasificacion({ fichas, minutos, total, onAbre, orden: porOrden }: { fichas: FichaJugador[]; minutos: number; total: number; onAbre: (id: string) => void; orden: OrdenScout | null }) {
   const [cuantos, setCuantos] = useState(25);
-  const orden = [...fichas].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0));
+  /* Con ?orden=, por esa nota (los que no la tienen, al final, por índice); sin él, por índice. */
+  const notaDe = (f: FichaJugador) => porOrden?.nota.get(f.id)?.nota ?? null;
+  const orden = [...fichas].sort((a, b) => {
+    if (porOrden) {
+      const na = notaDe(a);
+      const nb = notaDe(b);
+      if (na != null && nb != null && na !== nb) return porOrden.menos ? na - nb : nb - na;
+      if ((na == null) !== (nb == null)) return na == null ? 1 : -1;
+    }
+    return (b.indice ?? 0) - (a.indice ?? 0);
+  });
   if (!orden.length) return null;
+  const nombresOrden = porOrden ? porOrden.claves.map((k) => nombreDe(k)).join(" y ") : "";
   return (
     <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]" aria-labelledby="titulo-clasif">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
@@ -453,7 +558,16 @@ function Clasificacion({ fichas, minutos, total, onAbre }: { fichas: FichaJugado
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] text-white/45">Por índice; pulsa un nombre para abrir su ficha.</p>
+          <p className="text-[11px] text-white/45">
+            {porOrden
+              ? `Por ${nombresOrden.toLowerCase()}${porOrden.claves.length > 1 ? " (media de sus percentiles en el puesto)" : ""}, de ${porOrden.menos ? "menos a más" : "más a menos"}; pulsa un nombre para abrir su ficha.`
+              : "Por índice; pulsa un nombre para abrir su ficha."}
+          </p>
+          {porOrden && (
+            <button type="button" onClick={quitaOrdenDeUrl} className="rounded-lg border border-white/10 px-2 py-1 text-[11px] text-white/70 transition hover:bg-white/[0.06] hover:text-white">
+              Ordenar por índice
+            </button>
+          )}
           <SelectorModoEquipo />
         </div>
       </header>
@@ -466,6 +580,7 @@ function Clasificacion({ fichas, minutos, total, onAbre }: { fichas: FichaJugado
               <th className="hidden px-2 py-2 font-semibold sm:table-cell">Puesto · perfil</th>
               <th className="hidden px-2 py-2 text-right font-semibold sm:table-cell">Edad</th>
               <th className="px-2 py-2 text-right font-semibold">Min</th>
+              {porOrden && <th className="px-2 py-2 text-right font-semibold">{nombresOrden}</th>}
               <th className="w-[30%] px-2 py-2 font-semibold">Índice</th>
               <th className="hidden px-4 py-2 font-semibold sm:table-cell">Fuentes</th>
             </tr>
@@ -488,6 +603,18 @@ function Clasificacion({ fichas, minutos, total, onAbre }: { fichas: FichaJugado
                 </td>
                 <td className="hidden px-2 py-2 text-right tabular-nums text-white/70 sm:table-cell">{f.edad ?? ""}</td>
                 <td className="px-2 py-2 text-right tabular-nums text-white/70">{f.minutos}</td>
+                {porOrden && (
+                  <td className="px-2 py-2 text-right text-[11px] tabular-nums text-white/75">
+                    {(porOrden.nota.get(f.id)?.valores ?? [])
+                      .map((v, k) => (v == null ? "" : textoValor(porOrden.claves[k], v)))
+                      .filter(Boolean)
+                      .map((t) => (
+                        <span key={t} className="block whitespace-nowrap">
+                          {t}
+                        </span>
+                      ))}
+                  </td>
+                )}
                 <td className="px-2 py-2">
                   <BarraNota valor={f.indice ?? 0} />
                 </td>
