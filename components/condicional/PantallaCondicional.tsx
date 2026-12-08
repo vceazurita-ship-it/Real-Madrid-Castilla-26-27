@@ -291,7 +291,7 @@ function Partido({ id, otros, todos }: { id: string; otros: FilaIndice[]; todos:
       {vista === "comparar" && <VistaComparar p={p} todos={todos} />}
       {vista === "acciones" && <VistaAcciones p={p} abre={abre} otros={otros} />}
       {vista === "secuencias" && <VistaSecuencias p={p} abre={abre} unSolo={!otros.length} />}
-      {vista === "post" && <VistaPost p={p} js={orden} otros={otros} />}
+      {vista === "post" && <VistaPost p={p} js={orden} otros={otros} todos={todos} />}
       {vista === "metodo" && <VistaMetodo p={p} ir={setVista} />}
     </div>
   );
