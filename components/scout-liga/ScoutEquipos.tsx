@@ -282,7 +282,7 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
     <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]" aria-labelledby="titulo-huella">
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Cómo es cada equipo?</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Cómo es cada equipo?</p>
           <h2 id="titulo-huella" className="mt-0.5 flex items-center gap-2 text-base font-bold text-white">
             <Grid3x3 size={15} className="text-[#C8A96B]" aria-hidden /> Huella colectiva, ordenada por {ordenado?.nombre.toLowerCase()}
           </h2>
@@ -492,7 +492,7 @@ function MapaEstilos({
     <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5" aria-labelledby="titulo-mapa-eq">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Quién se parece a quién?</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Quién se parece a quién?</p>
           <h2 id="titulo-mapa-eq" className="mt-0.5 flex items-center gap-2 text-base font-bold text-white">
             <MapaIcono size={15} className="text-[#C8A96B]" aria-hidden /> Mapa de estilos
           </h2>
@@ -748,7 +748,7 @@ function TablaFamilias({
   if (!familias.length) return null;
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">Familias de estilo · cómo nos va</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Familias de estilo · cómo nos va</p>
       <div className="mt-2 overflow-x-auto rounded-xl border border-white/10">
         <table className="w-full min-w-[280px] text-left text-[12px] tabular-nums">
           <thead className="bg-white/[0.04] text-[10px] uppercase tracking-[0.12em] text-white/50">

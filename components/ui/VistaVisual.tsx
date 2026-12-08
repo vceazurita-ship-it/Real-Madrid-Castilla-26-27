@@ -120,7 +120,7 @@ export function VistaVisualDetalle({
 export function TituloConclusion({ pregunta, children, fuente }: { pregunta: string; children: ReactNode; fuente?: string }) {
   return (
     <header className="mb-3 min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">{pregunta}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{pregunta}</p>
       <h3 className="mt-0.5 text-base font-bold leading-snug text-white sm:text-lg">{children}</h3>
       {fuente && <p className="mt-0.5 text-[11px] text-white/45">{fuente}</p>}
     </header>

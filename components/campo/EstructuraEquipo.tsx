@@ -20,6 +20,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Segmented } from "@/components/abp/ui";
+import { chipInk } from "@/lib/theme";
 import { BLOQUES, NOMBRE_BLOQUE, leeCon, leeSin, type Bloque, type Estructura, type LineaUb } from "@/lib/sala/estructura";
 
 const L = 105;
@@ -173,7 +174,7 @@ function Cifra({ t, v, sub, color }: { t: string; v: string; sub?: string; color
   return (
     <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
       <p className="text-[11px] uppercase tracking-[0.12em] text-white/50">{t}</p>
-      <p className="font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold leading-tight tabular-nums" style={color ? { color } : undefined}>
+      <p className="font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold leading-tight tabular-nums" style={color ? { color: chipInk(color) } : undefined}>
         {v}
       </p>
       {sub && <p className="text-[11px] leading-snug text-white/50">{sub}</p>}

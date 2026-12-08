@@ -88,7 +88,7 @@ function RachaPartidos({
             <Link
               href={`/scout-rival-abp?equipo=${encodeURIComponent(uno.rival)}`}
               title={`Balón parado de ${nombreEquipo(uno.rival)}`}
-              className="rounded px-1 text-[10px] font-semibold uppercase tracking-wide text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded px-1 text-[11px] font-semibold uppercase tracking-wide text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white"
             >
               ABP
             </Link>

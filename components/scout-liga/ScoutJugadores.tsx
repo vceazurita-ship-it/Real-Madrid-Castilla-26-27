@@ -312,7 +312,7 @@ export function ScoutJugadores() {
       <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5" aria-labelledby="titulo-mapa">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">{filtros.puesto === "todos" ? "¿Dónde cae cada uno en su puesto?" : `¿Cómo rinden los ${PUESTO_SINGULAR[filtros.puesto].varios} de cada perfil?`}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{filtros.puesto === "todos" ? "¿Dónde cae cada uno en su puesto?" : `¿Cómo rinden los ${PUESTO_SINGULAR[filtros.puesto].varios} de cada perfil?`}</p>
             <h2 id="titulo-mapa" className="mt-0.5 text-base font-bold text-white sm:text-lg">
               {filtros.puesto === "todos" ? "El índice de todos, puesto a puesto" : `${PUESTOS.find((p) => p.key === filtros.puesto)?.label}: un carril por perfil`}
             </h2>

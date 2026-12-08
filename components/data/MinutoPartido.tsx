@@ -45,7 +45,7 @@ function Marca({ h, color, alPulsar, nivel, fin }: { h: HitoMinuto; color: strin
       onClick={alPulsar}
       title={`${h.reloj} · ${h.texto} (toca: desde aquí hasta el final)`}
       aria-label={`Tramo desde el ${h.reloj} hasta el final: ${h.texto}`}
-      className="absolute flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full hover:bg-white/10"
+      className="absolute flex h-5 w-5 after:absolute after:-inset-2 after:content-[''] after:rounded-full -translate-x-1/2 items-center justify-center rounded-full hover:bg-white/10"
       style={{ left: izquierda(h.t / Math.max(1, fin)), top: nivel * 14 }}
     >
       {icono}
