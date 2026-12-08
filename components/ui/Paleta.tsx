@@ -12,13 +12,15 @@ import { useAdmin } from "@/hooks/useAdmin"
 import { useQuinielaSesion } from "@/hooks/useQuinielaSesion"
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
 import { cargaPlantilla } from "@/hooks/usePlayers"
-import { cargaOrdenRivales } from "@/lib/rivals/orden-calendario"
+import { cargaOrdenRivales, mismoRival } from "@/lib/rivals/orden-calendario"
+import { cargaCalendario } from "@/hooks/useCalendario"
+import { proximoPartido } from "@/lib/castilla/calendario"
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso"
 import { hrefJugador } from "@/components/individual/EnlacesJugador"
 import { foldText } from "@/lib/modules"
 import { cn } from "@/lib/utils"
 import { encargaIrAlPunto } from "@/components/ui/IrAlPunto"
-import { interpreta, type ContextoBusqueda, type IndiceBusqueda, type Respuesta } from "@/lib/busqueda/interprete"
+import { etiquetaProximo, interpreta, type ContextoBusqueda, type IndiceBusqueda, type Respuesta } from "@/lib/busqueda/interprete"
 
 /*
 |--------------------------------------------------------------------------
@@ -67,7 +69,7 @@ import { interpreta, type ContextoBusqueda, type IndiceBusqueda, type Respuesta 
 let indiceEnVuelo: Promise<IndiceBusqueda | null> | null = null
 
 function cargaIndice(): Promise<IndiceBusqueda | null> {
-  indiceEnVuelo ??= fetch("/data/indice-busqueda.json")
+  indiceEnVuelo ??= fetch("/data/indice-busqueda.json?v=2") /* v=2 (08/12/2026): los rankings llevan su base; una copia vieja no sirve */
     .then((r) => (r.ok ? (r.json() as Promise<IndiceBusqueda>) : null))
     .catch(() => {
       indiceEnVuelo = null
@@ -90,8 +92,8 @@ export function abrePaleta() {
   window.dispatchEvent(new Event(EVENTO_ABRIR))
 }
 
-/** `destino`: adónde lleva, en gris al lado (rivales y jugadores: 01/12/2026). `respuesta`: la que se contesta en la propia paleta (08/12/2026). */
-type Fila = { seccion: string; entrada: Entrada; destino?: string; respuesta?: Respuesta }
+/** `destino`: adónde lleva, en gris al lado (rivales y jugadores: 01/12/2026). `respuesta`: la que se contesta en la propia paleta (08/12/2026); `buscando`, mientras llega su cifra. */
+type Fila = { seccion: string; entrada: Entrada; destino?: string; respuesta?: Respuesta; buscando?: boolean }
 
 /* Los grupos de lo interpretado (08/12/2026). */
 const RESPUESTA = "Respuesta"
@@ -243,7 +245,7 @@ export function Paleta() {
   const pedidos = useRef(false)
   /* Para el intérprete (08/12/2026): el índice, los rivales, el próximo y la plantilla. */
   const [indice, setIndice] = useState<IndiceBusqueda | null>(null)
-  const [datos, setDatos] = useState<Pick<ContextoBusqueda, "rivales" | "proximo" | "plantilla">>({ rivales: [], proximo: null, plantilla: [] })
+  const [datos, setDatos] = useState<Pick<ContextoBusqueda, "rivales" | "proximo" | "proximoInfo" | "plantilla">>({ rivales: [], proximo: null, proximoInfo: null, plantilla: [] })
 
   useEffect(() => {
     if (!abierta || pedidos.current) return
@@ -252,16 +254,23 @@ export function Paleta() {
 
     void cargaIndice().then((i) => setIndice(i))
 
-    Promise.all([cargaOrdenRivales().catch(() => null), esJugador ? Promise.resolve([]) : cargaPlantilla().catch(() => [])]).then(([orden, plantilla]) => {
-      /* 01/12/2026 (2.ª ronda, usabilidad): cada uno dice adónde lleva, y el próximo rival trae también sus pantallas («Real Jaén › Su balón parado»). */
-      const proximo = orden?.actual ?? ""
+    Promise.all([cargaOrdenRivales().catch(() => null), esJugador ? Promise.resolve([]) : cargaPlantilla().catch(() => []), cargaCalendario().catch(() => [])]).then(([orden, plantilla, calendario]) => {
+      /*
+      | 08/12/2026 (jueces): el próximo rival, el de la portada y la ficha —el
+      | primer partido del calendario que no ha pasado, en hora de Madrid—, no
+      | `orden.actual`, que tras jugar seguía dando el rival ya jugado (Jaén).
+      | `Date.now()` aquí, en la respuesta de la descarga, no en el render.
+      */
+      const sig = proximoPartido(calendario, Date.now())
+      const proximo = sig ? ((orden?.equipos ?? []).find((e) => mismoRival(e, sig.rival)) ?? sig.rival) : ""
+      const cuandoProximo = sig ? etiquetaProximo({ jornada: sig.jornada, cuando: sig.cuando }) : ""
       const rivales: Fila[] = (orden?.equipos ?? []).flatMap((equipo) => {
         const llaves = { equipo, id: "" }
         const esProximo = !!proximo && equipo === proximo
         const ficha: Fila = {
           seccion: "Rivales",
           entrada: { href: conRivalEnUrl("/rivals", llaves), label: equipo, icon: Users },
-          destino: esProximo ? `Ficha del rival · próximo partido${orden?.jornada ? ` (J${orden.jornada})` : ""}` : "Ficha del rival",
+          destino: esProximo ? `Ficha del rival · próximo rival${cuandoProximo ? `, ${cuandoProximo}` : ""}` : "Ficha del rival",
         }
         if (!esProximo) return [ficha]
         const suyas: [string, string][] = [
@@ -290,6 +299,7 @@ export function Paleta() {
       setDatos({
         rivales: orden?.equipos ?? [],
         proximo: proximo || null,
+        proximoInfo: sig ? { jornada: sig.jornada, cuando: sig.cuando } : null,
         plantilla: plantilla.map((j) => ({ id: j.id, nombre: j.nombre, apodo: j.apodo })),
       })
     })
@@ -304,16 +314,51 @@ export function Paleta() {
   )
 
   /* Lo interpretado: respuesta, destinos y bloques de las pantallas (08/12/2026). */
-  const interpretadas = useMemo<{ cabeza: Fila[]; bloques: Fila[] }>(() => {
+  const interpretado = useMemo(() => {
     const buscado = clave.trim()
-    if (buscado.length < 2) return { cabeza: [], bloques: [] }
-    const r = interpreta(buscado, contexto)
+    return buscado.length < 2 ? null : interpreta(buscado, contexto)
+  }, [clave, contexto])
+
+  /*
+  | LA CIFRA, DEL MISMO SITIO QUE EL BLOQUE (08/12/2026, jueces: «una sola
+  | cifra»). Si la pregunta la pide, se va a buscar con las descargas de la
+  | pantalla de destino (lib/busqueda/respuestas.ts y fuentes-navegador.ts,
+  | cargados sólo entonces). Mientras llega, «Buscando…»; sin dato, nada.
+  */
+  const pedido = interpretado?.pedido ?? null
+  const firma = pedido ? JSON.stringify(pedido) : ""
+  const [resueltas, setResueltas] = useState<Record<string, Respuesta | null>>({})
+
+  useEffect(() => {
+    if (!pedido || firma in resueltas) return
+    let vivo = true
+    void Promise.all([import("@/lib/busqueda/respuestas"), import("@/lib/busqueda/fuentes-navegador")])
+      .then(([{ resuelve }, { fuentesNavegador }]) => resuelve(pedido, fuentesNavegador))
+      .catch(() => null)
+      .then((r) => {
+        if (vivo) setResueltas((m) => ({ ...m, [firma]: r }))
+      })
+    return () => {
+      vivo = false
+    }
+  }, [pedido, firma, resueltas])
+
+  const interpretadas = useMemo<{ cabeza: Fila[]; bloques: Fila[] }>(() => {
+    const r = interpretado
+    if (!r) return { cabeza: [], bloques: [] }
     const cabeza: Fila[] = []
-    if (r.respuesta) cabeza.push({ seccion: RESPUESTA, entrada: { href: r.respuesta.href, label: r.respuesta.titulo, icon: Lightbulb }, respuesta: r.respuesta })
+    const conCifra = firma ? resueltas[firma] : undefined
+    if (firma && conCifra === undefined && pedido)
+      cabeza.push({ seccion: RESPUESTA, entrada: { href: pedido.href, label: "Buscando la cifra…", icon: Lightbulb }, respuesta: { titulo: "Buscando la cifra…", lineas: [], fuente: "", href: pedido.href }, buscando: true })
+    else if (conCifra) cabeza.push({ seccion: RESPUESTA, entrada: { href: conCifra.href, label: conCifra.titulo, icon: Lightbulb }, respuesta: conCifra })
+    else if (r.respuesta) cabeza.push({ seccion: RESPUESTA, entrada: { href: r.respuesta.href, label: r.respuesta.titulo, icon: Lightbulb }, respuesta: r.respuesta })
     for (const d of r.irA) cabeza.push({ seccion: IR_A, entrada: { href: d.href, label: d.titulo, icon: Navigation }, destino: d.detalle })
     const bloques = r.enPantallas.map((d): Fila => ({ seccion: EN_PANTALLAS, entrada: { href: d.href, label: d.titulo, icon: CornerDownRight }, destino: d.detalle }))
     return { cabeza, bloques }
-  }, [clave, contexto])
+  }, [interpretado, firma, resueltas, pedido])
+
+  /* «cambiar»: el equipo se dio por supuesto (el próximo rival); se reescribe la pregunta para poner otro. */
+  const paraCambiar = interpretado?.irA.find((d) => d.cambiar)?.cambiar ?? null
 
   /* Las filas que se ven, ya en orden: es sobre esta lista sobre la que se
      mueve la flecha, por eso es plana y los grupos se pintan después. */
@@ -340,11 +385,26 @@ export function Paleta() {
     const ya = new Set<string>()
     const sinRepetir = (fs: Fila[]) => fs.filter((f) => (ya.has(f.entrada.href) ? false : (ya.add(f.entrada.href), true)))
     const cabeza = sinRepetir(interpretadas.cabeza)
-    const fuertes = sinRepetir(deSiempre.filter((x) => x.puntos >= 80).map((x) => x.fila))
+    let fuertes = sinRepetir(deSiempre.filter((x) => x.puntos >= 80).map((x) => x.fila))
+    /*
+    | «pizarra» (08/12/2026, jueces): varias pantallas se llaman igual y no hay
+    | nada interpretado. «Ir a» lleva a la que más se abre en este aparato (o,
+    | si ninguna, a la primera); las demás siguen debajo.
+    */
+    const pantallasFuertes = fuertes.filter((f) => f.seccion !== "Rivales" && f.seccion !== "Jugadores")
+    if (!cabeza.some((f) => f.seccion === IR_A) && pantallasFuertes.length >= 2) {
+      const rango = (f: Fila) => {
+        const i = masVisitadas.indexOf(f.entrada.href)
+        return i < 0 ? Number.POSITIVE_INFINITY : i
+      }
+      const mejor = [...pantallasFuertes].sort((a, b) => rango(a) - rango(b))[0]
+      cabeza.push({ ...mejor, seccion: IR_A, destino: Number.isFinite(rango(mejor)) ? `La que más abres en este aparato · ${mejor.seccion}` : mejor.seccion })
+      fuertes = fuertes.filter((f) => f !== mejor)
+    }
     const bloques = sinRepetir(interpretadas.bloques)
     const flojas = sinRepetir(deSiempre.filter((x) => x.puntos < 80).map((x) => x.fila))
     return [...cabeza, ...fuertes, ...bloques, ...flojas]
-  }, [clave, recientes, todas, objetos, interpretadas])
+  }, [clave, recientes, todas, objetos, interpretadas, masVisitadas])
 
   /* La fila activa, a la vista cuando se baja con la flecha. */
   useEffect(() => {
@@ -469,6 +529,27 @@ export function Paleta() {
                   </p>
                 )}
 
+                {/* «Próximo rival · J16, sáb 12/12 · cambiar» (08/12/2026): el equipo que se dio por supuesto, dicho, y para poner otro. */}
+                {nuevoGrupo && fila.seccion === IR_A && paraCambiar && datos.proximo && (
+                  <p className="flex flex-wrap items-center gap-x-2 px-3 pb-1.5 text-[12px] text-white/55">
+                    <span>
+                      Próximo rival: {datos.proximo}
+                      {datos.proximoInfo ? ` · ${etiquetaProximo(datos.proximoInfo)}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClave(paraCambiar)
+                        setActiva(0)
+                        caja.current?.focus()
+                      }}
+                      className="rounded-md px-1 text-[#C8A96B] underline underline-offset-2"
+                    >
+                      cambiar
+                    </button>
+                  </p>
+                )}
+
                 {fila.respuesta ? (
                   <button
                     type="button"
@@ -484,9 +565,9 @@ export function Paleta() {
                     )}
                   >
                     <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full" style={{ background: "#D8B45A" }} />
-                    <Icono size={18} className="mt-0.5 shrink-0 text-[#C8A96B]" />
+                    <Icono size={18} className={cn("mt-0.5 shrink-0 text-[#C8A96B]", fila.buscando && "animate-pulse")} />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-white [overflow-wrap:anywhere]">{fila.respuesta.titulo}</span>
+                      <span className={cn("block font-semibold [overflow-wrap:anywhere]", fila.buscando ? "text-white/55" : "text-white")}>{fila.respuesta.titulo}</span>
                       <span className="mt-1 block space-y-0.5">
                         {fila.respuesta.lineas.map((l) => (
                           <span key={l} className="block text-[13px] leading-snug text-white/75 [overflow-wrap:anywhere]">
@@ -494,7 +575,14 @@ export function Paleta() {
                           </span>
                         ))}
                       </span>
-                      <span className="mt-1.5 block text-[11px] text-white/40 [overflow-wrap:anywhere]">{fila.respuesta.fuente} · Intro para verlo entero</span>
+                      {!fila.buscando && (
+                        <span className="mt-1.5 block text-[11px] text-white/40 [overflow-wrap:anywhere]">
+                          {fila.respuesta.fuente}
+                          {/* 08/12/2026 (jueces): en el móvil no hay Intro. */}
+                          <span className="sm:hidden"> · Toca para verlo entero</span>
+                          <span className="hidden sm:inline"> · Intro para verlo entero</span>
+                        </span>
+                      )}
                     </span>
                   </button>
                 ) : (
@@ -537,6 +625,14 @@ export function Paleta() {
             )
           })}
         </div>
+
+        {/* ---------- EN EL MÓVIL, CUÁNTO HAY (08/12/2026, jueces: la lista se cortaba sin decirlo) ---------- */}
+
+        {clave.trim() && filas.length > 4 && (
+          <div className="shrink-0 border-t border-white/[0.08] px-4 py-2 text-center text-[11px] text-white/45 sm:hidden">
+            {filas.length} resultados · desliza para ver más
+          </div>
+        )}
 
         {/* ---------- LAS TECLAS (no en el móvil: no hay teclado) ---------- */}
 

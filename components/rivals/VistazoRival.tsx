@@ -14,7 +14,7 @@ import type { TablasOpta } from "@/lib/cifras-equipo";
 import { aspectosConCifraPrincipal } from "@/lib/rivals/cifra-principal";
 import type { AspectoDestacado } from "@/lib/rivals/destacados-rival";
 import type { JornadaDeEquipo } from "@/lib/rivals/orden-calendario";
-import { balanceDe, fraseDelVistazo, MUESTRA_TENDENCIA, type ResultadoForma, type Vistazo } from "@/lib/rivals/vistazo";
+import { balanceDe, baseGoleadores, fraseDelVistazo, MUESTRA_TENDENCIA, type ResultadoForma, type Vistazo } from "@/lib/rivals/vistazo";
 
 /*
 |--------------------------------------------------------------------------
@@ -462,7 +462,7 @@ export function VistazoRival({
 
   if (!vistazo && aspectos.length === 0) return null;
 
-  const { tabla = null, enEseCampo = null, forma = [], dibujo = null, goleadores = [], fuenteGoles = null } = vistazo ?? {};
+  const { tabla = null, enEseCampo = null, forma = [], dibujo = null, goleadores = [] } = vistazo ?? {};
   /* 07/12/2026 (jueces): la fuente de los goles, la de hoy y con fecha. BeSoccer está bloqueado desde el 02/12 y lo de después lo pone Opta. */
   /*
   | 07/12/2026, 2.ª ronda («se queda en "BeSoccer, hasta el 28/11"»): el informe ya
@@ -471,9 +471,8 @@ export function VistazoRival({
   | también acaba el 28/11) no hay nada que sumar. Se dice que está al día: hasta su
   | último partido.
   */
-  const deDondeGoles = fuenteGoles?.hasta
-    ? `todos sus partidos, hasta el último, el ${fuenteGoles.hasta}${fuenteGoles.opta ? "; desde el 02/12, de Opta" : ""}`
-    : "todos sus partidos";
+  /* 08/12/2026: la base, con la misma función que la respuesta de la paleta (Ctrl+K). */
+  const baseDeGoles = baseGoleadores(vistazo);
 
   return (
     <section
@@ -612,7 +611,7 @@ export function VistazoRival({
               tabla && tabla.favor > 0
                 ? /* Una línea (17/11/2026, ronda 20, marketing): la salvedad de Opta, al pasar el ratón. */
                   <span title={`BeSoccer hasta el 01/12 y Opta después (BeSoccer está bloqueado desde el 02/12). «Sus goles en vídeo» cuenta con Opta, que puede dar algún gol a otro jugador (un rebote o un remate desviado).`}>
-                    {goleadores.reduce((suma, g) => suma + g.goles, 0)} de sus {tabla.favor} goles en {tabla.jugados} {tabla.jugados === 1 ? "partido" : "partidos"} ({deDondeGoles})
+                    {baseDeGoles}
                   </span>
                 : undefined
             }

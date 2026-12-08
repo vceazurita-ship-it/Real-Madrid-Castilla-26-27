@@ -79,7 +79,7 @@ try {
 } catch (error) {
   sigue(`no se pudo leer el .ts: ${error?.message ?? error}`);
 }
-const [{ AYUDAS }, { pliega, canoniza, VACIAS, RANKINGS, MINUTOS_RESPUESTA, MINUTOS_VARA }, { puestoDe, volumenDelPorcentaje }] = cargados;
+const [{ AYUDAS }, { pliega, canoniza, VACIAS, RANKINGS, MINUTOS_RESPUESTA, MINUTOS_VARA, TITULOS_GENERICOS }, { puestoDe, volumenDelPorcentaje }] = cargados;
 
 const lee = (rel) => fs.readFileSync(path.join(RAIZ, rel), "utf8");
 
@@ -128,25 +128,34 @@ const vistos = new Set();
  * - padre: el bloque al que pertenece una fila de la ayuda (o -1).
  */
 /* Lo que no es un bloque: avisos de error o de vacío y restos de expresiones. */
-const NO_ES_BLOQUE = /^(no se ha podido|no ha llegado|no hay |no se puede|no se encuentra|sin |todav[ií]a no|a[uú]n no|est[aá] tardando|nada |falta alguna|ninguna? |cargando|error|busca )/i;
+const NO_ES_BLOQUE = /^(no se ha podido|no ha llegado|no hay |no se puede|no se encuentra|sin |todav[ií]a no|a[uú]n no|est[aá] tardando|nada |falta alguna|ninguna? |cargando|error|busca |selecciona|elige |pulsa |toca )/i;
 
 /** El título limpio (sin fechas ni restos de código), o «» si no sirve de bloque. */
 function limpiaTitulo(titulo) {
   const t = String(titulo ?? "")
     .replace(/\(\s*\)/g, "")
-    .replace(/\s*\(\d{1,2}\/\d{1,2}\/\d{4}[^)]*\)/g, "")
+    .replace(/\s*\([^)]*\d{1,2}\/\d{1,2}\/\d{4}[^)]*\)/g, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s:·,.]+|[\s:·,.]+$/g, "")
     .trim();
   if ((t.match(/[a-záéíóúñ]/gi) ?? []).length < 3 || /[{}<>$`]/.test(t) || NO_ES_BLOQUE.test(t) || t.length > 90) return "";
   /* «de :», «y qué hacemos»: trozos de una frase con una cifra en medio. */
   if (/^(de|y|o|a|en|con|del|el|la|los|las)\s/i.test(t) && t.split(" ").length <= 3) return "";
+  /* «Once contra el {rival}»: el título se queda colgando sin su variable. */
+  if (/\s(el|la|los|las|de|del|contra|a|al|en|y|con|frente)$/i.test(t)) return "";
+  /* «P84 ajustado…», «3 de 5»: una cifra suelta no es un bloque (08/12/2026, jueces). */
+  if (/^(p\d|\d)/i.test(t)) return "";
   return t;
 }
+
+/** Un rótulo de relleno o de metodología («Más claro», «Cómo se mide»): no es un bloque que buscar. */
+const esGenerico = (t) => TITULOS_GENERICOS.has(pliega(t));
 
 function anade(p, consulta, titulo, ir, extra, padre = -1) {
   const t = limpiaTitulo(titulo);
   if (p < 0 || !t) return -1;
+  /* Las pantallas y sus pestañas (ir «-») sí, aunque se llamen «Resumen»: son sitios. */
+  if (ir !== "-" && esGenerico(t)) return -1;
   const clave = `${p}|${consulta}|${pliega(t)}|${padre}`;
   if (vistos.has(clave)) return -1;
   vistos.add(clave);
@@ -329,6 +338,8 @@ for (const a of AYUDAS) {
   anade(p, "", a.titulo, "-", `${a.resumen}`);
   for (const b of a.bloques) {
     if (/^lo nuevo/i.test(b.titulo.trim()) || (/^(revisi[oó]n|repaso|enlaces de las ideas)/i.test(b.titulo.trim()) && /\d{4}\)/.test(b.titulo))) continue;
+    /* La metodología («De dónde sale cada dato», «Cómo se calcula») no responde a preguntas de dato. */
+    if (esGenerico(limpiaTitulo(b.titulo)) || /^(c[oó]mo se (calcula|mide|lee)|de d[oó]nde sale)/i.test(b.titulo.trim())) continue;
     const casa = enPantalla(b.titulo) ?? b.filas.map((f) => enPantalla(f.que)).find(Boolean) ?? null;
     /* La vista o el área del bloque: la del panel que casa o, si no, la pestaña que se llama como él («Posesión por zona» → ?area=posesion). */
     const tb = pliega(b.titulo);
@@ -352,6 +363,15 @@ for (const a of AYUDAS) {
 const equipos = [];
 const jugadores = [];
 const rankings = {};
+/** Hasta qué día llega Wyscout (el último partido de esta temporada en la descarga). */
+let wyHasta = "";
+
+/* «MArtin Krug» (así viene de Wyscout): mayúsculas de más dentro de una palabra. */
+const arreglaNombre = (n) =>
+  String(n ?? "")
+    .split(" ")
+    .map((w) => (/^\p{Lu}{2,}\p{Ll}/u.test(w) ? w[0] + w.slice(1).toLowerCase() : w))
+    .join(" ");
 
 const analisisRuta = path.join(RAIZ, "public", "data", "analisis.json");
 if (fs.existsSync(analisisRuta)) {
@@ -378,6 +398,7 @@ if (fs.existsSync(analisisRuta)) {
     if (padreDe.has(pt.equipo) && padreDe.has(pt.rival)) une(pt.equipo, pt.rival);
   }
   const nuestro = nombres.find((n) => /castilla/i.test(n));
+  for (const pt of a.partidos ?? []) if (/Primera Division RFEF/i.test(pt.competicion ?? "") && String(pt.fecha ?? "") > wyHasta) wyHasta = String(pt.fecha ?? "");
   const grupoDe = (n) => (nuestro && raiz(n) === raiz(nuestro) ? 0 : 1);
 
   const idxEquipo = new Map();
@@ -386,7 +407,7 @@ if (fs.existsSync(analisisRuta)) {
       .filter((j) => j.equipo === n && Number(j.datos.Goles) > 0)
       .sort((x, y) => Number(y.datos.Goles) - Number(x.datos.Goles) || y.minutos - x.minutos)
       .slice(0, 4)
-      .map((j) => [j.jugador, Number(j.datos.Goles)]);
+      .map((j) => [arreglaNombre(j.jugador), Number(j.datos.Goles)]);
     idxEquipo.set(n, equipos.length);
     equipos.push([n, grupoDe(n), goleadores]);
   }
@@ -394,7 +415,7 @@ if (fs.existsSync(analisisRuta)) {
   for (const j of filas) {
     if (!j.posicion || !(j.minutos > 0)) continue;
     j.puesto = puestoDe(String(j.posicion));
-    jugadores.push([j.jugador, idxEquipo.get(j.equipo), j.puesto, Math.round(j.minutos)]);
+    jugadores.push([arreglaNombre(j.jugador), idxEquipo.get(j.equipo), j.puesto, Math.round(j.minutos)]);
   }
 
   /* Rankings: la misma cuenta que /scout-liga con `?orden=` (lib/scout-liga). */
@@ -441,10 +462,13 @@ if (fs.existsSync(analisisRuta)) {
         })
         .filter(Boolean);
       if (candidatos.length < 3) continue;
-      const fila = (x) => [x.j.jugador, idxEquipo.get(x.j.equipo), Math.round(x.j.minutos), ...x.vs.map(redondea)];
+      /* «tendencia» (como el Buscador): menos de la mitad de los minutos del que más lleva entre los comparados. */
+      const tope = Math.max(...candidatos.map((x) => x.j.minutos));
+      const fila = (x) => [arreglaNombre(x.j.jugador), idxEquipo.get(x.j.equipo), Math.round(x.j.minutos), x.j.minutos * 2 < tope ? 1 : 0, ...x.vs.map(redondea)];
       const desc = [...candidatos].sort((x, y) => y.nota - x.nota || y.vs[0] - x.vs[0]);
-      rankings[`${puesto}|${r.clave}`] = desc.slice(0, 5).map(fila);
-      rankings[`${puesto}|${r.clave}|menos`] = [...desc].reverse().slice(0, 3).map(fila);
+      /* n: contra cuántos se ordena (los de ese puesto con 450′ o más). */
+      rankings[`${puesto}|${r.clave}`] = { n: candidatos.length, filas: desc.slice(0, 5).map(fila) };
+      rankings[`${puesto}|${r.clave}|menos`] = { n: candidatos.length, filas: [...desc].reverse().slice(0, 3).map(fila) };
     }
   }
 }
@@ -453,7 +477,7 @@ if (fs.existsSync(analisisRuta)) {
 /*  A DISCO                                                            */
 /* ------------------------------------------------------------------ */
 
-const indice = { version: 1, generado: new Date().toISOString(), pantallas, items, equipos, jugadores, rankings };
+const indice = { version: 2, generado: new Date().toISOString(), wyHasta, pantallas, items, equipos, jugadores, rankings };
 const texto = JSON.stringify(indice);
 fs.writeFileSync(SALIDA, texto);
 console.log(

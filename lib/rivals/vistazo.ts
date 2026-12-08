@@ -172,6 +172,24 @@ export function vistazoDe(
   return { tabla, enEseCampo, forma, dibujo, goleadores, fuenteGoles };
 }
 
+/**
+ * De dónde salen sus goles, dicho como en «Quién marca sus goles» (07/12/2026).
+ * 08/12/2026: aquí y no en la tarjeta, para que la paleta (Ctrl+K) lo diga con
+ * las mismas palabras y la misma cifra que la ficha.
+ */
+export function deDondeGolesDe(vistazo: Vistazo | null): string {
+  const fuente = vistazo?.fuenteGoles;
+  return fuente?.hasta ? `todos sus partidos, hasta el último, el ${fuente.hasta}${fuente.opta ? "; desde el 02/12, de Opta" : ""}` : "todos sus partidos";
+}
+
+/** «16 de sus 29 goles en 15 partidos (…)»: la base de «Quién marca sus goles»; null sin tabla. */
+export function baseGoleadores(vistazo: Vistazo | null): string | null {
+  const tabla = vistazo?.tabla;
+  if (!vistazo || !tabla || tabla.favor <= 0) return null;
+  const suma = vistazo.goleadores.reduce((total, g) => total + g.goles, 0);
+  return `${suma} de sus ${tabla.favor} goles en ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"} (${deDondeGolesDe(vistazo)})`;
+}
+
 /** «3V 1E 4D»: con las mismas letras que la forma, que «3-1-4» no se sabe en qué orden va. */
 export const balanceDe = (fila: FilaClasificacion) => `${fila.ganados}V ${fila.empatados}E ${fila.perdidos}D`;
 

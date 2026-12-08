@@ -43,7 +43,9 @@ export const SINONIMOS: [string[], string][] = [
   [["asistencias esperadas", "xa"], "xa"],
   [["carrera rapida", "carreras rapidas", "alta velocidad", "hsr", "alta intensidad"], "hsr"],
   [["carga alta", "hmld", "aceleraciones y frenadas"], "hmld"],
-  [["ppda", "presion", "presiona", "presionan", "pressing", "presion alta", "presion tras perdida"], "presion"],
+  /* 08/12/2026 (jueces): la presión tras pérdida no es el PPDA; van separadas. */
+  [["presion tras perdida", "presion tras la perdida", "presion despues de perder", "reaccion tras perdida", "reaccion tras la perdida", "contrapresion", "presion tras perder"], "presiontras"],
+  [["ppda", "presion", "presiona", "presionan", "pressing", "presion alta"], "presion"],
   [["gps", "catapult", "fisico", "fisicos", "carga fisica", "condicional", "metros", "distancia recorrida", "kilometros", "sprints", "sprint", "velocidad maxima"], "gps"],
   [["desmarque de ruptura", "desmarques de ruptura", "ruptura", "rupturas", "carreras a la espalda", "a la espalda"], "ruptura"],
   [["valoraciones", "valoracion", "notas", "nota", "puntuaciones", "puntuacion", "ratings", "rating"], "valoracion"],
@@ -57,14 +59,22 @@ export const SINONIMOS: [string[], string][] = [
   [["recuperaciones", "recuperacion", "robos", "robo", "roba", "intercepciones", "interceptaciones", "intercepta"], "robo"],
   [["perdidas", "perdida", "pierde", "pierden"], "perdida"],
   [["centros", "centro", "centra", "centrar"], "centro"],
-  [["paradas", "parada", "goles evitados"], "parada"],
+  [["paradas", "parada", "goles evitados", "paran"], "parada"],
   /* «el portero que más para»: «para» suelto es una preposición. */
-  [["que mas para", "mas para", "mejor para"], "s_mas parada"],
-  [["que menos para", "menos para", "peor para"], "s_menos parada"],
+  [["que mas para", "que mejor para"], "s_mas parada"],
+  [["que menos para", "que peor para"], "s_menos parada"],
   [["pases clave", "pase clave", "jugadas clave", "jugadas claves", "ocasiones creadas", "crea ocasiones"], "paseclave"],
   [["posesion", "posesiones", "tener el balon", "tiene el balon", "dominio del balon"], "posesion"],
   [["video", "videos", "clips", "clip", "imagenes", "en video"], "video"],
-  [["como juega", "como juegan", "estilo", "estilo de juego", "como ataca", "como defiende", "sistema", "dibujo", "fases del juego"], "estilo"],
+  /* «cómo defiende X a balón parado»: lo defensivo, no el estilo. */
+  [["como defiende", "como defienden", "su defensa", "defiende", "defienden"], "contra"],
+  [["como juega", "como juegan", "estilo", "estilo de juego", "como ataca", "sistema", "dibujo", "fases del juego"], "estilo"],
+  [["once probable", "alineacion probable", "once tipo", "alineacion", "once", "titulares"], "once"],
+  [["apercibidos", "apercibido", "lesionados", "lesionado", "lesiones", "sancionados", "sancionado", "sanciones", "bajas", "baja", "ciclo de amarillas"], "bajas"],
+  [["quien tira", "quienes tiran", "quien saca", "quienes sacan", "lanzador", "lanzadores", "lanza", "lanzan", "tira", "tiran", "saca", "sacan", "sacador", "sacadores", "ejecutor"], "lanzador quien"],
+  [["minutos", "minutos jugados", "cuanto juega", "cuanto ha jugado"], "minutos"],
+  [["comparar", "compara", "comparalo", "comparativa", "comparacion", "versus", "vs"], "comparar"],
+  [["ultimo partido", "como fue el partido", "partido de ayer", "partido pasado"], "postpartido"],
   [["proximo rival", "siguiente rival", "rival de la semana", "rival del finde", "proximo partido", "siguiente partido", "proximo", "siguiente"], "proximo"],
   [["plan de partido", "planes de partido", "plan del partido", "plan"], "plan"],
   [["informe previo", "previa", "informe pre"], "previa"],
@@ -72,7 +82,7 @@ export const SINONIMOS: [string[], string][] = [
   [["clasificacion", "tabla", "puntos", "historico"], "clasificacion"],
   [["quiniela", "quinielas"], "quiniela"],
   [["apuestas", "apuesta"], "apuesta"],
-  [["en contra", "defensivo", "defensiva", "defensivos", "defensivas", "encajados", "encajado", "encaja", "encajan", "nos hacen", "recibidos", "recibe"], "contra"],
+  [["en contra", "defensivo", "defensiva", "defensivos", "defensivas", "encajados", "encajado", "encaja", "encajan", "nos hacen", "recibidos", "recibe", "concedido", "concedidos", "concede", "conceden", "concedida", "concedidas"], "contra"],
   [["a favor", "ofensivo", "ofensiva", "ofensivos", "ofensivas"], "favor"],
   [["ficha", "perfil"], "ficha"],
   [["seguimiento", "objetivos individuales"], "seguimiento"],
@@ -96,6 +106,18 @@ export const SINONIMOS: [string[], string][] = [
   /* Preguntas. */
   [["quien", "quienes", "cual", "cuales", "que jugador", "que jugadores"], "quien"],
 ];
+
+/**
+ * Títulos que no dicen qué hay (08/12/2026, jueces): metodología y rótulos de
+ * relleno. No entran en «En las pantallas».
+ */
+export const TITULOS_GENERICOS = new Set(
+  [
+    "mas claro", "como se mide", "como se calcula", "como se lee", "de donde sale cada dato", "de donde sale", "hoy", "lo que hay", "mandos", "las pestanas",
+    "las tarjetas", "arriba", "que mide cada cosa", "como se usa", "resumen", "ojo", "mas", "menos", "nota de metodo", "el sello", "segunda lectura", "la vista",
+    "filtros", "leyenda", "como se rellena", "editar", "abrirlo", "en pocas palabras",
+  ],
+);
 
 /** Las palabras que no dicen nada en una búsqueda. */
 export const VACIAS = new Set(

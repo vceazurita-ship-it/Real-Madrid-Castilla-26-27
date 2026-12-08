@@ -18,6 +18,11 @@
  *   lo contenga —sin acentos ni mayúsculas— y lo resalta un momento con el
  *   oro del club. Primero los títulos (h1–h6, `summary`, cabeceras de tabla,
  *   rótulos); si ninguno, el texto corto que lo lleve.
+ * - `elige` (08/12/2026): elige en el siguiente desplegable aún no usado la
+ *   opción con esas palabras; va en orden con los `pulsa`
+ *   (/condicional?vista=comparar#elige=carvajal&pulsa=Otro%20jugador&elige=ciria).
+ * - Al llegar, el título queda justo debajo de la cabecera y las tiras pegadas
+ *   (midiéndolas), no a media pantalla.
  * - `pulsa` (antes que `ir`): pulsa, uno tras otro, el botón o enlace cuyo
  *   texto o `title` lleve esas palabras («Ver a carvajal» abre su vista).
  *
@@ -40,7 +45,9 @@ const TRAS_PULSAR_MS = 600;
 const RESALTE_MS = 2_800;
 const MIRA_MS = 500;
 
-type Encargo = { camino: string; ir: string[]; pulsa: string[]; firma: string };
+/** `pasos`, en orden: pulsar un botón o elegir en un desplegable (08/12/2026: «comparar Carvajal con Ciria»). */
+type Paso = { tipo: "pulsa" | "elige"; texto: string };
+type Encargo = { camino: string; ir: string[]; pasos: Paso[]; firma: string };
 
 let pendiente: Encargo | null = null;
 
@@ -52,15 +59,15 @@ const pliega = (s: string) =>
     .replace(/[^a-z0-9ñ]+/g, " ")
     .trim();
 
-/** Lee `#ir=…&pulsa=…` de un ancla (con o sin «#»); null si no es de las nuestras. */
+/** Lee `#ir=…&pulsa=…&elige=…` de un ancla (con o sin «#»), en su orden; null si no es de las nuestras. */
 function encargoDe(camino: string, hash: string): Encargo | null {
   const h = hash.replace(/^#/, "");
-  if (!/^(ir|pulsa)=/.test(h)) return null;
+  if (!/^(ir|pulsa|elige)=/.test(h)) return null;
   const q = new URLSearchParams(h);
   const ir = q.getAll("ir").filter(Boolean);
-  const pulsa = q.getAll("pulsa").filter(Boolean);
-  if (!ir.length && !pulsa.length) return null;
-  return { camino, ir, pulsa, firma: `${camino}#${h}` };
+  const pasos: Paso[] = [...q.entries()].filter(([k, v]) => (k === "pulsa" || k === "elige") && v).map(([k, v]) => ({ tipo: k as Paso["tipo"], texto: v }));
+  if (!ir.length && !pasos.length) return null;
+  return { camino, ir, pasos, firma: `${camino}#${h}` };
 }
 
 /** Lo llama la paleta justo antes de navegar a `href`. */
@@ -142,6 +149,63 @@ function buscaPulsable(buscado: string): HTMLElement | null {
   return mejor?.el ?? null;
 }
 
+/**
+ * Elige en un desplegable aún no usado la opción que lleve esas palabras
+ * («Carvajal» en «Jugador A», luego «Ciria» en «Jugador B»). Con el `value`
+ * nativo y el aviso `change`, que es lo que escucha React.
+ */
+function elige(buscado: string, usados: Set<HTMLSelectElement>): boolean {
+  const ws = pliega(buscado).split(" ").filter(Boolean);
+  if (!ws.length) return false;
+  for (const sel of document.querySelectorAll<HTMLSelectElement>("select")) {
+    if (usados.has(sel) || sel.disabled || fuera(sel) || !visible(sel)) continue;
+    const opcion = [...sel.options].find((o) => {
+      const tiene = new Set(pliega(o.textContent ?? "").split(" "));
+      return ws.every((w) => tiene.has(w));
+    });
+    if (!opcion) continue;
+    usados.add(sel);
+    if (sel.value !== opcion.value) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(sel, opcion.value);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Lo que tapan arriba la cabecera y las tiras pegadas (fijas o `sticky`),
+ * apiladas (08/12/2026, jueces: el título quedaba debajo de la cabecera).
+ */
+function alturaCabecera(): number {
+  const x = Math.round(window.innerWidth / 2);
+  let y = 0;
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    let tope = y;
+    for (const el of document.elementsFromPoint(x, y + 2)) {
+      for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+        const pos = getComputedStyle(a).position;
+        if (pos !== "fixed" && pos !== "sticky") continue;
+        const r = a.getBoundingClientRect();
+        if (r.top <= y + 2 && r.bottom > tope && r.height < window.innerHeight * 0.4) tope = r.bottom;
+        break;
+      }
+    }
+    if (tope <= y) break;
+    y = tope;
+  }
+  return Math.min(y, window.innerHeight * 0.4);
+}
+
+/** El título justo debajo de la cabecera, con un respiro de 12 px. */
+function alinea(el: HTMLElement, suave: boolean) {
+  const margen = Math.round(alturaCabecera() + 12);
+  el.style.scrollMarginTop = `${margen}px`;
+  el.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" });
+  return margen;
+}
+
 /** El trozo que se resalta: el bloque del título si cabe en la pantalla; si no, el propio título. */
 function marcoDe(el: HTMLElement): HTMLElement {
   const bloque = el.closest<HTMLElement>("section, article, details, [data-bloque]");
@@ -169,7 +233,8 @@ export function IrAlPunto() {
       for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) if (!d.open) d.open = true;
 
       const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      el.scrollIntoView({ behavior: quieto ? "auto" : "smooth", block: "center" });
+      /* 08/12/2026 (jueces): el título bajo la cabecera fija, no a media pantalla. */
+      alinea(el, !quieto);
 
       const marco = marcoDe(el);
       const antes = { outline: marco.style.outline, offset: marco.style.outlineOffset, transition: marco.style.transition, radius: marco.style.borderRadius };
@@ -201,9 +266,10 @@ export function IrAlPunto() {
       for (const ms of [700, 1500, 2300, 3100]) {
         window.setTimeout(() => {
           if (tocado || !el.isConnected) return;
+          /* Ya bajo la cabecera (08/12/2026): se vuelve a colocar si se ha movido o si al bajar se pegó otra tira arriba. */
           const r = el.getBoundingClientRect();
-          const centro = window.innerHeight / 2;
-          if (Math.abs(r.top + r.height / 2 - centro) > 160) el.scrollIntoView({ behavior: "auto", block: "center" });
+          const objetivo = alturaCabecera() + 12;
+          if (Math.abs(r.top - objetivo) > 40) alinea(el, false);
         }, ms);
       }
       window.setTimeout(() => {
@@ -217,19 +283,28 @@ export function IrAlPunto() {
       corta();
       enCurso = encargo.firma;
       const desde = Date.now();
-      const pulsa = [...encargo.pulsa];
+      const pasos = [...encargo.pasos];
+      const usados = new Set<HTMLSelectElement>();
       const firma = encargo.firma;
 
       const paso = () => {
         if (enCurso !== firma || window.location.pathname !== encargo.camino) return;
         const aTiempo = Date.now() - desde < PLAZO_MS;
 
-        /* Primero, lo que hay que pulsar (abrir la vista de un jugador…), por orden. */
-        if (pulsa.length) {
-          const boton = buscaPulsable(pulsa[0]);
-          if (boton) {
-            pulsa.shift();
-            boton.click();
+        /* Primero, lo que hay que pulsar o elegir (abrir la vista de un jugador, el jugador B…), por orden. */
+        if (pasos.length) {
+          const p = pasos[0];
+          let hecho = false;
+          if (p.tipo === "elige") hecho = elige(p.texto, usados);
+          else {
+            const boton = buscaPulsable(p.texto);
+            if (boton) {
+              boton.click();
+              hecho = true;
+            }
+          }
+          if (hecho) {
+            pasos.shift();
             reloj = window.setTimeout(paso, TRAS_PULSAR_MS);
             return;
           }
@@ -238,7 +313,7 @@ export function IrAlPunto() {
             return;
           }
           /* No apareció: se sigue con el título, si lo hay. */
-          pulsa.length = 0;
+          pasos.length = 0;
         }
 
         if (!encargo.ir.length) return;
