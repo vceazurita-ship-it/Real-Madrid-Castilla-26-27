@@ -121,7 +121,7 @@ export function MinutoPartido({
   alCambiar,
   nombres,
   lectura,
-  video,
+  videos = [],
 }: {
   m: Minutaje;
   /** El tramo elegido (tiempo de juego); 0 → `m.fin` es el partido completo. */
@@ -136,8 +136,8 @@ export function MinutoPartido({
    * sitio del párrafo de método, que pasa a «Cómo se cuenta ▾».
    */
   lectura?: { texto: string; tendencia: boolean; remates: number | null };
-  /** 07/12/2026 (2.ª ronda): el Event Log de Opta de estos minutos, con su vídeo (`urlTramoEnOpta`). */
-  video?: string | null;
+  /** El Event Log de Opta de estos minutos, con su vídeo (`urlsTramoEnOpta`): uno por parte si el tramo cruza el descanso (09/12/2026). */
+  videos?: { etiqueta: string; url: string }[];
 }) {
   const t = normalizaTramo(m, desde, hasta);
   const nuestro = m.p.nuestro ?? "L";
@@ -269,17 +269,22 @@ export function MinutoPartido({
               ) : null}
             </p>
           ) : null}
-          {video ? (
-            <a
-              href={video}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Abre en Opta ProVision el registro de eventos de estos minutos, con el vídeo de cada acción (hace falta la sesión de Opta del club en este navegador)"
-              className="mt-1.5 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 text-[12px] font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/20"
-            >
-              <PlayCircle size={14} aria-hidden />
-              Ver estos minutos en vídeo (Opta)
-            </a>
+          {videos.length ? (
+            <div className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+              {videos.map((v) => (
+                <a
+                  key={v.url}
+                  href={v.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Abre en Opta ProVision el registro de eventos de estos minutos, con el vídeo de cada acción (hace falta la sesión de Opta del club en este navegador)"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 text-[12px] font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/20"
+                >
+                  <PlayCircle size={14} aria-hidden />
+                  {v.etiqueta}
+                </a>
+              ))}
+            </div>
           ) : null}
           <details className="group mt-1">
             <summary className="inline-flex min-h-8 cursor-pointer list-none items-center text-[12px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">

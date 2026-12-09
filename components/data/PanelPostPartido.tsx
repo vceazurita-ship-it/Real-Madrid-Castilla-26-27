@@ -73,7 +73,7 @@ import {
   nombresDelMinutaje,
   SelloPartidoEntero,
   SelloTramo,
-  urlTramoEnOpta,
+  urlsTramoEnOpta,
   useConDirecto,
   useDatosDelTramo,
   useDocDirecto,
@@ -933,7 +933,7 @@ function BloqueOpta({
           alCambiar={alTramo}
           nombres={nombresDelMinutaje(minutaje)}
           lectura={lecturaDelTramo(datosAlMinuto, id, minutaje, tramoDiferido)}
-          video={urlTramoEnOpta(minutaje, tramo, id, partido.fecha)}
+          videos={urlsTramoEnOpta(minutaje, tramo, id, partido.fecha)}
         />
       )}
       <div className="mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">

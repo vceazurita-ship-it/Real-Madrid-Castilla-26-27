@@ -178,6 +178,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (09/12/2026): minuto a minuto · tramo",
+        filas: [
+          { que: "Rojas y cambios en la pista", es: "Encima y debajo de la pista salen todas las rojas (directas y por segunda amarilla) y todos los cambios de los dos equipos. Antes Opta daba la expulsión como «Dismissal» y no se recogía (en la J15 faltaban las dos rojas del Castilla, 58′ y 90+5′); un cambio de un jugador que no venía en la lista se quedaba sin equipo y no salía. Se han vuelto a bajar los 15 partidos del Castilla" , cuenta: "scripts/opta-directo.mjs (limpiaEventos): «Dismissal» = roja (una por jugador y momento); el cambio toma el equipo del que entra si falta el del que sale" },
+          { que: "Ver el tramo en Opta", es: "El enlace abre en Opta ProVision exactamente el tramo elegido, muevas el principio, el final o los dos. Si el tramo cruza el descanso salen dos enlaces, uno por parte («1.ª parte, desde el 40′» y «2.ª parte, hasta el 52′»): el registro de eventos de Opta sólo admite un rango de reloj, y con uno solo se perdía el añadido de la 1.ª o el arranque de la 2.ª", cuenta: "components/data/TramoOpta.tsx (urlsTramoEnOpta): reloj de Opta por parte (la 2.ª empieza en 45:00); comprobado en el Chrome de Opta del club con la J15" },
+        ],
+      },
+
+      {
         titulo: "Lo nuevo (08/12/2026): Posesión por zonas con el equipo de la dirección",
         filas: [
           { que: "Abre con el equipo pedido", es: "«Posesión por zonas» abre con el equipo de la dirección (?area=posesion&equipo=Real Zaragoza) o con el último elegido en otra lectura de equipo; elegir otro en el desplegable manda. Así lo abre el buscador del menú (Ctrl+K) al preguntar «posesión del Zaragoza»", cuenta: "components/data/PosesionSecuencias.tsx: el nombre (de Wyscout, de la hoja o de BeSoccer) se casa con el de Opta con casaEquipo (lib/opta-eventos.ts), como en el resto de áreas de Opta; sin casar, el Castilla" },
@@ -605,7 +613,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-08",
+    revisada: "2026-12-09",
   },
 
   /* ==================== MICROCICLOS ==================== */

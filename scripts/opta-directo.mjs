@@ -126,15 +126,25 @@ function limpiaEventos(t, jugadores) {
     const base = { partido: f[c("partido")], teamId: equipoDe.get(jugador) ?? "", parte: f[c("parte")], segundo: f[c("segundo")], jugador };
     if (tipo === "Booking") {
       const color = si("roja") || si("segunda") ? "roja" : "amarilla";
-      if (!marcas.some((m) => m.tipo === color && m.jugador === jugador && m.segundo === base.segundo)) marcas.push({ ...base, tipo: color });
+      if (!marcas.some((m) => m.tipo === color && m.jugador === jugador && Math.abs(m.segundo - base.segundo) <= (color === "roja" ? 90 : 0))) marcas.push({ ...base, tipo: color });
     }
+    /*
+    | 09/12/2026 (el analista: «que aparezcan las rojas»): Opta da la expulsión
+    | como «Dismissal» (directa o por segunda amarilla), a veces sin que el
+    | «Booking» traiga q32/q33 (o sin esos campos, si la consulta con ellos no
+    | entra). Una roja por jugador y momento.
+    */
+    if (tipo === "Dismissal" && !marcas.some((m) => m.tipo === "roja" && m.jugador === jugador && Math.abs(m.segundo - base.segundo) <= 90)) marcas.push({ ...base, tipo: "roja" });
     if (tipo === "SubstitutionOut" && !sales.some((x) => x.jugador === jugador)) sales.push(base);
     if (tipo === "SubstitutionIn" && !entran.some((x) => x.jugador === jugador)) entran.push(base);
   }
   for (const s of sales) {
-    const e = entran.find((x) => x.partido === s.partido && x.teamId === s.teamId && Math.abs(x.segundo - s.segundo) <= 5 && !x.usado);
+    /* 09/12/2026: si uno de los dos no está en la lista de jugadores (sin equipo), el cambio toma el equipo del otro; antes se quedaba sin lado y no salía. */
+    const e =
+      entran.find((x) => x.partido === s.partido && x.teamId === s.teamId && s.teamId && Math.abs(x.segundo - s.segundo) <= 5 && !x.usado) ??
+      entran.find((x) => x.partido === s.partido && (!x.teamId || !s.teamId) && Math.abs(x.segundo - s.segundo) <= 5 && !x.usado);
     if (e) e.usado = true;
-    marcas.push({ ...s, tipo: "cambio", entra: e?.jugador ?? "" });
+    marcas.push({ ...s, teamId: s.teamId || e?.teamId || "", tipo: "cambio", entra: e?.jugador ?? "" });
   }
   const tablaMarcas = { cols: ["partido", "teamId", "parte", "segundo", "tipo", "jugadorId", "entraId"], filas: marcas.sort((a, b) => a.parte - b.parte || a.segundo - b.segundo).map((m) => [m.partido, m.teamId, m.parte, m.segundo, m.tipo, m.jugador, m.entra ?? ""]) };
 

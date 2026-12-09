@@ -250,18 +250,53 @@ export function lecturaDelTramo(datos: DatosOpta | null, partido: string, m: Min
 */
 const SITIO_OPTA = "https://realmadrid.opta.trumediasports.com";
 
-export function urlTramoEnOpta(m: Minutaje, tramo: Tramo | null, partidoOpta: string, fecha: string): string | null {
-  if (!tramo || !partidoOpta || !/^\d{4}-\d{2}-\d{2}/.test(fecha)) return null;
+export type EnlaceOpta = { etiqueta: string; url: string };
+
+/* Dónde empieza el reloj de Opta en cada parte (la 2.ª, en el 45:00). */
+const ARRANQUE_PARTE: Record<number, number> = { 1: 0, 2: 45, 3: 90, 4: 105 };
+const minutoLegible = (reloj: number, parte: number) => {
+  const fin = { 1: 45, 2: 90, 3: 105, 4: 120 }[parte] ?? 90;
+  return reloj > fin + 0.01 ? `${fin}+${Math.ceil(reloj - fin - 0.01)}′` : `${Math.floor(reloj)}′`;
+};
+
+/*
+| 09/12/2026 (el analista: «el enlace a Opta del minuto a minuto, que funcione
+| bien moviendo el principio o el final o ambos; que se vea en Opta ese
+| fragmento»). El Event Log de Opta sólo admite UN rango de reloj para todas
+| las partes: con un tramo que cruza el descanso (del 40′ de la 1.ª al 52′ de
+| la 2.ª), un solo enlace perdía el añadido de la 1.ª o los primeros minutos
+| de la 2.ª. Ahora, un enlace exacto por parte; dentro de una parte, uno.
+| Comprobado en el Chrome de Opta del club (J15, del 60′ al final: abre en el
+| 60:20 de la 2.ª con el vídeo de cada acción).
+*/
+export function urlsTramoEnOpta(m: Minutaje, tramo: Tramo | null, partidoOpta: string, fecha: string): EnlaceOpta[] {
+  if (!tramo || !partidoOpta || !/^\d{4}-\d{2}-\d{2}/.test(fecha)) return [];
   const d = relojDeT(m.p, tramo.desde);
-  const h = tramo.hasta >= m.fin ? { reloj: 200, parte: relojDeT(m.p, m.fin).parte } : relojDeT(m.p, tramo.hasta);
-  const partes: string[] = [];
-  for (let k = d.parte; k <= h.parte; k++) partes.push(String(k));
+  const alFinal = tramo.hasta >= m.fin;
+  const h = alFinal ? { reloj: 200, parte: relojDeT(m.p, m.fin).parte } : relojDeT(m.p, tramo.hasta);
   const json = (v: unknown) => encodeURIComponent(JSON.stringify(v));
   const e = { clonePbpTable: "tableGameEventLog", selectedRowIndex: 0, selectedTab: "panelEventQuery", videos: { panelName: "panelEventQuery" } };
-  const f = { fsocgc: [Math.max(0, d.reloj).toFixed(3), h.reloj.toFixed(3)], sper: partes };
   const pc = { sgeipp: "touches", ske: "no" };
   const t = { orderBy: { 0: { orderCols: "event.gameEventIndex", sortOrder: "ASC" } }, customReport: { selectedReportName: "Event Log", selectedReportId: 223 } };
-  return `${SITIO_OPTA}/soccer/match-event-log-in-possession/partido/${fecha.slice(0, 10)}/${encodeURIComponent(partidoOpta)}?e=${json(e)}&f=${json(f)}&pc=${json(pc)}&t=${json(t)}`;
+  const url = (parte: number, desde: number, hasta: number) => {
+    const f = { fsocgc: [Math.max(0, desde).toFixed(3), hasta.toFixed(3)], sper: [String(parte)] };
+    return `${SITIO_OPTA}/soccer/match-event-log-in-possession/partido/${fecha.slice(0, 10)}/${encodeURIComponent(partidoOpta)}?e=${json(e)}&f=${json(f)}&pc=${json(pc)}&t=${json(t)}`;
+  };
+  if (d.parte === h.parte) return [{ etiqueta: "Ver estos minutos en vídeo (Opta)", url: url(d.parte, d.reloj, h.reloj) }];
+  const out: EnlaceOpta[] = [];
+  for (let k = d.parte; k <= h.parte; k++) {
+    if (!m.p.eventos.some((x) => x.parte === k)) continue;
+    const desde = k === d.parte ? d.reloj : (ARRANQUE_PARTE[k] ?? 0);
+    const hasta = k === h.parte ? h.reloj : 200;
+    const tramoTxt = k === d.parte ? `desde el ${minutoLegible(desde, k)}` : k === h.parte ? (alFinal ? "entera" : `hasta el ${minutoLegible(hasta, k)}`) : "entera";
+    out.push({ etiqueta: `Vídeo en Opta · ${k}.ª parte, ${tramoTxt}`, url: url(k, desde, hasta) });
+  }
+  return out;
+}
+
+/** El primer enlace del tramo (compatibilidad con quien quiere uno solo). */
+export function urlTramoEnOpta(m: Minutaje, tramo: Tramo | null, partidoOpta: string, fecha: string): string | null {
+  return urlsTramoEnOpta(m, tramo, partidoOpta, fecha)[0]?.url ?? null;
 }
 
 /** «Opta · tramo del 60′ al 75′» o «Opta · partido completo»: la fuente y el tramo en el título del bloque. */
@@ -365,7 +400,7 @@ export function TramoOptaDelPartido({
         alCambiar={alTramo}
         nombres={nombresDelMinutaje(minutaje)}
         lectura={lecturaDelTramo(datosTramo, clave, minutaje, tramoDiferido)}
-        video={urlTramoEnOpta(minutaje, tramo, clave, post.fecha)}
+        videos={urlsTramoEnOpta(minutaje, tramo, clave, post.fecha)}
       />
       <div className="mx-auto mt-3 min-w-0 max-w-3xl">
         <CampoOpta
