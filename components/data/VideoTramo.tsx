@@ -142,7 +142,8 @@ function Reproductor({ segmentos, titulo, alCerrar }: { segmentos: SegmentoTramo
 
   return (
     <div className="modal-veil fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`Vídeo del tramo: ${titulo}`} onClick={alCerrar} data-export-hide>
-      <div className="siempre-oscuro w-full max-w-5xl rounded-2xl border border-white/10 bg-[#0B0F14] p-3 shadow-2xl sm:p-4" onClick={(e) => e.stopPropagation()}>
+      {/* El fondo va en estilo: la tabla del modo día aclara `bg-[#0B0F14]` y `siempre-oscuro` sólo protege lo de dentro. */}
+      <div className="siempre-oscuro w-full max-w-5xl rounded-2xl p-3 shadow-2xl sm:p-4" style={{ backgroundColor: "#0B0F14", border: "1px solid rgba(255,255,255,.1)" }} onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Vídeo de Opta · tramo seguido</p>
