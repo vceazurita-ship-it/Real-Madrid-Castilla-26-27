@@ -71,7 +71,8 @@ const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
 /* Los fijos, por el nombre de Opta (sin tildes, en minúsculas). */
 const FIJOS = ["cestero", "sergio martinez", "roberto martin"];
 /* 02/12/2026 (el analista): 3 partidos, por el tope de 10 GB de Backblaze (~1 GB por partido antes de comprimir más). */
-const PARTIDOS_GUARDADOS = 3;
+/* 09/12/2026 (el analista, espacio de B2): 2 partidos (antes 3). */
+const PARTIDOS_GUARDADOS = 2;
 const CARATULA_SEGUNDOS = 4;
 /* 02/12/2026: 8 y 6 (eran 4 y 3) para ver la jugada entera. El tope sube lo mismo (16 → 23) para que las acciones se agrupen igual que antes. */
 const ANTES = 8;

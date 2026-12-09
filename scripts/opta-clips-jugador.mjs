@@ -994,12 +994,25 @@ for (const r of rivales) {
   }
 }
 
-/* Los equipos que ya no son próximo rival, fuera a los 10 días (vídeo y fotogramas incluidos, todas sus versiones). */
+/*
+| Los equipos que ya no son próximo rival, fuera (vídeo y fotogramas incluidos,
+| todas sus versiones). 09/12/2026 (el analista, espacio de B2): en cuanto se
+| ha jugado contra ellos (un partido del calendario contra ese equipo ya
+| pasado, posterior a la semana antes de prepararlo); si no, a los 10 días.
+*/
 const vigentes = new Set(rivales.map((r) => r.teamId));
 const hace10 = Date.now() - 10 * 864e5;
+const jugadoContra = (teamId, revisado) =>
+  (docs["castilla:calendario"]?.partidos ?? []).some((p) => {
+    const dia = String(p.cuando ?? "").slice(0, 10);
+    if (!dia || dia >= hoy) return false;
+    if (Date.parse(dia) < Date.parse(revisado ?? 0) - 7 * 864e5) return false;
+    const otro = /castilla/i.test(p.local) ? p.visitante : p.local;
+    return casaEquipo(otro, equiposOpta) === teamId;
+  });
 if (!VER && !EQUIPO && !EDICION) {
   for (const [teamId, e] of Object.entries(doc.equipos)) {
-    if (vigentes.has(teamId) || Date.parse(e.revisado ?? 0) > hace10) continue;
+    if (vigentes.has(teamId) || (Date.parse(e.revisado ?? 0) > hace10 && !jugadoContra(teamId, e.revisado))) continue;
     for (const [id, j] of Object.entries(doc.jugadores)) {
       if (j.teamId !== teamId) continue;
       if (j.ruta) liberados += (await b2.borraVersiones(j.ruta, { todas: true }).catch(() => ({ bytes: 0 }))).bytes;

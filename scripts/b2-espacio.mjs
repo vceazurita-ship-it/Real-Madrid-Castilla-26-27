@@ -78,6 +78,41 @@ do {
 const total = versiones.reduce((a, f) => a + (f.contentLength ?? 0), 0);
 console.log(`Backblaze B2: ${gb(total)} de 10 GB (${Math.round(total / 1e8)} %), ${versiones.length} versiones.`);
 
+/*
+| 09/12/2026 (el analista, al decidir el espacio de B2): los clips y el vídeo de
+| los informes, sólo de las JORNADAS_INFORME últimas jornadas (unas 4 semanas):
+| `<año>/informes/clips/jNN/…` y `<año>/informes/video/jNN-…`. Los PDF se quedan.
+*/
+const JORNADAS_INFORME = 4;
+const jDeInforme = (n) => {
+  const m = n.match(/^\d{4}\/informes\/(?:clips\/j(\d+)\/|video\/j(\d+)-)/);
+  return m ? Number(m[1] ?? m[2]) : null;
+};
+const conJ = versiones.filter((f) => jDeInforme(f.fileName) != null);
+const ultimaJ = conJ.length ? Math.max(...conJ.map((f) => jDeInforme(f.fileName))) : null;
+const informesViejos = ultimaJ == null ? [] : conJ.filter((f) => jDeInforme(f.fileName) <= ultimaJ - JORNADAS_INFORME);
+let liberadoInformes = informesViejos.reduce((a, f) => a + (f.contentLength ?? 0), 0);
+let notaInformes = "";
+if (informesViejos.length) {
+  const js = [...new Set(informesViejos.map((f) => jDeInforme(f.fileName)))].sort((a, b) => a - b);
+  console.log(`  informes: ${HACER ? "BORRA" : "borraría"} clips y vídeo de ${js.map((j) => `J${j}`).join(", ")} (${informesViejos.length} ficheros, ${gb(liberadoInformes)}); quedan de la J${ultimaJ - JORNADAS_INFORME + 1} a la J${ultimaJ}`);
+  if (HACER) {
+    let mal = 0;
+    for (const f of informesViejos) {
+      const r = await fetch(`${s.apiUrl}/b2api/v3/b2_delete_file_version`, {
+        method: "POST",
+        headers: { Authorization: s.token, "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: f.fileName, fileId: f.fileId }),
+      });
+      if (!r.ok) {
+        mal++;
+        liberadoInformes -= f.contentLength ?? 0;
+      }
+    }
+    notaInformes = `informes: fuera clips y vídeo de ${js.map((j) => `J${j}`).join(", ")} (${gb(liberadoInformes)}${mal ? `; ${mal} no se pudieron borrar` : ""}); `;
+  } else notaInformes = `informes: se borrarían ${gb(liberadoInformes)} (${js.map((j) => `J${j}`).join(", ")}); `;
+}
+
 /* Lo que pesa cada partido en opta/acciones. */
 const porPartido = new Map();
 
@@ -116,9 +151,9 @@ for (const p of orden) {
   console.log(`  ${fuera.includes(p) ? "BORRA" : "queda"}  ${(fechaDe.get(p) || "¿sin fecha?").slice(0, 10)}  ${p}  ${gb(porPartido.get(p).bytes)}`);
 }
 
-if (!fuera.length) await fin(0, `${gb(total)} en B2; el vídeo de acciones ya sólo tiene los últimos ${orden.length} partidos, no sobra nada`);
+if (!fuera.length) await fin(0, `${notaInformes}${gb(total - (HACER ? liberadoInformes : 0))} en B2; el vídeo de acciones ya sólo tiene los últimos ${orden.length} partidos, no sobra nada`);
 
-if (!HACER) await fin(0, `en seco: se borrarían ${fuera.length} partidos de vídeo de acciones (${gb(liberado)}); B2 quedaría en ${gb(total - liberado)}. Para hacerlo: --hacer`);
+if (!HACER) await fin(0, `${notaInformes}en seco: se borrarían ${fuera.length} partidos de vídeo de acciones (${gb(liberado)}); B2 quedaría en ${gb(total - liberado)}. Para hacerlo: --hacer`);
 
 /* Primero el documento (que la pantalla deje de enlazarlos), luego los ficheros. */
 const doc = docs[CLAVE] ?? { clips: {} };
@@ -150,4 +185,4 @@ for (const p of fuera) {
   }
 }
 
-await fin(fallos ? 1 : 0, `vídeo de acciones: fuera ${fuera.length} partidos viejos (${borradas} ficheros, ${gb(liberado)}; ${entradas} enlaces quitados del documento${fallos ? `; ${fallos} no se pudieron borrar, se reintenta mañana` : ""}). B2 queda en ${gb(total - liberado)} de 10 GB; se quedan los últimos ${quedan} partidos`);
+await fin(fallos ? 1 : 0, `${notaInformes}vídeo de acciones: fuera ${fuera.length} partidos viejos (${borradas} ficheros, ${gb(liberado)}; ${entradas} enlaces quitados del documento${fallos ? `; ${fallos} no se pudieron borrar, se reintenta mañana` : ""}). B2 queda en ${gb(total - liberado)} de 10 GB; se quedan los últimos ${quedan} partidos`);
