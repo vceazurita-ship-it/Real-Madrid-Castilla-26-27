@@ -311,8 +311,10 @@ export function segmentosTramo(m: Minutaje, tramo: Tramo | null, partidoOpta: st
     const v = partes[String(k)];
     if (!v?.url) return [];
     const inicio = k === d.parte ? d.reloj * 60 - v.desde : 0;
-    const fin = k === h.parte && Number.isFinite(h.reloj) ? h.reloj * 60 - v.desde : v.duracion;
-    out.push({ parte: k, url: v.url, inicio: Math.max(0, inicio - 3), fin: Math.min(v.duracion, fin + 2), caduca: v.caduca, etiqueta: `${k}.ª parte` });
+    /* Una parte que no es la última del tramo acaba en su pitido (su último evento de Opta), no al final del vídeo: sin descanso entre medias. */
+    const pitido = Math.max(-Infinity, ...m.p.eventos.filter((e) => e.parte === k).map((e) => e.reloj));
+    const fin = k === h.parte && Number.isFinite(h.reloj) ? h.reloj * 60 - v.desde + 2 : Number.isFinite(pitido) ? pitido * 60 - v.desde + 5 : v.duracion;
+    out.push({ parte: k, url: v.url, inicio: Math.max(0, inicio - 3), fin: Math.min(v.duracion, fin), caduca: v.caduca, etiqueta: `${k}.ª parte` });
   }
   return out;
 }

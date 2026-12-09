@@ -96,7 +96,12 @@ function Reproductor({ segmentos, titulo, alCerrar }: { segmentos: SegmentoTramo
     let vivo = true;
     const alListo = () => {
       v.currentTime = seg.inicio;
-      void v.play().catch(() => {});
+      /* Si el navegador no deja arrancar con sonido (el clic quedó lejos), arranca en silencio. */
+      void v.play().catch(() => {
+        if (!vivo) return;
+        v.muted = true;
+        void v.play().catch(() => {});
+      });
     };
     const alAvanzar = () => {
       if (v.currentTime < seg.fin) return;
