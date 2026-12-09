@@ -33,6 +33,7 @@ import { NOMBRE_CASTILLA } from "@/lib/opta-analisis";
 import { nombreCorto } from "@/lib/partido-frases";
 import { emparejaPartidos } from "@/lib/post-partido";
 import { relojDeT, type DocPartido } from "@/lib/sala/modelo";
+import { useVideoPartes, type SegmentoTramo, type VideoPartes } from "@/components/data/VideoTramo";
 
 /*
 | OPTA DEL ÚLTIMO PARTIDO, SIN ESPERAR A LA DESCARGA (07/12/2026).
@@ -294,6 +295,28 @@ export function urlsTramoEnOpta(m: Minutaje, tramo: Tramo | null, partidoOpta: s
   return out;
 }
 
+/**
+ * Los trozos de vídeo seguido del tramo (09/12/2026): uno por parte, en
+ * segundos dentro del vídeo de esa parte (`opta:video-partes`, que empieza en
+ * el 0:00 o el 45:00). Si falta el vídeo de alguna de sus partes, ninguno.
+ */
+export function segmentosTramo(m: Minutaje, tramo: Tramo | null, partidoOpta: string, doc: VideoPartes | null): SegmentoTramo[] {
+  const partes = doc?.partidos?.[partidoOpta]?.partes;
+  if (!tramo || !partes) return [];
+  const d = relojDeT(m.p, tramo.desde);
+  const alFinal = tramo.hasta >= m.fin;
+  const h = alFinal ? { reloj: Infinity, parte: relojDeT(m.p, m.fin).parte } : relojDeT(m.p, tramo.hasta);
+  const out: SegmentoTramo[] = [];
+  for (let k = d.parte; k <= h.parte; k++) {
+    const v = partes[String(k)];
+    if (!v?.url) return [];
+    const inicio = k === d.parte ? d.reloj * 60 - v.desde : 0;
+    const fin = k === h.parte && Number.isFinite(h.reloj) ? h.reloj * 60 - v.desde : v.duracion;
+    out.push({ parte: k, url: v.url, inicio: Math.max(0, inicio - 3), fin: Math.min(v.duracion, fin + 2), caduca: v.caduca, etiqueta: `${k}.ª parte` });
+  }
+  return out;
+}
+
 /** El primer enlace del tramo (compatibilidad con quien quiere uno solo). */
 export function urlTramoEnOpta(m: Minutaje, tramo: Tramo | null, partidoOpta: string, fecha: string): string | null {
   return urlsTramoEnOpta(m, tramo, partidoOpta, fecha)[0]?.url ?? null;
@@ -370,6 +393,7 @@ export function TramoOptaDelPartido({
 }) {
   const { datos: datosTemporada } = useOpta();
   const datos = useConDirecto(datosTemporada);
+  const videoPartes = useVideoPartes();
   const post = useMemo(() => {
     if (!datos) return null;
     const lista = emparejaPartidos(datos.partidos, datos.equipos, wyscout, temporada);
@@ -401,6 +425,7 @@ export function TramoOptaDelPartido({
         nombres={nombresDelMinutaje(minutaje)}
         lectura={lecturaDelTramo(datosTramo, clave, minutaje, tramoDiferido)}
         videos={urlsTramoEnOpta(minutaje, tramo, clave, post.fecha)}
+        seguido={segmentosTramo(minutaje, tramo, clave, videoPartes)}
       />
       <div className="mx-auto mt-3 min-w-0 max-w-3xl">
         <CampoOpta

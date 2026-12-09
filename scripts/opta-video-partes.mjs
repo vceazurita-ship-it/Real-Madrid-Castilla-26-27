@@ -1,0 +1,90 @@
+/**
+ * EL VÍDEO SEGUIDO DE CADA PARTE DE NUESTROS PARTIDOS, DE OPTA (09/12/2026).
+ *
+ * El analista: «revisa el enlace a Opta del minuto a minuto: cuando muevo el
+ * inicio o el final pasan cosas raras, fragmento de Opta muy muy corto». El
+ * Event Log de ProVision reproduce el tramo acción a acción (un clip de ~16 s
+ * por acción, pisándose), y su vídeo seguido («Jump to Half») sólo se abre con
+ * una dirección firmada que caduca, así que no cabe en un enlace fijo.
+ *
+ * Aquí, desde la pestaña de ProVision del Chrome de Opta del club (la misma
+ * sesión que los cortes de goles y acciones), se pide a `/vod-url` el HLS de
+ * cada parte entera (`playType: "period"`, desde el 0:00 o el 45:00, 55 min) y
+ * se guarda en `opta:video-partes`. La firma vale 24 h: se renueva cuando le
+ * quedan menos de 12. El minuto a minuto lo reproduce en su propio reproductor
+ * (components/data/VideoTramo.tsx) desde el segundo del tramo hasta su final.
+ * El servidor de vídeo admite cualquier origen (CORS *): se ve desde la web.
+ *
+ *   node scripts/opta-video-partes.mjs              los partidos del Castilla de la temporada
+ *   node scripts/opta-video-partes.mjs --todos      renueva aunque no toque
+ *
+ * Termina con «RESUMEN: …». Códigos: 0 bien · 8 sin el Chrome de Opta o sin sesión · 1 fallo.
+ */
+import { createRequire } from "node:module";
+import { guardaDoc, leeDocs } from "./docs-base.mjs";
+import { conectaOpta } from "./opta-ssql.mjs";
+
+const require = createRequire(import.meta.url);
+const { entorno } = require("./supabase-local.cjs");
+for (const [k, v] of Object.entries(entorno() ?? {})) if (!process.env[k]) process.env[k] = v;
+
+const CLAVE = "opta:video-partes";
+const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
+/* Una parte entera con su añadido. */
+const DURACION = 55 * 60;
+const ARRANQUE = { 1: 0, 2: 45 * 60 };
+const RENOVAR_MS = 12 * 3_600_000;
+const TODOS = process.argv.includes("--todos");
+
+function fin(codigo, texto) {
+  console.log(`RESUMEN: Vídeo de las partes: ${texto}`);
+  process.exit(codigo);
+}
+
+const docs = await leeDocs(["opta:partidos", CLAVE]);
+const t = docs["opta:partidos"];
+if (!t?.cols) fin(1, "falta opta:partidos");
+const c = (n) => t.cols.indexOf(n);
+const hoy = new Date().toISOString().slice(0, 10);
+const partidos = [...new Map(t.filas.filter((f) => f[c("teamId")] === CASTILLA).map((f) => [String(f[c("partido")]), String(f[c("fecha")]).slice(0, 10)])).entries()].filter(([, fecha]) => fecha <= hoy);
+
+const doc = docs[CLAVE] ?? { partidos: {} };
+doc.partidos ??= {};
+const ahora = Date.now();
+const caduca = (url) => Number(new URL(url).searchParams.get("xxtvendtime") || 0) * 1000;
+const pendientes = partidos.filter(([id]) => TODOS || [1, 2].some((p) => !doc.partidos[id]?.partes?.[p]?.url || doc.partidos[id].partes[p].caduca - ahora < RENOVAR_MS));
+if (!pendientes.length) fin(0, `nada que renovar (${partidos.length} partidos con vídeo vigente)`);
+
+let opta;
+try {
+  opta = await conectaOpta();
+} catch (e) {
+  fin(8, `no hay pestaña de Opta (${e.message})`);
+}
+if (!opta) fin(8, "no hay pestaña de Opta ni usuario para entrar");
+
+let hechos = 0;
+const fallos = [];
+for (const [id, fecha] of pendientes) {
+  const partes = {};
+  for (const parte of [1, 2]) {
+    const r = await opta.video({ parte, segundo: ARRANQUE[parte], fecha, partido: id, tipo: "period" }, 0, DURACION, "period");
+    if (r.sesion) {
+      opta.cierra();
+      fin(8, "la sesión de Opta ha caducado: entra en ProVision en el Chrome de Opta del club");
+    }
+    if (r.url) partes[parte] = { url: r.url, desde: ARRANQUE[parte], duracion: DURACION, caduca: caduca(r.url) };
+    else fallos.push(`${fecha} ${parte}.ª: ${r.error ?? "sin vídeo"}`);
+  }
+  if (Object.keys(partes).length) {
+    doc.partidos[id] = { fecha, partes: { ...(doc.partidos[id]?.partes ?? {}), ...partes } };
+    hechos++;
+  }
+}
+opta.cierra();
+/* Sólo los partidos que siguen en la lista (la temporada). */
+const vivos = new Set(partidos.map(([id]) => id));
+for (const id of Object.keys(doc.partidos)) if (!vivos.has(id)) delete doc.partidos[id];
+doc.actualizado = new Date().toISOString();
+await guardaDoc(CLAVE, "opta", doc);
+fin(fallos.length && !hechos ? 1 : 0, `${hechos} partidos con su vídeo renovado (vale 24 h)${fallos.length ? `; sin vídeo: ${fallos.join(", ")}` : ""}`);

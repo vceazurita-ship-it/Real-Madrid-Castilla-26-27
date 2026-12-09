@@ -23,6 +23,7 @@
  * comparten entre las piezas (`hooks/useDocsOpta.ts`).
  */
 
+import { useVideoPartes } from "@/components/data/VideoTramo";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronDown, ClipboardList, Film, Footprints, Goal, Hourglass, LayoutGrid, Loader2, Mountain, ShieldAlert, Swords, Timer, Trophy, Users, Video } from "lucide-react";
@@ -74,6 +75,7 @@ import {
   SelloPartidoEntero,
   SelloTramo,
   urlsTramoEnOpta,
+  segmentosTramo,
   useConDirecto,
   useDatosDelTramo,
   useDocDirecto,
@@ -888,6 +890,7 @@ function BloqueOpta({
 }) {
   const p = partido.opta!;
   const id = partido.clave;
+  const videoPartes = useVideoPartes();
   const { remates, cargando } = useRemates(datos);
   const delPartido = useMemo(() => remates.filter((r) => r.partido === id), [remates, id]);
   const lados = [
@@ -934,6 +937,7 @@ function BloqueOpta({
           nombres={nombresDelMinutaje(minutaje)}
           lectura={lecturaDelTramo(datosAlMinuto, id, minutaje, tramoDiferido)}
           videos={urlsTramoEnOpta(minutaje, tramo, id, partido.fecha)}
+          seguido={segmentosTramo(minutaje, tramo, id, videoPartes)}
         />
       )}
       <div className="mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">

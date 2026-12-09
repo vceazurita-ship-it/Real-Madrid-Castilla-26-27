@@ -728,6 +728,26 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
     }
 
     /*
+    | EL VÍDEO SEGUIDO DE CADA PARTE (09/12/2026). Para «Ver el tramo seguido»
+    | del minuto a minuto: scripts/opta-video-partes.mjs pide a Opta el HLS de
+    | cada parte de nuestros partidos (firma de 24 h; renueva las que caducan en
+    | menos de 12). Cada 6 horas, con el Chrome de Opta.
+    */
+    if (ahora - (estado.videoPartes ?? 0) > 6 * 3_600_000) {
+      estado.videoPartes = ahora;
+      guardaJson(FICHERO_ESTADO, estado);
+      fs.mkdirSync(CARPETA, { recursive: true });
+      const salida = fs.openSync(path.join(CARPETA, `video-partes-${diaDe(ahora)}.log`), "a");
+      const hijo = spawn(process.execPath, ["--env-file=.env.local", path.join(RAIZ, "scripts", "opta-video-partes.mjs")], {
+        cwd: RAIZ,
+        stdio: ["ignore", salida, salida],
+        detached: true,
+        windowsHide: true,
+      });
+      hijo.unref();
+    }
+
+    /*
     | OPTA DE LA TEMPORADA, LA MAÑANA DESPUÉS DE NUESTRO PARTIDO (07/12/2026).
     |
     | El analista: «si tengo un proveedor de datos tiro con él e indico que

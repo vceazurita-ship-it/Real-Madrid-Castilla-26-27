@@ -22,6 +22,7 @@
 import { ArrowLeftRight, Goal, PlayCircle, RotateCcw } from "lucide-react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
+import { VerTramoSeguido, type SegmentoTramo } from "@/components/data/VideoTramo";
 import { BASE_TRAMO, etiquetaMinuto, marcadorEntre, MUESTRA, normalizaTramo, SOLO_PARTIDO_COMPLETO, type HitoMinuto, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
 
 /* Los pulgares miden 20 px: las marcas, el relleno y los rótulos van sobre su centro. */
@@ -122,6 +123,7 @@ export function MinutoPartido({
   nombres,
   lectura,
   videos = [],
+  seguido = [],
 }: {
   m: Minutaje;
   /** El tramo elegido (tiempo de juego); 0 → `m.fin` es el partido completo. */
@@ -138,6 +140,8 @@ export function MinutoPartido({
   lectura?: { texto: string; tendencia: boolean; remates: number | null };
   /** El Event Log de Opta de estos minutos, con su vídeo (`urlsTramoEnOpta`): uno por parte si el tramo cruza el descanso (09/12/2026). */
   videos?: { etiqueta: string; url: string }[];
+  /** El vídeo seguido del tramo (09/12/2026, components/data/VideoTramo.tsx). */
+  seguido?: SegmentoTramo[];
 }) {
   const t = normalizaTramo(m, desde, hasta);
   const nuestro = m.p.nuestro ?? "L";
@@ -269,8 +273,9 @@ export function MinutoPartido({
               ) : null}
             </p>
           ) : null}
-          {videos.length ? (
-            <div className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+          {videos.length || seguido.length ? (
+            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+              <VerTramoSeguido segmentos={seguido} titulo={`${nombreTramo(m, t.desde, t.hasta)} · ${nombres.L} - ${nombres.V}`} />
               {videos.map((v) => (
                 <a
                   key={v.url}
