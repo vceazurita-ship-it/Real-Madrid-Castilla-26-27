@@ -277,13 +277,16 @@ async function horariosDelGrupo(ahora, apunta) {
   | entran: el Castilla sigue llegando por castilla:calendario.
   */
   if (!partidos.length) {
-    const respaldo = leeJson(path.join(RAIZ, ".cache", "rivals-informe-opta", "horarios.json"), null);
+    /* 09/12/2026: primero las horas de @Primera_RFEF (scripts/rfef-horarios.mjs), que llegan a la J17 y siguientes; después, la caché del informe de rivales. */
+    const rfef = leeJson(path.join(RAIZ, ".cache", "rfef-horarios", "horarios.json"), null)?.partidos ?? [];
+    const viejo = leeJson(path.join(RAIZ, ".cache", "rivals-informe-opta", "horarios.json"), null)?.partidos ?? [];
+    const respaldo = { partidos: [...rfef, ...viejo.filter((v) => !rfef.some((r) => r.jornada === v.jornada))] };
     const cerca = (respaldo?.partidos ?? []).filter((p) => {
       const t = madridAInstante(p.cuando);
       return Number.isFinite(t) && Math.abs(t - ahora) <= 6 * 86_400_000 && !/castilla/i.test(`${p.local} ${p.visitante}`);
     });
     for (const p of cerca) partidos.push({ cuando: p.cuando, local: p.local, visitante: p.visitante });
-    if (bloqueado || jornadas.length) apunta(`Directo de Opta: BeSoccer no deja leer la jornada; ${cerca.length ? `${cerca.length} partido(s) del grupo con la hora del informe de rivales` : "sólo el Castilla (el informe de rivales no tiene horas de estos días)"}.`);
+    if (bloqueado || jornadas.length) apunta(`Directo de Opta: BeSoccer no deja leer la jornada; ${cerca.length ? `${cerca.length} partido(s) del grupo con la hora de la RFEF o del informe de rivales` : "sólo el Castilla (ni la RFEF ni el informe de rivales tienen horas de estos días)"}.`);
   } else if (bloqueado) {
     apunta("Directo de Opta: BeSoccer no deja leer alguna jornada; sigo con las horas que sí ha dado.");
   }

@@ -292,22 +292,25 @@ async function principal() {
    */
   const sinSesion = resultados.some((r) => r.codigo === 3 || r.codigo === 4);
   if (!SOLO && !DIAS && !EN_SECO && !sinSesion) resultados.push(await abpExternos());
+  /* 09/12/2026: y las horas de los partidos de @Primera_RFEF (scripts/rfef-horarios.mjs). */
+  if (!SOLO && !DIAS && !EN_SECO && !sinSesion) resultados.push(await abpExternos("scripts/rfef-horarios.mjs", "Horarios RFEF", 15));
 
   console.log(`RESUMEN: ${resultados.map((r) => r.texto).join(" · ")}`);
 
   return resultados.find((r) => r.codigo !== 0 && !r.aparte)?.codigo ?? 0;
 }
 
-function abpExternos() {
+/** Un script aparte con el Chrome de X ya abierto (abp-externos.mjs por defecto; también rfef-horarios.mjs). */
+function abpExternos(script = "scripts/abp-externos.mjs", nombre = "ABP externos", plazoMin = 45) {
   return new Promise((resolve) => {
-    const hijo = spawn(process.execPath, [path.join(RAIZ, "scripts/abp-externos.mjs")], { cwd: RAIZ, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const hijo = spawn(process.execPath, [path.join(RAIZ, script)], { cwd: RAIZ, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let resumen = "";
     const linea = (l) => {
       if (!l.trim()) return;
       const r = l.match(/^RESUMEN:\s*(.+)$/)?.[1];
       if (r) resumen = r;
       /* Sus pasos no pisan los de las ideas en la barra de progreso de Ajustes. */
-      else console.log(l.startsWith("PASO:") ? `ABP externos · ${l.slice(5).trim()}` : l);
+      else console.log(l.startsWith("PASO:") ? `${nombre} · ${l.slice(5).trim()}` : l);
     };
     let resto = "";
     const recoge = (t) => {
@@ -321,15 +324,15 @@ function abpExternos() {
     const reloj = setTimeout(() => {
       if (process.platform === "win32" && hijo.pid) spawn("taskkill", ["/T", "/F", "/PID", String(hijo.pid)], { windowsHide: true });
       else hijo.kill();
-    }, 45 * 60_000);
+    }, plazoMin * 60_000);
     hijo.on("close", (codigo) => {
       clearTimeout(reloj);
       linea(resto);
-      resolve({ codigo: codigo ?? 1, aparte: true, texto: resumen || `ABP externos: ha salido con código ${codigo}` });
+      resolve({ codigo: codigo ?? 1, aparte: true, texto: resumen || `${nombre}: ha salido con código ${codigo}` });
     });
     hijo.on("error", (e) => {
       clearTimeout(reloj);
-      resolve({ codigo: 1, aparte: true, texto: `ABP externos: no arranca (${claro(e)})` });
+      resolve({ codigo: 1, aparte: true, texto: `${nombre}: no arranca (${claro(e)})` });
     });
   });
 }
