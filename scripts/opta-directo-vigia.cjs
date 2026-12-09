@@ -355,12 +355,85 @@ function leeCalendarioEquipo(html) {
 }
 const ligaOpta = (competicion) => (LIGA_OPTA.find(([re]) => re.test(competicion)) || [])[1] || "";
 
+/*
+| HORARIOS DE LAS WEBS OFICIALES (09/12/2026, el analista: «mejor las webs
+| oficiales de la liga o la federación»). Desde que BeSoccer bloquea, cada
+| equipo seguido sale también de lo que su competición publica en abierto:
+|   · UEFA (match.uefa.com, Champions): primer equipo, PSG y Arsenal.
+|   · Premier League (su API pública de partidos, el equipo 3): Arsenal.
+| LaLiga, Ligue 1 y Serie A no tienen una vía abierta (sus webs usan claves o
+| direcciones internas): esos partidos siguen saliendo de lo último leído.
+*/
+const OFICIALES = {
+  rm: { uefa: /^real madrid$/i },
+  psg: { uefa: /^paris/i },
+  arsenal: { uefa: /^arsenal$/i, premier: "3" },
+  como: {},
+};
+/** Un instante → "AAAA-MM-DDTHH:MM" en hora de Madrid. */
+const aMadrid = (t) => new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).replace(" ", "T").slice(0, 16);
+/** "2026-12-13 14:00:00" en hora de Londres → instante. */
+function londresAInstante(texto) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(texto ?? ""));
+  if (!m) return NaN;
+  const comoUtc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  const desfase = (t) => Date.parse(`${new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/London" }).replace(" ", "T")}Z`) - t;
+  return comoUtc - desfase(comoUtc - desfase(comoUtc));
+}
+async function partidosOficiales(registro, ahora) {
+  const de = OFICIALES[registro] ?? {};
+  const salida = [];
+  const pide = async (url) => {
+    const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (RMCF Castilla, horarios)" }, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
+    return r.json();
+  };
+  if (de.uefa) {
+    const dia = (t) => new Date(t).toISOString().slice(0, 10);
+    const anio = new Date(ahora).getUTCMonth() >= 6 ? new Date(ahora).getUTCFullYear() + 1 : new Date(ahora).getUTCFullYear();
+    const lista = await pide(`https://match.uefa.com/v5/matches?competitionId=1&seasonYear=${anio}&fromDate=${dia(ahora - 86_400_000)}&toDate=${dia(ahora + 14 * 86_400_000)}&limit=100&offset=0&order=ASC`);
+    for (const m of Array.isArray(lista) ? lista : []) {
+      const local = m.homeTeam?.internationalName ?? "";
+      const visitante = m.awayTeam?.internationalName ?? "";
+      const t = Date.parse(m.kickOffTime?.dateTime ?? "");
+      if (!Number.isFinite(t) || !(de.uefa.test(local) || de.uefa.test(visitante))) continue;
+      salida.push({ cuando: aMadrid(t), local, visitante, competicion: "Champions League", fuente: "uefa.com" });
+    }
+  }
+  if (de.premier) {
+    const anio = new Date(ahora).getUTCMonth() >= 6 ? new Date(ahora).getUTCFullYear() : new Date(ahora).getUTCFullYear() - 1;
+    const j = await pide(`https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v2/matches?competition=8&season=${anio}&team=${de.premier}&_limit=60`);
+    for (const m of j?.data ?? []) {
+      const t = londresAInstante(m.kickoff);
+      if (!Number.isFinite(t)) continue;
+      salida.push({ cuando: aMadrid(t), local: m.homeTeam?.name ?? "", visitante: m.awayTeam?.name ?? "", competicion: "Premier League", fuente: "premierleague.com" });
+    }
+  }
+  return salida;
+}
+/** Junta dos listas: si es el mismo partido (mismo día y uno de los dos equipos casa por nombre), manda la primera. */
+function juntaPartidos(primero, luego) {
+  const plano = (x) => String(x).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const mismo = (a, b) => a.cuando.slice(0, 10) === b.cuando.slice(0, 10) && [a.local, a.visitante].some((x) => [b.local, b.visitante].some((y) => plano(x).split(/\W+/).filter((w) => w.length > 3).some((w) => plano(y).includes(w))));
+  return [...primero, ...luego.filter((b) => !primero.some((a) => mismo(a, b)))].sort((a, b) => a.cuando.localeCompare(b.cuando));
+}
+
 async function partidosDe(seguido, ahora, apunta) {
   const fichero = path.join(CARPETA, `horarios-${seguido.registro}.json`);
   const guardado = leeJson(fichero, null);
   if (guardado && ahora - (guardado.leidoEn ?? 0) < HORARIOS_CADA_MS) return guardado.partidos ?? [];
   const { cuerpo, estado } = await traePagina(`https://es.besoccer.com/equipo/partidos/${seguido.slug}`);
-  const todos = estado === 200 ? leeCalendarioEquipo(cuerpo) : [];
+  const deBesoccer = estado === 200 ? leeCalendarioEquipo(cuerpo) : [];
+  /* Las webs oficiales (UEFA, Premier) mandan sobre BeSoccer en lo que dan; si fallan, se sigue sin ellas. */
+  let oficiales = [];
+  try {
+    oficiales = await partidosOficiales(seguido.registro, ahora);
+  } catch (error) {
+    apunta(`Directo de Opta: la web oficial no ha dado el calendario del ${seguido.nombre} (${error.message}).`);
+  }
+  /* Sin BeSoccer, lo que se leyó antes de él (la liga de cada uno) sigue valiendo hasta que pase. */
+  const previos = deBesoccer.length ? [] : (guardado?.partidos ?? []).filter((p) => !p.fuente);
+  const todos = juntaPartidos(oficiales, [...deBesoccer, ...previos]);
   /* Sólo los de los próximos días (y los de ayer, por si se reinicia en pleno partido). */
   const partidos = todos.filter((p) => {
     const t = madridAInstante(p.cuando);
@@ -368,12 +441,13 @@ async function partidosDe(seguido, ahora, apunta) {
   });
   if (!todos.length) {
     /* Revisión 29/11: sin lectura, se sigue con lo anterior y se reintenta en una hora (antes se perdía el partido de esa tarde). */
-    apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} en BeSoccer (${estado}); sigo con el anterior.`);
+    apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} (BeSoccer ${estado}, sin web oficial); sigo con el anterior.`);
     const anteriores = guardado?.partidos ?? [];
     guardaJson(fichero, { leidoEn: ahora - HORARIOS_CADA_MS + 3_600_000, partidos: anteriores });
     return anteriores;
   }
-  guardaJson(fichero, { leidoEn: todos.length ? ahora : ahora - HORARIOS_CADA_MS + 3_600_000, partidos });
+  /* Sin BeSoccer, se reintenta en una hora (la web oficial sola no trae la liga de todos). */
+  guardaJson(fichero, { leidoEn: deBesoccer.length ? ahora : ahora - HORARIOS_CADA_MS + 3_600_000, partidos });
   return partidos;
 }
 

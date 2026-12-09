@@ -217,7 +217,7 @@ for (const [jornada, p] of [...porJornada].sort((a, b) => a[0] - b[0])) {
 
 /* Las actualizaciones de texto posteriores a la imagen de su jornada, encima. */
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const plano = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const plano = (t) => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const casaArroba = (arroba, nombre) => plano(nombre).split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !["real", "club", "union", "deportiva"].includes(w)).some((w) => plano(arroba).includes(w));
 let retocados = 0;
 for (const r of retoques.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))) {
