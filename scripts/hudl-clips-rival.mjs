@@ -50,7 +50,7 @@ require("./cargador-ts.cjs");
 
 const b2 = require("./b2.cjs");
 const { prioridades } = require("./goles-prioridad.cjs");
-const { CLAVE_HUDL_CLIPS, leeTituloLista, normalizaDocHudl } = require("../lib/hudl-clips.ts");
+const { CLAVE_HUDL_CLIPS, MAX_SEGUNDOS_VIDEO_JUGADOR, esDelEquipo, leeTituloLista, leeTituloVideo, normalizaDocHudl } = require("../lib/hudl-clips.ts");
 
 const ejecuta = promisify(execFile);
 
@@ -116,6 +116,13 @@ const guarda = async () => {
     const tengo = new Set(mia.clips.map((c) => c.id));
 
     for (const c of suya.clips) if (!tengo.has(c.id)) mia.clips.push(c);
+  }
+
+  /* Los vídeos de jugador (versión 2): lo que la otra pasada ya bajó y aquí aún no. */
+  for (const [id, suyo] of Object.entries(otro.videos ?? {})) {
+    const mio = doc.videos?.[id];
+
+    if (mio && !mio.url && suyo.url && suyo.actualizada === mio.actualizada) doc.videos[id] = { ...mio, url: suyo.url, ruta: suyo.ruta, bytes: suyo.bytes, bajadaEn: suyo.bajadaEn };
   }
 
   await guardaDoc(CLAVE_HUDL_CLIPS, "hudl", doc);
@@ -346,6 +353,91 @@ try {
     await guarda();
   }
 
+  /* ---------- versión 2: el vídeo de un jugador rival (09/12/2026) ---------- */
+
+  const hoyDia = new Date().toISOString().slice(0, 10);
+  /** ¿Se ha jugado ya contra ese rival después de subir el vídeo? Entonces sobra en B2. */
+  const jugadoTras = (v) =>
+    (docs["castilla:calendario"]?.partidos ?? []).find((p) => {
+      const dia = String(p.cuando ?? "").slice(0, 10);
+
+      if (!dia || dia >= hoyDia || dia < String(v.subidoEn ?? "").slice(0, 10)) return false;
+
+      const otro = /castilla/i.test(String(p.local)) ? p.visitante : p.local;
+
+      return otro && esDelEquipo(v, String(otro));
+    });
+
+  const videos = items
+    .filter((x) => x?.__typename === "VideoItem" && !x.deletedAt && (!x.status || x.status === "Ready"))
+    .filter((x) => Number(x.durationMs) > 0 && Number(x.durationMs) / 1000 <= MAX_SEGUNDOS_VIDEO_JUGADOR)
+    .map((x) => ({ x, partes: leeTituloVideo(x.title) }))
+    .filter(({ partes }) => partes)
+    .filter(({ x }) => !SOLO || String(x.title).toLowerCase().includes(SOLO.toLowerCase()));
+
+  doc.videos ??= {};
+
+  for (const { x, partes } of videos) {
+    const ya = doc.videos[x.id];
+
+    doc.videos[x.id] = { ...(ya ?? {}), titulo: String(x.title).trim(), ...partes, subidoEn: x.uploadedAt ?? x.createdAt, segundos: Math.round(Number(x.durationMs) / 1000), actualizada: ya?.actualizada };
+  }
+
+  /* Los que ya no están en Hudl (borrados o renombrados): fuera de B2 y del documento. */
+  if (!SOLO) {
+    const vivos = new Set(videos.map(({ x }) => x.id));
+
+    for (const [id, v] of Object.entries(doc.videos)) {
+      if (vivos.has(id)) continue;
+      if (v.ruta && !SECO) await b2.borraVersiones(v.ruta, { todas: true }).catch(() => null);
+      delete doc.videos[id];
+    }
+  }
+
+  let videosNuevos = 0;
+  let retirados = 0;
+
+  console.log(`PASO: 3/4 · Vídeos de jugador (versión 2): ${videos.length} en Hudl`);
+
+  for (const { x } of videos) {
+    const v = doc.videos[x.id];
+    const partido = jugadoTras(v);
+
+    if (partido) {
+      if (v.ruta && !SECO) await b2.borraVersiones(v.ruta, { todas: true }).catch(() => null);
+      if (v.url) retirados++;
+      doc.videos[x.id] = { ...v, url: undefined, ruta: undefined, bytes: undefined, actualizada: x.updatedAt, retirado: String(partido.cuando).slice(0, 10) };
+      continue;
+    }
+
+    if (v.url && v.actualizada === x.updatedAt) continue;
+
+    const ruta = `privado/hudl-jugador/${x.internalId ?? interno(x.id)}.mp4`;
+    const fichero = path.join(tmp, `v-${x.internalId ?? interno(x.id)}.mp4`);
+
+    try {
+      await bajaVideo(x, fichero);
+
+      const datos = fs.readFileSync(fichero);
+      const url = await b2.sube(ruta, datos, "video/mp4");
+
+      fs.rmSync(fichero, { force: true });
+      /* Si se rehízo (cambió en Hudl), la versión anterior sobra ya. */
+      if (v.ruta === ruta) await b2.borraVersiones(ruta).catch(() => null);
+      doc.videos[x.id] = { ...v, url, ruta, bytes: datos.length, actualizada: x.updatedAt, bajadaEn: new Date().toISOString(), retirado: undefined };
+      videosNuevos++;
+      console.log(`  ${v.titulo} (${Math.round(v.segundos / 60)} min, ${(datos.length / 1e6).toFixed(1)} MB)`);
+    } catch (error) {
+      fallos++;
+      console.log(`  ${v.titulo}: FALLO ${String(error.message).split("\n")[0].slice(0, 140)}`);
+    } finally {
+      fs.rmSync(fichero, { force: true });
+      fs.rmSync(`${fichero}.crudo.mp4`, { force: true });
+    }
+
+    await guarda();
+  }
+
   console.log("PASO: 4/4 · Guardar");
   await guarda();
 
@@ -353,7 +445,9 @@ try {
   const bajados = todas.reduce((s, x) => s + x.clips.length, 0);
   const enHudl = todas.reduce((s, x) => s + x.enHudl, 0);
 
-  textoFinal = `${hechos} clips nuevos de Hudl${fallos ? ` (${fallos} fallos)` : ""}; ${todas.length} listas de jugador rival, ${bajados} de ${enHudl} clips en la app${SECO ? " (en seco: documento sin escribir)" : ""}`;
+  const conVideo = Object.values(doc.videos ?? {}).filter((v) => v.url).length;
+
+  textoFinal = `${hechos} clips nuevos de Hudl${fallos ? ` (${fallos} fallos)` : ""}; ${todas.length} listas de jugador rival, ${bajados} de ${enHudl} clips en la app; vídeos de jugador (versión 2): ${videosNuevos} nuevos, ${conVideo} en la app${retirados ? `, ${retirados} retirados tras jugar` : ""}${SECO ? " (en seco: documento sin escribir)" : ""}`;
 
   if (SECO) console.log(JSON.stringify(doc, null, 1).slice(0, 4000));
 } catch (error) {
@@ -368,6 +462,66 @@ try {
 }
 
 await fin(codigoFinal, textoFinal);
+
+/* ---------- un vídeo entero (versión 2) ---------- */
+
+/**
+ * Baja un vídeo suelto de Hudl a mp4 de 720p (09/12/2026). La biblioteca da
+ * su mp4 (`downloadUri`) y su HLS (`playbackUrl`, sin cookie si
+ * `requiresCookieAuth` es falso): primero el mp4 desde Node; si no abre, desde
+ * la página; si tampoco, ffmpeg contra el HLS.
+ */
+async function bajaVideo(item, fichero) {
+  const crudo = `${fichero}.crudo.mp4`;
+  let origen = null;
+
+  if (item.downloadUri) {
+    const r = await fetch(item.downloadUri).catch(() => null);
+
+    if (r?.ok) {
+      fs.writeFileSync(crudo, Buffer.from(await r.arrayBuffer()));
+      origen = crudo;
+    } else {
+      const cab = await cabecerasPara(nav, item.downloadUri).catch(() => null);
+      const r2 = cab ? await fetch(item.downloadUri, { headers: cab }).catch(() => null) : null;
+
+      if (r2?.ok) {
+        fs.writeFileSync(crudo, Buffer.from(await r2.arrayBuffer()));
+        origen = crudo;
+      }
+    }
+  }
+
+  /* El HLS: la variante de 720 (la maestra empieza por la de 1080 y ffmpeg cogería esa). */
+  if (!origen && item.playbackUrl) {
+    origen = item.playbackUrl;
+    const m = await fetch(item.playbackUrl).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+    const lineas = m.split(/\r?\n/);
+    const i = lineas.findIndex((l) => /^#EXT-X-STREAM-INF:.*RESOLUTION=\d+x720\b/.test(l));
+
+    if (i >= 0 && lineas[i + 1] && !lineas[i + 1].startsWith("#")) origen = new URL(lineas[i + 1].trim(), item.playbackUrl).href;
+  }
+  if (!origen) throw new Error("Hudl no da el vídeo");
+
+  try {
+    await ejecuta(FFMPEG, [
+      "-y", "-loglevel", "error",
+      "-i", origen,
+      "-map", "0:v:0", "-map", "0:a:0?",
+      "-vf", "scale=-2:'min(720,ih)'",
+      "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+      "-movflags", "+faststart",
+      fichero,
+    ], { windowsHide: true, timeout: 1_800_000 });
+  } finally {
+    fs.rmSync(crudo, { force: true });
+  }
+
+  const dura = Number(item.durationMs) / 1000;
+
+  if (!(await corteValido(fichero, dura))) throw new Error("el vídeo no ha salido bien");
+}
 
 /* ---------- un clip ---------- */
 

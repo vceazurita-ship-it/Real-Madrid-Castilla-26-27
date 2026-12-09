@@ -236,8 +236,13 @@ const BOTON =
 const BOTON_SUAVE =
   "inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[13px] font-medium text-white/75 transition hover:border-[#C8A96B] hover:text-white disabled:opacity-50";
 
+/** El documento de Hudl (listas y vídeos de jugador), compartido con quien lo pida: se relee al acabar un «Pedir a Hudl». */
+export function useDocHudl() {
+  return useAlmacenHudl().doc;
+}
+
 /** «Bajando de Hudl… 3/12» o «Pedir a Hudl». */
-function BotonPedir({ faltan }: { faltan: number }) {
+export function BotonPedir({ faltan }: { faltan: number }) {
   const { pedido } = useAlmacenHudl();
 
   if (pedido) {

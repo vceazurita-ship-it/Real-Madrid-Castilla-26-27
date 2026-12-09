@@ -49,7 +49,45 @@ export type ListaHudl = {
   clips: ClipHudl[];
 };
 
-export type DocHudlClips = { listas: Record<string, ListaHudl>; actualizado?: string };
+/**
+ * VERSIÓN 2 DEL VÍDEO DE UN JUGADOR RIVAL (09/12/2026).
+ *
+ * El analista: «quiero poder dejar un vídeo en Hudl individual de algunos
+ * jugadores rivales y que los añadas como versión 2 de los clips individuales
+ * rivales; siempre irán con el nombre del rival y su nombre o algo parecido».
+ * Es un VÍDEO suelto (VideoItem) de la biblioteca, no una lista, con el mismo
+ * título que las listas («ZARAGOZA - SOBERÓN», «Zaragoza_Soberón v2»…). Los
+ * partidos de la liga también se llaman «ZARAGOZA - AGUILAS»: sólo cuentan los
+ * de 20 minutos o menos. scripts/hudl-clips-rival.mjs lo baja a 720p y lo sube
+ * a `privado/hudl-jugador/` de B2 (sólo administrador, como la versión 1);
+ * /laboratorio/jugadores-rival lo enseña junto al de Opta. Rota como los del
+ * rival: jugado el partido contra ese rival, se borra de B2.
+ */
+export type VideoHudl = {
+  /** Tal cual está en Hudl. */
+  titulo: string;
+  rival: string;
+  dorsal?: string;
+  nombre?: string;
+  /** `updatedAt` del vídeo en Hudl: si cambia, se vuelve a bajar. */
+  actualizada?: string;
+  /** Cuándo se subió a Hudl (para saber si el partido contra ese rival ya se jugó después). */
+  subidoEn?: string;
+  segundos: number;
+  url?: string;
+  ruta?: string;
+  bytes?: number;
+  bajadaEn?: string;
+  /** Ya no está en B2 (jugado el partido): no se vuelve a bajar mientras no cambie en Hudl. */
+  retirado?: string;
+};
+
+export type VideoConId = VideoHudl & { id: string };
+
+/** Más largo que esto es un partido, no el vídeo de un jugador. */
+export const MAX_SEGUNDOS_VIDEO_JUGADOR = 20 * 60;
+
+export type DocHudlClips = { listas: Record<string, ListaHudl>; videos?: Record<string, VideoHudl>; actualizado?: string };
 
 /* Lo que va detrás del guion: «23», «FLAKUS», «23 FLAKUS», «MANU JUSTO», «A. YOLDI». */
 const TRAS_GUION = /^(?:(\d{1,2})\s*)?([\p{L}][\p{L}.' -]{0,40})?$/u;
@@ -82,6 +120,31 @@ export function leeTituloLista(titulo: string): { rival: string; dorsal?: string
   if (/castilla|real madrid|^rm\b|\brmc?$/i.test(`${rival} | ${nombre ?? ""}`)) return null;
 
   return { rival, ...(m[1] ? { dorsal: String(Number(m[1])) } : {}), ...(nombre ? { nombre } : {}) };
+}
+
+/**
+ * El título de un vídeo suelto de jugador: el de las listas y «algo parecido»
+ * (09/12/2026): «ZARAGOZA_SOBERON», «Zaragoza-Soberón», «ZARAGOZA · SOBERÓN»,
+ * con o sin «v2» / «versión 2» al final.
+ */
+export function leeTituloVideo(titulo: string) {
+  let t = String(titulo ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\s_-]*\(?\s*v(?:ersi[oó]n)?\.?\s*2\s*\)?$/i, "")
+    .trim();
+
+  if (!/\s[-–]\s/.test(t)) t = t.replace(/\s*[-–_·:|]\s*/, " - ");
+
+  return leeTituloLista(t);
+}
+
+/** Los vídeos de jugador de un rival que se pueden ver, el más reciente primero. */
+export function videosDelEquipo(doc: DocHudlClips | null | undefined, equipo: string): VideoConId[] {
+  return Object.entries(doc?.videos ?? {})
+    .filter(([, v]) => v.url && esDelEquipo(v, equipo))
+    .map(([id, v]) => ({ id, ...v }))
+    .sort((a, b) => String(b.subidoEn ?? "").localeCompare(String(a.subidoEn ?? "")));
 }
 
 /* Cómo lo escribe el analista en Hudl y cómo se llama en la hoja. */
@@ -133,7 +196,7 @@ function casaNombre(nombreLista: string, nombresJugador: string[]) {
  * número, por dorsal; si trae los dos y el nombre casa a varios, el dorsal
  * decide.
  */
-export function listasDelJugador(listas: ListaConId[], jugador: { nombres: string[]; dorsal?: string | number | null }, plantilla?: { nombres: string[]; dorsal?: string | number | null }[]) {
+export function listasDelJugador<T extends { nombre?: string; dorsal?: string }>(listas: T[], jugador: { nombres: string[]; dorsal?: string | number | null }, plantilla?: { nombres: string[]; dorsal?: string | number | null }[]) {
   const dorsal = String(jugador.dorsal ?? "").trim().replace(/^0+(?=\d)/, "");
 
   return listas.filter((l) => {
@@ -184,9 +247,9 @@ export function pesoLegible(bytes: number) {
 
 /** Normaliza lo que venga del documento (puede no existir todavía). */
 export function normalizaDocHudl(valor: unknown): DocHudlClips {
-  const listas = (valor as DocHudlClips | null)?.listas;
+  if (!valor || typeof valor !== "object") return { listas: {}, videos: {} };
 
-  if (!listas || typeof listas !== "object") return { listas: {} };
+  const listas = (valor as DocHudlClips).listas && typeof (valor as DocHudlClips).listas === "object" ? (valor as DocHudlClips).listas : {};
 
   const limpias: Record<string, ListaHudl> = {};
 
@@ -196,5 +259,9 @@ export function normalizaDocHudl(valor: unknown): DocHudlClips {
     limpias[id] = { ...l, enHudl: Number(l.enHudl) || 0, clips: Array.isArray(l.clips) ? l.clips.filter((c) => c?.url) : [] };
   }
 
-  return { listas: limpias, actualizado: (valor as DocHudlClips).actualizado };
+  const videos: Record<string, VideoHudl> = {};
+
+  for (const [id, v] of Object.entries((valor as DocHudlClips).videos ?? {})) if (v && typeof v === "object" && v.titulo && v.rival) videos[id] = { ...v, segundos: Number(v.segundos) || 0 };
+
+  return { listas: limpias, videos, actualizado: (valor as DocHudlClips).actualizado };
 }

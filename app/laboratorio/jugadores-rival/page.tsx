@@ -29,6 +29,16 @@
  *   lista del rival, con el título «Equipo - dorsal Nombre» y el enlace en su
  *   ficha de Plantillas rivales.
  *
+ * VERSIÓN 2, EL VÍDEO QUE EL ANALISTA DEJA EN HUDL (09/12/2026, «quiero poder
+ * dejar un vídeo en Hudl individual de algunos jugadores rivales y que los
+ * añadas como versión 2»): un vídeo suelto de la biblioteca de Hudl titulado
+ * «RIVAL - JUGADOR» (o parecido: guion bajo, sin espacios, con «v2»), de 20
+ * minutos o menos. Lo baja scripts/hudl-clips-rival.mjs (cada noche y con
+ * «Pedir a Hudl») a `privado/hudl-jugador/`; aquí la tarjeta del jugador
+ * lleva «Versión 1 · Opta» y «Versión 2 · Hudl» (la 2, por defecto). Si el
+ * nombre no casa con nadie del rival, o el rival no tiene versión 1, sale su
+ * tarjeta sola. Jugado el partido contra ese rival, se borra de B2.
+ *
  * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-jugador
  * y /api/opta/clips-edicion) y en /api/video (la carpeta `privado/` sólo para
  * el administrador).
@@ -45,6 +55,9 @@ import { EditorClips } from "@/components/laboratorio/EditorClips";
 import { SubirYoutubeRival } from "@/components/laboratorio/SubirYoutubeRival";
 import { claveCorte, faltaMarcar, listaDeTrabajo, montajePendiente, normalizaDocEdicion, type DocEdicionClips, type EdicionClips, type SubidaYoutube } from "@/lib/clips-edicion";
 import { cortesBaseJugador, minutoDe, type ClipsJugador, type CorteJugador, type DocClipsJugador } from "@/lib/opta-clips-jugador";
+import { BotonPedir, useDocHudl } from "@/components/rivals/ClipsDeHudl";
+import { esDelEquipo, listasDelJugador, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
+import { desnuda } from "@/lib/rivals/youtube-listas";
 
 /* Un color por fortaleza, el mismo en la barra, la etiqueta y el corte. */
 const COLOR: Record<string, string> = {
@@ -97,6 +110,48 @@ function capitulosDe(j: ClipsJugador, cortes: CorteJugador[]): Capitulo[] {
 }
 
 const fechaCorta = (iso: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
+const duracion = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const enLaWeb = (url: string) => url.replace(/^https?:\/\/[^/]+/, "");
+
+/** El nombre del vídeo de Hudl, como lo escribió el analista: «9 SOBERÓN» → «Soberón (9)». */
+const nombreHudl = (v: VideoConId) => {
+  const n = (v.nombre ?? "").toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+  return n ? `${n}${v.dorsal ? ` (${v.dorsal})` : ""}` : `Dorsal ${v.dorsal}`;
+};
+
+/** El vídeo de Hudl (versión 2): el vídeo y su subida al canal. */
+function VideoVersion2({ v, nombre, equipo, subido, onSubido }: { v: VideoConId; nombre: string; equipo: string; subido?: SubidaYoutube; onSubido: (s: Omit<SubidaYoutube, "en">) => void }) {
+  return (
+    <>
+      <div className="relative mx-4 mt-3 overflow-hidden rounded-xl border border-white/10 bg-black">
+        <video src={enLaWeb(v.url ?? "")} controls preload="metadata" playsInline className="aspect-video w-full" />
+      </div>
+      <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4 pb-4">
+        {v.ruta && <SubirYoutubeRival nombre={nombre} equipo={equipo} ruta={v.ruta} segundos={v.segundos} subido={subido} onSubido={onSubido} />}
+        <span className="text-[11.5px] text-white/55">
+          Tu vídeo de Hudl «{v.titulo}»{v.subidoEn ? `, subido el ${fechaCorta(v.subidoEn)}` : ""}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** La tarjeta de un vídeo de Hudl que no tiene versión 1 (o cuyo nombre no casa con nadie del rival). */
+function TarjetaSoloHudl({ v, equipo, escudo, subido, onSubido }: { v: VideoConId; equipo: string; escudo: string | null; subido?: SubidaYoutube; onSubido: (s: Omit<SubidaYoutube, "en">) => void }) {
+  return (
+    <article className="relative min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.015]">
+      <header className="relative flex items-center gap-3 px-4 pt-4">
+        {escudo ? <img src={escudo} alt="" className="h-9 w-9 shrink-0 object-contain" /> : null}
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-black tracking-tight text-white">{nombreHudl(v)}</h3>
+          <p className="text-[12px] text-white/55">{equipo} · versión 2 · Hudl</p>
+        </div>
+        {v.segundos ? <span className="ml-auto shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] tabular-nums text-white/70">{duracion(v.segundos)}</span> : null}
+      </header>
+      <VideoVersion2 v={v} nombre={nombreHudl(v)} equipo={equipo} subido={subido} onSubido={onSubido} />
+    </article>
+  );
+}
 
 function Tarjeta({
   j,
@@ -104,13 +159,23 @@ function Tarjeta({
   edicion,
   onEditar,
   onSubido,
+  v2,
+  subidoV2,
+  onSubidoV2,
 }: {
   j: ClipsJugador;
   escudo: string | null;
   edicion: EdicionClips | null;
   onEditar: () => void;
   onSubido: (s: Omit<SubidaYoutube, "en">) => void;
+  /** Su vídeo de Hudl (versión 2), si el analista lo ha dejado. */
+  v2?: VideoConId | null;
+  subidoV2?: SubidaYoutube;
+  onSubidoV2: (s: Omit<SubidaYoutube, "en">) => void;
 }) {
+  /* La versión 2 es la del analista: sale primero cuando la hay. */
+  const [elegida, setElegida] = useState<1 | 2>(2);
+  const version = v2 && (elegida === 2 || !j.url) ? 2 : 1;
   /* Lo que falta por marcar, contado sobre lo que va a montarse (la edición si la hay). */
   const pendientesDeMarca = useMemo(() => faltaMarcar(listaDeTrabajo(cortesBaseJugador(j), edicion)).length, [j, edicion]);
   const montando = montajePendiente(edicion, j.montaje);
@@ -157,10 +222,8 @@ function Tarjeta({
             {j.minutos ? ` · ${j.minutos}' en la temporada` : ""}
           </p>
         </div>
-        {j.segundos ? (
-          <span className="ml-auto shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] tabular-nums text-white/70">
-            {Math.floor(j.segundos / 60)}:{String(j.segundos % 60).padStart(2, "0")}
-          </span>
+        {(version === 2 ? v2?.segundos : j.segundos) ? (
+          <span className="ml-auto shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] tabular-nums text-white/70">{duracion((version === 2 ? v2?.segundos : j.segundos) ?? 0)}</span>
         ) : null}
       </header>
 
@@ -206,7 +269,28 @@ function Tarjeta({
         </section>
       )}
 
-      {j.url ? (
+      {/* Versión 1 (Opta, montada por la app) y versión 2 (el vídeo del analista en Hudl). */}
+      {v2 && (
+        <div role="tablist" aria-label="Versión del vídeo" className="relative mx-4 mt-3 inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
+          {([1, 2] as const).map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="tab"
+              aria-selected={version === n}
+              disabled={n === 1 && !j.url}
+              onClick={() => setElegida(n)}
+              className={`min-h-9 rounded-lg px-3 text-[12px] font-semibold transition disabled:opacity-40 ${version === n ? "bg-[#C8A96B]/20 text-white" : "text-white/65 hover:text-white"}`}
+            >
+              {n === 1 ? "Versión 1 · Opta" : "Versión 2 · Hudl"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {version === 2 && v2 ? (
+        <VideoVersion2 v={v2} nombre={j.nombre} equipo={j.equipo} subido={subidoV2} onSubido={onSubidoV2} />
+      ) : j.url ? (
         <>
           <div className="relative mx-4 mt-3 overflow-hidden rounded-xl border border-white/10 bg-black">
             <video ref={video} src={j.url.replace(/^https?:\/\/[^/]+/, "")} controls preload="metadata" playsInline className="aspect-video w-full" onTimeUpdate={alAvanzar} />
@@ -315,15 +399,40 @@ export default function JugadoresRivalPage() {
     }
   };
 
-  /* Los equipos por cuándo se revisaron (el próximo rival suele ir primero en la pasada). */
-  const equipos = useMemo(() => (doc ? Object.entries(doc.equipos).map(([teamId, e]) => ({ teamId, ...e })) : []), [doc]);
+  /* Los vídeos de jugador que el analista deja en Hudl (versión 2, 09/12/2026). */
+  const docHudl = useDocHudl();
+
+  /* Los equipos por cuándo se revisaron (el próximo rival suele ir primero en la pasada); detrás, los que sólo tienen vídeo de Hudl. */
+  const equipos = useMemo(() => {
+    const deOpta = doc ? Object.entries(doc.equipos).map(([teamId, e]) => ({ teamId, ...e })) : [];
+    const soloHudl = new Map<string, (typeof deOpta)[number]>();
+    for (const v of Object.values(docHudl?.videos ?? {})) {
+      if (!v.url || deOpta.some((e) => esDelEquipo(v, e.nombre))) continue;
+      const clave = `hudl:${desnuda(v.rival)}`;
+      if (!soloHudl.has(clave)) soloHudl.set(clave, { teamId: clave, nombre: v.rival, jugadores: [], partidos: [] } as unknown as (typeof deOpta)[number]);
+    }
+    return [...deOpta, ...soloHudl.values()];
+  }, [doc, docHudl]);
   const elegido = equipos.find((e) => e.teamId === equipo) ?? equipos[0];
 
   const jugadores = useMemo(() => {
-    if (!doc || !elegido) return { con: [] as { id: string; j: ClipsJugador }[], sin: [] as ClipsJugador[] };
-    const suyos = elegido.jugadores.map((id) => ({ id, j: doc.jugadores[id] })).filter((x) => x.j);
-    return { con: suyos.filter((x) => x.j.url), sin: suyos.filter((x) => !x.j.url).map((x) => x.j) };
-  }, [doc, elegido]);
+    const nada = { con: [] as { id: string; j: ClipsJugador; v2: VideoConId | null }[], sin: [] as ClipsJugador[], sueltos: [] as VideoConId[] };
+    if (!elegido) return nada;
+    const suyos = doc ? elegido.jugadores.map((id) => ({ id, j: doc.jugadores[id] })).filter((x) => x.j) : [];
+    const videos = videosDelEquipo(docHudl, elegido.nombre);
+    const plantilla = suyos.map((x) => ({ nombres: [x.j.nombre] }));
+    const usados = new Set<string>();
+    const conV2 = suyos.map((x) => {
+      const v2 = listasDelJugador(videos, { nombres: [x.j.nombre] }, plantilla)[0] ?? null;
+      if (v2) usados.add(v2.id);
+      return { ...x, v2 };
+    });
+    return {
+      con: conV2.filter((x) => x.j.url || x.v2),
+      sin: conV2.filter((x) => !x.j.url && !x.v2).map((x) => x.j),
+      sueltos: videos.filter((v) => !usados.has(v.id)),
+    };
+  }, [doc, docHudl, elegido]);
 
   /* El editor: los cortes del vídeo montado y dónde empieza cada uno en él (carátula y portada delante). */
   const abierto = editando && doc?.jugadores[editando] ? doc.jugadores[editando] : null;
@@ -354,7 +463,7 @@ export default function JugadoresRivalPage() {
 
             {error && <p className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
             {!doc && !error && <div className="mt-6 h-40 animate-pulse rounded-2xl bg-white/[0.05]" />}
-            {doc && !equipos.length && (
+            {doc && !equipos.length && docHudl && (
               <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
                 Todavía no hay vídeos: se montan la noche del lunes para el rival de la próxima jornada (o a mano con <code>node scripts/opta-clips-jugador.mjs</code>).
               </p>
@@ -384,16 +493,19 @@ export default function JugadoresRivalPage() {
 
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/55">
                   <span className="inline-flex items-center gap-1.5">
-                    <Film className="h-3.5 w-3.5" /> {jugadores.con.length} vídeos
+                    <Film className="h-3.5 w-3.5" /> {jugadores.con.length + jugadores.sueltos.length} jugadores con vídeo
+                    {jugadores.con.some((x) => x.v2) || jugadores.sueltos.length ? ` · ${jugadores.con.filter((x) => x.v2).length + jugadores.sueltos.length} con versión 2 de Hudl` : ""}
                   </span>
-                  <span>
-                    Últimos partidos: {elegido.partidos.map((p) => `${p.rival} (${fechaCorta(p.fecha)})`).join(" · ")}
+                  {elegido.partidos.length > 0 && <span>Últimos partidos: {elegido.partidos.map((p) => `${p.rival} (${fechaCorta(p.fecha)})`).join(" · ")}</span>}
+                  {doc?.actualizado && elegido.jugadores.length > 0 && <span>Montado el {new Date(doc.actualizado).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
+                  <span className="ml-auto inline-flex items-center gap-2">
+                    <span className="max-sm:hidden">Versión 2: un vídeo en Hudl titulado «RIVAL - JUGADOR»</span>
+                    <BotonPedir faltan={0} />
                   </span>
-                  {doc?.actualizado && <span>Montado el {new Date(doc.actualizado).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
                 </div>
 
                 <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-                  {jugadores.con.map(({ id, j }) => (
+                  {jugadores.con.map(({ id, j, v2 }) => (
                     <Tarjeta
                       key={id}
                       j={j}
@@ -401,6 +513,19 @@ export default function JugadoresRivalPage() {
                       edicion={ediciones.jugadores[id] ?? null}
                       onEditar={() => setEditando(id)}
                       onSubido={(s) => void apuntaSubida(id, s)}
+                      v2={v2}
+                      subidoV2={v2 ? ediciones.jugadores[`hudl:${v2.id}`]?.youtube : undefined}
+                      onSubidoV2={(s) => v2 && void apuntaSubida(`hudl:${v2.id}`, s)}
+                    />
+                  ))}
+                  {jugadores.sueltos.map((v) => (
+                    <TarjetaSoloHudl
+                      key={v.id}
+                      v={v}
+                      equipo={elegido.nombre}
+                      escudo={escudoDe(elegido.nombre)}
+                      subido={ediciones.jugadores[`hudl:${v.id}`]?.youtube}
+                      onSubido={(s) => void apuntaSubida(`hudl:${v.id}`, s)}
                     />
                   ))}
                 </div>
