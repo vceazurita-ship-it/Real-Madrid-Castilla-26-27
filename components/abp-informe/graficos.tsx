@@ -57,7 +57,7 @@ export type PasoEmbudo = { etiqueta: string; n: number };
 export function Embudo({ columnas }: { columnas: { titulo: string; color: string; pasos: PasoEmbudo[] }[] }) {
   const max = Math.max(1, ...columnas.map((c) => c.pasos[0]?.n ?? 0));
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className={`grid min-w-0 grid-cols-1 gap-4 ${columnas.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
       {columnas.map((c) => (
         <div key={c.titulo} className="min-w-0">
           <p className="fuente-club text-[15px] font-semibold uppercase tracking-wide" style={{ color: c.color }}>
@@ -307,6 +307,8 @@ export const nombreCaida = (z: string) => NOMBRE_CAIDA[z as ZonaCaida] ?? z;
 
 const FORMA_TIPO = { faltaTiro: "triangulo", faltaCentro: "punto", faltaCorta: "cuadrado" } as const;
 const COLOR_TIPO = { faltaTiro: C.tiro, faltaCentro: C.directo, faltaCorta: C.corto } as const;
+/* 10/12/2026: la falta en corto que acaba en centro al área, en rosa (la que no, turquesa). */
+const colorFalta = (a: AccionAbp) => (a.tipo === "faltaCorta" && a.salida === "centro" ? C.cortoCentro : COLOR_TIPO[a.tipo as keyof typeof COLOR_TIPO]);
 
 function Marca({ x, y, forma, color, r, hueca }: { x: number; y: number; forma: "punto" | "cuadrado" | "triangulo"; color: string; r: number; hueca?: boolean }) {
   const estilo = hueca ? { fill: C.fondo, stroke: color, strokeWidth: 4 } : { fill: color, stroke: C.fondo, strokeWidth: 3 };
@@ -320,7 +322,7 @@ export function MapaFaltas({ acciones, dato }: { acciones: AccionAbp[]; dato?: s
   const faltas = acciones.filter((a) => a.abp === "falta");
   const hitos = faltas
     .filter((a) => a.gol || a.aPuerta)
-    .map((a) => ({ id: a.id, x: sx(a.y), y: sy(a.x), r: 22, texto: `${apellido(a.remates[0]?.tirador ?? a.lanzador)}${a.gol ? " · gol" : ""}`, color: a.gol ? C.gol : COLOR_TIPO[a.tipo as keyof typeof COLOR_TIPO] }));
+    .map((a) => ({ id: a.id, x: sx(a.y), y: sy(a.x), r: 22, texto: `${apellido(a.remates[0]?.tirador ?? a.lanzador)}${a.gol ? " · gol" : ""}`, color: a.gol ? C.gol : colorFalta(a) }));
   return (
     <div className="min-w-0">
       <Dato texto={dato} />
@@ -330,8 +332,8 @@ export function MapaFaltas({ acciones, dato }: { acciones: AccionAbp[]; dato?: s
             const t = a.tipo as keyof typeof FORMA_TIPO;
             return (
               <g key={a.id}>
-                <title>{`${a.minuto}′ · ${a.rival} · ${a.lanzador}${a.rematado ? " · rematada" : ""}`}</title>
-                <Marca x={sx(a.y)} y={sy(a.x)} forma={FORMA_TIPO[t]} color={COLOR_TIPO[t]} r={a.rematado ? 22 : 16} hueca={!a.rematado} />
+                <title>{`${a.minuto}′ · ${a.rival} · ${a.lanzador}${a.salida === "centro" ? " · en corto y centro al área" : a.salida === "sinCentro" ? " · en corto sin centro" : ""}${a.rematado ? " · rematada" : ""}`}</title>
+                <Marca x={sx(a.y)} y={sy(a.x)} forma={FORMA_TIPO[t]} color={colorFalta(a)} r={a.rematado ? 22 : 16} hueca={!a.rematado} />
               </g>
             );
           })}
@@ -342,7 +344,12 @@ export function MapaFaltas({ acciones, dato }: { acciones: AccionAbp[]; dato?: s
         items={[
           { texto: "Tiro directo", muestra: <Muestra color={C.tiro} forma="triangulo" /> },
           { texto: "Centro al área", muestra: <Muestra color={C.directo} /> },
-          { texto: "En corto", muestra: <Muestra color={C.corto} forma="cuadrado" /> },
+          ...(faltas.some((a) => a.salida != null)
+            ? [
+                { texto: "En corto y centro al área", muestra: <Muestra color={C.cortoCentro} forma="cuadrado" /> },
+                { texto: "En corto sin centro", muestra: <Muestra color={C.corto} forma="cuadrado" /> },
+              ]
+            : [{ texto: "En corto", muestra: <Muestra color={C.corto} forma="cuadrado" /> }]),
           { texto: "Hueca: sin remate · con nombre: a puerta o gol", muestra: <Muestra color={C.tinta(0.6)} hueca /> },
         ]}
       />
@@ -702,12 +709,15 @@ export function EstiloEquipos({ equipos, soloFiliales }: { equipos: ResumenEquip
           {lista.map((e, i) => {
             const x = 2 + i * ancho;
             const hc = altoBarras * e.pctCorto;
+            /* 10/12/2026: el corto, en dos: abajo sin centro (turquesa), encima con centro al área (rosa). */
+            const hcc = e.pctCortoCentro != null && e.corners.n ? altoBarras * (e.cortoCentro.n / e.corners.n) : 0;
             const viva = e.filial || e.nuestro;
             return (
               <g key={e.teamId}>
-                <title>{`${nombreEquipo(e.equipo)}: ${pct(e.pctCorto)} en corto (${e.corto.n} de ${e.corners.n})`}</title>
+                <title>{`${nombreEquipo(e.equipo)}: ${pct(e.pctCorto)} en corto (${e.corto.n} de ${e.corners.n})${e.pctCortoCentro != null ? `; ${e.cortoCentro.n} acaban en centro al área y ${e.cortoSinCentro.n} sin centro` : ""}`}</title>
                 <rect x={x + 0.5} y={top} width={Math.max(1, ancho - 1)} height={altoBarras - hc} style={{ fill: viva ? C.directo : C.tinta(0.12) }} />
                 <rect x={x + 0.5} y={base - hc} width={Math.max(1, ancho - 1)} height={hc} style={{ fill: viva ? C.corto : C.resto }} />
+                {hcc > 0 && <rect x={x + 0.5} y={base - hc} width={Math.max(1, ancho - 1)} height={hcc} style={{ fill: viva ? C.cortoCentro : C.tinta(0.3) }} />}
                 {e.nuestro && <rect x={x - 1} y={top - 1} width={ancho + 2} height={altoBarras + 2} style={{ fill: "none", stroke: C.oro, strokeWidth: 3 }} />}
               </g>
             );

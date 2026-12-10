@@ -29,7 +29,7 @@ require("./cargador-ts.cjs");
 const { aObjetos } = require("../lib/opta.ts");
 const { pistaDe, rematesDe, saquesDe, enArea } = require("../lib/opta-eventos.ts");
 
-const CLAVES = ["opta:abp-eventos", "opta:remates", "opta:partidos", "opta:castilla-eventos", "opta:jugadores", "opta:castilla", "castilla:calendario"];
+const CLAVES = ["opta:abp-eventos", "opta:remates", "opta:partidos", "opta:castilla-eventos", "opta:jugadores", "opta:castilla", "castilla:calendario", "opta:abp-centros"];
 const docs = await leeDocs(CLAVES);
 for (const k of CLAVES.slice(0, 4)) if (!docs[k]?.cols) throw new Error(`Falta ${k}`);
 
@@ -140,6 +140,7 @@ try {
     jugadores: docs["opta:jugadores"],
     castilla: docs["opta:castilla"],
     calendario,
+    abpCentros: docs["opta:abp-centros"],
   });
   const inf = informeDe(base, { jornada: null });
   const c = inf.nuestro;
@@ -149,6 +150,15 @@ try {
   console.log(`Faltas ofensivas ${c.faltas.n} (tiro directo ${c.faltaTiro.n}, centro ${c.faltaCentro.n}, corta ${c.faltaCorta.n})`);
   console.log(`Saques rematados ${c.todos.rematados} de ${c.todos.n} = ${(c.todos.pctRematado * 100).toFixed(1)} %`);
   console.log(`  córner corto ${c.corto.rematados}/${c.corto.n}, directo ${c.directo.rematados}/${c.directo.n}`);
+  /* 10/12/2026: el corto por cómo acaba (opta:abp-centros). */
+  if (base.hayCentros) {
+    console.log(`  corto y centro al área ${c.cortoCentro.rematados}/${c.cortoCentro.n} · corto sin centro ${c.cortoSinCentro.rematados}/${c.cortoSinCentro.n}`);
+    console.log(`  falta en corto y centro ${c.faltaCortaCentro.rematados}/${c.faltaCortaCentro.n} · falta en corto sin centro ${c.faltaCortaSinCentro.rematados}/${c.faltaCortaSinCentro.n}`);
+    const cat = inf.equipos.filter((e) => e.corto.n >= 10 && e.pctCortoCentro != null).map((e) => e.pctCortoCentro).sort((a, b) => a - b);
+    const tot = (f) => inf.equipos.reduce((s, e) => s + f(e), 0);
+    console.log(`  categoría: ${tot((e) => e.cortoCentro.n)} córners en corto con centro (${tot((e) => e.cortoCentro.rematados)} rematados) y ${tot((e) => e.cortoSinCentro.n)} sin centro (${tot((e) => e.cortoSinCentro.rematados)} rematados); mediana del % con centro ${cat.length ? (100 * cat[Math.floor(cat.length / 2)]).toFixed(0) : "-"} % (${cat.length} equipos)`);
+    console.log(`  categoría faltas en corto: ${tot((e) => e.faltaCortaCentro.n)} con centro (${tot((e) => e.faltaCortaCentro.rematados)} rematadas) y ${tot((e) => e.faltaCortaSinCentro.n)} sin centro (${tot((e) => e.faltaCortaSinCentro.rematados)} rematadas)`);
+  } else console.log("  (sin opta:abp-centros: el corto no se parte)");
   console.log(`xG ${c.todos.xG.toFixed(2)} → xG por saque ${c.todos.xGPorSaque.toFixed(3)}; por partido ${(c.todos.xG / c.partidos).toFixed(2)}`);
   console.log(`Goles ${c.todos.goles}`);
   console.log(`Transiciones del rival con remate (≤ 25 s): ${c.todos.transicionesConRemate} de ${c.todos.n} saques; xG concedido ${c.todos.xGConcedido.toFixed(2)}`);

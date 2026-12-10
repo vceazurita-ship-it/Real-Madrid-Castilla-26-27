@@ -72,6 +72,8 @@ export const DOCS_OPTA = {
   castillaEventos: "opta:castilla-eventos",
   /** Cada saque de córner, falta y banda de la categoría (abp = corner|falta|banda). */
   abpEventos: "opta:abp-eventos",
+  /** Los centros (q2 de Opta) dentro de la jugada de un córner o una falta: si el corto acabó en centro (10/12/2026). */
+  abpCentros: "opta:abp-centros",
   /** Cada equipo en cada partido por tramos de 5 minutos (tramo = minuto ÷ 5): xG, remates, toques en área, posesión… */
   momento: "opta:momento",
   /** Directo: `opta:directo:<partido>`, lo escribe el proceso de GitHub. */

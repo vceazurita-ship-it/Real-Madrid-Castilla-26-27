@@ -912,10 +912,17 @@ export const AYUDAS: AyudaDePagina[] = [
   {
     ruta: "/abp-informe",
     titulo: "Informe de ABP ofensivo",
-    resumen: "Nuestros córners y faltas a favor como informe: en corto o directos, dónde caen, quién remata y con qué peligro, qué nos cuestan en la transición del rival y cómo quedamos frente a las otras filiales y a la categoría. Por jornada o temporada, con PDF a elegir.",
+    resumen: "Nuestros córners y faltas a favor como informe: en corto (con centro al área o sin él) o directos, dónde caen, quién remata y con qué peligro, qué nos cuestan en la transición del rival y cómo quedamos frente a las otras filiales y a la categoría. Por jornada o temporada, con PDF a elegir.",
     origen: "Opta, evento a evento, de los 40 equipos de Primera RFEF (los dos grupos): opta:abp-eventos (cada córner y falta), opta:remates (cada remate con xG), opta:partidos (partidos jugados) y, sólo del Castilla, opta:castilla-eventos (despejes, recuperaciones y transiciones). Cada evento viene dos veces en Opta y se lee deduplicado (lib/opta-eventos.ts). La jornada de nuestros partidos sale del calendario de BeSoccer (castilla:calendario, ±2 días). Cuentas en lib/abp-informe/; umbrales medidos con scripts/abp-informe-medir.mjs. Cotejado: córners y córners con remate de los 40 equipos idénticos a Corners y CrnrsLeadingShot de Opta.",
-    revisada: "2026-12-07",
+    revisada: "2026-12-10",
     bloques: [
+      {
+        titulo: "Lo nuevo (10/12/2026): el corto, con centro o sin centro",
+        filas: [
+          { que: "Qué cambia", es: "Córner y falta jugados en corto se leen siempre en dos: «en corto y centro al área» (rosa) y «en corto sin centro» (turquesa: remate, combinación, conducción o pérdida sin balón al área). Va en todo el informe: el embudo y el cara a cara del córner, la tabla por lado, las faltas y su mapa, las de 35 m o menos, la tabla de saques (con dónde cae el centro), los lanzadores («en corto 6 (4 con centro)»), el coste en transiciones, la comparativa (nueva métrica «Córners en corto que acaban en centro» y columnas en la tabla de filiales), el estilo de cada equipo (la barra del corto en dos colores), los titulares y las órdenes de «Qué hacer» (también las de defender al rival)", cuenta: "Un corto acaba «en centro» si en su misma jugada (misma secuencia de Opta y 30 s como mucho) el equipo pone un pase que Opta marca como centro (opta:abp-centros) o un segundo saque de la jugada que cae en el área. opta:abp-centros lo baja scripts/opta-liga.mjs (los lunes, con todo lo de Opta; suelto con --solo-centros-abp). El cálculo, en lib/abp-informe/calcula.ts (salida de cada acción)" },
+          { que: "Órdenes nuevas", es: "Si el corto con centro remata claramente más que el corto sin centro (o al revés) y no es ya lo que más se hace: «El córner en corto, para acabar centrando al área» o «jugado sin centro». Lo mismo con la falta en corto. Del rival: si su corto casi siempre acaba en centro, cerrar el área; si casi nunca, vigilar la frontal y el pase atrás", cuenta: "Diferencia clara (intervalos de Wilson o 12 puntos) con 10 o más por lado; con menos de 25 en total, «tendencia». Objetivo: 60 % (umbral fijo de este informe)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026, noche): segunda ronda de jueces",
         filas: [

@@ -25,6 +25,10 @@
  *   falta es remate siempre e inflaba el porcentaje conjunto.
  * - Una orden sólo sale si su criterio de éxito HOY NO se cumple (jueces,
  *   07/12/2026: «más de la mitad dentro del área» ya se cumplía).
+ * - EL CORTO, POR CÓMO ACABA (10/12/2026, el analista: «MUY IMPORTANTE en
+ *   todo el análisis»): con opta:abp-centros, córner y falta en corto se
+ *   leen siempre en dos, «en corto y centro al área» y «en corto sin centro»,
+ *   en titulares y órdenes (propias y para defender al rival).
  *
  * Puro: sin React.
  */
@@ -203,17 +207,44 @@ function ordenes(inf: Informe): Orden[] {
     });
 
   /* 2. Corto frente a directo, si uno rinde claramente más. */
-  const { corto, directo } = r;
+  const { corto, directo, cortoCentro, cortoSinCentro } = r;
+  const partido = inf.hayCentros && corto.n > 0;
   const mejorCorto = corto.pctRematado > directo.pctRematado;
   const [a, b] = mejorCorto ? [corto, directo] : [directo, corto];
   if (diferenciaClara(corto.rematados, corto.n, directo.rematados, directo.n) && a.n / Math.max(1, r.corners.n) < 0.6) {
+    /* Con el corto partido, la orden dice QUÉ corto: el que acaba en centro o el que no (el que más remata de los dos). */
+    const cortoBueno = partido ? (cortoCentro.pctRematado >= cortoSinCentro.pctRematado ? "centro" : "sinCentro") : null;
     salida.push({
       bloque: "Corto o directo",
       texto: mejorCorto
-        ? "MD-3 · Dar más peso al córner en corto: salida en corto y segundo pase al área desde la frontal del área chica"
-        : "MD-3 · Más córner directo al área y menos salida en corto que no acaba en remate",
-      exito: `más córners ${mejorCorto ? "en corto" : "directos"}: ${hoyObjetivo(a.n, r.corners.n, 0.6, UMBRAL_FIJO)} (rematan ${pct(a.pctRematado)} frente a ${pct(b.pctRematado)})`,
+        ? cortoBueno === "sinCentro"
+          ? "MD-3 · Dar más peso al córner en corto jugado sin centro: combinación al pie hasta el remate desde la frontal"
+          : "MD-3 · Dar más peso al córner en corto: salida en corto y segundo pase al área desde la frontal del área chica"
+        : partido && cortoSinCentro.n > cortoCentro.n
+          ? "MD-3 · Más córner directo al área y menos salida en corto que se queda sin centro al área"
+          : "MD-3 · Más córner directo al área y menos salida en corto que no acaba en remate",
+      exito: `más córners ${mejorCorto ? "en corto" : "directos"}: ${hoyObjetivo(a.n, r.corners.n, 0.6, UMBRAL_FIJO)} (rematan ${pct(a.pctRematado)} frente a ${pct(b.pctRematado)})${
+        partido ? `; del corto, con centro al área ${cortoCentro.rematados} de ${cortoCentro.n} rematados y sin centro ${cortoSinCentro.rematados} de ${cortoSinCentro.n}` : ""
+      }`,
     });
+  }
+
+  /*
+  | 2b. EL CORTO: ACABAR EN CENTRO O NO (10/12/2026). Si uno de los dos rinde
+  | claramente más y no es ya lo que más se hace, la orden.
+  */
+  if (partido && diferenciaClara(cortoCentro.rematados, cortoCentro.n, cortoSinCentro.rematados, cortoSinCentro.n, UMBRALES.minLado)) {
+    const conCentro = cortoCentro.pctRematado > cortoSinCentro.pctRematado;
+    const [bueno, malo] = conCentro ? [cortoCentro, cortoSinCentro] : [cortoSinCentro, cortoCentro];
+    const muestra = cortoCentro.n + cortoSinCentro.n < UMBRALES.minTasa ? " · tendencia" : "";
+    if (bueno.n / Math.max(1, corto.n) < 0.6)
+      salida.push({
+        bloque: "Corto o directo",
+        texto: conCentro
+          ? `MD-3 · El córner en corto, para acabar centrando al área: segundo pase al área y no combinar fuera${muestra}`
+          : `MD-3 · El córner en corto, jugado sin centro: buscar el pase atrás o el remate desde la frontal en vez del centro${muestra}`,
+        exito: `que más cortos acaben ${conCentro ? "en centro al área" : "sin centro, con remate"}: ${hoyObjetivo(bueno.n, corto.n, 0.6, UMBRAL_FIJO)} (rematan ${pct(bueno.pctRematado)} frente a ${pct(malo.pctRematado)})`,
+      });
   }
 
   /* 3. Una zona de caída que remata claramente mejor. */
@@ -263,9 +294,26 @@ function ordenes(inf: Informe): Orden[] {
       salida.push({
         bloque: "Faltas",
         texto: `MD-3 · Falta a ${UMBRALES.faltaCercaM} m o menos de la portería: centrar al área en vez de jugarla en corto${nAlto < UMBRALES.minTasa ? ` · tendencia${corta ? `, muestra corta (${fa.centro.n} centradas y ${fa.corta.n} en corto)` : ""}` : ""}`,
-        exito: `centrar más: ${hoyObjetivo(fa.centro.n, nAlto, med, deCategoria(centroCat.length))}; centrada da ${x100(fa.centro.xGPorSaque)} xG cada 100 y en corto ${x100(fa.corta.xGPorSaque)}`,
+        exito: `centrar más: ${hoyObjetivo(fa.centro.n, nAlto, med, deCategoria(centroCat.length))}; centrada da ${x100(fa.centro.xGPorSaque)} xG cada 100 y en corto ${x100(fa.corta.xGPorSaque)}${
+          inf.hayCentros && fa.corta.n ? ` (en corto y centro ${x100(fa.cortaCentro.xGPorSaque)}, en corto sin centro ${x100(fa.cortaSinCentro.xGPorSaque)})` : ""
+        }`,
       });
     }
+  }
+
+  /* 5c. La falta en corto: acabar en centro al área o no (10/12/2026). */
+  const { faltaCorta, faltaCortaCentro: fcc, faltaCortaSinCentro: fcs } = r;
+  if (inf.hayCentros && faltaCorta.n && diferenciaClara(fcc.rematados, fcc.n, fcs.rematados, fcs.n, UMBRALES.minLado)) {
+    const conCentro = fcc.pctRematado > fcs.pctRematado;
+    const [bueno, malo] = conCentro ? [fcc, fcs] : [fcs, fcc];
+    if (bueno.n / faltaCorta.n < 0.6)
+      salida.push({
+        bloque: "Faltas",
+        texto: conCentro
+          ? `MD-3 · La falta jugada en corto, para acabar con un centro al área${fcc.n + fcs.n < UMBRALES.minTasa ? " · tendencia" : ""}`
+          : `MD-3 · La falta jugada en corto, sin centro: pared o pase atrás hasta el remate${fcc.n + fcs.n < UMBRALES.minTasa ? " · tendencia" : ""}`,
+        exito: `que más faltas en corto acaben ${conCentro ? "en centro al área" : "sin centro, con remate"}: ${hoyObjetivo(bueno.n, faltaCorta.n, 0.6, UMBRAL_FIJO)} (rematan ${pct(bueno.pctRematado)} frente a ${pct(malo.pctRematado)})`,
+      });
   }
 
   /* 6. Presión al rematar. */
@@ -408,12 +456,29 @@ function defenderle(inf: Informe): Orden[] {
     const fuerte = [d, i].sort((a, b) => b.k / Math.max(1, b.n) - a.k / Math.max(1, a.n))[0];
     const debil = fuerte === d ? i : d;
     const porLado = fuerte.n >= UMBRALES.minLado && debil.n >= 5 && fuerte.k / fuerte.n - debil.k / Math.max(1, debil.n) >= 0.15;
+    /*
+    | 10/12/2026: cómo acaba SU corto. Si casi siempre busca el centro, se
+    | defiende el área (el segundo pase); si casi nunca, la combinación y el
+    | remate desde fuera.
+    */
+    const pc = r.pctCortoCentro;
+    const busca = inf.hayCentros && pc != null ? (pc >= 0.6 ? "centro" : pc <= 0.4 ? "sinCentro" : null) : null;
+    const como =
+      busca === "centro"
+        ? `; su corto acaba en centro al área ${r.cortoCentro.n} de ${r.corto.n} veces: el peligro es el segundo pase, cerrar el área`
+        : busca === "sinCentro"
+          ? `; su corto casi nunca acaba en centro (${r.cortoCentro.n} de ${r.corto.n}): combina hasta el remate, vigilar la frontal y el pase atrás`
+          : "";
     salida.push({
       bloque: B,
       texto: porLado
-        ? `Desde la ${fuerte.l}, dos al corto: su córner en corto remata ${fuerte.k} de ${fuerte.n} desde ese lado (${debil.k} de ${debil.n} desde la ${debil.l})`
-        : "Salir a la salida en corto: dos jugadores a la zona del corto para que no llegue el segundo pase al área",
-      exito: `que su córner en corto no acabe en remate (hoy saca en corto ${r.corto.n} de ${r.corners.n} y remata ${r.corto.rematados})`,
+        ? `Desde la ${fuerte.l}, dos al corto: su córner en corto remata ${fuerte.k} de ${fuerte.n} desde ese lado (${debil.k} de ${debil.n} desde la ${debil.l})${como}`
+        : busca === "sinCentro"
+          ? `Salir a la salida en corto: dos jugadores a la zona del corto y uno a la frontal${como}`
+          : `Salir a la salida en corto: dos jugadores a la zona del corto para que no llegue el segundo pase al área${como}`,
+      exito: `que su córner en corto no acabe en remate (hoy saca en corto ${r.corto.n} de ${r.corners.n} y remata ${r.corto.rematados}${
+        inf.hayCentros ? `: con centro al área ${r.cortoCentro.rematados} de ${r.cortoCentro.n}, sin centro ${r.cortoSinCentro.rematados} de ${r.cortoSinCentro.n}` : ""
+      })`,
     });
   }
 
@@ -480,10 +545,18 @@ export function lecturaVeredicto(inf: Informe): Lectura {
 const tasaTexto = (t: Tasa) => `${t.rematados} de ${plural(t.n, "córner", "córners")}`;
 
 export function lecturaCortoDirecto(inf: Informe): Lectura {
-  const { corto, directo, corners } = inf.nuestro;
+  const { corto, directo, corners, cortoCentro, cortoSinCentro } = inf.nuestro;
   if (!corners.n) return VACIA;
-  const partes = [directo.n ? `en directo, ${tasaTexto(directo)} (${pct(directo.pctRematado)})` : "", corto.n ? `en corto, ${tasaTexto(corto)} (${pct(corto.pctRematado)})` : ""].filter(Boolean);
-  return { titular: `${yo(inf, "Rematamos", `${inf.equipo.nombre} remata`)} ${partes.join("; ")}${corners.n < UMBRALES.minTasa ? " · muestra corta" : ""}`, queHacer: [] };
+  /* 10/12/2026: el corto, por cómo acaba. */
+  const cortoTexto =
+    inf.hayCentros && corto.n
+      ? `en corto y centro al área, ${cortoCentro.rematados} de ${cortoCentro.n}${cortoCentro.n ? ` (${pct(cortoCentro.pctRematado)})` : ""}; en corto sin centro, ${cortoSinCentro.rematados} de ${cortoSinCentro.n}${cortoSinCentro.n ? ` (${pct(cortoSinCentro.pctRematado)})` : ""}`
+      : corto.n
+        ? `en corto, ${tasaTexto(corto)} (${pct(corto.pctRematado)})`
+        : "";
+  const partes = [directo.n ? `en directo, ${tasaTexto(directo)} (${pct(directo.pctRematado)})` : "", cortoTexto].filter(Boolean);
+  const dato = inf.hayCentros && corto.n ? `De ${plural(corto.n, "córner en corto", "córners en corto")}, ${cortoCentro.n} ${cortoCentro.n === 1 ? "acaba" : "acaban"} en centro al área y ${cortoSinCentro.n} sin centro` : undefined;
+  return { titular: `${yo(inf, "Rematamos", `${inf.equipo.nombre} remata`)} ${partes.join("; ")}${corners.n < UMBRALES.minTasa ? " · muestra corta" : ""}`, dato, queHacer: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -527,7 +600,11 @@ export function lecturaFaltas(inf: Informe): Lectura {
   const partes = [
     faltaTiro.n ? plural(faltaTiro.n, "tiro directo", "tiros directos") : "",
     faltaCentro.n ? plural(faltaCentro.n, "centro al área", "centros al área") : "",
-    faltaCorta.n ? `${faltaCorta.n} en corto` : "",
+    faltaCorta.n
+      ? inf.hayCentros
+        ? `${faltaCorta.n} en corto (${inf.nuestro.faltaCortaCentro.n} y centro al área, ${inf.nuestro.faltaCortaSinCentro.n} sin centro)`
+        : `${faltaCorta.n} en corto`
+      : "",
   ].filter(Boolean);
   let titular = `De ${plural(faltas.n, "falta con opción de gol", "faltas con opción de gol")}: ${partes.join(", ")}`;
   /* Con menos de 25 casos, «tendencia» en el propio titular (jueces, 07/12/2026, tarde): no se da como pauta. */
@@ -536,8 +613,11 @@ export function lecturaFaltas(inf: Informe): Lectura {
   const fa = inf.nuestro.faltasAlto;
   const nAlto = fa.centro.n + fa.corta.n;
   if (nAlto >= 5) titular += `; a ${UMBRALES.faltaCercaM} m o menos ${yo(inf, "centramos", "centra")} ${fa.centro.n} de ${nAlto}${tend(nAlto)}`;
+  const { faltaCortaCentro: fcc, faltaCortaSinCentro: fcs } = inf.nuestro;
   const datos = [
     faltaCentro.n ? `Centro: ${faltaCentro.rematados} de ${faltaCentro.n} rematadas` : "",
+    inf.hayCentros && fcc.n ? `en corto y centro: ${fcc.rematados} de ${fcc.n}` : "",
+    inf.hayCentros && fcs.n ? `en corto sin centro: ${fcs.rematados} de ${fcs.n}` : "",
     faltaTiro.n ? `tiro directo: ${faltaTiro.aPuerta} de ${faltaTiro.n} a puerta${faltaTiro.goles ? `, ${plural(faltaTiro.goles, "gol", "goles")}` : ""}` : "",
   ].filter(Boolean);
   /* Las tres distancias, en una línea y con su porqué (jueces, 07/12/2026, tarde: «45 / 40 / 35 m, ¿por qué tres?»). */

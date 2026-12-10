@@ -82,6 +82,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { baseConfigurada, guardaDoc, leeDocs } from "./docs-base.mjs";
 import { abreChromeOpta, conectaOpta } from "./opta-ssql.mjs";
@@ -182,6 +183,39 @@ async function fin(codigo, texto) {
 
 if (!baseConfigurada()) await fin(1, "falta la base de datos (Supabase o DATOS_PG_URL)");
 if (!VER && !b2.configurado()) await fin(1, "falta la llave de B2");
+
+/*
+| UNO A LA VEZ (10/12/2026). La tarea de las 6:00 arrancó mientras otro
+| montaje seguía en marcha y, al acabar, guardó su copia vieja del documento:
+| cuatro jugadores quedaron con los cortes de antes sobre el vídeo nuevo y el
+| «Marcar» del editor caía fuera de su momento. Con otro montaje vivo, éste
+| no empieza (código 8: se sigue en la próxima pasada).
+*/
+const CANDADO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".cache", "opta-clips-jugador.lock");
+if (!VER) {
+  try {
+    const otro = JSON.parse(fs.readFileSync(CANDADO, "utf8"));
+    let vivo = false;
+    try {
+      process.kill(otro.pid, 0);
+      vivo = true;
+    } catch {
+      vivo = false;
+    }
+    if (vivo && Date.now() - otro.desde < 4 * 3600_000) await fin(8, `otro montaje de los clips del rival está en marcha (proceso ${otro.pid}, desde ${new Date(otro.desde).toLocaleTimeString("es-ES")}): se sigue en la próxima pasada`);
+  } catch {
+    /* sin candado */
+  }
+  fs.mkdirSync(path.dirname(CANDADO), { recursive: true });
+  fs.writeFileSync(CANDADO, JSON.stringify({ pid: process.pid, desde: Date.now() }));
+  process.on("exit", () => {
+    try {
+      if (JSON.parse(fs.readFileSync(CANDADO, "utf8")).pid === process.pid) fs.rmSync(CANDADO, { force: true });
+    } catch {
+      /* ya no está */
+    }
+  });
+}
 
 /* ------------------------------------------------------------------ */
 /*  LAS FORTALEZAS                                                     */

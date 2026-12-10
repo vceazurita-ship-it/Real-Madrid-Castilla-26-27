@@ -3,13 +3,15 @@
  * cambian con el tema: los SVG pintan con `style={{ fill: C.corto }}` y valen
  * en día y en noche (un `fill="#…"` en atributo no se traduciría).
  *
- * Corto turquesa, directo naranja, oro SÓLO para el Castilla, filiales en
+ * Corto turquesa (el que acaba en centro al área, rosa), directo naranja, oro SÓLO para el Castilla, filiales en
  * azul y el resto de la categoría en gris azulado al 45 %. El color nunca va
  * solo: cada serie lleva además su forma o su rótulo.
  */
 
 export const C = {
   corto: "var(--ai-corto)",
+  /** El corto que acaba en centro al área (10/12/2026); el corto sin centro va en `corto`. */
+  cortoCentro: "var(--ai-corto-centro)",
   directo: "var(--ai-directo)",
   tiro: "var(--ai-tiro)",
   oro: "var(--ai-oro)",
@@ -26,6 +28,7 @@ export const C = {
 const CSS = `
 .abp-informe {
   --ai-corto: #14B8A6;
+  --ai-corto-centro: #F472B6;
   --ai-directo: #F97316;
   --ai-tiro: #A78BFA;
   --ai-oro: #C8A96B;
@@ -38,6 +41,7 @@ const CSS = `
 }
 :root[data-theme="light"] .abp-informe {
   --ai-corto: #0F766E;
+  --ai-corto-centro: #BE185D;
   --ai-directo: #C2410C;
   --ai-tiro: #6D28D9;
   --ai-oro: #A8842F;

@@ -120,6 +120,28 @@ export const NOMBRE_TIPO_CORTO: Record<TipoAbp, string> = {
   faltaCorta: "Corta",
 };
 
+/*
+| EL CORTO, SEGÚN CÓMO ACABA (10/12/2026, el analista: «que el informe de ABP
+| diferencie entre jugar en corto las faltas o los córners para terminar
+| centrando o jugar en corto y finalizar (o lo que suceda) sin centro al
+| área; es MUY IMPORTANTE tenerlo en cuenta en todo el análisis»).
+| - centro: en su misma jugada (misma secuencia de Opta, como mucho 30 s
+|   después del saque) el equipo pone un centro: un pase que Opta marca como
+|   centro (opta:abp-centros) o un segundo saque de la misma jugada que cae
+|   en el área.
+| - sinCentro: todo lo demás (remata sin centro, combina, conduce, la pierde…).
+| Sin opta:abp-centros no se sabe: null, y el informe no parte el corto.
+*/
+export type SalidaCorta = "centro" | "sinCentro";
+
+export const SALIDAS: SalidaCorta[] = ["centro", "sinCentro"];
+
+/** «Córner en corto y centro al área», «Falta en corto sin centro al área». */
+export const NOMBRE_SALIDA: Record<SalidaCorta, string> = { centro: "y centro al área", sinCentro: "sin centro al área" };
+
+/** Para rótulos estrechos: «Corto + centro», «Corto sin centro». */
+export const NOMBRE_SALIDA_CORTO: Record<SalidaCorta, string> = { centro: "Corto + centro", sinCentro: "Corto sin centro" };
+
 /** Metros entre dos puntos de Opta. */
 export const metros = (x1: number, y1: number, x2: number, y2: number) => Math.hypot((x2 - x1) * 1.05, (y2 - y1) * 0.68);
 

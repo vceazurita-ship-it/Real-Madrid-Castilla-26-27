@@ -47,6 +47,7 @@ import {
   wilson,
   zonaCaida,
   zonaRemate,
+  type SalidaCorta,
   type TipoAbp,
   type ZonaCaida,
   type ZonaRemate,
@@ -61,6 +62,8 @@ export type DocsInforme = {
   remates: TablaOpta | null;
   partidos: TablaOpta | null;
   castillaEventos?: TablaOpta | null;
+  /** `opta:abp-centros`: los centros dentro de la jugada de cada saque (10/12/2026). */
+  abpCentros?: TablaOpta | null;
   jugadores?: TablaOpta | null;
   castilla?: TablaOpta | null;
   castillaPartidos?: TablaOpta | null;
@@ -92,6 +95,14 @@ export type AccionAbp = {
   rosca: string;
   lado: "derecha" | "izquierda";
   caida: ZonaCaida | null;
+  /**
+   * Córner o falta en corto: si la jugada acabó en centro al área o no
+   * (definiciones.ts, SalidaCorta). null en lo que no es corto o sin
+   * opta:abp-centros.
+   */
+  salida: SalidaCorta | null;
+  /** El centro de esa jugada (el primero), si lo hubo. */
+  centro: CentroJugada | null;
   /** Remates propios de su jugada. */
   remates: Remate[];
   /** Remates propios de la segunda jugada (3-15 s, fuera de la jugada). */
@@ -104,6 +115,8 @@ export type AccionAbp = {
   xG: number;
   primerContacto: boolean;
 };
+
+export type CentroJugada = { segundo: number; lanzador: string; x: number; y: number; finX: number; finY: number; completo: boolean; enArea: boolean };
 
 export type PartidoEquipo = {
   partido: string;
@@ -136,6 +149,8 @@ export type Base = {
   equipos: { teamId: string; equipo: string; filial: boolean }[];
   extra: Map<string, ExtraCastilla>;
   hayEventosCastilla: boolean;
+  /** Hay opta:abp-centros: el corto se parte en «con centro» y «sin centro». */
+  hayCentros: boolean;
   lejanas: { teamId: string; partido: string }[];
 };
 
@@ -205,6 +220,10 @@ export const nombreJugador = (n: string) => (n ? nombreCanonico(ERRATAS[n] ?? n)
 const nombre = nombreJugador;
 const conNombre = (r: Remate): Remate => (r.tirador && nombre(r.tirador) !== r.tirador ? { ...r, tirador: nombre(r.tirador) } : r);
 
+/** El ancho del área en la y de Opta (como enArea de lib/opta-eventos.ts): lo de fuera es banda. */
+const AREA_Y_MIN = 21.1;
+const AREA_Y_MAX = 78.9;
+
 const esPenalti = (r: Remate) => r.situacion === "Penalty" || r.tipo === "PenaltyGoal";
 
 /** Remates por partido y parte, en orden de reloj. */
@@ -242,6 +261,65 @@ export function preparaBase(d: DocsInforme): Base {
   const partidos = partidosDe(d.partidos, d.calendario);
   const porRemates = indiceRemates(remates);
 
+  /*
+  | LOS CENTROS DE CADA JUGADA (10/12/2026): por partido y secuencia, los de
+  | opta:abp-centros y los saques de la misma jugada que caen en el área (Opta
+  | a veces marca el centro de después de un corto como otro saque).
+  */
+  const hayCentros = Boolean(d.abpCentros?.filas?.length);
+  const centrosPorJugada = new Map<string, (CentroJugada & { parte: number })[]>();
+  const ponCentro = (k: string, c: CentroJugada & { parte: number }) => {
+    const lista = centrosPorJugada.get(k);
+    if (lista) lista.push(c);
+    else centrosPorJugada.set(k, [c]);
+  };
+  if (hayCentros) {
+    /* Con la columna `centro` el documento trae TODOS los pases de la jugada; sin ella (el primero, sólo q2), todos son centros. */
+    const conTodos = Boolean(d.abpCentros?.cols?.includes("centro"));
+    for (const f of aObjetos(d.abpCentros ?? null)) {
+      const finX = Number(f["PassEndX|EVENT"]);
+      const finY = Number(f["PassEndY|EVENT"]);
+      const x0 = Number(f["EventX|EVENT"]);
+      const y0 = Number(f["EventY|EVENT"]);
+      const alArea = Number.isFinite(finX) && Number.isFinite(finY) && enArea(finX, finY);
+      /*
+      | CENTRO AL ÁREA = lo que Opta marca como centro (q2) o un pase desde la
+      | banda (fuera del ancho del área) que acaba dentro del área: cotejado
+      | con castilla-eventos, Opta deja sin marcar muchos de esos tras un
+      | corto. Un pase al área desde el centro (combinación) no es centro.
+      */
+      const desdeBanda = Number.isFinite(y0) && (y0 < AREA_Y_MIN || y0 > AREA_Y_MAX) && x0 >= UMBRALES.faltaOfensivaX;
+      if (conTodos && !(Number(f.centro) === 1 || (desdeBanda && alArea))) continue;
+      ponCentro(`${str(f.partido)}|${str(f.secuencia)}`, {
+        parte: Number(f.parte) || 1,
+        segundo: Number(f.segundo) || 0,
+        lanzador: nombre(str(f.lanzador)),
+        x: Number(f["EventX|EVENT"]) || 0,
+        y: Number(f["EventY|EVENT"]) || 0,
+        finX,
+        finY,
+        completo: str(f["PsCompleted|EVENT"]) === "Yes",
+        enArea: alArea,
+      });
+    }
+    for (const s of saques as Saque[]) {
+      if (s.abp === "banda" || s.secuencia == null || !enArea(s.finX, s.finY)) continue;
+      ponCentro(`${s.partido}|${s.secuencia}`, { parte: s.parte, segundo: s.segundo, lanzador: nombre(s.lanzador), x: s.x, y: s.y, finX: s.finX, finY: s.finY, completo: s.completo, enArea: true });
+    }
+    for (const lista of centrosPorJugada.values()) lista.sort((a, b) => a.parte - b.parte || a.segundo - b.segundo);
+  }
+  /** El primer centro de la jugada de un saque en corto, sin contar el propio saque. */
+  const centroDe = (s: Saque): CentroJugada | null => {
+    if (s.secuencia == null) return null;
+    const c = (centrosPorJugada.get(`${s.partido}|${s.secuencia}`) ?? []).find(
+      (x) => x.parte === s.parte && x.segundo >= s.segundo && x.segundo - s.segundo <= UMBRALES.rematePropioSeg && !(x.segundo === s.segundo && Math.abs(x.x - s.x) < 1 && Math.abs(x.y - s.y) < 1),
+    );
+    if (!c) return null;
+    const { parte: _p, ...resto } = c;
+    void _p;
+    return resto;
+  };
+
   const usados = new Set<Remate>();
   /* Las faltas de campo rival que no tienen opción de gol (para decir cuántas quedan fuera). */
   const lejanas: { teamId: string; partido: string }[] = [];
@@ -259,6 +337,8 @@ export function preparaBase(d: DocsInforme): Base {
     if (s.abp === "banda") continue;
     if (s.abp === "falta" && s.x < UMBRALES.faltaOfensivaX) continue;
     const tipo: TipoAbp = s.abp === "corner" ? tipoCorner(s) : tipoFaltaPase(s);
+    const esCorto = tipo === "corto" || tipo === "faltaCorta";
+    const centro = esCorto && hayCentros ? centroDe(s) : null;
     const suyos = deSuJugada(s, s.remates).filter((r) => !usados.has(r));
     suyos.forEach((r) => usados.add(r));
     /* Falta con opción de gol (07/12/2026): las de lejos que sólo reanudan no son ABP (sus remates quedan fuera de todo). */
@@ -288,6 +368,8 @@ export function preparaBase(d: DocsInforme): Base {
       rosca: s.rosca,
       lado: ladoSaque(s),
       caida: s.abp === "corner" ? zonaCaida(s.finX, s.finY, s.y, tipo === "corto") : null,
+      salida: esCorto && hayCentros ? (centro ? "centro" : "sinCentro") : null,
+      centro,
       remates: suyos,
       segunda: [],
       transicion: [],
@@ -323,6 +405,8 @@ export function preparaBase(d: DocsInforme): Base {
       rosca: "",
       lado: r.y < 50 ? "derecha" : "izquierda",
       caida: null,
+      salida: null,
+      centro: null,
       remates: mismos,
       segunda: [],
       transicion: [],
@@ -393,7 +477,7 @@ export function preparaBase(d: DocsInforme): Base {
     }
   }
 
-  return { acciones, partidos, equipos, extra, hayEventosCastilla, lejanas };
+  return { acciones, partidos, equipos, extra, hayEventosCastilla, hayCentros, lejanas };
 }
 
 /* ------------------------------------------------------------------ */
@@ -461,14 +545,23 @@ export type ResumenEquipo = {
   faltaTiro: Tasa;
   faltaCentro: Tasa;
   faltaCorta: Tasa;
+  /** El corto, partido por cómo acaba (10/12/2026): con centro al área o sin él. */
+  cortoCentro: Tasa;
+  cortoSinCentro: Tasa;
+  faltaCortaCentro: Tasa;
+  faltaCortaSinCentro: Tasa;
   /** Córners en corto sobre córners (tanto por uno). */
   pctCorto: number;
+  /** De los córners en corto, los que acaban en centro al área (tanto por uno; null sin opta:abp-centros o sin cortos). */
+  pctCortoCentro: number | null;
+  /** Lo mismo en las faltas en corto. */
+  pctFaltaCortaCentro: number | null;
   /**
    * Faltas desde el último tercio (x ≥ 67), sin los tiros directos: centradas
    * o en corto (07/12/2026, jueces de fútbol: cuándo centrar en vez de jugar).
    */
   /** Cerca del área (a 35 m o menos de la portería), con la misma medida que el corte de faltas. */
-  faltasAlto: { centro: Tasa; corta: Tasa };
+  faltasAlto: { centro: Tasa; corta: Tasa; cortaCentro: Tasa; cortaSinCentro: Tasa };
   /** Remates de cabeza dentro del área y remates en total, sin los tiros directos de falta. */
   cabezaDentro: number;
   rematesSinTiro: number;
@@ -483,6 +576,13 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
   const de = (t: TipoAbp) => as.filter((a) => a.tipo === t);
   const corners = as.filter((a) => a.abp === "corner");
   const corto = de("corto");
+  const faltaCorta = de("faltaCorta");
+  const conSalida = (xs: AccionAbp[], s: SalidaCorta) => xs.filter((a) => a.salida === s);
+  const pctCentro = (xs: AccionAbp[]) => {
+    const sabidos = xs.filter((a) => a.salida != null);
+    return sabidos.length ? conSalida(sabidos, "centro").length / sabidos.length : null;
+  };
+  const cortaAlto = faltaCorta.filter((a) => distanciaPorteria(a.x, a.y) <= UMBRALES.faltaCercaM);
   return {
     teamId,
     equipo,
@@ -497,11 +597,19 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
     faltas: tasa(as.filter((a) => a.abp === "falta")),
     faltaTiro: tasa(de("faltaTiro")),
     faltaCentro: tasa(de("faltaCentro")),
-    faltaCorta: tasa(de("faltaCorta")),
+    faltaCorta: tasa(faltaCorta),
+    cortoCentro: tasa(conSalida(corto, "centro")),
+    cortoSinCentro: tasa(conSalida(corto, "sinCentro")),
+    faltaCortaCentro: tasa(conSalida(faltaCorta, "centro")),
+    faltaCortaSinCentro: tasa(conSalida(faltaCorta, "sinCentro")),
     pctCorto: corners.length ? corto.length / corners.length : 0,
+    pctCortoCentro: pctCentro(corto),
+    pctFaltaCortaCentro: pctCentro(faltaCorta),
     faltasAlto: {
       centro: tasa(as.filter((a) => a.tipo === "faltaCentro" && distanciaPorteria(a.x, a.y) <= UMBRALES.faltaCercaM)),
-      corta: tasa(as.filter((a) => a.tipo === "faltaCorta" && distanciaPorteria(a.x, a.y) <= UMBRALES.faltaCercaM)),
+      corta: tasa(cortaAlto),
+      cortaCentro: tasa(conSalida(cortaAlto, "centro")),
+      cortaSinCentro: tasa(conSalida(cortaAlto, "sinCentro")),
     },
     ...cabezas(as),
   };
@@ -511,7 +619,7 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
 /*  COMPARATIVA                                                        */
 /* ------------------------------------------------------------------ */
 
-export type ClaveMetrica = "xGPP" | "pctRematado" | "pctRematadoCorner" | "pctRematadoCentro" | "goles" | "xGPorSaque" | "saquesPP" | "pctCorto" | "transic100" | "pctSegunda";
+export type ClaveMetrica = "xGPP" | "pctRematado" | "pctRematadoCorner" | "pctRematadoCentro" | "goles" | "xGPorSaque" | "saquesPP" | "pctCorto" | "pctCortoCentro" | "transic100" | "pctSegunda";
 
 export type MetricaComp = {
   clave: ClaveMetrica;
@@ -538,6 +646,8 @@ export const METRICAS: MetricaComp[] = [
   { clave: "xGPorSaque", nombre: "xG cada 100 saques (jugada del saque)", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.xGPorSaque * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minXG, formato: "dec1", comoLeer: "Goles esperados que dan 100 córners y faltas: la calidad, sin el volumen." },
   { clave: "saquesPP", nombre: "Córners y faltas por partido", mejorAlto: null, valor: (r) => (r.partidos ? r.todos.n / r.partidos : null), casos: (r) => r.todos.n, minimo: 1, formato: "dec1", comoLeer: "Cuántos córners y faltas ofensivas se sacan por partido. Es volumen." },
   { clave: "pctCorto", nombre: "Córners en corto", mejorAlto: null, valor: (r) => (r.corners.n ? r.pctCorto : null), casos: (r) => r.corners.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Qué parte de los córners se saca en corto. Es estilo: ni mejor ni peor." },
+  /* 10/12/2026 (el analista): el corto se lee por cómo acaba. Es estilo, como el % en corto. */
+  { clave: "pctCortoCentro", nombre: "Córners en corto que acaban en centro", mejorAlto: null, valor: (r) => r.pctCortoCentro, casos: (r) => r.corto.n, minimo: UMBRALES.minLado, formato: "pct", comoLeer: "De los córners sacados en corto, qué parte acaba en un centro al área en la misma jugada; el resto se juega sin centro (remate, combinación, conducción o pérdida). Es estilo: ni mejor ni peor." },
   { clave: "pctSegunda", nombre: "Saques con remate de segunda jugada", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.segunda / r.todos.n : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Saques tras los que rematamos entre 3 y 15 s después, ya fuera de la jugada del saque." },
   { clave: "transic100", nombre: "Transiciones del rival con remate cada 100 saques", mejorAlto: false, valor: (r) => (r.todos.n ? (r.todos.transicionesConRemate / r.todos.n) * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "dec1", comoLeer: "Saques nuestros tras los que el rival remata en 25 s, cada 100. Menos es mejor." },
 ];
@@ -699,6 +809,8 @@ export type FilaLanzador = {
   /** De los que no saca en corto. */
   caida: { clave: ZonaCaida; n: number } | null;
   cortos: number;
+  /** De esos cortos, los que acaban en centro al área (null sin opta:abp-centros). */
+  cortosCentro: number | null;
   /**
    * Faltas, por separado (jueces, 07/12/2026, tarde): el tiro directo es
    * remate siempre y, sumado a los centros, inflaba el «rematadas» (Meso, 5
@@ -732,6 +844,7 @@ export function lanzadoresDe(as: AccionAbp[]): FilaLanzador[] {
       rosca: moda(ss.map((a) => (a.rosca && a.rosca !== "Short" ? a.rosca : null))),
       caida: moda(ss.map((a) => (a.caida === "corto" ? null : a.caida))),
       cortos: ss.filter((a) => a.tipo === "corto").length,
+      cortosCentro: ss.some((a) => a.tipo === "corto" && a.salida != null) ? ss.filter((a) => a.tipo === "corto" && a.salida === "centro").length : null,
       tiros: ss.filter((a) => a.tipo === "faltaTiro").length,
       tirosAPuerta: ss.filter((a) => a.tipo === "faltaTiro" && a.aPuerta).length,
       centros: ss.filter((a) => a.tipo === "faltaCentro").length,
@@ -740,13 +853,22 @@ export function lanzadoresDe(as: AccionAbp[]): FilaLanzador[] {
     .sort((a, b) => b.n - a.n || b.xG - a.xG);
 }
 
-export type RemateAbp = Remate & { tipoSaque: TipoAbp; abp: "corner" | "falta"; zona: ZonaRemate | null; segundaJugada: boolean; /** y del saque: para dibujarlo como si saliera de la derecha. */ saqueY: number };
+export type RemateAbp = Remate & {
+  tipoSaque: TipoAbp;
+  abp: "corner" | "falta";
+  /** El saque fue en corto: si su jugada llevó centro al área o no. */
+  salida: SalidaCorta | null;
+  zona: ZonaRemate | null;
+  segundaJugada: boolean;
+  /** y del saque: para dibujarlo como si saliera de la derecha. */
+  saqueY: number;
+};
 
 /** Los remates de nuestros saques (los de la jugada y los de segunda jugada), con su zona. */
 export function rematesDeAcciones(as: AccionAbp[]): RemateAbp[] {
   return as.flatMap((a) => [
-    ...a.remates.map((r) => ({ ...r, tipoSaque: a.tipo, abp: a.abp, zona: zonaRemate(r.x, r.y, a.y), segundaJugada: false, saqueY: a.y })),
-    ...a.segunda.map((r) => ({ ...r, tipoSaque: a.tipo, abp: a.abp, zona: zonaRemate(r.x, r.y, a.y), segundaJugada: true, saqueY: a.y })),
+    ...a.remates.map((r) => ({ ...r, tipoSaque: a.tipo, abp: a.abp, salida: a.salida, zona: zonaRemate(r.x, r.y, a.y), segundaJugada: false, saqueY: a.y })),
+    ...a.segunda.map((r) => ({ ...r, tipoSaque: a.tipo, abp: a.abp, salida: a.salida, zona: zonaRemate(r.x, r.y, a.y), segundaJugada: true, saqueY: a.y })),
   ]);
 }
 
@@ -847,7 +969,7 @@ export function segundaCastilla(base: Base, as: AccionAbp[]): SegundaCastilla | 
   };
 }
 
-export type CosteTipo = { tipo: "corto" | "directo" | "falta"; n: number; transiciones: number; xG: number; goles: number };
+export type CosteTipo = { tipo: "corto" | "cortoCentro" | "cortoSinCentro" | "directo" | "falta"; n: number; transiciones: number; xG: number; goles: number };
 
 export type Coste = {
   porTipo: CosteTipo[];
@@ -859,8 +981,11 @@ export type Coste = {
 };
 
 export function costeDe(base: Base, as: AccionAbp[]): Coste {
-  const grupo = (t: CosteTipo["tipo"]) => as.filter((a) => (t === "falta" ? a.abp === "falta" : a.tipo === t));
-  const porTipo = (["corto", "directo", "falta"] as const).map((tipo) => {
+  const grupo = (t: CosteTipo["tipo"]) =>
+    as.filter((a) => (t === "falta" ? a.abp === "falta" : t === "cortoCentro" ? a.tipo === "corto" && a.salida === "centro" : t === "cortoSinCentro" ? a.tipo === "corto" && a.salida === "sinCentro" : a.tipo === t));
+  /* Con opta:abp-centros, el córner en corto va partido por cómo acaba (10/12/2026). */
+  const tipos = base.hayCentros ? (["cortoCentro", "cortoSinCentro", "directo", "falta"] as const) : (["corto", "directo", "falta"] as const);
+  const porTipo = tipos.map((tipo) => {
     const ss = grupo(tipo);
     return {
       tipo,
@@ -975,6 +1100,8 @@ export type Informe = {
   coste: Coste;
   evolucion: PuntoEvolucion[];
   hayFiliales: boolean;
+  /** El corto va partido en «y centro al área» / «sin centro al área» (hay opta:abp-centros). */
+  hayCentros: boolean;
 };
 
 const VACIO = (teamId: string, equipo: string): ResumenEquipo => resumenEquipo(teamId, equipo, [], 0, teamId);
@@ -1064,6 +1191,7 @@ export function informeDe(base: Base, periodo: Periodo, elegido: string = CASTIL
     coste: costeDe(base, acciones),
     evolucion: evolucion(base, elegido),
     hayFiliales: equipos.filter((e) => e.filial).length >= 2,
+    hayCentros: base.hayCentros,
   };
 }
 

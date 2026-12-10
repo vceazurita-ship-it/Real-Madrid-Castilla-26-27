@@ -17,7 +17,7 @@ import { CalendarDays, ClipboardCheck, ClipboardList, Presentation, Shield } fro
 import { C } from "@/components/abp-informe/estilo";
 import { SelloFuente } from "@/components/ui/SelloFuente";
 import type { AccionAbp, ClaveVeredicto, FilaAtacante, FilaLanzador, FilaRematador, Semaforo } from "@/lib/abp-informe/calcula";
-import { NOMBRE_CAIDA, NOMBRE_TIPO_CORTO, NOMBRE_ZONA_REMATE, ZONAS_REMATE, coma, fechaCorta, ordinal, pct, type ZonaCaida } from "@/lib/abp-informe/definiciones";
+import { NOMBRE_CAIDA, NOMBRE_SALIDA, NOMBRE_TIPO_CORTO, NOMBRE_ZONA_REMATE, ZONAS_REMATE, coma, fechaCorta, ordinal, pct, zonaCaida, type ZonaCaida } from "@/lib/abp-informe/definiciones";
 import { MIN_REMATES_TITULAR, type Lectura, type Orden } from "@/lib/abp-informe/textos";
 import { minutoTexto } from "@/lib/opta-eventos";
 import { VerAccion } from "@/components/video/VerAccion";
@@ -268,6 +268,12 @@ export function TablaAcciones({
 }) {
   const trozos: AccionAbp[][] = [];
   for (let i = 0; i < acciones.length; i += 18) trozos.push(acciones.slice(i, i + 18));
+  /* 10/12/2026: el corto dice cómo acaba («Córner corto y centro al área» / «sin centro al área») y, con centro, dónde cae el centro. */
+  const saque = (a: AccionAbp) => `${a.abp === "corner" ? "Córner" : "Falta"} ${NOMBRE_TIPO_CORTO[a.tipo].toLowerCase()}${a.salida ? ` ${NOMBRE_SALIDA[a.salida]}` : ""}`;
+  const cae = (a: AccionAbp) => {
+    if (a.centro?.enArea) return `Centro: ${NOMBRE_CAIDA[zonaCaida(a.centro.finX, a.centro.finY, a.y, false)].toLowerCase()}`;
+    return a.caida ? NOMBRE_CAIDA[a.caida as ZonaCaida] : "";
+  };
   return (
     <>
       {trozos.map((t, k) => (
@@ -277,11 +283,7 @@ export function TablaAcciones({
             {t.map((a) => {
               const j = jornadaDe(a.partido);
               const rem = a.remates[0];
-              const datos = [
-                `${a.abp === "corner" ? "Córner" : "Falta"} ${NOMBRE_TIPO_CORTO[a.tipo].toLowerCase()}`,
-                a.lanzador,
-                a.caida ? `cae en ${NOMBRE_CAIDA[a.caida as ZonaCaida].toLowerCase()}` : "",
-              ].filter(Boolean);
+              const datos = [saque(a), a.lanzador, a.centro?.enArea ? cae(a).toLowerCase() : a.caida ? `cae en ${NOMBRE_CAIDA[a.caida as ZonaCaida].toLowerCase()}` : ""].filter(Boolean);
               return (
                 <li key={a.id} className="rounded-xl border border-white/10 px-3 py-2 text-[13px]">
                   <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-white/60">
@@ -336,11 +338,9 @@ export function TablaAcciones({
                         {a.rival} <span className="text-white/50">{fechaCorta(a.fecha)}</span>
                       </td>
                       <td className="px-2 py-1.5 tabular-nums">{minutoTexto(a.minuto, a.parte)}</td>
-                      <td className="px-2 py-1.5">
-                        {a.abp === "corner" ? "Córner" : "Falta"} {NOMBRE_TIPO_CORTO[a.tipo].toLowerCase()}
-                      </td>
+                      <td className="px-2 py-1.5">{saque(a)}</td>
                       <td className="px-2 py-1.5 text-white/80">{a.lanzador}</td>
-                      <td className="px-2 py-1.5 text-white/75">{a.caida ? NOMBRE_CAIDA[a.caida as ZonaCaida] : ""}</td>
+                      <td className="px-2 py-1.5 text-white/75">{cae(a)}</td>
                       <td className="px-2 py-1.5 text-white/80">{a.gol ? "Gol" : rem ? `${rem.tirador}${a.aPuerta ? " · a puerta" : ""}` : ""}</td>
                       <td className="py-1.5 pl-2 text-right tabular-nums">{a.xG > 0 ? coma(a.xG, 2) : ""}</td>
                       {videoDe && (
@@ -504,7 +504,9 @@ const ROSCA_CORTA: Record<string, string> = { Inswinger: "Cerrado", Outswinger: 
 /** Cada lanzador de córner con su rosca y su caída más habituales y su % rematado (para decidir quién saca cada perfil). */
 export function TablaLanzadoresCorner({ filas }: { filas: FilaLanzador[] }) {
   if (!filas.length) return null;
-  const caeEn = (f: FilaLanzador) => [f.caida ? `${NOMBRE_CAIDA[f.caida.clave]} ${f.caida.n}` : "", f.cortos ? `en corto ${f.cortos}` : ""].filter(Boolean).join(" · ");
+  /* El corto, con cuántos acaban en centro (10/12/2026): «en corto 6 (4 con centro)». */
+  const caeEn = (f: FilaLanzador) =>
+    [f.caida ? `${NOMBRE_CAIDA[f.caida.clave]} ${f.caida.n}` : "", f.cortos ? `en corto ${f.cortos}${f.cortosCentro != null ? ` (${f.cortosCentro} con centro)` : ""}` : ""].filter(Boolean).join(" · ");
   return (
     <>
       {/* En el móvil, una tarjeta por lanzador (jueces, 07/12/2026, tarde: la tabla no cabía a 390 px). */}
@@ -568,7 +570,9 @@ export function FrasesSacador({ filas }: { filas: FilaLanzador[] }) {
   const lineas = filas
     .filter((f) => f.n >= 5)
     .map((f) => {
-      const destinos = [f.caida ? AL[f.caida.clave] : "", f.cortos / f.n >= 0.3 ? "en corto" : ""].filter(Boolean);
+      /* El corto dice cómo suele acabar si se sabe (10/12/2026): con centro o sin él. */
+      const corto = f.cortos / f.n >= 0.3 ? (f.cortosCentro == null ? "en corto" : f.cortosCentro / f.cortos >= 0.6 ? "en corto para centrar" : f.cortosCentro / f.cortos <= 0.4 ? "en corto sin centro al área" : "en corto, con centro o sin él") : "";
+      const destinos = [f.caida ? AL[f.caida.clave] : "", corto].filter(Boolean);
       if (!destinos.length) return null;
       const rosca = f.rosca ? (ROSCA_CORTA[f.rosca.clave] ?? "").toLowerCase() : "";
       return { clave: f.lanzador, texto: `Si saca ${f.lanzador.split(" ").slice(-1)[0]}${rosca ? ` (${rosca})` : ""}: ${destinos.join(" o ")}`, detalle: `${f.n} córners, ${f.rematados} ${f.rematados === 1 ? "rematado" : "rematados"}` };

@@ -33,6 +33,7 @@
  *   opta:penaltis          cada penalti: lanzador, portero, pie, dónde entra (GoalmouthY/Z)
  *   opta:castilla-eventos  pases, recuperaciones, duelos… del Castilla con coordenadas
  *   opta:abp-eventos       cada saque de córner, falta y banda de la categoría
+ *   opta:abp-centros       los pases dentro de la jugada de un córner o una falta (centro = q2)
  *   opta:momento           cada equipo en cada partido por tramos de 5 minutos
  *
  * Todas con la misma forma: { cols: string[], filas: (string|number|null)[][] }.
@@ -68,6 +69,8 @@ const SOLO_EVENTOS = process.argv.includes("--solo-eventos");
  * Docs: opta:hist:<2025-2026>:equipos | :jugadores | :castilla, misma forma.
  */
 const HISTORICO = process.argv.includes("--historico");
+/** Sólo opta:abp-centros, con el abp-eventos que ya está guardado (10/12/2026). */
+const SOLO_CENTROS_ABP = process.argv.includes("--solo-centros-abp");
 
 /* Partido a partido (equipos): lo que se mira de un partido. */
 const POR_PARTIDO = [
@@ -387,6 +390,80 @@ export async function subeDocs(docs) {
 /*  PRINCIPAL                                                          */
 /* ------------------------------------------------------------------ */
 
+/*
+| LOS PASES DE LA JUGADA DE CADA SAQUE (10/12/2026, el analista: «que el
+| informe de ABP diferencie entre jugar en corto las faltas o los córners para
+| terminar centrando o jugar en corto y finalizar (o lo que suceda) sin
+| centro al área; es MUY IMPORTANTE tenerlo en cuenta en todo el análisis»).
+| abp-eventos sólo trae el primer pase del saque. Aquí, CADA pase de la misma
+| secuencia que un córner o una falta, con `centro` = lo marca Opta como
+| centro (q2). No basta con q2: cotejado con castilla-eventos, Opta deja sin
+| marcar muchos balones al área desde la banda tras un corto (Pol Fortuny
+| desde x93 y91 a los 2 s). lib/abp-informe/calcula.ts decide qué es centro.
+| Una consulta por partido (las secuencias van por partido); los partidos ya
+| guardados no se vuelven a pedir (`partidos` del documento).
+*/
+async function centrosAbp(ev, abp) {
+  const c = (n) => abp?.cols?.indexOf(n) ?? -1;
+  const [iP, iS, iA] = [c("partido"), c("secuencia"), c("abp")];
+  const [iParte, iSeg] = [c("parte"), c("segundo")];
+  const porPartido = new Map();
+  /* Cuándo empieza cada jugada con saque (partido|secuencia → parte y segundos de sus saques). */
+  const saquesDe = new Map();
+  for (const f of abp?.filas ?? []) {
+    if (f[iA] === "banda" || f[iS] == null) continue;
+    const p = String(f[iP]);
+    if (!porPartido.has(p)) porPartido.set(p, new Set());
+    porPartido.get(p).add(Number(f[iS]));
+    const k = `${p}|${f[iS]}`;
+    if (!saquesDe.has(k)) saquesDe.set(k, []);
+    saquesDe.get(k).push([Number(f[iParte]), Number(f[iSeg])]);
+  }
+  /*
+  | Sólo lo que decide si hubo centro (el documento lo baja la pantalla): el
+  | pase marcado como centro o que acaba en el área, en los 30 s tras un saque
+  | de su jugada. Medido el 10/12/2026: de 36.061 pases quedan unos pocos miles.
+  */
+  const enArea = (x, y) => x >= 83 && y >= 21.1 && y <= 78.9;
+  const sirve = (fila) =>
+    (fila[10] === 1 || enArea(Number(fila[7]), Number(fila[8]))) &&
+    (saquesDe.get(`${fila[0]}|${fila[1]}`) ?? []).some(([parte, seg]) => parte === Number(fila[2]) && Number(fila[3]) >= seg && Number(fila[3]) - seg <= 30);
+  if (!porPartido.size) throw new Error("sin opta:abp-eventos no se sabe qué secuencias son de un córner o una falta");
+  const COLS = ["partido", "secuencia", "parte", "segundo", "lanzador", "EventX|EVENT", "EventY|EVENT", "PassEndX|EVENT", "PassEndY|EVENT", "PsCompleted|EVENT", "centro"];
+  /* Lo ya guardado: esos partidos no cambian. */
+  let previo = null;
+  try {
+    const { leeDoc } = await import("./docs-base.mjs");
+    previo = await leeDoc("opta:abp-centros");
+  } catch {
+    previo = null;
+  }
+  const hechos = new Set(previo?.cols?.join("|") === COLS.join("|") ? (previo.partidos ?? []) : []);
+  const filas = hechos.size ? previo.filas.filter((f) => hechos.has(String(f[0])) && porPartido.has(String(f[0])) && sirve(f)) : [];
+  const campos = "event.sequenceId AS secuencia, lookup(event.passer,fullName) AS lanzador, [EventX|EVENT],[EventY|EVENT],[PassEndX|EVENT],[PassEndY|EVENT],[PsCompleted|EVENT], event.q2 AS centro";
+  const nuevos = [...porPartido.keys()].filter((p) => !hechos.has(p));
+  let k = 0;
+  for (const p of nuevos) {
+    const seqs = [...porPartido.get(p)].sort((a, b) => a - b).join(",");
+    const r = await ev(campos, `game.gameId = '${p.replace(/[^a-z0-9]/gi, "")}' AND event.playType = 'PASS' AND event.sequenceId IN (${seqs})`, 8000);
+    const ix = COLS.map((n) => r.cols.indexOf(n));
+    const vistos = new Set();
+    for (const f of r.filas) {
+      const fila = ix.map((i) => (i >= 0 ? f[i] : null));
+      const id = `${fila[2]}|${fila[3]}|${fila[5]}|${fila[6]}|${fila[7]}|${fila[8]}`;
+      if (vistos.has(id)) continue;
+      vistos.add(id);
+      fila[10] = fila[10] === true || fila[10] === 1 || fila[10] === "1" || fila[10] === "true" || fila[10] === "Yes" ? 1 : 0;
+      if (sirve(fila)) filas.push(fila);
+    }
+    hechos.add(p);
+    process.stdout.write(`  ${++k}/${nuevos.length} partidos nuevos · ${filas.length} pases\r`);
+  }
+  if (nuevos.length) process.stdout.write("\n");
+  console.log(`  centros y pases al área en la jugada de un córner o una falta: ${filas.length} (${nuevos.length} partidos nuevos, ${porPartido.size - nuevos.length} ya guardados)`);
+  return { cols: COLS, filas, partidos: [...hechos].filter((p) => porPartido.has(p)) };
+}
+
 export async function sesionViva(evalua) {
   return evalua(`fetch("/useraccount").then((r) => r.ok && r.headers.get("content-type")?.includes("json"))`);
 }
@@ -430,7 +507,7 @@ async function principal() {
     docs["opta:temporadas"] = { temporadas: todasRfef.map((t) => ({ id: t[0], nombre: t[1], clave: String(t[5]).replace("/", "-"), actual: t === rfef })) };
   }
 
-  if (!SOLO_EVENTOS && !HISTORICO) {
+  if (!SOLO_EVENTOS && !HISTORICO && !SOLO_CENTROS_ABP) {
   console.log("Equipos (todas las métricas)…");
   docs["opta:equipos"] = await porTrozos(evalua, {
     base: "teamId, fullName as equipo, optaTeamId", desde: "team 't'", sufijo: "LIMIT 100",
@@ -501,6 +578,15 @@ async function principal() {
     );
   const TIROS = "event.playType IN ('GOAL','PENALTYGOAL','ATTEMPTSAVED','MISS','POST')";
 
+  if (SOLO_CENTROS_ABP) {
+    const { leeDoc } = await import("./docs-base.mjs");
+    const sueltos = { "opta:abp-centros": await centrosAbp(ev, await leeDoc("opta:abp-eventos")) };
+    cierra();
+    if (EN_SECO) { console.log("En seco: no se sube nada."); return; }
+    await subeDocs(sueltos);
+    return;
+  }
+
   console.log("Remates de la categoría (evento a evento)…");
   docs["opta:remates"] = await ev(
     "event.sequenceId AS secuencia, lookup(event.shooter,fullName) AS tirador, event.shooterPlayerId AS tiradorId, lookup(event.assister,fullName) AS asistente, [EventX|EVENT],[EventY|EVENT],[xG|EVENT],[xGOT|EVENT],[ShotBodyPart|EVENT],[ShotPlayStyle|EVENT],[Pressure|EVENT],[PlyrsBtwn|EVENT],[GoalmouthY|EVENT],[GoalmouthZ|EVENT],[MatchState|EVENT]",
@@ -558,6 +644,7 @@ async function principal() {
     console.log(`  ${nombre}: ${n}`);
   }
   docs["opta:abp-eventos"] = abp;
+  docs["opta:abp-centros"] = await centrosAbp(ev, abp);
 
   /* Momentum: cada equipo en cada partido por tramos de 5 minutos (tramo = minuto ÷ 5). */
   console.log("Momentum de cada partido (tramos de 5 minutos)…");
@@ -583,7 +670,7 @@ async function principal() {
   console.log(`Copia local en ${CACHE}`);
 
   if (EN_SECO) { console.log("En seco: no se sube nada."); return; }
-  if (SOLO_EVENTOS) for (const k of Object.keys(docs)) if (!/remates|penaltis|eventos|momento/.test(k)) delete docs[k];
+  if (SOLO_EVENTOS) for (const k of Object.keys(docs)) if (!/remates|penaltis|eventos|centros|momento/.test(k)) delete docs[k];
   await subeDocs(docs);
 }
 
