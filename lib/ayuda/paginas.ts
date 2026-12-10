@@ -178,6 +178,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (10/12/2026): ABP defensivo en «ABP de la categoría»",
+        filas: [
+          { que: "Los goles que encaja cada equipo", es: "Nuevo panel arriba de «ABP de la categoría»: una barra por equipo del grupo con los goles a balón parado que ENCAJA, partida por tipo de saque (córner, falta lateral, falta directa, saque de banda y penalti), de menos a más, con la mediana del grupo (línea discontinua). El Castilla va con borde dorado y el próximo rival en azul; a la derecha, el total y los goles por partido. Al pasar el ratón, el desglose, los remates en contra y el xG en contra", cuenta: "Eventos de Wyscout (public/data/abp-acciones-todas.json): un gol encajado es la acción a balón parado acabada en gol en la que ese equipo es el rival del que remata. Partidos = los del equipo en el grupo. components/data/AbpDefensivoEquipos.tsx" },
+          { que: "Con o sin penaltis", es: "«Sin penaltis» deja sólo lo que se defiende con la estrategia; con un tipo elegido arriba, la barra es sólo ese tipo" },
+          { que: "Pinchar un equipo", es: "Lo deja elegido «En contra» en el resto de la pestaña y baja al campo: dónde cae el balón de los goles que encaja, cómo llegan (zona, cabeza o pie, a qué toque), el minuto y la lista gol a gol" },
+          { que: "La lectura", es: "Los goles del Castilla y su desglose, en qué puesto queda (el 1.º es el que menos encaja), la mediana del grupo, el próximo rival y los dos que más encajan" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (09/12/2026): minuto a minuto · tramo",
         filas: [
           { que: "Rojas y cambios en la pista", es: "Encima y debajo de la pista salen todas las rojas (directas y por segunda amarilla) y todos los cambios de los dos equipos. Antes Opta daba la expulsión como «Dismissal» y no se recogía (en la J15 faltaban las dos rojas del Castilla, 58′ y 90+5′); un cambio de un jugador que no venía en la lista se quedaba sin equipo y no salía. Se han vuelto a bajar los 15 partidos del Castilla" , cuenta: "scripts/opta-directo.mjs (limpiaEventos): «Dismissal» = roja (una por jugador y momento); el cambio toma el equipo del que entra si falta el del que sale" },
@@ -614,7 +623,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-09",
+    revisada: "2026-12-10",
   },
 
   /* ==================== MICROCICLOS ==================== */

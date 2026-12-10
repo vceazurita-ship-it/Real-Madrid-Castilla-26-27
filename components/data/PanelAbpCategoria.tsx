@@ -28,6 +28,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
+import { AbpDefensivoEquipos, filasDefensa } from "@/components/data/AbpDefensivoEquipos";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Clock, Crosshair, Flag, ListOrdered, Shield, Users } from "lucide-react";
 
@@ -249,6 +250,8 @@ export function PanelAbpCategoria() {
   const [conRemates, setConRemates] = useState(false);
   const [orden, setOrden] = useState<"gf" | "gc" | "dif">("gf");
   const [todosGoles, setTodosGoles] = useState(false);
+  /* ABP defensivo: el penalti no se defiende como un córner; se puede quitar. */
+  const [defPenaltis, setDefPenaltis] = useState<"con" | "sin">("con");
   const [proximoBs, setProximoBs] = useState("");
   const [cortes, setCortes] = useState<DocCortesAbp | null>(null);
 
@@ -344,6 +347,10 @@ export function PanelAbpCategoria() {
   }, [datos, grupo]);
 
   const partidos = titulos.length;
+
+  /* ABP defensivo (10/12/2026): lo que encaja cada equipo del grupo, con el filtro de tipo (y sin penaltis si se pide). */
+  const tiposDef = useMemo(() => (tipo === "todos" ? TIPOS : [tipo]).filter((t) => defPenaltis === "con" || t !== "penalti"), [tipo, defPenaltis]);
+  const defensa = useMemo(() => filasDefensa(delGrupo, equipos, titulos, tiposDef), [delGrupo, equipos, titulos, tiposDef]);
 
   /* Los partidos del equipo elegido (o los del grupo), para el «por partido». */
   const partidosVistos = useMemo(
@@ -509,6 +516,28 @@ export function PanelAbpCategoria() {
   };
 
   const nuestro = ranking.find((r) => r.equipo === NOSOTROS);
+
+  /* La lectura del ABP defensivo: el Castilla, el próximo rival y los que más encajan. */
+  const defNuestra = defensa.find((d) => d.equipo === NOSOTROS);
+  const defProximo = proximo && proximo !== NOSOTROS ? defensa.find((d) => d.equipo === proximo) : undefined;
+  const puestoDef = (g: number) => 1 + defensa.filter((d) => d.goles < g).length;
+  const medDef = (() => {
+    const v = defensa.map((d) => d.goles).sort((a, b) => a - b);
+    const m = Math.floor(v.length / 2);
+
+    return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : 0;
+  })();
+  const desglose = (d: (typeof defensa)[number]) =>
+    TIPOS.filter((t) => d.porTipo[t] > 0)
+      .map((t) => `${d.porTipo[t]} de ${TIPO_TEXTO[t].toLowerCase()}`)
+      .join(", ");
+  const masEncajan = [...defensa].reverse().slice(0, 2);
+  const verEnContra = (e: string) => {
+    setEquipo(e);
+    setLado("contra");
+    setTodosGoles(false);
+    window.setTimeout(() => document.getElementById("abp-cat-campo")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
   const posNuestra = nuestro ? ranking.indexOf(nuestro) + 1 : 0;
 
   return (
@@ -618,6 +647,45 @@ export function PanelAbpCategoria() {
         <Cifra valor={`${nGoles} / ${dec(xgTotal, 1)}`} rotulo="Goles / xG" nota={`${conSigno(nGoles - xgTotal)} sobre lo esperado`} />
       </div>
 
+      {/* ABP defensivo (10/12/2026) */}
+      {defensa.length > 1 && (
+        <Panel
+          title="ABP defensivo: los goles que encaja cada equipo"
+          subtitle={`${grupo === "ambos" ? "Los dos grupos" : grupo === "g2" ? "Grupo 2" : "Grupo 1"} · ${tipo === "todos" ? "por tipo de saque" : `sólo ${TIPO_TEXTO[tipo].toLowerCase()}`} · de menos a más · pincha un equipo para ver dónde y cómo los encaja`}
+          icon={Shield}
+          action={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <SelectorModoEquipo />
+              {tipo === "todos" && (
+                <Segmented
+                  ariaLabel="Con o sin penaltis"
+                  value={defPenaltis}
+                  onChange={setDefPenaltis}
+                  options={[
+                    { key: "con", label: "Con penaltis" },
+                    { key: "sin", label: "Sin penaltis" },
+                  ]}
+                />
+              )}
+            </div>
+          }
+          analisis={
+            defNuestra && tiposDef.length ? (
+              <div className="px-4 pb-4 sm:px-5">
+                <Lectura>
+                  {NOSOTROS} encaja {defNuestra.goles} {defNuestra.goles === 1 ? "gol" : "goles"} a balón parado en {defNuestra.partidos} partidos
+                  {defNuestra.goles ? ` (${desglose(defNuestra)})` : ""}: {puestoDef(defNuestra.goles)}.º que menos de {defensa.length}{tipo === "todos" && defPenaltis === "sin" ? " sin contar penaltis" : ""}; la mediana del grupo, {dec(medDef, 1)}.
+                  {defProximo && ` Próximo rival, ${defProximo.equipo}: ${defProximo.goles}${defProximo.goles ? ` (${desglose(defProximo)})` : ""}, ${puestoDef(defProximo.goles)}.º que menos.`}
+                  {masEncajan.length === 2 && ` Los que más encajan: ${masEncajan[0].equipo} (${masEncajan[0].goles}) y ${masEncajan[1].equipo} (${masEncajan[1].goles}).`}
+                </Lectura>
+              </div>
+            ) : undefined
+          }
+        >
+          <AbpDefensivoEquipos filas={defensa} tipos={tiposDef} nosotros={NOSOTROS} proximo={proximo} elegido={lado === "contra" ? elEquipo : ""} onEquipo={verEnContra} />
+        </Panel>
+      )}
+
       {/* Por tipo */}
       <Panel
         title="Goles por tipo"
@@ -668,7 +736,7 @@ export function PanelAbpCategoria() {
       </Panel>
 
       {/* El campo */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div id="abp-cat-campo" className="grid scroll-mt-20 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Panel
           title={mapa === "caida" ? "Dónde cae el balón" : "Desde dónde se remata"}
           subtitle={conRemates ? "Goles y remates, sin penaltis" : "Los goles, sin penaltis"}
