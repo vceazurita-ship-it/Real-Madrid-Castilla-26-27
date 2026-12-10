@@ -7405,11 +7405,18 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/laboratorio/jugadores-rival",
     titulo: "Clips del rival",
     resumen:
-      "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 2 minutos (la selección apunta a 2 min; con la pausa y el haz puede pasar un poco) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
+      "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 3 a 4 minutos (la selección de clips apunta a 2 min y, desde el 10/12, cada clip lleva 4 s más antes y 6 s más después de contexto) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-12-09",
+    revisada: "2026-12-10",
     bloques: [
+      {
+        titulo: "Lo nuevo (10/12/2026): clips más largos",
+        filas: [
+          { que: "Más contexto en cada clip", es: "Cada clip del vídeo (versión 1 · Opta) empieza 4 s antes y acaba 6 s después que hasta ahora, para ver cómo nace y cómo acaba la jugada. Salen los mismos clips que antes, más largos, así que el vídeo pasa de los 2 minutos (unos 3 a 4). Se hizo primero con Jardí, Ureña, Pau Sans, Iker Vadillo y Marcos Cuenca (Real Zaragoza) y queda así para todos los vídeos que se monten desde ahora", cuenta: "scripts/opta-clips-jugador.mjs: MAS_ANTES = 4 y MAS_DESPUES = 6 se suman a la ventana de cada acción (y a los clips de «Pedir más clips»). La elección cuenta la ventana de siempre contra los 2 min. Los vídeos montados antes siguen igual hasta que se rehacen (partido nuevo del rival o «Volver a montar»)" },
+          { que: "Alargar a mano", es: "En el editor, cada clip se puede alargar hasta 20 s antes y 20 s después de la acción (antes, 12)", cuenta: "lib/clips-edicion.ts, LIMITES.rival" },
+        ],
+      },
       {
         titulo: "Lo nuevo (09/12/2026): versión 2, tu vídeo de Hudl",
         filas: [

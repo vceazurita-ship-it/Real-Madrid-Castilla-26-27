@@ -14,6 +14,7 @@
  *   node scripts/opta-clips-jugador.mjs --jugadores 3   como mucho 3 vídeos en esta pasada (para probar)
  *   node scripts/opta-clips-jugador.mjs --ver           dice qué haría, sin bajar nada
  *   node scripts/opta-clips-jugador.mjs --rehacer       vuelve a montar aunque no haya cortes nuevos
+ *   node scripts/opta-clips-jugador.mjs --equipo X --jugador "Jardí,Pau Sans" --rehacer   sólo esos jugadores
  *
  * 1. FORTALEZAS. De Opta, la temporada de los 1.100 jugadores de la categoría:
  *    cada métrica por 90', en percentil contra los de su misma línea (portero,
@@ -132,6 +133,18 @@ const MIN_MINUTOS = 360;
 const MIN_MINUTOS_VIDEO = 90;
 const MIN_MINUTOS_FORTALEZA = 270;
 const PERCENTIL_FORTALEZA = 70;
+/*
+| MÁS CONTEXTO EN CADA CLIP (10/12/2026, el analista: «aumenta los cortes de
+| Jardí, Ureña, Pau Sans, Iker Vadillo, Cuenca en 4 segundos antes y 6 más
+| después y déjalo así ya para los futuros»). Cada clip nuevo lleva 4 s más
+| antes y 6 s más después que la ventana de su acción. La elección de clips
+| cuenta la ventana de siempre contra los 2 min (salen los mismos clips, más
+| largos): el vídeo pasa de los 2 min, que ya no son tope (01/12/2026).
+*/
+const MAS_ANTES = 4;
+const MAS_DESPUES = 6;
+/* Los segundos DE VERDAD alrededor del momento de Opta (las ventanas buenas del 25/11: antes + 3, después − 3) y el contexto del 10/12. */
+const ventanaDe = (x) => ({ antes: x.antes + DESFASE_POR_DEFECTO + MAS_ANTES, despues: Math.max(1.5, x.despues - DESFASE_POR_DEFECTO) + MAS_DESPUES });
 
 const arg = (n) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -147,6 +160,9 @@ const REHACER = process.argv.includes("--rehacer");
 const EDICION = process.argv.includes("--edicion");
 const LUPA_AUTO = process.argv.includes("--lupa-auto");
 const MIDE_LUPA = process.argv.includes("--mide-lupa");
+/* --jugador "Jardí,Pau Sans": sólo esos (por trozo del nombre, sin tildes); los demás del equipo se quedan como están. */
+const sinTildes = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const SOLO = arg("jugador") ? arg("jugador").split(",").map((x) => sinTildes(x.trim())).filter(Boolean) : null;
 /* Cuántos candidatos de Opta se guardan por jugador para «Pedir más clips». */
 const MAX_CANDIDATOS = 10;
 
@@ -479,8 +495,8 @@ function cortesDe(fortalezas, rasgos, eventos, partidos, ctx) {
       const dura = x.antes + DESFASE_POR_DEFECTO + Math.max(1.5, x.despues - DESFASE_POR_DEFECTO);
       if (total + dura > TOPE_SEGUNDOS) continue;
       usados.add(x);
-      /* Los segundos DE VERDAD alrededor del momento de Opta (las ventanas buenas del 25/11: antes + 3, después − 3). */
-      elegidos.push({ partido: x.e.partido, parte: x.e.parte, segundo: x.e.segundo, tipo: x.e.tipo, fortaleza: cap.clave, titulo: cap.titulo, que: x.que, antes: x.antes + DESFASE_POR_DEFECTO, despues: Math.max(1.5, x.despues - DESFASE_POR_DEFECTO) });
+      /* Con los segundos de ventanaDe (desfase de Opta y el contexto del 10/12). */
+      elegidos.push({ partido: x.e.partido, parte: x.e.parte, segundo: x.e.segundo, tipo: x.e.tipo, fortaleza: cap.clave, titulo: cap.titulo, que: x.que, ...ventanaDe(x) });
       total += dura;
       alguno = true;
     }
@@ -508,7 +524,7 @@ function cortesDe(fortalezas, rasgos, eventos, partidos, ctx) {
       candidatos.push({
         clave: claveCorte(x.e), partido: x.e.partido, parte: x.e.parte, segundo: x.e.segundo, tipo: x.e.tipo, fortaleza: cap.clave, titulo: cap.titulo, que: x.que || cap.titulo,
         fecha: partidos.find((p) => p.partido === x.e.partido)?.fecha ?? "", rival: partidos.find((p) => p.partido === x.e.partido)?.rival ?? "",
-        antes: x.antes + DESFASE_POR_DEFECTO, despues: Math.max(1.5, x.despues - DESFASE_POR_DEFECTO),
+        ...ventanaDe(x),
         xG: x.e.xG ?? null, xPV: x.e.xPV ? Math.round(x.e.xPV * 1000) / 1000 : null,
         porque: [cap.titulo, cap.fortaleza ? `su fortaleza (mejor que el ${cap.percentil} % de su línea)` : "rasgo de su puesto en sus últimos partidos", cifras].filter(Boolean).join(" · "),
       });
@@ -898,6 +914,7 @@ for (const r of rivales) {
     }
     const id = String(f.playerId);
     const nombre = String(f.jugador);
+    if (SOLO && !SOLO.some((x) => sinTildes(nombre).includes(x))) continue;
     const fortalezas = fortalezasDe(id);
     const pie = { right: "derecho", left: "izquierdo", both: "los dos" }[String(temporadaDe.get(id)?.PrefFoot ?? "").toLowerCase()] ?? null;
     const { grupo, posicion, rasgos } = rasgosDe(id, ctx, pie === "los dos" ? null : pie);

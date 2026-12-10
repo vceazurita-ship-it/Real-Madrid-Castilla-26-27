@@ -109,7 +109,8 @@ export function vistoDesdeT(t: number, m: MedidaMontada) {
 
 /** Topes razonables para acortar o alargar cada clip (segundos de verdad). */
 export const LIMITES: Record<SeccionClips, { antes: [number, number]; despues: [number, number] }> = {
-  rival: { antes: [1, 12], despues: [1, 12] },
+  /* 10/12/2026: los clips del rival llevan 4 s más antes y 6 s más después (scripts/opta-clips-jugador.mjs, MAS_ANTES/MAS_DESPUES): cabe hasta 20. */
+  rival: { antes: [1, 20], despues: [1, 20] },
   /* Los nuestros juntan acciones seguidas en un clip: el «después» llega más lejos. */
   castilla: { antes: [1, 12], despues: [1, 20] },
 };
