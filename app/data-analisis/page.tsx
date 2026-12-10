@@ -150,6 +150,7 @@ import { SelloJornada, useCalendarioCastilla } from "@/components/data/SelloJorn
 import { alcanceDeFechas, alcanceWyscout } from "@/lib/data-analisis/alcance";
 import { PanelGolesAbp } from "@/components/data/PanelGolesAbp";
 import { PanelAbpCategoria } from "@/components/data/PanelAbpCategoria";
+import { PanelAbpOptaEquipos } from "@/components/data/PanelAbpOptaEquipos";
 import { PanelIndividual } from "@/components/data/PanelIndividual";
 import { PanelOnce } from "@/components/data/PanelOnce";
 import { PanelTransferencia } from "@/components/data/PanelTransferencia";
@@ -229,6 +230,7 @@ type Area =
   | "destacados"
   | "golesAbp"
   | "abpCategoria"
+  | "abpOpta"
   | "eventos"
   | "individual"
   | "once"
@@ -352,6 +354,17 @@ const AREAS: { key: Area; label: string; icono: typeof History; pregunta: string
     icono: Crosshair,
     pregunta: "¿Cómo se marcan los goles a balón parado en la categoría?",
   },
+  /*
+    10/12/2026 (el analista: «la misma idea en la sección de ABP de Opta, en
+    contra y a favor»). Goles, remates y xG a balón parado de cada equipo con
+    Opta, en once visualizaciones plegables (components/abp/AbpEquipoAEquipo).
+  */
+  {
+    key: "abpOpta",
+    label: "Balón parado equipo a equipo",
+    icono: Shield,
+    pregunta: "¿Cuánto hace y cuánto concede cada equipo a balón parado, según Opta?",
+  },
   {
     key: "eventos",
     label: "Acción por acción",
@@ -464,7 +477,7 @@ const BLOQUES: {
     areas: ["equipo", "todos", "destacados", "estilos", "partidoCategoria"],
     enlace: { href: "/scout-rival-collective", label: "Datos del rival en Cómo juega" },
   },
-  { clave: "balonParado", label: "Balón parado", icono: Flag, areas: ["golesAbp", "abpCategoria", "abp", "penaltis"] },
+  { clave: "balonParado", label: "Balón parado", icono: Flag, areas: ["golesAbp", "abpCategoria", "abpOpta", "abp", "penaltis"] },
   {
     clave: "entrenamiento",
     label: "Entreno e identidad",
@@ -475,7 +488,7 @@ const BLOQUES: {
 ];
 
 /* Las áreas que se miran con los filtros de la liga (temporada, competición, sistema, por partido o total). */
-const AREAS_SIN_FILTROS_LIGA: Area[] = ["post", "resumen", "eventos", "abp", "abpCategoria", "individual", "transferencia", "parecidos"];
+const AREAS_SIN_FILTROS_LIGA: Area[] = ["post", "resumen", "eventos", "abp", "abpCategoria", "abpOpta", "individual", "transferencia", "parecidos"];
 
 /* Las que pintan percentiles: llevan la leyenda de la escala en la cabecera. */
 const AREAS_CON_PERCENTIL: Area[] = ["resumen", "liga", "equipo", "todos", "destacados", "individual", "once"];
@@ -1573,6 +1586,7 @@ export default function DataAnalisisPage() {
     individual: { fuente: "wyscout", poblacion: "su puesto en los dos grupos · ≥90′", hasta: hastaWyscout },
     golesAbp: { fuente: "wyscout", poblacion: ligaWyscout, hasta: hastaWyscout },
     abpCategoria: { fuente: "wyscout", poblacion: "los dos grupos, evento a evento" },
+    abpOpta: { fuente: "opta", poblacion: "los dos grupos, cada remate a balón parado" },
     eventos: { fuente: "opta", poblacion: "log de eventos", hasta: alcances?.opta.jornada ? `J${alcances.opta.jornada}` : undefined },
   };
   const selloDelArea = SELLOS[area];
@@ -1907,7 +1921,7 @@ export default function DataAnalisisPage() {
               <>
                 {barraYCabecera}
 
-                {alcances && area !== "abp" && area !== "abpCategoria" && area !== "post" && (
+                {alcances && area !== "abp" && area !== "abpCategoria" && area !== "abpOpta" && area !== "post" && (
                   <SelloJornada
                     alcances={area === "eventos" ? [alcances.opta] : [alcances.wyscout]}
                     /* 07/12/2026 (jueces): «Jornada incompleta · faltan…», plegado en una pastilla discreta. */
@@ -2182,6 +2196,8 @@ export default function DataAnalisisPage() {
                       ? "Registro propio del cuerpo técnico, no de Wyscout ni de Opta"
                       : area === "abpCategoria"
                         ? "Los balones parados con remate de la Primera RFEF, evento a evento de Wyscout"
+                        : area === "abpOpta"
+                        ? "Cada remate a balón parado de la Primera RFEF, evento a evento de Opta"
                         : area === "transferencia"
                         ? "Los microciclos cruzados con los informes de partido"
                         : area === "individual"
@@ -2864,6 +2880,7 @@ export default function DataAnalisisPage() {
                 {/* ========= 3 quater · ABP DE LA CATEGORÍA ========= */}
 
                 {area === "abpCategoria" && <PanelAbpCategoria />}
+                {area === "abpOpta" && <PanelAbpOptaEquipos />}
 
                 {/* ============= 4 · ACCIÓN POR ACCIÓN ============= */}
 
@@ -2999,6 +3016,8 @@ export default function DataAnalisisPage() {
                     ? "Las cuatro hojas de balón parado del cuerpo técnico"
                     : area === "abpCategoria"
                       ? "Los eventos de Wyscout de cada partido de los dos grupos de la Primera RFEF"
+                      : area === "abpOpta"
+                      ? "Los remates de Opta de cada partido de los dos grupos de la Primera RFEF (opta:remates)"
                       : area === "transferencia"
                       ? "La hoja de microciclos y los informes de Wyscout"
                       : `${datos.fuentes?.wyscout.length ?? 0} informes de Wyscout y ${datos.fuentes?.opta.length ?? 0} descargas de Opta`}

@@ -178,8 +178,9 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
-        titulo: "Lo nuevo (10/12/2026): ABP defensivo en «ABP de la categoría»",
+        titulo: "Lo nuevo (10/12/2026): ABP defensivo en «ABP de la categoría» y «Balón parado equipo a equipo»",
         filas: [
+          { que: "Balón parado equipo a equipo (Opta)", es: "Área nueva en el bloque «Balón parado»: «A favor» (lo que hace cada equipo) o «En contra» (lo que concede) y las mismas once visualizaciones plegables que la pestaña «Categoría · Opta» de ABP a favor y en contra: goles, remates y xG por tipo de saque, remates y goles juntos, goles frente a xG, del remate al gol, peligro por remate, todo junto (percentiles), cara a cara, partido a partido y de qué saque sale. Con su grupo o toda la categoría, total o por partido, con o sin penaltis y estilo «Moderno · Clásico». El lado va en la dirección (?area=abpOpta&lado=contra)", cuenta: "opta:remates (jugada de cada remate: córner, falta lateral, falta directa, saque de banda o penalti) y opta:partidos. components/data/PanelAbpOptaEquipos.tsx → components/abp/AbpEquipoAEquipo.tsx" },
           { que: "Los goles que encaja cada equipo", es: "Nuevo panel arriba de «ABP de la categoría»: una barra por equipo del grupo con los goles a balón parado que ENCAJA, partida por tipo de saque (córner, falta lateral, falta directa, saque de banda y penalti), de menos a más, con la mediana del grupo (línea discontinua). El Castilla va con borde dorado y el próximo rival en azul; a la derecha, el total y los goles por partido. Al pasar el ratón, el desglose, los remates en contra y el xG en contra", cuenta: "Eventos de Wyscout (public/data/abp-acciones-todas.json): un gol encajado es la acción a balón parado acabada en gol en la que ese equipo es el rival del que remata. Partidos = los del equipo en el grupo. components/data/AbpDefensivoEquipos.tsx" },
           { que: "Con o sin penaltis", es: "«Sin penaltis» deja sólo lo que se defiende con la estrategia; con un tipo elegido arriba, la barra es sólo ese tipo" },
           { que: "Pinchar un equipo", es: "Lo deja elegido «En contra» en el resto de la pestaña y baja al campo: dónde cae el balón de los goles que encaja, cómo llegan (zona, cabeza o pie, a qué toque), el minuto y la lista gol a gol" },
@@ -446,6 +447,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Datos del rival", es: "El enlace de «Rival y categoría» lleva al Scout colectivo, donde están los datos del rival de la semana juntos" },
           { que: "Los más destacados", es: "Quién se sale de la categoría y en qué, equipos y jugadores" },
           { que: "Goles a balón parado", es: "Córner, falta y penalti, a favor y en contra: toda la liga y nuestras seis temporadas" },
+          { que: "Balón parado equipo a equipo", es: "Goles, remates y xG a balón parado a favor o en contra de cada equipo de la Primera RFEF con Opta, en once visualizaciones plegables" },
           { que: "ABP de la categoría", es: "Cada gol a balón parado de la Primera RFEF (grupo 2, grupo 1 o los dos), con su tipo, dónde cayó el balón, desde dónde se remató, el minuto, quién sacó y quién remató; el Castilla y el próximo rival, a un toque" },
           { que: "Acción por acción", es: "El log de Opta: quién, cuándo y tras cuánto tiempo" },
           { que: "Nuestro balón parado", es: "Las 500 acciones que registramos a mano" },
