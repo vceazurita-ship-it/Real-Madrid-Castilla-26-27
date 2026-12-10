@@ -35,6 +35,9 @@ import {
   MapaFaltas,
   MapaRemates,
   Reparto,
+  BarraContras,
+  ORIGEN_CONTRA,
+  TransicionesEquipos,
   nombreCaida,
 } from "@/components/abp-informe/graficos";
 import { Bloque, EnlacesAbp, FrasesSacador, Parte, Subtitulo, TablaAcciones, TablaAtacantes, TablaLanzadores, TablaLanzadoresCorner, TablaRematadores, TarjetaClave } from "@/components/abp-informe/piezas";
@@ -65,7 +68,7 @@ const VACIA: Lectura = { titular: "", queHacer: [] };
 /* ------------------------------------------------------------------ */
 
 function useInforme(jornada: number | null, pedido: string) {
-  const { docs, cargando } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta]>(
+  const { docs, cargando } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta]>(
     DOCS_OPTA.abpEventos,
     DOCS_OPTA.remates,
     DOCS_OPTA.partidos,
@@ -75,6 +78,7 @@ function useInforme(jornada: number | null, pedido: string) {
     DOCS_OPTA.castillaPartidos,
     /* 10/12/2026: los centros de la jugada de cada saque, para partir el corto en «con centro» y «sin centro». */
     DOCS_OPTA.abpCentros,
+    DOCS_OPTA.abpTransiciones,
   );
   const [calendario, setCalendario] = useState<{ jornada: number; cuando: string }[] | null>(null);
   useEffect(() => {
@@ -86,10 +90,10 @@ function useInforme(jornada: number | null, pedido: string) {
       vivo = false;
     };
   }, []);
-  const [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, abpCentros] = docs;
+  const [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, abpCentros, abpTransiciones] = docs;
   const base = useMemo(
-    () => (abp && remates && partidos && calendario ? preparaBase({ abpEventos: abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario, abpCentros }) : null),
-    [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario, abpCentros],
+    () => (abp && remates && partidos && calendario ? preparaBase({ abpEventos: abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario, abpCentros, abpTransiciones }) : null),
+    [abp, remates, partidos, castillaEventos, jugadores, castilla, castillaPartidos, calendario, abpCentros, abpTransiciones],
   );
   /* De la dirección al equipo (por id o por nombre de Opta o de pantalla); si no casa, el Castilla. */
   const elegido = useMemo(() => {
@@ -699,55 +703,133 @@ function BloqueSegunda({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hast
   );
 }
 
+/*
+| 10/12/2026 (el analista): «un gráfico comparativo de la transición rival que
+| han recibido y de qué tipos». Con opta:abp-transiciones, la transición es
+| que el rival gane el balón EN JUEGO en los 25 s siguientes y llegue a
+| nuestro campo, haya remate o no; el tipo, cómo lo gana (portero, despeje o
+| robo). Sin el documento, lo de antes (remate del rival en 25 s).
+*/
 function BloqueCoste({ inf, l, hasta, modo }: { inf: Informe; l: Lectura; hasta: string; modo: Modo }) {
   const c = inf.coste;
   if (!c.total.n) return null;
   const pos = inf.posiciones.transic100;
+  const posC = inf.posiciones.contras100;
+  const k = c.contras;
   const NOMBRE = { corto: "Córner en corto", cortoCentro: "Córner en corto y centro al área", cortoSinCentro: "Córner en corto sin centro", directo: "Córner directo", falta: "Falta" } as const;
   const COLOR = { corto: C.corto, cortoCentro: C.cortoCentro, cortoSinCentro: C.corto, directo: C.directo, falta: C.tiro } as const;
   const max = Math.max(1, ...c.porTipo.map((x) => (x.n ? (x.transiciones / x.n) * 100 : 0)));
+  const maxC = Math.max(1, ...c.porTipo.map((x) => x.contras.por100 ?? 0));
+  const nosotros = inf.equipo.esCastilla ? "nuestro" : "su";
   return (
     <Bloque id="coste" numero={8} etiqueta="Coste: la transición del rival" lectura={l} hasta={hasta} poblacion={modo === "filiales" ? "5 filiales" : "40 equipos"}>
       <Parte>
-        <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
-          <Cifra valor={String(c.total.transicionesConRemate)} texto="Saques con remate del rival en 25 s" detalle={`de ${c.total.n} · ${coma(pos.valor ?? 0, 1)} cada 100`} />
-          <Cifra valor={coma(c.total.xGConcedido, 2)} texto="xG en contra en esas transiciones" />
-          <Cifra valor={String(c.total.golesConcedidos)} texto="Goles en contra en esas transiciones" />
-          {c.rivalCruza != null && c.conEventos > 0 && <Cifra valor={String(c.rivalCruza)} texto="Veces que el rival llegó a nuestro campo con el balón (25 s)" detalle={`de ${c.conEventos} saques · ${pct(c.rivalCruza / c.conEventos)}`} />}
-        </div>
-        {/* Una sola parte con las cifras: en el PDF, la barra de «de qué saque nace» va en la misma hoja. */}
-        <div className="mt-5" />
-        <Subtitulo>De qué saque nace (transiciones con remate cada 100 saques)</Subtitulo>
-        <ul className="mt-2 space-y-2">
-          {c.porTipo
-            .filter((x) => x.n > 0)
-            .map((x) => {
-              const v = (x.transiciones / x.n) * 100;
-              return (
-                <li key={x.tipo} className="min-w-0">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
-                    <span style={{ color: COLOR[x.tipo] }} className="font-semibold">
-                      {NOMBRE[x.tipo]}
-                    </span>
-                    <span className="tabular-nums text-white/85">
-                      {coma(v, 1)} <span className="text-white/55">· {x.transiciones} de {x.n}{x.xG > 0 ? ` · ${coma(x.xG, 2)} xG` : ""}{x.goles ? ` · ${x.goles} gol${x.goles > 1 ? "es" : ""}` : ""}{x.n < UMBRALES.minTasa ? " · muestra corta" : ""}</span>
-                    </span>
-                  </div>
-                  <div className="mt-0.5 h-2.5 rounded-sm" style={{ background: C.tinta(0.06) }}>
-                    <div className="h-2.5 rounded-sm" style={{ width: `${(v / max) * 100}%`, background: COLOR[x.tipo] }} />
-                  </div>
-                </li>
-              );
-            })}
-        </ul>
-        {!pos.muestraCorta && pos.valor != null && pos.categoria && (
-          <p className="mt-3 text-[13px] text-white/70">
-            {/* En claro (07/12/2026, comunicación): la cifra y la mediana, sin «percentil… menos es mejor». */}
-            {inf.equipo.esCastilla ? "Concedemos" : "Concede"} {coma(pos.valor, 1)} transiciones con remate cada 100 saques; la mediana de la categoría, {coma(pos.categoria.mediana, 1)}
-            {pos.filiales ? `; la media de las filiales, ${coma(pos.filiales.media, 1)}` : ""}.
+        {k && k.medidos > 0 ? (
+          <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
+            <Cifra valor={String(k.contras)} texto={`Transiciones del rival (gana el balón en juego y llega a ${nosotros} campo)`} detalle={`de ${k.medidos} saques · ${coma(k.por100 ?? 0, 1)} cada 100`} />
+            <Cifra valor={String(k.area)} texto={`Llegan a ${nosotros === "nuestro" ? "nuestra" : "su"} área`} detalle={k.contras ? `${pct(k.area / k.contras)} de las transiciones` : undefined} />
+            <Cifra valor={String(k.remate)} texto="Acaban en remate" detalle={k.xG > 0 ? `${coma(k.xG, 2)} xG en contra` : undefined} />
+            <Cifra valor={String(k.gol)} texto="Goles en contra en esas transiciones" />
+          </div>
+        ) : (
+          <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
+            <Cifra valor={String(c.total.transicionesConRemate)} texto="Saques con remate del rival en 25 s" detalle={`de ${c.total.n} · ${coma(pos.valor ?? 0, 1)} cada 100`} />
+            <Cifra valor={coma(c.total.xGConcedido, 2)} texto="xG en contra en esas transiciones" />
+            <Cifra valor={String(c.total.golesConcedidos)} texto="Goles en contra en esas transiciones" />
+            {c.rivalCruza != null && c.conEventos > 0 && <Cifra valor={String(c.rivalCruza)} texto="Veces que el rival llegó a nuestro campo con el balón (25 s)" detalle={`de ${c.conEventos} saques · ${pct(c.rivalCruza / c.conEventos)}`} />}
+          </div>
+        )}
+        {k && k.contras > 0 && (
+          <p className="mt-3 text-[13px] text-white/75">
+            Cómo gana el balón el rival:{" "}
+            {ORIGEN_CONTRA.map((o, i) => (
+              <span key={o.origen}>
+                {i > 0 ? " · " : ""}
+                <span className="inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: o.color }} /> {o.nombre.toLowerCase()}, <span className="tabular-nums text-white">{k.porOrigen[o.origen]}</span>
+              </span>
+            ))}
+            .
           </p>
         )}
+        {/* Una sola parte con las cifras: en el PDF, la barra de «de qué saque nace» va en la misma hoja. */}
+        <div className="mt-5" />
+        {k && k.medidos > 0 ? (
+          <>
+            <Subtitulo>De qué saque nace (transiciones cada 100 saques, por cómo gana el balón el rival)</Subtitulo>
+            <ul className="mt-2 space-y-2">
+              {c.porTipo
+                .filter((x) => x.contras.medidos > 0)
+                .map((x) => (
+                  <li key={x.tipo} className="min-w-0">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+                      <span style={{ color: COLOR[x.tipo] }} className="font-semibold">
+                        {NOMBRE[x.tipo]}
+                      </span>
+                      <span className="tabular-nums text-white/85">
+                        {coma(x.contras.por100 ?? 0, 1)}{" "}
+                        <span className="text-white/55">
+                          · {x.contras.contras} de {x.contras.medidos}
+                          {x.contras.remate ? ` · ${x.contras.remate} con remate` : ""}
+                          {x.contras.gol ? ` · ${x.contras.gol} gol${x.contras.gol > 1 ? "es" : ""}` : ""}
+                          {x.contras.medidos < UMBRALES.minTasa ? " · muestra corta" : ""}
+                        </span>
+                      </span>
+                    </div>
+                    <BarraContras porOrigen={x.contras.porOrigen} medidos={x.contras.medidos} max={maxC} />
+                  </li>
+                ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <Subtitulo>De qué saque nace (transiciones con remate cada 100 saques)</Subtitulo>
+            <ul className="mt-2 space-y-2">
+              {c.porTipo
+                .filter((x) => x.n > 0)
+                .map((x) => {
+                  const v = (x.transiciones / x.n) * 100;
+                  return (
+                    <li key={x.tipo} className="min-w-0">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+                        <span style={{ color: COLOR[x.tipo] }} className="font-semibold">
+                          {NOMBRE[x.tipo]}
+                        </span>
+                        <span className="tabular-nums text-white/85">
+                          {coma(v, 1)} <span className="text-white/55">· {x.transiciones} de {x.n}{x.xG > 0 ? ` · ${coma(x.xG, 2)} xG` : ""}{x.goles ? ` · ${x.goles} gol${x.goles > 1 ? "es" : ""}` : ""}{x.n < UMBRALES.minTasa ? " · muestra corta" : ""}</span>
+                        </span>
+                      </div>
+                      <div className="mt-0.5 h-2.5 rounded-sm" style={{ background: C.tinta(0.06) }}>
+                        <div className="h-2.5 rounded-sm" style={{ width: `${(v / max) * 100}%`, background: COLOR[x.tipo] }} />
+                      </div>
+                    </li>
+                  );
+                })}
+            </ul>
+          </>
+        )}
+        {k && !posC.muestraCorta && posC.valor != null && posC.categoria ? (
+          <p className="mt-3 text-[13px] text-white/70">
+            {inf.equipo.esCastilla ? "Recibimos" : "Recibe"} {coma(posC.valor, 1)} transiciones cada 100 saques; la mediana de la categoría, {coma(posC.categoria.mediana, 1)}
+            {posC.filiales ? `; la media de las filiales, ${coma(posC.filiales.media, 1)}` : ""}.
+          </p>
+        ) : (
+          !pos.muestraCorta &&
+          pos.valor != null &&
+          pos.categoria && (
+            <p className="mt-3 text-[13px] text-white/70">
+              {/* En claro (07/12/2026, comunicación): la cifra y la mediana, sin «percentil… menos es mejor». */}
+              {inf.equipo.esCastilla ? "Concedemos" : "Concede"} {coma(pos.valor, 1)} transiciones con remate cada 100 saques; la mediana de la categoría, {coma(pos.categoria.mediana, 1)}
+              {pos.filiales ? `; la media de las filiales, ${coma(pos.filiales.media, 1)}` : ""}.
+            </p>
+          )
+        )}
       </Parte>
+      {k && k.medidos > 0 && (
+        <Parte className="mt-6">
+          <Subtitulo>{modo === "filiales" ? "Las filiales" : "Los equipos de la categoría"}: transiciones del rival que reciben cada 100 saques, por tipo</Subtitulo>
+          <TransicionesEquipos equipos={inf.equipos} soloFiliales={modo === "filiales"} />
+        </Parte>
+      )}
     </Bloque>
   );
 }
@@ -762,7 +844,7 @@ function BloqueComparativa({ inf: infTodo, l, hasta, modo, conCastilla, onCastil
   const inf = quita ? { ...infTodo, equipos: infTodo.equipos.filter((e) => e.teamId !== CASTILLA_OPTA) } : infTodo;
   const fil = inf.equipos.filter((e) => e.filial).sort((a, b) => Number(b.nuestro) - Number(a.nuestro) || b.corners.n - a.corners.n);
   /* Lo que ya dice el veredicto (córners rematados, xG cada 100) no se repite aquí. */
-  const claves = (infTodo.hayCentros ? ["xGPP", "saquesPP", "pctCorto", "pctCortoCentro", "pctSegunda", "transic100"] : ["xGPP", "saquesPP", "pctCorto", "pctSegunda", "transic100"]) as ClaveMetrica[];
+  const claves = (infTodo.hayCentros ? ["xGPP", "saquesPP", "pctCorto", "pctCortoCentro", "pctSegunda", "transic100"] : ["xGPP", "saquesPP", "pctCorto", "pctSegunda", "transic100"]).flatMap((k) => (k === "transic100" && infTodo.hayTransiciones ? ["contras100", k] : [k])) as ClaveMetrica[];
   const filas = claves.map((k) => {
     const m = metrica(k);
     const validos = inf.equipos.filter((e) => m.casos(e) >= m.minimo && m.valor(e) != null);

@@ -71,6 +71,8 @@ const SOLO_EVENTOS = process.argv.includes("--solo-eventos");
 const HISTORICO = process.argv.includes("--historico");
 /** Sólo opta:abp-centros, con el abp-eventos que ya está guardado (10/12/2026). */
 const SOLO_CENTROS_ABP = process.argv.includes("--solo-centros-abp");
+/** Sólo opta:abp-transiciones, con lo que ya está guardado (10/12/2026). */
+const SOLO_TRANSICIONES_ABP = process.argv.includes("--solo-transiciones-abp");
 
 /* Partido a partido (equipos): lo que se mira de un partido. */
 const POR_PARTIDO = [
@@ -203,7 +205,7 @@ async function conectaNube() {
 }
 
 /** Abre un canal CDP con la pestaña de Opta y devuelve `evalua(js)`. */
-async function conecta() {
+export async function conecta() {
   if (EN_LA_NUBE) return conectaNube();
 
   await abreChrome();
@@ -272,7 +274,7 @@ function avisaTope(statement, filas) {
   }
 }
 
-async function consulta(evalua, statement, f, tabla, plazo) {
+export async function consulta(evalua, statement, f, tabla, plazo) {
   const r = await evalua(`(${CONSULTA_EN_PAGINA})(${JSON.stringify(statement)}, ${JSON.stringify(f)}, ${JSON.stringify(tabla)})`, plazo);
   /* En una sola línea: el vigía enseña en Ajustes la última línea del
      registro, y con la consulta en otra se veía el SQL en vez del motivo. */
@@ -464,6 +466,157 @@ async function centrosAbp(ev, abp) {
   return { cols: COLS, filas, partidos: [...hechos].filter((p) => porPartido.has(p)) };
 }
 
+/*
+| LA TRANSICIÓN DEL RIVAL TRAS CADA SAQUE (10/12/2026, el analista: «en el
+| informe de ABP quiero un gráfico comparativo de la transición rival que han
+| recibido y de qué tipos»). Hasta hoy sólo se sabía si el rival remataba en
+| los 25 s siguientes. Aquí, partido a partido y con el evento a evento entero
+| (medio segundo por partido), qué pasa tras cada córner y cada falta de campo
+| rival: si el rival gana el balón EN JUEGO antes de que se pare (fuera, falta,
+| fuera de juego, gol) y en 25 s, cómo lo gana y hasta dónde llega.
+|   origen  portero = lo atrapa o lo para su portero (Pickup, Claim, Save, Smother);
+|           despeje = lo despeja él y gana el rechace;
+|           robo    = nos lo quita después (intercepción, entrada, pase perdido).
+|   desdeX / maxX: dónde lo gana y hasta dónde llega su jugada (en su sentido de ataque).
+|   inicio / fin: los segundos de su jugada; el informe le cuelga sus remates.
+| El equipo de cada jugada sale de sus jugadores (opta:jugadores): el teamId de
+| la fila no sirve (cada evento viene dos veces) y la posesión de Opta no cambia
+| siempre de equipo. Cotejado el 10/12/2026 en 30 partidos: los 5 goles que
+| salen son los 5 que Opta marca «Fastbreak/Counter».
+| Sólo se guarda el saque tras el que el rival gana el balón en juego; los
+| partidos medidos van en `partidos` (y no se vuelven a pedir).
+*/
+const PORTERO_EV = new Set(["Save", "Pickup", "Smother", "Claim", "KeeperPickup", "KeeperSweeper"]);
+const PARA_JUEGO = new Set(["Out", "FreeKick", "Corner", "OffsidePass", "OffsideProvoked", "Goal", "PenaltyFaced", "End"]);
+const DISPARO_EV = new Set(["Miss", "AttemptSaved", "Post", "Goal"]);
+const MARCA_EV = new Set(["Sequence", "Possession"]);
+
+async function transicionesAbp(ev, abp, remates, tablasJugadores) {
+  const equipoDe = new Map();
+  for (const t of tablasJugadores) {
+    const a = t?.cols?.indexOf("playerId") ?? -1;
+    const b = t?.cols?.indexOf("teamId") ?? -1;
+    if (a < 0 || b < 0) continue;
+    for (const f of t.filas) if (f[a] && f[b]) equipoDe.set(String(f[a]), String(f[b]));
+  }
+  if (!equipoDe.size) throw new Error("sin opta:jugadores no se sabe de qué equipo es cada jugada");
+  const c = (n) => abp?.cols?.indexOf(n) ?? -1;
+  const [iP, iA, iT, iParte, iSeg, iX, iY] = [c("partido"), c("abp"), c("teamId"), c("parte"), c("segundo"), c("EventX|EVENT"), c("EventY|EVENT")];
+  /* Los saques de cada partido: córners y faltas de campo rival (y los tiros directos de falta). */
+  const porPartido = new Map();
+  const unEquipo = new Map();
+  const pon = (p, s) => {
+    if (!porPartido.has(p)) porPartido.set(p, new Map());
+    porPartido.get(p).set(`${s.parte}|${s.segundo}`, s);
+  };
+  for (const f of abp?.filas ?? []) {
+    const p = String(f[iP]);
+    if (f[iT]) unEquipo.set(p, String(f[iT]));
+    if (f[iA] === "banda" || (f[iA] === "falta" && Number(f[iX]) < 50)) continue;
+    pon(p, { parte: Number(f[iParte]), segundo: Number(f[iSeg]), x: Number(f[iX]), y: Number(f[iY]), tiro: false });
+  }
+  const r = (n) => remates?.cols?.indexOf(n) ?? -1;
+  for (const f of remates?.filas ?? []) {
+    if (f[r("ShotPlayStyle|EVENT")] !== "Direct Free Kick") continue;
+    pon(String(f[r("partido")]), { parte: Number(f[r("parte")]), segundo: Number(f[r("segundo")]), x: Number(f[r("EventX|EVENT")]), y: Number(f[r("EventY|EVENT")]), tiro: true });
+  }
+  if (!porPartido.size) throw new Error("sin opta:abp-eventos no se sabe dónde hay un córner o una falta");
+
+  const COLS = ["partido", "parte", "segundo", "x", "y", "inicio", "fin", "origen", "desdeX", "maxX", "area"];
+  let previo = null;
+  try {
+    const { leeDoc } = await import("./docs-base.mjs");
+    previo = await leeDoc("opta:abp-transiciones");
+  } catch {
+    previo = null;
+  }
+  const hechos = new Set(previo?.cols?.join("|") === COLS.join("|") ? (previo.partidos ?? []) : []);
+  const filas = hechos.size ? previo.filas.filter((f) => hechos.has(String(f[0])) && porPartido.has(String(f[0]))) : [];
+  const nuevos = [...porPartido.keys()].filter((p) => !hechos.has(p) && unEquipo.has(p));
+  const campos = "event.sequenceId AS secuencia, event.toucherPlayerId AS jugadorId, [EventX|EVENT],[EventY|EVENT],[PassEndX|EVENT],[PassEndY|EVENT],[PsCompleted|EVENT], event.q5 AS fk, event.q6 AS ck, event.q107 AS th, event.q124 AS gk";
+  const si = (v) => v === true || v === "true" || v === 1 || v === "1";
+  let k = 0;
+  let sinCasar = 0;
+  for (const p of nuevos) {
+    const id = p.replace(/[^a-z0-9]/gi, "");
+    /* Con un solo equipo del partido, cada evento viene una vez. */
+    /* Un 502 suelto de Opta no tira la descarga: tres intentos. */
+    let t = null;
+    for (let intento = 1; !t; intento++) {
+      try {
+        t = await ev(campos, `game.gameId = '${id}' AND team.teamId = '${unEquipo.get(p).replace(/[^a-z0-9]/gi, "")}'`, 8000);
+      } catch (e) {
+        if (intento >= 3) throw e;
+        await espera(5000 * intento);
+      }
+    }
+    const g = (n) => t.cols.indexOf(n);
+    const evs = t.filas.map((f) => ({
+      parte: Number(f[g("parte")]),
+      seg: Number(f[g("segundo")]),
+      tipo: String(f[g("tipo")] ?? ""),
+      seq: f[g("secuencia")] === "" || f[g("secuencia")] == null ? null : Number(f[g("secuencia")]),
+      jug: f[g("jugadorId")] ? String(f[g("jugadorId")]) : "",
+      x: Number(f[g("EventX|EVENT")]) || 0,
+      y: Number(f[g("EventY|EVENT")]) || 0,
+      fx: Number(f[g("PassEndX|EVENT")]) || 0,
+      fy: Number(f[g("PassEndY|EVENT")]) || 0,
+      ok: f[g("PsCompleted|EVENT")] === "Yes",
+      reanuda: ["fk", "ck", "th", "gk"].some((n) => si(f[g(n)])),
+      team: null,
+    }));
+    /* El equipo de cada jugada (secuencia): el de la mayoría de sus jugadores. */
+    const votos = new Map();
+    for (const e of evs) {
+      if (e.seq == null || !e.jug || !equipoDe.has(e.jug)) continue;
+      const m = votos.get(e.seq) ?? new Map();
+      const eq = equipoDe.get(e.jug);
+      m.set(eq, (m.get(eq) ?? 0) + 1);
+      votos.set(e.seq, m);
+    }
+    const deSeq = new Map([...votos].map(([s, m]) => [s, [...m].sort((a, b) => b[1] - a[1])[0][0]]));
+    for (const e of evs) e.team = e.seq != null ? (deSeq.get(e.seq) ?? null) : e.jug ? (equipoDe.get(e.jug) ?? null) : null;
+
+    for (const s of porPartido.get(p).values()) {
+      const i0 = evs.findIndex((e) => e.parte === s.parte && e.seg === s.segundo && (s.tiro ? DISPARO_EV.has(e.tipo) : e.reanuda) && Math.abs(e.x - s.x) < 0.6 && Math.abs(e.y - s.y) < 0.6);
+      const A = i0 >= 0 ? evs[i0].team : null;
+      if (!A) { sinCasar++; continue; }
+      let ultimoA = i0;
+      let inicio = -1;
+      for (let i = i0 + 1; i < evs.length; i++) {
+        const e = evs[i];
+        if (e.parte !== s.parte || e.seg - s.segundo > 25 || PARA_JUEGO.has(e.tipo) || e.reanuda) break;
+        if (MARCA_EV.has(e.tipo)) continue;
+        if (e.seq != null && e.team === A) ultimoA = i;
+        if (e.seq != null && e.team && e.team !== A) { inicio = i; break; }
+      }
+      if (inicio < 0) continue;
+      const B = evs[inicio].team;
+      const antes = evs.slice(ultimoA + 1, inicio + 1).filter((e) => e.team === B);
+      const origen = antes.some((e) => PORTERO_EV.has(e.tipo)) ? "portero" : antes.some((e) => e.tipo === "Clearance" || e.tipo === "Punch") ? "despeje" : "robo";
+      const seqB = evs[inicio].seq;
+      let maxX = 0;
+      let area = 0;
+      let fin = evs[inicio].seg;
+      for (let i = inicio; i < evs.length; i++) {
+        const e = evs[i];
+        if (e.parte !== s.parte || e.seg - evs[inicio].seg > 30) break;
+        if (e.seq !== seqB) { if (e.seq != null && !MARCA_EV.has(e.tipo)) break; continue; }
+        if (MARCA_EV.has(e.tipo)) continue;
+        fin = e.seg;
+        maxX = Math.max(maxX, e.x, e.ok ? e.fx : 0);
+        if ((e.x >= 83 && e.y >= 21.1 && e.y <= 78.9) || (e.ok && e.fx >= 83 && e.fy >= 21.1 && e.fy <= 78.9)) area = 1;
+      }
+      filas.push([p, s.parte, s.segundo, s.x, s.y, evs[inicio].seg, fin, origen, Math.round(evs[inicio].x), Math.round(maxX), area]);
+    }
+    hechos.add(p);
+    process.stdout.write(`  ${++k}/${nuevos.length} partidos nuevos · ${filas.length} recuperaciones del rival\r`);
+  }
+  if (nuevos.length) process.stdout.write("\n");
+  console.log(`  transición del rival tras córner o falta: ${filas.length} recuperaciones en juego (${nuevos.length} partidos nuevos, ${porPartido.size - nuevos.length} ya guardados${sinCasar ? `, ${sinCasar} saques sin casar` : ""})`);
+  return { cols: COLS, filas, partidos: [...hechos].filter((p) => porPartido.has(p)) };
+}
+
 export async function sesionViva(evalua) {
   return evalua(`fetch("/useraccount").then((r) => r.ok && r.headers.get("content-type")?.includes("json"))`);
 }
@@ -507,7 +660,7 @@ async function principal() {
     docs["opta:temporadas"] = { temporadas: todasRfef.map((t) => ({ id: t[0], nombre: t[1], clave: String(t[5]).replace("/", "-"), actual: t === rfef })) };
   }
 
-  if (!SOLO_EVENTOS && !HISTORICO && !SOLO_CENTROS_ABP) {
+  if (!SOLO_EVENTOS && !HISTORICO && !SOLO_CENTROS_ABP && !SOLO_TRANSICIONES_ABP) {
   console.log("Equipos (todas las métricas)…");
   docs["opta:equipos"] = await porTrozos(evalua, {
     base: "teamId, fullName as equipo, optaTeamId", desde: "team 't'", sufijo: "LIMIT 100",
@@ -587,6 +740,18 @@ async function principal() {
     return;
   }
 
+  if (SOLO_TRANSICIONES_ABP) {
+    const { leeDoc } = await import("./docs-base.mjs");
+    const [abpG, remG, jugG, jpG] = await Promise.all(["opta:abp-eventos", "opta:remates", "opta:jugadores", "opta:jugadores-partidos"].map((k) => leeDoc(k)));
+    const sueltos = { "opta:abp-transiciones": await transicionesAbp(ev, abpG, remG, [jugG, jpG]) };
+    cierra();
+    fs.mkdirSync(CACHE, { recursive: true });
+    fs.writeFileSync(path.join(CACHE, "opta-abp-transiciones.json"), JSON.stringify(sueltos["opta:abp-transiciones"]));
+    if (EN_SECO) { console.log("En seco: no se sube nada."); return; }
+    await subeDocs(sueltos);
+    return;
+  }
+
   console.log("Remates de la categoría (evento a evento)…");
   docs["opta:remates"] = await ev(
     "event.sequenceId AS secuencia, lookup(event.shooter,fullName) AS tirador, event.shooterPlayerId AS tiradorId, lookup(event.assister,fullName) AS asistente, [EventX|EVENT],[EventY|EVENT],[xG|EVENT],[xGOT|EVENT],[ShotBodyPart|EVENT],[ShotPlayStyle|EVENT],[Pressure|EVENT],[PlyrsBtwn|EVENT],[GoalmouthY|EVENT],[GoalmouthZ|EVENT],[MatchState|EVENT]",
@@ -645,6 +810,13 @@ async function principal() {
   }
   docs["opta:abp-eventos"] = abp;
   docs["opta:abp-centros"] = await centrosAbp(ev, abp);
+  /* Sin opta:jugadores (--solo-eventos), los guardados. */
+  let tablasJug = [docs["opta:jugadores"], docs["opta:jugadores-partidos"]].filter(Boolean);
+  if (!tablasJug.length) {
+    const { leeDoc } = await import("./docs-base.mjs");
+    tablasJug = (await Promise.all(["opta:jugadores", "opta:jugadores-partidos"].map((k) => leeDoc(k)))).filter(Boolean);
+  }
+  docs["opta:abp-transiciones"] = await transicionesAbp(ev, abp, docs["opta:remates"], tablasJug);
 
   /* Momentum: cada equipo en cada partido por tramos de 5 minutos (tramo = minuto ÷ 5). */
   console.log("Momentum de cada partido (tramos de 5 minutos)…");
@@ -670,7 +842,7 @@ async function principal() {
   console.log(`Copia local en ${CACHE}`);
 
   if (EN_SECO) { console.log("En seco: no se sube nada."); return; }
-  if (SOLO_EVENTOS) for (const k of Object.keys(docs)) if (!/remates|penaltis|eventos|centros|momento/.test(k)) delete docs[k];
+  if (SOLO_EVENTOS) for (const k of Object.keys(docs)) if (!/remates|penaltis|eventos|centros|transiciones|momento/.test(k)) delete docs[k];
   await subeDocs(docs);
 }
 

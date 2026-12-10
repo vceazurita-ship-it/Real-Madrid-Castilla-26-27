@@ -352,9 +352,20 @@ function ordenes(inf: Informe): Orden[] {
     });
   }
 
-  /* 8. La vigilancia. */
+  /* 8. La vigilancia (10/12/2026: con la transición medida, la que recibimos haya remate o no, y por dónde nace). */
   const pt = inf.posiciones.transic100;
-  if (!pt.muestraCorta && pt.categoria?.p != null && pt.categoria.p <= 25)
+  const pc = inf.posiciones.contras100;
+  const kc = inf.coste.contras;
+  if (kc && !pc.muestraCorta && pc.categoria?.p != null && pc.categoria.p <= 25) {
+    const roba = kc.porOrigen.robo >= kc.porOrigen.despeje && kc.porOrigen.robo >= kc.porOrigen.portero;
+    salida.push({
+      bloque: "Coste",
+      texto: roba
+        ? "MD-3 · Vigilancia: dos jugadores por detrás del balón en cada saque y, en el corto, el pase de seguridad siempre hacia atrás: la mayoría de las transiciones nace de un balón que nos roban"
+        : "MD-3 · Vigilancia: dos jugadores por detrás del balón y uno pegado al más rápido del rival en cada saque: la mayoría de las transiciones nace de su despeje o de su portero",
+      exito: `menos de ${coma(pc.categoria.mediana, 1)} transiciones del rival cada 100 saques, la mediana (hoy ${coma(pc.valor ?? 0, 1)})`,
+    });
+  } else if (!kc && !pt.muestraCorta && pt.categoria?.p != null && pt.categoria.p <= 25)
     salida.push({
       bloque: "Coste",
       texto: "MD-3 · Vigilancia: dos jugadores por detrás del balón y uno pegado al más rápido del rival en cada saque",
@@ -493,7 +504,14 @@ function defenderle(inf: Informe): Orden[] {
 
   /* 6. Su transición: dónde le hacemos daño nosotros. */
   const pt = inf.posiciones.transic100;
-  if (!pt.muestraCorta && pt.categoria?.p != null && pt.categoria.p <= 25)
+  const pc = inf.posiciones.contras100;
+  if (inf.coste.contras && !pc.muestraCorta && pc.categoria?.p != null && pc.categoria.p <= 25)
+    salida.push({
+      bloque: B,
+      texto: "Salir rápido tras ganar el balón en su balón parado: es de los que más transiciones reciben",
+      exito: `llegar a su campo tras su saque más de ${coma(pc.valor ?? 0, 1)} veces cada 100 saques, lo que le hacen hoy (mediana ${coma(pc.categoria.mediana, 1)})`,
+    });
+  else if (!pt.muestraCorta && pt.categoria?.p != null && pt.categoria.p <= 25)
     salida.push({
       bloque: B,
       texto: "Salir rápido tras despejar su balón parado: concede transiciones con remate",
@@ -705,6 +723,18 @@ export function lecturaCoste(inf: Informe): Lectura {
       ? `Ninguno de ${yo(inf, "nuestros", "sus")} ${t.n} córners y faltas acabó en remate del rival en los 25 s siguientes`
       : `${t.transicionesConRemate} de ${t.n} saques ${t.transicionesConRemate === 1 ? "acabó" : "acabaron"} en remate del rival en 25 s (${xg(t.xGConcedido)} xG en contra${t.golesConcedidos ? `, ${plural(t.golesConcedidos, "gol", "goles")}` : ""})`;
   if (c.rivalCruza && c.conEventos) titular += `; en ${c.rivalCruza} el rival llegó a nuestro campo con el balón`;
+  /* 10/12/2026: medida, la transición se cuenta haya remate o no, y por cómo gana el balón el rival. */
+  const k = c.contras;
+  if (k && k.medidos) {
+    const pc = inf.posiciones.contras100;
+    const ref = !pc.muestraCorta && pc.categoria ? `; mediana de la categoría, ${coma(pc.categoria.mediana, 1)}` : "";
+    const ORIGEN = { portero: "lo atrapa o lo para su portero", despeje: "lo despeja y gana el rechace", robo: "nos lo roba después" } as const;
+    const top = (Object.entries(k.porOrigen) as [keyof typeof ORIGEN, number][]).sort((a, b) => b[1] - a[1])[0];
+    titular =
+      k.contras === 0
+        ? `En ninguno de ${yo(inf, "nuestros", "sus")} ${k.medidos} córners y faltas el rival ganó el balón en juego y llegó a ${yo(inf, "nuestro", "su")} campo`
+        : `${yo(inf, "Recibimos", "Recibe")} ${plural(k.contras, "transición", "transiciones")} en ${k.medidos} saques (${coma(k.por100 ?? 0, 1)} cada 100${ref})${top && top[1] > 0 ? `; la más repetida, ${top[1] === k.contras ? "siempre" : `${top[1]} de ${k.contras}`}: ${ORIGEN[top[0]]}` : ""}; ${k.remate === 0 ? "ninguna acabó en remate" : `${k.remate} ${k.remate === 1 ? "acabó" : "acabaron"} en remate${k.gol ? ` (${plural(k.gol, "gol", "goles")})` : ""}`}`;
+  }
   return { titular, queHacer: [] };
 }
 

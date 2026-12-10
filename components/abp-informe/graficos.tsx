@@ -12,7 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { C } from "@/components/abp-informe/estilo";
 import { EtiquetaEquipoSvg, useEscudoDe, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
-import type { AccionAbp, CeldaCalor, MetricaComp, Posicion, PuntoEvolucion, RemateAbp, ResumenEquipo } from "@/lib/abp-informe/calcula";
+import type { AccionAbp, CeldaCalor, MetricaComp, OrigenContra, Posicion, PuntoEvolucion, RemateAbp, ResumenEquipo } from "@/lib/abp-informe/calcula";
 import { formatoMetrica } from "@/lib/abp-informe/calcula";
 import { NOMBRE_CAIDA, NOMBRE_ZONA_REMATE, ZONAS_REMATE, coma, nombreEquipo, pct, type ZonaCaida } from "@/lib/abp-informe/definiciones";
 
@@ -740,6 +740,134 @@ export function EstiloEquipos({ equipos, soloFiliales }: { equipos: ResumenEquip
           </text>
         </svg>
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  La transición del rival que recibe cada equipo (10/12/2026)        */
+/* ------------------------------------------------------------------ */
+
+export const ORIGEN_CONTRA: { origen: OrigenContra; nombre: string; corto: string; color: string }[] = [
+  { origen: "portero", nombre: "La atrapa o la para su portero", corto: "portero", color: C.trPortero },
+  { origen: "despeje", nombre: "La despeja y gana el rechace", corto: "despeje", color: C.trDespeje },
+  { origen: "robo", nombre: "Nos la roba después (pase perdido, entrada, intercepción)", corto: "robo", color: C.trRobo },
+];
+
+/**
+ * Una columna por equipo: transiciones del rival que llegan a su campo cada
+ * 100 saques, apiladas por cómo gana el balón el rival (portero abajo,
+ * despeje, robo arriba), de más a menos, con la mediana de los que se ven.
+ * Rótulo para el equipo del informe y las filiales; el resto, en el `title`.
+ */
+export function TransicionesEquipos({ equipos, soloFiliales }: { equipos: ResumenEquipo[]; soloFiliales: boolean }) {
+  const [ref, W] = useAncho<HTMLDivElement>();
+  const [modo] = useModoEquipo();
+  const escudoDe = useEscudoDe();
+  const lista = equipos
+    .filter((e) => e.contras && e.contras.medidos >= 10 && (!soloFiliales || e.filial || e.nuestro))
+    .sort((a, b) => (b.contras!.por100 ?? 0) - (a.contras!.por100 ?? 0));
+  if (lista.length < 2) return null;
+  const fs = LETRA;
+  const lado = 15;
+  const top = 18;
+  const izq = 26;
+  const altoBarras = W < 480 ? 140 : 180;
+  const base = top + altoBarras;
+  const tope = Math.max(...lista.map((e) => e.contras!.por100 ?? 0));
+  const marcas = marcasEje(0, tope, 3);
+  const max = Math.max(tope, marcas[marcas.length - 1] ?? tope) || 1;
+  const columna = W ? (W - izq - 2) / lista.length : 0;
+  /* Con pocas columnas (las 5 filiales), barras de 64 px como mucho, centradas en su hueco. */
+  const ancho = Math.min(columna, 64);
+  const hueco = ancho > 8 ? 2 : 1;
+  const med = mediana(lista.map((e) => e.contras!.por100 ?? 0));
+  const yDe = (v: number) => base - (v / max) * altoBarras;
+  const filas: number[] = [];
+  const rotulos = lista
+    .map((e, i) => ({ e, cx: izq + i * columna + columna / 2 }))
+    .filter(({ e }) => e.filial || e.nuestro || lista.length <= 8)
+    .map(({ e, cx }) => {
+      const conEscudo = modo !== "nombre" && Boolean(escudoDe(nombreEquipo(e.equipo)));
+      const texto = `${modo === "escudo" && conEscudo ? "" : `${corto(e.equipo)} `}${coma(e.contras!.por100 ?? 0, 1)}`;
+      const w = (conEscudo ? lado + 4 : 0) + anchoTexto(texto, fs);
+      const x = Math.max(0, Math.min(W - w, cx - w / 2));
+      let fila = filas.findIndex((fin) => x > fin + 8);
+      if (fila < 0) {
+        filas.push(0);
+        fila = filas.length - 1;
+      }
+      filas[fila] = x + w;
+      return { e, cx, x, w, fila, texto, conEscudo };
+    });
+  const altoFila = Math.max(fs, lado) + 8;
+  const H = base + 14 + filas.length * altoFila + 22;
+  return (
+    <div ref={ref} className="min-w-0">
+      {W > 0 && (
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label="Transiciones del rival cada 100 saques, por equipo y por cómo gana el balón el rival">
+          {marcas.map((m) => (
+            <g key={m}>
+              <line x1={izq} x2={W - 2} y1={yDe(m)} y2={yDe(m)} style={{ stroke: C.tinta(m === 0 ? 0.35 : 0.1) }} strokeWidth={1} />
+              <text x={izq - 5} y={yDe(m) + 4} textAnchor="end" fontSize={fs - 1} style={{ fill: C.tinta(0.55) }}>
+                {coma(m, 0)}
+              </text>
+            </g>
+          ))}
+          {lista.map((e, i) => {
+            const c = e.contras!;
+            const x = izq + i * columna + (columna - ancho) / 2;
+            let y = base;
+            const viva = e.filial || e.nuestro;
+            return (
+              <g key={e.teamId} opacity={viva || soloFiliales ? 1 : 0.55}>
+                <title>{`${nombreEquipo(e.equipo)}: ${coma(c.por100 ?? 0, 1)} transiciones del rival cada 100 saques (${c.contras} de ${c.medidos}): ${ORIGEN_CONTRA.map((o) => `${c.porOrigen[o.origen]} ${o.corto}`).join(", ")}; ${c.area} llegan al área y ${c.remate} acaban en remate${c.gol ? `, ${c.gol} en gol` : ""}`}</title>
+                {ORIGEN_CONTRA.map((o) => {
+                  const v = c.medidos ? (c.porOrigen[o.origen] / c.medidos) * 100 : 0;
+                  const h = (v / max) * altoBarras;
+                  if (h <= 0) return null;
+                  y -= h;
+                  return <rect key={o.origen} x={x + hueco / 2} y={y + 1} width={Math.max(1, ancho - hueco)} height={Math.max(0.5, h - 1)} style={{ fill: o.color }} />;
+                })}
+                {e.nuestro && <rect x={x - 1} y={yDe(c.por100 ?? 0) - 2} width={ancho + 1} height={base - yDe(c.por100 ?? 0) + 3} style={{ fill: "none", stroke: C.oro, strokeWidth: 3 }} />}
+              </g>
+            );
+          })}
+          <line x1={izq} x2={W - 2} y1={yDe(med)} y2={yDe(med)} style={{ stroke: C.tinta(0.7) }} strokeWidth={1.5} strokeDasharray="5 4" />
+          <text x={W - 2} y={yDe(med) - 5} textAnchor="end" fontSize={fs - 1} style={{ fill: C.tinta(0.75) }}>
+            {`Mediana ${soloFiliales ? "de las filiales" : "de la categoría"}, ${coma(med, 1)}`}
+          </text>
+          {rotulos.map((r) => {
+            const y = base + 14 + r.fila * altoFila + altoFila / 2;
+            const color = r.e.nuestro ? C.oroTexto : r.e.filial ? C.filial : C.tinta(0.75);
+            return (
+              <g key={r.e.teamId}>
+                <line x1={r.cx} x2={r.cx} y1={base + 1} y2={y - altoFila / 2 + 2} style={{ stroke: color }} strokeWidth={1} />
+                <EtiquetaEquipoSvg x={r.x} y={y} nombre={r.texto} escudo={r.conEscudo ? escudoDe(nombreEquipo(r.e.equipo)) : null} anchor="start" fontSize={fs} fontWeight={r.e.nuestro ? 700 : 600} color={color} lado={lado} />
+              </g>
+            );
+          })}
+          <text x={izq} y={H - 6} fontSize={fs} style={{ fill: C.tinta(0.6) }}>
+            ← Más transiciones en contra
+          </text>
+          <text x={W - 2} y={H - 6} textAnchor="end" fontSize={fs} style={{ fill: C.tinta(0.6) }}>
+            Menos →
+          </text>
+        </svg>
+      )}
+      <Leyenda items={ORIGEN_CONTRA.map((o) => ({ texto: o.nombre, muestra: <Muestra color={o.color} forma="cuadrado" /> }))} />
+    </div>
+  );
+}
+
+/** Barra apilada de una fila (por tipo de saque): cada 100 saques, por cómo gana el balón el rival. */
+export function BarraContras({ porOrigen, medidos, max }: { porOrigen: Record<OrigenContra, number>; medidos: number; max: number }) {
+  return (
+    <div className="mt-0.5 flex h-2.5 overflow-hidden rounded-sm" style={{ background: C.tinta(0.06) }}>
+      {ORIGEN_CONTRA.map((o) => {
+        const v = medidos ? (porOrigen[o.origen] / medidos) * 100 : 0;
+        return v > 0 ? <div key={o.origen} className="h-2.5 border-r-2 last:border-r-0" style={{ width: `${(v / (max || 1)) * 100}%`, background: o.color, borderColor: C.fondo }} title={`${porOrigen[o.origen]} ${o.corto}`} /> : null;
+      })}
     </div>
   );
 }

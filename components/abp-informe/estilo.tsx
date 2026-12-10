@@ -23,6 +23,10 @@ export const C = {
   nada: "var(--ai-nada)",
   tinta: (a: number) => `rgb(var(--rmcf-ink-rgb) / ${a})`,
   fondo: "var(--ai-fondo)",
+  /** La transición del rival, por cómo gana el balón (10/12/2026; validados para daltonismo en día y noche). */
+  trPortero: "var(--ai-tr-portero)",
+  trDespeje: "var(--ai-tr-despeje)",
+  trRobo: "var(--ai-tr-robo)",
 } as const;
 
 const CSS = `
@@ -38,6 +42,9 @@ const CSS = `
   --ai-remate: #FBBF24;
   --ai-nada: rgba(148, 163, 184, 0.55);
   --ai-fondo: #0F151C;
+  --ai-tr-portero: #CA8A04;
+  --ai-tr-despeje: #3B82F6;
+  --ai-tr-robo: #EF4444;
 }
 :root[data-theme="light"] .abp-informe {
   --ai-corto: #0F766E;
@@ -51,6 +58,9 @@ const CSS = `
   --ai-remate: #B45309;
   --ai-nada: rgba(71, 85, 105, 0.55);
   --ai-fondo: #FFFFFF;
+  --ai-tr-portero: #A16207;
+  --ai-tr-despeje: #2563EB;
+  --ai-tr-robo: #DC2626;
 }
 `;
 

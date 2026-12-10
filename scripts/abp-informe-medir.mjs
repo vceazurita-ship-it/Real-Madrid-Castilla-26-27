@@ -29,8 +29,16 @@ require("./cargador-ts.cjs");
 const { aObjetos } = require("../lib/opta.ts");
 const { pistaDe, rematesDe, saquesDe, enArea } = require("../lib/opta-eventos.ts");
 
-const CLAVES = ["opta:abp-eventos", "opta:remates", "opta:partidos", "opta:castilla-eventos", "opta:jugadores", "opta:castilla", "castilla:calendario", "opta:abp-centros"];
+const CLAVES = ["opta:abp-eventos", "opta:remates", "opta:partidos", "opta:castilla-eventos", "opta:jugadores", "opta:castilla", "castilla:calendario", "opta:abp-centros", "opta:abp-transiciones"];
 const docs = await leeDocs(CLAVES);
+/* Sin subir aún (--en-seco de opta-liga.mjs), la copia local. */
+if (!docs["opta:abp-transiciones"]?.cols) {
+  try {
+    docs["opta:abp-transiciones"] = JSON.parse(require("node:fs").readFileSync(".cache/opta/opta-abp-transiciones.json", "utf8"));
+  } catch {
+    /* sin ella, el informe cuenta como antes */
+  }
+}
 for (const k of CLAVES.slice(0, 4)) if (!docs[k]?.cols) throw new Error(`Falta ${k}`);
 
 const pista = pistaDe(aObjetos(docs["opta:jugadores"]), aObjetos(docs["opta:castilla"]));
@@ -141,6 +149,7 @@ try {
     castilla: docs["opta:castilla"],
     calendario,
     abpCentros: docs["opta:abp-centros"],
+    abpTransiciones: docs["opta:abp-transiciones"],
   });
   const inf = informeDe(base, { jornada: null });
   const c = inf.nuestro;
@@ -163,6 +172,18 @@ try {
   console.log(`Goles ${c.todos.goles}`);
   console.log(`Transiciones del rival con remate (≤ 25 s): ${c.todos.transicionesConRemate} de ${c.todos.n} saques; xG concedido ${c.todos.xGConcedido.toFixed(2)}`);
   if (inf.segunda) console.log(`Segunda jugada (castilla-eventos): despejes ${inf.segunda.despejes}, recuperados arriba ≤ 10 s ${inf.segunda.recuperados}, con remate ${inf.segunda.conRemate}`);
+  /* 10/12/2026: la transición del rival, medida (opta:abp-transiciones). */
+  if (c.contras) {
+    const k = c.contras;
+    const f = (x) => (x == null ? "-" : x.toFixed(1));
+    console.log(`Transiciones del rival (gana el balón en juego y llega a nuestro campo, 25 s): ${k.contras} de ${k.medidos} saques medidos = ${f(k.por100)} cada 100 · portero ${k.porOrigen.portero}, despeje ${k.porOrigen.despeje}, robo ${k.porOrigen.robo} · área ${k.area}, remate ${k.remate}, gol ${k.gol}; recupera en juego ${k.recuperan}`);
+    for (const t of inf.coste.porTipo) console.log(`  ${t.tipo}: ${t.contras.contras} de ${t.contras.medidos} (${f(t.contras.por100)}) · portero ${t.contras.porOrigen.portero}, despeje ${t.contras.porOrigen.despeje}, robo ${t.contras.porOrigen.robo} · remate ${t.contras.remate}`);
+    const cat = inf.equipos.filter((e) => e.contras && e.contras.medidos >= 25).map((e) => [e.equipo, e.contras]).sort((a, b) => b[1].por100 - a[1].por100);
+    const tot = (g) => cat.reduce((s, [, x]) => s + g(x), 0);
+    console.log(`  categoría (${cat.length} equipos): mediana ${f(cat[Math.floor(cat.length / 2)]?.[1].por100)} · ${tot((x) => x.contras)} transiciones de ${tot((x) => x.medidos)} saques · portero ${tot((x) => x.porOrigen.portero)}, despeje ${tot((x) => x.porOrigen.despeje)}, robo ${tot((x) => x.porOrigen.robo)} · remate ${tot((x) => x.remate)}, gol ${tot((x) => x.gol)}`);
+    console.log(`  más: ${cat.slice(0, 4).map(([n, x]) => `${n} ${f(x.por100)}`).join(", ")} · menos: ${cat.slice(-4).map(([n, x]) => `${n} ${f(x.por100)}`).join(", ")}`);
+    console.log(`  filiales: ${cat.filter(([n]) => / II$|Madrileño|Fabril/.test(n)).map(([n, x]) => `${n} ${f(x.por100)}`).join(", ")}`);
+  } else console.log("  (sin opta:abp-transiciones: la transición sólo cuenta los remates)");
   if (inf.coste.rivalCruza != null) console.log(`Transiciones rivales que pasan del medio campo: ${inf.coste.rivalCruza}`);
   console.log(`Córners rematados ${c.corners.rematados} de ${c.corners.n}; faltas al área rematadas ${c.faltaCentro.rematados} de ${c.faltaCentro.n}; tiros directos ${c.faltaTiro.n} (${c.faltaTiro.aPuerta} a puerta)`);
   console.log(`xG cada 100 saques ${(c.todos.xGPorSaque * 100).toFixed(1)}; goles en la jugada ${c.todos.goles}, en segunda jugada ${c.todos.golesSegunda}; xG con la segunda jugada ${(c.todos.xG + c.todos.xGSegunda).toFixed(2)}`);

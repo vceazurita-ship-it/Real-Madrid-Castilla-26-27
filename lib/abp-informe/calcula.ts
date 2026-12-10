@@ -19,7 +19,10 @@
  *   de su jugada. Sólo en el Castilla, además, el despeje rival recuperado por
  *   nosotros en campo rival en 10 s (opta:castilla-eventos).
  * - Transición del rival: su remate en los 25 s siguientes a nuestro saque
- *   (al último saque antes del remate, para no contarlo dos veces).
+ *   (al último saque antes del remate, para no contarlo dos veces). Con
+ *   opta:abp-transiciones (10/12/2026), en los partidos medidos: el rival gana
+ *   el balón EN JUEGO en esos 25 s (antes de que se pare), cómo lo gana
+ *   (portero, despeje o robo), hasta dónde llega y sus remates de ESA jugada.
  *
  * Cotejado el 07/12/2026: los córners y los córners con remate de cada uno de
  * los 40 equipos salen idénticos a `Corners` y `CrnrsLeadingShot` de
@@ -64,6 +67,8 @@ export type DocsInforme = {
   castillaEventos?: TablaOpta | null;
   /** `opta:abp-centros`: los centros dentro de la jugada de cada saque (10/12/2026). */
   abpCentros?: TablaOpta | null;
+  /** `opta:abp-transiciones`: qué hace el rival tras cada saque (10/12/2026). */
+  abpTransiciones?: (TablaOpta & { partidos?: string[] }) | null;
   jugadores?: TablaOpta | null;
   castilla?: TablaOpta | null;
   castillaPartidos?: TablaOpta | null;
@@ -107,13 +112,39 @@ export type AccionAbp = {
   remates: Remate[];
   /** Remates propios de la segunda jugada (3-15 s, fuera de la jugada). */
   segunda: Remate[];
-  /** Remates del rival en los 25 s siguientes. */
+  /** Remates del rival en los 25 s siguientes (con opta:abp-transiciones, los de su jugada tras ganar el balón en juego). */
   transicion: Remate[];
+  /**
+   * La transición del rival (10/12/2026): gana el balón en juego en los 25 s
+   * siguientes. null si no lo gana o si el partido no está medido
+   * (`contraMedida`).
+   */
+  contra: ContraRival | null;
+  contraMedida: boolean;
   rematado: boolean;
   aPuerta: boolean;
   gol: boolean;
   xG: number;
   primerContacto: boolean;
+};
+
+/** Cómo gana el balón el rival tras nuestro saque: lo atrapa o para su portero, lo despeja él y gana el rechace, o nos lo roba después. */
+export type OrigenContra = "portero" | "despeje" | "robo";
+export const ORIGENES_CONTRA: OrigenContra[] = ["portero", "despeje", "robo"];
+
+export type ContraRival = {
+  origen: OrigenContra;
+  /** Segundos desde el saque hasta que gana el balón. */
+  segundos: number;
+  /** Dónde lo gana y hasta dónde llega (0-100 en su sentido de ataque: 50 = medio campo). */
+  desdeX: number;
+  maxX: number;
+  /** Llega a nuestro campo: ESTO es una transición recibida. */
+  campo: boolean;
+  area: boolean;
+  remate: boolean;
+  gol: boolean;
+  xG: number;
 };
 
 export type CentroJugada = { segundo: number; lanzador: string; x: number; y: number; finX: number; finY: number; completo: boolean; enArea: boolean };
@@ -151,6 +182,8 @@ export type Base = {
   hayEventosCastilla: boolean;
   /** Hay opta:abp-centros: el corto se parte en «con centro» y «sin centro». */
   hayCentros: boolean;
+  /** Hay opta:abp-transiciones: la transición del rival, medida (10/12/2026). */
+  hayTransiciones: boolean;
   lejanas: { teamId: string; partido: string }[];
 };
 
@@ -373,6 +406,8 @@ export function preparaBase(d: DocsInforme): Base {
       remates: suyos,
       segunda: [],
       transicion: [],
+      contra: null,
+      contraMedida: false,
     });
   }
 
@@ -410,6 +445,8 @@ export function preparaBase(d: DocsInforme): Base {
       remates: mismos,
       segunda: [],
       transicion: [],
+      contra: null,
+      contraMedida: false,
     });
   }
 
@@ -435,6 +472,44 @@ export function preparaBase(d: DocsInforme): Base {
       } else if (r.teamId === ultimo.rivalId && dt > 0 && dt <= UMBRALES.transicionSeg) {
         ultimo.transicion.push(r);
       }
+    }
+  }
+
+  /*
+  | LA TRANSICIÓN, MEDIDA (opta:abp-transiciones, 10/12/2026). En los partidos
+  | medidos manda: los remates del rival son los de SU jugada tras ganar el
+  | balón en juego (un remate tras un saque de puerta ya no es transición) y se
+  | sabe cómo lo ganó y hasta dónde llegó aunque no rematara.
+  */
+  const hayTransiciones = Boolean(d.abpTransiciones?.filas?.length);
+  if (hayTransiciones) {
+    const medidos = new Set((d.abpTransiciones?.partidos ?? []).map(String));
+    const porSaque = new Map<string, Record<string, unknown>>();
+    for (const f of aObjetos(d.abpTransiciones ?? null)) porSaque.set(`${str(f.partido)}|${Number(f.parte)}|${Number(f.segundo)}`, f);
+    for (const a of crudas) {
+      if (!medidos.has(a.partido)) continue;
+      a.contraMedida = true;
+      const f = porSaque.get(`${a.partido}|${a.parte}|${a.segundo}`);
+      if (!f) {
+        a.transicion = [];
+        continue;
+      }
+      const inicio = Number(f.inicio);
+      const fin = Number(f.fin);
+      a.transicion = (porRemates.get(`${a.partido}|${a.parte}`) ?? []).filter((r) => r.teamId === a.rivalId && r.segundo >= inicio && r.segundo <= fin + 1);
+      const origen = str(f.origen) as OrigenContra;
+      const maxX = Number(f.maxX) || 0;
+      a.contra = {
+        origen: ORIGENES_CONTRA.includes(origen) ? origen : "robo",
+        segundos: Math.max(0, inicio - a.segundo),
+        desdeX: Number(f.desdeX) || 0,
+        maxX,
+        campo: maxX >= 50 || a.transicion.length > 0,
+        area: Number(f.area) === 1,
+        remate: a.transicion.length > 0,
+        gol: a.transicion.some((r) => r.gol),
+        xG: a.transicion.reduce((t, r) => t + r.xG, 0),
+      };
     }
   }
 
@@ -477,7 +552,7 @@ export function preparaBase(d: DocsInforme): Base {
     }
   }
 
-  return { acciones, partidos, equipos, extra, hayEventosCastilla, hayCentros, lejanas };
+  return { acciones, partidos, equipos, extra, hayEventosCastilla, hayCentros, hayTransiciones, lejanas };
 }
 
 /* ------------------------------------------------------------------ */
@@ -531,6 +606,45 @@ export function tasa(as: AccionAbp[]): Tasa {
   };
 }
 
+/**
+ * La transición del rival tras nuestros saques (10/12/2026), sólo en los
+ * partidos medidos. «Transición» = el rival gana el balón en juego y llega a
+ * nuestro campo; se cuentan por saque (cada 100).
+ */
+export type ResumenContras = {
+  /** Saques en partidos medidos (el denominador). */
+  medidos: number;
+  /** El rival gana el balón en juego (llegue o no a nuestro campo). */
+  recuperan: number;
+  /** Y llega a nuestro campo: las transiciones. */
+  contras: number;
+  porOrigen: Record<OrigenContra, number>;
+  area: number;
+  remate: number;
+  gol: number;
+  xG: number;
+  /** Transiciones cada 100 saques (null sin saques medidos). */
+  por100: number | null;
+};
+
+export function contrasDe(as: AccionAbp[]): ResumenContras {
+  const med = as.filter((a) => a.contraMedida);
+  const cs = med.filter((a) => a.contra?.campo);
+  const porOrigen = { portero: 0, despeje: 0, robo: 0 } as Record<OrigenContra, number>;
+  for (const a of cs) porOrigen[a.contra!.origen]++;
+  return {
+    medidos: med.length,
+    recuperan: med.filter((a) => a.contra).length,
+    contras: cs.length,
+    porOrigen,
+    area: cs.filter((a) => a.contra!.area).length,
+    remate: cs.filter((a) => a.contra!.remate).length,
+    gol: cs.filter((a) => a.contra!.gol).length,
+    xG: cs.reduce((t, a) => t + a.contra!.xG, 0),
+    por100: med.length ? (cs.length / med.length) * 100 : null,
+  };
+}
+
 export type ResumenEquipo = {
   teamId: string;
   equipo: string;
@@ -565,6 +679,8 @@ export type ResumenEquipo = {
   /** Remates de cabeza dentro del área y remates en total, sin los tiros directos de falta. */
   cabezaDentro: number;
   rematesSinTiro: number;
+  /** La transición del rival que recibe (10/12/2026); null sin opta:abp-transiciones. */
+  contras: ResumenContras | null;
 };
 
 function cabezas(as: AccionAbp[]) {
@@ -612,6 +728,7 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
       cortaSinCentro: tasa(conSalida(cortaAlto, "sinCentro")),
     },
     ...cabezas(as),
+    contras: as.some((a) => a.contraMedida) ? contrasDe(as) : null,
   };
 }
 
@@ -619,7 +736,7 @@ export function resumenEquipo(teamId: string, equipo: string, as: AccionAbp[], p
 /*  COMPARATIVA                                                        */
 /* ------------------------------------------------------------------ */
 
-export type ClaveMetrica = "xGPP" | "pctRematado" | "pctRematadoCorner" | "pctRematadoCentro" | "goles" | "xGPorSaque" | "saquesPP" | "pctCorto" | "pctCortoCentro" | "transic100" | "pctSegunda";
+export type ClaveMetrica = "xGPP" | "pctRematado" | "pctRematadoCorner" | "pctRematadoCentro" | "goles" | "xGPorSaque" | "saquesPP" | "pctCorto" | "pctCortoCentro" | "transic100" | "contras100" | "pctSegunda";
 
 export type MetricaComp = {
   clave: ClaveMetrica;
@@ -649,7 +766,9 @@ export const METRICAS: MetricaComp[] = [
   /* 10/12/2026 (el analista): el corto se lee por cómo acaba. Es estilo, como el % en corto. */
   { clave: "pctCortoCentro", nombre: "Córners en corto que acaban en centro", mejorAlto: null, valor: (r) => r.pctCortoCentro, casos: (r) => r.corto.n, minimo: UMBRALES.minLado, formato: "pct", comoLeer: "De los córners sacados en corto, qué parte acaba en un centro al área en la misma jugada; el resto se juega sin centro (remate, combinación, conducción o pérdida). Es estilo: ni mejor ni peor." },
   { clave: "pctSegunda", nombre: "Saques con remate de segunda jugada", mejorAlto: true, valor: (r) => (r.todos.n ? r.todos.segunda / r.todos.n : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "pct", comoLeer: "Saques tras los que rematamos entre 3 y 15 s después, ya fuera de la jugada del saque." },
-  { clave: "transic100", nombre: "Transiciones del rival con remate cada 100 saques", mejorAlto: false, valor: (r) => (r.todos.n ? (r.todos.transicionesConRemate / r.todos.n) * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "dec1", comoLeer: "Saques nuestros tras los que el rival remata en 25 s, cada 100. Menos es mejor." },
+  /* 10/12/2026 (el analista): la transición que recibe cada equipo, haya remate o no. */
+  { clave: "contras100", nombre: "Transiciones del rival cada 100 saques", mejorAlto: false, valor: (r) => r.contras?.por100 ?? null, casos: (r) => r.contras?.medidos ?? 0, minimo: UMBRALES.minTasa, formato: "dec1", comoLeer: "Saques tras los que el rival gana el balón en juego y llega a nuestro campo en los 25 s siguientes, cada 100. Menos es mejor." },
+  { clave: "transic100", nombre: "Transiciones del rival con remate cada 100 saques", mejorAlto: false, valor: (r) => (r.todos.n ? (r.todos.transicionesConRemate / r.todos.n) * 100 : null), casos: (r) => r.todos.n, minimo: UMBRALES.minTasa, formato: "dec1", comoLeer: "Saques nuestros tras los que el rival remata en los 25 s siguientes (medido: en la jugada en la que nos gana el balón en juego), cada 100. Menos es mejor." },
 ];
 
 export const metrica = (c: ClaveMetrica) => METRICAS.find((m) => m.clave === c)!;
@@ -969,7 +1088,7 @@ export function segundaCastilla(base: Base, as: AccionAbp[]): SegundaCastilla | 
   };
 }
 
-export type CosteTipo = { tipo: "corto" | "cortoCentro" | "cortoSinCentro" | "directo" | "falta"; n: number; transiciones: number; xG: number; goles: number };
+export type CosteTipo = { tipo: "corto" | "cortoCentro" | "cortoSinCentro" | "directo" | "falta"; n: number; transiciones: number; xG: number; goles: number; contras: ResumenContras };
 
 export type Coste = {
   porTipo: CosteTipo[];
@@ -978,6 +1097,8 @@ export type Coste = {
   rivalCruza: number | null;
   conEventos: number;
   remates: Remate[];
+  /** La transición del rival, medida (10/12/2026); null sin opta:abp-transiciones. */
+  contras: ResumenContras | null;
 };
 
 export function costeDe(base: Base, as: AccionAbp[]): Coste {
@@ -993,6 +1114,7 @@ export function costeDe(base: Base, as: AccionAbp[]): Coste {
       transiciones: ss.filter((a) => a.transicion.length > 0).length,
       xG: ss.reduce((s, a) => s + a.transicion.reduce((t, r) => t + r.xG, 0), 0),
       goles: ss.reduce((s, a) => s + a.transicion.filter((r) => r.gol).length, 0),
+      contras: contrasDe(ss),
     };
   });
   const conEx = as.filter((a) => base.extra.has(a.id));
@@ -1002,6 +1124,7 @@ export function costeDe(base: Base, as: AccionAbp[]): Coste {
     rivalCruza: conEx.length ? conEx.filter((a) => base.extra.get(a.id)!.rivalCruza).length : null,
     conEventos: conEx.length,
     remates: as.flatMap((a) => a.transicion),
+    contras: as.some((a) => a.contraMedida) ? contrasDe(as) : null,
   };
 }
 
@@ -1102,6 +1225,8 @@ export type Informe = {
   hayFiliales: boolean;
   /** El corto va partido en «y centro al área» / «sin centro al área» (hay opta:abp-centros). */
   hayCentros: boolean;
+  /** Hay opta:abp-transiciones (10/12/2026). */
+  hayTransiciones: boolean;
 };
 
 const VACIO = (teamId: string, equipo: string): ResumenEquipo => resumenEquipo(teamId, equipo, [], 0, teamId);
@@ -1192,6 +1317,7 @@ export function informeDe(base: Base, periodo: Periodo, elegido: string = CASTIL
     evolucion: evolucion(base, elegido),
     hayFiliales: equipos.filter((e) => e.filial).length >= 2,
     hayCentros: base.hayCentros,
+    hayTransiciones: base.hayTransiciones,
   };
 }
 
