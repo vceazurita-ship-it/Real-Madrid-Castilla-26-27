@@ -28,7 +28,19 @@ const PRIVADO = /^privado\//;
 const VIDEO = /\.(mp4|mov|webm|m4v|pdf|png|jpe?g|webp|gif|svg|pptx?|docx?|xlsx?|csv|json|txt|zip)$/i;
 const VALE_SEGUNDOS = 24 * 3600;
 const RENUEVA_MS = 20 * 3600 * 1000;
-const VALE_PRIVADO_SEGUNDOS = 600;
+const VALE_PRIVADO_SEGUNDOS = 12 * 3600;
+
+/*
+| 10/12/2026 (el analista: «no se ven los vídeos de clips rival»): B2 cortó las
+| descargas del día (403 download_cap_exceeded, tope gratis de descarga). Cada
+| vez que se abría un vídeo se bajaba entero otra vez: los de `privado/` llevaban
+| un permiso nuevo de 10 minutos en cada visita (otra URL, nada que reutilizar) y
+| B2 no manda Cache-Control. Ahora el permiso de cada fichero se guarda y se
+| reutiliza unas horas (la URL no cambia) y B2 responde con Cache-Control
+| (b2CacheControl), así que el navegador guarda lo ya visto. La redirección se
+| guarda una hora como mucho: el permiso al que apunta siempre dura más.
+*/
+const GUARDA_B2 = { carpeta: "private, max-age=72000", privado: "private, max-age=28800" } as const;
 
 /*
 | Revisión 24/11/2026 (seguridad): el permiso de descarga ya NO vale para todo
@@ -37,7 +49,7 @@ const VALE_PRIVADO_SEGUNDOS = 600;
 | - un vídeo normal lleva un permiso de SU carpeta de arriba («opta/», «abp/»…),
 |   que no abre `privado/`; se guarda en memoria por carpeta y se renueva;
 | - uno de `privado/` (sólo el administrador) lleva un permiso de ESE fichero,
-|   de 10 minutos, y la respuesta no se guarda en el navegador.
+|   de 12 horas (antes 10 minutos; ver GUARDA_B2), guardado en memoria por fichero.
 */
 type Cuenta = { api: string; descarga: string; bucket: string; bucketId: string; token: string; hasta: number };
 type Permiso = { token: string; hasta: number };
@@ -45,6 +57,7 @@ type Permiso = { token: string; hasta: number };
 let cuenta: Cuenta | null = null;
 let pidiendoCuenta: Promise<Cuenta> | null = null;
 const permisos = new Map<string, Permiso>();
+const permisosPrivados = new Map<string, Permiso>();
 const pidiendo = new Map<string, Promise<Permiso>>();
 
 const codifica = (ruta: string) => ruta.split("/").map(encodeURIComponent).join("/");
@@ -110,6 +123,28 @@ async function pidePermiso(c: Cuenta, prefijo: string, segundos: number): Promis
   return { token: authorizationToken, hasta: Date.now() + Math.min(RENUEVA_MS, segundos * 1000 * 0.8) };
 }
 
+/** El permiso de UN fichero de `privado/`, guardado y reutilizado mientras le quede al menos una cuarta parte. */
+async function permisoPrivado(c: Cuenta, ruta: string) {
+  const ya = permisosPrivados.get(ruta);
+
+  if (ya && ya.hasta > Date.now()) return ya;
+
+  const clave = `privado:${ruta}`;
+
+  if (!pidiendo.has(clave)) {
+    pidiendo.set(
+      clave,
+      pidePermiso(c, ruta, VALE_PRIVADO_SEGUNDOS).finally(() => pidiendo.delete(clave)),
+    );
+  }
+  const nuevo = await pidiendo.get(clave)!;
+  /* Sólo llega aquí el administrador: los ficheros de privado/ son unos cientos. */
+  if (permisosPrivados.size >= 3000) permisosPrivados.clear();
+  permisosPrivados.set(ruta, nuevo);
+
+  return nuevo;
+}
+
 /** El permiso de la carpeta de arriba de `ruta` (o del propio fichero si está suelto en la raíz). */
 async function permisoDeCarpeta(c: Cuenta, ruta: string) {
   const barra = ruta.indexOf("/");
@@ -160,15 +195,15 @@ async function responde(params: Promise<{ ruta: string[] }>, descarga: string | 
 
   try {
     const c = await cuentaVigente();
-    const p = privado ? await pidePermiso(c, ruta, VALE_PRIVADO_SEGUNDOS) : await permisoDeCarpeta(c, ruta);
+    const p = privado ? await permisoPrivado(c, ruta) : await permisoDeCarpeta(c, ruta);
     const nombre = descarga && NOMBRE_DESCARGA.test(descarga) ? descarga : null;
-    const destino = `${c.descarga}/file/${c.bucket}/${codifica(ruta)}?Authorization=${encodeURIComponent(p.token)}${
+    const destino = `${c.descarga}/file/${c.bucket}/${codifica(ruta)}?Authorization=${encodeURIComponent(p.token)}&b2CacheControl=${encodeURIComponent(privado ? GUARDA_B2.privado : GUARDA_B2.carpeta)}${
       nombre ? `&b2ContentDisposition=${encodeURIComponent(`attachment; filename="${nombre}"`)}` : ""
     }`;
 
     return new Response(null, {
       status: 302,
-      headers: { Location: destino, "Cache-Control": privado ? "no-store" : "private, max-age=3600" },
+      headers: { Location: destino, "Cache-Control": "private, max-age=3600" },
     });
   } catch (error) {
     console.error("[video]", error instanceof Error ? error.message : error);
