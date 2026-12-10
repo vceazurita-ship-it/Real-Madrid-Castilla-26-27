@@ -32,12 +32,12 @@ const TIPOS: { t: TipoAccion; texto: string; corto: string }[] = [
   { t: "penalti", texto: "Penalti", corto: "penalti" },
 ];
 
-const CSS = `
+export const CSS_TIPOS_ABP = `
 .abp-def { --def-corner: #338ced; --def-falta: #e76624; --def-directa: #00a888; --def-banda: #d28e05; --def-penalti: #e24d8b; }
 :root[data-theme="light"] .abp-def { --def-corner: #257de0; --def-falta: #f47230; --def-directa: #00b894; --def-banda: #f2a600; --def-penalti: #ee7fac; }
 `;
 
-const COLOR: Record<TipoAccion, string> = {
+export const COLOR_TIPO_ABP: Record<TipoAccion, string> = {
   corner: "var(--def-corner)",
   falta: "var(--def-falta)",
   directa: "var(--def-directa)",
@@ -114,12 +114,12 @@ export function AbpDefensivoEquipos({
 
   return (
     <div className="abp-def min-w-0">
-      <style>{CSS}</style>
+      <style>{CSS_TIPOS_ABP}</style>
 
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/65" aria-label="Leyenda: tipo de saque del gol encajado">
         {visibles.map((x) => (
           <span key={x.t} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLOR[x.t] }} /> {x.texto}
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLOR_TIPO_ABP[x.t] }} /> {x.texto}
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
@@ -165,7 +165,7 @@ export function AbpDefensivoEquipos({
                   <span className="absolute inset-y-0 left-0 flex gap-[2px]" style={{ width: `${(f.goles / max) * 100}%` }}>
                     {visibles.map((x) =>
                       f.porTipo[x.t] ? (
-                        <span key={x.t} className="h-full first:rounded-l-[3px] last:rounded-r-[3px]" style={{ flexGrow: f.porTipo[x.t], flexBasis: 0, background: COLOR[x.t] }} />
+                        <span key={x.t} className="h-full first:rounded-l-[3px] last:rounded-r-[3px]" style={{ flexGrow: f.porTipo[x.t], flexBasis: 0, background: COLOR_TIPO_ABP[x.t] }} />
                       ) : null,
                     )}
                   </span>

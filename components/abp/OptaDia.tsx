@@ -24,6 +24,7 @@ import { useEnlaceClipOpta } from "@/hooks/useCortesOpta";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Database, FlaskConical, Info, Map as MapaIcono } from "lucide-react";
 
+import { AbpEquipoAEquipo } from "@/components/abp/AbpEquipoAEquipo";
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
 import { ORDEN_ZONAS, zonaCaida } from "@/components/abp-lab/OptaAbpEventos";
 import { Panel, Segmented } from "@/components/abp/ui";
@@ -710,6 +711,8 @@ export function OptaAbpDia({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja | n
   return (
     <div className="space-y-5">
       <ContextoOpta area="abp" lado={lado} hoja={hoja} />
+      {/* 10/12/2026: goles, remates y xG de cada equipo de la categoría, en once visualizaciones plegables. */}
+      <AbpEquipoAEquipo lado={lado} />
       <Plegado
         titulo={lado === "favor" ? "Cada córner y falta de la temporada" : "Cada córner y falta que nos han sacado"}
         detalle="Dónde caen, remates, lanzadores y rematadores, evento a evento. Se carga al abrirlo (≈6 MB)."

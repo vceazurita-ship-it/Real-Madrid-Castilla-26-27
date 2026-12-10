@@ -758,8 +758,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP a favor",
     resumen: "Córners y faltas a favor, acción por acción: qué se lanza, dónde cae, quién remata y cuánto peligro deja.",
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-10",
     bloques: [
+      {
+        titulo: "Lo nuevo (10/12/2026): el balón parado a favor, equipo a equipo (Categoría · Opta)",
+        filas: [
+          { que: "Once visualizaciones plegables", es: "En la pestaña «Categoría · Opta», el bloque «El balón parado a favor, en la categoría»: 1 goles, 2 remates y 3 xG que hace cada equipo, por tipo de saque y con la mediana; 4 remates y goles juntos (un punto por equipo, con las medianas y la esquina buena en verde); 5 goles frente a xG (la raya «gol = xG»); 6 del remate al gol (remates, a puerta y goles uno dentro de otro, y la conversión); 7 peligro de cada remate (xG por remate); 8 todo junto (las ocho cifras de cada equipo con el color de su percentil, ordenable por columna); 9 cara a cara (el Castilla y el próximo rival, o el equipo pinchado, frente a la mediana); 10 partido a partido (xG, goles y remates de cada partido); 11 de qué saque sale (el reparto por tipo, el Castilla frente a todos). Las dos primeras salen abiertas; «Desplegar todo / Plegar todo» y cada título las abre o las cierra", cuenta: "components/abp/AbpEquipoAEquipo.tsx con lib/abp-equipos-opta.ts" },
+          { que: "Mandos", es: "Su grupo o toda la categoría, total o por partido y con o sin penaltis (el botón está arriba y en cada visualización: es el mismo para todas). Pinchar un equipo en cualquier gráfico lo resalta y lo lleva al cara a cara y al partido a partido" },
+          { que: "Moderno o clásico", es: "«Moderno · Clásico» cambia el aspecto: degradados, brillo en lo destacado y cifras grandes, o barras planas, rejilla y tabla de colores. Se recuerda en este aparato para todos los gráficos que lo admiten" },
+          { que: "Arriba, las cuatro cifras del Castilla", es: "Goles, remates, xG y xG por remate a favor, con su puesto, la mediana y una barra del percentil (verde de los mejores, naranja de los peores)" },
+          { que: "De dónde sale", es: "Opta, evento a evento: cada remate con jugada de córner, falta lateral (Free Kick Set Piece), falta directa, saque de banda o penalti. A favor, los remates del equipo. Los autogoles no son remates y no entran; por eso los goles pueden no cuadrar con Wyscout o la hoja", cuenta: "opta:remates (ShotPlayStyle) y opta:partidos (partidos y grupo de cada equipo)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026): repaso de los expertos",
         filas: [
@@ -1052,8 +1062,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP en contra",
     resumen: "Córners y faltas en contra, acción por acción: dónde nos atacan, quién nos hace daño y cuánto conceden.",
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-10",
     bloques: [
+      {
+        titulo: "Lo nuevo (10/12/2026): el balón parado en contra, equipo a equipo (Categoría · Opta)",
+        filas: [
+          { que: "Once visualizaciones plegables", es: "En la pestaña «Categoría · Opta», el bloque «El balón parado en contra, en la categoría»: 1 goles, 2 remates y 3 xG que concede cada equipo, por tipo de saque y con la mediana; 4 remates y goles juntos (un punto por equipo, con las medianas y la esquina buena en verde); 5 goles frente a xG (la raya «gol = xG»); 6 del remate al gol (remates, a puerta y goles uno dentro de otro, y la conversión); 7 peligro de cada remate (xG por remate); 8 todo junto (las ocho cifras de cada equipo con el color de su percentil, ordenable por columna); 9 cara a cara (el Castilla y el próximo rival, o el equipo pinchado, frente a la mediana); 10 partido a partido (xG, goles y remates de cada partido); 11 de qué saque sale (el reparto por tipo, el Castilla frente a todos). Las dos primeras salen abiertas; «Desplegar todo / Plegar todo» y cada título las abre o las cierra", cuenta: "components/abp/AbpEquipoAEquipo.tsx con lib/abp-equipos-opta.ts" },
+          { que: "Mandos", es: "Su grupo o toda la categoría, total o por partido y con o sin penaltis (el botón está arriba y en cada visualización: es el mismo para todas). Pinchar un equipo en cualquier gráfico lo resalta y lo lleva al cara a cara y al partido a partido" },
+          { que: "Moderno o clásico", es: "«Moderno · Clásico» cambia el aspecto: degradados, brillo en lo destacado y cifras grandes, o barras planas, rejilla y tabla de colores. Se recuerda en este aparato para todos los gráficos que lo admiten" },
+          { que: "Arriba, las cuatro cifras del Castilla", es: "Goles, remates, xG y xG por remate en contra, con su puesto, la mediana y una barra del percentil (verde de los mejores, naranja de los peores)" },
+          { que: "De dónde sale", es: "Opta, evento a evento: cada remate con jugada de córner, falta lateral (Free Kick Set Piece), falta directa, saque de banda o penalti. En contra, los remates de sus rivales contra él. Los autogoles no son remates y no entran; por eso los goles pueden no cuadrar con Wyscout o la hoja", cuenta: "opta:remates (ShotPlayStyle) y opta:partidos (partidos y grupo de cada equipo)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026): repaso de los expertos",
         filas: [
