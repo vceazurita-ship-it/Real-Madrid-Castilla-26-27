@@ -128,6 +128,7 @@ function Seccion({
   estilo,
   pie,
   lado,
+  chip,
   children,
 }: {
   numero: number;
@@ -139,6 +140,8 @@ function Seccion({
   /** Los filtros en una línea: salen debajo y en la imagen descargada. */
   pie: string;
   lado: LadoEq;
+  /** El puesto del Castilla, a la vista aunque esté plegado (11/12/2026). Plegado ocupa media fila del mosaico; abierto, la fila entera. */
+  chip?: ReactNode;
   children: ReactNode;
 }) {
   const moderno = estilo === "moderno";
@@ -146,7 +149,7 @@ function Seccion({
   return (
     <section
       ref={ref}
-      className={`min-w-0 overflow-hidden rounded-2xl border ${moderno ? "border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] shadow-[0_10px_30px_-18px_rgba(0,0,0,0.6)]" : "border-white/10 bg-white/[0.02]"}`}
+      className={`min-w-0 overflow-hidden rounded-2xl border transition-shadow ${abierta ? "xl:col-span-2" : ""} ${moderno ? "border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] shadow-[0_10px_30px_-18px_rgba(0,0,0,0.6)]" : "border-white/10 bg-white/[0.02]"}`}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
         <button type="button" onClick={onToggle} aria-expanded={abierta} className="flex min-w-[min(100%,16rem)] flex-1 items-center gap-3 text-left">
@@ -160,6 +163,7 @@ function Seccion({
             <span className="block text-sm font-semibold text-white">{titulo}</span>
             <span className="block text-[11px] leading-snug text-white/50">{detalle}</span>
           </span>
+          {chip}
           <ChevronDown size={16} data-sin-captura className={`shrink-0 text-white/50 transition-transform ${abierta ? "rotate-180" : ""}`} aria-hidden />
         </button>
         {abierta && <BotonImagen objetivo={ref} nombre={`ABP ${lado === "favor" ? "a favor" : "en contra"} - ${titulo}`} />}
@@ -254,7 +258,7 @@ function BarrasPorTipo({ ctx, clave }: { ctx: Ctx; clave: "goles" | "remates" | 
                 </span>
                 <span className={`relative block ${moderno ? "h-4" : "h-3.5"}`}>
                   {!moderno && <span className="absolute inset-0" style={{ background: tinta(0.04) }} />}
-                  <span className={`absolute inset-y-0 left-0 flex ${moderno ? "gap-[2px]" : "gap-px"}`} style={{ width: `${(total / max) * 100}%` }}>
+                  <span className={`abp-crece absolute inset-y-0 left-0 flex ${moderno ? "gap-[2px]" : "gap-px"}`} style={{ width: `${(total / max) * 100}%`, animationDelay: `${Math.min(i, 20) * 25}ms` }}>
                     {tipos.map((x) => {
                       const parte = valor(ctx, f.porTipo[x.t], f.partidos, clave);
                       if (parte <= 0) return null;
@@ -456,8 +460,9 @@ function Embudo({ ctx }: { ctx: Ctx }) {
                   {capas.map((c, i) => (
                     <span
                       key={c.k}
-                      className={`absolute left-0 ${moderno ? "rounded-full" : ""}`}
+                      className={`abp-crece absolute left-0 ${moderno ? "rounded-full" : ""}`}
                       style={{
+                        animationDelay: `${i * 120}ms`,
                         top: `${i * 18}%`,
                         bottom: `${i * 18}%`,
                         width: `${(vs[i] / max) * 100}%`,
@@ -907,7 +912,7 @@ function CastillaDosLados({ ctx }: { ctx: Ctx }) {
           const pC = percentilEq(vc, mC, false);
           const juzga = metricaEq(k).juzga;
           const barra = (val: number, lado: "izq" | "der", color: string) => (
-            <span className={`absolute inset-y-0 ${lado === "izq" ? "right-0" : "left-0"} ${moderno ? "rounded-full" : ""}`} style={{ width: `${(Math.max(0, val) / max) * 100}%`, background: moderno ? `linear-gradient(${lado === "izq" ? 270 : 90}deg, ${color}, color-mix(in srgb, ${color} 55%, transparent))` : color, boxShadow: moderno ? `0 0 12px -3px ${color}` : undefined }} />
+            <span className={`${lado === "izq" ? "abp-crece-der right-0" : "abp-crece left-0"} absolute inset-y-0 ${moderno ? "rounded-full" : ""}`} style={{ width: `${(Math.max(0, val) / max) * 100}%`, background: moderno ? `linear-gradient(${lado === "izq" ? 270 : 90}deg, ${color}, color-mix(in srgb, ${color} 55%, transparent))` : color, boxShadow: moderno ? `0 0 12px -3px ${color}` : undefined }} />
           );
           return (
             <li key={k} className="grid min-w-0 grid-cols-[1fr_minmax(0,7.5rem)_1fr] items-center gap-2 sm:grid-cols-[1fr_minmax(0,10rem)_1fr]">
@@ -1101,7 +1106,7 @@ function Cuando({ ctx }: { ctx: Ctx }) {
           <div key={t} className="min-w-0" title={`${t}: ${texto(suyo[i])} ${que} ${verbo(ctx.lado)} · mediana ${texto(med[i])}`}>
             <span className="block text-center text-[12px] font-bold tabular-nums text-white">{texto(suyo[i])}</span>
             <span className="relative mt-1 block h-40">
-              <span className={`absolute inset-x-0 bottom-0 min-h-[2px] ${moderno ? "rounded-t-lg" : ""}`} style={{ height: `${(suyo[i] / max) * 100}%`, background: moderno ? `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, white), ${color})` : color, boxShadow: moderno ? `0 0 14px -4px ${color}` : undefined }} />
+              <span className={`abp-sube absolute inset-x-0 bottom-0 min-h-[2px] ${moderno ? "rounded-t-lg" : ""}`} style={{ height: `${(suyo[i] / max) * 100}%`, background: moderno ? `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, white), ${color})` : color, boxShadow: moderno ? `0 0 14px -4px ${color}` : undefined }} />
               <span className="absolute inset-x-[-4px] border-t-2 border-dashed" style={{ bottom: `${(med[i] / max) * 100}%`, borderColor: tinta(0.7) }} />
             </span>
           </div>
@@ -1152,19 +1157,26 @@ function DesdeDonde({ ctx }: { ctx: Ctx }) {
       <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <div className="min-w-0">
           <CampoOpta vertical mitad ariaLabel={`Remates a balón parado ${favor ? "de" : "contra"} ${fila.equipo}`} maxAlto={440}>
-            {(p) =>
-              fila.lista.map((r, i) => {
+            {(p) => [
+              /* 11/12/2026: debajo, el calor de dónde se remata (cada remate pesa su xG), difuminado. */
+              <g key="calor" aria-hidden style={{ filter: "blur(18px)" }} opacity={ctx.estilo === "moderno" ? 0.85 : 0.55}>
+                {fila.lista.map((r, i) => {
+                  const [cx, cy] = p(r.x, r.y);
+                  return <circle key={i} cx={cx} cy={cy} r={34 + r.xG * 60} style={{ fill: favor ? ORO : "#E8735F", fillOpacity: 0.12 + Math.min(0.3, r.xG) }} />;
+                })}
+              </g>,
+              ...fila.lista.map((r, i) => {
                 const [cx, cy] = p(r.x, r.y);
                 const color = r.gol ? SOBRE_CESPED.gol : r.aPuerta ? SOBRE_CESPED.puerta : SOBRE_CESPED.fuera;
                 return (
                   <a key={i} href={clip(r, "shots")} target="_blank" rel="noopener noreferrer" style={{ cursor: "pointer" }}>
-                    <circle cx={cx} cy={cy} r={6 + Math.sqrt(r.xG) * 22} style={{ fill: color, fillOpacity: r.gol ? 0.95 : 0.7, stroke: "rgba(0,0,0,0.45)", strokeWidth: 1.5 }}>
+                    <circle className="abp-aparece" cx={cx} cy={cy} r={6 + Math.sqrt(r.xG) * 22} style={{ fill: color, fillOpacity: r.gol ? 0.95 : 0.7, stroke: "rgba(0,0,0,0.45)", strokeWidth: 1.5, animationDelay: `${Math.min(i, 40) * 15}ms` }}>
                       <title>{`${r.fecha.slice(8, 10)}/${r.fecha.slice(5, 7)} ${r.minuto}′ · ${r.tirador}${favor ? "" : ` (${r.equipo})`} · ${CUERPO[r.cuerpo] ?? r.cuerpo} · xG ${coma(r.xG, 2)}${r.gol ? " · GOL" : ""} · pincha: vídeo`}</title>
                     </circle>
                   </a>
                 );
-              })
-            }
+              }),
+            ]}
           </CampoOpta>
           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/55">
             <Punto color={SOBRE_CESPED.gol}>Gol</Punto>
@@ -1335,7 +1347,7 @@ function QuienRemata({ ctx }: { ctx: Ctx }) {
               {!favor && <span className="ml-1 text-[11px] text-white/40">{t.equipo}</span>}
             </span>
             <span className="relative block h-4">
-              <span className={`absolute inset-y-0 left-0 ${moderno ? "rounded-full" : ""}`} style={{ width: `${(t.xG / max) * 100}%`, background: moderno ? `linear-gradient(90deg, color-mix(in srgb, ${color} 45%, transparent), ${color})` : color }} />
+              <span className={`abp-crece absolute inset-y-0 left-0 ${moderno ? "rounded-full" : ""}`} style={{ width: `${(t.xG / max) * 100}%`, background: moderno ? `linear-gradient(90deg, color-mix(in srgb, ${color} 45%, transparent), ${color})` : color }} />
               {Array.from({ length: t.goles }, (_, k) => (
                 <span key={k} className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-black/40" style={{ left: `calc(${(t.xG / max) * 100}% + ${4 + k * 12}px)`, background: SOBRE_CESPED.gol }} />
               ))}
@@ -1352,50 +1364,156 @@ function QuienRemata({ ctx }: { ctx: Ctx }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Cabecera: las cifras del Castilla                                  */
+/*  Portada: la cifra, la frase y la huella de la liga (11/12/2026)    */
 /* ------------------------------------------------------------------ */
 
-function Cabecera({ ctx }: { ctx: Ctx }) {
-  const nuestra = ctx.filas.find((f) => f.teamId === CASTILLA_OPTA);
+/*
+| El analista: «mejora a nivel de diseño, innovador e impacto visual». Arriba,
+| UNA cifra grande (los goles del lado de la pantalla), la frase que se escribe
+| sola con lo mejor y lo peor del Castilla, y la «huella»: cada métrica es una
+| franja de peor a mejor donde cada equipo de la población es un punto; el
+| Castilla en oro, el próximo rival en azul. Se ve de un vistazo dónde está
+| frente a todos, sin leer una tabla.
+*/
+
+const HUELLA: ClaveEq[] = ["goles", "remates", "aPuerta", "xG", "xGRemate", "conversion"];
+
+/** Puesto del Castilla en una métrica (1 = el mejor del lado). */
+function puestoDe(ctx: Ctx, clave: ClaveEq, filas = ctx.filas, favor = ctx.lado === "favor") {
+  const nuestra = filas.find((f) => f.teamId === CASTILLA_OPTA);
   if (!nuestra) return null;
+  const muestra = filas.map((f) => valor(ctx, f.total, f.partidos, clave));
+  const v = valor(ctx, nuestra.total, nuestra.partidos, clave);
+  return { v, puesto: 1 + muestra.filter((x) => (favor ? x > v : x < v)).length, de: muestra.length, p: percentilEq(v, muestra, favor), med: medianaEq(muestra) };
+}
+
+function Portada({ ctx }: { ctx: Ctx }) {
+  const nuestra = ctx.filas.find((f) => f.teamId === CASTILLA_OPTA);
   const moderno = ctx.estilo === "moderno";
+  if (!nuestra) return <p className="text-[13px] text-white/60">El Castilla no está en esta población.</p>;
   const favor = ctx.lado === "favor";
-  const claves: ClaveEq[] = ["goles", "remates", "xG", "xGRemate"];
+  const goles = puestoDe(ctx, "goles")!;
+  const filas = HUELLA.map((k) => ({ k, ...puestoDe(ctx, k)! }));
+  const ordenadas = [...filas].sort((a, b) => b.p - a.p);
+  const mejor = ordenadas[0];
+  const peor = ordenadas[ordenadas.length - 1];
+  const nombreM = (k: ClaveEq) => metricaEq(k).nombre.toLowerCase();
+  const color = colorPercentil(goles.p);
+  /* El otro lado, para el balance. */
+  const otra = ctx.otras.find((f) => f.teamId === CASTILLA_OPTA);
+  const balance = otra ? (favor ? nuestra.total.goles - otra.total.goles : otra.total.goles - nuestra.total.goles) : null;
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4">
-      {claves.map((k) => {
-        const muestra = ctx.filas.map((f) => valor(ctx, f.total, f.partidos, k));
-        const v = valor(ctx, nuestra.total, nuestra.partidos, k);
-        const p = percentilEq(v, muestra, favor);
-        const puesto = 1 + muestra.filter((x) => (favor ? x > v : x < v)).length;
-        const c = colorPercentil(p);
-        return (
-          <div
-            key={k}
-            className={`relative min-w-0 overflow-hidden rounded-2xl border px-3 py-3 ${moderno ? "border-white/10" : "border-white/10 bg-white/[0.02]"}`}
-            style={moderno ? { background: `radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, ${c} 22%, transparent), transparent 60%), rgb(var(--rmcf-ink-rgb) / 0.03)` } : undefined}
-          >
-            <p className="text-[11px] leading-snug text-white/55">
-              {metricaEq(k).nombre} {verbo(ctx.lado)}
-              {ctx.escala === "pp" && metricaEq(k).porPartido ? " / partido" : ""}
-            </p>
-            <p className={`${moderno ? "text-3xl" : "text-xl"} mt-0.5 font-bold tabular-nums text-white`}>{fmt(ctx, k, v)}</p>
-            <p className="mt-1 text-[11px] tabular-nums" style={{ color: c }}>
-              {puesto}.º de {muestra.length} · mediana {fmt(ctx, k, medianaEq(muestra))}
-            </p>
-            <span className="mt-2 block h-1.5 overflow-hidden rounded-full" style={{ background: tinta(0.08) }}>
-              <span className="block h-full rounded-full" style={{ width: `${Math.max(4, p)}%`, background: moderno ? `linear-gradient(90deg, color-mix(in srgb, ${c} 50%, transparent), ${c})` : c }} />
+    <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
+          Goles {verbo(ctx.lado)}
+          {ctx.escala === "pp" ? " por partido" : ""}
+        </p>
+        <div className="mt-1 flex items-end gap-3">
+          <span className="text-[64px] font-black leading-[0.9] tracking-tight text-white sm:text-[76px]" style={moderno ? { textShadow: `0 0 40px color-mix(in srgb, ${color} 45%, transparent)` } : undefined}>
+            {fmt(ctx, "goles", goles.v)}
+          </span>
+          <span className="mb-2 inline-flex items-center rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: color, color }}>
+            {goles.puesto}.º de {goles.de}
+          </span>
+        </div>
+        <p className="mt-1 text-[12px] text-white/55">Mediana {fmt(ctx, "goles", goles.med)}{balance != null ? ` · balance ${balance > 0 ? "+" : ""}${balance} entre a favor y en contra` : ""}</p>
+        {mejor.k !== peor.k && (
+          <p className="mt-3 text-[13.5px] leading-snug text-white/85">
+            Lo mejor, {nombreM(mejor.k)}: <b style={{ color: colorPercentil(mejor.p) }}>{mejor.puesto}.º</b>. Lo peor, {nombreM(peor.k)}: <b style={{ color: colorPercentil(peor.p) }}>{peor.puesto}.º</b>
+            {favor ? "" : " (en contra, primero es el que menos concede)"}.
+          </p>
+        )}
+      </div>
+
+      <div className="min-w-0">
+        <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">
+          <span>← Peor</span>
+          <span className="flex items-center gap-3 normal-case tracking-normal">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: ORO }} /> Castilla
             </span>
-          </div>
-        );
-      })}
+            {ctx.proximo && (
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: AZUL }} /> Próximo rival
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full" style={{ background: tinta(0.35) }} /> Resto
+            </span>
+          </span>
+          <span>Mejor →</span>
+        </div>
+        <ul className="space-y-1.5">
+          {filas.map((fl) => {
+            const muestra = ctx.filas.map((f) => ({ f, val: valor(ctx, f.total, f.partidos, fl.k) }));
+            const vals = muestra.map((m) => m.val);
+            return (
+              <li key={fl.k} className="grid min-w-0 grid-cols-[minmax(0,6.5rem)_1fr_3.2rem] items-center gap-2 sm:grid-cols-[minmax(0,9rem)_1fr_3.6rem]">
+                <span className="truncate text-[11.5px] text-white/70">{metricaEq(fl.k).nombre}</span>
+                <span className="relative block h-7 overflow-visible rounded-full" style={{ background: moderno ? `linear-gradient(90deg, color-mix(in srgb, ${PEOR} 16%, transparent), color-mix(in srgb, ${MEDIO} 10%, transparent) 50%, color-mix(in srgb, ${MEJOR} 16%, transparent))` : tinta(0.04) }}>
+                  <span className="absolute inset-y-1 left-1/2 border-l border-dashed" style={{ borderColor: tinta(0.25) }} />
+                  {muestra.map(({ f, val }, i) => {
+                    const p = percentilEq(val, vals, favor);
+                    const m = marcaDe(ctx, f);
+                    if (m === "nosotros" || m === "proximo") return null;
+                    const dy = ((i * 37) % 9) - 4;
+                    return <span key={f.teamId} className="absolute top-1/2 h-2 w-2 -translate-x-1/2 rounded-full" title={`${f.equipo}: ${fmt(ctx, fl.k, val)}`} style={{ left: `${3 + p * 0.94}%`, marginTop: dy - 4, background: tinta(0.35) }} />;
+                  })}
+                  {muestra
+                    .filter(({ f }) => marcaDe(ctx, f) === "proximo")
+                    .map(({ f, val }) => (
+                      <span key={f.teamId} className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" title={`${f.equipo}: ${fmt(ctx, fl.k, val)}`} style={{ left: `${3 + percentilEq(val, vals, favor) * 0.94}%`, background: AZUL, borderColor: "var(--rmcf-surface, #0F151C)" }} />
+                    ))}
+                  <span
+                    className="absolute top-1/2 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+                    title={`Castilla: ${fmt(ctx, fl.k, fl.v)} · ${fl.puesto}.º de ${fl.de}`}
+                    style={{ left: `${3 + fl.p * 0.94}%`, background: ORO, borderColor: "var(--rmcf-surface, #0F151C)", boxShadow: moderno ? `0 0 16px ${ORO}` : undefined }}
+                  />
+                </span>
+                <span className="text-right text-[12px] font-bold text-white">
+                  {fmt(ctx, fl.k, fl.v)}
+                  <span className="block text-[10.5px] font-semibold" style={{ color: colorPercentil(fl.p) }}>
+                    {fl.puesto}.º
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-1.5 text-[10.5px] text-white/45">Cada punto, un equipo de la población, colocado por su percentil{favor ? "" : " (en contra, a la derecha el que menos concede)"}. Pasa el ratón para ver quién es.</p>
+      </div>
     </div>
+  );
+}
+
+/** El puesto del Castilla en una métrica, en una pastilla para la cabecera de un bloque plegado. */
+function ChipPuesto({ ctx, clave, rotulo }: { ctx: Ctx; clave: ClaveEq; rotulo?: string }) {
+  const x = puestoDe(ctx, clave);
+  if (!x) return null;
+  const c = colorPercentil(x.p);
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: `color-mix(in srgb, ${c} 55%, transparent)`, color: c }} title={`Castilla: ${fmt(ctx, clave, x.v)} · ${x.puesto}.º de ${x.de} (mediana ${fmt(ctx, clave, x.med)})`}>
+      <span className="text-white/80">{rotulo ?? metricaEq(clave).corto}</span> {fmt(ctx, clave, x.v)} · {x.puesto}.º
+    </span>
   );
 }
 
 /* ------------------------------------------------------------------ */
 /*  El bloque                                                          */
 /* ------------------------------------------------------------------ */
+
+/* Las barras crecen desde su base al abrirse y los puntos aparecen (11/12/2026); sin movimiento si el aparato lo pide. En la foto, ya acabadas (globals.css, data-capturando). */
+const CSS_ANIMA = `
+@keyframes abp-crece { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes abp-sube { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes abp-aparece { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+.abp-crece { transform-origin: left center; animation: abp-crece .8s cubic-bezier(.2,.75,.2,1) both; }
+.abp-crece-der { transform-origin: right center; animation: abp-crece .8s cubic-bezier(.2,.75,.2,1) both; }
+.abp-sube { transform-origin: bottom center; animation: abp-sube .8s cubic-bezier(.2,.75,.2,1) both; }
+.abp-aparece { animation: abp-aparece .6s cubic-bezier(.2,.75,.2,1) both; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .abp-crece, .abp-crece-der, .abp-sube, .abp-aparece { animation: none; } }
+`;
 
 const SECCIONES = ["dosLados", "goles", "remates", "xg", "balance", "rematesGoles", "golesXg", "embudo", "peligro", "cuando", "donde", "cuerpo", "marcador", "quien", "todo", "cara", "partidos", "reparto"] as const;
 type ClaveSeccion = (typeof SECCIONES)[number];
@@ -1452,7 +1570,7 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
 
   return (
     <section className="abp-def min-w-0 space-y-4" aria-label={`El balón parado ${v}, equipo a equipo`}>
-      <style>{CSS_TIPOS_ABP}</style>
+      <style>{CSS_TIPOS_ABP + CSS_ANIMA}</style>
       <div
         ref={cabeceraRef}
         className={`min-w-0 rounded-2xl border border-white/10 px-4 py-4 sm:px-5 ${estilo === "moderno" ? "" : "bg-white/[0.02]"}`}
@@ -1482,27 +1600,28 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
           </div>
         </div>
         <div className="mt-4">
-          <Cabecera ctx={ctx} />
+          <Portada ctx={ctx} />
         </div>
         <p className="mt-2 text-[10.5px] text-white/40">Opta · {pie}</p>
       </div>
 
-      <Seccion numero={num()} titulo="El Castilla, a favor y en contra" detalle="Lo que hace y lo que le hacen, frente a frente y con su puesto" {...sec("dosLados")}>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <Seccion numero={num()} titulo="El Castilla, a favor y en contra" detalle="Lo que hace y lo que le hacen, frente a frente y con su puesto" chip={<ChipPuesto ctx={ctx} clave="xG" rotulo="xG" />} {...sec("dosLados")}>
         <CastillaDosLados ctx={ctx} />
       </Seccion>
-      <Seccion numero={num()} titulo={`Goles ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" {...sec("goles")}>
+      <Seccion numero={num()} titulo={`Goles ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" chip={<ChipPuesto ctx={ctx} clave="goles" />} {...sec("goles")}>
         <BarrasPorTipo ctx={ctx} clave="goles" />
       </Seccion>
-      <Seccion numero={num()} titulo={`Remates ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" {...sec("remates")}>
+      <Seccion numero={num()} titulo={`Remates ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" chip={<ChipPuesto ctx={ctx} clave="remates" />} {...sec("remates")}>
         <BarrasPorTipo ctx={ctx} clave="remates" />
       </Seccion>
-      <Seccion numero={num()} titulo={`Goles esperados (xG) ${v}`} detalle="Lo que valen las ocasiones, por tipo de saque" {...sec("xg")}>
+      <Seccion numero={num()} titulo={`Goles esperados (xG) ${v}`} detalle="Lo que valen las ocasiones, por tipo de saque" chip={<ChipPuesto ctx={ctx} clave="xG" />} {...sec("xg")}>
         <BarrasPorTipo ctx={ctx} clave="xG" />
       </Seccion>
       <Seccion numero={num()} titulo="Balance de la categoría" detalle="Lo que crea cada equipo frente a lo que concede, en un mapa" {...sec("balance")}>
         <Balance ctx={ctx} />
       </Seccion>
-      <Seccion numero={num()} titulo="Remates y goles, juntos" detalle="Un punto por equipo: cuántos remates y cuántos goles" {...sec("rematesGoles")}>
+      <Seccion numero={num()} titulo="Remates y goles, juntos" detalle="Un punto por equipo: cuántos remates y cuántos goles" chip={<ChipPuesto ctx={ctx} clave="aPuerta" />} {...sec("rematesGoles")}>
         <Dispersion
           ctx={ctx}
           x="remates"
@@ -1510,13 +1629,13 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
           rotulos={favor ? { bueno: "remata mucho y marca mucho", malo: "remata poco y marca poco" } : { bueno: "concede pocos remates y pocos goles", malo: "concede muchos remates y muchos goles" }}
         />
       </Seccion>
-      <Seccion numero={num()} titulo="Goles frente a xG" detalle={favor ? "¿Marca lo que dicen sus ocasiones?" : "¿Encaja lo que valen las ocasiones que concede?"} {...sec("golesXg")}>
+      <Seccion numero={num()} titulo="Goles frente a xG" detalle={favor ? "¿Marca lo que dicen sus ocasiones?" : "¿Encaja lo que valen las ocasiones que concede?"} chip={<ChipPuesto ctx={ctx} clave="golesXG" />} {...sec("golesXg")}>
         <Dispersion ctx={ctx} x="xG" y="goles" diagonal rotulos={{ bueno: "", malo: "" }} />
       </Seccion>
-      <Seccion numero={num()} titulo="Del remate al gol" detalle="Remates, a puerta y goles de cada equipo, uno dentro de otro" {...sec("embudo")}>
+      <Seccion numero={num()} titulo="Del remate al gol" detalle="Remates, a puerta y goles de cada equipo, uno dentro de otro" chip={<ChipPuesto ctx={ctx} clave="conversion" />} {...sec("embudo")}>
         <Embudo ctx={ctx} />
       </Seccion>
-      <Seccion numero={num()} titulo="Peligro de cada remate" detalle="xG por remate: desde dónde y cómo se remata" {...sec("peligro")}>
+      <Seccion numero={num()} titulo="Peligro de cada remate" detalle="xG por remate: desde dónde y cómo se remata" chip={<ChipPuesto ctx={ctx} clave="xGRemate" />} {...sec("peligro")}>
         <PeligroPorRemate ctx={ctx} />
       </Seccion>
       <Seccion numero={num()} titulo="Cuándo" detalle="Por cuartos de hora, frente a la mediana" {...sec("cuando")}>
@@ -1525,7 +1644,7 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
       <Seccion numero={num()} titulo="Desde dónde" detalle="Mapa de cada remate (pincha: vídeo) y reparto por zonas frente a la población" {...sec("donde")}>
         <DesdeDonde ctx={ctx} />
       </Seccion>
-      <Seccion numero={num()} titulo="Con qué se remata" detalle="Cabeza, pie derecho o izquierdo, y cuánto acaba en gol" {...sec("cuerpo")}>
+      <Seccion numero={num()} titulo="Con qué se remata" detalle="Cabeza, pie derecho o izquierdo, y cuánto acaba en gol" chip={<ChipPuesto ctx={ctx} clave="cabeza" />} {...sec("cuerpo")}>
         <RepartoRemates ctx={ctx} cats={CATS_CUERPO} de={cuerpoDe} titulo={`Remates ${v}, por parte del cuerpo`} />
       </Seccion>
       <Seccion numero={num()} titulo="Según el marcador" detalle="Cómo iba el partido en cada remate" {...sec("marcador")}>
@@ -1546,6 +1665,7 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
       <Seccion numero={num()} titulo="De qué saque sale" detalle="El reparto por tipo de saque: el Castilla frente a todos" {...sec("reparto")}>
         <Reparto ctx={ctx} />
       </Seccion>
+      </div>
 
       <p className="text-[11px] text-white/45">
         Opta, evento a evento: cada remate con jugada de córner, falta lateral, falta directa, saque de banda{filtros.penaltis === "con" ? " o penalti" : " (los penaltis, fuera salvo que se pidan arriba)"}. Los autogoles no son remates y no entran.
