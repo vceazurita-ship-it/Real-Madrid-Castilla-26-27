@@ -127,9 +127,25 @@ function Bloque({ equipo }: { equipo: string }) {
   const rAer = puestoEn(nueve, plano, "aereos");
   const rXg = puestoEn(nueve, plano, "npxg");
   const central = centrales[0] ?? null;
+  /*
+  | 11/12/2026 (jueces): «remata y gana por arriba» con un 43 % de duelos
+  | aéreos ganados (19.º de 42) no cuadraba. «Gana por arriba» exige ganar un
+  | % de duelos aéreos igual o mayor que la mediana de los delanteros; si no,
+  | se dice que disputa mucho por arriba y qué % gana.
+  */
+  const medianaPct = (() => {
+    const xs = plano.categoria.map((p) => p.aereosPct).sort((a, b) => a - b);
+    const k = Math.floor(xs.length / 2);
+    return xs.length % 2 ? xs[k] : (xs[k - 1] + xs[k]) / 2;
+  })();
+  const ganaArriba = nueve.aereosPct >= medianaPct;
   const titular =
     perfil === "rematador y referencia aérea"
-      ? `${apellido(nueve.jugador)}: remata y gana por arriba`
+      ? ganaArriba
+        ? `${apellido(nueve.jugador)}: remata y gana por arriba`
+        : `${apellido(nueve.jugador)}: remata; por arriba disputa mucho pero gana el ${Math.round(nueve.aereosPct)} % (mediana ${Math.round(medianaPct)} %)`
+      : perfil === "referencia aérea" && !ganaArriba
+        ? `${apellido(nueve.jugador)}: disputa mucho por arriba, pero gana el ${Math.round(nueve.aereosPct)} % (mediana ${Math.round(medianaPct)} %)`
       : perfil === "rematador de área"
         ? `${apellido(nueve.jugador)}: rematador de área`
         : perfil === "referencia aérea"

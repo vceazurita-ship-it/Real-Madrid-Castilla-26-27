@@ -107,13 +107,22 @@ export function EnDirecto({ lista, actual, grande, onElige, onCastilla, escudoDe
       </section>
     );
   }
+  /*
+   * 11/12/2026 (marketing: «pone EN DIRECTO junto a un partido que no ha
+   * empezado»): «En directo» y el punto rojo, sólo si alguno está en juego; si
+   * todos están por empezar, «Próximos». La fila se parte en líneas en el móvil
+   * (antes se cortaba en «Por emp…»).
+   */
+  const porEmpezar = (v: Vivo) => estadoVivo(v.estado) === "Por empezar";
+  const algunoEnJuego = orden.some((v) => !porEmpezar(v));
   return (
-    <nav aria-label="Partidos en directo" className="sala-desliza -mx-3 mt-2 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
-      <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: "#FF6B86" }}>
-        <Radio size={13} className="sala-latido" aria-hidden /> En directo
+    <nav aria-label={algunoEnJuego ? "Partidos en directo" : "Próximos partidos"} className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 pb-1">
+      <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: algunoEnJuego ? "#FF6B86" : S.suave }}>
+        {algunoEnJuego ? <Radio size={13} className="sala-latido" aria-hidden /> : null} {algunoEnJuego ? "En directo" : "Próximos"}
       </span>
       {orden.map((v) => {
         const es = v.partido === actual;
+        const previo = porEmpezar(v);
         return (
           <button
             key={v.fuente + v.partido}
@@ -125,7 +134,7 @@ export function EnDirecto({ lista, actual, grande, onElige, onCastilla, escudoDe
             title={`${etiqueta(v)} · ${nombre(v.equipos[0] ?? "")} – ${nombre(v.equipos[1] ?? "")}${cuando(v) ? ` · ${cuando(v)}` : ""}`}
           >
             {equipo(v, 0, 16)} <b className="font-mono tabular-nums">{marcador(v.goles)}</b> {equipo(v, 1, 16)}
-            {cuando(v) && <span className="text-[11px] font-bold" style={{ color: "#FF6B86" }}>· {cuando(v)}</span>}
+            {cuando(v) && <span className="text-[11px] font-bold" style={{ color: previo ? S.tenue : "#FF6B86" }}>· {cuando(v)}</span>}
           </button>
         );
       })}

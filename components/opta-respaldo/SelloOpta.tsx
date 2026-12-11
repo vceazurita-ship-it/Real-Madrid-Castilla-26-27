@@ -24,7 +24,8 @@ export function SelloOpta({ partidos, className = "" }: { partidos: PartidoSello
       className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-2 text-xs text-white/80 ${className}`}
     >
       <Database size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
-      <span className="font-semibold text-[#C8A96B]">Desde Opta · aún sin etiquetar en Hudl</span>
+      {/* 11/12/2026 (jueces): «aún sin etiquetar en Hudl» era lenguaje de pendiente; se dice de dónde salen los datos y ya. */}
+      <span className="font-semibold text-[#C8A96B]">Datos de Opta</span>
       <span className="min-w-0 break-words">
         {unicos.map((p) => `${p.jornada} ${nombreEquipo(p.rival)}`).join(" · ")}
       </span>

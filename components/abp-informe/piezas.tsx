@@ -12,11 +12,12 @@
  */
 
 import type { ReactNode } from "react";
-import { CalendarDays, ClipboardCheck, ClipboardList, Presentation, Shield } from "lucide-react";
+import { CalendarDays, ClipboardCheck, ClipboardList, Presentation, Shield, Target } from "lucide-react";
 
 import { C } from "@/components/abp-informe/estilo";
 import { SelloFuente } from "@/components/ui/SelloFuente";
 import type { AccionAbp, ClaveVeredicto, FilaAtacante, FilaLanzador, FilaRematador, Semaforo } from "@/lib/abp-informe/calcula";
+import { METRICAS } from "@/lib/abp-informe/calcula";
 import { NOMBRE_CAIDA, NOMBRE_SALIDA, NOMBRE_TIPO_CORTO, NOMBRE_ZONA_REMATE, ZONAS_REMATE, coma, fechaCorta, ordinal, pct, zonaCaida, type ZonaCaida } from "@/lib/abp-informe/definiciones";
 import { MIN_REMATES_TITULAR, type Lectura, type Orden } from "@/lib/abp-informe/textos";
 import { minutoTexto } from "@/lib/opta-eventos";
@@ -24,6 +25,12 @@ import { VerAccion } from "@/components/video/VerAccion";
 import Link from "next/link";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import type { EnlaceAccionAbp } from "@/lib/abp/cortes-abp";
+
+/** «(más es mejor)» / «(menos es mejor)» de una métrica del veredicto; nada si es estilo o volumen. */
+const sentidoClave = (clave: ClaveVeredicto["clave"]) => {
+  const m = METRICAS.find((x) => x.clave === clave)?.mejorAlto;
+  return m === true ? " (más es mejor)" : m === false ? " (menos es mejor)" : "";
+};
 
 export function Bloque({
   id,
@@ -106,8 +113,10 @@ export function Ordenes({ ordenes }: { ordenes: Orden[] }) {
 | AL PIE DE «QUÉ HACER» (jueces, 07/12/2026, tarde): de la orden a donde se
 | prepara, el ABP del rival, el microciclo de ABP y la pizarra. Fuera del PDF.
 */
-export function EnlacesAbp({ abpRival }: { abpRival: string }) {
+export function EnlacesAbp({ abpRival, nuestro = false }: { abpRival: string; nuestro?: boolean }) {
   const enlaces = [
+    /* 11/12/2026 (jueces, semana3): de la orden a nuestro ABP a favor con Opta (la misma fuente que este informe). */
+    ...(nuestro ? [{ href: "/setpieces?vista=opta", texto: "Ver en ABP a favor", icono: <Target size={13} aria-hidden /> }] : []),
     { href: abpRival, texto: "ABP del rival", icono: <Shield size={13} aria-hidden /> },
     { href: "/abp-microciclo", texto: "Microciclo de ABP", icono: <CalendarDays size={13} aria-hidden /> },
     { href: "/abp-pizarra", texto: "Pizarra de ABP", icono: <Presentation size={13} aria-hidden /> },
@@ -157,7 +166,8 @@ export function TarjetaClave({ c }: { c: ClaveVeredicto }) {
     ? [c.mediaFiliales != null ? `media de las otras filiales ${fmt(c.mediaFiliales)}` : "", "pocos casos para compararla"]
     : [
         /* Primero el percentil (el semáforo le sigue), luego el puesto entre filiales. */
-        c.categoria?.p != null ? `percentil ${c.categoria.p} de la categoría · mediana ${fmt(c.categoria.mediana)}` : "",
+        /* 11/12/2026 (jueces, semana3): el sentido junto al percentil. */
+        c.categoria?.p != null ? `percentil ${c.categoria.p} de la categoría${sentidoClave(c.clave)} · mediana ${fmt(c.categoria.mediana)}` : "",
         c.filiales ? `${ordinal(c.filiales.puesto)} de ${c.filiales.de} filiales` : "",
         c.mediaFiliales != null ? `otras filiales ${fmt(c.mediaFiliales)}` : "",
         c.pos.tendencia ? `tendencia: pocos casos (${c.pos.aciertos} casos)` : "",

@@ -500,7 +500,8 @@ function metaFirmeOTendencia(filas: RecordRow[], exito: (row: RecordRow) => bool
 
 /* 27/11/2026 (jueces, ronda 10): el objetivo dice de dónde sale en la misma frase: el nivel de nuestro mejor tercio de partidos. */
 const textoMeta = (meta: MetaBanda, que = "") =>
-  `${meta.pct} %${que ? ` ${que}` : ""}, el nivel de nuestros mejores partidos (uno de cada tres; lo ${meta.logrados === 1 ? "logramos en 1" : `logramos en ${meta.logrados}`} de ${meta.partidos} partidos con ${meta.minimo} saques o más${meta.minimo < 4 ? "; tendencia, pocos saques por partido" : ""})`;
+  `${meta.pct} %${que ? ` ${que}` : ""}, el nivel de nuestros mejores partidos (uno de cada tres; lo ${meta.logrados === 1 ? "logramos en 1" : `logramos en ${meta.logrados}`} de ${meta.partidos} partidos con ${meta.minimo} saques o más${meta.minimo < 4 ? "; tendencia, pocos saques por partido" : meta.partidos < 8 ? "; tendencia, pocos partidos" : ""})`;
+/* 11/12/2026 (jueces, semana3): con menos de 8 partidos que cuenten, el objetivo también es tendencia («2 de 6 partidos»). */
 
 /**
  * Las conclusiones de la pantalla de banda.

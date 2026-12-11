@@ -610,7 +610,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
 
             {/* 05/12/2026 (análisis): la leyenda de la tira, en una línea. */}
             <p className="mt-1.5 text-[12px] leading-snug text-white/60">
-              MD = día de partido · MD-2, dos días antes · MD+1, el día después · toca un día para su sesión o un seguimiento
+              MD = día de partido (MD-2, dos días antes; MD+1, el día después) · toca un día para abrirlo
             </p>
 
             {/* 30/10/2026 (fútbol): el botón dice qué toca —«Hoy MD-1 ·

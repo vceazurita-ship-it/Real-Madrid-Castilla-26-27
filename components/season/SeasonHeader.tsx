@@ -194,7 +194,8 @@ export default function SeasonHeader({
         {/* 27/11/2026 (fútbol, ronda 9): en el repositorio general, un solo párrafo (antes eran dos que decían casi lo mismo), con el enlace a «Tu día». */}
         {area === "general" ? (
           <p className="mt-2 max-w-2xl text-sm leading-6 text-white/60">
-            Lo que se reparte al cuerpo técnico cada semana —convocatoria, horario, plan de partido y otro material—, en imágenes y PDF. Lo que toca hoy está en{" "}
+            {/* 11/12/2026 (fútbol): sin rayas, que en 1440 px partían la línea. */}
+            Convocatoria, horario, plan de partido y otro material de cada semana, en imágenes y PDF. Lo que toca hoy está en{" "}
             <Link href="/" className="font-medium text-white/80 underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]">
               «Tu día», en la portada
             </Link>
@@ -311,22 +312,24 @@ export default function SeasonHeader({
               | tres barras vacías que parecían un fallo.
               */
               const jugados = cumplimiento.jugados ?? 0;
-              const base =
-                jugados > cumplimiento.total
-                  ? ` · ${jugados} partidos jugados en esas ${cumplimiento.total} semanas: alguna tuvo más de uno`
-                  : "";
+              /* 11/12/2026 (marketing: «0 de 13 semanas · 15 partidos… confunde»): la base, corta y entre paréntesis. */
+              const base = jugados > cumplimiento.total ? ` (${jugados} partidos: alguna semana tuvo dos)` : "";
               const nada = total > 0 && filas.every((f) => f.n === 0);
 
               if (nada) {
                 return (
                   <p className="text-[13.5px] leading-snug text-white/80">
                     <span className="font-semibold text-white/90">
-                      {`Ningún partido jugado tiene su convocatoria, horario o plan subidos (0 de ${cumplimiento.total} semanas)`}
+                      {`0 de ${cumplimiento.total} semanas con partido jugado tienen convocatoria, horario y plan`}
                     </span>
-                    <span className="text-white/65">{base}</span>
-                    <span className="mt-0.5 block text-[12.5px] text-white/65">
-                      Se reconocen por el nombre del archivo: tiene que llevar «convocatoria», «horario» o «plan». Lo subido con otro nombre cuenta como otro material.
-                    </span>
+                    <span className="text-white/65">{base}</span>{" "}
+                    {/* 11/12/2026 (análisis): la regla del nombre, al tocar; antes era un párrafo fijo arriba. */}
+                    <abbr
+                      title="Se reconocen por el nombre del archivo: tiene que llevar «convocatoria», «horario» o «plan». Lo subido con otro nombre cuenta como otro material."
+                      className="cursor-help text-[12.5px] text-white/65 underline decoration-dotted underline-offset-2"
+                    >
+                      ¿Cómo se reconocen?
+                    </abbr>
                   </p>
                 );
               }
@@ -545,7 +548,7 @@ export default function SeasonHeader({
                             style={c.enPlataforma ? { color: "var(--av-exito)" } : undefined}
                           >
                             <ClipboardCheck size={14} className={c.enPlataforma ? "" : "text-[#C8A96B]"} aria-hidden />
-                            {c.enPlataforma ? "Abrir" : partidoActual ? `Abrir el de la ${partidoActual.split(" ")[0]}` : "Abrir el plan"}
+                            {c.enPlataforma ? "Abrir" : partidoActual ? `Hacer el de la ${partidoActual.split(" ")[0]} en la app` : "Hacer el plan en la app"}
                           </Link>
                         ) : null}
                         {onSubirTipo && !c.hecho ? (
@@ -733,9 +736,14 @@ export default function SeasonHeader({
                 una marca (30/10/2026): el color solo no vale en modo día ni con daltonismo. */}
             <div
               ref={tiraRef}
-              className={`-mx-1 mt-2 flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-5 pt-1.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 ${
-                quedanAntes > 0 ? "[mask-image:linear-gradient(90deg,transparent,#000_28px)] sm:[mask-image:none]" : ""
-              }`}
+              /* 11/12/2026 (fútbol: «en el móvil sólo se ven de la 21 a la 24»): en el repositorio general, rejilla de 8 columnas que se ve entera, sin deslizar. */
+              className={
+                general
+                  ? "mt-2 grid max-w-full grid-cols-8 items-center gap-x-1 gap-y-6 pb-5 pt-1.5 sm:flex sm:flex-wrap sm:gap-1.5"
+                  : `-mx-1 mt-2 flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-5 pt-1.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 ${
+                      quedanAntes > 0 ? "[mask-image:linear-gradient(90deg,transparent,#000_28px)] sm:[mask-image:none]" : ""
+                    }`
+              }
               role="group"
               aria-label="Semanas con y sin material"
             >
@@ -767,7 +775,7 @@ export default function SeasonHeader({
                       title={detalle.join(" · ")}
                       aria-label={detalle.join(", ")}
                       aria-current={semana.actual ? "true" : undefined}
-                      className={`relative flex h-12 shrink-0 flex-col items-center justify-center rounded-[8px] leading-none tabular-nums transition hover:scale-105 ${semana.conMaterial || semana.actual ? "w-12" : "w-9"} ${semana.faltaAlgo ? "shadow-[inset_0_-3px_0_rgba(220,80,70,0.8)]" : ""} ${
+                      className={`relative flex h-12 w-full min-w-0 shrink-0 flex-col items-center justify-center rounded-[8px] leading-none tabular-nums transition hover:scale-105 ${semana.conMaterial || semana.actual ? "sm:w-12" : "sm:w-9"} ${semana.faltaAlgo ? "shadow-[inset_0_-3px_0_rgba(220,80,70,0.8)]" : ""} ${
                         semana.actual
                           ? "border-2 border-[#C8A96B] bg-[#C8A96B]/30 text-white"
                           : semana.conMaterial
@@ -785,7 +793,10 @@ export default function SeasonHeader({
                       {semana.actual && (
                         <span
                           aria-hidden
-                          className="pointer-events-none absolute -bottom-[18px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-[#C8A96B]"
+                          /* En la rejilla del móvil, pegado al borde si cae en la primera o la última columna (no se sale de la pantalla). */
+                          className={`pointer-events-none absolute -bottom-[18px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-[#C8A96B] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 ${
+                            i % 8 === 7 ? "right-0" : i % 8 === 0 ? "left-0" : "left-1/2 -translate-x-1/2"
+                          }`}
                         >
                           {partidoActual ? `ahora · ${partidoActual.split(" ")[0]}` : "ahora"}
                         </span>

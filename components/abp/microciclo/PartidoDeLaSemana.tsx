@@ -58,6 +58,7 @@ export function PartidoDeLaSemana({
   escudo,
   hoy,
   minutos,
+  minutosFueraDeSesion = 0,
   mediaMinutos,
   objetivo,
   porLado,
@@ -74,6 +75,8 @@ export function PartidoDeLaSemana({
   /** «AAAA-MM-DD» de hoy, o vacío mientras no se sabe. */
   hoy: string;
   minutos: number;
+  /** 11/12/2026 (jueces): minutos de tareas puestas en días que no son de sesión (el partido, un descanso); no cuentan para el objetivo. */
+  minutosFueraDeSesion?: number;
   /** La media de minutos de los micros anteriores con rival, y cuántos son. */
   mediaMinutos?: { valor: number; n: number } | null;
   /** `diasEntreno`: sobre cuántos días se prorratea la referencia (90-100′ en 6). */
@@ -259,6 +262,9 @@ export function PartidoDeLaSemana({
                 : `${estadoMinutos.texto} (objetivo ${objetivo.minimo}-${objetivo.maximo}′)`}
             </span>
           )}
+          {minutosFueraDeSesion > 0 ? (
+            <span className="text-[12px] text-amber-300">+{Math.round(minutosFueraDeSesion)}′ en un día sin sesión, que no cuentan</span>
+          ) : null}
         </p>
 
         {/* 05/12/2026 (jueces): la base del objetivo, a la vista y con la cuenta

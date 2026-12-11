@@ -3087,6 +3087,57 @@ const categoriasVisual: CategoriaVisual[] = [
   {/* Selector + KPIs */}
   <div className="mt-6 rounded-[24px] sm:rounded-[32px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-sm">
 
+    {/* 29/10/2026: 40 px a la derecha en el móvil para el botón flotante, que tapaba la tarjeta de la esquina. */}
+    {/* Las conclusiones antes que las tarjetas, también en el ordenador y con
+        un titular con verbo y dato (10/11/2026, jueces). */}
+    {/* 17/11/2026 (jueces, ronda 19): en Visual, primero el gráfico de cómo
+        acaban, luego el titular y la orden; el resto de frases, plegado. */}
+    {enVisual ? (
+      <>
+      <ConclusionPlegada
+        items={conclusionesVista}
+        titular={titularConclusiones}
+        base={titularDecision?.base}
+        marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones` : undefined}
+        grafico={
+          filasVisual.length ? (
+            <>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+                {/* 20/11/2026 (ronda 7, análisis): la base en el título. */}
+                ¿Cómo acaban? · {jornada === "ALL" ? "la temporada" : etiquetaAnalizada ?? "lo filtrado"} · {filasVisual.length} {filasVisual.length === 1 ? "acción" : "acciones"}
+              </p>
+              {/* 20/11/2026 (ronda 7, análisis): el gol (1 de 94) no se veía en la barra: rótulo encima. */}
+              <BarraReparto filas={filasVisual} categorias={categoriasVisual} rotulosFuera compacta />
+              {/* 17/11/2026 (jueces, ronda 20): la barra separa gol y ocasión; aquí, la suma que daba la tarjeta (que en Visual ya no sale). */}
+              <p className="mt-2 text-[12px] leading-snug text-white/75">
+                <b className="font-semibold text-white/90">Gol u ocasión: {accionesPeligrosas} de {metrics.total}</b> ({cifra(tasaPeligro, 1)} %)
+                {metrics.shots > 0 ? <> · con remate, {metrics.shots} ({cifra((metrics.shots / Math.max(1, metrics.total)) * 100, 1)} %)</> : null}
+                {/* 11/12/2026 (jueces, semana3): Gol + Ocasión + Remate sin ocasión no suman «con remate»: en la hoja una ocasión puede quedarse sin remate (el balón muerto en el área que nadie toca). Se dice cuántas. */}
+                {(() => {
+                  const sinRemate = filtered.filter((r) => LECTOR.peligro(r) && !LECTOR.remate(r)).length;
+                  return sinRemate > 0 ? <> · {sinRemate === 1 ? "1 ocasión no llega" : `${sinRemate} ocasiones no llegan`} a remate: por eso gol, ocasión y remate sin ocasión suman {accionesPeligrosas + (metrics.shots - filtered.filter((r) => LECTOR.peligro(r) && LECTOR.remate(r)).length)} y «con remate», {metrics.shots}</> : null;
+                })()}
+              </p>
+            </>
+          ) : null
+        }
+        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+        /* 20/11/2026 (ronda 7, análisis y marketing): titular + «Qué entrenamos» a la vista; las demás lecturas, todas tras un solo botón. */
+        aLaVista={0}
+        className="mt-5"
+      />
+      <PeligroPorJornada filas={filasVisual} marca={jornada === "ALL" ? jornadaMarca : null} todas={jornada === "ALL" && rival === "ALL" ? jornadas : []} />
+      </>
+    ) : vista === "resumen" ? (
+      <Conclusiones
+        items={conclusionesVista}
+        titular={titularDecision ? `${titularDecision.titular} · ${titularDecision.base.replace(/^Base/, "base").replace(/\.$/, "")}` : titularConclusiones}
+        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo de ABP" }}
+        className="mt-5"
+      />
+    ) : null}
+    {/* 11/12/2026 (jueces, semana3): el mismo orden en las cuatro pantallas de ABP del partido: «¿Cómo acaban?» y la conclusión arriba; los filtros y los rivales, plegados, debajo (como en banda). */}
+    <div className="mt-5 min-w-0">
     {/* Los cinco desplegables iban sueltos y sin etiqueta: sólo se sabía qué
         filtraba cada uno abriéndolo. Ahora van plegados y rotulados. */}
     <FilterDrawer
@@ -3241,50 +3292,7 @@ const categoriasVisual: CategoriaVisual[] = [
       ))}
   </div>
 </details>
-    {/* 29/10/2026: 40 px a la derecha en el móvil para el botón flotante, que tapaba la tarjeta de la esquina. */}
-    {/* Las conclusiones antes que las tarjetas, también en el ordenador y con
-        un titular con verbo y dato (10/11/2026, jueces). */}
-    {/* 17/11/2026 (jueces, ronda 19): en Visual, primero el gráfico de cómo
-        acaban, luego el titular y la orden; el resto de frases, plegado. */}
-    {enVisual ? (
-      <>
-      <ConclusionPlegada
-        items={conclusionesVista}
-        titular={titularConclusiones}
-        base={titularDecision?.base}
-        marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones` : undefined}
-        grafico={
-          filasVisual.length ? (
-            <>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
-                {/* 20/11/2026 (ronda 7, análisis): la base en el título. */}
-                ¿Cómo acaban? · {jornada === "ALL" ? "la temporada" : etiquetaAnalizada ?? "lo filtrado"} · {filasVisual.length} {filasVisual.length === 1 ? "acción" : "acciones"}
-              </p>
-              {/* 20/11/2026 (ronda 7, análisis): el gol (1 de 94) no se veía en la barra: rótulo encima. */}
-              <BarraReparto filas={filasVisual} categorias={categoriasVisual} rotulosFuera compacta />
-              {/* 17/11/2026 (jueces, ronda 20): la barra separa gol y ocasión; aquí, la suma que daba la tarjeta (que en Visual ya no sale). */}
-              <p className="mt-2 text-[12px] leading-snug text-white/75">
-                <b className="font-semibold text-white/90">Gol u ocasión: {accionesPeligrosas} de {metrics.total}</b> ({cifra(tasaPeligro, 1)} %)
-                {metrics.shots > 0 ? <> · con remate, {metrics.shots} ({cifra((metrics.shots / Math.max(1, metrics.total)) * 100, 1)} %)</> : null}
-              </p>
-            </>
-          ) : null
-        }
-        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
-        /* 20/11/2026 (ronda 7, análisis y marketing): titular + «Qué entrenamos» a la vista; las demás lecturas, todas tras un solo botón. */
-        aLaVista={0}
-        className="mt-5"
-      />
-      <PeligroPorJornada filas={filasVisual} marca={jornada === "ALL" ? jornadaMarca : null} todas={jornada === "ALL" && rival === "ALL" ? jornadas : []} />
-      </>
-    ) : vista === "resumen" ? (
-      <Conclusiones
-        items={conclusionesVista}
-        titular={titularDecision ? `${titularDecision.titular} · ${titularDecision.base.replace(/^Base/, "base").replace(/\.$/, "")}` : titularConclusiones}
-        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo de ABP" }}
-        className="mt-5"
-      />
-    ) : null}
+    </div>
     {/* 30/10/2026 (expertos): cada fila de tarjetas se llena entera —la
         última no deja hueco a la derecha—: dos por fila en el móvil y las que
         quepan de 200 px en adelante, estiradas, en el ordenador. */}
@@ -3356,7 +3364,14 @@ const categoriasVisual: CategoriaVisual[] = [
             if (!goles.length || goles.length > 4) return "";
             const lista = goles.map((r) => [r.contexto.jornada.corto, r.tipoAccion ? hablado(r.tipoAccion.trim()).toLowerCase() : ""].filter(Boolean).join(", ")).join(" · ");
             const penalti = goles.some((r) => /penal/i.test(r.tipoAccion));
-            return `${goles.length === 1 ? "El gol" : "Los goles"}: ${lista}.${penalti ? " Opta no cuenta penaltis en «goles a balón parado»." : " Opta sólo cuenta el gol de córner, falta directa o banda."}`;
+            /* 11/12/2026 (jueces, semana3): «Opta sólo cuenta el gol de córner…» se contradecía con un gol que ES de córner. Sólo se explica la diferencia cuando se sabe: penalti, o gol de la segunda jugada (segundo balón ganado), que Opta apunta como jugada abierta. */
+            const segunda = goles.some((r) => /gan/i.test(r.segundoBalon));
+            const porQue = penalti
+              ? " Opta no cuenta penaltis en «goles a balón parado»."
+              : segunda
+                ? ` Llegó en la segunda jugada (segundo balón ganado): Opta lo apunta como jugada abierta, por eso en «¿Y frente al rival?» no cuenta como gol de ${goles.length === 1 ? "córner o falta" : "balón parado"}.`
+                : "";
+            return `${goles.length === 1 ? "El gol" : "Los goles"}: ${lista}.${porQue}`;
           })(),
         ]
           .filter(Boolean)
@@ -3376,10 +3391,11 @@ const categoriasVisual: CategoriaVisual[] = [
 {/* 05/12/2026 (jueces): también en Visual, que la barra no la repite: cuánto vale de media cada envío. */}
 {metrics.total >= 15 && (
 <Card
-  title="Goles esperados por ABP"
-  value={dosDecimales(metrics.xgAccion)}
+  /* 11/12/2026 (jueces, semana3): «Goles esperados por ABP 0,02» se leía como el total y chocaba con el 2,1 de al lado; ahora por cada 100 lanzamientos y con un decimal. */
+  title="Goles esperados cada 100 lanzamientos"
+  value={unDecimal(metrics.xgAccion * 100)}
   /* 10/12/2026 (jueces): «0,02» suelto no se leía; con la cuenta de la que sale. */
-  hint={`Peligro medio de cada lanzamiento: ${unDecimal(metrics.xg)} goles esperados entre ${metrics.total} lanzamientos`}
+  hint={`Peligro medio por lanzamiento: ${unDecimal(metrics.xg)} goles esperados en ${metrics.total} lanzamientos`}
   muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
 />
 )}

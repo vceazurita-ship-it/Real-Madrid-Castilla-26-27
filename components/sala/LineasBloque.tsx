@@ -21,7 +21,7 @@ import { estructuraDe } from "@/lib/sala/estructura";
 import { useMemo, useState } from "react";
 
 import { Lineas as LineasCampo, NombreEquipo, Panel, Pastilla, S } from "@/components/sala/piezas";
-import { ANCHO, LARGO, anchoComparable, cifras, conclusion, difRedondeada, lineasDe, lineasPorParte, type CifrasLineas, type Lineas, type Modo, type Papel, type Suele } from "@/lib/sala/lineas";
+import { ANCHO, LARGO, UMBRAL_M, anchoComparable, cifras, conclusion, difRedondeada, lineasDe, lineasPorParte, type CifrasLineas, type Lineas, type Modo, type Papel, type Suele } from "@/lib/sala/lineas";
 import { nombreEquipoCorto, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 
 type Fase = Exclude<Modo, "todas">;
@@ -313,7 +313,7 @@ function Equipo({ p, l, fase, hoy, suele, nSuele = 0 }: { p: Partido; l: Lado; f
               <dd className="font-mono text-[24px] font-bold leading-tight tabular-nums" style={{ color: S.texto }}>{m0(d.v!)}</dd>
               {d.s != null && dif != null && (
                 <dd className="text-[13px] leading-snug" style={{ color: S.tenue }}>
-                  suele {m0(d.s)} · <b style={{ color: Math.abs(dif) >= 2 ? S.oro : S.suave }}>{signo(dif)}</b>
+                  suele {m0(d.s)} · <b style={{ color: Math.abs(dif) >= UMBRAL_M ? S.oro : S.suave }}>{signo(dif)}</b>
                   {d.n != null && ` · ${d.n} jug.`}
                 </dd>
               )}
@@ -326,6 +326,13 @@ function Equipo({ p, l, fase, hoy, suele, nSuele = 0 }: { p: Partido; l: Lado; f
           );
         })}
       </dl>
+      {/* 11/12/2026 (fútbol y análisis): de dónde sale «suele», bajo las tarjetas, y aviso de muestra corta. */}
+      {(nSuele > 0 || hoy.acciones < 15 * 3) && (
+        <p className="mt-1.5 text-[12px] leading-snug" style={{ color: S.tenue }}>
+          {nSuele > 0 && <>suele = media de sus {nSuele === 1 ? "último partido" : `${nSuele} últimos partidos`} de Opta · en dorado, lo que se aparta {UMBRAL_M} m o más</>}
+          {hoy.acciones < 15 * 3 && <>{nSuele > 0 ? " · " : ""}<b style={{ color: S.oro }}>tendencia</b>: menos de 15 acciones por línea</>}
+        </p>
+      )}
     </div>
   );
 }

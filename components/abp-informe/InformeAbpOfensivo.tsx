@@ -152,10 +152,10 @@ function BloqueVeredicto({ inf, l, hasta }: { inf: Informe; l: Lectura; hasta: s
       lectura={l}
       hasta={hasta}
       poblacion="5 filiales y 40 equipos"
-      pieOrdenes={<EnlacesAbp abpRival={inf.equipo.esCastilla ? "/scout-rival-abp" : `/scout-rival-abp?equipo=${encodeURIComponent(inf.equipo.nombre)}`} />}
+      pieOrdenes={<EnlacesAbp nuestro={inf.equipo.esCastilla} abpRival={inf.equipo.esCastilla ? "/scout-rival-abp" : `/scout-rival-abp?equipo=${encodeURIComponent(inf.equipo.nombre)}`} />}
     >
-      {/* Arriba también, junto al veredicto (segunda ronda, comunicación); fuera del PDF. */}
-      <EnlacesAbp abpRival={inf.equipo.esCastilla ? "/scout-rival-abp" : `/scout-rival-abp?equipo=${encodeURIComponent(inf.equipo.nombre)}`} />
+      {/* 11/12/2026 (jueces, semana3): la fila de enlaces salía dos veces (encima y debajo de «Qué hacer»): una sola, al pie de las órdenes; aquí sólo si no hay órdenes. */}
+      {l.queHacer.length ? null : <EnlacesAbp nuestro={inf.equipo.esCastilla} abpRival={inf.equipo.esCastilla ? "/scout-rival-abp" : `/scout-rival-abp?equipo=${encodeURIComponent(inf.equipo.nombre)}`} />}
       <Parte>
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
           {inf.claves
@@ -304,7 +304,7 @@ function BloqueCortoDirecto({ inf, l, hasta, modo }: { inf: Informe; l: Lectura;
                   return (
                     <p key={c} className="mt-0.5 flex justify-between gap-2 tabular-nums">
                       <span style={{ color: COLOR_CLASE[c] }}>{NOMBRE_CLASE[c]}</span>
-                      <span className="whitespace-nowrap text-white/85">{v.n >= UMBRALES.minLado ? `${v.k}/${v.n} rematados · ${pct(v.k / v.n)}` : `${v.n} · muestra corta`}</span>
+                      <span className="whitespace-nowrap text-white/85">{/* 11/12/2026 (jueces, semana3): siempre «a/b rematados»; con poca muestra, la marca al lado y sin %. */}{v.n >= UMBRALES.minLado ? `${v.k}/${v.n} rematados · ${pct(v.k / v.n)}` : `${v.k}/${v.n} rematados · muestra corta`}</span>
                     </p>
                   );
                 })}
@@ -331,7 +331,7 @@ function BloqueCortoDirecto({ inf, l, hasta, modo }: { inf: Informe; l: Lectura;
                       const v = lado(c, l2);
                       return (
                         <td key={c} className="whitespace-nowrap px-2 py-1.5 tabular-nums">
-                          {v.n >= UMBRALES.minLado ? `${v.k}/${v.n} rematados · ${pct(v.k / v.n)}` : v.n ? `${v.n} · muestra corta` : ""}
+                          {v.n >= UMBRALES.minLado ? `${v.k}/${v.n} rematados · ${pct(v.k / v.n)}` : v.n ? `${v.k}/${v.n} rematados · muestra corta` : ""}
                         </td>
                       );
                     })}
@@ -466,7 +466,10 @@ function TiraVideos({
 }) {
   const todas = acciones.map((a) => ({ a, v: videoDe(a) }));
   const con = todas.filter((x): x is { a: AccionAbp; v: EnlaceAccionAbp } => Boolean(x.v));
-  const sin = todas.filter((x) => !x.v).map((x) => x.a);
+  const enHudl = todas
+    .filter((x) => !x.v)
+    .map((x) => ({ a: x.a, hudl: sinVideo(x.a).hudl }))
+    .filter((x): x is { a: AccionAbp; hudl: string } => Boolean(x.hudl));
   if (!con.length) return null;
   const rotulo = (a: AccionAbp) => {
     const j = jornadas.find((x) => x.partido === a.partido)?.jornada;
@@ -483,35 +486,19 @@ function TiraVideos({
             </div>
           </li>
         ))}
+        {/* 11/12/2026 (jueces, semana3): sin el bloque «Aún sin corte de vídeo» (lenguaje de pendiente). Lo que tiene el partido en Hudl sale como una acción más, con su minuto; lo que no tiene nada, no se nombra. */}
+        {enHudl.map(({ a, hudl }) => (
+          <li key={a.id} className="min-w-0 rounded-xl border border-white/10 p-2.5 text-[13px]">
+            <p className="text-white/80">{rotulo(a)}</p>
+            <a href={hudl} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex min-h-9 items-center text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline-offset-2 hover:underline">
+              Ver en Hudl (min {minutoTexto(a.minuto, a.parte)}) ↗
+            </a>
+          </li>
+        ))}
       </ul>
-      {sin.length > 0 && (
-        <div className="mt-2 text-[13px] text-white/65">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/50">Aún sin corte de vídeo ({sin.length})</p>
-          {/* Segunda ronda de jueces: cada una con su razón y, si el partido está en Hudl, el enlace con el minuto. */}
-          <ul className="mt-1 space-y-1">
-            {sin.map((a) => {
-              const m = sinVideo(a);
-              return (
-                <li key={a.id} className="min-w-0">
-                  <span className="text-white/75">{rotulo(a)}</span>
-                  <span className="text-white/50"> · {m.razon}</span>
-                  {m.hudl && (
-                    <>
-                      {" · "}
-                      <a href={m.hudl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[28px] items-center text-[#C8A96B] underline-offset-2 hover:underline">
-                        ver en Hudl (min {minutoTexto(a.minuto, a.parte)})
-                      </a>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </>
   );
-  const rotuloTira = `${titulo} · con vídeo: ${con.length} de ${acciones.length}`;
+  const rotuloTira = `${titulo} · ${con.length + enHudl.length} ${con.length + enHudl.length === 1 ? "acción" : "acciones"}`;
   return (
     <div data-export-hide className="min-w-0">
       {plegada ? (

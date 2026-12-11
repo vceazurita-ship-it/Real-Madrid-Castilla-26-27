@@ -1,0 +1,89 @@
+/*
+| LA CARENCIA DEL MICRO (11/12/2026, jueces de fútbol). /microcycles decía
+| «media 2,9 por micro en 24» y el editor «media 3,1 por micro en 23» para la
+| misma carencia: cada pantalla contaba con su base. Ahora las dos salen de
+| aquí y con la misma regla:
+|  - Tareas de entreno (sin las filas del partido). Una tarea con dos fases
+|    cuenta media en cada una.
+|  - La base son los micros ANTERIORES al que se mira con alguna tarea de
+|    entreno (los cerrados), nunca los posteriores ni el propio.
+|  - Con menos de 3 micros anteriores no hay media: no se nombra.
+*/
+
+export const FASES_CANON = [
+  { nombre: "organización ofensiva", re: /^(fase\s+)?(organizaci[oó]n\s+)?ofens|^ataque/i },
+  { nombre: "organización defensiva", re: /^(fase\s+)?(organizaci[oó]n\s+)?defens|^defensa/i },
+  { nombre: "transición ofensiva", re: /^tr(ansici[oó]n)?\.?\s*ofens/i },
+  { nombre: "transición defensiva", re: /^tr(ansici[oó]n)?\.?\s*defens/i },
+] as const;
+
+export type FilaCarencia = { micro: number; fase?: string | null; partido: boolean };
+
+export type Carencia = {
+  micro: number;
+  /** Tareas de entreno del micro. */
+  total: number;
+  /** Fases canónicas con 0 tareas en el micro. */
+  faltan: string[];
+  /** Media de tareas de esas fases por micro anterior (null con menos de 3). */
+  media: number | null;
+  /** Cuántos micros anteriores hacen la media. */
+  micros: number;
+};
+
+const partesDeFase = (fase: string | null | undefined) =>
+  String(fase ?? "")
+    .split(/[,;/+]|\sy\s/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * Lo que le falta al micro `micro` en fases y cuánto suele tener de eso un
+ * micro anterior. `fases` fija las fases de la media (por defecto, las que
+ * le faltan).
+ */
+export function carenciaDelMicro(filas: FilaCarencia[], micro: number, fases?: string[]): Carencia | null {
+  const porMicro = new Map<number, { total: number; porFase: number[] }>();
+
+  for (const f of filas) {
+    if (f.partido || !Number.isFinite(f.micro)) continue;
+    const partes = partesDeFase(f.fase);
+    const uno = porMicro.get(f.micro) ?? { total: 0, porFase: FASES_CANON.map(() => 0) };
+
+    uno.total += 1;
+    FASES_CANON.forEach((c, i) => {
+      uno.porFase[i] += partes.length ? partes.filter((p) => c.re.test(p)).length / partes.length : 0;
+    });
+    porMicro.set(f.micro, uno);
+  }
+
+  const suyo = porMicro.get(micro);
+
+  if (!suyo || !suyo.total) return null;
+
+  const faltan = FASES_CANON.filter((_, i) => suyo.porFase[i] === 0).map((c) => c.nombre);
+  const elegidas = (fases ?? faltan).map((n) => FASES_CANON.findIndex((c) => c.nombre === n)).filter((i) => i >= 0);
+  const anteriores = [...porMicro.entries()].filter(([m, v]) => m < micro && v.total > 0).map(([, v]) => v);
+  const media =
+    anteriores.length >= 3 && elegidas.length
+      ? anteriores.reduce((s, v) => s + elegidas.reduce((a, i) => a + v.porFase[i], 0), 0) / anteriores.length
+      : null;
+
+  return { micro, total: suyo.total, faltan, media, micros: anteriores.length };
+}
+
+/** «media 2,9 por micro en los 24 anteriores», igual en todas las pantallas. */
+export function textoBaseCarencia(c: Pick<Carencia, "media" | "micros"> | null): string {
+  if (!c || c.media === null) return "";
+
+  return `media ${c.media.toLocaleString("es-ES", { maximumFractionDigits: 1 })} por micro en los ${c.micros} anteriores`;
+}
+
+/** «defensa y transiciones» cuando faltan las tres; si no, las que falten. */
+export function nombreCarencia(faltan: string[]): string {
+  const sinAtaque = faltan.filter((n) => n !== "organización ofensiva");
+
+  if (sinAtaque.length === 3 && faltan.length === 3) return "defensa y transiciones";
+
+  return faltan.join(" y ");
+}

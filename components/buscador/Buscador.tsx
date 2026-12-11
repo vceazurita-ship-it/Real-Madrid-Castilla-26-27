@@ -780,7 +780,7 @@ function pesosSobre100(rol: Rol, pedido: Pedido) {
 function Tendencia({ min, corta }: { min: number; corta: boolean }) {
   if (!corta) return null;
   return (
-    <span title={`${min}′: menos de la mitad de los minutos del que más lleva en su liga; léelo como tendencia`} className="shrink-0 rounded-full border border-white/15 px-1.5 text-[10px] font-medium text-white/60">
+    <span title={`${min}′: menos de la mitad de los minutos del que más lleva en su liga; léelo como tendencia`} className="shrink-0 rounded-full border border-white/15 px-1.5 text-[11px] font-medium text-white/65">
       tendencia
     </span>
   );
@@ -802,7 +802,10 @@ function enlacesDe(j: Jugador): Enlace[] {
   if (nuestro) out.push({ href: hrefJugador("data", { nombre: j.nombre }), texto: "Sus datos", titulo: `Wyscout y Opta de ${j.nombre} en Data análisis`, icono: <BarChart3 size={12} aria-hidden /> });
   /* 05/12/2026 (expertos): de nuestro grupo, también su ABP (/scout-rival-abp lee ?equipo=). */
   if (nuestro && !esCastilla(j.equipo)) out.push({ href: `/scout-rival-abp?${new URLSearchParams({ equipo: j.equipo }).toString()}`, texto: "ABP de su equipo", titulo: `El balón parado de ${j.equipo}`, icono: <Shield size={12} aria-hidden /> });
-  if (j.liga.startsWith("primera-rfef")) out.push({ href: "/scout-liga", texto: "Scout de la liga", titulo: "El Scout de la liga (Primera RFEF): allí se busca por nombre", icono: <ExternalLink size={12} aria-hidden /> });
+  /* 11/12/2026 (jueces, tercera ronda): con el jugador ya elegido (/scout-liga lee ?jugador= y ?equipo= y abre su ficha). */
+  if (j.liga.startsWith("primera-rfef")) out.push({ href: `/scout-liga?${new URLSearchParams({ jugador: j.nombre, equipo: j.equipo }).toString()}`, texto: "Su ficha en Scout de la liga", titulo: `${j.nombre} en el Scout de la liga (Primera RFEF)`, icono: <ExternalLink size={12} aria-hidden /> });
+  /* Fuera de Primera RFEF, su liga frente a la nuestra (la ficha nunca acaba sin salida). */
+  else if (!nuestro) out.push({ href: "/comparativa-ligas", texto: `${j.ligaCorto} frente a la nuestra`, titulo: `Comparativa de ligas: ${j.ligaCorto} y Primera RFEF`, icono: <BarChart3 size={12} aria-hidden /> });
   /* Su equipo en el Scout de equipos de la liga, ya elegido (/scout-liga-equipos lee ?equipo=). */
   if (j.liga.startsWith("primera-rfef") && !esCastilla(j.equipo)) out.push({ href: `/scout-liga-equipos?${new URLSearchParams({ equipo: j.equipo }).toString()}`, texto: `${j.equipo} en la liga`, titulo: `${j.equipo} en Scout de la liga · equipos`, icono: <BarChart3 size={12} aria-hidden /> });
   return out;
@@ -1104,7 +1107,7 @@ const puestoCorto = (codigo: string) => {
 | Antes iban en un aviso general arriba y no se veía a quién se referían.
 */
 function MarcasFila({ r, corta, base, factor }: { r: Resultado; corta: boolean; base: number; factor: number }) {
-  const chip = "shrink-0 rounded-full border border-white/15 px-1.5 text-[10px] font-medium leading-4 text-white/60";
+  const chip = "shrink-0 rounded-full border border-white/15 px-1.5 text-[11px] font-medium leading-4 text-white/65";
   return (
     <>
       <Tendencia min={r.j.min} corta={corta} />
@@ -1113,11 +1116,8 @@ function MarcasFila({ r, corta, base, factor }: { r: Resultado; corta: boolean; 
           {base} en su liga
         </span>
       )}
-      {factor !== 1 && (
-        <span className={chip} title={`Índice ajustado por liga: el de ${r.j.ligaCorto} se multiplica por ${factor.toLocaleString("es-ES")}`}>
-          ×{factor.toLocaleString("es-ES")}
-        </span>
-      )}
+      {/* 11/12/2026 (marketing): el «×0,98» del ajuste por liga sale en la ficha y en la cabecera, no en cada fila. */}
+      {factor !== 1 && <span className="sr-only">{`Índice ajustado por liga: ×${factor.toLocaleString("es-ES")}`}</span>}
     </>
   );
 }
@@ -1281,7 +1281,8 @@ function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuest
     : [];
   /* Para cualquiera: abrir al Castilla del mismo puesto en Individual (la ficha nunca acaba sin salida). */
   const alCastilla: Enlace[] = nuestro && !esNuestro ? [{ href: hrefJugador("ficha", { nombre: nuestro.j.nombre }), texto: `Nuestro ${nombreRol(r.j.rol)}: ${nuestro.j.nombre}`, titulo: `Ficha de ${nuestro.j.nombre} en Individual`, icono: <UserRound size={12} aria-hidden /> }] : [];
-  const todosEnlaces = [...enlaces, ...masNuestros, ...alCastilla];
+  /* 11/12/2026 (marketing: «Nuestro pivote» y «Compararlo con el Castilla» decían lo mismo): su ficha va junto a la casilla de comparar. */
+  const todosEnlaces = [...enlaces, ...masNuestros];
   const encaje = queHacemos(r, nuestro && nuestro.j.id !== r.j.id ? nuestro : null);
   return (
     <Panel id="buscador-ficha" title="La ficha" subtitle={subtitulo} icon={Sparkles}>
@@ -1370,16 +1371,22 @@ function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuest
         {nuestro && nuestro.j.id !== r.j.id && (
           <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-white/75">
             <input type="checkbox" checked={conCastilla} onChange={(e) => setConCastilla(e.target.checked)} className="accent-[#8E7CF0]" />
-            Compararlo con el Castilla ({nuestro.j.nombre})
+            Compararlo con nuestro {nombreRol(r.j.rol)}, {nuestro.j.nombre}
           </label>
         )}
+        {alCastilla.map((e) => (
+          <Link key={e.href} href={e.href} title={e.titulo} className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-white/70 underline decoration-dotted underline-offset-2 hover:text-white">
+            {e.icono} su ficha
+          </Link>
+        ))}
       </div>
       {/* 05/12/2026 (experto de análisis): de quién es cada cifra y sobre qué base, antes de la rueda. */}
-      <p className="mb-1 mt-3 text-[11px] leading-snug text-white/55 [overflow-wrap:anywhere]">
+      <p className="mb-1 mt-3 text-[12px] leading-snug text-white/60 [overflow-wrap:anywhere]">
         <b className="font-semibold" style={{ color }}>
           {r.j.nombre}
         </b>{" "}
-        (cuñas y cifras: su dato y su percentil;{r.j.min}′{base > 0 ? `, contra ${base} de su puesto en ${r.j.ligaCorto}` : ""})
+        {/* 11/12/2026 (análisis y fútbol: «sale pegado y roto»): dos frases y la base una sola vez. */}
+        · cuñas y cifras: su dato y su percentil. Base: {r.j.min}′{base > 0 ? ` · ${base} comparables en ${r.j.ligaCorto}` : ""}{base > 0 && base < BASE_CORTA ? " (tendencia)" : ""}
         {superpuestos.map((s) => (
           <span key={s.nombre}>
             {" · "}
@@ -1584,7 +1591,7 @@ function Constelacion({ res, sel, setSel, minutos }: { res: Resultado[]; sel: st
               <g key={r.j.id} style={{ cursor: "pointer" }} onClick={() => setSel(r.j.id)} onMouseEnter={() => setEncima(r.j.id)} onMouseLeave={() => setEncima(null)} opacity={foco && !on ? 0.75 : 1}>
                 <title>{`${r.j.nombre} (${r.j.equipo}) · ${ejes[ix].nombre} ${cifra(r.bloques[ix].p)} · ${ejes[iy].nombre} ${cifra(r.bloques[iy].p)} · índice ${Math.round(r.ajustado)}`}</title>
                 <circle cx={x} cy={y} r={rad + 6} fill="transparent" />
-                <circle cx={x} cy={y} r={rad} fill={c} fillOpacity={0.85} stroke={on ? tinta(0.95) : tinta(0.55)} strokeWidth={on ? 3 : 1.25} filter={on || res.indexOf(r) < 3 ? "url(#bus-luz)" : undefined} style={{ transition: "all .3s", animation: `bus-entra .6s ${Math.min(k * 15, 600)}ms both` }} />
+                <circle cx={x} cy={y} r={rad} fill={c} fillOpacity={1} stroke={on ? tinta(0.95) : tinta(0.85)} strokeWidth={on ? 3 : 1.75} filter={on || res.indexOf(r) < 3 ? "url(#bus-luz)" : undefined} style={{ transition: "all .3s", animation: `bus-entra .6s ${Math.min(k * 15, 600)}ms both` }} />
               </g>
             );
           })}

@@ -123,6 +123,7 @@ import { CamposCognitivos } from "@/components/registro/CamposCognitivos";
 import { propuestaCognitiva } from "@/lib/registro/propuesta";
 import type { RegistroTarea } from "@/lib/abp/registro";
 import { comaDecimal, cuentaMicros, esFilaDePartido, rivalDelMicro, type CuentaMicro, type FilaCuenta } from "@/lib/microciclo/cuenta";
+import { carenciaDelMicro, nombreCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
 import { mediasDeCargaPorMd, type DiaConCarga } from "@/lib/microciclo/carga-md";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -179,7 +180,7 @@ function mdVisto(fecha: string, md: string, fechaPost: string | null | undefined
   if (!fechaPost) return md;
   if (fecha === fechaPost) return "MD+1";
 
-  const n = /^MD-(d+)$/.exec(md.trim().toUpperCase().replace(/s+/g, ""));
+  const n = /^MD-(\d+)$/.exec(md.trim().toUpperCase().replace(/\s+/g, ""));
   const segundo = new Date(Date.parse(`${fechaPost}T12:00:00Z`) + DIA_MS).toISOString().slice(0, 10);
 
   return n && Number(n[1]) > 2 && fecha === segundo ? "MD+2" : md;
@@ -1220,6 +1221,23 @@ function ResumenOrigen({
     return out;
   }, [fechasOrigen, almacenOrigen, todas, micro]);
 
+  /*
+  | 11/12/2026 (jueces): si el micro que se copia no tiene defensa ni
+  | transiciones, la vista previa del paso 2 lo marca en el MD-4 y el MD-3
+  | (donde lo pide el aviso de arriba). Misma cuenta que /microcycles.
+  */
+  const faltaDefensa = useMemo(() => {
+    if (!micro) return [] as string[];
+    const c = carenciaDelMicro(
+      todas
+        .filter((t) => t.tarea.trim())
+        .map((t) => ({ micro: t.micro, fase: t.fase, partido: esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal }) })),
+      micro,
+    );
+
+    return (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
+  }, [micro, todas]);
+
   if (!datos) return null;
 
   const listaMd = (mds: string[]) => (mds.length === 1 ? mds[0] : `${mds.slice(0, -1).join(", ")} y ${mds[mds.length - 1]}`);
@@ -1268,6 +1286,12 @@ function ResumenOrigen({
         </a>
       </div>
 
+      {/* 11/12/2026 (marketing): plegado por defecto; el resumen en una línea y las cifras, al abrir. */}
+      <details className="mt-1.5 group/copia">
+        <summary className="cursor-pointer text-[12px] text-white/60 hover:text-white/85">
+          {cifras.map((c) => `${c.valor} ${c.etiqueta.toLowerCase()}`).join(" · ")}
+          <span className="ml-1.5 text-[#C8A96B] group-open/copia:hidden">Ver cifras</span>
+        </summary>
       {/* 01/12/2026 (S23): «media 12,0» en un renglón y la base una sola vez debajo; en tres columnas de 100 px la media iba en tres renglones. */}
       <dl className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
         {cifras.map((c) => (
@@ -1333,6 +1357,7 @@ function ResumenOrigen({
         {hayMedia && ` Media por semana de ${datos.baseMicros} micros ${datos.baseConTiempo ? "con tiempo apuntado" : "con tareas de entreno"}; sin el partido.`}
       </p>
       </details>
+      </details>
 
       {/* Una frase y un botón (11/11/2026): antes eran el aviso, la explicación y un botón pequeño en ámbar. */}
       {/*
@@ -1386,8 +1411,12 @@ function ResumenOrigen({
       | Ahora se ve, día a día, con qué tareas nacerá la semana.
       */}
       {diasSemana.length > 0 && (
-        <div className="mt-3">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/55">Así empieza el paso 2</p>
+        /* 11/12/2026 (marketing): plegado por defecto, para que el paso 1 no sea larguísimo. */
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-[0.14em] text-white/55 hover:text-white/80">
+            Así empieza el paso 2
+            {faltaDefensa.length ? <span className="ml-1.5 normal-case tracking-normal text-amber-300">· falta defensa o transición</span> : null}
+          </summary>
           <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
             {diasSemana.map((dia) => {
               const md = dia.md.trim().toUpperCase().replace(/\s+/g, "");
@@ -1425,11 +1454,16 @@ function ResumenOrigen({
                       <span className="line-through decoration-white/40">{noHechasPorMd.get(md)!.join(", ")}</span> · no se hizo en el M{micro}
                     </p>
                   ) : null}
+                  {faltaDefensa.length && (md === "MD-4" || md === "MD-3") ? (
+                    <p className="mt-0.5 text-[11px] font-semibold text-amber-300" title={`El micro ${micro} no tiene ${nombreCarencia(faltaDefensa)}`}>
+                      + añadir una tarea de defensa o transición
+                    </p>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
-        </div>
+        </details>
       )}
     </div>
   );
@@ -1723,40 +1757,22 @@ export default function EditorMicrocicloPage() {
   const carenciaAnterior = useMemo(() => {
     if (!registro || !ultimoMicro) return null;
 
-    const fases = [
-      { nombre: "organización defensiva", re: /^(fases+)?(organizaci[oó]ns+)?defens|^defensa/i },
-      { nombre: "transición ofensiva", re: /^tr(ansici[oó]n)?.?s*ofens/i },
-      { nombre: "transición defensiva", re: /^tr(ansici[oó]n)?.?s*defens/i },
-    ];
-    const porMicro = new Map<number, { total: number; porFase: number[] }>();
+    const filas = registro.tareas
+      .filter((t) => t.tarea.trim())
+      .map((t) => ({
+        micro: t.micro,
+        fase: t.fase,
+        partido: esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal }),
+      }));
+    const c = carenciaDelMicro(filas, ultimoMicro);
+    const faltan = (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
 
-    for (const t of registro.tareas) {
-      if (!t.tarea.trim() || esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal })) continue;
+    if (!c || !faltan.length) return null;
 
-      const partes = String(t.fase ?? "").split(/[,;/+]|sys/).map((s) => s.trim()).filter(Boolean);
-      const uno = porMicro.get(t.micro) ?? { total: 0, porFase: fases.map(() => 0) };
+    const conFases = faltan.length === c.faltan.length ? c : carenciaDelMicro(filas, ultimoMicro, faltan);
+    const base = textoBaseCarencia(conFases);
 
-      uno.total += 1;
-      fases.forEach((f, i) => {
-        uno.porFase[i] += partes.filter((p) => f.re.test(p)).length / Math.max(1, partes.length);
-      });
-      porMicro.set(t.micro, uno);
-    }
-
-    const ultimo = porMicro.get(ultimoMicro);
-
-    if (!ultimo || !ultimo.total) return null;
-
-    const faltan = fases.filter((_, i) => ultimo.porFase[i] === 0);
-
-    if (!faltan.length) return null;
-
-    const otros = [...porMicro.entries()].filter(([m]) => m !== ultimoMicro).map(([, v]) => v);
-    const indices = faltan.map((f) => fases.indexOf(f));
-    const media = otros.length >= 3 ? otros.reduce((s, v) => s + indices.reduce((a, i) => a + v.porFase[i], 0), 0) / otros.length : null;
-    const nombres = faltan.length === 3 ? "defensa y transiciones" : faltan.map((f) => f.nombre).join(" y ");
-
-    return `M${ultimoMicro}: 0 de ${ultimo.total} tareas en ${nombres}${media !== null ? ` · media ${media.toLocaleString("es-ES", { maximumFractionDigits: 1 })} por micro en ${otros.length}` : ""}. Proponlas en el MD-4 o el MD-3.`;
+    return `M${ultimoMicro}: 0 de ${c.total} tareas en ${nombreCarencia(faltan)}${base ? ` · ${base} (Registro de tareas)` : ""}. Proponlas en el MD-4 o el MD-3.`;
   }, [registro, ultimoMicro]);
 
   /* Los ejercicios ya hechos, para rellenar una tarea entera con dos letras (02/11/2026). */
@@ -3309,7 +3325,12 @@ export default function EditorMicrocicloPage() {
                 */}
                 {/* 28/11/2026 (jueces, estilo): fijo al pie mientras se baja por el paso 1, en el móvil y en el ordenador. */}
                 {/* 01/12/2026 (S23): en el móvil, dos renglones (el botón a todo el ancho y los dos atajos lado a lado) y una sombra que hace de velo sobre lo que pasa por debajo. */}
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-white/10 bg-[#11161C] px-4 py-2.5 shadow-[0_-14px_28px_rgba(0,0,0,.35)] sm:-mx-5 sm:-mb-5 sm:px-5 sm:py-3">
+                {/*
+                | 11/12/2026 (marketing): en el ordenador flotaba encima del gráfico y
+                | de las tarjetas de días. Ahora va al pie del editor, opaca y con su
+                | margen; fija al bajar sólo en el móvil, donde el paso 1 es largo.
+                */}
+                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-white/10 bg-[#11161C] px-4 py-2.5 shadow-[0_-14px_28px_rgba(0,0,0,.35)] sm:static sm:-mx-5 sm:-mb-5 sm:px-5 sm:py-4 sm:shadow-none">
                   <div className="w-full sm:w-auto max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
                     <Button tone="primary" icon={Sparkles} onClick={creaMicro}>
                       Crear el microciclo {ultimoMicro + 1}

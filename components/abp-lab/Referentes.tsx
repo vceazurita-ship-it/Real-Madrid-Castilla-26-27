@@ -198,12 +198,12 @@ function TareaRutina({
       {/* 07/11/2026 (fútbol): elegida por el dato no se pinta la defensa; sugería que el
           rival defiende así, y eso no se sabe. Ahí manda el dato de Wyscout de encima. */}
       {/* 05/12/2026 (marketing): la fila sale en todas; si la fuente no dice contra qué defensa, se dice así. */}
-      {!porDato && (
+      {/* 11/12/2026 (fútbol): si la fuente no dice contra qué defensa, la fila no sale (lo que no tiene dato no se nombra). */}
+      {!porDato && r.defensa ? (
         <p>
-          <span className="font-semibold text-white/85">Contra quién funciona:</span>{" "}
-          {r.defensa ? `defensa ${DEFENSA_TEXTO[r.defensa]}` : <span className="text-white/50">la fuente no lo concreta</span>}
+          <span className="font-semibold text-white/85">Contra quién funciona:</span> defensa {DEFENSA_TEXTO[r.defensa]}
         </p>
-      )}
+      ) : null}
       {plegable ? (
         <details className="group">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] font-semibold text-[#C8A96B] hover:underline [&::-webkit-details-marker]:hidden">
@@ -307,7 +307,7 @@ function useIdDelRival(rival: string): string {
 | nosotros en los propios. Mismo dato y misma unidad que las líneas de abajo
 | (córners que acaban en remate, por cada 10; Wyscout).
 */
-type FilaBarra = { clave: string; rotulo: string; detalle: string; valor: number; mediana: number; color: string };
+type FilaBarra = { clave: string; rotulo: string; detalle: string; valor: number; mediana: number; color: string; objetivo?: boolean };
 
 function BarrasCorner({ titulo, filas, base }: { titulo: string; filas: FilaBarra[]; base: string }) {
   const tope = Math.max(...filas.flatMap((f) => [f.valor, f.mediana]), 1) * 1.15;
@@ -322,12 +322,28 @@ function BarrasCorner({ titulo, filas, base }: { titulo: string; filas: FilaBarr
               <span className="min-w-0 font-semibold text-white/85">{f.rotulo}</span>
               <span className="tabular-nums text-white/60">
                 <b className="text-[15px] text-white">{coma(f.valor / 10)}</b> frente a {coma(f.mediana / 10)} de mediana
+                {f.objetivo ? <span className="font-semibold text-emerald-300"> · objetivo</span> : null}
               </span>
             </div>
-            <div className="relative mt-1 h-3.5 rounded-full bg-white/[0.06]" role="img" aria-label={`${f.rotulo}: ${coma(f.valor / 10)} de cada 10; mediana ${coma(f.mediana / 10)}`}>
+            <div
+              className="relative mt-1 h-3.5 rounded-full bg-white/[0.06]"
+              role="img"
+              aria-label={`${f.rotulo}: ${coma(f.valor / 10)}; mediana ${coma(f.mediana / 10)}${f.objetivo ? ", que es el objetivo" : ""}`}
+            >
               <div className={`h-full rounded-full ${f.color}`} style={{ width: `${(f.valor / tope) * 100}%` }} />
-              <span className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-white/80" style={{ left: `${(f.mediana / tope) * 100}%` }} aria-hidden />
+              {/* 11/12/2026 (marketing): en la barra de Castilla, la mediana es el objetivo de la semana y se marca así. */}
+              <span
+                className={`absolute -top-1 bottom-[-4px] rounded ${f.objetivo ? "w-1 bg-emerald-300" : "w-0.5 bg-white/80"}`}
+                style={{ left: `${(f.mediana / tope) * 100}%` }}
+                aria-hidden
+              />
+              {f.objetivo ? (
+                <span className="absolute top-full mt-0.5 -translate-x-1/2 whitespace-nowrap text-[10.5px] font-semibold text-emerald-300" style={{ left: `${(f.mediana / tope) * 100}%` }} aria-hidden>
+                  objetivo {coma(f.mediana / 10)}
+                </span>
+              ) : null}
             </div>
+            {f.objetivo ? <div className="h-3" aria-hidden /> : null}
             <p className="mt-0.5 text-[11.5px] text-white/50">{f.detalle}</p>
           </div>
         ))}
@@ -336,7 +352,6 @@ function BarrasCorner({ titulo, filas, base }: { titulo: string; filas: FilaBarr
         <span className="inline-flex items-center gap-1">
           <span className="inline-block h-3 w-0.5 rounded bg-white/80" aria-hidden /> mediana del grupo
         </span>
-        <span>· córners que acaban en remate, por cada 10</span>
       </p>
       {/* 10/12/2026 (marketing): la base, en su pie aparte; junto a la leyenda se leía como un párrafo roto. */}
       <p className="mt-0.5 text-[11px] text-white/45">{base}</p>
@@ -422,10 +437,10 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   /* Las filas del gráfico: sólo las que tienen cifra y mediana detrás. */
   const filasBarra: FilaBarra[] = [
     ...(concede?.valor != null && concede.mediana != null && concede.puesto != null
-      ? [{ clave: "rival", rotulo: `${nombre}, córners en contra`, detalle: `${concede.puesto}.º de ${concede.de} (el 1.º es el que menos concede)${partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}`, valor: concede.valor, mediana: concede.mediana, color: "bg-sky-400/80" }]
+      ? [{ clave: "rival", rotulo: `${nombre}: de cada 10 córners en contra, acaban en remate`, detalle: `${concede.puesto}.º de ${concede.de} (el 1.º es el que menos concede)${partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}`, valor: concede.valor, mediana: concede.mediana, color: "bg-sky-400/80" }]
       : []),
     ...(nuestro?.valor != null && nuestro.mediana != null && nuestro.puesto != null
-      ? [{ clave: "nuestro", rotulo: "Castilla, córners a favor", detalle: `${nuestro.puesto}.º de ${nuestro.de} (el 1.º es el que más saca)${partidosNuestros > 0 ? ` · ${partidosNuestros} partidos` : ""}`, valor: nuestro.valor, mediana: nuestro.mediana, color: "bg-[#C8A96B]" }]
+      ? [{ clave: "nuestro", rotulo: "Castilla: de cada 10 córners a favor, acaban en remate", detalle: `${nuestro.puesto}.º de ${nuestro.de} (el 1.º es el que más saca)${partidosNuestros > 0 ? ` · ${partidosNuestros} partidos` : ""}`, valor: nuestro.valor, mediana: nuestro.mediana, color: "bg-[#C8A96B]", objetivo: nuestro.valor < nuestro.mediana }]
       : []),
   ];
   const rivalConcede = filasBarra.find((f) => f.clave === "rival");
@@ -457,6 +472,16 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   ]
     .filter(Boolean)
     .join("; ");
+  /*
+  | 11/12/2026 (fútbol): la orden sube al titular cuando no hay rutina por su
+  | dato y nosotros rematamos por debajo de la mediana: «Bloqueo para liberar a
+  | Joan: …». El detalle se queda en «Qué hacemos».
+  */
+  const ordenTitular =
+    !encaje && nosotros && nuestro?.valor != null && nuestro.mediana != null && nuestro.valor < nuestro.mediana
+      ? `Bloqueo para liberar a ${rematador ? rematador.nombre : "nuestro mejor rematador"}`
+      : "";
+  const tituloCompleto = ordenTitular ? `${ordenTitular}: ${tituloBarra.charAt(0).toLowerCase()}${tituloBarra.slice(1)}` : tituloBarra;
   const baseBarra = [liga?.nombre ? `Wyscout · ${liga.nombre}${liga.temporada ? ` · ${liga.temporada}` : ""}` : "Wyscout", rivalConcede || nosotros ? `${(rivalConcede ? concede?.de : nuestro?.de) ?? 0} equipos` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -467,7 +492,7 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
         <CalendarClock size={13} />
         Esta semana, contra {nombre}
       </p>
-      {filasBarra.length > 0 && <BarrasCorner titulo={`${tituloBarra}.`} filas={filasBarra} base={baseBarra} />}
+      {filasBarra.length > 0 && <BarrasCorner titulo={`${tituloCompleto}.`} filas={filasBarra} base={baseBarra} />}
       {/* En líneas separadas (30/10/2026): el dato del rival con su fuente, y la rutina. */}
       {concede?.valor != null && concede.puesto != null && (
         <div className="mt-2">
@@ -484,13 +509,10 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
               {frente ? `: ${frente}` : ""}.
             </p>
           )}
+          {!rivalConcede && (
           <p className="mt-0.5 text-[12.5px] leading-snug text-white/65">
-            {rivalConcede ? "" : `${concede.puesto}.º de ${concede.de} (el 1.º es el que menos concede)`}
-            {/* 10/12/2026 (fútbol y marketing): el volumen ya no va suelto; con su mediana, su puesto y sus partidos. */}
-            {volumen?.valor != null && volumen.mediana != null && volumen.puesto != null
-              ? `${rivalConcede ? "" : " · "}Volumen: ${nombre} concede ${coma(volumen.valor)} córners por partido · mediana ${coma(volumen.mediana)} · ${volumen.puesto}.º de ${volumen.de} (el 1.º es el que menos concede)${partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}`
-              : ""}
-            {!rivalConcede && partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}
+            {`${concede.puesto}.º de ${concede.de} (el 1.º es el que menos concede)`}
+            {partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}
             {liga?.nombre ? (
               <span className="ml-1.5 inline-flex items-center gap-0.5 text-white/55">
                 <ArrowUpRight size={11} aria-hidden />
@@ -499,6 +521,20 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
               </span>
             ) : null}
           </p>
+          )}
+          {/*
+            11/12/2026 (marketing): el volumen, en su bloque y con su unidad en el
+            título (córners por partido), para que no se lea contra el 3,3 de arriba.
+          */}
+          {volumen?.valor != null && volumen.mediana != null && volumen.puesto != null ? (
+            <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Volumen · córners en contra por partido</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-white/75">
+                <b className="text-[15px] tabular-nums text-white">{coma(volumen.valor)}</b> por partido · mediana {coma(volumen.mediana)} · {volumen.puesto}.º de {volumen.de} (el 1.º es el que menos concede)
+                {partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}
+              </p>
+            </div>
+          ) : null}
           {/* 10/12/2026 (marketing y fútbol): la nota de analista, plegada; también en la ayuda de la pantalla. */}
           <details className="group mt-1">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] font-semibold text-white/60 hover:text-[#C8A96B] [&::-webkit-details-marker]:hidden">
@@ -565,30 +601,32 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
       {!(x && r) && nuestro?.valor != null && nuestro.mediana != null && nuestro.puesto != null && (
         <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/[0.06] p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">Qué hacemos</p>
+          {/* 11/12/2026 (marketing): la cifra ya está en la barra; aquí, la orden y el objetivo en una línea. */}
           <p className="mt-1 text-[14px] leading-snug text-white/85">
-            Nosotros: {coma(nuestro.valor / 10)} de cada 10 córners en remate, {nuestro.puesto}.º de {nuestro.de}
             {nuestro.valor < nuestro.mediana ? (
               rematador ? (
                 <>
-                  {" "}→ rutina de bloqueo para liberar a{" "}
+                  Rutina de bloqueo para liberar a{" "}
                   <Link href={hrefJugador("ficha", { id: rematador.id, nombre: rematador.nombre })} className="font-semibold text-[#C8A96B] underline underline-offset-2 hover:text-white">
                     {rematador.nombre}
                   </Link>{" "}
-                  ({rematador.base}; Wyscout)
+                  ({rematador.base}; Wyscout).
                 </>
               ) : (
-                " → rutina de bloqueo para liberar a nuestro mejor rematador"
+                "Rutina de bloqueo para liberar a nuestro mejor rematador."
               )
             ) : (
-              " → mantener la rutina que ya funciona"
+              "Mantener la rutina que ya funciona."
             )}
-            .
           </p>
-          {exitoSemana ? <p className="mt-1 text-[13px] leading-snug text-white/70">Objetivo: {exitoSemana}.</p> : null}
+          <p className="mt-1 text-[13px] leading-snug text-white/70">
+            Objetivo: {coma(Math.max(nuestro.valor, nuestro.mediana) / 10)} de cada 10 córners nuestros en remate
+            {nuestro.valor < nuestro.mediana ? " (la mediana del grupo, marcada en la barra)" : " (lo que llevamos)"}.
+          </p>
         </div>
       )}
       {/* A UN TOQUE (30/11/2026, jueces de análisis): su ABP, su pizarra y el microciclo, con el rival ya elegido. */}
-      <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} className="mt-3" />
+      <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} className="-mx-1 mt-3 px-1 pb-1 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[&>*]:shrink-0 max-sm:[&>*]:whitespace-nowrap" />
     </section>
   );
 }
@@ -841,10 +879,11 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
             </button>
           </p>
         )}
-        {/* Qué es cada letra de las mini pizarras, fija (30/10/2026, expertos). */}
-        <p className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-white/60">
+        {/* Qué es cada letra de las mini pizarras, fija (30/10/2026, expertos). 11/12/2026 (marketing): en el móvil, una fila que se desliza en vez de cinco líneas. */}
+        <p className="-mx-1 mb-3 flex gap-x-3 gap-y-1 overflow-x-auto whitespace-nowrap px-1 pb-1 text-[12px] text-white/60 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:whitespace-normal sm:px-0 sm:pb-0">
+          <span className="shrink-0 font-semibold text-white/50 sm:hidden">Letras:</span>
           {LEYENDA_LETRAS.map((l) => (
-            <span key={l.letra} className="inline-flex items-center gap-1">
+            <span key={l.letra} className="inline-flex shrink-0 items-center gap-1">
               <b className="font-bold text-white/85">{l.letra}</b> {l.texto}
             </span>
           ))}

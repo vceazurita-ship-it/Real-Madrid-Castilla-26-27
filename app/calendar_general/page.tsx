@@ -87,6 +87,8 @@ type EventoAuto = {
   /** «2-1», nuestro primero; vacío si no se ha jugado. */
   marcador?: string;
   jornada?: number;
+  /** Viaje con el horario que propone Desplazamiento, sin guardar: borde discontinuo y «propuesta» (11/12/2026). */
+  propuesta?: boolean;
 };
 
 /** Una fila de la hoja de microciclos: lo poco que hace falta aquí (la misma fuente que /micro_calendar). */
@@ -678,9 +680,10 @@ export default function CalendarGeneralPage() {
         });
 
         for (const dia of propuesto.dias) {
-          const salida = [...(dia.citas ?? [])]
-            .filter((c) => c.tipo === "viaje" && Number.isFinite(c.minuto))
-            .sort((a, b) => a.minuto - b.minuto)[0];
+          const deViaje = [...(dia.citas ?? [])].filter((c) => c.tipo === "viaje" && Number.isFinite(c.minuto)).sort((a, b) => a.minuto - b.minuto);
+          const salida = deViaje[0];
+          /* 11/12/2026 (jueces de marketing): salida y llegada, no sólo una cita. */
+          const ultima = deViaje.length > 1 ? deViaje[deViaje.length - 1] : undefined;
 
           if (!salida || !dia.fecha) continue;
 
@@ -690,8 +693,9 @@ export default function CalendarGeneralPage() {
             clase: "VIAJE",
             titulo: dia.fecha === m[1] ? `Viaje a ${rival} (en el día)` : `Viaje a ${rival}`,
             detalle: "Horario propuesto por Desplazamiento, aún sin guardar",
-            hora: horaDeCita(salida),
+            hora: [horaDeCita(salida), ultima ? horaDeCita(ultima) : ""].filter(Boolean).join(" · "),
             enlace: `/desplazamiento?jornada=${p.jornada}`,
+            propuesta: true,
           });
         }
       }
@@ -1367,14 +1371,27 @@ export default function CalendarGeneralPage() {
                 </span>
               )}
 
-              {pdfCount > 0 && (
-                <span className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5">
-                  <FileText className="h-3 w-3 text-amber-300" aria-hidden />
-                  <span className="text-[10px] font-medium text-amber-200" title={`${pdfCount} PDF ${pdfCount === 1 ? "subido" : "subidos"} ese día`}>
-                    {pdfCount} PDF
-                  </span>
+              {/* 11/12/2026 (jueces de fútbol): «2 PDF» no decía qué eran; cada documento con su nombre y abierto a un toque (hasta dos, el resto «+n»). */}
+              {pdfCount > 0 &&
+                dayFiles.pdfs.slice(0, 2).map((f) => (
+                  <a
+                    key={f.url}
+                    href={f.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Abrir ${f.name}`}
+                    className="flex min-w-0 max-w-[9rem] items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 hover:border-amber-400/60"
+                  >
+                    <FileText className="h-3 w-3 shrink-0 text-amber-300" aria-hidden />
+                    <span className="truncate text-[10px] font-medium text-amber-200">{f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ")}</span>
+                  </a>
+                ))}
+              {pdfCount > 2 ? (
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200" title={dayFiles.pdfs.slice(2).map((f) => f.name).join(" · ")}>
+                  +{pdfCount - 2} PDF
                 </span>
-              )}
+              ) : null}
             </div>
           ),
           children:
@@ -1393,13 +1410,10 @@ export default function CalendarGeneralPage() {
                     <p className="text-[11px] font-semibold text-white/85">
                       {/* 20/11/2026 (fútbol, ronda 5): sin minutos, cuántas tareas, para que la fila mida lo mismo. */}
                       {/* 30/11/2026 (jueces): el mismo formato en todas («Sesión · …»); antes unas decían «Sesión hecha» y otras no. */}
+                      {/* 11/12/2026 (jueces de fútbol): siempre «n tareas · m'»; sin minutos, sólo «n tareas». */}
                       {sesionDia.planificado
                         ? "Planificada"
-                        : sesionDia.minutos > 0
-                          ? `Sesión · ${formatMinutes(sesionDia.minutos)}`
-                          : sesionDia.tareas
-                            ? `Sesión · ${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}`
-                            : "Sesión"}
+                        : [sesionDia.tareas ? `${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}` : "", sesionDia.minutos > 0 ? formatMinutes(sesionDia.minutos) : ""].filter(Boolean).join(" · ") || "Sesión"}
                     </p>
                     {sesionDia.noHechas?.length ? (
                       /* 30/11/2026 (jueces): «Partido Condicionado · no se hizo» se leía como que la sesión no se hizo; es una tarea prevista que se quedó fuera. */
@@ -1556,7 +1570,11 @@ export default function CalendarGeneralPage() {
                   <p
                     key={auto.id}
                     title={[auto.titulo, auto.detalle, auto.hora].filter(Boolean).join(" · ")}
-                    className="flex min-w-0 items-start gap-1 rounded-md border border-purple-400/30 bg-purple-400/10 px-1 py-0.5 text-[11px] leading-tight text-white/80"
+                    className={cn(
+                      "flex min-w-0 items-start gap-1 rounded-md border border-purple-400/30 bg-purple-400/10 px-1 py-0.5 text-[11px] leading-tight text-white/80",
+                      /* 11/12/2026 (jueces de fútbol): mientras el horario sea una propuesta, discontinuo y dicho, como en /desplazamiento. */
+                      auto.propuesta && "border-dashed bg-transparent",
+                    )}
                   >
                     <span aria-hidden className={cn("mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full", AUTO_THEMES[auto.clase].dot)} />
                     {/* 16/11/2026 (jueces): el viaje abre su desplazamiento desde la casilla. */}
@@ -1568,6 +1586,7 @@ export default function CalendarGeneralPage() {
                       {auto.hora ? <span className="font-semibold tabular-nums">{auto.hora.charAt(0).toUpperCase() + auto.hora.slice(1)} · </span> : null}
                       {/* El rival con el mismo nombre corto que el partido de la casilla. */}
                       {auto.titulo.replace(/^(Viaje a|Regreso de|Vuelta de) (.+)$/, (_, que: string, quien: string) => `${que} ${nombreCorto(quien)}`)}
+                      {auto.propuesta ? <span className="text-white/55"> · propuesta</span> : null}
                       <span aria-hidden className="text-[#C8A96B]"> →</span>
                     </Link>
                   </p>

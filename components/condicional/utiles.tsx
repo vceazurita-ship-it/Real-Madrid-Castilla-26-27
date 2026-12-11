@@ -15,6 +15,7 @@
 */
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { FilaIndice, PartidoCondicional } from "@/lib/condicional";
 
 /* El mismo aviso que escucha `usePestanaUrl` (components/analisis/Pestanas.tsx). */
 const EVENTO_PESTANA = "rmcf-pestana-url";
@@ -116,7 +117,7 @@ export function IndiceFijo({ secciones }: { secciones: [string, string][] }) {
   /* 05/12/2026 (expertos): en el móvil, un degradado a la derecha avisa de que hay más chips. */
   return (
     <div style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }} className="sticky z-10 -mx-4 sm:-mx-6 lg:-mx-10">
-    <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#0B0F14] to-transparent sm:hidden" />
+    <PistaMas />
     <nav
       aria-label="En esta vista"
       className="flex gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 pr-8 text-xs backdrop-blur scrollbar-none sm:px-6 lg:px-10"
@@ -147,4 +148,54 @@ export function Plegable({ titulo, children }: { titulo: string; children: React
       {children}
     </details>
   );
+}
+
+/*
+| LA PISTA DE «HAY MÁS» EN EL MÓVIL (11/12/2026, jueces: «Vídeo d», «Acc» y «Lo
+| técni» se cortaban sin señal). Degradado y flecha al borde derecho; sólo en el
+| móvil. El color del degradado es el del fondo (globals.css lo cambia en modo día).
+*/
+export function PistaMas() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-end bg-gradient-to-l from-[#0B0F14] from-40% to-transparent pr-1 text-sm font-semibold text-[#C8A96B] sm:hidden">
+      ›
+    </span>
+  );
+}
+
+/*
+| UNA SOLA BASE DE PÉRDIDAS PARA TODA EL ÁREA (11/12/2026, jueces: «53 en
+| Equipo, 51 en Presión, 52 en Jugadas: el cuerpo técnico deja de fiarse»).
+| Todas son las mismas pérdidas en juego (cambio de dueño sostenido 3 s, fuera
+| del balón parado); la presión sólo se mide en las que tienen la posición del
+| balón de Opta en el momento de perder. La frase es la misma en todas las vistas.
+*/
+export function basePerdidas(p: PartidoCondicional) {
+  const total = p.equipo.perdidasEnJuego;
+  const medidas = p.acciones ? p.acciones.presionTrasPerdida.perdidas.length : null;
+  const sinMedir = medidas == null ? 0 : Math.max(0, total - medidas);
+  const nota =
+    medidas == null
+      ? null
+      : sinMedir
+        ? `${medidas} de ${total} pérdidas en juego con dato de presión: ${sinMedir === 1 ? "en la otra" : `en las otras ${sinMedir}`} Opta no da la posición del balón al perder`
+        : `las ${total} pérdidas en juego, todas con dato de presión`;
+  return { total, medidas, sinMedir, nota };
+}
+
+/*
+| LA REFERENCIA DE LOS OTROS PARTIDOS, DICHA COMO ES (11/12/2026, jueces:
+| «nuestros otros 1 partido», «mediana de 2 jornadas»). Con uno, se nombra
+| («frente a J14») y sin flecha; de 2 a 4, «media de n partidos · tendencia»;
+| desde 5, la media sin marca.
+*/
+export const MIN_SERIE = 5;
+export function refDeOtros(otros: FilaIndice[], n: number) {
+  if (n <= 0) return null;
+  if (n === 1) {
+    const o = otros.find((x) => x.resumen) ?? otros[0];
+    const nombre = o?.jornada ? `J${o.jornada}` : o ? `el partido contra ${o.rival}` : "el otro partido";
+    return { uno: true, texto: `frente a ${nombre}, el único otro partido con GPS`, corto: `frente a ${nombre}`, tendencia: true };
+  }
+  return { uno: false, texto: `frente a la media de nuestros otros ${n} partidos con GPS`, corto: `media de ${n} partidos`, tendencia: n < MIN_SERIE };
 }

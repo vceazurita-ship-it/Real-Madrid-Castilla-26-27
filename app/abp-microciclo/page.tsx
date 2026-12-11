@@ -1207,9 +1207,20 @@ export default function AbpMicrocicloPage() {
   /* Los días que cuentan para el objetivo, y de dónde sale ese número. */
   const semana = useMemo(() => diasDeLaSemana(planVisto), [planVisto]);
 
+  /*
+  | 11/12/2026 (jueces): «60′ en 4 días: dentro de 60-67′» contaba los 15′ de
+  | una tarea puesta en el día de partido, que la propia revisión pide quitar.
+  | El objetivo es de días de sesión: los minutos de los días que no son de
+  | entreno van aparte y se dicen en la misma línea.
+  */
+  const minutosFueraDeSesion = useMemo(() => {
+    const dias = diasCompletos(planVisto);
+    return entradas.filter(({ dia }) => dias[dia] && dias[dia].tipo !== "entreno").reduce((suma, { trabajo }) => suma + (trabajo.minutos || 0), 0);
+  }, [entradas, planVisto]);
+
   const objetivoSemana = useMemo(
-    () => objetivoDeLaSemana(totales.minutos, semana.dias, semana.origen),
-    [totales.minutos, semana],
+    () => objetivoDeLaSemana(totales.minutos - minutosFueraDeSesion, semana.dias, semana.origen),
+    [totales.minutos, minutosFueraDeSesion, semana],
   );
 
   const minutosMicro = useMemo(() => minutosPorAspecto(entradas), [entradas]);
@@ -1941,7 +1952,8 @@ export default function AbpMicrocicloPage() {
               rival={plan.rival}
               escudo={escudoDe(ventana.partido?.rival || plan.rival)}
               hoy={hoy}
-              minutos={totales.minutos}
+              minutos={totales.minutos - minutosFueraDeSesion}
+              minutosFueraDeSesion={minutosFueraDeSesion}
               mediaMinutos={mediaCargas.minutos}
               objetivo={objetivoSemana}
               porLado={totales.porLado}

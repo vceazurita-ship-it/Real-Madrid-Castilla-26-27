@@ -46,6 +46,9 @@ type DocDirecto = { eventos?: TablaOpta };
 const ORO = "#C8A96B";
 const COLOR_SIGNO = { G: "#2E9E5B", E: "#8A8F98", P: "#D0453F" } as const;
 
+/** Filas de la tabla a la vista (11/12/2026, jueces): las primeras 5, más el partido modelo si queda fuera. */
+const FILAS_VISTAS = 5;
+
 export function PartidoModeloRoboAlto({ equipo, rivalId }: { equipo: string; rivalId: string }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>(2500);
   return <div ref={caja} className="min-w-0">{abierto && equipo && <Indice equipo={equipo} rivalId={rivalId} />}</div>;
@@ -126,6 +129,8 @@ function Bloque({
   const ids = useMemo(() => partidos.map((p) => String(p.partido)), [partidos]);
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
   const videos = useVideosDelRival(rivalId);
+  /* 11/12/2026 (jueces): la tabla larga (13 filas) tapaba los recursos: a la vista, 5 partidos y el modelo; el resto, a un toque. */
+  const [todas, setTodas] = useState(false);
 
   /* PosWonA3rd por partido y equipo, y la media de todos los del archivo. */
   const { posWon, liga } = useMemo(() => {
@@ -220,7 +225,7 @@ function Bloque({
             </tr>
           </thead>
           <tbody>
-            {filas.map((f) => {
+            {(todas ? filas : filas.filter((f, i) => i < FILAS_VISTAS || f.partido === modelo?.partido)).map((f) => {
               const r = resultado(f);
               const esModelo = modelo?.partido === f.partido;
               return (
@@ -257,7 +262,17 @@ function Bloque({
           </tbody>
         </table>
       </div>
-      <p className="mt-1 text-[11px] text-white/45">G, E, P: ganó, empató o perdió su rival.</p>
+      {filas.length > FILAS_VISTAS + 1 ? (
+        <button
+          type="button"
+          onClick={() => setTodas((t) => !t)}
+          aria-expanded={todas}
+          className="mt-2 inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 py-1 text-xs font-semibold text-white/80 transition hover:bg-white/[0.06]"
+        >
+          {todas ? "Ver menos" : `Ver los ${filas.length} partidos`}
+        </button>
+      ) : null}
+      <p className="mt-1 text-[11px] text-white/55">G, E, P: ganó, empató o perdió su rival.</p>
 
       {texto && <p className="mt-3 text-sm leading-relaxed text-white/75">{texto}</p>}
       <p className="mt-2 text-[11px] text-white/45">

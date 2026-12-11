@@ -2755,14 +2755,18 @@ const conclusiones = (() => {
   | si no, a lo que más concede en las tarjetas (más abajo, con la lectura).
   */
   const golEncajado = filtered.find(LECTOR.gol);
-  const hoyRemate = Math.round((filtered.filter(LECTOR.remate).length / filtered.length) * 100);
   /*
   | 20/11/2026 (jueces, ronda 4): con la temporada entera no había objetivo.
   | Entonces, el de nuestros buenos partidos: la tasa de remate que no
   | superamos en uno de cada tres (percentil 33 por partido, con 3 acciones
   | o más), si queda al menos 3 puntos por debajo de hoy.
+  | 11/12/2026 (jueces, semana3, regla 13): el «Qué pasa» habla de gol u
+  | ocasión del rival y el objetivo iba en % con remate. Ahora el objetivo se
+  | pone en la MISMA unidad (gol u ocasión) siempre que haya uno por debajo de
+  | hoy; sólo si no lo hay, se queda en remate, y lo dice.
   */
-  const metaPartidos = (() => {
+  const metaCon = (mide: (r: Row) => boolean, margen: number) => {
+    const hoy = (filtered.filter(mide).length / filtered.length) * 100;
     const porJornada = new Map<string, Row[]>();
     for (const r of filtered) {
       const clave = r.contexto.jornada.clave;
@@ -2770,31 +2774,37 @@ const conclusiones = (() => {
     }
     const tasas = [...porJornada.values()]
       .filter((filas) => filas.length >= 3)
-      .map((filas) => (filas.filter(LECTOR.remate).length / filas.length) * 100)
+      .map((filas) => (filas.filter(mide).length / filas.length) * 100)
       .sort((x, y) => x - y);
     if (tasas.length < 4) return null;
     const meta = metaDeTasas(tasas);
-    return meta && meta.pct <= hoyRemate - 3 ? meta : null;
-  })();
+    return meta && meta.pct <= hoy - margen ? meta : null;
+  };
+  const metaPeligro = metaCon(LECTOR.peligro, 1);
+  const enPeligro = Boolean(metaPeligro) || Boolean(anterioresConclusion && anterioresConclusion.length);
+  const mideObjetivo = enPeligro ? LECTOR.peligro : LECTOR.remate;
+  const unidadObjetivo = enPeligro ? "en gol u ocasión del rival" : "con remate";
+  const hoyRemate = Math.round((filtered.filter(mideObjetivo).length / filtered.length) * 100);
+  const metaPartidos = metaPeligro ?? metaCon(LECTOR.remate, 3);
   /*
   | 20/11/2026 (jueces, ronda 5): «hoy 30 %» era la temporada (en la J12 fue
   | un 45,5 %). Con la temporada a la vista se dice así, con su base, y al lado
   | el último partido; con una jornada elegida, «en esta jornada».
   */
-  const remateTemporada = `en la temporada ${cifra((filtered.filter(LECTOR.remate).length / filtered.length) * 100, 1)} % (${filtered.filter(LECTOR.remate).length} de ${filtered.length})`;
+  const remateTemporada = `en la temporada ${cifra((filtered.filter(mideObjetivo).length / filtered.length) * 100, 1)} % (${filtered.filter(mideObjetivo).length} de ${filtered.length})`;
   const remateUltimo = (() => {
     if (jornada !== "ALL" || !jornadaComparada) return "";
     const filas = filtered.filter((r) => r.contexto.jornada.clave === jornadaComparada);
     if (!filas.length) return "";
-    const n = filas.filter(LECTOR.remate).length;
+    const n = filas.filter(mideObjetivo).length;
     return `; en la ${filas[0].contexto.jornada.corto || "última jornada"}, ${cifra((n / filas.length) * 100, 1)} % (${n} de ${filas.length})`;
   })();
   const objetivoRemate =
     anterioresConclusion && anterioresConclusion.length
-      ? `objetivo: como mucho ${Math.round((anterioresConclusion.filter(LECTOR.remate).length / anterioresConclusion.length) * 100)} % con remate (media de las ${nAnterioresConclusion} jornadas anteriores; en esta jornada ${hoyRemate} %)`
+      ? `objetivo: como mucho ${Math.round((anterioresConclusion.filter(mideObjetivo).length / anterioresConclusion.length) * 100)} % ${unidadObjetivo} (media de las ${nAnterioresConclusion} jornadas anteriores; en esta jornada ${hoyRemate} %)`
       : metaPartidos
-        ? /* 27/11/2026 (jueces, ronda 10): la base del objetivo en la misma frase. */
-          `objetivo: como mucho ${metaPartidos.pct} % con remate, ${metaPartidos.nivel} (lo logramos en ${metaPartidos.logrados} de ${metaPartidos.partidos} partidos con 3 acciones o más)`
+        ? /* 27/11/2026 (jueces, ronda 10): la base del objetivo en la misma frase. 11/12 (semana3): con menos de 8 partidos, tendencia. */
+          `objetivo: como mucho ${metaPartidos.pct} % ${unidadObjetivo}, ${metaPartidos.nivel} (lo logramos en ${metaPartidos.logrados} de ${metaPartidos.partidos} partidos con 3 acciones o más${metaPartidos.partidos < 8 ? "; tendencia, pocos partidos" : ""})`
         : "";
   /*
   | 27/11/2026 (jueces, ronda 11, fútbol): el objetivo medía otra cosa (remate
@@ -2839,7 +2849,7 @@ const conclusiones = (() => {
       })()}).${
         zonaLider && metaZona
           ? `\nSe cuenta: las acciones del rival que caen en ${zonaLider.nombre.toLowerCase()} y acaban en gol u ocasión; ${cuandoTarea}, ${zonaLider.k} de ${zonaLider.n} (${Math.round((zonaLider.k / zonaLider.n) * 100)} %).\nObjetivo: como mucho ${metaZona.pct} %, ${metaZona.nivel} ahí (lo logramos en ${metaZona.logrados} de ${metaZona.partidos} partidos con 2 acciones o más en esa zona${peligroArea.length < MUESTRA_FIRME ? "; tendencia, pocas acciones" : ""}).`
-          : `\nSe cuenta: las acciones del rival con remate; ${remateTemporada.replace(/^en la temporada /, `${cuandoTarea}, `)}${remateUltimo}.${objetivoRemate ? `\nObjetivo: ${objetivoRemate.replace(/^objetivo: /, "")}.` : ""}`
+          : `\nSe cuenta: las acciones del rival que acaban ${unidadObjetivo === "con remate" ? "en remate" : "en gol u ocasión"}; ${remateTemporada.replace(/^en la temporada /, `${cuandoTarea}, `)}${remateUltimo}.${objetivoRemate ? `\nObjetivo: ${objetivoRemate.replace(/^objetivo: /, "")}.` : ""}`
       }`
     : null;
 
@@ -2995,6 +3005,43 @@ const golesHoja = ligaHoja.length
   ? { goles: ligaHoja.filter(LECTOR.gol).length, acciones: ligaHoja.length, jornadas: new Set(ligaHoja.map((r) => r.contexto.jornada.clave)).size }
   : null;
 
+/*
+| «¿DÓNDE NOS CAE?», CRUZANDO ENVÍOS Y OCUPACIÓN (11/12/2026, jueces, semana3).
+| Las dos capas ya estaban en el mapa, en pestañas distintas, y la conclusión
+| útil no se veía: la zona que más envíos recibe es la que menos gente
+| defiende. Con la misma regla que el mapa (ocupación media de las acciones
+| con estructura apuntada; envíos por zona de caída), si la zona con más
+| envíos es también la de menos ocupación, el titular lo dice con la orden.
+| Si no se da, se queda el titular de siempre (el del peligro).
+*/
+const tituloCruceZonas = (() => {
+  const filas = sin("zonaArea");
+  const claves = ["1P", "central", "2P", "frontal"] as const;
+  const campo = { "1P": "oc1P", central: "ocCentral", "2P": "oc2P", frontal: "ocFrontal" } as const;
+  const conEstructura = filas.filter((r) => claves.some((z) => num(r[campo[z]]) > 0));
+  if (conEstructura.length < MUESTRA_FIRME) return undefined;
+  const zonas = claves.map((z) => {
+    const nombre = ZONA_AREA_LABEL[z].toLowerCase();
+    const caen = filas.filter((r) => zonaDelArea(r.zonaCaida, "defensive") === nombre);
+    return {
+      nombre,
+      envios: caen.length,
+      peligro: caen.filter(LECTOR.peligro).length,
+      gente: conEstructura.reduce((t, r) => t + num(r[campo[z]]), 0) / conEstructura.length,
+    };
+  });
+  const enArea = zonas.reduce((t, z) => t + z.envios, 0);
+  if (enArea < MUESTRA_FIRME) return undefined;
+  const masEnvios = [...zonas].sort((a, b) => b.envios - a.envios)[0];
+  const menosGente = [...zonas].sort((a, b) => a.gente - b.gente)[0];
+  if (masEnvios.nombre !== menosGente.nombre || masEnvios.envios === 0) return undefined;
+  const nombre = masEnvios.nombre.charAt(0).toUpperCase() + masEnvios.nombre.slice(1);
+  const peligroTotal = filas.filter(LECTOR.peligro).length;
+  return `${nombre}: recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área (${Math.round((masEnvios.envios / enArea) * 100)} %) y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente${
+    masEnvios.peligro && peligroTotal ? `; ahí nacen ${masEnvios.peligro} de las ${peligroTotal} que acaban en gol u ocasión suya` : ""
+  } → un jugador más en ${masEnvios.nombre}`;
+})();
+
 /* Las filas de «Visual» y sus colores: las comparten la conclusión (la barra de cómo acaban) y las láminas. */
 const filasVisual: FilaVisualAbp[] = filtered.map((r) => {
   const res = normalizaResultado(r.resultadoFinal);
@@ -3083,6 +3130,47 @@ const categoriasVisual: CategoriaVisual[] = [
   {/* Selector + KPIs */}
   <div className="rounded-[24px] sm:rounded-[32px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-sm">
 
+    {/* Las conclusiones antes que las tarjetas, también en el ordenador (10/11/2026, jueces). */}
+    {/* 17/11/2026 (jueces, ronda 19): en Visual, primero el gráfico de cómo
+        acaban, luego el titular y la orden; el resto de frases, plegado. */}
+    {enVisual ? (
+      <>
+      <ConclusionPlegada
+        items={conclusionesVista}
+        titular={titularConclusiones}
+        marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones del rival` : undefined}
+        grafico={
+          filasVisual.length ? (
+            <>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+                ¿Cómo acaban? · {jornada === "ALL" ? "la temporada" : etiquetaAnalizada ?? "lo filtrado"} · {filasVisual.length} {filasVisual.length === 1 ? "acción del rival" : "acciones del rival"}
+                {/* 28/11/2026 (jueces, estilo): el sentido, fijo junto a la barra. */}
+                <span className="ml-1.5 rounded-full px-1.5 py-0.5 normal-case tracking-normal" style={{ color: "var(--rmcf-gold-ink)", background: "rgb(var(--rmcf-ink-rgb) / .07)" }}>
+                  naranja: menos es mejor
+                </span>
+              </p>
+              <BarraReparto filas={filasVisual} categorias={categoriasVisual} />
+            </>
+          ) : null
+        }
+        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+        /* 05/12/2026 (jueces): qué pasa, qué entrenamos y el objetivo a la vista; lo demás, plegado. */
+        aLaVista={0}
+        className="mt-5"
+      />
+      {/* 28/11/2026 (jueces, estilo): el mismo «partido a partido» que ABP ofensivo, con las ocasiones del rival y «menos es mejor». */}
+      <PeligroPorJornada defensivo filas={filasVisual} marca={jornada === "ALL" ? jornadaMarca : null} todas={jornada === "ALL" && rival === "ALL" ? jornadas : []} />
+      </>
+    ) : vista === "resumen" ? (
+      <Conclusiones
+        items={conclusionesVista}
+        titular={titularConclusiones}
+        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo de ABP" }}
+        className="mt-5"
+      />
+    ) : null}
+    {/* 11/12/2026 (jueces, semana3): el mismo orden en las cuatro pantallas de ABP del partido: «¿Cómo acaban?» y la conclusión arriba; los filtros y los rivales, plegados, debajo (como en banda). */}
+    <div className="mt-5 min-w-0">
     {/* Cuatro desplegables sin etiqueta ocupaban la cabecera: plegados y
         rotulados, el contenido empieza arriba. */}
     <FilterDrawer
@@ -3233,45 +3321,7 @@ const categoriasVisual: CategoriaVisual[] = [
   })}
 </div>
 </details>
-    {/* Las conclusiones antes que las tarjetas, también en el ordenador (10/11/2026, jueces). */}
-    {/* 17/11/2026 (jueces, ronda 19): en Visual, primero el gráfico de cómo
-        acaban, luego el titular y la orden; el resto de frases, plegado. */}
-    {enVisual ? (
-      <>
-      <ConclusionPlegada
-        items={conclusionesVista}
-        titular={titularConclusiones}
-        marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones del rival` : undefined}
-        grafico={
-          filasVisual.length ? (
-            <>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
-                ¿Cómo acaban? · {jornada === "ALL" ? "la temporada" : etiquetaAnalizada ?? "lo filtrado"} · {filasVisual.length} {filasVisual.length === 1 ? "acción del rival" : "acciones del rival"}
-                {/* 28/11/2026 (jueces, estilo): el sentido, fijo junto a la barra. */}
-                <span className="ml-1.5 rounded-full px-1.5 py-0.5 normal-case tracking-normal" style={{ color: "var(--rmcf-gold-ink)", background: "rgb(var(--rmcf-ink-rgb) / .07)" }}>
-                  naranja: menos es mejor
-                </span>
-              </p>
-              <BarraReparto filas={filasVisual} categorias={categoriasVisual} />
-            </>
-          ) : null
-        }
-        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
-        /* 05/12/2026 (jueces): qué pasa, qué entrenamos y el objetivo a la vista; lo demás, plegado. */
-        aLaVista={0}
-        className="mt-5"
-      />
-      {/* 28/11/2026 (jueces, estilo): el mismo «partido a partido» que ABP ofensivo, con las ocasiones del rival y «menos es mejor». */}
-      <PeligroPorJornada defensivo filas={filasVisual} marca={jornada === "ALL" ? jornadaMarca : null} todas={jornada === "ALL" && rival === "ALL" ? jornadas : []} />
-      </>
-    ) : vista === "resumen" ? (
-      <Conclusiones
-        items={conclusionesVista}
-        titular={titularConclusiones}
-        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo de ABP" }}
-        className="mt-5"
-      />
-    ) : null}
+    </div>
     {/*
     | CUATRO TARJETAS (30/10/2026, expertos). Acciones, remates, goles
     | esperados por remate y el golpeo que más concede ya estaban en la tabla
@@ -3396,6 +3446,7 @@ const categoriasVisual: CategoriaVisual[] = [
                 fuente="Hoja de ABP defensivo · con los filtros de arriba"
                 mapa={{
                   pregunta: "¿Dónde nos cae?",
+                  titulo: tituloCruceZonas,
                   porPeligro: true,
                   ambito: { dentro: "caen en el área", fuera: "fuera de las cuatro zonas" },
                   nodo: (

@@ -55,6 +55,7 @@ const VELOCIDADES = [
 export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; v: Ventana; habituales?: { L: Habitual | null; V: Habitual | null }; enlace?: EnlaceJugador }) {
   /* 29/11/2026 (marketing: «un muro de texto»): la lista cronológica, plegada hasta que se pide o se reproduce. */
   const [verLista, setVerLista] = useState(false);
+  const [verMatriz, setVerMatriz] = useState(false);
   /* 29/11/2026 (análisis): las 5 secuencias más recientes y «ver todas». */
   const [todasSec, setTodasSec] = useState(false);
   const [lado, setLado] = useState<Lado>(p.nuestro ?? "L");
@@ -434,15 +435,19 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
 
         {/* MATRIZ */}
         <div className="min-w-0">
+          {/* 11/12/2026 (marketing: «la matriz 15×15 es de consulta, no de lectura»): primero la conclusión; en el móvil, la matriz plegada. */}
+          {m.pareja ? (
+            <p className="mb-1 text-[16px] font-semibold leading-snug" style={{ color: S.texto }}>
+              La pareja que más se asocia: {nombre(m.pareja.a)} → {nombre(m.pareja.b)} <span className="font-mono" style={{ color: S.oro }}>{m.pareja.n} pases</span>
+            </p>
+          ) : null}
           <p className="mb-1 text-[13px]" style={{ color: S.tenue }}>
             Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe. Con menos de {MUESTRA_PASES} pases, su acierto es <i>tendencia</i>, no regla.
-            {m.pareja ? (
-              <>
-                {" "}La que más se asocia: <b style={{ color: S.texto }}>{nombre(m.pareja.a)} → {nombre(m.pareja.b)}</b> ({m.pareja.n}).
-              </>
-            ) : null}
           </p>
-          <div className="max-w-full overflow-auto rounded-xl" style={{ border: `1px solid ${S.borde}` }}>
+          <button type="button" onClick={() => setVerMatriz((v) => !v)} aria-expanded={verMatriz} className="mb-1 inline-flex min-h-[32px] items-center rounded-full px-3 py-1 text-[13px] font-semibold lg:hidden" style={{ border: `1px solid ${S.borde}`, color: S.suave }}>
+            {verMatriz ? "Ocultar la matriz" : "Ver la matriz de quién pasa a quién"}
+          </button>
+          <div className={`${verMatriz ? "block" : "hidden"} max-w-full overflow-auto rounded-xl lg:block`} style={{ border: `1px solid ${S.borde}` }}>
             <table className="border-collapse text-[13px]" style={{ color: S.suave }}>
               <thead>
                 <tr>

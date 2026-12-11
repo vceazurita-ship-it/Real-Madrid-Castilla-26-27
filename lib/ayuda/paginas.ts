@@ -124,8 +124,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Buscador",
     resumen: "Jugadores y equipos de todas las ligas que hay en la app, pidiéndolos con tus palabras («los mejores 6 de las grandes ligas», «equipos que presionan alto en LaLiga») o con filtros; con ranking, constelación y ficha de cada uno.",
     origen: "Jugadores: los «Player Stats» de Wyscout de Premier, LaLiga y Serie A (descarga mensual de la élite) y de nuestro grupo de Primera RFEF, compactados por scripts/buscador-datos.cjs en public/data/buscador-jugadores.json (180′ o más). Equipos: public/data/ligas-comparativa.json (los «Team Stats» de Wyscout de cada liga). La pregunta la traduce /api/buscador/pregunta con Gemini 2.5 Flash (sin coste) o, si no contesta, un intérprete propio. Las cuentas, en lib/buscador/modelo.ts.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Su ficha en Scout de la liga", es: "Un jugador de Primera RFEF abre el Scout de la liga con su ficha ya abierta; los de otras ligas llevan a la Comparativa de ligas.", cuenta: "/scout-liga?jugador=&equipo=" },
+          { que: "Base de la radiografía", es: "Bajo el nombre: «cuñas y cifras: su dato y su percentil. Base: minutos · comparables en su liga», con «(tendencia)» si son menos de 25." },
+          { que: "Comparar con el Castilla", es: "Una sola casilla «Compararlo con nuestro [puesto], X» con «su ficha» al lado." },
+          { que: "Marcas de la fila", es: "En la fila sólo «tendencia» y «N en su liga» (menos de 25 comparables); el ajuste por liga (×0,98) se ve en la ficha." },
+        ],
+      },
       {
         titulo: "Cómo se usa",
         filas: [
@@ -649,6 +658,14 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Base de la carencia", es: "\"0 de N tareas en …; media X por micro en los N anteriores\": la media cuenta sólo los micros anteriores al elegido", cuenta: "lib/microciclo/carencia.ts" },
+          { que: "Botón de cada día", es: "Un día ya pasado sin equipos no ofrece \"Hacer los equipos\": sale \"Analizar el entreno\" si hay entreno o análisis, o ningún botón" },
+          { que: "Análisis de sus goles", es: "El enlace a Análisis de goles del rival se llama \"Análisis de sus goles\"; los vídeos siguen en \"Sus goles en vídeo\"" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
           { que: "Evaluación provisional", es: "Un micro con menos de la mitad de sus tareas de entreno valoradas sale rayado («provisional · 4 de 13») y fuera de mejor, peor y último" },
@@ -783,6 +800,18 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
     revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Goles: por qué Opta da otra cifra", es: "Debajo del total, qué gol es. Sólo se explica por qué Opta no lo cuenta si es un penalti o llegó en la segunda jugada (Opta lo apunta como jugada abierta)", cuenta: "hoja de ABP ofensivo: Resultado_Final y Segundo_Balon" },
+          { que: "Ocasiones que no llegan a remate", es: "Bajo la barra de «¿Cómo acaban?»: cuántas ocasiones se quedan sin remate, y por eso gol + ocasión + remate sin ocasión no suman lo mismo que «con remate»", cuenta: "hoja: Resultado_Final (Gol/Ocasión) frente a Tipo_Remate" },
+          { que: "Goles esperados cada 100 lanzamientos", es: "El peligro medio de cada córner o falta, por cada 100 lanzamientos y con un decimal; debajo, el total y los lanzamientos", cuenta: "xG total ÷ acciones × 100" },
+          { que: "Rótulo del tramo pequeño de la barra", es: "Encima del tramo que no cabe (el gol): nombre, «n de N», % y «tendencia» si son 3 o menos; la leyenda de abajo ya no lo repite" },
+          { que: "Gol u ocasión, partido a partido: rótulos", es: "El «a/b» de cada columna va por encima de la raya de la media, con fondo, para que no se tape en el móvil" },
+          { que: "Orden de la pantalla", es: "Arriba, «¿Cómo acaban?» y la conclusión; debajo, los filtros y los rivales plegados (el mismo orden que ABP en contra y banda)" },
+          { que: "Sello de Opta", es: "Las jornadas cuyos datos salen de Opta llevan el sello «Datos de Opta» con su jornada y rival" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026): pestaña «Categoría · Opta», filtros para todo e imagen de cada gráfico",
         filas: [
@@ -981,8 +1010,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Informe de ABP ofensivo",
     resumen: "Nuestros córners y faltas a favor como informe: en corto (con centro al área o sin él) o directos, dónde caen, quién remata y con qué peligro, qué nos cuestan en la transición del rival (cuántas recibimos y de qué tipo, frente a los 40 equipos) y cómo quedamos frente a las otras filiales y a la categoría. Por jornada o temporada, con PDF a elegir.",
     origen: "Opta, evento a evento, de los 40 equipos de Primera RFEF (los dos grupos): opta:abp-eventos (cada córner y falta), opta:remates (cada remate con xG), opta:partidos (partidos jugados), opta:abp-transiciones (qué hace el rival tras cada saque) y, sólo del Castilla, opta:castilla-eventos (despejes, recuperaciones y transiciones). Cada evento viene dos veces en Opta y se lee deduplicado (lib/opta-eventos.ts). La jornada de nuestros partidos sale del calendario de BeSoccer (castilla:calendario, ±2 días). Cuentas en lib/abp-informe/; umbrales medidos con scripts/abp-informe-medir.mjs. Cotejado: córners y córners con remate de los 40 equipos idénticos a Corners y CrnrsLeadingShot de Opta.",
-    revisada: "2026-12-10",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Córners rematados, en vídeo", es: "Cada acción con su corte o, si el partido está en Hudl, con «Ver en Hudl (min X)»; lo que no tiene vídeo no sale. El título dice cuántas acciones hay" },
+          { que: "Enlaces de «Qué hacer»", es: "Una sola fila al pie de las órdenes: Ver en ABP a favor (Castilla), ABP del rival, Microciclo de ABP y Pizarra de ABP" },
+          { que: "Orden del rechace: éxito", es: "Si el remate de segunda jugada está a menos de 2 puntos de la mediana, el éxito se mide con los despejes del rival que recuperamos en su campo, y el remate queda como «mantenerlo»", cuenta: "Opta: segunda jugada y despejes recuperados (dato propio)" },
+          { que: "Por lado: rematados siempre", es: "Cada celda da «a/b rematados»; con poca muestra, «muestra corta» al lado y sin %" },
+          { que: "Sentido del percentil", es: "En las tarjetas del veredicto, junto al percentil, «(más es mejor)» o «(menos es mejor)»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026, tarde): la transición del rival que recibe cada equipo, y de qué tipo",
         filas: [
@@ -1112,6 +1151,15 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
     revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Orden de la pantalla", es: "Arriba, «¿Cómo acaban?» y la conclusión; debajo, los filtros y los rivales plegados (el mismo orden que ABP a favor y banda)" },
+          { que: "Objetivo en la misma unidad", es: "El objetivo y «Se cuenta» van en % de acciones del rival en gol u ocasión, como el titular; sólo si no hay meta por debajo de hoy pasa a % con remate, y lo dice. Con menos de 8 partidos, «tendencia»", cuenta: "nuestro mejor tercio de partidos con 3 acciones o más, o la media de las jornadas anteriores" },
+          { que: "¿Dónde nos cae?: envíos frente a gente", es: "Si la zona que más envíos recibe es la que defendemos con menos jugadores, el titular lo dice con la orden (un jugador más ahí) y cuántas ocasiones nacen allí", cuenta: "hoja de ABP defensivo: Zona de caída y Oc_1P/Oc_Central/Oc_2P/Oc_Frontal, media de las acciones con estructura apuntada" },
+          { que: "Sello de Opta", es: "Las jornadas cuyos datos salen de Opta llevan el sello «Datos de Opta» con su jornada y rival" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026): pestaña «Categoría · Opta», filtros para todo e imagen de cada gráfico",
         filas: [
@@ -1276,6 +1324,15 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "¿Es lo de siempre?: umbral de tendencia", es: "El titular y la leyenda dicen el umbral: con menos de 25 saques en el partido, la fila es tendencia (círculo hueco)" },
+          { que: "Objetivo con pocos partidos", es: "Si el objetivo sale de menos de 8 partidos, lleva «tendencia, pocos partidos»" },
+          { que: "Marca de oro del mapa", es: "La marca «menos conservamos» o la de la conclusión, con la letra más grande para leerla en el móvil" },
+          { que: "Sello de Opta", es: "Las jornadas cuyos datos salen de Opta llevan el sello «Datos de Opta» con su jornada y rival" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): filtros e imagen en «Categoría · Opta»",
         filas: [
           { que: "Filtros", es: "Arriba de la pestaña: partidos (temporada o últimos 10, 5 o 3), parte y cómo iba el marcador; cambian «Cada saque de banda». Las cifras de temporada de Opta de arriba no cambian (lo dice)", cuenta: "components/abp/FiltrosAbpOpta.tsx (modo banda)" },
@@ -1414,6 +1471,14 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "¿Es lo de siempre?: umbral de tendencia", es: "El titular y la leyenda dicen el umbral: con menos de 25 saques del rival en el partido, la fila es tendencia (círculo hueco)" },
+          { que: "Objetivo con pocos partidos", es: "Si el objetivo sale de menos de 8 partidos, lleva «tendencia, pocos partidos»" },
+          { que: "Sello de Opta", es: "Las jornadas cuyos datos salen de Opta llevan el sello «Datos de Opta» con su jornada y rival" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): filtros e imagen en «Categoría · Opta»",
         filas: [
           { que: "Filtros", es: "Arriba de la pestaña: partidos (temporada o últimos 10, 5 o 3), parte y cómo iba el marcador; cambian «Cada saque de banda». Las cifras de temporada de Opta de arriba no cambian (lo dice)", cuenta: "components/abp/FiltrosAbpOpta.tsx (modo banda)" },
@@ -1542,8 +1607,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Qué se trabaja de balón parado cada día de la semana, con cuánto desgaste, y si se nota en el partido.",
     origen:
       "El plan se guarda en la app (doc «abp-microciclo», Supabase). La lista de micros y las cargas medidas, de la hoja de registro de tareas; lo que pasa en los partidos, de las cuatro hojas de ABP y banda; el partido, de nuestro calendario de BeSoccer.",
-    revisada: "2026-12-10",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Minutos fuera de sesión", es: "La cifra de la semana sólo cuenta días de sesión; las tareas puestas en el día de partido o en un descanso salen aparte («+15′ en un día sin sesión, que no cuentan»)", cuenta: "tipo de día del plan (entreno / partido / descanso)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
@@ -1657,8 +1728,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Las láminas de ABP del partido: quién va en cada puesto, sus carreras por fases y lo que se exporta a la sala y a cada jugador.",
     origen:
       "El documento «abp-pizarra» de la app (Supabase), el calendario (partidos jugados + hoja RIVALES) y el once de la pizarra táctica. Las fotos, de la plantilla.",
-    revisada: "2026-12-06",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Pizarra sin empezar: cuántas diapositivas", es: "Si la jornada que se copia trae otro número de diapositivas que la plantilla en blanco de abajo, se dice cuántas tiene cada una" },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026): casillas de la marca más grandes",
         filas: [
@@ -2806,8 +2883,20 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sala de partido",
     resumen: "El directo de Opta como sala de control, siempre en oscuro (a propósito: es una pantalla para la TV del vestuario o del palco, también con la app en modo día) y a pantalla completa si se quiere: marcador con la probabilidad en vivo, el campo (remates, por dónde llega, mapa de calor o red de pases), los pases (mapa, matriz de quién pasa a quién, reproductor pase a pase con vídeo de Opta y secuencias que llegan al último cuarto, por tramos), y en los partidos del Castilla, todo cruzado con el plan de partido, los duelos y sus partidos previos (En una mirada, Duelos en vivo, Tendencia), lo que está pasando contra lo que suele hacer cada equipo, la probabilidad minuto a minuto, el pulso del partido con la carrera de xG, el cara a cara contra su media y quién está marcando el partido. Con repetición de cualquier partido ya jugado. Castilla y primer equipo.",
     origen: "El documento de cada partido que escribe scripts/opta-directo.mjs desde Opta ProVision: opta:directo:<partido> (el Castilla y su categoría; el directo del día y el archivo) y opta:rm:<partido> (el primer equipo, con scripts/opta-directo-rm.cmd). Todo se cuenta desde el evento a evento hasta el minuto que se ve (lib/sala/modelo.ts); la previa de cada equipo es su media por partido en la competición, sin ese partido, que el script guarda en el documento. Juvenil A y RM C no están en Opta ProVision.",
-    revisada: "2026-12-07",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "En una mirada: conclusión y orden", es: "Cada línea dice qué pasa y qué hacer (p. ej. «Nos atacan por nuestra izquierda → ayuda del interior al lateral»); debajo, en gris, la cifra de hoy, lo esperado y la base. Primero los duelos, luego las tendencias.", cuenta: "Esperado = media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta (5), llevada a este minuto; con menos de 3 partidos, «tendencia»" },
+          { que: "Amenaza", es: "En «Lo que pasó», cuando sale la palabra, el pie la define.", cuenta: "Goles esperados de sus remates + valor de sus demás acciones (xPV, de Opta)" },
+          { que: "Líneas y bloque: umbral y base", es: "Sólo se destaca (en dorado y en la frase) lo que se aparta 5 m o más de lo habitual; bajo las tarjetas, de dónde sale «suele», y «tendencia» si hay pocas acciones.", cuenta: "suele = media de sus N últimos partidos de Opta; tendencia con menos de 15 acciones por línea" },
+          { que: "Próximos / En directo", es: "La tira de arriba dice «En directo», con punto rojo, sólo si algún partido está en juego; si todos están por empezar, «Próximos».", cuenta: "Estado de cada partido en el índice del día de Opta" },
+          { que: "A un toque, con «Más»", es: "Cuatro enlaces a la vista (análisis, plan, ficha y ABP del rival); el resto, al tocar «Más (n)»." },
+          { que: "Ir a, en el móvil", es: "Las pestañas de bloques se parten en líneas y se ven todas." },
+          { que: "Pases: la pareja que más se asocia", es: "Arriba de la matriz, la pareja con más pases completados entre ellos; en el móvil la matriz va plegada tras «Ver la matriz».", cuenta: "Pases completados del tramo elegido (Opta)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (07/12/2026, 2.ª ronda de expertos)",
         filas: [
@@ -3219,8 +3308,22 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Condicional",
     resumen: "El GPS de cada jugador en el partido, décima a décima, repartido por lo que pasaba en el juego: con balón y sin balón del equipo, transiciones tras robar y tras perder, ataque y defensa organizados, balón parado y él en la jugada. Vistas de equipo, de jugador, «Acciones» (rupturas, desmarques, presión tras pérdida, repliegues, conducciones y llegadas al área, cada una con su vídeo), «Jugadas» (cada secuencia en el campo con su vídeo de Opta) y «Cómo se calcula».",
     origen: "GPS: exportación en bruto de Catapult OpenField (10 Hz) que se deja en la carpeta CONDICIONAL de cada jornada («J NN - …»). Momentos del juego: el timeline de Hudl (balón en juego, posesiones, balón parado); mientras Hudl no tiene el partido, el evento a evento de Opta (se rehace solo con Hudl cuando llega). Acciones y cambios: Opta. Lo calcula scripts/condicional/gps-partido.mjs en el ordenador del club (documentos condicional:indice y condicional:partido:<partido>). Sólo staff.",
-    revisada: "2026-12-08",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Base única de pérdidas", es: "En todas las vistas, las pérdidas en juego son las mismas (53 en J15); la presión se mide en las que tienen la posición del balón de Opta al perder (51), y Jugadas aparta las dudosas (52 a la vista)", cuenta: "perdidasEnJuego y presionTrasPerdida del motor GPS; la diferencia, pérdidas sin balón de Opta" },
+          { que: "Ritmo frente al otro partido", es: "Con un solo partido de referencia se nombra (frente a J14) y sin flecha; con menos de 5, tendencia. La barra marca la referencia", cuenta: "media del índice de condicional (resumen.mMin)" },
+          { que: "Sin balón corremos", es: "+9 %: el rival nos hizo correr más sin balón que con él; lo ideal, cerca de 0 o por debajo. Barra sin balón frente a con balón", cuenta: "m/min de los jugadores de campo con GPS fiable" },
+          { que: "Regla de muestra en fases", es: "Reloj de fases, coste de cada momento y conclusiones: menos de 5′ no da por minuto («poco para un por minuto»); de 5′ a 8′, tendencia", cuenta: "minutos de cada fase en el reloj del partido" },
+          { que: "Jornada a jornada (tendencia)", es: "Con menos de 5 jornadas no hay mediana: cada métrica se compara con la jornada anterior", cuenta: "índice de condicional" },
+          { que: "Jugador: rosa con «=» y «*»", es: "Cada pétalo es su GPS; «=» si coincide con el equipo en metros (se muestra su HMLD); «*» de 5′ a 8′ en esa fase, tendencia. En el móvil, chips de jugador deslizables con minutos y el portero aparte; su semana frente al otro partido en que jugó 45′ o más", cuenta: "momentos del jugador" },
+          { que: "Acciones: empates y objetivo", es: "Si varios hacen lo mismo se dice el empate y se ordena por le buscan o recibe; con 3 acciones o menos, tendencia. El objetivo de pase sale de todos los partidos con GPS juntos, en %, con tendencia si hay menos de 5", cuenta: "acciones del partido (GPS + Opta)" },
+          { que: "Jugadas: titular y sentido", es: "Una idea (cuántas acabaron mal y la más cara) y debajo, una vez, por qué cambian las cifras; cada final del reparto dice si más o menos es mejor; el objetivo de presión, en % con su fuente" },
+          { que: "Método: qué miro el lunes, primero", es: "Arriba del veredicto, con la base de robos; el veredicto dice qué comprobación no pasa y quién queda fuera" },
+        ],
+      },
       {
         titulo: "Lo nuevo (08/12/2026, noche): las láminas en modo día y noche, y la revisión de los jueces",
         filas: [
@@ -3835,6 +3938,12 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Partido modelo: tabla corta", es: "A la vista, los 5 partidos con más remates tras robo alto y el modelo; «Ver los N partidos» abre el resto" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
           { que: "Su balón parado en «Cómo le ganamos»", es: "Si su ABP es una de sus vías, va como punto propio con su dato y enlaces a su ABP y a la pizarra de balón parado con el rival ya elegido", cuenta: "la regla de «Cómo nos hacen daño» (components/rivals/AmenazaAbp.tsx)" },
@@ -4254,6 +4363,12 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
     revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Lo que le hace distinto: decimales", es: "Si la cifra y la mediana salen iguales con un decimal, las dos van con dos (0,14 frente a 0,12)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
@@ -4997,6 +5112,12 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Conversión del córner", es: "Goles por cada 100 córners con un decimal, la misma unidad que el plano de volumen y acierto; una línea explica por qué pueden no coincidir", cuenta: "Opta: remates de córner uno a uno frente al total por equipo" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
           { que: "Cómo marca de córner, arriba", es: "Dónde caen sus córners y quién gana el rechace sube al principio del resumen; antes iba al final, bajo las tablas" },
@@ -5167,8 +5288,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-05",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Su 9: por arriba", es: "«Gana por arriba» sólo si gana un % de duelos aéreos igual o mayor que la mediana de los delanteros; si no, «disputa mucho por arriba pero gana el X % (mediana Y %)»", cuenta: "Wyscout, delanteros de la categoría con 450′" },
+          { que: "Qué hacemos con sus centros", es: "Su ataque abre con «Cuando nos centran, el rival…»" },
+        ],
+      },
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [
@@ -5311,6 +5439,14 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Se escribe aquí y se guarda solo. Fecha y hora, del calendario de BeSoccer; estadio, medidas, foto y escudo, de BeSoccer y OpenStreetMap; la distancia y el tiempo de Valdebebas al estadio, de la ruta de OSRM (o de la memoria de trayectos del analista).",
     revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Salida sin hora", es: "La cita «Salida desde … · falta el tiempo de viaje» de la línea del día sólo la ve el administrador, junto a «N datos por poner»" },
+          { que: "Duelos · su once", es: "En la fila del rival, enlace a Duelos con el rival ya elegido: su once frente al nuestro" },
+          { que: "Calendario del mes y Sesión del MD-1", es: "En «Más del rival» vuelven a salir los dos enlaces (no salían por un fallo de la fecha)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
@@ -5984,6 +6120,17 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Barras de Esta semana con su unidad", es: "Cada barra dice qué mide (\"de cada 10 córners en contra/a favor, acaban en remate\"); la raya blanca es la mediana del grupo; en Castilla, si vamos por debajo, la raya verde es el objetivo", cuenta: "Wyscout, tabla de la liga" },
+          { que: "Orden en el titular", es: "Sin rutina por el dato del rival y con nosotros por debajo de la mediana, el titular empieza por la orden (\"Bloqueo para liberar a …\")", cuenta: "rematador = el de más poder aéreo del once (lib/abp/marcas-datos.ts)" },
+          { que: "Volumen aparte", es: "Bloque \"Volumen · córners en contra por partido\" con su cifra, mediana y puesto, separado de las barras de remate", cuenta: "Wyscout" },
+          { que: "Qué hacemos", es: "La orden y una línea \"Objetivo: X de cada 10 córners nuestros en remate\", sin repetir la cifra de la barra" },
+          { que: "Biblioteca sin relleno", es: "\"Contra quién funciona\" sólo sale cuando la fuente dice contra qué defensa" },
+          { que: "Móvil: leyenda y accesos deslizables", es: "La leyenda de letras y los accesos del rival son una fila que se desliza con el dedo" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
           { que: "Móvil", es: "A 390 px el botón ⋮ flotante ya no tapa el borde de «Esta semana»" },
@@ -6186,6 +6333,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Barra por objetivo", es: "En un día sin objetivos, cada objetivo que se propone copiar lleva una barra: verde las correctas, roja las mejorables, sólo de lo revisado, con su base («1 de 1 correctas · tendencia»); la raya blanca es la meta", cuenta: "validaciones del análisis de ese día (lib/entreno/modelo.ts: lo sin revisar no cuenta)" },
+          { que: "Nombres completos en los objetivos", es: "Los jugadores se leen con su nombre de la lista de Jugadores sesión (Lamini Fati, Rachad Fettal…); el nombre abre su ficha y «(seg.)» su seguimiento", cuenta: "lista del día de Jugadores sesión + plantilla" },
+          { que: "Lo pendiente, sólo para el administrador", es: "Las acciones propuestas sin revisar y el botón «Revisar clips (N)» sólo los ve el administrador; el botón salta a ese día y abre el visor en la primera sin revisar. El cuerpo técnico ve sólo lo revisado" },
+          { que: "La semana", es: "Sobre la tira de días, una pastilla por día con objetivos: cuántos se fijaron y cuántas acciones revisadas salieron correctas (tendencia con menos del mínimo); tocarla abre el día", cuenta: "objetivos y análisis guardados de cada día" },
+          { que: "Equipos de cada tarea", es: "Junto a las tareas del día, un enlace a Jugadores sesión con el día ya elegido" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [
           { que: "Nombre completo", es: "Cada jugador se lee con su nombre de la lista del día («LAMINI FATI»); los enlaces no cambian" },
@@ -6335,8 +6492,19 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-08",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Atajos sin repetir", es: "Atajos ya no repite lo de la tarjeta del partido (ficha del rival, pizarra, duelos, microciclo ABP): quedan viaje, sesión, coding, análisis de datos y todas las áreas." },
+          { que: "Tarea de datos", es: "El cotejo de plantillas rivales y los cambios de plantilla pendientes van en una línea al pie de «Datos destacados», no como tarjeta de dato.", cuenta: "BeSoccer (cotejo nocturno)" },
+          { que: "Cifras por 90′ en Datos destacados", es: "Una métrica «/90» lleva su unidad («1,6 por 90′») y el total aproximado en sus minutos («≈ 18 en total»).", cuenta: "Wyscout; total = valor × minutos / 90" },
+          { que: "Los 3 que menos seguimientos", es: "Con el nombre completo y, al final, cuántos lleva el 4.º, para ver el salto.", cuenta: "Jugadores de campo del Castilla; nombre completo de las cuentas de jugador (BeSoccer)" },
+          { que: "Variación de seguimientos", es: "La cifra ± compara los últimos 7 días con los 7 anteriores." },
+          { que: "Ocasiones en vídeo", es: "Las tres de más xG del último partido; si ninguna es nuestra, la tercera es nuestra mejor ocasión. Un solo partido.", cuenta: "Opta, xG de cada remate" },
+        ],
+      },
       {
         titulo: "Lo nuevo (08/12/2026): el buscador del menú busca dentro de las pantallas y entiende preguntas",
         filas: [
@@ -6557,8 +6725,15 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los equipos de cada tarea del día, a partir de la lista del delegado, listos para proyectar o mandar.",
     origen:
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Leyenda de las barras", es: "Bajo «Criterio elegido»: en cada equipo, DEF · MED · EXT · DEL n/m = jugadores de esa línea / los que le tocarían en un reparto equilibrado" },
+          { que: "Pestañas en el móvil", es: "Diapositivas se llama «Diapos» en el móvil para que quepan las tres pestañas" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026): revisión con los expertos",
         filas: [
@@ -6851,6 +7026,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "La pestaña ALERTAS de la hoja de cálculo es el único origen: la lee y la envía el Apps Script con su disparador horario. Los adjuntos se suben a Supabase y al correo va el enlace. Las que van atadas al partido usan el calendario del Castilla.",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Próximo envío", es: "La primera línea dice cuándo saldría la primera si se reactivan." },
+          { que: "Reactivar en su tarjeta", es: "En la semana, el botón «Reactivar» va dentro de la tarjeta de la tarea, a la derecha de la hora." },
+          { que: "Día de partido sin avisos", es: "Si el MD no tiene avisos, sale en la línea «Sin avisos» (con el rival) y no como columna vacía." },
+          { que: "Editar las silenciadas / Archivo", es: "Botones con contador: «Editar las silenciadas (n)» abre sus tarjetas para cambiar texto, destinatarios y ver los enlaces del partido; «Archivo (n) · darle fecha nueva», las caducadas." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
           { que: "Días sin avisos", es: "Ya no ocupan columnas vacías: van juntos en una línea encima de la semana («Sin avisos: lun 7 dic – mié 9 dic, vie 11 dic»); el ancho es para los días con avisos y el del partido." },
@@ -6945,7 +7129,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "«Nadie está repasando el calendario»: «Enviar ahora» funciona, pero las programadas no suenan hasta poner el disparador horario.",
       "Es la misma herramienta que el botón flotante; esta pantalla sirve para repasarlo todo de una vez.",
     ],
-    revisada: "2026-12-06",
+    revisada: "2026-12-11",
   },
 
   /* ==================== CENTRO DE DATOS (12/11/2026) ==================== */
@@ -6987,6 +7171,15 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El material semanal del cuerpo técnico (planificaciones, imágenes y PDF), semana a semana de la temporada.",
     origen: "Lo que sube el cuerpo técnico. La lista de semanas se guarda en Supabase (temporada 2026-2027) y los archivos en su almacén de ficheros.",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Estado de la temporada", es: "Una línea: «0 de N semanas con partido jugado tienen convocatoria, horario y plan», con la base entre paréntesis; «¿Cómo se reconocen?» explica la regla del nombre del archivo." },
+          { que: "Semanas en el móvil", es: "En el móvil la tira de semanas es una rejilla de 8 columnas que se ve entera; cada casilla abre su semana." },
+          { que: "Plan de partido", es: "Si no hay plan en la app, el botón dice «Hacer el de la Jnº en la app»; si lo hay, «Abrir» y «en la plataforma»." },
+          { que: "+N más en esa semana", es: "En el archivo, una semana con varios archivos enseña el último y «+N más» para abrirla." },
+        ],
+      },
       {
         titulo: "Lo nuevo (06/12/2026)",
         filas: [
@@ -7077,7 +7270,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Dos personas subiendo a la vez no se pisan: viaja sólo el cambio, no la temporada entera.",
       "La lectura se renueva sola: ya no hay botón «Actualizar». En el buscador (Ctrl+K) sale con «repositorio» o «general».",
     ],
-    revisada: "2026-12-06",
+    revisada: "2026-12-11",
   },
 
   /* ==================== IDENTIDAD EN EL CAMPO (12/11/2026) ==================== */
@@ -7330,8 +7523,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Calendario del club",
     resumen: "El mes del equipo en un sitio: partidos, viajes, sesiones, eventos del staff y documentos del Área General.",
     origen: "Partidos: calendario de BeSoccer. Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Documentos con nombre", es: "Cada PDF subido ese día sale con su nombre y se abre al tocarlo; más de dos, «+n PDF»", cuenta: "documentos subidos del Área General" },
+          { que: "Sesión: tareas y minutos", es: "La casilla de la sesión dice siempre «n tareas · m'», y sólo «n tareas» si la hoja no tiene minutos", cuenta: "hoja de microciclos" },
+          { que: "Viaje propuesto", es: "El viaje con el horario que propone Desplazamiento, sin guardar, va con borde discontinuo y la palabra «propuesta», con salida y llegada", cuenta: "/desplazamiento (viajeVacio)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026): revisión con los expertos",
         filas: [
@@ -7452,8 +7653,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Contenidos de la semana",
     resumen: "Cada día de entreno con su MD, sus minutos y sus contenidos, y la carga del mes contra el anterior.",
     origen: "Hoja de microciclos, una fila por tarea (la misma de /microcycles): lo hecho, de la copia del Apps Script; lo planificado que aún no está en ella, de la hoja publicada (la fuente común de las pantallas de planificación). Hora, lado y resultado del partido: calendario de BeSoccer.",
-    revisada: "2026-12-05",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Subtítulo con la base", es: "Una sola frase: contra qué se compara («Comparado con los días 1-N de cada mes: X entrenos con minutos frente a Y · tendencia»); sin comparación no sale" },
+          { que: "Días sin minutos", es: "Si la hoja no tiene minutos, la casilla lista las tareas con su fase («V-T1 Partido Condicionado · Ofensiva»), como /microcycles", cuenta: "hoja de microciclos" },
+        ],
+      },
       {
         titulo: "Lo nuevo (05/12/2026): revisión con los expertos",
         filas: [
@@ -8385,6 +8593,15 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "La hoja de registro de tareas (la misma que leen Microciclos, el microciclo de ABP y Data análisis) y el calendario del Castilla que baja de BeSoccer el ordenador del club. Los equipos del día salen de Jugadores sesión y del análisis de entrenamiento.",
     revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Carencia del micro anterior", es: "Aviso ámbar con lo que le faltó al último micro en defensa y transiciones y cuántas tareas de eso tiene de media un micro anterior", cuenta: "Registro de tareas, sin el partido; base = micros anteriores con tareas (lib/microciclo/carencia.ts), la misma que /microcycles" },
+          { que: "Copia y paso 2 plegados", es: "\"Lo que se copia del micro N\" y \"Así empieza el paso 2\" salen cerrados con un resumen; el MD-4 y el MD-3 avisan \"+ añadir una tarea de defensa o transición\" si el micro copiado no tiene ninguna" },
+          { que: "Botón Crear al pie", es: "En el ordenador, \"Crear el microciclo\" y los atajos van al pie del editor; en el móvil siguen fijos al bajar" },
+          { que: "MD del editor", es: "El segundo día tras el partido sale MD+2, igual que en los calendarios (antes MD-6)", cuenta: "mdDelCalendario" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026): repaso de los jueces",
         filas: [

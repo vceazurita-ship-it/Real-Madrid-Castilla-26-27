@@ -3426,7 +3426,14 @@ export default function PizarraAbpPage() {
                               ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con ${jugadores} ${jugadores === 1 ? "jugador" : "jugadores"}, sus flechas y sus consignas`
                               : "jugadores, flechas y consignas";
 
-                            return `Trae ${cuanto} de ${de}${delOnce.length > 0 ? ", con el once de la pizarra táctica ya puesto" : ""}.`;
+                            /* 11/12/2026 (jueces): «Trae 10 diapositivas» y debajo se listaban 9: se dice de dónde sale la diferencia. */
+                            const enBlanco = tablero?.slides.length ?? 0;
+                            const diferencia =
+                              conFichas.length && enBlanco && conFichas.length !== enBlanco
+                                ? ` (la lista de abajo es la plantilla en blanco, con ${enBlanco}; al copiar quedan las ${conFichas.length} de ${n ? `la J${n[1].padStart(2, "0")}` : "esa jornada"})`
+                                : "";
+
+                            return `Trae ${cuanto} de ${de}${delOnce.length > 0 ? ", con el once de la pizarra táctica ya puesto" : ""}${diferencia}.`;
                           })()
                         : "Coloca con lo aprendido o pincha un hueco del campo."}
                       {/* 16/11/2026 (jueces, ronda 18): las consignas que se ven ahora

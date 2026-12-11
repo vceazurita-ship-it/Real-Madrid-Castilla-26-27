@@ -33,14 +33,11 @@ import {
   Target,
   User,
   Wrench,
-  PenTool,
   Bus,
   Clapperboard,
   Magnet,
   Goal,
   Star,
-  Users,
-  Swords,
   CalendarDays,
   UsersRound,
   type LucideIcon,
@@ -116,23 +113,22 @@ function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number
   if (faltan === 0 || desde === 0) {
     return {
       rotulo: "Día de partido",
-      atajos: [
-        { href: "/pizarra-tactica", titulo: "Pizarra táctica", desc: "El once y el banquillo", icono: PenTool, completa: true },
-        { href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus },
-      ],
+      /* 11/12/2026 (fútbol): la pizarra ya está en la tarjeta del partido; aquí sólo lo que no está allí. */
+      atajos: [{ href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus }],
     };
   }
 
   if (proximo && faltan === 1) {
-    const llaves = { equipo: proximo.rival, id: "" };
-
+    /*
+     * 11/12/2026 (fútbol y marketing: «Atajos repite la tarjeta del partido»):
+     * la ficha del rival y la pizarra ya están en la tarjeta; aquí, el viaje
+     * y lo de todos los días (sesión, coding y análisis de datos).
+     */
     return {
       rotulo: `MD-1 · ${proximo.rival}`,
       atajos: [
-        { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: UsersRound },
-        { href: conRivalEnUrl("/rivals", llaves), titulo: "Ficha del rival", desc: `La plantilla y el once probable de ${proximo.rival}`, icono: Users },
-        { href: "/pizarra-tactica", titulo: "Pizarra táctica", desc: "El once y el banquillo", icono: PenTool, completa: true },
         { href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus },
+        { href: "/jugadores-sesion", titulo: "Sesión de hoy", desc: "Equipos de cada tarea del día", icono: UsersRound },
       ],
     };
   }
@@ -154,11 +150,10 @@ function momentoDeHoy(partidos: Parameters<typeof alrededorDe>[0], ahora: number
 
     return {
       rotulo: `MD-${faltan} · ${proximo.rival}`,
+      /* 11/12/2026 (fútbol): ficha del rival, duelos y microciclo ABP ya están en la tarjeta del partido. */
       atajos: [
-        { href: conRivalEnUrl("/rivals", llaves), titulo: "Ficha del rival", desc: `La plantilla y el once probable de ${proximo.rival}`, icono: Users },
-        { href: conRivalEnUrl("/duelos", llaves), titulo: "Duelos", desc: "Nuestro once contra el suyo", icono: Swords },
         { href: conRivalEnUrl("/scout-rival-individual", llaves), titulo: "Sus jugadores en vídeo", desc: `Los vídeos de los jugadores de ${proximo.rival}`, icono: Clapperboard },
-        { href: "/abp-microciclo", titulo: "Microciclo ABP", desc: "Qué se trabaja cada día a balón parado", icono: Target },
+        { href: "/desplazamiento", titulo: "Viaje", desc: "Horario y desplazamiento", icono: Bus },
       ],
     };
   }

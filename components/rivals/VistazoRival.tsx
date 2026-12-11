@@ -82,12 +82,22 @@ function Casilla({
 }
 
 /** La cifra de un aspecto de Wyscout con su unidad: «47,3 %», «11,2». */
-function cifraAspecto(valor: number, unidad: string) {
+function cifraAspecto(valor: number, unidad: string, decimales = unidad === "entero" ? 0 : 1) {
   if (!Number.isFinite(valor)) return "";
   /* Con el menos tipográfico (27/11/2026, ronda 10, fútbol): «Goles − xG −0,8», no «-0,8». */
-  const texto = valor.toLocaleString("es-ES", { maximumFractionDigits: unidad === "entero" ? 0 : 1 }).replace(/^-/, "−");
+  const texto = valor.toLocaleString("es-ES", { maximumFractionDigits: decimales }).replace(/^-/, "−");
 
   return unidad === "porcentaje" ? `${texto} %` : unidad === "minutos" ? `${texto}′` : texto;
+}
+
+/*
+| 11/12/2026 (jueces): «xG por remate: 0,1 · mediana 0,1 · 4.º de 20» no
+| distinguía nada. Si la cifra y la mediana se escriben igual con un decimal
+| pero no son iguales, las dos van con dos (0,14 frente a 0,12).
+*/
+function decimalesFila(f: { valor: number; mediana: number; unidad: string }) {
+  if (f.unidad === "entero") return 0;
+  return cifraAspecto(f.valor, f.unidad) === cifraAspecto(f.mediana, f.unidad) && Math.abs(f.valor - f.mediana) >= 0.005 ? 2 : 1;
 }
 
 /*
@@ -831,10 +841,10 @@ export function VistazoRival({
                             {nombreDeFila(a.aspecto, f.nombre)}
                             {/ppda/i.test(f.nombre) && f.proveedor === "Opta" ? " de Opta" : ""}
                             {/* Dicho la vez que sale (27/11/2026, ronda 9, fútbol). */}
-                            {/ppda/i.test(f.nombre) ? " (pases que deja dar antes de presionar; menos es más presión)" : ""}: <b className="font-semibold text-white/85">{cifraAspecto(f.valor, f.unidad)}</b>
+                            {/ppda/i.test(f.nombre) ? " (pases que deja dar antes de presionar; menos es más presión)" : ""}: <b className="font-semibold text-white/85">{cifraAspecto(f.valor, f.unidad, decimalesFila(f))}</b>
                             {porPartido(f.nombre, f.unidad)}
                             {/* El sentido, si menos es mejor (17/11/2026, jueces de análisis: «pérdidas 120,5» no decía hacia dónde). */}
-                            {!/ppda/i.test(f.nombre) && ((f.valor > f.mediana && f.percentil < 50) || (f.valor < f.mediana && f.percentil > 50)) ? " (menos es mejor)" : ""} · mediana {cifraAspecto(f.mediana, f.unidad)}
+                            {!/ppda/i.test(f.nombre) && ((f.valor > f.mediana && f.percentil < 50) || (f.valor < f.mediana && f.percentil > 50)) ? " (menos es mejor)" : ""} · mediana {cifraAspecto(f.mediana, f.unidad, decimalesFila(f))}
                             {equipos > 0 ? ` · ${puestoDeFila(f, equipos)}.º de ${f.de ?? equipos}` : ""}
                             {/* La base y el proveedor (16/11/2026, jueces de fútbol): «25 de 56 en 12 partidos», «Opta». */}
                             {esFilaGoles(f.nombre)

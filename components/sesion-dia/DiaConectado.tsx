@@ -71,6 +71,7 @@ export function DiaConectado({
   propuestas = [],
   onAcepta,
   onAceptaTodas,
+  pasado = false,
 }: {
   fecha: string;
   plan: TareaPlan[];
@@ -82,6 +83,8 @@ export function DiaConectado({
   propuestas?: Propuesta[];
   onAcepta?: (p: Propuesta) => void;
   onAceptaTodas?: () => void;
+  /** 11/12/2026 (jueces): el día ya pasó; sin equipos no se ofrece «Hacer los equipos». */
+  pasado?: boolean;
 }) {
   const enlace = sesion ? enlaza(sesion.tareas, plan) : [];
   const tareaDe = (k: number) => {
@@ -134,8 +137,17 @@ export function DiaConectado({
   /* Sin nada que contar no se dibuja la caja: sólo la fila con los accesos. */
   const vacio = soloLectura ? plan.length === 0 : !hayAlgo && propuestas.length === 0;
 
+  /*
+  | 11/12/2026 (jueces): un día ya pasado sin equipos no ofrece «Hacer los
+  | equipos»: si hay análisis o sesión de entreno, «Analizar el entreno»; si
+  | no, ningún botón.
+  */
   const accion = !sesion
-    ? { href: enlaceSesion(fecha), texto: "Hacer los equipos", Icono: Users }
+    ? pasado
+      ? entreno?.sesion || entreno?.analisis
+        ? { href: enlaceAnalisis(fecha), texto: analizado ? "Ver el análisis" : "Analizar el entreno", Icono: ClipboardCheck }
+        : null
+      : { href: enlaceSesion(fecha), texto: "Hacer los equipos", Icono: Users }
     : !analizado
       ? { href: enlaceAnalisis(fecha), texto: "Analizar el entreno", Icono: ClipboardCheck }
       : { href: enlaceAnalisis(fecha), texto: "Ver el análisis", Icono: ClipboardCheck };
@@ -161,7 +173,7 @@ export function DiaConectado({
         ) : null}
         <span className="flex-1" />
         {soloLectura ? (
-          /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? (
+          accion && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? (
             <Link
               href={accion.href}
               className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-2.5 py-1 text-[11px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"

@@ -2811,6 +2811,10 @@ export default function DesplazamientoPage() {
                       texto="Análisis de sus goles"
                       className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/25 hover:text-white max-sm:min-h-[44px]"
                     />
+                    {/* 11/12/2026 (jueces): su once contra el nuestro, puesto a puesto, como en el editor del micro. */}
+                    <Link href={`/duelos?equipo=${encodeURIComponent(jornada?.equipo || partido.opponent)}`}>
+                      <Button icon={ShieldHalf}>Duelos · su once</Button>
+                    </Link>
 
                     {/* 20/11/2026 (marketing): seis botones en una fila saturaban; el resto en «Más del rival». */}
                     <details className="group relative">
@@ -2834,7 +2838,7 @@ export default function DesplazamientoPage() {
                       <Button icon={ShieldHalf}>Su plantilla</Button>
                     </Link>
                     {/* 10/12/2026 (jueces de marketing): el calendario del mes del partido y la sesión de la víspera (MD-1), que es lo que se busca antes de salir. */}
-                    {/^d{4}-d{2}-d{2}$/.test(partido.date) ? (
+                    {/^\d{4}-\d{2}-\d{2}$/.test(partido.date) ? (
                       <>
                         <Link href={`/calendar_general?mes=${partido.date.slice(0, 7)}`}>
                           <Button icon={ClipboardList}>Calendario del mes</Button>
@@ -2974,7 +2978,8 @@ export default function DesplazamientoPage() {
                         <LineaDelDia
                           viaje={viaje}
                           propuesta={!guardado}
-                          faltaSalida={!enCasa && !salidaDelViaje(viaje) ? `Salida desde ${(viaje.origen || "Valdebebas").split(",")[0].trim()} · falta el tiempo de viaje` : ""}
+                          /* 11/12/2026 (jueces de fútbol): la cita sin hora es un dato por poner; sólo la ve el administrador, junto a «N datos por poner». */
+                          faltaSalida={admin === true && !enCasa && !salidaDelViaje(viaje) ? `Salida desde ${(viaje.origen || "Valdebebas").split(",")[0].trim()} · falta el tiempo de viaje` : ""}
                         />
                       </div>
                     );

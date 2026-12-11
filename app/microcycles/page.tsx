@@ -27,6 +27,7 @@ import { enlaza, nombreVisible, planDeRegistro, propuestasDeLaSesion, sesionDeFe
 import type { LucideIcon } from "lucide-react";
 import { nombreCorto as nombreCortoEquipo } from "@/lib/abp/informe-graficos";
 import { esFilaDePartido, etiquetaMicro, fechaIsoDeHoja, rivalDelMicro, separaSemanas, tipoDeTareaUnificado } from "@/lib/microciclo/cuenta";
+import { carenciaDelMicro, FASES_CANON, textoBaseCarencia } from "@/lib/microciclo/carencia";
 import { fechasDePartido, mdDelCalendario, microDeHoy as microDeHoyComun } from "@/lib/microciclo/semana-de-hoy";
 import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, horaDelCalendarioLocal } from "@/lib/castilla/calendario";
@@ -1509,12 +1510,7 @@ export default function Page() {
         : []),
     ];
     const claves = [...cuenta.keys()];
-    const canon = [
-      { nombre: "organización ofensiva", re: /^(fase\s+)?(organizaci[oó]n\s+)?ofens|^ataque/i },
-      { nombre: "organización defensiva", re: /^(fase\s+)?(organizaci[oó]n\s+)?defens|^defensa/i },
-      { nombre: "transición ofensiva", re: /^tr(ansici[oó]n)?\.?\s*ofens/i },
-      { nombre: "transición defensiva", re: /^tr(ansici[oó]n)?\.?\s*defens/i },
-    ];
+    const canon = FASES_CANON;
     const faltan = claves.length ? canon.filter((c) => !claves.some((k) => c.re.test(k))).map((c) => c.nombre) : [];
 
     /*
@@ -1522,20 +1518,16 @@ export default function Page() {
     | que falta, cuántas tareas de ella tiene de media un micro de la temporada
     | (los demás micros, sin el partido): «media 2,1 en 21 micros».
     */
-    const reFalta = canon.filter((c) => faltan.includes(c.nombre)).map((c) => c.re);
-    const porMicro = new Map<number, number>();
-
-    if (micro !== "ALL" && reFalta.length) {
-      for (const r of rows) {
-        if (String(r.micro) === micro || esFilaDePartido(r)) continue;
-        const partes = String(r.fase ?? "").split(/[,;/+]|\sy\s/).map((s) => s.trim()).filter(Boolean);
-        const peso = partes.length ? 1 / partes.length : 0;
-
-        porMicro.set(r.micro, (porMicro.get(r.micro) ?? 0) + partes.filter((p) => reFalta.some((re) => re.test(p))).length * peso);
-      }
-    }
-
-    const baseFaltan = porMicro.size >= 3 ? { media: [...porMicro.values()].reduce((s, n) => s + n, 0) / porMicro.size, micros: porMicro.size } : null;
+    /* 11/12/2026 (jueces): misma base que el editor, de lib/microciclo/carencia (micros anteriores). */
+    const carencia =
+      micro !== "ALL" && faltan.length
+        ? carenciaDelMicro(
+            rows.map((r) => ({ micro: Number(r.micro), fase: r.fase, partido: esFilaDePartido(r) })),
+            Number(micro),
+            faltan,
+          )
+        : null;
+    const baseFaltan = carencia && carencia.media !== null ? { media: carencia.media, micros: carencia.micros } : null;
 
     return { datos, global, sinFase, total: work.length, conFase, enAnillo: datos.reduce((s, d) => s + d.valor, 0), faltan, baseFaltan, principal: lista[0] ?? null };
   }, [work, rows, micro]);
@@ -2164,7 +2156,7 @@ export default function Page() {
     const corto = faltanCorto(repartoFases.faltan);
 
     if (!corto) return "";
-    const base = `0 de ${repartoFases.total} tareas${repartoFases.baseFaltan ? `; media ${fmt1(repartoFases.baseFaltan.media)} por micro en ${repartoFases.baseFaltan.micros}` : ""}`;
+    const base = `0 de ${repartoFases.total} tareas${repartoFases.baseFaltan ? `; ${textoBaseCarencia(repartoFases.baseFaltan)}` : ""}`;
     const nuestro = partidoDelMicro ? comoNuestro(partidoDelMicro.p) : null;
     const resultado =
       nuestro?.jugado && nuestro.golesFavor !== null && nuestro.golesContra !== null
@@ -2898,6 +2890,7 @@ export default function Page() {
                               entreno={entrenos[d.fecha]}
                               micro={d.plan[0]?.micro}
                               propuestas={propuestasDeLaSesion(equipos, d.plan)}
+                              pasado={Boolean(hoy) && d.fecha < isoLocal(hoy as Date)}
                             />
                           </div>
                         );
@@ -3365,7 +3358,7 @@ export default function Page() {
                     }
                     subtitle={`${
                       repartoFases.faltan.length
-                        ? `0 de ${repartoFases.total} tareas en ${repartoFases.faltan.join(", ")}${repartoFases.baseFaltan ? ` (media ${fmt1(repartoFases.baseFaltan.media)} por micro en ${repartoFases.baseFaltan.micros})` : ""} · `
+                        ? `0 de ${repartoFases.total} tareas en ${repartoFases.faltan.join(", ")}${repartoFases.baseFaltan ? ` (${textoBaseCarencia(repartoFases.baseFaltan)})` : ""} · `
                         : ""
                     }${
                       repartoFases.global > 0

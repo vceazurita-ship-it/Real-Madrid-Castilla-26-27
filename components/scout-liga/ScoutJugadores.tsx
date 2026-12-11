@@ -166,6 +166,22 @@ export function ScoutJugadores() {
     return scout && columnas.length ? notasDeOrden(scout.fichas, columnas, menos) : null;
   }, [scout, ordenUrl, menos]);
 
+  /*
+   * ?jugador= y ?equipo= (11/12/2026, jueces del Buscador: «la ficha lleva a
+   * /scout-liga sin el jugador elegido»): se abre su ficha al llegar, durante
+   * el render y una sola vez por enlace (como ?puesto=).
+   */
+  const jugadorUrl = useParametroUrl("jugador");
+  const equipoUrl = useParametroUrl("equipo");
+  const [jugadorVisto, setJugadorVisto] = useState("");
+  if (scout && jugadorUrl && jugadorUrl !== jugadorVisto) {
+    setJugadorVisto(jugadorUrl);
+    const llano = (x: string) => x.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").trim();
+    const delNombre = scout.fichas.filter((f) => llano(f.nombre) === llano(jugadorUrl));
+    const f = delNombre.find((x) => equipoUrl && [x.equipo.nombre, x.equipo.nombreWy, x.equipo.nombreOpta].some((n) => n && llano(n) === llano(equipoUrl))) ?? delNombre[0];
+    if (f) setAbierto(f.id);
+  }
+
   const alertas = useMemo(() => (scout ? alertasJugadores(scout.fichas, filtros) : []), [scout, filtros]);
   const visibles = useMemo(() => (scout ? filtra(scout.fichas, filtros) : []), [scout, filtros]);
 

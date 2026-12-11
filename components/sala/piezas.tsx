@@ -783,7 +783,8 @@ export function Alertas({ lista, p, final = false }: { lista: Alerta[]; p: Parti
       </span>
     ) : null;
   return (
-    <Panel titulo={final ? "Lo que pasó" : "Lo que está pasando"} detalle={final ? (p.nuestro ? "Lo que se salió de lo normal en el partido. Verde, bueno para nosotros; naranja, malo." : "Lo que se salió de lo normal en el partido, frente a lo que suele hacer cada uno.") : p.nuestro ? "Verde, bueno para nosotros; naranja, a vigilar. Se recalcula a cada minuto." : "Lo que se sale de lo normal en el partido. Se recalcula a cada minuto."}>
+    /* 11/12/2026 (fútbol): «amenaza» se define la primera vez que sale, con el texto del bloque Jugadores. */
+    <Panel titulo={final ? "Lo que pasó" : "Lo que está pasando"} detalle={`${final ? (p.nuestro ? "Lo que se salió de lo normal en el partido. Verde, bueno para nosotros; naranja, malo." : "Lo que se salió de lo normal en el partido, frente a lo que suele hacer cada uno.") : p.nuestro ? "Verde, bueno para nosotros; naranja, a vigilar. Se recalcula a cada minuto." : "Lo que se sale de lo normal en el partido. Se recalcula a cada minuto."}${lista.some((a) => /amenaza/i.test(`${a.titulo} ${a.texto}`)) ? " Amenaza = goles esperados de sus remates + valor de sus demás acciones (xPV, de Opta)." : ""}`}>
       {!principal && (
         <p className="py-6 text-center text-[14px]" style={{ color: S.tenue }}>
           Nada fuera de lo normal todavía.

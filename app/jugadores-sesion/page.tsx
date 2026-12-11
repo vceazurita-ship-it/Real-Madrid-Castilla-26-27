@@ -4274,7 +4274,7 @@ export default function JugadoresSesionPage() {
                     onCambia={setVista}
                     opciones={[
                       { clave: "equipos", label: "Equipos", icono: UsersRound },
-                      { clave: "diapositivas", label: "Diapositivas", icono: Expand, cuenta: sesion.tareas.length },
+                      { clave: "diapositivas", label: "Diapositivas", corto: "Diapos", icono: Expand, cuenta: sesion.tareas.length },
                       { clave: "plantilla", label: "Plantilla del día", corto: "Plantilla", icono: Repeat2, cuenta: sesion.jugadores.length },
                     ]}
                   />
@@ -5064,6 +5064,12 @@ export default function JugadoresSesionPage() {
                         <span>{tarea.equipos.map((e) => `${e.nombre || "Equipo"} ${(reparto?.porEquipo[e.id] ?? []).length}`).join(" · ")}</span>
                       </p>
                     )}
+                    {/* 11/12/2026 (jueces de fútbol): la leyenda de las barras de cada equipo («DEF 4/4 · MED 4/4,5»). */}
+                    {enTarea > 0 && tarea.equipos.length > 1 ? (
+                      <p className="mb-2 text-[11px] text-white/50">
+                        En cada equipo, <span className="font-semibold text-white/65">DEF · MED · EXT · DEL n/m</span>: jugadores de esa línea / los que le tocarían en un reparto equilibrado.
+                      </p>
+                    ) : null}
                     <div
                       className="grid min-w-0 gap-3"
                       style={{

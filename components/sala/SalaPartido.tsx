@@ -590,7 +590,7 @@ export function SalaPartido() {
     if (!partido?.nuestro || !conPlan) return null;
     const duelos = duelosCruzados(partido, tVista, habYo, habEl, previstos.duelos);
     const tend = habYo || habEl ? tendencia(partido, tVista, habYo, habEl) : null;
-    return { duelos, tend, mirada: conclusiones(partido, tVista, plan?.cruces ?? [], duelos, tend) };
+    return { duelos, tend, mirada: conclusiones(partido, tVista, plan?.cruces ?? [], duelos, tend, Math.min(habYo?.n ?? 99, habEl?.n ?? 99) < 99 ? Math.min(habYo?.n ?? 99, habEl?.n ?? 99) : undefined) };
   }, [partido, conPlan, tVista, habYo, habEl, previstos.duelos, plan]);
 
   /* La fila «Ir a»: los bloques que hay (Duelos, Tendencia y Plan sólo en partidos del Castilla, y cuando llegan sus datos). */
@@ -1040,15 +1040,34 @@ export function SalaPartido() {
           }
           if (!enlaces.length) return null;
           return (
-            /* 05/12/2026 (jueces a 390 px: «Infor…» cortado): en el móvil, dos filas que se deslizan juntas, con el difuminado de .sala-desliza en el borde. */
-            /* 07/12/2026 (jueces): con la flecha de FilaDesliza mientras quede algo a la derecha. */
-            <FilaDesliza etiqueta="A un toque" fuera="-mx-3 mt-2 sm:mx-0" className="grid min-w-0 auto-cols-max grid-flow-col grid-rows-2 items-center gap-1.5 overflow-x-auto px-3 pb-1 pr-12 sm:flex sm:flex-wrap sm:px-0 sm:pr-0">
-              {enlaces.map((x) => (
+            /*
+             * 11/12/2026 (análisis y marketing: «ocho enlaces en dos filas antes del marcador», «se cortan con
+             * una flecha»): cuatro a la vista (análisis, plan, ficha, ABP) y el resto en «Más», todo partido en
+             * líneas, sin desplazamiento lateral.
+             */
+            (() => {
+              const primero = (x: Enlace) => /^(Análisis del partido|Plan de partido|Ficha de |ABP de |Plantilla de )/.test(x.texto);
+              const vista = [...enlaces.filter(primero), ...enlaces.filter((x) => !primero(x))].slice(0, 4);
+              const mas = enlaces.filter((x) => !vista.includes(x));
+              const pastilla = (x: Enlace) => (
                 <Link key={x.href} href={x.href} className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave, background: "rgba(255,255,255,0.03)" }}>
                   <ArrowUpRight size={13} aria-hidden style={{ color: S.oro }} /> {x.texto}
                 </Link>
-              ))}
-            </FilaDesliza>
+              );
+              return (
+                <nav aria-label="A un toque" className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 pr-10 sm:pr-0">
+                  {vista.map(pastilla)}
+                  {mas.length > 0 && (
+                    <details className="group min-w-0 open:w-full">
+                      <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center gap-1 rounded-full px-3 py-1 text-[12px] font-semibold [&::-webkit-details-marker]:hidden" style={{ border: `1px solid ${S.borde}`, color: S.texto, background: "rgba(255,255,255,0.06)" }}>
+                        Más ({mas.length}) <span aria-hidden className="transition group-open:rotate-90">›</span>
+                      </summary>
+                      <span className="mt-1.5 flex w-full flex-wrap gap-1.5">{mas.map(pastilla)}</span>
+                    </details>
+                  )}
+                </nav>
+              );
+            })()
           );
         })()}
 
@@ -1144,7 +1163,8 @@ export function SalaPartido() {
             {paneles && (
               /* 30/11/2026 (jueces a 390 px): el «⋮» flotante (abajo a la derecha) tapaba el último bloque; en el móvil la fila deja su hueco a la derecha. */
               /* 07/12/2026 (jueces a 390 px: «se corta sin aviso»): flecha en el borde mientras quede algo y la pestaña vista, siempre a la vista. */
-              <FilaDesliza etiqueta="Ir a" fuera="mx-auto max-w-[1600px]" derecha={40} activo={bloqueVisto} className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-2 pl-3 pr-24 sm:px-6">
+              /* 11/12/2026 (jueces a 390 px: «la barra de pestañas queda recortada»): en el móvil se parte en líneas y se ven todas; desde sm, una fila. */
+              <FilaDesliza etiqueta="Ir a" fuera="mx-auto max-w-[1600px]" derecha={40} activo={bloqueVisto} className="flex min-w-0 flex-wrap items-center gap-1 pb-2 pl-3 pr-12 sm:flex-nowrap sm:gap-1.5 sm:overflow-x-auto sm:px-6">
                 {irA.map(([id, texto]) => {
                   const activo = bloqueVisto === id;
                   return (
@@ -1156,7 +1176,7 @@ export function SalaPartido() {
                       onClick={() => {
                         const el = document.getElementById(id);
                         if (el instanceof HTMLDetailsElement) el.open = true;
-                      }} className="inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1 text-[14px] font-semibold" style={{ border: `1px solid ${activo ? "rgba(233,196,106,0.8)" : S.borde}`, color: activo ? S.texto : S.suave, background: activo ? "rgba(233,196,106,0.16)" : "rgba(255,255,255,0.03)" }}>
+                      }} className="inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold sm:px-3.5 sm:text-[14px]" style={{ border: `1px solid ${activo ? "rgba(233,196,106,0.8)" : S.borde}`, color: activo ? S.texto : S.suave, background: activo ? "rgba(233,196,106,0.16)" : "rgba(255,255,255,0.03)" }}>
                       {texto}
                     </a>
                   );

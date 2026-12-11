@@ -821,9 +821,11 @@ export default function ListaAlertas({
            semana y en el aviso «Revisar y reactivar»; tocar uno en la línea abre esto y resalta su tarjeta. */
         <details className="group pt-1 @3xl:col-span-2 @6xl:col-span-3">
           {/* 06/12/2026 (fútbol, segunda vuelta): con su triángulo, para que se vea que se despliega (el `flex` quitaba el del navegador). */}
-          <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1.5 rounded-xl px-2 py-2 text-[13px] text-white/60 transition hover:text-white [&::-webkit-details-marker]:hidden">
+          {/* 11/12/2026 (jueces: «repite las tarjetas de la semana»): ya no se anuncia como otra lista, sino como lo que añade —editar texto y destinatarios, y los enlaces del partido—; botón con su contador. */}
+          <summary className="inline-flex min-h-10 cursor-pointer select-none list-none items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3.5 py-2 text-[13px] font-semibold text-white/75 transition hover:text-white [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
-            {`Silenciadas (${silenciadas.length}) · sus tarjetas, con «Reactivar» y los enlaces del partido`}
+            {`Editar las silenciadas (${silenciadas.length})`}
+            <span className="font-medium text-white/55">· texto, a quién va y enlaces del partido</span>
           </summary>
 
           {/* Agrupadas por partido (10/11/2026, análisis), ya en orden de salida. */}
@@ -887,9 +889,12 @@ export default function ListaAlertas({
           {/* 30/10/2026: el porqué y cuáles, en el propio título plegado; sin
               abrirlo, «Caducadas (1)» parecía un error. */}
           {/* 10/11/2026: «Caducadas (1)» y, en cada tarjeta, su fecha y «Editar y ponerle fecha»; la explicación larga sobraba. */}
-          <summary className="cursor-pointer select-none rounded-xl px-2 py-2 text-[13px] leading-relaxed text-white/60 transition hover:text-white">
-            <b className="font-semibold text-white/80">{archivoCaducadas ? `Archivo (${caducadas.length})` : `Caducadas (${caducadas.length})`}</b>
-            {" · "}
+          {/* 11/12/2026 (jueces): el mismo icono que «Silenciadas» y el contador en un botón; la acción, dicha. */}
+          <summary className="flex cursor-pointer select-none list-none flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl px-2 py-2 text-[13px] leading-relaxed text-white/60 transition hover:text-white [&::-webkit-details-marker]:hidden">
+            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3.5 font-semibold text-white/80">
+              <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+              {archivoCaducadas ? `Archivo (${caducadas.length}) · darle fecha nueva` : `Caducadas (${caducadas.length})`}
+            </span>
             {caducadas
               .map((a) => `«${tituloLegible(sinPrefijo(a.titulo))}»${fechaValida(a.ultimoEnvio) ? ` (salió el ${fechaDeSalida(a.ultimoEnvio)})` : ""}`)
               .join(", ")}

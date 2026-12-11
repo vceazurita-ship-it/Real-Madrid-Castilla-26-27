@@ -28,7 +28,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { MEJOR, ORO, PEOR } from "@/components/data/graficas";
 import Link from "next/link";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
-import { useEstrecho, useParametro } from "@/components/condicional/utiles";
+import { basePerdidas, useEstrecho, useParametro } from "@/components/condicional/utiles";
 import { enlaceConPartido } from "@/lib/post-partido";
 import { fmt, nombresCortos, type PartidoCondicional } from "@/lib/condicional";
 
@@ -141,6 +141,13 @@ const enMinuto = (s: Secuencia) => `${s.minuto + 1}′`;
 /* «sigue» = acaba porque la jugada pasa a otra fase con el mismo dueño (p. ej. tras perder → defensa organizada). */
 const textoFin = (s: Secuencia) => (s.desenlace === "sigue" ? (["ataqueOrg", "transOf", "abpOf"].includes(s.fase) ? "Seguimos con balón" : "Seguimos sin balón") : (DESENLACE[s.desenlace]?.t ?? s.desenlace));
 const malo = (s: Secuencia) => Boolean(DESENLACE[s.desenlace]?.malo);
+/* 11/12/2026 (jueces: «añadir sentido a cada desenlace del reparto»): más o menos es mejor. */
+const sentidoFin = (t: string) => {
+  const d = Object.values(DESENLACE).find((x) => x.t === t);
+  if (d?.bueno || t === "Seguimos con balón") return "más, mejor";
+  if (d?.malo || t === "Seguimos sin balón") return "menos, mejor";
+  return "";
+};
 
 /* --------------------------------- el campo -------------------------------- */
 
@@ -600,14 +607,34 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   const robDos = tpDos.filter((x) => x[4] != null).length;
   const robMenos = perdTp.filter((x) => x[5].length < 2 && x[4] != null).length;
   const buenas = lista.filter((x) => DESENLACE[x.desenlace]?.bueno).length;
+  const J = p.jornada != null ? `J${p.jornada}` : "este partido";
   const objetivo =
     unaFase === "transDef" && perdTp.length
-      ? `Hoy ${tpDos.length} de ${perdTp.length} pérdidas (${pc(tpDos.length, perdTp.length)} %) con 2 o más encima en 5 s; con 2 o más robamos en 8 s el ${pc(robDos, tpDos.length)} % (${robDos} de ${tpDos.length}), con menos el ${pc(robMenos, tpMenos)} % (${robMenos} de ${tpMenos}): ${pc(robDos, tpDos.length) > pc(robMenos, tpMenos) ? "subir las pérdidas con 2 o más encima" : "ir 2 o más no está dando más robos: revisar cómo se llega"}.${unSolo ? " Un partido: tendencia." : ""}`
+      ? /* 11/12/2026 (jueces: «subir las pérdidas con 2 o más encima» no da cifra): el objetivo en %, con su fuente y su muestra. */
+        `Objetivo: ≥ ${pc(tpDos.length, perdTp.length)} % de las pérdidas con 2 o más encima en 5 s (${J}: ${tpDos.length} de ${perdTp.length}). Con 2 o más robamos en 8 s el ${pc(robDos, tpDos.length)} % (${robDos} de ${tpDos.length}); con menos, el ${pc(robMenos, tpMenos)} % (${robMenos} de ${tpMenos})${Math.min(tpDos.length, tpMenos) < 25 ? ": menos de 25 en un lado, tendencia" : ""}. ${pc(robDos, tpDos.length) > pc(robMenos, tpMenos) ? "Ir 2 o más da más robos: sostenerlo." : "Ir 2 o más no está dando más robos: revisar cómo se llega."}${unSolo ? " Un partido: tendencia." : ""}`
       : lista.length
         ? `Hoy ${buenas} de ${lista.length} con buen final (${pc(buenas, lista.length)} %): subir ese porcentaje.${unSolo ? " Un partido: tendencia." : ""}`
         : "";
   const desenlaces = [...new Set(todas.filter((x) => fases.has(x.fase)).map((x) => x.desenlace))];
   const nDudosas = todas.filter((x) => fases.has(x.fase) && x.dudosa).length;
+  const estrecho = useEstrecho(640);
+  /*
+  | 11/12/2026 (jueces: «53, 52 y 51: el titular mezcla tres bases y suena a log»):
+  | el titular, una idea con verbo; las tres cifras, explicadas UNA vez en la nota.
+  */
+  const bp = basePerdidas(p);
+  const notaBase =
+    unaFase === "transDef"
+      ? [
+          `${lista.length + (conDudosas ? 0 : nDudosas)} jugadas tras perder`,
+          !conDudosas && nDudosas ? `${lista.length} a la vista (${nDudosas === 1 ? "1 dudosa fuera" : `${nDudosas} dudosas fuera`}: Opta y Hudl no coinciden en quién tenía el balón)` : "",
+          bp.nota ? `presión: ${bp.nota}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : !conDudosas && nDudosas > 0
+        ? `${lista.length + nDudosas} jugadas, ${lista.length} a la vista y ${nDudosas} ${nDudosas === 1 ? "dudosa" : "dudosas"} fuera (Opta y Hudl no coinciden en quién tenía el balón)`
+        : "";
 
   return (
     <div className="space-y-4">
@@ -615,18 +642,21 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Jugadas · {todas.length} tramos de balón en juego con el GPS de los nuestros</p>
         <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
-          {faseTxt}: {!conDudosas && nDudosas > 0 ? `${lista.length + nDudosas} jugadas, ${lista.length} a la vista y ${nDudosas} ${nDudosas === 1 ? "dudosa" : "dudosas"} fuera (Opta y Hudl no coinciden en quién tenía el balón)` : `${lista.length} ${lista.length === 1 ? "jugada" : "jugadas"}`}
-          {malas ? `, ${malas} con mal final (${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : ""}.{" "}
-          {top ? (
-            <span className="text-white/70">
-              La más exigente, la del {enMinuto(top)}: {fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador.
-            </span>
-          ) : null}
+          {faseTxt}: {malas ? `${malas} de ${lista.length} acabaron mal (${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : `ninguna de las ${lista.length} acabó mal`}
+          {top ? `; la más cara, la del ${enMinuto(top)} (${fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador)` : ""}.
         </p>
+        {notaBase ? <p className="mt-0.5 text-xs text-white/50">{notaBase}.</p> : null}
+        {/* 11/12/2026 (jueces): en el móvil, plegado tras el titular para que el campo suba. */}
         {unaFase && (
-          <p className="mt-1 text-sm text-white/75">
-            <b className="text-[#C8A96B]">Qué entrenamos:</b> {ENTRENAMOS[unaFase]} {objetivo && <span className="text-white/60">{objetivo}</span>}
-          </p>
+          <details key={estrecho ? "m" : "o"} open={!estrecho} className="group mt-1 text-sm text-white/75 [&_summary::-webkit-details-marker]:hidden">
+            <summary className="cursor-pointer list-none text-[#C8A96B] sm:hidden">
+              <b>Qué entrenamos</b> <span className="group-open:hidden">▾</span>
+              <span className="hidden group-open:inline">▴</span>
+            </summary>
+            <p>
+              <b className="text-[#C8A96B] max-sm:hidden">Qué entrenamos:</b> {ENTRENAMOS[unaFase]} {objetivo && <span className="text-white/60">{objetivo}</span>}
+            </p>
+          </details>
         )}
         {unaFase && (
           <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
@@ -652,8 +682,9 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               /* El final elegido puede no existir en las fases nuevas: se quita para no dejar la lista vacía sin decir por qué. */
               setDesenlace("");
             }}
-            className="min-h-[40px] rounded-lg border bg-[#0B0F14] px-2 text-white"
-            style={{ borderColor: unaFase ? COLOR[unaFase] : "rgba(var(--rmcf-ink-rgb) / .14)" }}
+            /* 11/12/2026 (jueces: «el borde rojo permanente parece un error»): borde neutro y el color de la fase en una franja a la izquierda. */
+            className="min-h-[40px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white"
+            style={{ boxShadow: unaFase ? `inset 4px 0 0 ${COLOR[unaFase]}` : undefined }}
             aria-label="Fase"
             title="Todas las de la fase, dudosas incluidas: cuadra con las pérdidas y robos de «Equipo»"
           >
@@ -778,7 +809,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
                 const d = Object.values(DESENLACE).find((x) => x.t === t);
                 return (
                   <span key={t} className="rounded-full border px-2 py-0.5" style={{ borderColor: `color-mix(in srgb, ${d?.c ?? "#8A94A6"} 40%, transparent)`, color: d?.c ?? undefined }}>
-                    {t}: {n} de {lista.length} ({Math.round((n / lista.length) * 100)} %)
+                    {t}: {n} de {lista.length} ({Math.round((n / lista.length) * 100)} %){sentidoFin(t) ? <span className="text-white/45"> · {sentidoFin(t)}</span> : null}
                   </span>
                 );
               })}
@@ -871,6 +902,12 @@ function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSe
             Ficha de {nombres[top[0][0]]} (quien más carga) →
           </Link>
         )}
+        {/* 11/12/2026 (jueces: «Fettal, con 20′»): con menos de 45′ en el partido, su carga es tendencia. */}
+        {top[0] && (() => {
+          const jg = p.jugadores.find((x) => x.playerId === (doc.jugadores[top[0][0]]?.id ?? top[0][0]));
+          const m = jg?.momentos?.total.min;
+          return m != null && m < 45 ? <span className="text-xs text-[#D95F02]">jugó {fmt(m)}′: tendencia</span> : null;
+        })()}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[

@@ -350,6 +350,8 @@ export function alertasDeData(
       percentil: number;
       valor: number;
       unidad: string;
+      /** ¿Es un «/90»? Entonces la cifra lleva «por 90′» y su total aproximado (11/12/2026, fútbol). */
+      por90: boolean;
       /** De cuántas acciones sale el porcentaje, si lo es (30/10/2026). */
       intentos: number | null;
     } | null = null;
@@ -402,6 +404,7 @@ export function alertasDeData(
           percentil: p,
           valor,
           unidad: metrica.unidad,
+          por90: /\/90\s*$/.test(metrica.columna),
           intentos,
         };
       }
@@ -414,7 +417,8 @@ export function alertasDeData(
       | jugadores de su puesto · 709′ · Wyscout». Fuera el vago «está entre
       | los mejores de su puesto».
       */
-      const v = formatea(mejor.valor, mejor.unidad as never);
+      /* 11/12/2026 (fútbol: «un 1,6 suelto»): un «/90» lleva su unidad y el total que suma en sus minutos. */
+      const v = `${formatea(mejor.valor, mejor.unidad as never)}${mejor.por90 ? " por 90′" : ""}`;
       /* «Acierto en corto % 97,6 %» llevaba el símbolo dos veces. */
       const nombreMetrica = v.includes("%") ? mejor.nombre.replace(/\s*%\s*$/, "") : mejor.nombre;
 
@@ -423,7 +427,9 @@ export function alertasDeData(
       const deCuantos =
         mejor.intentos && mejor.unidad === "porcentaje"
           ? `${corta ? "tendencia, muestra corta: " : ""}${Math.round((mejor.valor / 100) * mejor.intentos)} de ${mejor.intentos} · `
-          : "";
+          : mejor.por90
+            ? `≈ ${Math.round((mejor.valor * jugador.minutos) / 90)} en total · `
+            : "";
 
       alertas.push({
         clave: `jugador-bien-${jugador.jugador}`,

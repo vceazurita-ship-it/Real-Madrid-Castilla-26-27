@@ -167,17 +167,21 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
 
         <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3">
           <p className="text-[12px] font-semibold text-white/80">Conversión</p>
-          <p className="text-[11px] text-white/45">goles por cada 10 córners</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums text-white">{eq.conversion != null ? coma(eq.conversion, 2) : ""}</p>
+          {/* 11/12/2026 (jueces): la misma unidad que el plano de volumen y acierto (por cada 100 córners), con un decimal. */}
+          <p className="text-[11px] text-white/55">goles por cada 100 córners</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-white">{eq.conversion != null ? coma(eq.conversion * 10, 1) : ""}</p>
           <p className="mt-1.5 text-[11px] tabular-nums text-white/60">
             {eq.goles} {eq.goles === 1 ? "gol" : "goles"} en {eq.corners} córners · {eq.partidos} {eq.partidos === 1 ? "partido" : "partidos"}
           </p>
           {mediaLiga != null && (
             <p className="text-[11px] tabular-nums text-white/60">
-              Media de {nombreLiga}: {coma(mediaLiga, 2)}
+              Media de {nombreLiga}: {coma(mediaLiga * 10, 1)}
               {pocos ? " · pocos córners: tendencia" : ""}
             </p>
           )}
+          <p className="mt-1 text-[11px] leading-snug text-white/55">
+            Aquí se cuentan sus remates de córner uno a uno, con los partidos ya cargados evento a evento; el plano «volumen o acierto» usa el total de Opta por equipo. Por eso las dos cifras pueden no coincidir.
+          </p>
         </div>
       </div>
 

@@ -64,6 +64,7 @@ import { Explicativo } from "@/components/ui/textos-analisis";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { usePlayers } from "@/hooks/usePlayers";
+import { useAdmin } from "@/hooks/useAdmin";
 import { nombreCanonico } from "@/lib/data-analisis/nombres";
 import { nombreDePlantilla } from "@/lib/rivals/nombre-jugador";
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
@@ -79,7 +80,6 @@ import {
   cuentas,
   cuentasDe,
   huellaObjetivo,
-  lecturaCuentas,
   normalizaAnalisis,
   normalizaSesion,
   nuevoId,
@@ -105,7 +105,7 @@ import { PanelVisual } from "./PanelVisual";
 import { QueTocaDelPost } from "./QueTocaDelPost";
 import { RevisarAcciones } from "./RevisarAcciones";
 import { SesionDelDia } from "./SesionDelDia";
-import { VisorClips, type PeticionVisor, type Pieza } from "./VisorClips";
+import { COLOR_BIEN, COLOR_MEJORABLE, VisorClips, type PeticionVisor, type Pieza } from "./VisorClips";
 import { VistaJugador } from "./VistaJugador";
 
 const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -205,6 +205,8 @@ export default function AnalisisEntrenamientoPage() {
   };
 
   const { players } = usePlayers();
+  /* 11/12/2026 (jueces de fútbol): lo que queda por revisar es trabajo del analista; al cuerpo técnico no se le nombra. */
+  const { admin } = useAdmin();
   const jugadores = useMemo(
     () =>
       players
@@ -528,6 +530,27 @@ export default function AnalisisEntrenamientoPage() {
   /* Los días con objetivos o análisis, para el punto de la tira. */
   const diasConObjetivos = useMemo(() => new Set(dias.filter((d) => d.analisis || d.sesion.objetivos.some((o) => o.objetivo.trim())).map((d) => d.fecha)), [dias]);
 
+  /*
+  | LA SEMANA DE UN VISTAZO (11/12/2026, jueces de marketing): sobre la tira,
+  | por cada día con objetivos, cuántos se fijaron y, si hay análisis, cuántas
+  | acciones se revisaron y cuántas salieron correctas (lo sin revisar no
+  | cuenta, la misma regla de lib/entreno/modelo.ts). Sin días con objetivos
+  | en la semana, no sale.
+  */
+  const semanaResumen = useMemo(
+    () =>
+      semanaDe(fecha)
+        .map((f) => {
+          const d = dias.find((x) => x.fecha === f);
+          const fijados = d ? d.sesion.objetivos.filter((o) => o.objetivo.trim()).length : 0;
+          const c = d?.analisis ? cuentasDe(accionesQueCuentan(d.sesion, d.analisis), d.sesion.validaciones) : null;
+
+          return { fecha: f, fijados, revisadas: c?.total ?? 0, correctas: c?.correctas ?? 0 };
+        })
+        .filter((x) => x.fijados > 0),
+    [dias, fecha],
+  );
+
   /* El plan del día y los equipos de Jugadores sesión (24/10/2026): ver ./SesionDelDia.tsx y lib/sesion-dia/conexion.ts. */
   const planDelDia = useMemo(() => (Array.isArray(registro) ? planDeRegistro(registro, fecha) : []), [registro, fecha]);
   const fechasDelDia = useMemo(() => [fecha], [fecha]);
@@ -633,7 +656,8 @@ export default function AnalisisEntrenamientoPage() {
               texto: o.objetivo.trim(),
               meta: o.meta,
               tarea: o.tarea,
-              jugadores: o.jugadores.map((j) => nombreCompleto(j.id, j.nombre)),
+              /* 11/12/2026 (jueces): se LEE el nombre de la plantilla («Lamini» → Lamini Fati, «Óscar Nassei» → Oscar Naasei); el enlace va con el deportivo, que es con el que /individual lo encuentra. */
+              jugadores: o.jugadores.map((j) => ({ nombre: nombreCompleto(j.id, j.nombre), largo: nombreLargo(j.id, j.nombre) })),
               cuenta: a && objetivoMedido(o, a) ? cuentas(o.id, a.acciones, v.validaciones) : null,
             };
           }),
@@ -741,6 +765,8 @@ export default function AnalisisEntrenamientoPage() {
   /* ---------------- el visor (uno para toda la página) ---------------- */
 
   const [visor, setVisor] = useState<PeticionVisor | null>(null);
+  /* La última versión de abreRevision, para el efecto de «Revisar clips» (se pone tras pintar, como pide el linter). */
+  const abreRevisionRef = useRef<() => void>(() => {});
   const validacionesDe = (f: string) => dias.find((d) => d.fecha === f)?.sesion.validaciones;
 
   /* ---------------- las cuentas del día (una sola regla: lib/entreno/modelo.ts) ---------------- */
@@ -758,6 +784,30 @@ export default function AnalisisEntrenamientoPage() {
 
     setVisor({ titulo: "Revisar las acciones del día", piezas: piezasDelDia, filtro: sinValidar.length ? "sin-validar" : "todas", orden: "minuto" });
   };
+
+  /*
+  | «REVISAR CLIPS» DESDE UN DÍA SIN OBJETIVOS (11/12/2026, jueces de
+  | marketing: «62 por revisar» no llevaba a ninguna parte). Se salta al día de
+  | esas propuestas y, en cuanto su análisis está leído, se abre el visor con la
+  | primera sin revisar. Sólo se valida en el día abierto: por eso se salta.
+  */
+  const [revisarAlLlegar, setRevisarAlLlegar] = useState<string | null>(null);
+  const listoParaRevisar = revisarAlLlegar !== null && revisarAlLlegar === fecha && !cargando && piezasDelDia.length > 0;
+
+  useEffect(() => {
+    if (!listoParaRevisar) return;
+
+    const id = setTimeout(() => {
+      abreRevisionRef.current();
+      setRevisarAlLlegar(null);
+    }, 0);
+
+    return () => clearTimeout(id);
+  }, [listoParaRevisar]);
+
+  useEffect(() => {
+    abreRevisionRef.current = abreRevision;
+  });
 
   /* ---------------- la cabecera: estado, pasos y siguiente paso ---------------- */
 
@@ -896,6 +946,25 @@ export default function AnalisisEntrenamientoPage() {
           <div className="min-w-0 space-y-5 px-4 py-6 sm:px-6 lg:px-10">
             <AbpHeader area="RMCF Castilla · Entrenamiento" title="Análisis del entreno" lead="Objetivos por jugador medidos en el vídeo de la sesión, con clips de lo que se hizo bien y de lo que hay que mejorar, y su evolución." />
 
+            {semanaResumen.length ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px]" aria-label="La semana: objetivos fijados, acciones revisadas y correctas por día">
+                <span className="font-semibold uppercase tracking-wide text-white/55">La semana</span>
+                {semanaResumen.map((d) => (
+                  <button
+                    key={d.fecha}
+                    type="button"
+                    onClick={() => setFecha(d.fecha)}
+                    aria-pressed={d.fecha === fecha}
+                    className={`rounded-full border px-2.5 py-1 tabular-nums ${d.fecha === fecha ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-white" : "border-white/12 text-white/70 hover:text-white"}`}
+                  >
+                    <span className="font-semibold">{ddmm(d.fecha)}</span>
+                    {` · ${d.fijados} ${d.fijados === 1 ? "objetivo" : "objetivos"}`}
+                    {d.revisadas ? ` · ${d.correctas} de ${d.revisadas} correctas${d.revisadas < MINIMO_PORCENTAJE ? " (tendencia)" : ""}` : ""}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
             <SelectorDia
               fecha={fecha}
               hoy={hoyDia}
@@ -1023,6 +1092,8 @@ export default function AnalisisEntrenamientoPage() {
             {diaVacio ? (
               <DiaSinObjetivos
                 futuro={futuro}
+                admin={admin === true}
+                fecha={fecha}
                 propuesta={propuestaCopia}
                 tareas={planDelDia.map((t) => ({ codigo: t.codigo, texto: [t.tipo, t.formato].filter(Boolean).join(" ") || t.contenidoPrincipal }))}
                 micro={plan?.micro ? String(plan.micro) : null}
@@ -1037,6 +1108,11 @@ export default function AnalisisEntrenamientoPage() {
                 onAbre={(f) => {
                   setFecha(f);
                   setPestana("resumen");
+                }}
+                onRevisar={(f) => {
+                  setRevisarAlLlegar(f);
+                  setFecha(f);
+                  setPestana("revisar");
                 }}
               />
             ) : (
@@ -1398,7 +1474,7 @@ function ResumenSinAnalisis({
   );
 }
 
-type ObjetivoPropuesto = { id: string; texto: string; meta?: number; tarea?: string; jugadores: string[]; cuenta: ReturnType<typeof cuentas> | null };
+type ObjetivoPropuesto = { id: string; texto: string; meta?: number; tarea?: string; jugadores: { nombre: string; largo: string }[]; cuenta: ReturnType<typeof cuentas> | null };
 
 /**
  * DÍA SIN OBJETIVOS (27/11/2026, jueces ronda 9: «abre vacío con un solo
@@ -1409,20 +1485,27 @@ type ObjetivoPropuesto = { id: string; texto: string; meta?: number; tarea?: str
  */
 function DiaSinObjetivos({
   futuro,
+  admin,
+  fecha,
   propuesta,
   tareas,
   micro,
   onAnadir,
   onCopia,
   onAbre,
+  onRevisar,
 }: {
   futuro: boolean;
+  /** Sólo el administrador ve lo que queda por revisar y el botón para revisarlo (11/12/2026, jueces de fútbol). */
+  admin: boolean;
+  fecha: string;
   propuesta: { fecha: string; analizado: boolean; objetivos: ObjetivoPropuesto[] } | null;
   tareas: { codigo: string; texto: string }[];
   micro: string | null;
   onAnadir: () => void;
   onCopia: () => void;
   onAbre: (fecha: string) => void;
+  onRevisar: (fecha: string) => void;
 }) {
   if (!propuesta || !propuesta.objetivos.length)
     return (
@@ -1433,11 +1516,12 @@ function DiaSinObjetivos({
             {futuro ? "Preparar los objetivos" : "Añadir los objetivos"}
           </Button>
         </div>
-        {tareas.length ? <TareasDelDia tareas={tareas} micro={micro} /> : null}
+        {tareas.length ? <TareasDelDia tareas={tareas} micro={micro} fecha={fecha} /> : null}
       </div>
     );
 
   const n = propuesta.objetivos.length;
+  const porRevisar = propuesta.objetivos.reduce((t, o) => t + (o.cuenta?.porValidar ?? 0), 0);
 
   return (
     <div className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
@@ -1461,7 +1545,13 @@ function DiaSinObjetivos({
       <ol className="space-y-3">
         {propuesta.objetivos.map((o, i) => {
           const c = o.cuenta;
-          const pct = c?.total ? c.pctBruto : null;
+          /*
+          | 11/12/2026 (jueces): una barra por objetivo con lo REVISADO —verde
+          | correctas, rojo mejorables— y su base al lado («1 de 1 · tendencia»).
+          | El objetivo sin nada revisado no lleva línea de resultado para el
+          | cuerpo técnico; el administrador ve lo pendiente.
+          */
+          const pendientes = admin && c?.porValidar ? ` · ${c.porValidar} por revisar` : "";
 
           return (
             <li key={o.id} className="flex min-w-0 gap-2.5">
@@ -1471,30 +1561,39 @@ function DiaSinObjetivos({
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-sm text-white/90">{o.texto}</p>
                 {o.jugadores.length || o.tarea || o.meta ? (
-                  <p className="text-xs text-white/60">
-                    {o.jugadores.map((nombre, k) => (
-                      <span key={`${nombre}-${k}`}>
+                  <p className="text-xs leading-relaxed text-white/60">
+                    {o.jugadores.map((j, k) => (
+                      <span key={`${j.nombre}-${k}`} className="whitespace-nowrap">
                         {k ? ", " : ""}
-                        <Link href={hrefJugador("ficha", { nombre })} className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
-                          {nombre}
+                        <Link href={hrefJugador("ficha", { nombre: j.nombre })} title={`Ficha de ${j.largo}`} className="font-medium underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
+                          {j.largo}
+                        </Link>
+                        <Link href={hrefJugador("seguimiento", { nombre: j.nombre })} title={`Seguimiento de ${j.largo}`} aria-label={`Seguimiento de ${j.largo}`} className="ml-0.5 text-[10px] text-white/45 underline-offset-2 hover:text-white hover:underline">
+                          (seg.)
                         </Link>
                       </span>
                     ))}
                     {[o.tarea ? `${o.jugadores.length ? " · " : ""}Tarea ${o.tarea} el ${ddmm(propuesta.fecha)}` : "", o.meta ? `${o.jugadores.length || o.tarea ? " · " : ""}meta ${o.meta} %` : ""].join("")}
                   </p>
                 ) : null}
-                {c && (c.total || c.porValidar) ? (
+                {c && c.total ? (
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                    {pct !== null ? (
-                      <div className="relative h-2 w-40 max-w-full shrink-0 overflow-hidden rounded-full bg-white/10" aria-hidden>
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--rmcf-gold-ink)", opacity: c.muestraCorta ? 0.55 : 1 }} />
-                        {o.meta ? <div className="absolute inset-y-0 w-0.5 bg-white/80" style={{ left: `${o.meta}%` }} /> : null}
-                      </div>
-                    ) : null}
+                    <div className="relative flex h-2.5 w-40 max-w-full shrink-0 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${c.correctas} correctas y ${c.mejorables} mejorables de ${c.total} revisadas`}>
+                      <div className="h-full" style={{ width: `${(100 * c.correctas) / c.total}%`, background: COLOR_BIEN, opacity: c.muestraCorta ? 0.6 : 1 }} />
+                      <div className="h-full" style={{ width: `${(100 * c.mejorables) / c.total}%`, background: COLOR_MEJORABLE, opacity: c.muestraCorta ? 0.6 : 1 }} />
+                      {o.meta ? <div className="absolute inset-y-0 w-0.5 bg-white/80" style={{ left: `${o.meta}%` }} title={`Meta ${o.meta} %`} /> : null}
+                    </div>
                     <span className="text-xs tabular-nums text-white/70">
-                      {c.total ? `${ddmm(propuesta.fecha)}: ${lecturaCuentas(c)}` : `${ddmm(propuesta.fecha)}: ${c.porValidar} ${c.porValidar === 1 ? "propuesta" : "propuestas"} sin revisar, todavía no cuentan`}
+                      {ddmm(propuesta.fecha)}: <span className="font-semibold text-white/90">{c.correctas} de {c.total}</span> correctas
+                      {c.mejorables ? ` · ${c.mejorables} ${c.mejorables === 1 ? "mejorable" : "mejorables"}` : ""}
+                      {c.pct !== null ? ` · ${c.pct} %` : " · tendencia"}
+                      {pendientes}
                     </span>
                   </div>
+                ) : admin && c?.porValidar ? (
+                  <p className="text-xs tabular-nums text-white/60">
+                    {ddmm(propuesta.fecha)}: {c.porValidar} {c.porValidar === 1 ? "acción propuesta" : "acciones propuestas"} por revisar; cuentan cuando se revisan.
+                  </p>
                 ) : null}
               </div>
             </li>
@@ -1503,22 +1602,31 @@ function DiaSinObjetivos({
       </ol>
 
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-3 text-xs">
+        {admin && propuesta.analizado && porRevisar ? (
+          <Button icon={ListChecks} onClick={() => onRevisar(propuesta.fecha)} title={`Abre el visor del ${ddmm(propuesta.fecha)} con la primera acción sin revisar`}>
+            Revisar clips ({porRevisar})
+          </Button>
+        ) : null}
         {propuesta.analizado ? (
           <button type="button" onClick={() => onAbre(propuesta.fecha)} className="font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
             Ver los resultados del {ddmm(propuesta.fecha)} →
           </button>
         ) : null}
-        {tareas.length ? <TareasDelDia tareas={tareas} micro={micro} enLinea /> : null}
+        {tareas.length ? <TareasDelDia tareas={tareas} micro={micro} fecha={fecha} enLinea /> : null}
       </div>
     </div>
   );
 }
 
 /** Las tareas del día en el registro, para saber en cuál mirar cada objetivo (con el micro a un toque). */
-function TareasDelDia({ tareas, micro, enLinea = false }: { tareas: { codigo: string; texto: string }[]; micro: string | null; enLinea?: boolean }) {
+function TareasDelDia({ tareas, micro, fecha, enLinea = false }: { tareas: { codigo: string; texto: string }[]; micro: string | null; fecha: string; enLinea?: boolean }) {
   return (
     <p className={`min-w-0 text-xs text-white/60 ${enLinea ? "" : "mt-4"}`}>
       <span className="font-semibold text-white/75">Tareas del día:</span> {tareas.map((t) => `${t.codigo}${t.texto ? ` ${t.texto}` : ""}`).join(" · ")}
+      {/* 11/12/2026 (jueces de marketing): los equipos de cada tarea están en Jugadores sesión, con el día ya elegido. */}{" "}
+      <Link href={`/jugadores-sesion?fecha=${fecha}`} className="font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
+        Equipos de cada tarea →
+      </Link>
       {micro ? (
         <>
           {" "}

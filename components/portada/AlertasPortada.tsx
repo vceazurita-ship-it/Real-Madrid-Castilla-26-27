@@ -47,6 +47,8 @@ import {
  */
 
 const VERDE = "#1B9E77";
+/** Avisos de mantenimiento de datos (BeSoccer): no son jugadores ni equipo. */
+const MANTENIMIENTO = new Set(["cotejo-parado", "cotejo-pendiente"]);
 const NARANJA = "#D95F02";
 
 export function AlertasPortada({
@@ -81,7 +83,7 @@ export function AlertasPortada({
   useEffect(() => {
     let vivo = true;
     /* v=3 (30/10/2026): las alertas traen ya la cifra aparte (`valor`) y su base. */
-    const URL_ALERTAS = "/api/data-analisis?alertas=1&v=3";
+    const URL_ALERTAS = "/api/data-analisis?alertas=1&v=4";
     const lista = (r: { alertas?: Alerta[] } | null) => (Array.isArray(r?.alertas) ? r.alertas : []);
     let pintadas = "";
     const relojes: ReturnType<typeof setTimeout>[] = [];
@@ -148,18 +150,24 @@ export function AlertasPortada({
      encima: repetirlo aquí era contar dos veces lo mismo. */
   const alertas = useMemo(
     () =>
-      [...(deData ?? []).filter((a) => a.clave !== "goles-menos-xg"), ...otras].sort(
+      [...(deData ?? []).filter((a) => a.clave !== "goles-menos-xg" && !MANTENIMIENTO.has(a.clave)), ...otras].sort(
         (a, b) => b.fuerza - a.fuerza,
       ),
     [deData, otras],
   );
+  /*
+  | 11/12/2026 (fútbol: «Datos destacados mezcla tareas del analista con cifras
+  | de jugadores»): el cotejo de plantillas rivales sale del bloque y va en una
+  | línea aparte, al pie, con su enlace. En el bloque, sólo jugadores y equipo.
+  */
+  const tareas = useMemo(() => (deData ?? []).filter((a) => MANTENIMIENTO.has(a.clave)), [deData]);
 
   const buenas = alertas.filter((a) => a.tono === "buena");
   const malas = alertas.filter((a) => a.tono === "mala");
 
   /* Mientras no haya llegado nada, la tira no ocupa sitio: la portada no se
      mueve al cargar, que es lo que hace que se sienta lenta. */
-  if (deData === null || alertas.length === 0) return null;
+  if (deData === null || (alertas.length === 0 && tareas.length === 0)) return null;
 
   /* En la tira caben tres; el resto está a un clic. Y que se vea una de cada
      signo aunque las tres más fuertes sean del mismo. */
@@ -296,10 +304,26 @@ export function AlertasPortada({
                   className={`h-1.5 rounded-full transition-all ${i === enVista ? "w-4 bg-[#C8A96B]" : "w-1.5 bg-white/25"}`}
                 />
               ))}
-              <span className="ml-1 text-[11px] tabular-nums text-white/60">
+              <span className="ml-1 text-[12px] tabular-nums text-white/65">
                 {enVista + 1} de {enLaTira.length} · desliza
               </span>
             </div>
+          )}
+
+          {tareas.length > 0 && (
+            <ul className="mt-3 flex flex-col gap-1.5 border-t border-white/[0.07] pt-2.5 text-[12.5px] leading-snug text-white/70" aria-label="Tareas de datos del analista">
+              {tareas.map((t) => (
+                <li key={t.clave} className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Tarea de datos</span>
+                  <span className="min-w-0">{t.titulo}</span>
+                  {t.enlace && (
+                    <Link href={t.enlace} className="inline-flex items-center gap-1 font-semibold text-[#C8A96B] hover:underline">
+                      <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden /> {t.mira || "Abrir"}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </section>

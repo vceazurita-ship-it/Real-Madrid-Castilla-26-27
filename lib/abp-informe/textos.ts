@@ -348,7 +348,17 @@ function ordenes(inf: Informe): Orden[] {
     salida.push({
       bloque: "Segunda jugada",
       texto: `MD-2 · Rechace: ${quien} y presión tras el despeje: el más cercano sale al balón en los 3 s siguientes y el lateral contrario cierra por dentro${s && s.despejes ? ` (dato propio, sin comparación: recuperamos en su campo ${s.recuperados} de ${s.despejes} despejes del rival)` : ""}`,
-      exito: `más saques con remate de segunda jugada: ${hoyObjetivo(r.todos.segunda, r.todos.n, medS, deCategoria(ps.categoria?.n ?? 0), 1)}`,
+      /*
+      | 11/12/2026 (jueces, semana3): «de 10,7 % a 11,7 %» con 112 saques no
+      | se puede medir en una tarea. Con menos de 2 puntos hasta la mediana,
+      | el éxito va con la cifra de la propia tarea (despejes del rival que
+      | recuperamos en su campo) y el remate de segunda jugada, como «en la
+      | mediana: mantener».
+      */
+      exito:
+        medS - ps.valor < 0.02 && s && s.despejes
+          ? `recuperar en su campo más despejes del rival: hoy ${s.recuperados} de ${s.despejes} (dato propio); el remate de segunda jugada ya está en la mediana (${pct(r.todos.n ? r.todos.segunda / r.todos.n : 0, 1)}, ${r.todos.segunda} de ${r.todos.n}, frente a ${pct(medS, 1)} de ${deCategoria(ps.categoria?.n ?? 0).replace(/^mediana de /, "")}): mantenerlo`
+          : `más saques con remate de segunda jugada: ${hoyObjetivo(r.todos.segunda, r.todos.n, medS, deCategoria(ps.categoria?.n ?? 0), 1)}`,
     });
   }
 

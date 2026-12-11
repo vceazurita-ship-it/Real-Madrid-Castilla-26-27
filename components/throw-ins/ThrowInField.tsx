@@ -417,7 +417,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                       : nodoRotuloConclusion && nodoRotuloConclusion.key === node.key
                         ? rotuloConclusion
                         : enConclusion(node) ? "la conclusión" : "";
-                  const anchoMarca = marca.length * 1.6 + 2.4;
+                  /* 11/12/2026 (jueces, semana3): la marca a 3 unidades (≈11 px a 390 px), que a 2,7 no se leía en el móvil. */
+                  const anchoMarca = marca.length * 1.78 + 2.4;
                   /* Que el rótulo largo no se salga del dibujo por los lados. */
                   const xMarca = Math.max(anchoMarca / 2 + 0.5, Math.min(99.5 - anchoMarca / 2, x));
                   const yMarca = y < 50 ? yTexto + 5.6 : yTexto - 6;
@@ -429,8 +430,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                       </text>
                       {marca ? (
                         <>
-                          <rect x={xMarca - anchoMarca / 2} y={yMarca - 3.3} width={anchoMarca} height={4.5} rx={2.25} style={{ fill: "#C8A96B", fillOpacity: 0.95 }} />
-                          <text x={xMarca} y={yMarca} textAnchor="middle" fontSize="2.7" fontWeight="800" style={{ fill: "#07111F" }}>
+                          <rect x={xMarca - anchoMarca / 2} y={yMarca - 3.6} width={anchoMarca} height={4.9} rx={2.45} style={{ fill: "#C8A96B", fillOpacity: 0.95 }} />
+                          <text x={xMarca} y={yMarca} textAnchor="middle" fontSize="3" fontWeight="800" style={{ fill: "#07111F" }}>
                             {marca}
                           </text>
                         </>

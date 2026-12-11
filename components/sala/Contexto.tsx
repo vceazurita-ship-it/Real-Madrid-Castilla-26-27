@@ -33,7 +33,24 @@ const BIEN = S.favor, MAL = S.aviso;
  * 07/12/2026 (jueces): `texto` es la frase corta con su cifra (la única en el
  * móvil); `detalle`, la base, que en escritorio va detrás en pequeño.
  */
-export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; detalle?: string; tono: "bien" | "mal"; ancla: string };
+export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; detalle?: string; tono: "bien" | "mal"; ancla: string; /** 11/12/2026 (fútbol): la orden que sale de la conclusión («→ ayuda del interior al lateral»). */ orden?: string };
+
+/*
+| LA ORDEN DE CADA DUELO (11/12/2026, juez de fútbol: «cada línea empieza por la
+| conclusión y la orden, y la cifra con su base va detrás»). Lo que se le dice al
+| jugador cuando el duelo va mal; si va bien, se sigue por ahí.
+*/
+const ORDEN_DUELO: Record<string, { mal: [string, string]; bien: [string, string] }> = {
+  "lati-band": { mal: ["Nos atacan por nuestra izquierda", "ayuda del interior al lateral izquierdo"], bien: ["Les tapamos nuestra izquierda", "mantener las ayudas en esa banda"] },
+  "latd-bani": { mal: ["Nos atacan por nuestra derecha", "ayuda del interior al lateral derecho"], bien: ["Les tapamos nuestra derecha", "mantener las ayudas en esa banda"] },
+  "cen-del": { mal: ["Llegan a nuestra área más de lo normal", "cerrar el centro antes de que salga y centrales juntos"], bien: ["No nos llegan al área", "mantener la altura de la línea"] },
+  "piv-media": { mal: ["Reciben entre nuestras líneas", "pivote más cerca de los centrales"], bien: ["No reciben entre nuestras líneas", "mantener al pivote cerca de los centrales"] },
+  medio: { mal: ["Nos ganan el centro del campo", "más apoyos cerca del balón y vigilar el rechace"], bien: ["Mandamos en el centro del campo", "seguir jugando por dentro"] },
+  "media-piv": { mal: ["No recibimos entre sus líneas", "mediapunta más cerca del pivote para girarse"], bien: ["Recibimos entre sus líneas", "seguir buscando al mediapunta"] },
+  "band-lati": { mal: ["No ganamos nuestra banda derecha", "doblaje del lateral derecho"], bien: ["Ganamos nuestra banda derecha", "seguir cargando ese lado"] },
+  "bani-latd": { mal: ["No ganamos nuestra banda izquierda", "doblaje del lateral izquierdo"], bien: ["Ganamos nuestra banda izquierda", "seguir cargando ese lado"] },
+  "del-cen": { mal: ["No llegamos a su área", "más gente dentro en cada centro"], bien: ["Llegamos a su área", "seguir metiendo balones al área"] },
+};
 
 /* ------------------------------------------------------------------ */
 /*  DUELOS EN VIVO                                                     */
@@ -322,8 +339,10 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
 /*  EN UNA MIRADA                                                      */
 /* ------------------------------------------------------------------ */
 
-export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: DueloCruzado[], tend: Tendencia | null): Conclusion[] {
+export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: DueloCruzado[], tend: Tendencia | null, /** De cuántos partidos previos sale el «esperado» (el menor de los dos equipos). */ nPrevios?: number): Conclusion[] {
   if (!p.nuestro || t < 15) return [];
+  /* 11/12/2026 (análisis): la base en cada línea, y «tendencia» si sale de menos de 3 partidos. */
+  const base = nPrevios ? `media de sus ${nPrevios === 1 ? "último partido" : `${nPrevios} últimos partidos`} de Opta${nPrevios < 3 ? " · tendencia" : ""}` : "";
   const nuestroN = nombreEquipoCorto((p.nuestro === "L" ? p.local : p.visitante).nombre);
   const rivalN = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
   const salida: (Conclusion & { peso: number })[] = [];
@@ -331,13 +350,16 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
     if (d.cruzado.tono === "neutro") continue;
     const peso = d.v.esperado ? Math.abs(d.v.hoy - d.v.esperado) / Math.max(1, d.v.esperado) : 0.1;
     /* 07/12/2026 (juez de fútbol): una sola etiqueta y su cifra, «Nos hacen daño: 33 frente a 24,7 esperados». */
+    /* 11/12/2026 (fútbol): conclusión → orden delante; la cifra, con su base, detrás en gris. */
+    const o = ORDEN_DUELO[d.def.clave]?.[d.cruzado.tono];
     salida.push({
       de: "Duelo",
       ancla: "sala-duelos",
       tono: d.cruzado.tono,
       peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0),
-      texto: `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}${d.v.cifra ? `: ${d.v.cifra}` : ""}`,
-      detalle: d.v.texto,
+      texto: o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`,
+      orden: o?.[1],
+      detalle: [o ? d.def.titulo : "", d.v.texto, base].filter(Boolean).join(" · "),
     });
   }
   if (tend) {
@@ -359,8 +381,9 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
            * junto a «16 (suele 16)» nuestro y parecía la misma cuenta.
            */
           /* 07/12/2026 (jueces): la cifra y el sentido en la frase; la fórmula del «esperado», una vez en la leyenda del bloque. */
-          texto: `${esNuestro ? nuestroN : `${rivalN} (rival)`} · ${f.que.toLowerCase()}: ${f.texto(f.hoy)} frente a ${f.texto(e)} esperados, ${bueno ? "bien" : "mal"} para nosotros`,
-          detalle: [f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" y "),
+          /* 11/12/2026 (fútbol): primero la conclusión en lenguaje de vestuario; la cifra y su base, detrás. */
+          texto: `${esNuestro ? nuestroN : rivalN}: ${d > 0 ? "más" : "menos"} ${f.que.toLowerCase()} de lo esperado, ${bueno ? "bien" : "mal"} para nosotros`,
+          detalle: [`${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : "", base].filter(Boolean).join(" · "),
         });
       }
     }
@@ -372,7 +395,12 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   /* Lo malo primero (es lo que se corrige), y de cada fuente como mucho dos. */
   salida.sort((a, b) => Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
   const cuenta: Record<string, number> = {};
-  return salida.filter((c) => (cuenta[c.de] = (cuenta[c.de] ?? 0) + 1) <= 2).slice(0, 6);
+  /* 11/12/2026 (fútbol): los duelos, antes que las tendencias (antes salían mezclados). */
+  const ORDEN = { Duelo: 0, Tendencia: 1, Plan: 2 } as const;
+  return salida
+    .filter((c) => (cuenta[c.de] = (cuenta[c.de] ?? 0) + 1) <= 2)
+    .slice(0, 6)
+    .sort((a, b) => ORDEN[a.de] - ORDEN[b.de] || Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
 }
 
 export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string }) {
@@ -382,9 +410,12 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
       id="sala-mirada"
       titulo="En una mirada"
       detalle={
-        /* 07/12/2026 (jueces): la fórmula del «esperado» y el sentido, una sola vez aquí y no en cada línea. */
+        /* 11/12/2026 (fútbol: «el método ocupa cinco líneas en el móvil antes del primer dato»): una línea; la fórmula, al tocar «esperado» y en la ayuda. */
         <>
-          Lo que más se separa de lo previsto, cruzando el plan de partido, los duelos y sus partidos previos. Naranja, mal para nosotros (a corregir); verde, bien (a mantener). <b style={{ color: S.texto }}>Esperado</b> = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus 5 últimos partidos de Opta, llevada a este minuto y sin saques. Cada línea lleva a su bloque.
+          Naranja, a corregir; verde, a mantener. Cada línea lleva a su bloque.{" "}
+          <abbr title="Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques." className="cursor-help underline decoration-dotted underline-offset-2">
+            ¿Qué es «esperado»?
+          </abbr>
         </>
       }
     >
@@ -396,9 +427,10 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
             <li key={i} className="min-w-0 rounded-xl" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}` }}>
               <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
                 <span className="mr-1.5 text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
-                {c.texto}
-                {/* En el móvil, una frase con su cifra; la base, desde sm. */}
-                {c.detalle && <span className="hidden text-[13px] sm:inline" style={{ color: S.tenue }}>{` · ${c.detalle}`}</span>}
+                <b className="font-semibold">{c.texto}</b>
+                {c.orden && <span style={{ color: c.tono === "bien" ? BIEN : MAL }}>{` → ${c.orden}`}</span>}
+                {/* 11/12/2026 (análisis): la cifra y su base en cada línea, también en el móvil. */}
+                {c.detalle && <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>{c.detalle}</span>}
               </a>
               <span className="block px-3 pb-2">
                 {c.de === "Duelo" && planHref ? (

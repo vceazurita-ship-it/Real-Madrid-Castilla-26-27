@@ -381,6 +381,9 @@ const cand = (hoy: number | null | undefined, suele: number | null | undefined, 
  * - Sin balón: dónde defiende el equipo (la mediana de sus acciones
  *   defensivas), hasta dónde presiona, el largo y los centrales.
  */
+/** 11/12/2026 (análisis: «diferencias de 2 a 5 m sobre una medida aproximada no son una desviación»): sólo se destaca lo que se aparta 5 m o más. */
+export const UMBRAL_M = 5;
+
 export function conclusion(hoy: CifrasLineas, suele: CifrasLineas | null, nosotros: boolean, nombre: string, modo: Modo): string | null {
   const su = nosotros ? "nuestra" : "su";
   const costumbre = nosotros ? "nuestra costumbre" : `la costumbre de ${nombre}`;
@@ -389,12 +392,12 @@ export function conclusion(hoy: CifrasLineas, suele: CifrasLineas | null, nosotr
     const sujeto = nosotros ? "Hoy defendemos" : `Hoy ${nombre} defiende`;
     if (suele?.altura != null) {
       const fuertes = masSeparadas([
-        cand(hoy.altura, suele.altura, 2, (d) => `el bloque ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
-        cand(hoy.presion, suele.presion, 3, (d) => `la presión ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
-        cand(hoy.largo, suele.largo, 3, (d) => `el bloque ${m0(d)} más ${d > 0 ? "largo" : "corto"}`),
-        cand(hoy.def, suele.def, 2, (d) => `los centrales ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+        cand(hoy.altura, suele.altura, UMBRAL_M, (d) => `el bloque ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+        cand(hoy.presion, suele.presion, UMBRAL_M, (d) => `la presión ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+        cand(hoy.largo, suele.largo, UMBRAL_M, (d) => `el bloque ${m0(d)} más ${d > 0 ? "largo" : "corto"}`),
+        cand(hoy.def, suele.def, UMBRAL_M, (d) => `los centrales ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
       ]);
-      if (!fuertes.length) return `${sujeto} como de costumbre: ninguna medida se aparta 2 m o más de su media.`;
+      if (!fuertes.length) return `${sujeto} como de costumbre: ninguna medida se aparta 5 m o más de su media.`;
       return `Hoy, sin balón, lo que más se aparta de ${costumbre}: ${junta(fuertes.map((c) => c.texto))}.`;
     }
     const t = [`a ${Math.round(hoy.altura)} m de ${su} portería`];
@@ -406,14 +409,14 @@ export function conclusion(hoy: CifrasLineas, suele: CifrasLineas | null, nosotr
   const sujeto = nosotros ? "Hoy, con balón, jugamos" : `Hoy, con balón, ${nombre} juega`;
   if (suele?.def != null) {
     const fuertes = masSeparadas([
-      cand(hoy.def, suele.def, 2, (d) => `los centrales ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
-      cand(hoy.defMed, suele.defMed, 2, (d) => `${m0(d)} ${d > 0 ? "más" : "menos"} entre centrales y medio`),
-      cand(hoy.medDel, suele.medDel, 2, (d) => `${m0(d)} ${d > 0 ? "más" : "menos"} entre medio y delantera`),
-      cand(hoy.bloque, suele.bloque, 3, (d) => `el equipo ${m0(d)} más ${d > 0 ? "largo" : "corto"}`),
-      anchoComparable(hoy, suele, "anchoDef") ? cand(hoy.anchoDef, suele.anchoDef, 3, (d) => `la defensa ${m0(d)} más ${d > 0 ? "abierta" : "cerrada"}`) : null,
-      anchoComparable(hoy, suele, "anchoMed") ? cand(hoy.anchoMed, suele.anchoMed, 3, (d) => `el medio ${m0(d)} más ${d > 0 ? "abierto" : "junto"}`) : null,
+      cand(hoy.def, suele.def, UMBRAL_M, (d) => `los centrales ${m0(d)} más ${d > 0 ? "arriba" : "abajo"}`),
+      cand(hoy.defMed, suele.defMed, UMBRAL_M, (d) => `${m0(d)} ${d > 0 ? "más" : "menos"} entre centrales y medio`),
+      cand(hoy.medDel, suele.medDel, UMBRAL_M, (d) => `${m0(d)} ${d > 0 ? "más" : "menos"} entre medio y delantera`),
+      cand(hoy.bloque, suele.bloque, UMBRAL_M, (d) => `el equipo ${m0(d)} más ${d > 0 ? "largo" : "corto"}`),
+      anchoComparable(hoy, suele, "anchoDef") ? cand(hoy.anchoDef, suele.anchoDef, UMBRAL_M, (d) => `la defensa ${m0(d)} más ${d > 0 ? "abierta" : "cerrada"}`) : null,
+      anchoComparable(hoy, suele, "anchoMed") ? cand(hoy.anchoMed, suele.anchoMed, UMBRAL_M, (d) => `el medio ${m0(d)} más ${d > 0 ? "abierto" : "junto"}`) : null,
     ]);
-    if (!fuertes.length) return `${sujeto} como de costumbre: ninguna medida se aparta 2 m o más de su media.`;
+    if (!fuertes.length) return `${sujeto} como de costumbre: ninguna medida se aparta 5 m o más de su media.`;
     return `Hoy, con balón, lo que más se aparta de ${costumbre}: ${junta(fuertes.map((c) => c.texto))}.`;
   }
   const t = [`con los centrales a ${Math.round(hoy.def)} m de ${su} portería`];

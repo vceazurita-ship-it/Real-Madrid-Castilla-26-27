@@ -1376,7 +1376,8 @@ export function AbpWyscoutRival({
                     <b className="text-white">Qué hacemos: </b>
                     {/* 20/11/2026 (jueces, ronda 5): quién centra, al abrir la frase, para no leerla al revés. */}
                     {b.rotulo.startsWith("Su ataque") ? (
-                      <>Cuando ellos centran: {b.frase}.</>
+                      /* 11/12/2026 (jueces): concordancia; «Cuando ellos centran: centra…» mezclaba plural y singular. */
+                      <>Cuando nos centran, el rival {b.frase}.</>
                     ) : b.rotulo.startsWith("Nuestro ataque") ? (
                       <>Cuando les centramos: {b.frase}.</>
                     ) : (

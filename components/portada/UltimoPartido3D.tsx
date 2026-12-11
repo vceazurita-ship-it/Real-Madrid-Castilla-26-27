@@ -254,13 +254,21 @@ export function UltimoPartido3D() {
   const jornadaOpta = fechaIso ? jornadaDe(fechaIso) : 0;
   const marcador = `${nom(loc)} ${String(loc.Goal ?? "")}-${String(vis.Goal ?? "")} ${nom(vis)}`;
   /* Las tres ocasiones más claras del partido (de los dos), con su vídeo en Opta. */
-  const ocasiones = fechaIso
-    ? leeEventos(doc.eventos)
-        .filter((e) => (e.xG ?? 0) > 0)
-        .sort((p, q) => (q.xG ?? 0) - (p.xG ?? 0))
-        .slice(0, 3)
-        .sort((p, q) => p.segundo - q.segundo)
-    : [];
+  /*
+  | 11/12/2026 (análisis: «las tres eran del rival y parecía que no hubo
+  | propias»): si entre las tres de más xG no hay ninguna nuestra, la tercera
+  | deja su sitio a nuestra mejor ocasión.
+  */
+  const ocasiones = (() => {
+    if (!fechaIso) return [];
+    const todas = leeEventos(doc.eventos)
+      .filter((e) => (e.xG ?? 0) > 0)
+      .sort((p, q) => (q.xG ?? 0) - (p.xG ?? 0));
+    const tres = todas.slice(0, 3);
+    const nuestra = todas.find((e) => e.teamId === CASTILLA_OPTA);
+    if (nuestra && !tres.includes(nuestra)) tres.splice(Math.min(2, tres.length - 1), 1, nuestra);
+    return tres.sort((p, q) => p.segundo - q.segundo);
+  })();
   const nombreDe = new Map(leeJugadores(doc.jugadores).map((j) => [j.id, j.nombre]));
 
   return (
@@ -345,8 +353,10 @@ export function UltimoPartido3D() {
         <div className="mb-4 mt-3 flex flex-wrap items-center gap-2">
           {/* 20/11/2026 (ronda 4, fútbol): con xG de 0,1-0,2 no son «las más claras»; se dice lo que son y sobre cuántos remates. */}
           <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/60">
-            Las ocasiones con más goles esperados, en vídeo
-            {remX + remY > 0 ? <span className="normal-case tracking-normal text-white/55"> · de {remX} y {remY} remates</span> : null}
+            {ocasiones.some((e) => e.teamId === CASTILLA_OPTA) && ocasiones.some((e) => e.teamId !== CASTILLA_OPTA)
+              ? "Las ocasiones con más goles esperados (y nuestra mejor), en vídeo"
+              : "Las ocasiones con más goles esperados, en vídeo"}
+            {remX + remY > 0 ? <span className="normal-case tracking-normal text-white/55"> · de {remX} y {remY} remates · un solo partido</span> : null}
           </span>
           {ocasiones.map((e) => {
             /* 18/11/2026 (ronda 23, fútbol): de qué equipo es cada una («Castilla · Pol Fortuny», «Gimnàstic · Pere»). */

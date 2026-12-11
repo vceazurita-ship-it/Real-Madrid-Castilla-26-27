@@ -449,8 +449,11 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
                   : "No sale ningún correo"}
               <span className="font-semibold text-white/80">
                 {" · "}
+                {/* 11/12/2026 (análisis): el próximo envío, en la primera línea (antes, en la segunda y en condicional). */}
                 {pantalla && nSilenciadas > 0
-                  ? "hoy no sale ninguno"
+                  ? primeraAlReactivar
+                    ? `hoy no sale ninguno · si las reactivas, la primera sale ${cuandoRelativo(primeraAlReactivar.cuando, ahora)}`
+                    : "hoy no sale ninguno"
                   : nSilenciadas > 0
                     ? `${nSilenciadas} ${nSilenciadas === 1 ? "silenciada" : "silenciadas"}`
                     : nCaducadas === 1
@@ -463,7 +466,7 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
             {nSilenciadas > 0 ? (
               <>
                 {/* 27/11/2026 (fútbol, ronda 11): «3 correos a 4 personas» va sólo dentro del botón. */}
-                {primeraAlReactivar ? (
+                {primeraAlReactivar && !pantalla ? (
                   <>
                     Si las reactivas, la primera sale{" "}
                     <b className="font-semibold text-white/90">{cuandoRelativo(primeraAlReactivar.cuando, ahora)}</b>.
@@ -884,10 +887,11 @@ function SemanaDeAlertas({
   };
 
   /* Los días agrupados: cada día con avisos (y el del partido) va solo; los vacíos seguidos, juntos. */
+  /* 11/12/2026 (fútbol y marketing: «el MD sin avisos ocupa media rejilla»): el día del partido sin avisos también va a la línea «Sin avisos», en su propio trozo. */
   const tramos = semana.reduce<{ vacios: boolean; dias: number[] }[]>((acc, d) => {
-    const vacio = d !== 0 && !delPartido.some((a) => diasDe(a) === d);
+    const vacio = !delPartido.some((a) => diasDe(a) === d);
     const ultimo = acc[acc.length - 1];
-    if (vacio && ultimo?.vacios) ultimo.dias.push(d);
+    if (vacio && ultimo?.vacios && d !== 0 && !ultimo.dias.includes(0)) ultimo.dias.push(d);
     else acc.push({ vacios: vacio, dias: [d] });
     return acc;
   }, []);
@@ -901,6 +905,7 @@ function SemanaDeAlertas({
       const hasta = t.dias[t.dias.length - 1];
       const f1 = dia(fechaDe(desde)) || `MD-${desde}`;
       const f2 = dia(fechaDe(hasta)) || `MD-${hasta}`;
+      if (desde === 0) return `MD ${dia(fechaDe(0)) ?? ""}${nuestro ? ` ${nuestro.lado === "casa" ? "vs" : "en"} ${nuestro.rival}` : ""}`.replace(/\s+/g, " ").trim();
       return desde === hasta ? f1 : `${f1} – ${f2}`;
     })
     .join(", ");
@@ -981,12 +986,13 @@ function SemanaDeAlertas({
               {del.length ? (
                 <ul className="mt-1.5 flex flex-col gap-1.5">
                   {del.map((a) => (
-                    <li key={a.id} className="min-w-0">
+                    /* 11/12/2026 (fútbol: «Reactivar parece de la tarjeta siguiente»): dentro de su tarjeta, en la fila de la hora, a la derecha. */
+                    <li key={a.id} className="relative min-w-0">
                       <button
                         type="button"
                         onClick={() => abrir(a)}
                         title={a.activa ? "Va a salir · abrir su tarjeta" : "Silenciada · abrir su tarjeta"}
-                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] font-semibold leading-tight transition ${
+                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[13px] font-semibold leading-tight transition ${!a.activa && onReactivar && salida(a) ? "pr-28" : ""} ${
                           a.activa
                             ? "bg-[#C8A96B] text-[#0B0F14] hover:brightness-110"
                             : "border border-dashed border-white/30 text-white/70 hover:border-white/50 hover:text-white/85"
@@ -1023,7 +1029,7 @@ function SemanaDeAlertas({
                           type="button"
                           onClick={() => onReactivar(a)}
                           disabled={ocupada !== null}
-                          className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-[12.5px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
+                          className="absolute right-1.5 top-1.5 inline-flex min-h-8 items-center gap-1 rounded-full border border-[#C8A96B]/50 px-2.5 text-[12.5px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
                         >
                           <BellRing className="h-3.5 w-3.5" aria-hidden />
                           Reactivar

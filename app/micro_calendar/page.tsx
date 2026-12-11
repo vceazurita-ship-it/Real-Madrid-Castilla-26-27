@@ -932,28 +932,20 @@ export default function MicroCalendar() {
       .join(" · ");
   })();
 
-  /** La base del titular: entrenos, volumen y, si se compara, contra qué días (los mismos de cada mes). */
+  /*
+  | LA BASE DEL TITULAR, EN UNA FRASE (11/12/2026, jueces de fútbol). Antes
+  | repetía la cifra de entrenos con tres bases mezcladas («8 entrenos (8
+  | hechos, 4 con minutos en la hoja) · 2h 46' · 4 entrenos con minutos
+  | frente a 3…»), que ya dicen el aviso y la tarjeta ENTRENOS. Ahora sólo
+  | contra qué se compara; sin comparación, no sale.
+  */
   const subtitulo = (() => {
     if (monthStats.sesiones === 0) return "";
     const mesAntes = MONTHS[mesPrevio.month].toLowerCase();
-    const mesAhora = MONTHS[active.month].toLowerCase();
-    /* 27/11/2026 (jueces): la base real, también cuando hay entrenos hechos que la hoja aún no tiene con minutos («12 hechos, 8 con minutos»). */
-    const partesEntrenos = [
-      monthStats.planificados > 0 || monthStats.hechosVista > monthStats.hechos ? `${monthStats.hechosVista} ${monthStats.hechosVista === 1 ? "hecho" : "hechos"}` : "",
-      monthStats.hechosVista > monthStats.hechos && monthStats.hechos > 0 ? `${monthStats.hechos} con minutos en la hoja` : "",
-      monthStats.planificados > 0 ? `${monthStats.planificados} ${monthStats.planificados === 1 ? "planificado" : "planificados"}` : "",
-    ].filter(Boolean);
-    const entrenos = `${monthStats.sesiones} ${monthStats.sesiones === 1 ? "entreno" : "entrenos"}${partesEntrenos.length ? ` (${partesEntrenos.join(", ")})` : ""}`;
-    const volumen = monthStats.minutos > 0 ? `${formatMinutes(monthStats.minutos)} de entreno` : "";
-    /* Ronda 7: la base que salía en el titular («8 entrenos con minutos frente a 6, días 1-12 · tendencia»). */
     const nMin = Math.min(monthStats.hechos, mesPrevio.stats.hechos);
-    const base =
-      comparable && mesPrevio.stats.cargaMedia > 0 && monthStats.cargaMedia > 0
-        ? `${monthStats.hechos} ${monthStats.hechos === 1 ? "entreno" : "entrenos"} con minutos frente a ${mesPrevio.stats.hechos}${
-            mesPrevio.completo ? ` en ${mesAntes}` : `, días 1-${mesPrevio.hasta} de ${mesAhora} y ${mesAntes}`
-          }${nMin < 25 ? " · tendencia" : ""}`
-        : "";
-    return [entrenos, volumen, base].filter(Boolean).join(" · ");
+    if (!(comparable && mesPrevio.stats.cargaMedia > 0 && monthStats.cargaMedia > 0)) return "";
+    const contra = mesPrevio.completo ? `Comparado con ${mesAntes}` : `Comparado con los días 1-${mesPrevio.hasta} de cada mes`;
+    return `${contra}: ${monthStats.hechos} ${monthStats.hechos === 1 ? "entreno" : "entrenos"} con minutos frente a ${mesPrevio.stats.hechos}${nMin < 25 ? " · tendencia" : ""}`;
   })();
 
   /*
@@ -1219,9 +1211,18 @@ export default function MicroCalendar() {
 
         // Minutos por contenido principal, ordenados de mayor a menor.
         const blocks = new Map<string, number>();
+        /*
+        | 11/12/2026 (jueces de fútbol): sin minutos en la hoja, la casilla
+        | mezclaba contenidos («Global») con tipos de tarea. Entonces se listan
+        | las tareas de la hoja con su fase al lado, como /microcycles
+        | («L-T1 Juego de posesión · Ofensiva»).
+        */
+        const sinMinutos = minutosHechos === 0 && !esDiaDePartido(dayTasks);
         hechasDelDia.forEach((t) => {
           /* Sin contenido principal se rotula con el tipo de tarea; sin ninguno, no se pinta. */
-          const name = (t["Contenido Principal"] || t["Tipo Tarea"] || "").trim();
+          const name = sinMinutos
+            ? [[String(t.Tarea ?? "").trim(), String(t["Tipo Tarea"] || t["Contenido Principal"] || "").trim()].filter(Boolean).join(" "), String(t.Fase ?? "").trim()].filter(Boolean).join(" · ")
+            : (t["Contenido Principal"] || t["Tipo Tarea"] || "").trim();
           blocks.set(name, (blocks.get(name) ?? 0) + minutesOf(t));
         });
 

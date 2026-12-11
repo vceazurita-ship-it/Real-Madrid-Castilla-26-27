@@ -85,9 +85,10 @@ export function PeligroPorJornada({
                 title={p.n ? `${p.jornada.etiqueta}: ${p.k} de ${p.n} (${pcTxt(v)})${corta ? " · tendencia, pocas acciones" : ""}` : `${p.jornada.etiqueta}: sin acciones con estos filtros`}
               >
                 {/* 28/11/2026 (jueces, estilo): «a/b» SIEMPRE a la vista, en dos pisos (a encima de b) para que quepa en 20 px sin pisarse; antes las columnas cortas salían sin rótulo y J06–J12 se leían como «sin datos». */}
+                {/* 11/12/2026 (jueces, semana3): en el móvil la raya de la media cruzaba el «2/12» de J09 y el «1/10» de J15; el rótulo va por encima de la raya, con fondo. */}
                 <span
-                  className={`mb-0.5 flex flex-col items-center whitespace-nowrap text-[11px] leading-[1.05] tabular-nums ${marcada ? "font-bold" : corta ? "text-white/50" : "text-white/75"}`}
-                  style={marcada ? { color: "var(--rmcf-gold-ink)" } : undefined}
+                  className={`relative z-[1] mb-0.5 flex flex-col items-center whitespace-nowrap rounded-sm px-0.5 text-[11px] leading-[1.05] tabular-nums ${marcada ? "font-bold" : corta ? "text-white/50" : "text-white/75"}`}
+                  style={{ background: p.n ? "var(--rmcf-surface)" : undefined, ...(marcada ? { color: "var(--rmcf-gold-ink)" } : {}) }}
                 >
                   {!p.n ? null : (
                     <>

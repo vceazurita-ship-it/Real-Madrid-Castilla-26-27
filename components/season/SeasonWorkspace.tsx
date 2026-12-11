@@ -728,6 +728,12 @@ function TarjetaSemana({
           <ExternalLink size={12} className="shrink-0 opacity-70" aria-hidden />
         </a>
       ) : null}
+      {/* 11/12/2026 (fútbol: «Semana 6 · 3 PDF enseña sólo Multas»): los demás, a un toque, en su semana. */}
+      {s.ultimo && (s.imagenes ?? 0) + (s.pdfs ?? 0) > 1 ? (
+        <button type="button" onClick={onSelect} className="mt-0.5 inline-flex min-h-8 items-center text-[12.5px] font-medium text-[#C8A96B] hover:underline">
+          {`+${(s.imagenes ?? 0) + (s.pdfs ?? 0) - 1} más en esa semana`}
+        </button>
+      ) : null}
 
       {s.partidoDatos ? (
         s.partidoDatos.jugado ? (

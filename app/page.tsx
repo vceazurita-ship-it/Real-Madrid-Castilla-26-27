@@ -48,6 +48,24 @@ import { CASTILLA_OPTA, num as numOpta } from "@/lib/opta"
 import { cifrasOptaDe, hastaOpta } from "@/lib/portada/cifras-opta"
 import { SelloFuente } from "@/components/ui/SelloFuente"
 import { chipInk } from "@/lib/theme"
+import { CUENTAS_JUGADORES, normaliza } from "@/lib/acceso/jugadores"
+
+/*
+| EL NOMBRE ENTERO EN LA PORTADA (11/12/2026, análisis: «Cestero sale sin nombre
+| completo, como en el resto de la portada»). La hoja escribe a algunos sólo por
+| el apellido; si es una sola palabra y su cuenta (nombre y primer apellido, de
+| BeSoccer) acaba en ese apellido, se antepone el nombre de pila. Las cuentas
+| van sin tildes: se devuelven las de los nombres que las llevan.
+*/
+const TILDES: Record<string, string> = { Alvaro: "Álvaro", Angel: "Ángel", Jesus: "Jesús", Oscar: "Óscar" }
+function nombreEntero(nombre: string): string {
+  if (/\s/.test(nombre.trim())) return nombre
+  const n = normaliza(nombre)
+  const c = CUENTAS_JUGADORES.find((x) => normaliza(x.usuario).split(" ").slice(1).join(" ") === n)
+  if (!c) return nombre
+  const pila = c.usuario.split(" ")[0]
+  return `${TILDES[pila] ?? pila} ${nombre.trim()}`
+}
 
 type Seguimiento = {
   ID_JUGADOR?: string
@@ -550,13 +568,27 @@ export default function Home() {
     for (const fila of seguimientoCastilla) cuenta.set(fila.ID_JUGADOR, (cuenta.get(fila.ID_JUGADOR) ?? 0) + 1)
 
     const orden = [...plantilla]
-      .map((j) => ({ id: j.id, nombre: j.nombre, veces: cuenta.get(j.id) ?? 0 }))
+      .map((j) => ({ id: j.id, nombre: j.nombre, entero: nombreEntero(j.nombre), veces: cuenta.get(j.id) ?? 0 }))
       .filter((j) => j.nombre)
       .sort((a, b) => a.veces - b.veces || a.nombre.localeCompare(b.nombre, "es"))
 
     /* 17/11/2026 (marketing): los tres que menos llevan, cada uno con su ficha. */
     return orden.slice(0, 3)
   }, [plantilla, seguimientoCastilla])
+
+  /*
+  | 11/12/2026 (marketing: «el 3.º lleva 15 y hay 9 por debajo de la mediana: no
+  | cuadra»). Sí cuadra: los otros que quedan por debajo llevan entre 15 y 22. Se
+  | dice, para que el salto del 2.º al 3.º no parezca un error.
+  */
+  const restoBajoMediana = useMemo(() => {
+    if (!plantilla.length || !seguimientoCastilla.length || menosSeguidos.length < 3) return null
+    const cuenta = new Map<string, number>()
+    for (const fila of seguimientoCastilla) cuenta.set(fila.ID_JUGADOR, (cuenta.get(fila.ID_JUGADOR) ?? 0) + 1)
+    const vistos = new Set(menosSeguidos.map((j) => j.id))
+    const veces = plantilla.filter((j) => !vistos.has(j.id)).map((j) => cuenta.get(j.id) ?? 0).sort((a, b) => a - b)
+    return veces.length ? { siguiente: veces[0] } : null
+  }, [plantilla, seguimientoCastilla, menosSeguidos])
 
   const menosSeguido = menosSeguidos[0] ?? null
 
@@ -1353,7 +1385,7 @@ export default function Home() {
                               ? (() => {
                                   const empatados = menosSeguidos.filter((j) => j.veces === menosSeguido.veces)
                                   /* 18/11/2026 (ronda 22, fútbol y guionista): «Menos seguimientos: A y B (1 cada uno; mediana 20,5)». */
-                                  const nombres = empatados.map((j) => j.nombre)
+                                  const nombres = empatados.map((j) => j.entero)
                                   const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}` : nombres[0]
                                   const cuantas = empatados.length > 1 ? `${menosSeguido.veces} cada uno` : `${menosSeguido.veces}`
                                   const mediana = medianaSeguimientos != null ? `; mediana ${coma(medianaSeguimientos, Number.isInteger(medianaSeguimientos) ? 0 : 1)}` : ""
@@ -1380,7 +1412,7 @@ export default function Home() {
                                   valores: porSemana,
                                   descripcion: `Seguimientos por semana, de hace 10 semanas a esta: ${porSemana.join(", ")}`,
                                   /* 05/12/2026 (los tres jueces): «−9 frente a la semana anterior» bajo un acumulado parecía que la temporada bajaba; es la semana en curso contra la anterior. */
-                                  textoVariacion: "esta semana (en curso) frente a la anterior",
+                                  textoVariacion: "en los últimos 7 días frente a los 7 anteriores",
                                 }
                               : undefined,
                           },
@@ -1405,6 +1437,9 @@ export default function Home() {
                     {bajoMediana != null && medianaSeguimientos != null && totalJugadores
                       ? ` · ${bajoMediana} de ${totalJugadores} por debajo de la mediana (${coma(medianaSeguimientos, Number.isInteger(medianaSeguimientos) ? 0 : 1)})`
                       : ""}
+                    {restoBajoMediana && menosSeguidos.length === 3
+                      ? ` · el 4.º ya lleva ${restoBajoMediana.siguiente} ${restoBajoMediana.siguiente === 1 ? "seguimiento" : "seguimientos"}`
+                      : ""}
                   </p>
                   <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-3">
                     {menosSeguidos.map((j, i) => (
@@ -1413,11 +1448,11 @@ export default function Home() {
                           href={`/individual?player=${encodeURIComponent(j.id)}&nombre=${encodeURIComponent(j.nombre)}`}
                           onClick={() => trackModuleVisit("/individual")}
                           className="portada-viva inline-flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-white/10 px-3 text-[13.5px] font-semibold text-white/90"
-                          title={`Ficha de ${j.nombre}`}
+                          title={`Ficha de ${j.entero}`}
                         >
                           <span className="min-w-0 truncate">
                             <span className="mr-1.5 tabular-nums text-white/55">{i + 1}.º</span>
-                            {j.nombre}
+                            {j.entero}
                           </span>
                           {/* 20/11/2026 (ronda 4, fútbol): la cifra con su palabra, en plural cuando toca. */}
                           <span className="shrink-0 tabular-nums text-[12.5px] font-medium text-white/65">

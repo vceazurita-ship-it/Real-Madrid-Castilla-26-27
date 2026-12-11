@@ -145,9 +145,9 @@ export function EnlacesDelRival({
           </Link>
         );
       })}
-      {/* 18/11/2026: aparte y secundaria, la ida a Análisis de goles (los vídeos, en el pop-up). */}
+      {/* 18/11/2026: aparte y secundaria, la ida a Análisis de goles (los vídeos, en el pop-up). 11/12/2026 (jueces): «Análisis de sus goles», como en /desplazamiento, para no confundirlo con «Sus goles en vídeo». */}
       {enlaces.some((e) => e.golesEnVideo) &&
-        (golesComoChip ? <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} texto="Sus goles" className={CLASE_ENLACE} /> : <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} />)}
+        (golesComoChip ? <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} texto="Análisis de sus goles" className={CLASE_ENLACE} /> : <EnlaceComoSonSusGoles equipo={enlaces[0].equipo} texto="Análisis de sus goles ›" />)}
     </nav>
   );
 }

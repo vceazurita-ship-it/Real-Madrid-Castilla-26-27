@@ -169,7 +169,8 @@ export function BarraReparto({
             >
               <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: t.color }} />
               {/* 27/11/2026 (jueces, ronda 11): con su % y, si son 3 o menos, «tendencia», como en la tarjeta de goles. */}
-              {t.rotulo} · {t.n} · {pc(t.n, total)} %{t.n <= 3 ? " · tendencia" : ""} ↓
+              {/* 11/12/2026 (jueces, semana3): con su base («1 de 117»); en la versión compacta la leyenda de abajo ya no lo repite. */}
+              {t.rotulo} · {t.n} de {total} ({pc(t.n, total)} %){t.n <= 3 ? " · tendencia" : ""} ↓
             </span>
           ))}
         </div>
@@ -208,7 +209,7 @@ export function BarraReparto({
               <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: t.color }} aria-hidden />
               {t.rotulo}
               {/* 28/11/2026 (jueces, estilo): los tramos que en la barra no llevan su % (los pequeños: «7», «gol 1 %»), con la cifra en la leyenda. */}
-              {t.n / total < 0.1 ? <span className="tabular-nums text-white/55">· {t.n} ({pc(t.n, total)} %)</span> : null}
+              {t.n / total < 0.1 && !pequenos.some((x) => x.clave === t.clave) ? <span className="tabular-nums text-white/55">· {t.n} ({pc(t.n, total)} %)</span> : null}
             </span>
           ))}
         </p>
@@ -505,7 +506,8 @@ function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos
     const peso = (f: FilaComparada) => Math.abs(f.d) / Math.max(0.5, Math.abs(f.m.media ?? 0));
     const mayor = [...tendencias].sort((a, b) => peso(b) - peso(a))[0];
     const fmt = mayor.m.formato ?? numeroCorto;
-    return `Con pocas acciones, sólo tendencia: ${nombre(mayor)}, ${fmt(mayor.m.actual ?? 0)} frente a ${fmt(mayor.m.media ?? 0)} de media`;
+    /* 11/12/2026 (jueces, semana3): el umbral, dicho: «tendencia» con 21 saques se leía como un error frente al 15 de ABP. */
+    return `Con menos de ${datos.muestraMinima} ${mayor.m.unidad ?? "acciones"}, sólo tendencia: ${nombre(mayor)}, ${fmt(mayor.m.actual ?? 0)}${mayor.m.n !== undefined && mayor.m.de !== undefined ? ` (${mayor.m.n} de ${mayor.m.de})` : ""} frente a ${fmt(mayor.m.media ?? 0)} de media`;
   }
   return filas.some((f) => f.juicio === "igual") ? `En la línea de ${datos.rotuloMedia}` : "";
 }
@@ -612,7 +614,7 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
   );
 }
 
-function LeyendaComparativa() {
+function LeyendaComparativa({ muestraMinima, unidad }: { muestraMinima: number; unidad?: string }) {
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
       <span className="inline-flex items-center gap-1">
@@ -624,7 +626,7 @@ function LeyendaComparativa() {
       <span className="inline-flex items-center gap-1">
         <span className="inline-block h-2.5 w-5 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .15)" }} aria-hidden /> del partido más bajo al más alto
       </span>
-      <span>· círculo hueco: tendencia, pocas acciones</span>
+      <span>· círculo hueco: tendencia, menos de {muestraMinima} {unidad ?? "acciones"} en el partido</span>
     </p>
   );
 }
@@ -654,7 +656,8 @@ export function VisualAbp({
   fuente: string;
   /** El campograma de la pantalla (si lo hay) con su pregunta. */
   /** `porPeligro` (27/11/2026): el titular del campo lo manda la zona de más peligro, no la de más volumen. */
-  mapa?: { pregunta: string; nodo: ReactNode; ambito?: AmbitoMapa; porPeligro?: boolean } | null;
+  /** `titulo` (11/12/2026): un titular ya hecho por la pantalla (p. ej. envíos cruzados con ocupación); manda sobre el calculado. */
+  mapa?: { pregunta: string; nodo: ReactNode; ambito?: AmbitoMapa; porPeligro?: boolean; titulo?: string } | null;
   /** El bloque de la categoría (Opta). */
   liga?: ReactNode;
   ligaPregunta?: string;
@@ -689,7 +692,7 @@ export function VisualAbp({
   }
   const partidos = [...porJornada.values()].filter((p) => p.jornada.clave).sort((a, b) => comparaCronologico(a.jornada, b.jornada));
   const tituloJornadas = tituloTendencia(partidos, unidad, exito);
-  const tituloMapa = mapa ? tituloDondeAbp(filas, unidad, exito, mapa.ambito, mapa.porPeligro) : "";
+  const tituloMapa = mapa ? mapa.titulo || tituloDondeAbp(filas, unidad, exito, mapa.ambito, mapa.porPeligro) : "";
   const tituloTipos = tituloTipo(filas, exito, tipoFrenteAlResto);
 
   const filasComparadas = comparativa
@@ -724,7 +727,7 @@ export function VisualAbp({
             {tituloComparada}
           </TituloConclusion>
           <ComparativaBarras filas={filasComparadas} destacada={comparativa.destacada} siempre={comparativa.aLaVista} />
-          <LeyendaComparativa />
+          <LeyendaComparativa muestraMinima={comparativa.muestraMinima} unidad={comparativa.metricas.find((m) => m.unidad)?.unidad} />
         </Lamina>
       ) : null}
       {frente}
