@@ -181,7 +181,7 @@ function Seccion({
       {abierta && (
         <div className="min-w-0 border-t border-white/10 px-3 py-4 sm:p-5">
           {children}
-          <p className="mt-3 border-t border-white/[0.06] pt-2 text-[10.5px] text-white/40">Opta · {pie}</p>
+          <p className="mt-3 border-t border-white/[0.06] pt-2 text-[11px] text-white/40">Opta · {pie}</p>
         </div>
       )}
     </section>
@@ -237,7 +237,7 @@ function BarrasPorTipo({ ctx, clave }: { ctx: Ctx; clave: "goles" | "remates" | 
   return (
     <div className="abp-def min-w-0">
       <Leyenda tipos={tipos.map((x) => x.t)} extra={<RayaMediana texto={`Mediana, ${fmt(ctx, clave, med)}`} />} />
-      <p className="mb-1 grid grid-cols-[minmax(0,7rem)_1fr_3rem] gap-2 text-[10px] uppercase tracking-wider text-white/35 sm:grid-cols-[minmax(0,10.5rem)_1fr_4.5rem]">
+      <p className="mb-1 grid grid-cols-[minmax(0,7rem)_1fr_3rem] gap-2 text-[11px] uppercase tracking-wider text-white/35 sm:grid-cols-[minmax(0,10.5rem)_1fr_4.5rem]">
         <span>{ctx.lado === "favor" ? "De más a menos" : "De menos a más"}</span>
         <span>
           {metricaEq(clave).nombre} {verbo(ctx.lado)}
@@ -358,12 +358,12 @@ function Dispersion({ ctx, x, y, diagonal, rotulos }: { ctx: Ctx; x: ClaveEq; y:
         <line x1={izq} x2={W - der} y1={H - abajo} y2={H - abajo} style={{ stroke: tinta(0.35) }} />
         <line x1={izq} x2={izq} y1={arriba} y2={H - abajo} style={{ stroke: tinta(0.35) }} />
         {(diagonal ? marcasRedondas(maxX, 4, false) : ticksX).map((v) => (
-          <text key={`mx${v}`} x={sx(v)} y={H - abajo + 14} textAnchor="middle" fontSize={10} style={{ fill: tinta(0.5) }}>
+          <text key={`mx${v}`} x={sx(v)} y={H - abajo + 14} textAnchor="middle" fontSize={11} style={{ fill: tinta(0.5) }}>
             {marcaTexto(v)}
           </text>
         ))}
         {(diagonal ? marcasRedondas(maxY, 4, false) : ticksY).map((v) => (
-          <text key={`my${v}`} x={izq - 6} y={sy(v) + 3} textAnchor="end" fontSize={10} style={{ fill: tinta(0.5) }}>
+          <text key={`my${v}`} x={izq - 6} y={sy(v) + 3} textAnchor="end" fontSize={11} style={{ fill: tinta(0.5) }}>
             {marcaTexto(v)}
           </text>
         ))}
@@ -567,7 +567,7 @@ function TodoJunto({ ctx }: { ctx: Ctx }) {
     <div className="min-w-0 overflow-x-auto">
       <table className="w-full min-w-[640px] border-separate text-[12px] tabular-nums" style={{ borderSpacing: moderno ? "3px" : "0" }}>
         <thead>
-          <tr className="text-[10px] uppercase tracking-wider text-white/45">
+          <tr className="text-[11px] uppercase tracking-wider text-white/45">
             <th className="sticky left-0 z-10 bg-[var(--rmcf-surface,var(--background))] px-2 py-1.5 text-left font-semibold">Equipo</th>
             {METRICAS_EQ.map((m) => (
               <th key={m.clave} className="px-1 py-1.5 text-center font-semibold">
@@ -750,7 +750,7 @@ function PartidoAPartido({ ctx }: { ctx: Ctx }) {
         {[0, maxXg / 2, maxXg].map((v) => (
           <g key={v}>
             <line x1={izq} x2={W - 6} y1={sy(v)} y2={sy(v)} style={{ stroke: tinta(v === 0 ? 0.35 : 0.08) }} />
-            <text x={izq - 5} y={sy(v) + 3} textAnchor="end" fontSize={10} style={{ fill: tinta(0.5) }}>
+            <text x={izq - 5} y={sy(v) + 3} textAnchor="end" fontSize={11} style={{ fill: tinta(0.5) }}>
               {coma(v, 1)}
             </text>
           </g>
@@ -766,11 +766,11 @@ function PartidoAPartido({ ctx }: { ctx: Ctx }) {
               {Array.from({ length: p.cuenta.goles }, (_, k) => (
                 <circle key={k} cx={cx} cy={sy(0) - 7 - k * 12 - (p.cuenta.xG > 0 ? Math.max(0, sy(0) - sy(p.cuenta.xG)) : 0)} r={5} style={{ fill: ORO, stroke: "var(--rmcf-surface, #0F151C)" }} strokeWidth={1.5} />
               ))}
-              <text x={cx} y={H - abajo + 13} textAnchor="middle" fontSize={10} style={{ fill: tinta(0.7) }}>
+              <text x={cx} y={H - abajo + 13} textAnchor="middle" fontSize={11} style={{ fill: tinta(0.7) }}>
                 {p.cuenta.remates}
               </text>
               {(serie.length <= 20 || i % 2 === 0) && (
-                <text x={cx} y={H - abajo + 27} textAnchor="middle" fontSize={9} style={{ fill: tinta(0.45) }}>
+                <text x={cx} y={H - abajo + 27} textAnchor="middle" fontSize={11} style={{ fill: tinta(0.45) }}>
                   {`${p.fecha.slice(8, 10)}/${p.fecha.slice(5, 7)}`}
                 </text>
               )}
@@ -833,7 +833,7 @@ function Reparto({ ctx }: { ctx: Ctx }) {
                               <span
                                 key={x.t}
                                 title={`${l.quien} · ${x.texto}: ${k === "xG" ? coma(v, 1) : v} (${coma(p, 0)} %)`}
-                                className="flex h-full items-center justify-center overflow-hidden text-[10px] font-semibold text-black/80"
+                                className="flex h-full items-center justify-center overflow-hidden text-[11px] font-semibold text-black/80"
                                 style={{ width: `${p}%`, background: moderno ? `linear-gradient(180deg, color-mix(in srgb, ${COLOR_TIPO_ABP[x.t]} 70%, white), ${COLOR_TIPO_ABP[x.t]})` : COLOR_TIPO_ABP[x.t] }}
                               >
                                 {p >= 12 ? `${coma(p, 0)} %` : ""}
@@ -939,7 +939,7 @@ function CastillaDosLados({ ctx }: { ctx: Ctx }) {
               <span className="col-span-2 order-first text-center text-[11.5px] leading-tight text-white/75 max-sm:flex max-sm:items-baseline max-sm:justify-center max-sm:gap-2 sm:order-none sm:col-span-1">
                 {metricaEq(k).nombre}
                 {juzga && (
-                  <span className="text-[10.5px] tabular-nums sm:block">
+                  <span className="text-[11px] tabular-nums sm:block">
                     <span style={{ color: colorPercentil(pF) }}>{1 + mF.filter((x) => x > vf).length}.º</span>
                     <span className="text-white/35"> · </span>
                     <span style={{ color: colorPercentil(pC) }}>{1 + mC.filter((x) => x < vc).length}.º</span>
@@ -1016,13 +1016,13 @@ function Balance({ ctx }: { ctx: Ctx }) {
         {ticksY.map((v) => (
           <g key={`y${v}`}>
             <line x1={izq} x2={W - der} y1={sy(v)} y2={sy(v)} style={{ stroke: tinta(v === 0 ? 0.35 : 0.07) }} />
-            <text x={izq - 6} y={sy(v) + 3} textAnchor="end" fontSize={10} style={{ fill: tinta(0.5) }}>
+            <text x={izq - 6} y={sy(v) + 3} textAnchor="end" fontSize={11} style={{ fill: tinta(0.5) }}>
               {marcaTexto(v)}
             </text>
           </g>
         ))}
         {ticksX.map((v) => (
-          <text key={`x${v}`} x={sx(v)} y={H - abajo + 14} textAnchor="middle" fontSize={10} style={{ fill: tinta(0.5) }}>
+          <text key={`x${v}`} x={sx(v)} y={H - abajo + 14} textAnchor="middle" fontSize={11} style={{ fill: tinta(0.5) }}>
             {marcaTexto(v)}
           </text>
         ))}
@@ -1125,7 +1125,7 @@ function Cuando({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="mt-1 grid grid-cols-6 gap-2 border-t border-white/15 pt-1 sm:gap-4">
         {TRAMOS.map((t, i) => (
-          <span key={t} className={`text-center text-[10.5px] tabular-nums ${i === 3 ? "text-white/70" : "text-white/50"}`}>
+          <span key={t} className={`text-center text-[11px] tabular-nums ${i === 3 ? "text-white/70" : "text-white/50"}`}>
             {t}
           </span>
         ))}
@@ -1210,7 +1210,7 @@ function DesdeDonde({ ctx }: { ctx: Ctx }) {
                 <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${z.pct}%`, background: fila.teamId === CASTILLA_OPTA ? ORO : AZUL }} />
                 <span className="absolute inset-y-[-3px] border-l-2 border-dashed" style={{ left: `${pob[i].pct}%`, borderColor: tinta(0.7) }} title={`Población: ${coma(pob[i].pct, 0)} %`} />
               </span>
-              <p className="mt-0.5 text-[10.5px] tabular-nums text-white/45">
+              <p className="mt-0.5 text-[11px] tabular-nums text-white/45">
                 {coma(z.pct, 0)} % · población {coma(pob[i].pct, 0)} %
               </p>
             </div>
@@ -1258,7 +1258,7 @@ function RepartoRemates({ ctx, cats, de, titulo }: { ctx: Ctx; cats: { k: string
                   if (!n) return null;
                   const p = (n / x.l.length) * 100;
                   return (
-                    <span key={c.k} title={`${x.quien} · ${c.t}: ${n} de ${x.l.length} (${coma(p, 0)} %)`} className="flex h-full items-center justify-center overflow-hidden text-[10.5px] font-semibold text-black/80" style={{ width: `${p}%`, background: c.color }}>
+                    <span key={c.k} title={`${x.quien} · ${c.t}: ${n} de ${x.l.length} (${coma(p, 0)} %)`} className="flex h-full items-center justify-center overflow-hidden text-[11px] font-semibold text-black/80" style={{ width: `${p}%`, background: c.color }}>
                       {p >= 10 ? `${coma(p, 0)} %` : ""}
                     </span>
                   );
@@ -1360,7 +1360,7 @@ function QuienRemata({ ctx }: { ctx: Ctx }) {
                 {t.tirador}
                 {!favor && <span className="ml-1 text-[11px] text-white/40">{t.equipo}</span>}
               </span>
-              <span className="block text-[10.5px] tabular-nums text-white/55 sm:hidden">
+              <span className="block text-[11px] tabular-nums text-white/55 sm:hidden">
                 <b className="text-white">{coma(t.xG, 2)}</b> xG · {t.remates} rem. · {t.goles} g
               </span>
             </span>
@@ -1435,17 +1435,50 @@ function Portada({ ctx }: { ctx: Ctx }) {
             {goles.puesto}.º de {goles.de}
           </span>
         </div>
-        <p className="mt-1 text-[12px] text-white/55">Mediana {fmt(ctx, "goles", goles.med)}{balance != null ? ` · balance ${balance > 0 ? "+" : ""}${balance} entre a favor y en contra` : ""}</p>
+        <p className="mt-1 text-[12px] text-white/55">
+          {fmt(ctx, "goles", goles.v)} {goles.v === 1 ? "gol" : "goles"} en {fmt(ctx, "remates", valor(ctx, nuestra.total, nuestra.partidos, "remates"))} remates{ctx.escala === "pp" ? " por partido" : ""} · {nuestra.partidos} partidos
+        </p>
+        <p className="text-[12px] text-white/55">Mediana {fmt(ctx, "goles", goles.med)}{balance != null ? ` · balance ${balance > 0 ? "+" : ""}${balance} entre a favor y en contra` : ""}</p>
         {mejor.k !== peor.k && (
           <p className="mt-3 text-[13.5px] leading-snug text-white/85">
             Lo mejor, {nombreM(mejor.k)}: <b style={{ color: colorPercentil(mejor.p) }}>{mejor.puesto}.º</b>. Lo peor, {nombreM(peor.k)}: <b style={{ color: colorPercentil(peor.p) }}>{peor.puesto}.º</b>
             {favor ? "" : " (en contra, primero es el que menos concede)"}.
           </p>
         )}
+        {(() => {
+          /* La orden de trabajo (11/12/2026, los jueces: «muchos gráficos y ninguna conclusión»): volumen frente a calidad del remate. */
+          const vol = filas.find((x) => x.k === "remates");
+          const cal = filas.find((x) => x.k === "xGRemate");
+          const conv = filas.find((x) => x.k === "conversion");
+          if (!vol || !cal || !conv) return null;
+          const malaCalidad = Math.min(cal.p, conv.p) < 35;
+          const texto = favor
+            ? vol.p < 35
+              ? `Remata poco (${vol.puesto}.º): más gente y más llegada al área en cada saque`
+              : malaCalidad
+                ? `Llega a rematar (${vol.puesto}.º) pero desde mal sitio o sin acierto (xG por remate ${cal.puesto}.º): trabajar el primer contacto y el ataque al hueco`
+                : `Remata y con calidad: mantener la rutina y variar el lanzamiento`
+            : vol.p < 35
+              ? `Le rematan mucho (${vol.puesto}.º): ganar el primer contacto y vigilar el rechace`
+              : malaCalidad
+                ? `Le rematan desde buen sitio (xG por remate ${cal.puesto}.º): cerrar el área pequeña y el punto de penalti`
+                : `Concede pocos remates y lejos: mantener la organización`;
+          return (
+            <div className="mt-3 rounded-xl border px-3 py-2 text-[12.5px] leading-snug text-white" style={{ borderColor: `color-mix(in srgb, ${ORO} 45%, transparent)`, background: `color-mix(in srgb, ${ORO} 9%, transparent)` }}>
+              <span className="block text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: ORO }}>
+                Qué trabajar
+              </span>
+              {texto}.{" "}
+              <a href="/abp-informe" data-sin-captura className="whitespace-nowrap font-semibold underline decoration-white/30 underline-offset-2 hover:decoration-white">
+                Informe de ABP →
+              </a>
+            </div>
+          );
+        })()}
       </div>
 
       <div className="min-w-0">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-y-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-y-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/40">
           <span>← Peor</span>
           <span className="order-last flex w-full flex-wrap items-center gap-3 normal-case tracking-normal sm:order-none sm:w-auto">
             <span className="inline-flex items-center gap-1">
@@ -1505,7 +1538,7 @@ function Portada({ ctx }: { ctx: Ctx }) {
                 </span>
                 <span className="text-right text-[12px] font-bold text-white">
                   {fmt(ctx, fl.k, fl.v)}
-                  <span className="block text-[10.5px] font-semibold" style={{ color: colorPercentil(fl.p) }}>
+                  <span className="block text-[11px] font-semibold" style={{ color: colorPercentil(fl.p) }}>
                     {fl.puesto}.º
                   </span>
                 </span>
@@ -1534,7 +1567,7 @@ function Portada({ ctx }: { ctx: Ctx }) {
             </div>
           );
         })()}
-        <p className="mt-1.5 text-[10.5px] text-white/45">Cada punto, un equipo de la población, colocado por su percentil{favor ? "" : " (en contra, a la derecha el que menos concede)"}. Toca un punto para ver quién es y resaltarlo en todos los gráficos.</p>
+        <p className="mt-1.5 text-[11px] text-white/45">Cada punto, un equipo de la población, colocado por su percentil{favor ? "" : " (en contra, a la derecha el que menos concede)"}. Toca un punto para ver quién es y resaltarlo en todos los gráficos.</p>
       </div>
     </div>
   );
@@ -1655,7 +1688,7 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
         <div className="mt-4">
           <Portada ctx={ctx} />
         </div>
-        <p className="mt-2 text-[10.5px] text-white/40">Opta · {pie}</p>
+        <p className="mt-2 text-[11px] text-white/40">Opta · {pie}</p>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">

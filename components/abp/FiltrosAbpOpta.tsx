@@ -22,7 +22,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -245,7 +244,7 @@ function Grupo<T extends string | number>({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
         {rotulo}
       </span>
       <div
@@ -286,20 +285,8 @@ export function BarraFiltrosAbp({
   modo?: "abp" | "banda";
 }) {
   const { f, pon, reinicia } = useFiltrosAbp();
-  /* En el móvil, plegada en una línea con el resumen (11/12/2026): desplegada ocupaba una pantalla entera. */
+  /* Plegada en una línea con el resumen en todos los aparatos (11/12/2026): desplegada ocupaba una pantalla del móvil y media del iPad, y los jueces pedían el primer gráfico en la primera pantalla. */
   const [abierta, setAbierta] = useState(false);
-  /* Pegada arriba al bajar (tableta y portátil) se queda en una línea: abierta tapaba media pantalla del iPad. */
-  const centinela = useRef<HTMLDivElement>(null);
-  const [pegada, setPegada] = useState(false);
-  useEffect(() => {
-    const el = centinela.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) =>
-      setPegada(!e.isIntersecting && e.boundingClientRect.top < 0),
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
   const cambiados = JSON.stringify(f) !== JSON.stringify(FILTROS_INICIALES);
   const alterna = (t: FiltrosAbp["saques"][number]) => {
     const n = f.saques.includes(t)
@@ -313,7 +300,6 @@ export function BarraFiltrosAbp({
   };
   return (
     <>
-      <div ref={centinela} aria-hidden className="h-px" />
       <div
         className="relative z-30 -mx-1 sm:sticky sm:top-0 min-w-0 rounded-2xl border border-white/10 px-3 py-3 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.7)] backdrop-blur-md sm:px-4"
         style={{
@@ -322,7 +308,7 @@ export function BarraFiltrosAbp({
         }}
       >
         <div
-          className={`${abierta ? "mb-2" : pegada ? "" : "sm:mb-2"} flex min-w-0 flex-wrap items-center gap-2`}
+          className={`${abierta ? "mb-2" : ""} flex min-w-0 flex-wrap items-center gap-2`}
         >
           <SlidersHorizontal size={15} className="text-[#C8A96B]" aria-hidden />
           <p className="min-w-0 flex-1 text-[12.5px] font-semibold text-white">
@@ -336,7 +322,7 @@ export function BarraFiltrosAbp({
             type="button"
             onClick={() => setAbierta((a) => !a)}
             aria-expanded={abierta}
-            className={`inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-3 text-[12px] font-semibold text-white sm:min-h-8 ${pegada ? "" : "sm:hidden"}`}
+            className={`inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-3 text-[12px] font-semibold text-white sm:min-h-8`}
           >
             {abierta ? "Hecho" : "Cambiar"}
             <ChevronDown
@@ -356,12 +342,12 @@ export function BarraFiltrosAbp({
           )}
         </div>
         <div
-          className={`${abierta ? "grid" : pegada ? "hidden" : "hidden sm:grid"} min-w-0 grid-cols-1 gap-x-5 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-4`}
+          className={`${abierta ? "grid" : "hidden"} min-w-0 grid-cols-1 gap-x-5 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-4`}
         >
           {modo === "abp" && (
             <>
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
                   Saques
                 </span>
                 <div
