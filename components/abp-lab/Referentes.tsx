@@ -336,8 +336,10 @@ function BarrasCorner({ titulo, filas, base }: { titulo: string; filas: FilaBarr
         <span className="inline-flex items-center gap-1">
           <span className="inline-block h-3 w-0.5 rounded bg-white/80" aria-hidden /> mediana del grupo
         </span>
-        <span>· córners que acaban en remate, por cada 10 · {base}</span>
+        <span>· córners que acaban en remate, por cada 10</span>
       </p>
+      {/* 10/12/2026 (marketing): la base, en su pie aparte; junto a la leyenda se leía como un párrafo roto. */}
+      <p className="mt-0.5 text-[11px] text-white/45">{base}</p>
     </figure>
   );
 }
@@ -428,9 +430,30 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   ];
   const rivalConcede = filasBarra.find((f) => f.clave === "rival");
   const nosotros = filasBarra.find((f) => f.clave === "nuestro");
+  /*
+  | EL TITULAR, DE LA MISMA FRANJA QUE EL PUESTO (10/12/2026, fútbol y
+  | marketing): salía «concede remate en menos córners que la mediana» con
+  | «3,3 frente a 3,3», porque se comparaba sin redondear. Ahora manda la franja
+  | de percentil (la misma que `frente`): entre 33 y 67, o con las dos cifras
+  | iguales a un decimal, «en la mediana del grupo». Nunca «más» ni «menos» si
+  | lo que se ve es lo mismo.
+  */
+  const franja = (p: { valor: number; mediana: number } | undefined, percentil: number | null | undefined): "alto" | "bajo" | "media" => {
+    if (!p || percentil == null || coma(p.valor / 10) === coma(p.mediana / 10)) return "media";
+
+    return percentil >= 67 ? "alto" : percentil <= 33 ? "bajo" : "media";
+  };
+  const franjaRival = franja(rivalConcede, concede?.percentil);
+  const franjaNuestra = franja(nosotros, nuestro?.percentil);
   const tituloBarra = [
-    rivalConcede ? `${nombre} concede remate en ${rivalConcede.valor > rivalConcede.mediana ? "más" : rivalConcede.valor < rivalConcede.mediana ? "menos" : "tantos"} córners que la mediana` : "",
-    nosotros ? `${rivalConcede ? "nosotros" : "Nosotros"} lo sacamos en ${nosotros.valor > nosotros.mediana ? "más" : nosotros.valor < nosotros.mediana ? "menos" : "tantos"}${nosotros.valor === nosotros.mediana ? " como ella" : ""}` : "",
+    rivalConcede
+      ? franjaRival === "media"
+        ? `${nombre} está en la mediana del grupo (${concede?.puesto}.º de ${concede?.de})`
+        : `${nombre} concede remate en ${franjaRival === "alto" ? "menos" : "más"} córners que la mediana (${concede?.puesto}.º de ${concede?.de})`
+      : "",
+    nosotros
+      ? `${rivalConcede ? "nosotros" : "Nosotros"}, ${franjaNuestra === "media" ? "en la mediana" : franjaNuestra === "alto" ? "de los que más rematamos de córner" : "de los que menos rematamos de córner"} (${nuestro?.puesto}.º de ${nuestro?.de})`
+      : "",
   ]
     .filter(Boolean)
     .join("; ");
@@ -463,7 +486,10 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
           )}
           <p className="mt-0.5 text-[12.5px] leading-snug text-white/65">
             {rivalConcede ? "" : `${concede.puesto}.º de ${concede.de} (el 1.º es el que menos concede)`}
-            {volumen?.valor != null ? `${rivalConcede ? "" : " · "}${nombre} concede ${coma(volumen.valor)} córners por partido` : ""}
+            {/* 10/12/2026 (fútbol y marketing): el volumen ya no va suelto; con su mediana, su puesto y sus partidos. */}
+            {volumen?.valor != null && volumen.mediana != null && volumen.puesto != null
+              ? `${rivalConcede ? "" : " · "}Volumen: ${nombre} concede ${coma(volumen.valor)} córners por partido · mediana ${coma(volumen.mediana)} · ${volumen.puesto}.º de ${volumen.de} (el 1.º es el que menos concede)${partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}`
+              : ""}
             {!rivalConcede && partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}
             {liga?.nombre ? (
               <span className="ml-1.5 inline-flex items-center gap-0.5 text-white/55">
@@ -473,9 +499,16 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
               </span>
             ) : null}
           </p>
-          <p className="mt-0.5 text-[12px] leading-snug text-white/55">
-            Aquí, córners que acaban en remate (Wyscout); en «Frente al rival» de ABP Ofensivo, remates por cada 10 córners (Opta). Un córner puede dar dos remates: por eso allí la cifra sale algo más alta.
-          </p>
+          {/* 10/12/2026 (marketing y fútbol): la nota de analista, plegada; también en la ayuda de la pantalla. */}
+          <details className="group mt-1">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] font-semibold text-white/60 hover:text-[#C8A96B] [&::-webkit-details-marker]:hidden">
+              ¿Por qué no coincide con ABP Ofensivo?
+              <ChevronDown size={13} className="transition group-open:rotate-180" aria-hidden />
+            </summary>
+            <p className="mt-0.5 text-[12px] leading-snug text-white/55">
+              Aquí, córners que acaban en remate (Wyscout); en «Frente al rival» de ABP Ofensivo, remates por cada 10 córners (Opta). Un córner puede dar dos remates: por eso allí la cifra sale algo más alta.
+            </p>
+          </details>
         </div>
       )}
       {defensa && estructura && (
@@ -522,6 +555,37 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
             </Button>
           </div>
         </>
+      )}
+      {/*
+        SIEMPRE TERMINA EN ALGO QUE SE ENTRENA (10/12/2026, fútbol): con el rival
+        en la mediana no hay rutina por su dato, pero el nuestro (de los que menos
+        rematamos de córner) sí pide una decisión. La línea sale de lo que ya está
+        pintado: nuestro puesto, el rematador y el objetivo del partido.
+      */}
+      {!(x && r) && nuestro?.valor != null && nuestro.mediana != null && nuestro.puesto != null && (
+        <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/[0.06] p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">Qué hacemos</p>
+          <p className="mt-1 text-[14px] leading-snug text-white/85">
+            Nosotros: {coma(nuestro.valor / 10)} de cada 10 córners en remate, {nuestro.puesto}.º de {nuestro.de}
+            {nuestro.valor < nuestro.mediana ? (
+              rematador ? (
+                <>
+                  {" "}→ rutina de bloqueo para liberar a{" "}
+                  <Link href={hrefJugador("ficha", { id: rematador.id, nombre: rematador.nombre })} className="font-semibold text-[#C8A96B] underline underline-offset-2 hover:text-white">
+                    {rematador.nombre}
+                  </Link>{" "}
+                  ({rematador.base}; Wyscout)
+                </>
+              ) : (
+                " → rutina de bloqueo para liberar a nuestro mejor rematador"
+              )
+            ) : (
+              " → mantener la rutina que ya funciona"
+            )}
+            .
+          </p>
+          {exitoSemana ? <p className="mt-1 text-[13px] leading-snug text-white/70">Objetivo: {exitoSemana}.</p> : null}
+        </div>
       )}
       {/* A UN TOQUE (30/11/2026, jueces de análisis): su ABP, su pizarra y el microciclo, con el rival ya elegido. */}
       <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} className="mt-3" />
@@ -585,6 +649,17 @@ function DosBarras({ filas }: { filas: { rotulo: string; v: number; txt: string;
 function DatoDeFondo() {
   const { datos } = useAbpLigas();
 
+  /*
+  | SIN REPETIR (10/12/2026, fútbol y marketing): «Lo nuestro · 2,3 frente a
+  | 3,2» repetía la barra de Castilla de «Esta semana», justo encima. Ahora sólo
+  | sale cuando no hay «Esta semana» (sin próximo rival), que es cuando falta.
+  */
+  const { rival } = useContextoLab();
+
+  const proximo = useProximoRival();
+
+  const hayEstaSemana = Boolean(rival?.equipo || proximo);
+
   const liga = useMemo(() => datos?.ligas.find((l) => equipoQueCasa(l, "Castilla")) ?? null, [datos]);
 
   const nuestro = useMemo(() => {
@@ -604,7 +679,7 @@ function DatoDeFondo() {
     <section aria-label="El dato de fondo" className="space-y-3">
       {/* Todas a la vista, sin «Ver 3 más» (30/10/2026, expertos). */}
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">El dato de fondo</p>
-      {nuestro && (
+      {nuestro && !hayEstaSemana && (
         <div className={fila}>
           <div className={`${tarjeta} border-[#C8A96B]/35 bg-[#C8A96B]/[0.06]`}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Lo nuestro · {liga?.nombre ?? "nuestra liga"}</p>
@@ -755,9 +830,6 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
       {/* ------------------------ ESTA SEMANA ------------------------------ */}
       <EstaSemana onAlTaller={onAlTaller} />
 
-      {/* ------------------------ EL DATO DE FONDO ------------------------- */}
-      <DatoDeFondo />
-
       {/* ------------------------ LA BIBLIOTECA --------------------------- */}
       <div id="biblioteca-rutinas" className="scroll-mt-32">
       <Panel title="Biblioteca de rutinas" subtitle="Las de los referentes, dibujadas a partir de su fuente: al taller llegan colocadas y listas para reproducir" icon={Library}>
@@ -817,6 +889,10 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
         </div>
       </Panel>
       </div>
+
+      {/* ------------------------ EL DATO DE FONDO ------------------------- */}
+      {/* 10/12/2026 (marketing): detrás de la biblioteca; lo útil (Esta semana → rutinas) va seguido. Sigue todo a la vista (30/10/2026). */}
+      <DatoDeFondo />
 
       {/* ------------------------ ELEGIR REFERENTE ------------------------ */}
       {/* En el móvil, una fila que se desliza y no siete bloques apilados (30/10/2026). */}

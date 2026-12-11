@@ -763,6 +763,15 @@ export function TeamPanel({
             </ResponsiveConVistas>
           </div>
         )}
+        {/* 10/12/2026 (los jueces): el enlace del último partido, a la vista y no sólo al tocar su punto. */}
+        {evolution.length > 0 && evolution[evolution.length - 1].href.startsWith("/data-analisis") && (
+          <Link
+            href={evolution[evolution.length - 1].href}
+            className="mt-2 inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/10"
+          >
+            Análisis del último partido ({evolution[evolution.length - 1].label}) →
+          </Link>
+        )}
       </Panel>
 
       {/* TOPS */}

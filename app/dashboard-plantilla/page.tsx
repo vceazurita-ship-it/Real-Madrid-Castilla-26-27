@@ -657,7 +657,7 @@ export default function DashboardPlantilla() {
                     {" · los avisos son sólo de licencia del Castilla."}
                   </p>
                   {minutosConEdad > 0 && (
-                    <p>Minutos sub-21: los jugados por los de {CORTE_SUB21_TEXTO} (edad de Wyscout), la misma regla que la Comparativa categoría.</p>
+                    <p>Minutos sub-21: los jugados por los de {CORTE_SUB21_TEXTO}, la misma regla que la Comparativa categoría.</p>
                   )}
                   <p>
                     {partidosWy > 0 && partidosWy !== partidos.length
@@ -978,6 +978,13 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
             {conMinutos.length - mitad - poco > 0 && <span>{conMinutos.length - mitad - poco} entre el 25 y el 50 %</span>}
             {poco > 0 && <span>{poco} por debajo del 25 %</span>}
           </p>
+          {/* 10/12/2026 (fútbol): a la vista, no sólo en «Cómo se lee»: por qué
+              estos minutos no son los de Plantilla y Valoraciones. */}
+          <p className="mt-1 text-xs leading-snug text-white/55">
+            Minutos de Wyscout, con el añadido: por eso no coinciden con los de{" "}
+            <Link href="/individual" className="underline decoration-dotted underline-offset-2 hover:text-white">Plantilla</Link> y{" "}
+            <Link href="/ratings" className="underline decoration-dotted underline-offset-2 hover:text-white">Valoraciones</Link>, que anotan 90′ por partido completo.
+          </p>
           {poco > 0 && (
             /* 27/11/2026 (marketing, ronda 11): los que juegan menos del 25 %, en
                chips que abren su ficha, sin frase encima. */
@@ -1201,6 +1208,10 @@ function BloqueAvisos({
   const { partidos: calendario } = useCalendario();
   const [ahora] = useState(() => Date.now());
   const proximoRival = proximoPartido(calendario, ahora)?.rival ?? null;
+  /* 10/12/2026 (marketing): los 5 más graves (ya van por nº de avisos) y el
+     resto plegado tras «Ver los N». */
+  const [verTodos, setVerTodos] = useState(false);
+  const enLista = verTodos ? semaforo : semaforo.slice(0, 5);
 
   return (
     <Bloque
@@ -1209,7 +1220,7 @@ function BloqueAvisos({
           ? `¿De quién hay que hablar esta semana? · ${porJugador.size} ${porJugador.size === 1 ? "jugador" : "jugadores"}`
           : "¿De quién hay que hablar esta semana?"
       }
-      base="Sólo licencia del Castilla; los porteros no entran en los avisos de minutos. Cada nombre abre su ficha y el botón de al lado, lo que hay que hacer."
+      base="Sólo licencia del Castilla; los porteros no entran en los avisos de minutos. Primero, quien acumula más avisos. Cada nombre abre su ficha y el botón de al lado, lo que hay que hacer."
       leer={
         <>
           <p>Minutos y amarillas, de Wyscout; partidos y notas, de Valoraciones ({partidosEquipo} partidos).</p>
@@ -1222,7 +1233,7 @@ function BloqueAvisos({
       ) : (
         <div className="space-y-4">
           <ul aria-label="Avisos por jugador" className="space-y-1.5">
-            {semaforo.map(({ jugador, n, detalle }) => {
+            {enLista.map(({ jugador, n, detalle }) => {
               const acciones = [...new Set(detalle.map((d) => ACCION_AVISO[d.tipo].destino))];
               const mas = ([...acciones.slice(1), "valoraciones", "comparativa", "videos"] as DestinoJugador[]).filter((d, i, arr) => arr.indexOf(d) === i && d !== acciones[0]);
               return (
@@ -1246,13 +1257,22 @@ function BloqueAvisos({
                   <EnlacesJugador
                     className="ml-auto"
                     jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }}
-                    destinos={["ficha", acciones[0]]}
+                    destinos={[acciones[0]]}
                     mas={mas}
                   />
                 </li>
               );
             })}
           </ul>
+          {semaforo.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setVerTodos((v) => !v)}
+              className="-mt-2 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+            >
+              {verTodos ? "Ver sólo los 5 primeros" : `Ver los ${semaforo.length}`}
+            </button>
+          )}
 
           {/* La regla y el «qué hacer» de cada motivo, una vez y sin nombres. */}
           <details className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-white/70">

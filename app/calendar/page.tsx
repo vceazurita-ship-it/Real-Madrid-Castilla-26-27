@@ -586,9 +586,11 @@ export default function Calendar() {
                     href={hrefJugador("registrar", { id: j.id, nombre: j.nombre })}
                     aria-label={`Registrar seguimiento de ${j.nombre}`}
                     title={`Registrar seguimiento de ${j.nombre}, con él ya elegido`}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25 sm:h-6 sm:w-6"
+                    className="inline-flex h-7 shrink-0 items-center justify-center gap-0.5 rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-2 font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25 sm:h-6"
                   >
+                    {/* 10/12/2026 (marketing): con su rótulo, como en Plantilla; el «+» solo no se entendía. */}
                     <Plus size={12} aria-hidden />
+                    Registrar
                   </Link>
                 </li>
               ))}
@@ -629,7 +631,15 @@ export default function Calendar() {
                   const futuro = d.key > hoyKey;
                   const md = mdDe(d.key);
                   const porTipo = TIPOS.map((t) => ({ t, n: d.registros.filter((x) => strategyKey(x.ESTRATEGIA) === t).length })).filter((x) => x.n > 0);
-                  const nombres = [...new Set(d.registros.map((x) => nombreVisible(playersMap[x.ID_JUGADOR]?.nombre || x.NOMBRE?.trim() || "")).filter(Boolean))];
+                  /* 10/12/2026 (marketing): cada nombre de la agenda abre su ficha (antes, texto plano). */
+                  const nombres = [
+                    ...new Map(
+                      d.registros
+                        .map((x) => ({ id: x.ID_JUGADOR, nombre: nombreVisible(playersMap[x.ID_JUGADOR]?.nombre || x.NOMBRE?.trim() || "") }))
+                        .filter((x) => x.nombre)
+                        .map((x) => [x.nombre, x] as const),
+                    ).values(),
+                  ];
 
                   /* 06/12/2026 (marketing): tarjeta clara del tema (bg-[#11161D] pasa a
                      blanco en modo día; con /60 no tenía equivalencia y salía gris
@@ -691,7 +701,19 @@ export default function Calendar() {
                         )}
                         {nombres.length > 0 && (
                           <p className="min-w-0 text-xs text-white/70 [overflow-wrap:anywhere]">
-                            {nombres.slice(0, 3).join(", ")}{nombres.length > 3 ? ` +${nombres.length - 3}` : ""}
+                            {nombres.slice(0, 3).map((n, i) => (
+                              <span key={n.nombre}>
+                                {i > 0 ? ", " : ""}
+                                <NombreJugador jugador={{ id: n.id, nombre: n.nombre }} className="underline decoration-dotted underline-offset-2 hover:text-white">
+                                  {n.nombre}
+                                </NombreJugador>
+                              </span>
+                            ))}
+                            {nombres.length > 3 && (
+                              <button type="button" onClick={() => setSelectedKey(d.key)} className="ml-1 font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
+                                +{nombres.length - 3}
+                              </button>
+                            )}
                           </p>
                         )}
                       </div>
@@ -816,6 +838,21 @@ export default function Calendar() {
             className={!playerFilter && semanas.lista.some((s) => s.n > 0) ? "max-lg:col-span-2" : ""}
             hint={!playerFilter && castillaTotal > 0 ? `registros del mes de los ${castillaTotal} de campo del Castilla (sin porteros)` : undefined}
             value={
+              /* 10/12/2026 (marketing): con un solo tipo en el mes, una frase con su base («5 de 5 en vídeo») en vez de una lista de una fila. */
+              TIPOS.filter((tipo) => monthStats.porTipo[tipo] > 0).length === 1 ? (
+                (() => {
+                  const unico = TIPOS.find((tipo) => monthStats.porTipo[tipo] > 0)!;
+                  const n = monthStats.porTipo[unico];
+                  return (
+                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+                      <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STRATEGY_STYLES[unico].dot)} />
+                      <span className="min-w-0 text-white/80">
+                        Todos en {STRATEGY_STYLES[unico].label.toLowerCase()}: {n} de {n}
+                      </span>
+                    </span>
+                  );
+                })()
+              ) : (
               <span className="mt-1 grid grid-cols-1 gap-x-3 gap-y-0.5 text-[13px] font-medium min-[400px]:grid-cols-2">
                 {TIPOS.filter((tipo) => monthStats.porTipo[tipo] > 0).map((tipo) => (
                   <span key={tipo} className="flex min-w-0 items-center gap-1.5">
@@ -825,6 +862,7 @@ export default function Calendar() {
                   </span>
                 ))}
               </span>
+              )
             }
           />
           )}

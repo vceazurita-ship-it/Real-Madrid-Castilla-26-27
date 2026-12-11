@@ -169,6 +169,45 @@ export function ExportaCultura({
   const enPdf = useEnMarcha(tituloDescarga("pdf", documento));
   const enPptx = useEnMarcha(tituloDescarga("pptx", documento));
 
+  /* 10/12/2026 (marketing): con una acción principal delante (Proyectar), el
+     PDF, el PowerPoint y los enlaces de la barra van en un solo menú
+     «Exportar»; Proyectar queda como único botón primario. */
+  if (barra !== undefined && delante) {
+    const enMarcha = enPdf || enPptx;
+    return (
+      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Acciones del documento">
+        {delante}
+        <details className="group relative">
+          <summary className="inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1.5 rounded-md border border-white/12 px-3 py-1.5 text-sm text-white/70 transition-colors hover:border-white/25 hover:text-white [&::-webkit-details-marker]:hidden">
+            <FileDown className="h-4 w-4" aria-hidden />
+            {enMarcha ? "Preparando…" : "Exportar"}
+            <span aria-hidden className="text-xs transition-transform group-open:rotate-180">▾</span>
+          </summary>
+          <div className="absolute left-0 z-30 mt-1 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-white/12 bg-[#0F141B] p-3 shadow-xl">
+            <Button
+              icon={FileText}
+              onClick={() => encargaCultura(documento, "pdf")}
+              disabled={enPdf}
+              title="Una diapositiva por hoja A4 apaisada, con pie numerado"
+            >
+              {enPdf ? "Preparando el PDF…" : "Descargar en PDF"}
+            </Button>
+            <Button
+              icon={MonitorPlay}
+              onClick={() => encargaCultura(documento, "pptx")}
+              disabled={enPptx}
+              title="Cada diapositiva como imagen a tamaño de proyección; se abre en cualquier portátil, aunque no tenga la tipografía del club"
+            >
+              {enPptx ? "Preparando el PowerPoint…" : "Descargar en PowerPoint"}
+            </Button>
+            {barra ? <div className="flex flex-wrap gap-2 border-t border-white/10 pt-2">{barra}</div> : null}
+          </div>
+        </details>
+        {accion}
+      </div>
+    );
+  }
+
   if (barra !== undefined) {
     return (
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Acciones del documento">

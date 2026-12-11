@@ -3415,6 +3415,7 @@ export default function RivalPlayersPage() {
             return `${rasgo.nombre.replace(/\s*%$/, "")}: ${valor}${rasgo.unidad === "porcentaje" ? " %" : ""}${deIntentos}${porNoventa}${rasgo.mejorAlto ? "" : " (menos es mejor)"} · peor que ${Math.min(9, Math.max(1, Math.round((100 - rasgo.percentil) / 10)))} de cada 10 de su puesto (Wyscout)`;
           })(),
           cruzan: debilidades.length > 0 && flojos.length > 0,
+          titular: titularesVistosSet.has(playerKey(p)),
           base: base ? `${base.minutos}′${base.fuente} · ${base.partidos} ${base.partidos === 1 ? "partido" : "partidos"}${base.hasta}` : "",
           minutos: base?.minutos ?? 0,
         };
@@ -3426,7 +3427,13 @@ export default function RivalPlayersPage() {
     | hoja). Orden fijo: rasgos, después minutos y, por último, el nombre; y
     | fuera los de muestra corta (menos de 450′), que no sostienen un plan.
     */
-    const candidatos = todos.filter((uno) => uno.nombre && uno.cruzan && uno.accion && uno.minutos >= MINUTOS_MINIMOS_DANO);
+    /*
+    | 10/12/2026 (fútbol): no se propone atacar a quien no está en su once
+    | probable (Raúl Pereira salía como lateral izquierdo con Marco Sangalli de
+    | titular en el campograma). Con once, sólo los titulares.
+    */
+    const hayOnce = titularesVistosSet.size > 0;
+    const candidatos = todos.filter((uno) => uno.nombre && uno.cruzan && uno.accion && uno.minutos >= MINUTOS_MINIMOS_DANO && (!hayOnce || uno.titular));
 
     /*
     | 11/11/2026 (jueces, fútbol): MANDA EL ANALISTA. Antes, si Wyscout
@@ -3488,7 +3495,7 @@ export default function RivalPlayersPage() {
       /* 20/11/2026 (ronda 7, fútbol): `decide` para que la tarjeta lo rotule y vaya la primera aunque su jugador ya tenga tarjeta de amenaza. */
       return delDuelo ? { ...uno, rasgos: delDuelo.enContra ? [] : uno.rasgos, accion: delDuelo.accion, cifra: "", duelo: delDuelo.duelo, enContra: delDuelo.enContra, decide: esElQueDecide } : uno;
     }).filter((uno) => uno.accion);
-  }, [players, perfilesRival, perfilesPorFicha, selectedTeam, statsDoc, centralesAnalista, analistaLeidoDe, duelosDelRival, duelosListos, dibujoDelEquipo, titularesEnSuHueco, minutosOpta]);
+  }, [players, perfilesRival, perfilesPorFicha, selectedTeam, statsDoc, centralesAnalista, analistaLeidoDe, duelosDelRival, duelosListos, dibujoDelEquipo, titularesEnSuHueco, titularesVistosSet, minutosOpta]);
 
   /* La temporada en curso de cada uno, para el listado. */
   const temporadaDe = (player: RivalPlayer) =>
@@ -4924,7 +4931,8 @@ export default function RivalPlayersPage() {
                       <div className="flex min-w-0 flex-wrap items-center gap-3">
                         {/* Mientras la plantilla no ha contestado no se cuenta: «0 jugadores» decía que no había nadie. */}
                         {!loading && (
-                          <p className="shrink-0 text-sm text-white/50">
+                          /* min-w-0 y sin shrink-0 (10/12/2026, fútbol): «…ya no están, al f…» se cortaba en la lista lateral. */
+                          <p className="min-w-0 whitespace-normal text-sm text-white/50">
                             {listPlayers.length}{" "}
                             {/* «26 en plantilla · 2 ya no están»: la misma cifra que la pestaña del equipo (29/10/2026). */}
                             {bajasLista.length > 0 ? "en plantilla" : listPlayers.length === 1 ? "jugador" : "jugadores"}
@@ -4974,12 +4982,13 @@ export default function RivalPlayersPage() {
                             className={`flex w-full min-w-0 items-center justify-between gap-3 bg-white/[0.025] px-4 py-3 text-left transition hover:bg-white/[0.05] ${lineaVisible(line.key) ? "border-b border-white/10" : ""}`}
                           >
                             <span className="min-w-0">
-                              <span className="flex min-w-0 items-center gap-2 truncate text-xs font-semibold uppercase tracking-[0.25em] text-[#C8A96B]">
+                              {/* 10/12/2026 (fútbol): «CENTROCAMPISTA» se cortaba; menos espaciado y que parta si no cabe. */}
+                              <span className="flex min-w-0 items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">
                                 <span
                                   className="h-2 w-2 shrink-0 rounded-full"
                                   style={{ background: line.color }}
                                 />
-                                {line.title}
+                                <span className="min-w-0 break-words">{line.title}</span>
                               </span>
                               {!lineaVisible(line.key) && (
                                 onceSugeridoCargando ? (

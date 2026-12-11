@@ -1325,7 +1325,7 @@ export default function IdentidadPosicionalPage() {
                         quienes={quienes}
                         totalContenidos={data.filter((r) => r.POSICION === posicion).length}
                       />
-                      <p className="break-words text-xs text-gray-400">
+                      <p className="break-words text-[13px] leading-relaxed text-gray-400">
                         Cifras de liga (Wyscout) de los que llevan {MINUTOS_CONTENIDO}′ o más: ▲ mejor que la
                         mediana del puesto en la categoría (raya azul) · ▼ peor · = la misma cifra · «tendencia»: menos
                         de {MINIMO_INTENTOS} acciones o intentos (punto hueco, sin tarea).{" "}
@@ -1624,14 +1624,16 @@ function RadiografiaPuesto({
   /* 20/11/2026 (marketing y guionista, ronda 5): la base del bloque: cuántos
      contenidos del puesto se miden en liga y cuántas filas son sólo tendencia. */
   const soloTendencia = filas.filter((f) => nombres.every((n) => signoDe(f, n) === "t" || signoDe(f, n) === null)).length;
-  const base = `${filas.length} de ${totalContenidos} contenidos del puesto se miden en liga${soloTendencia ? ` (${soloTendencia === 1 ? "1, sólo tendencia" : `${soloTendencia}, sólo tendencia`})` : ""}`;
+  /* 10/12/2026 (marketing): la base del grupo en el título del bloque, no sólo en el pie. */
+  const grupo = filas[0]?.cifra;
+  const base = `${filas.length} de ${totalContenidos} contenidos del puesto se miden en liga${soloTendencia ? ` (${soloTendencia === 1 ? "1, sólo tendencia" : `${soloTendencia}, sólo tendencia`})` : ""}${grupo ? ` · frente a ${grupo.n} ${(PLURAL_PUESTO[grupo.puesto] ?? "jugadores").toLowerCase()} de la categoría con ${MINUTOS_CONTENIDO}′ o más` : ""}`;
 
   return (
     <figure className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
       <figcaption>
         <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Radiografía del puesto</span>
         <span className="mt-1 block break-words text-sm font-semibold text-white lg:text-base">{titulo}</span>
-        <span className="mt-0.5 block text-xs text-gray-400">{base}</span>
+        <span className="mt-0.5 block text-[13px] text-gray-400">{base}</span>
       </figcaption>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-0 border-separate border-spacing-1 text-sm">
@@ -1863,7 +1865,7 @@ function FichaContenido({
                       {cifraTexto(j.valor, cifra.porcentaje)}
                     </span>
                     {(base || tendencia) && (
-                      <span className="block text-[12px] tabular-nums text-gray-400">
+                      <span className="block text-[13px] tabular-nums text-gray-400">
                         {base}
                         {tendencia && " · tendencia"}
                       </span>
@@ -1880,7 +1882,7 @@ function FichaContenido({
           </p>
           {/* 17/11/2026 (marketing): la marca de «tendencia» con su leyenda al lado. */}
           {cifra.nuestros.some(esTendencia) && (
-            <p className="mt-1 flex items-center gap-2 text-[12px] text-gray-400">
+            <p className="mt-1 flex items-center gap-2 text-[13px] text-gray-400">
               <span aria-hidden className="inline-block h-3 w-3 rounded-full border-2 border-gray-400" />
               tendencia: menos de {MINIMO_INTENTOS} acciones o intentos, sin ▲/▼ ni tarea
             </p>

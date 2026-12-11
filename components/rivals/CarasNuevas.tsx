@@ -151,12 +151,23 @@ export function CarasNuevas({
         Titular por primera vez o tras {AUSENCIA_MINIMA} o más partidos sin jugar. En el campograma llevan «NUEVO».
       </p>
 
-      <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {lectura.lista.map((c) => {
-          const clave = fichaDe.get(c.playerId);
-          return <Ficha key={c.playerId} c={c} nombre={nombreVisible(c, fichaDe, nombreDe)} abrir={clave ? () => abrir(clave) : null} />;
-        })}
-      </ul>
+      {/*
+        UNA FRANJA, NO UNA PANTALLA (10/12/2026, marketing): las fichas ocupaban la
+        primera pantalla antes que el once y el campograma. El titular queda a la
+        vista; las fichas, al tocar (abiertas si se llega desde su enlace).
+      */}
+      <details className="group mt-2" open={anclaPedida(ID_CARAS_NUEVAS) || undefined}>
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[13px] font-semibold hover:underline [&::-webkit-details-marker]:hidden" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
+          <span className="group-open:hidden">Ver {lectura.lista.length === 1 ? "su ficha" : `las ${lectura.lista.length} fichas`} ›</span>
+          <span className="hidden group-open:inline">Plegar</span>
+        </summary>
+        <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {lectura.lista.map((c) => {
+            const clave = fichaDe.get(c.playerId);
+            return <Ficha key={c.playerId} c={c} nombre={nombreVisible(c, fichaDe, nombreDe)} abrir={clave ? () => abrir(clave) : null} />;
+          })}
+        </ul>
+      </details>
     </section>
   );
 }

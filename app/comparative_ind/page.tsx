@@ -914,11 +914,18 @@ export default function ComparativaCategoria() {
             </div>
             {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice. */}
             <PendienteFuente className="mt-3 max-w-3xl" />
+            {/* 10/12/2026 (marketing): dos líneas en el móvil; el detalle, plegado. */}
             <p className="mt-3 max-w-3xl text-sm text-white/55">
-              Cada jugador del Castilla frente a los de su puesto en la categoría —los sub-21 ({CORTE_SUB21_TEXTO}), los sub-23 o todos—: dónde
-              queda, en qué destaca por fase del juego y cómo ha cambiado desde el año pasado, junto a nuestras valoraciones
-              y seguimientos.
+              Cada jugador del Castilla frente a los de su puesto en la categoría: dónde queda y en qué destaca.
             </p>
+            <details className="mt-1 max-w-3xl text-xs text-white/55">
+              <summary className="cursor-pointer select-none font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)]">Cómo se lee</summary>
+              <p className="mt-1 leading-relaxed">
+                Contra los sub-21 ({CORTE_SUB21_TEXTO}), los sub-23 o todos los de su puesto; por fase del juego y cómo ha
+                cambiado desde el año pasado, junto a nuestras valoraciones y seguimientos. El asterisco (*) es
+                tendencia: su puesto tiene menos de 25 comparables (jugadores de su posición y edad contra los que se mide).
+              </p>
+            </details>
 
             {fuente === "opta" ? (
               <ComparativaOpta players={players} selectorFuente={selectorFuente} />

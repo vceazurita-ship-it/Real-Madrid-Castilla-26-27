@@ -1175,6 +1175,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         {ade ? <tspan fill={COLOR_ACCION.ADELANTE}>{ade}↑</tspan> : null}
         {ade && resto ? <tspan fill="rgba(255,255,255,0.35)"> · </tspan> : null}
         {resto ? <tspan fill="rgba(255,255,255,0.8)">{resto}</tspan> : null}
+        {/* 10/12/2026 (jueces, análisis): casilla con menos de 5, marcada como tendencia (*). */}
+        {dentro.length > 0 && dentro.length < 5 ? <tspan fill="rgba(255,255,255,0.55)">*</tspan> : null}
       </>
     );
   };
@@ -1308,7 +1310,14 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             campo: { tarea: "salida de balón desde campo propio", cuenta: "las pérdidas en nuestro campo", objetivo: (u) => `Perder menos de ${u} balones en campo propio`, filtro: [["zona", "campo propio"]] },
           };
 
-    let peor: { m: MetricaComparada; peso: number } | null = null;
+    /* 10/12/2026 (jueces, marketing): la que se sale de lo normal manda sobre
+       la que más se aleja de la media dentro de lo normal. En la J15 «la
+       recuperamos al momento» (38,2 %, fuera de 39,3-60) salía «peor» en las
+       barras y el bloque decía «Sin alarma» con otra cifra. */
+    const fueraDeRango = (m: MetricaComparada) =>
+      !!m.rango && m.rango[0] !== m.rango[1] && m.actual !== null &&
+      (m.actual < Math.min(m.rango[0], m.rango[1]) || m.actual > Math.max(m.rango[0], m.rango[1]));
+    let peor: { m: MetricaComparada; peso: number; fuera: boolean } | null = null;
     /* Si nada cae por debajo de la media, la que menos ventaja tiene: se cierra igual con una tarea. */
     let justa: { m: MetricaComparada; holgura: number } | null = null;
 
@@ -1330,8 +1339,9 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       if (Math.abs(d) < margen || (d > 0) === m.mejorAlto) continue;
 
       const peso = Math.abs(d) / Math.max(Math.abs(m.media), 1);
+      const fuera = fueraDeRango(m);
 
-      if (!peor || peso > peor.peso) peor = { m, peso };
+      if (!peor || (fuera && !peor.fuera) || (fuera === peor.fuera && peso > peor.peso)) peor = { m, peso, fuera };
     }
 
     const elegida = peor?.m ?? justa?.m;
@@ -1600,6 +1610,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     /* 17/11/2026 (ronda 19, análisis y marketing): y su seguimiento y sus percentiles, con él ya elegido. */
     masDeTodos ? { href: `/individual?nombre=${encodeURIComponent(masDeTodos[0])}&pestana=seguimiento`, texto: "Su seguimiento", icono: ClipboardList } : { texto: "" },
     masDeTodos ? { href: `/data-analisis?area=individual&jugador=${encodeURIComponent(masDeTodos[0])}`, texto: "Sus percentiles", icono: BarChart3 } : { texto: "" },
+    /* 10/12/2026 (jueces, marketing): los clips de este partido, en Coding con el partido ya elegido. */
+    partidoElegido?.fecha ? { href: `/coding?ambito=partido&dia=${encodeURIComponent(partidoElegido.fecha.slice(0, 10))}`, texto: modo === "robos" ? "Clips de estos robos (Coding)" : "Clips de estas pérdidas (Coding)", icono: Video } : { texto: "" },
     /* 20/11/2026 (ronda 4): el balón parado y el plan del próximo rival, en el mismo orden que en faltas. */
     { href: partidoElegido ? enlaceConPartido("/laboratorio/faltas", partidoElegido) : "/laboratorio/faltas", texto: partidoElegido ? "Sus faltas" : "Faltas", icono: Timer },
     proximoRivalLab ? { href: `/scout-rival-abp?equipo=${encodeURIComponent(proximoRivalLab)}`, texto: `ABP del ${proximoRivalLab}`, icono: Shield } : { texto: "" },
@@ -1743,7 +1755,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                 {/* 17/11/2026 (ronda 19, análisis y marketing): la flecha explicada y la base de las cifras. */}
                 {/* 05/12/2026 (jueces, marketing y análisis): la lectura con un ejemplo corto y cuántas hay por tercio sobre el total; con menos de 5, tendencia. */}
                 <span>
-                  Se lee: «3↑ · 5» = 8 {T.unidad} en esa casilla, 3 salen hacia delante (↑) y 5 no · {paraCampo.length - sinSitio} de {paraCampo.length} en el campo
+                  Se lee: «3↑ · 5» = 8 {T.unidad} en esa casilla, 3 salen hacia delante (↑) y 5 no · {paraCampo.length - sinSitio} de {paraCampo.length} en el campo · * menos de 5 en la casilla: tendencia
                 </span>
                 {paraCampo.length - sinSitio > 0 ? (
                   <span>
@@ -1827,7 +1839,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
 
             {/* 28/11/2026 (estilo): cuatro a la vista (el espejo, el post, el plan y el jugador), el resto en «Más»; en el móvil ocupaban medio pantallazo. */}
             {/* 01/12/2026 (S23): en el móvil, carril horizontal con scroll en vez de un chip por renglón. */}
-            <EnlacesRapidos enlaces={enlacesRapidos} aLaVista={4} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0" />
+            {/* 10/12/2026 (jueces, análisis): «Su seguimiento» del que más roba o pierde, también a la vista; en el móvil, degradado al borde para que se vea que el carril sigue. */}
+            <EnlacesRapidos enlaces={enlacesRapidos} aLaVista={5} className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:pr-6 max-sm:[scrollbar-width:thin] max-sm:[&>*]:shrink-0 max-sm:[mask-image:linear-gradient(to_right,black_92%,transparent)]" />
 
             {/* ---------------- mandos ---------------- */}
 
@@ -1941,7 +1954,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             {enVisual && partidoElegido?.rival ? (
               <EnlacesRapidos
                 titulo={`De ${nombreEquipo(partidoElegido.rival)}`}
-                className="mt-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0"
+                className="mt-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:pr-6 max-sm:[&>*]:shrink-0 max-sm:[mask-image:linear-gradient(to_right,black_92%,transparent)]"
                 enlaces={[
                   { href: `/scout-rival-abp?equipo=${encodeURIComponent(partidoElegido.rival)}`, texto: "Su ABP", icono: Shield },
                   { href: urlGolesDelEquipo(partidoElegido.rival), texto: "Sus goles", icono: Video },

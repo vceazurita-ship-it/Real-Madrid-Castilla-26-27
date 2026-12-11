@@ -399,14 +399,22 @@ export function tituloSoloRepite(titulo: string, jugador: string, equipo = "") {
 }
 
 /** «titular en 5 de 8 · 540 min». Vacío si no ha jugado: no se nombra lo que no hay. */
-export function resumenDeTemporada(jugador: Pick<JugadorPlantilla, "partidos" | "titularidades" | "minutos"> | null) {
+export function resumenDeTemporada(jugador: (Pick<JugadorPlantilla, "partidos" | "titularidades" | "minutos"> & { poblacion?: string }) | null) {
   if (!jugador?.partidos) return "";
 
+  /*
+  | UNA SOLA FUENTE DE MINUTOS (10/12/2026, fútbol): Rubo salía con 1201′ de
+  | Wyscout en la radiografía y 1150′ de BeSoccer en su tarjeta. Si ya tiene
+  | los minutos de Wyscout (su «Ver base»), aquí sólo van las titularidades,
+  | con su fuente.
+  */
+  const conWyscout = /wyscout/i.test(jugador.poblacion ?? "");
+
   /* Muestra corta (16/11/2026, análisis): con menos de 10 partidos se dice. */
-  const partes = [`titular en ${jugador.titularidades ?? 0} de ${jugador.partidos}${jugador.partidos < 10 ? " (muestra corta)" : ""}`];
+  const partes = [`titular en ${jugador.titularidades ?? 0} de ${jugador.partidos}${jugador.partidos < 10 ? " (muestra corta)" : ""}${conWyscout ? " en BeSoccer" : ""}`];
 
   /* Con la fuente (08/11/2026, jueces): no chocan con los minutos de Wyscout de /duelos. */
-  if (jugador.minutos) partes.push(`${jugador.minutos.toLocaleString("es-ES")}′ en BeSoccer`);
+  if (jugador.minutos && !conWyscout) partes.push(`${jugador.minutos.toLocaleString("es-ES")}′ en BeSoccer`);
 
   return partes.join(" · ");
 }

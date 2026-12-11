@@ -60,10 +60,10 @@ export function PeligroPorJornada({
       </figcaption>
       <div className="min-w-0 overflow-x-auto">
         <div
-          className="relative mt-2 flex h-28 items-end gap-1 px-0.5 sm:min-w-[var(--ancho-columnas)]"
+          className="relative mt-2 flex h-28 items-end gap-1 px-1.5 sm:min-w-[var(--ancho-columnas)]"
           /* 27/11/2026 (jueces, ronda 10): a 390 px se cortaba en J10 y la J13 en oro no se veía; 20 px por columna caben las 13.
              01/12/2026 (S23): en el móvil, sólo los 8 últimos, a todo el ancho y con «a/b» en una línea. */
-          style={{ ["--ancho-columnas" as string]: `${partidos.length * 20}px` }}
+          style={{ ["--ancho-columnas" as string]: `${conAcciones.length * 20 + (partidos.length - conAcciones.length) * 8}px` }}
           role="img"
           aria-label={`Gol u ocasión por partido: ${partidos.map((p) => (p.n ? `${p.jornada.corto} ${p.k} de ${p.n}` : `${p.jornada.corto} sin acciones`)).join(", ")}; media ${pcTxt(media)} (${totalK} de ${totalN})`}
         >
@@ -80,7 +80,8 @@ export function PeligroPorJornada({
             return (
               <div
                 key={p.jornada.clave}
-                className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end ${i < partidos.length - 8 ? "max-sm:hidden" : ""}`}
+                /* 10/12/2026 (jueces): un partido sin acciones con estos filtros ya no ocupa una columna vacía que se leía «sin datos»: queda como una muesca estrecha. */
+                className={`flex h-full min-w-0 flex-col items-center justify-end ${p.n ? "flex-1" : "w-2 flex-none"} ${i < partidos.length - 8 ? "max-sm:hidden" : ""}`}
                 title={p.n ? `${p.jornada.etiqueta}: ${p.k} de ${p.n} (${pcTxt(v)})${corta ? " · tendencia, pocas acciones" : ""}` : `${p.jornada.etiqueta}: sin acciones con estos filtros`}
               >
                 {/* 28/11/2026 (jueces, estilo): «a/b» SIEMPRE a la vista, en dos pisos (a encima de b) para que quepa en 20 px sin pisarse; antes las columnas cortas salían sin rótulo y J06–J12 se leían como «sin datos». */}
@@ -88,9 +89,7 @@ export function PeligroPorJornada({
                   className={`mb-0.5 flex flex-col items-center whitespace-nowrap text-[11px] leading-[1.05] tabular-nums ${marcada ? "font-bold" : corta ? "text-white/50" : "text-white/75"}`}
                   style={marcada ? { color: "var(--rmcf-gold-ink)" } : undefined}
                 >
-                  {!p.n ? (
-                    <span className="text-[11px]">sin acc.</span>
-                  ) : (
+                  {!p.n ? null : (
                     <>
                       <span className="sm:hidden">{p.k}/{p.n}</span>
                       <span className="hidden flex-col items-center sm:flex">
@@ -115,12 +114,12 @@ export function PeligroPorJornada({
             );
           })}
         </div>
-        <div className="mt-1 flex gap-1 px-0.5 sm:min-w-[var(--ancho-columnas)]" style={{ ["--ancho-columnas" as string]: `${partidos.length * 20}px` }} aria-hidden>
+        <div className="mt-1 flex gap-1 px-1.5 sm:min-w-[var(--ancho-columnas)]" style={{ ["--ancho-columnas" as string]: `${conAcciones.length * 20 + (partidos.length - conAcciones.length) * 8}px` }} aria-hidden>
           {partidos.map((p, i) => (
             <span
               key={p.jornada.clave}
               /* 30/11/2026 (jueces): en el móvil J01–J14 se pisaban; ahí sólo la primera, cada cinco, la última y la marcada (en la columna, el título dice cuál es). */
-              className={`min-w-0 flex-1 whitespace-nowrap text-center text-[11px] tabular-nums ${marca === p.jornada.clave ? "font-bold" : "text-white/55"} ${
+              className={`min-w-0 whitespace-nowrap text-center text-[11px] tabular-nums ${p.n ? "flex-1" : "w-2 flex-none overflow-hidden text-transparent"} ${marca === p.jornada.clave ? "font-bold" : "text-white/55"} ${
                 i < partidos.length - 8 ? "max-sm:hidden" : ""
               }`}
               style={marca === p.jornada.clave ? { color: "var(--rmcf-gold-ink)" } : undefined}
@@ -130,22 +129,18 @@ export function PeligroPorJornada({
           ))}
         </div>
       </div>
-      <p className="mt-1.5 text-[12px] leading-snug text-white/65">
-        Cada columna, el % de un partido; encima, «a» sobre «b»: las que acaban en gol u ocasión{defensivo ? " del rival" : ""} (a) de las del partido (b); un 0 es la raya baja.{" "}
-        <span className="inline-flex items-center gap-1 align-middle"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: colorColumna }} aria-hidden />{MUESTRA_COLUMNA} acciones o más</span>
+      {/* 10/12/2026 (jueces): la leyenda, en una fila de claves de color (cada una en su línea si no cabe), sin «·» sueltos; la explicación, debajo. */}
+      <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px] leading-snug text-white/70">
+        <li className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: colorColumna }} aria-hidden />{MUESTRA_COLUMNA} acciones o más</li>
         {conAcciones.some((p) => p.n < MUESTRA_COLUMNA) ? (
-          <>
-            {" · "}
-            <span className="inline-flex items-center gap-1 align-middle"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "rgb(var(--rmcf-ink-rgb) / .3)" }} aria-hidden />gris: menos de {MUESTRA_COLUMNA} acciones en el partido, tendencia sea cual sea el % (un 4/4 o un 0/2 no bastan para juzgar)</span>
-          </>
+          <li className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "rgb(var(--rmcf-ink-rgb) / .3)" }} aria-hidden />gris: menos de {MUESTRA_COLUMNA}, tendencia</li>
         ) : null}
         {marca && partidos.some((p) => p.jornada.clave === marca) ? (
-          <>
-            {" · "}
-            <span className="inline-flex items-center gap-1 align-middle"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: COLOR_DESENLACE.oro }} aria-hidden />dorado: el último partido</span>
-          </>
+          <li className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: COLOR_DESENLACE.oro }} aria-hidden />dorado: el último partido</li>
         ) : null}
-        . La tendencia de los 3 últimos, en «¿Va a mejor?».
+      </ul>
+      <p className="mt-1 text-[12px] leading-snug text-white/60">
+        Encima de cada columna, «a» sobre «b»: las que acaban en gol u ocasión{defensivo ? " del rival" : ""} (a) de las del partido (b); un 0 es la raya baja. Con menos de {MUESTRA_COLUMNA} acciones, el % no basta para juzgar (un 4/4 o un 0/2). La tendencia de los 3 últimos, en «¿Va a mejor?».
       </p>
     </figure>
   );

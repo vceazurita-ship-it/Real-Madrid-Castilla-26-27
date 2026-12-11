@@ -308,6 +308,26 @@ function porEquipo(apuestas: Apuesta[]) {
   return { juntas, sueltas: apuestas.filter((a) => !enJuntas.has(a.id)) };
 }
 
+/*
+| 10/12/2026 (marketing): «Cómo funciona» sale abierto la primera vez que se
+| visita en este aparato y plegado después. Se lee una vez por carga de la
+| app; sin almacenamiento (privado), plegado.
+*/
+const CLAVE_VISTO = "apuestas:como-funciona-visto";
+let primeraVezCache: boolean | null = null;
+function leePrimeraVez(): boolean {
+  if (primeraVezCache === null) {
+    try {
+      primeraVezCache = !window.localStorage.getItem(CLAVE_VISTO);
+      window.localStorage.setItem(CLAVE_VISTO, "1");
+    } catch {
+      primeraVezCache = false;
+    }
+  }
+  return primeraVezCache;
+}
+const sinSuscripcion = () => () => {};
+
 export default function ApuestasPage() {
   const ahora = useAhora(60_000);
 
@@ -320,6 +340,7 @@ export default function ApuestasPage() {
   const { doc, estado, guarda } = useApuestasDoc();
 
   const quien = useSyncExternalStore(suscribeUrl, leeQuien, () => "");
+  const primeraVez = useSyncExternalStore(sinSuscripcion, leePrimeraVez, () => false);
   /*
   | 20/11/2026: «Ver todas» era un Link a la misma pantalla; la navegación de
   | Next no lanza `popstate`, así que el filtro por persona se quedaba puesto.
@@ -442,11 +463,18 @@ export default function ApuestasPage() {
 
   const sinApuestas = estado === "listo" && doc.apuestas.length === 0;
 
+  /* 10/12/2026 (marketing): una cifra de contexto en la cabecera («19 en juego ·
+     4 sin nadie en contra»), no sólo el gráfico por fechas. */
+  const sinNadieEnContra = vivas.filter((a) => bandos(a).contra.length === 0).length;
+  const contexto =
+    vivas.length > 0
+      ? `${vivas.length === 1 ? "1 apuesta en juego" : `${vivas.length} apuestas en juego`}${sinNadieEnContra > 0 ? ` · ${sinNadieEnContra === 1 ? "1 sin nadie en contra" : `${sinNadieEnContra} sin nadie en contra`}` : ""}. `
+      : "";
   const titular =
     vivas.length > 0 && estadoQuiniela === "listo"
-      ? `Pueden apostar los ${juegan} de la quiniela; el día señalado se ve quién tenía razón.`
+      ? `${contexto}Pueden apostar los ${juegan} de la quiniela; el día señalado se ve quién tenía razón.`
       : vivas.length > 0
-        ? "El día señalado se ve quién tenía razón."
+        ? `${contexto}El día señalado se ve quién tenía razón.`
         : "Uno tira una predicción y dice qué se juega. Los demás se ponen a favor o en contra, y el día señalado se comprueba quién tenía razón.";
 
   /* Lista de quienes pueden apostar: la de la quiniela o, si no ha llegado, la de siempre. */
@@ -559,7 +587,7 @@ export default function ApuestasPage() {
 
             {/* 05/12/2026 (marketing): quien llega por primera vez lee cómo funciona junto al botón de entrar. */}
             {estado === "listo" && doc.apuestas.length > 0 && !sesion.cargando && !sesion.yo && (
-              <details className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
+              <details open={primeraVez || undefined} className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
                   <span className="font-semibold text-white/90">Cómo funciona:</span> uno lanza la apuesta, los demás apuestan a favor o en contra y el día señalado se da el veredicto.
                 </summary>
@@ -851,6 +879,33 @@ export default function ApuestasPage() {
                             {primera && !abierto && (
                               <span className="mt-1 line-clamp-2 block text-[13px] font-semibold leading-snug text-white/85">«{primera.prediccion}»</span>
                             )}
+                            {/* 10/12/2026 (marketing): plegado, el reparto de cada apuesta del
+                                bloque en una mini barra (verde a favor, rojo en contra), para
+                                ver sin abrir cuáles están disputadas. */}
+                            {!abierto && (
+                              <span className="mt-1.5 flex flex-wrap items-center gap-1.5" aria-label={`Reparto de las ${g.apuestas.length} apuestas del bloque`}>
+                                {g.apuestas.map((a) => {
+                                  const r = reparto(a);
+                                  const total = r.favor + r.contra || 1;
+                                  return (
+                                    <span
+                                      key={a.id}
+                                      title={`«${a.prediccion}»: ${r.favor} a favor · ${r.contra} en contra`}
+                                      className="flex h-2 w-10 overflow-hidden rounded-full bg-white/[0.08]"
+                                    >
+                                      <span className="siempre-oscuro block h-full bg-emerald-400" style={{ width: `${(r.favor / total) * 100}%` }} />
+                                      <span className="siempre-oscuro block h-full bg-rose-400" style={{ width: `${(r.contra / total) * 100}%` }} />
+                                    </span>
+                                  );
+                                })}
+                                <span className="text-[11px] tabular-nums text-white/55">
+                                  {(() => {
+                                    const n = g.apuestas.filter((a) => reparto(a).contra === 0).length;
+                                    return n > 0 ? `${n} de ${g.apuestas.length} sin nadie en contra` : `las ${g.apuestas.length} con gente en contra`;
+                                  })()}
+                                </span>
+                              </span>
+                            )}
                           </span>
                           <ChevronDown size={18} aria-hidden className={`shrink-0 text-[#C8A96B] transition-transform ${abierto ? "rotate-180" : ""}`} />
                         </button>
@@ -884,7 +939,7 @@ export default function ApuestasPage() {
 
             {/* 05/12/2026 (marketing): sin sesión va arriba, junto a «Entrar para apostar»; con sesión, aquí. */}
             {estado === "listo" && doc.apuestas.length > 0 && sesion.yo && (
-              <details className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
+              <details open={primeraVez || undefined} className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
                   <span className="font-semibold text-white/90">Cómo funciona:</span> uno lanza la apuesta, los demás apuestan a favor o en contra y el día señalado se da el veredicto.
                 </summary>

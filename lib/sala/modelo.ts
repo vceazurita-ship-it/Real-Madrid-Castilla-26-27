@@ -1144,7 +1144,7 @@ export function lecturaTramo(p: Partido, desde: number, hasta: number, parte?: n
       const v = l === "L" ? x.L.amenaza : x.V.amenaza;
       if (v > mejor.v) mejor = { d, v };
     }
-    frases.push(`${nombre(l)} tuvo el ${Math.round(((l === "L" ? c.L.amenaza : c.V.amenaza) / total) * 100)} % de la amenaza; su mejor momento por amenaza, del ${relojEn(p, mejor.d)} al ${relojEn(p, Math.min(hasta, mejor.d + 5))}.`);
+    frases.push(`${nombre(l)} tuvo el ${Math.round(((l === "L" ? c.L.amenaza : c.V.amenaza) / total) * 100)} % de la amenaza (amenaza = goles esperados de sus remates + valor de sus demás acciones, xPV de Opta); su mejor momento por amenaza, del ${relojEn(p, mejor.d)} al ${relojEn(p, Math.min(hasta, mejor.d + 5))}.`);
   }
   /* 2. La cifra que más se sale de lo normal (por 90′, frente a su media). */
   const minutos = minutosDeVentana(p, desde, hasta, parte);

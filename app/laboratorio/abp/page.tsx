@@ -472,7 +472,8 @@ export default function LaboratorioAbpPage() {
               </div>
             )}
 
-            <div className="mt-4">
+            {/* max-sm:pr-7 (10/12/2026, fútbol): a 390 px el ⋮ flotante tapaba el borde derecho de «Esta semana». */}
+            <div className="mt-4 max-sm:pr-7">
               {pestana === "referentes" && (
                 <Referentes
                   onAlTaller={(rutina, referente) => {

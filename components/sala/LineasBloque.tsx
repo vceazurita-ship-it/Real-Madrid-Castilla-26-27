@@ -128,7 +128,7 @@ export function LineasBloque({ p, t, v, suele }: { p: Partido; t: number; v: Ven
 
       <div className="mt-3 grid min-w-0 gap-4 lg:grid-cols-2">
         {orden.map((l) => (
-          <Equipo key={l} p={p} l={l} fase={fase} hoy={hoy[l]} suele={suele?.[l]?.c[fase] ?? null} />
+          <Equipo key={l} p={p} l={l} fase={fase} hoy={hoy[l]} suele={suele?.[l]?.c[fase] ?? null} nSuele={suele?.[l]?.n ?? 0} />
         ))}
       </div>
 
@@ -197,7 +197,7 @@ function ComoSeLee({ fase, nSuele }: { fase: Fase; nSuele: number }) {
   );
 }
 
-function Equipo({ p, l, fase, hoy, suele }: { p: Partido; l: Lado; fase: Fase; hoy: Lineas; suele: CifrasLineas | null }) {
+function Equipo({ p, l, fase, hoy, suele, nSuele = 0 }: { p: Partido; l: Lado; fase: Fase; hoy: Lineas; suele: CifrasLineas | null; nSuele?: number }) {
   const color = l === "L" ? p.local.color : p.visitante.color;
   const c = cifras(hoy);
   if (!hoy.jugadores.length) return null;

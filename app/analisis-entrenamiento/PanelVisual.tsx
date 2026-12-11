@@ -78,6 +78,7 @@ export function PanelVisual({
   onAbre,
   onIrAlDia,
   nombreCompleto,
+  nombreLargo,
 }: {
   dias: DiaEntreno[];
   fecha: string;
@@ -85,8 +86,11 @@ export function PanelVisual({
   onIrAlDia: (fecha: string) => void;
   /** 27/11/2026 (jueces): el apodo guardado en el objetivo («Meso») con el nombre de la plantilla, por id de jugador. */
   nombreCompleto?: (id: string, apodo: string) => string;
+  /** 10/12/2026 (jueces): el nombre completo de la lista del día («LAMINI FATI»), sólo para leer; los enlaces siguen con `nombreCompleto`. */
+  nombreLargo?: (id: string, apodo: string) => string;
 }) {
   const nombreDe = (j: { id: string; nombre: string }) => nombreCompleto?.(j.id, j.nombre) || j.nombre;
+  const nombreVer = (j: { id: string; nombre: string }) => nombreLargo?.(j.id, j.nombre) || nombreDe(j);
   const dia = dias.find((d) => d.fecha === fecha) ?? null;
   const val = dia?.sesion.validaciones;
   const filas = dia ? filasDe(dia) : [];
@@ -172,9 +176,20 @@ export function PanelVisual({
   | el tramo con más mejorables (3 acciones o más en el tramo). Si en él queda
   | algo sin revisar, se dice que cuenta lo propuesto.
   */
-  const tramoFlojo = [...tramos].filter((t) => t.piezas.length >= 3 && t.mal > 0).sort((a, b) => b.mal / b.piezas.length - a.mal / a.piezas.length || b.mal - a.mal)[0] ?? null;
+  /*
+  | 10/12/2026 (jueces de fútbol): con 1 acción revisada salía «30 de 40
+  | mejorables (cuenta lo propuesto sin revisar)», una cifra de propuestas.
+  | Ahora el tramo sólo cuenta lo VALIDADO (correcta o mejorable) y la frase
+  | sólo sale si ese tramo tiene 3 validadas o más.
+  */
+  const tramosValidados = tramos.map((t) => {
+    const revisadas = t.piezas.filter((p) => val?.[p.accion.id] === "correcta" || val?.[p.accion.id] === "mejorable");
+
+    return { i: t.i, revisadas: revisadas.length, mal: revisadas.filter((p) => val?.[p.accion.id] === "mejorable").length };
+  });
+  const tramoFlojo = [...tramosValidados].filter((t) => t.revisadas >= 3 && t.mal > 0).sort((a, b) => b.mal / b.revisadas - a.mal / a.revisadas || b.mal - a.mal)[0] ?? null;
   const conclusionTramos = tramoFlojo
-    ? `Donde más cuesta: del ${mmss(tramoFlojo.i * tramo)} al ${mmss(finTramo(tramoFlojo.i))}, ${tramoFlojo.mal} de ${tramoFlojo.piezas.length} acciones mejorables${tramoFlojo.piezas.some((p) => !val?.[p.accion.id]) ? " (cuenta lo propuesto sin revisar)" : ""}.`
+    ? `Donde más cuesta: del ${mmss(tramoFlojo.i * tramo)} al ${mmss(finTramo(tramoFlojo.i))}, ${tramoFlojo.mal} de ${tramoFlojo.revisadas} acciones revisadas, mejorables${tramoFlojo.revisadas < MINIMO_PORCENTAJE ? " (tendencia)" : ""}.`
     : "";
   /*
   | LO PENDIENTE MANDA (05/12/2026, jueces): con menos de 15 acciones revisadas
@@ -204,13 +219,20 @@ export function PanelVisual({
   /* Por jugador: con varios jugadores en un objetivo, la acción es de quien nombra el análisis (lib/entreno/jugador.ts, `duenoDe`). */
   const nombres = new Map<string, string>();
 
-  for (const f of filas) for (const j of f.objetivo.jugadores) if (normaliza(j.nombre)) nombres.set(normaliza(j.nombre), nombreDe(j));
+  const largos = new Map<string, string>();
+
+  for (const f of filas)
+    for (const j of f.objetivo.jugadores)
+      if (normaliza(j.nombre)) {
+        nombres.set(normaliza(j.nombre), nombreDe(j));
+        largos.set(normaliza(j.nombre), nombreVer(j));
+      }
 
   const porJugador = [...nombres.entries()]
     .map(([clave, nombre]) => {
       const fs = filas.map((f) => ({ ...f, acciones: f.objetivo.jugadores.some((j) => normaliza(j.nombre) === clave) ? accionesDelJugador(f.objetivo, f.acciones, clave, val) : [] })).filter((f) => f.acciones.length);
 
-      return { clave, nombre, fs, c: cuentasDe(fs.flatMap((f) => f.acciones), val) };
+      return { clave, nombre, largo: largos.get(clave) ?? nombre, fs, c: cuentasDe(fs.flatMap((f) => f.acciones), val) };
     })
     .filter((j) => j.fs.length > 0)
     .sort((a, b) => (b.c.pctBruto ?? 0) - (a.c.pctBruto ?? 0) || b.c.total - a.c.total);
@@ -371,7 +393,7 @@ export function PanelVisual({
             <FilaBarra
               key={f.objetivo.id}
               titulo={`${f.numero}. ${f.objetivo.objetivo}`}
-              detalle={[`${f.acciones.length} ${f.acciones.length === 1 ? "acción" : "acciones"}`, f.objetivo.jugadores.map(nombreDe).join(", "), f.objetivo.tarea ? `Tarea ${f.objetivo.tarea}` : ""].filter(Boolean).join(" · ")}
+              detalle={[`${f.acciones.length} ${f.acciones.length === 1 ? "acción" : "acciones"}`, f.objetivo.jugadores.map(nombreVer).join(", "), f.objetivo.tarea ? `Tarea ${f.objetivo.tarea}` : ""].filter(Boolean).join(" · ")}
               acciones={f.acciones}
               val={val}
               c={f.c}
@@ -513,7 +535,7 @@ export function PanelVisual({
                 {porJugador.map((j) => (
                   <FilaBarra
                     key={j.clave}
-                    titulo={j.nombre}
+                    titulo={j.largo}
                     enlaces={[
                       { href: `/individual?nombre=${encodeURIComponent(j.nombre)}`, texto: "Ficha" },
                       { href: `/individual?nombre=${encodeURIComponent(j.nombre)}&nuevo=seguimiento`, texto: "Seguimiento" },
@@ -525,7 +547,7 @@ export function PanelVisual({
                     onAbre={(v) => {
                       const ps = piezasDe(dia, j.fs);
 
-                      abre(j.nombre, v ? deVeredicto(ps, v) : ps);
+                      abre(j.largo, v ? deVeredicto(ps, v) : ps);
                     }}
                   />
                 ))}

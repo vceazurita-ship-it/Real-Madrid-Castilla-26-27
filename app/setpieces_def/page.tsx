@@ -208,6 +208,30 @@ function cifra(n: number, decimales = 1) {
   return n.toLocaleString("es-ES", { maximumFractionDigits: decimales });
 }
 
+/*
+| 10/12/2026 (jueces): «Objetivo: como mucho 0 %» no sirve de meta. El nivel
+| de nuestro mejor tercio de partidos (percentil 33 de las tasas por partido,
+| ordenadas de menos a más); si da 0 %, la mediana de nuestros partidos; si
+| también da 0, no hay objetivo que poner.
+*/
+function metaDeTasas(tasas: number[]): { pct: number; nivel: string; logrados: number; partidos: number } | null {
+  if (tasas.length < 4) return null;
+  const corte = (q: number) => {
+    const posicion = (tasas.length - 1) * q;
+    const bajo = Math.floor(posicion);
+    return Math.round(tasas[bajo] + (tasas[Math.min(bajo + 1, tasas.length - 1)] - tasas[bajo]) * (posicion - bajo));
+  };
+  const tercio = corte(1 / 3);
+  const pct = tercio > 0 ? tercio : corte(0.5);
+  if (pct <= 0) return null;
+  return {
+    pct,
+    nivel: tercio > 0 ? "el nivel de nuestro mejor tercio de partidos (uno de cada tres)" : "la mediana de nuestros partidos",
+    logrados: tasas.filter((t) => t <= pct).length,
+    partidos: tasas.length,
+  };
+}
+
 function plural(n: number, uno: string, varios: string) {
   return `${n} ${n === 1 ? uno : varios}`;
 }
@@ -2749,10 +2773,8 @@ const conclusiones = (() => {
       .map((filas) => (filas.filter(LECTOR.remate).length / filas.length) * 100)
       .sort((x, y) => x - y);
     if (tasas.length < 4) return null;
-    const posicion = (tasas.length - 1) / 3;
-    const bajo = Math.floor(posicion);
-    const pct = Math.round(tasas[bajo] + (tasas[Math.min(bajo + 1, tasas.length - 1)] - tasas[bajo]) * (posicion - bajo));
-    return pct <= hoyRemate - 3 ? { pct, logrados: tasas.filter((t) => t <= pct).length, partidos: tasas.length } : null;
+    const meta = metaDeTasas(tasas);
+    return meta && meta.pct <= hoyRemate - 3 ? meta : null;
   })();
   /*
   | 20/11/2026 (jueces, ronda 5): «hoy 30 %» era la temporada (en la J12 fue
@@ -2772,7 +2794,7 @@ const conclusiones = (() => {
       ? `objetivo: como mucho ${Math.round((anterioresConclusion.filter(LECTOR.remate).length / anterioresConclusion.length) * 100)} % con remate (media de las ${nAnterioresConclusion} jornadas anteriores; en esta jornada ${hoyRemate} %)`
       : metaPartidos
         ? /* 27/11/2026 (jueces, ronda 10): la base del objetivo en la misma frase. */
-          `objetivo: como mucho ${metaPartidos.pct} % con remate, el nivel de nuestro mejor tercio de partidos (uno de cada tres; lo logramos en ${metaPartidos.logrados} de ${metaPartidos.partidos} partidos con 3 acciones o más)`
+          `objetivo: como mucho ${metaPartidos.pct} % con remate, ${metaPartidos.nivel} (lo logramos en ${metaPartidos.logrados} de ${metaPartidos.partidos} partidos con 3 acciones o más)`
         : "";
   /*
   | 27/11/2026 (jueces, ronda 11, fútbol): el objetivo medía otra cosa (remate
@@ -2796,10 +2818,8 @@ const conclusiones = (() => {
       .sort((x, y) => x - y);
     if (tasas.length < 4) return null;
     const hoy = (zonaLider.k / zonaLider.n) * 100;
-    const posicion = (tasas.length - 1) / 3;
-    const bajo = Math.floor(posicion);
-    const pct = Math.round(tasas[bajo] + (tasas[Math.min(bajo + 1, tasas.length - 1)] - tasas[bajo]) * (posicion - bajo));
-    return pct <= hoy - 3 ? { pct, logrados: tasas.filter((t) => t <= pct).length, partidos: tasas.length } : null;
+    const meta = metaDeTasas(tasas);
+    return meta && meta.pct <= hoy - 3 ? meta : null;
   })();
   const cuandoTarea = jornada === "ALL" ? "en la temporada" : "en esta jornada";
   const tarea = golEncajado
@@ -2813,12 +2833,12 @@ const conclusiones = (() => {
         /* 17/11/2026 (jueces, ronda 20): con el dato que la sostiene, «3 goles de 92 (3,3 %)». */
         const g = filtered.filter(LECTOR.gol).length;
         /* 05/12/2026 (jueces): por qué manda esta acción aunque otra tenga más % de peligro: cuántos de los goles salen de ella. */
-        const familia = (t: string) => (/directa/i.test(t) ? "directa" : /c[oó]rner/i.test(t) ? "corner" : t.trim().toLowerCase());
+      const familia = (t: string) => (/directa/i.test(t) ? "directa" : /c[oó]rner/i.test(t) ? "corner" : t.trim().toLowerCase());
         const deEsta = filtered.filter((r) => LECTOR.gol(r) && familia(r.tipoAccion) === familia(golEncajado.tipoAccion)).length;
         return g > 1 ? `; ${g} goles en ${filtered.length} acciones, ${deEsta} de ellos así` : "";
       })()}).${
         zonaLider && metaZona
-          ? `\nSe cuenta: las acciones del rival que caen en ${zonaLider.nombre.toLowerCase()} y acaban en gol u ocasión; ${cuandoTarea}, ${zonaLider.k} de ${zonaLider.n} (${Math.round((zonaLider.k / zonaLider.n) * 100)} %).\nObjetivo: como mucho ${metaZona.pct} %, el nivel de nuestros mejores partidos ahí (uno de cada tres; lo logramos en ${metaZona.logrados} de ${metaZona.partidos} partidos con 2 acciones o más en esa zona${peligroArea.length < MUESTRA_FIRME ? "; tendencia, pocas acciones" : ""}).`
+          ? `\nSe cuenta: las acciones del rival que caen en ${zonaLider.nombre.toLowerCase()} y acaban en gol u ocasión; ${cuandoTarea}, ${zonaLider.k} de ${zonaLider.n} (${Math.round((zonaLider.k / zonaLider.n) * 100)} %).\nObjetivo: como mucho ${metaZona.pct} %, ${metaZona.nivel} ahí (lo logramos en ${metaZona.logrados} de ${metaZona.partidos} partidos con 2 acciones o más en esa zona${peligroArea.length < MUESTRA_FIRME ? "; tendencia, pocas acciones" : ""}).`
           : `\nSe cuenta: las acciones del rival con remate; ${remateTemporada.replace(/^en la temporada /, `${cuandoTarea}, `)}${remateUltimo}.${objetivoRemate ? `\nObjetivo: ${objetivoRemate.replace(/^objetivo: /, "")}.` : ""}`
       }`
     : null;
@@ -2891,6 +2911,30 @@ const titularConclusiones = filtered.length
       const base = `${filtered.length} ${filtered.length === 1 ? "acción defendida" : "acciones defendidas"}`;
 
       if (p === 0) return `${base} y ninguna acaba en gol u ocasión del rival`;
+
+      /*
+      | 10/12/2026 (jueces): el titular describía («122 acciones defendidas: 18
+      | acaban…»), no concluía. Ahora abre con la acción de la que salen más goles
+      | y la zona que más concede (el mismo criterio que «¿Dónde nos cae?»), con
+      | la orden; el recuento queda al final, como base.
+      */
+      const mayusculaInicial = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+      const familia = (t: string) => (/directa/i.test(t) ? "Falta directa" : /c[oó]rner/i.test(t) ? "Córner" : mayusculaInicial(hablado(t.trim().toLowerCase())));
+      const golesPorTipo = new Map<string, number>();
+      for (const r of filtered.filter(LECTOR.gol)) golesPorTipo.set(familia(r.tipoAccion), (golesPorTipo.get(familia(r.tipoAccion)) ?? 0) + 1);
+      const [tipoGol, nGol] = [...golesPorTipo.entries()].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+      const conZona = filtered.filter((r) => zonaDelArea(r.zonaCaida, "defensive"));
+      const peligroZona = conZona.filter(LECTOR.peligro);
+      const zonas = [...new Set(conZona.map((r) => zonaDelArea(r.zonaCaida, "defensive")))]
+        .map((nombre) => ({ nombre, k: peligroZona.filter((r) => zonaDelArea(r.zonaCaida, "defensive") === nombre).length }))
+        .sort((x, y) => y.k - x.k);
+      const lider = peligroZona.length >= 3 && zonas[0] && zonas[0].k >= 2 && !(zonas[1] && zonas[1].k === zonas[0].k) ? zonas[0] : null;
+      const partes = [
+        g >= 2 && nGol >= 2 ? `${tipoGol}: ${nGol} de los ${g} goles` : "",
+        lider ? `${String(lider.nombre).toLowerCase()}, ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}` : "",
+      ].filter(Boolean);
+      const recuento = `${p} de ${filtered.length} acaban en gol u ocasión del rival${g ? ` (${g === 1 ? "1 gol" : `${g} goles`})` : ""}`;
+      if (partes.length) return `${mayusculaInicial(partes.join("; "))} · ${recuento}`;
 
       return `${base}: ${p} ${p === 1 ? "acaba" : "acaban"} en gol u ocasión del rival${g ? ` (${g === 1 ? "1 gol" : `${g} goles`})` : ""}`;
     })()
@@ -5003,16 +5047,7 @@ function Card({
       {/* 05/12/2026 (jueces): el sentido como ▼/▲ de color y la base en la misma línea. */}
       {muestra && (
         <p className="mt-1.5 text-[12px] font-medium leading-snug text-white/60">
-          {hint && /(?:más|menos) es mejor$/.test(hint) ? (
-            <span
-              className="mr-1"
-              style={{ color: "var(--rmcf-gold-ink)" }}
-              title={hint.endsWith("menos es mejor") ? "Menos es mejor" : "Más es mejor"}
-              aria-label={hint.endsWith("menos es mejor") ? "Menos es mejor" : "Más es mejor"}
-            >
-              {hint.endsWith("menos es mejor") ? "▼" : "▲"}
-            </span>
-          ) : null}
+          {/* 10/12/2026 (jueces): sin «▼» delante de la base, que se leía como caída; el sentido va una vez, abajo. */}
           {muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}
           {corta ? " · tendencia" : ""}
         </p>

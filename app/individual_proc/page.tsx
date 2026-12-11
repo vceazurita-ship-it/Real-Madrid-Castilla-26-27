@@ -1452,7 +1452,7 @@ export default function DashboardSeguimiento() {
                          igual en el móvil. */
                       <div title={notaDelPico || undefined}>
                       {/* 27/11/2026 (marketing, ronda 10): la frase del pico, al pasar el ratón y para el lector; en el gráfico, la anotación sobre la barra. */}
-                      {notaDelPico && <p className="sr-only">{notaDelPico}</p>}
+                      {/* 10/12/2026 (análisis): el pico, rotulado como semana aislada a la vista, para que no domine la lectura. */}
                       <BarrasSemanales
                         datos={weeklyData}
                         media={weeklyMean}
@@ -1460,6 +1460,7 @@ export default function DashboardSeguimiento() {
                         activa={filters.week ? `S${filters.week}` : ""}
                         onSelect={(w) => updateFilter("week", filters.week === w.replace("S", "") ? "" : w.replace("S", ""))}
                       />
+                      {notaDelPico && <p className="mt-1 text-xs text-white/60">Semana aislada: {notaDelPico.charAt(0).toLowerCase() + notaDelPico.slice(1)}</p>}
                       </div>
                     )}
                   </Panel>
@@ -1935,7 +1936,8 @@ export default function DashboardSeguimiento() {
                   <Panel
                     title={
                       estrategiaMomento.mayor.n > 0
-                        ? `Lo más repetido: ${estrategiaMomento.mayor.estrategia.toLowerCase()} ${estrategiaMomento.mayor.momento.toLowerCase()} (${estrategiaMomento.mayor.n})`
+                        ? /* 10/12/2026 (marketing): la conclusión con su peso, no sólo la cuenta. */
+                          `Lo más repetido: ${estrategiaMomento.mayor.estrategia.toLowerCase()} ${estrategiaMomento.mayor.momento.toLowerCase()}, ${estrategiaMomento.mayor.n} de los ${conMomento} registros con momento${conMomento > 0 ? ` (${Math.round((estrategiaMomento.mayor.n / conMomento) * 100)} %)` : ""}`
                         : "Estrategia según el momento"
                     }
                     subtitle={`Qué recurso se usa en cada momento · registros con los dos datos anotados${conMomento < totalSessions ? ` · ${conMomento} de ${totalSessions} con momento` : ""} · pulsa una fila o una columna para filtrar`}
@@ -2916,8 +2918,9 @@ function BarrasSemanales({
                   {d.value}
                   {/* 27/11/2026 (marketing, ronda 10): la explicación del pico, aquí y no en el titular. */}
                   {pico && (
-                    <span className="block whitespace-nowrap text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
-                      pico · {d.grupal >= d.value / 2 ? `${d.grupal} grupales` : `${d.individual} individuales`}
+                    /* 10/12/2026 (marketing): sólo «pico» (el texto largo pisaba las barras de al lado); el porqué va bajo el gráfico. */
+                    <span className="block text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]" title={`${d.grupal} grupales, ${d.individual} individuales`}>
+                      pico
                     </span>
                   )}
                 </span>

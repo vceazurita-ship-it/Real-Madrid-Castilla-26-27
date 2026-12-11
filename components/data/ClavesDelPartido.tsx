@@ -247,6 +247,15 @@ export function ClavesDelPartido({
     const r2 = ellos("ShtIncBl");
     const p1 = nos("SOG");
     const p2 = ellos("SOG");
+    /* 10/12/2026 (análisis): contra qué se compara: nuestra media de xG en los
+       otros partidos de Opta, con su base. */
+    const otrosXg = (datos?.partidos ?? [])
+      .filter((x) => x.teamId === CASTILLA_OPTA && String(x.partido ?? "") !== visto.clave)
+      .map((x) => x.ExpG)
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+    const mediaXg = otrosXg.length ? otrosXg.reduce((a, v) => a + v, 0) / otrosXg.length : null;
+    const frenteMedia =
+      mediaXg != null ? ` Nuestra media de goles esperados: ${coma(mediaXg)} en los otros ${otrosXg.length} partidos${otrosXg.length < 15 ? " (tendencia)" : ""}.` : "";
     claves.push({
       id: "ocasiones",
       /* 05/12/2026 (jueces, análisis): la fuente en el mismo sitio en las tres claves («· Opta», «· del vídeo»). */
@@ -255,8 +264,8 @@ export function ClavesDelPartido({
       /* Ronda 23: el titular ya dice resultado y goles esperados; el detalle, los remates que los sostienen. */
       detalle:
         r1 != null && r2 != null
-          ? `Remates ${r1} – ${r2}${p1 != null && p2 != null ? `, a puerta ${p1} – ${p2}` : ""} (Castilla – ${rival}).`
-          : undefined,
+          ? `Remates ${r1} – ${r2}${p1 != null && p2 != null ? `, a puerta ${p1} – ${p2}` : ""} (Castilla – ${rival}).${frenteMedia}`
+          : frenteMedia.trim() || undefined,
       tono: visto.gf > visto.gc ? "bien" : visto.gf < visto.gc ? "mal" : "neutro",
       dibujo: <DosBarras a={x1} b={x2} rotA="Castilla" rotB={rival} texto={(v) => coma(v)} />,
       extra: datos && visto.gf > 0 ? <CalidadDeNuestrosGoles datos={datos} partido={visto.clave} /> : undefined,

@@ -112,9 +112,11 @@ export function tituloDondeAbp(filas: FilaVisualAbp[], unidad: Unidad, exito: Ex
       const tendencia = exitosZona < MUESTRA_HALLAZGO;
       const orden = tendencia ? (exito.mejorAlto ? "vigilar si se confirma" : "vigilarla") : exito.mejorAlto ? "cargarla más" : "reforzar esa zona";
       const dentro = ambito ? `${f ? "las" : "los"} ${conZona.length} que ${ambito.dentro}` : `${conZona.length} ${unidad.varios} con sitio`;
-      return `${tendencia ? "Tendencia · " : ""}${mayuscula(lider.nombre)}: ${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ahí${
-        fuera > 0 ? ` (${f ? "las otras" : "los otros"} ${fuera} caen fuera de las zonas)` : ""
-      }, y recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}`;
+      /* 10/12/2026 (jueces): la suma tiene que cerrar a la vista: de las N con gol u ocasión, cuántas caen en las zonas y cuántas en la que manda. */
+      if (fuera > 0) {
+        return `${tendencia ? "Tendencia · " : ""}De ${f ? "las" : "los"} ${total} que ${exito.varios}, ${exitosZona} caen en las zonas y ${lider.k} de ${f ? "ellas" : "ellos"} en ${lider.nombre.toLowerCase()} (${fuera === 1 ? (f ? "la restante" : "el restante") : `${f ? "las" : "los"} ${fuera} restantes`}, fuera de las zonas); ${lider.nombre.toLowerCase()} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}`;
+      }
+      return `${tendencia ? "Tendencia · " : ""}${mayuscula(lider.nombre)}: ${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ahí, y recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}`;
     }
   }
   if (empateVolumen) return "";
@@ -343,9 +345,10 @@ function tituloTendencia(partidos: Partido[], unidad: Unidad, exito: ExitoVisual
       Math.abs(dif) < 5
         ? "se mantiene"
         : desviacion && Math.abs(dif) < desviacion
-          ? `tendencia ${sentido}, dentro de lo que varía de un partido a otro (±${Math.round(desviacion)} puntos)`
+          ? /* 10/12/2026 (jueces): «tendencia a peor, dentro de lo que varía» decía a la vez que empeora y que no. */
+            `sin cambio claro: ${pu} % frente a ${pa} %, dentro de lo que varía de un partido a otro (±${Math.round(desviacion)} puntos)`
           : `va ${sentido}`;
-    return `En los 3 últimos partidos, ${pu} % ${exito.varios} (${u.k} de ${u.n}); antes, ${pa} %: ${juicio}`;
+    return `En los 3 últimos partidos, ${pu} % ${exito.varios} (${u.k} de ${u.n}); antes, ${pa} % (${a.k} de ${a.n}): ${juicio}`;
   }
   const mejor = [...partidos]
     .filter((p) => p.filas.length)

@@ -20,6 +20,9 @@ import { useEffect, useMemo, useState } from "react";
 import { COMPARADO, MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
 import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useAsoma } from "@/hooks/useAsoma";
+import { useRivalSquads } from "@/hooks/useRivalSquads";
+import { mismoClub } from "@/lib/rivals/mismoClub";
+import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
 import { traeJson } from "@/lib/hojaCsv";
@@ -87,7 +90,25 @@ function Bloque({ equipo }: { equipo: string }) {
     };
   }, []);
 
-  const plano = useMemo(() => (jugadores ? planoNueve(jugadores, equipo) : null), [jugadores, equipo]);
+  /*
+  | SU 9, DE SU PLANTILLA (10/12/2026, fútbol): salía J. Delgado Romero, que
+  | ya no está en la plantilla del Real Zaragoza. Cada delantero de Wyscout se
+  | cruza con la plantilla (la hoja de Plantillas rivales); si alguno casa,
+  | sólo cuentan los que casan. Si no casa ninguno (otra forma de escribirlos),
+  | se queda como estaba, para no dejar el bloque vacío.
+  */
+  const { squads } = useRivalSquads();
+  const nombresPlantilla = useMemo(() => squads.find((s) => mismoClub(s.equipo, equipo))?.players.map((p) => p.nombre).filter(Boolean) ?? [], [squads, equipo]);
+  const planoBruto = useMemo(() => (jugadores ? planoNueve(jugadores, equipo) : null), [jugadores, equipo]);
+  const plano = useMemo(() => {
+    if (!planoBruto || nombresPlantilla.length === 0) return planoBruto;
+
+    const llano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+    const casa = (n: string) => nombreDeRival(n, nombresPlantilla) !== n || nombresPlantilla.some((x) => llano(x) === llano(n));
+    const suyos = planoBruto.suyos.filter((p) => casa(p.jugador));
+
+    return suyos.length ? { ...planoBruto, suyos } : planoBruto;
+  }, [planoBruto, nombresPlantilla]);
   const centrales = useMemo(() => (jugadores ? centralesPorArriba(jugadores) : []), [jugadores]);
 
   if (!jugadores) {

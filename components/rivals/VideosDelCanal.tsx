@@ -690,7 +690,13 @@ export function VideosDelCanal({
 
     const sueltos: Pieza[] = [];
 
+    /* 10/12/2026 (fútbol): el mismo corte dos veces en la lista («Yoshimura, lista J14 · 1:22» repetido) sale una sola vez. */
+    const vistos = new Set<string>();
+
     for (const video of videos) {
+      if (vistos.has(video.id)) continue;
+      vistos.add(video.id);
+
       if (
         termino &&
         !`${video.titulo} ${video.descripcion}`.toLowerCase().includes(termino)
@@ -861,6 +867,17 @@ export function VideosDelCanal({
       toast.error("El navegador no ha permitido copiar");
     }
   };
+
+  /*
+  | EL ONCE SEGUIDO (10/12/2026, fútbol): para el vídeo con jugadores el día de
+  | la previa, los cortes del once probable en una sola lista de YouTube, sin
+  | abrirlos uno a uno. Es la lista anónima de YouTube (watch_videos), gratis y
+  | sin cuenta; como mucho 50 cortes.
+  */
+  const lineaOnce = porLinea.find((l) => l.rango === -1);
+  const idsDelOnce = lineaOnce
+    ? [...new Set([...lineaOnce.unCorte, ...lineaOnce.variosCortes.flatMap((g) => g.videos)].map(({ video }) => video.id))].slice(0, 50)
+    : [];
 
   const copiaTodos = async () => {
     if (mostrados.length === 0) return;
@@ -1211,6 +1228,20 @@ export function VideosDelCanal({
             <Link2 size={13} />
             <span>Copiar enlaces</span>
           </button>
+
+          {idsDelOnce.length > 1 && !soloDe && (
+            <a
+              href={`https://www.youtube.com/watch_videos?video_ids=${idsDelOnce.join(",")}`}
+              target="_blank"
+              rel="noreferrer"
+              title="Los cortes del once probable, uno detrás de otro, en YouTube"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#C8A96B]/45 bg-[#C8A96B]/10 px-3 py-2 text-xs font-semibold transition hover:bg-[#C8A96B]/20"
+              style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}
+            >
+              <span aria-hidden>▶</span>
+              <span>El once seguido ({idsDelOnce.length})</span>
+            </a>
+          )}
         </div>
       )}
 
@@ -2068,6 +2099,41 @@ export const apoyoDeClips = (clips: number) => (clips <= 0 ? "" : clips === 1 ? 
 | - y un único «Ver base» con contra cuántos se le compara, sus minutos y la
 |   raya de cada cifra (con la mediana y los extremos rotulados).
 */
+/*
+| CONTRASTE Y NO DOS ÓRDENES OPUESTAS (10/12/2026, fútbol): Lucas Terrer salía
+| «▲ peligro en el uno contra uno (duelos defensivos ganados 68,1 %, P92)» en
+| la radiografía y «▼ pierde duelos: búscale el uno contra uno» en su tarjeta.
+| Si una etiqueta del analista habla de lo mismo que su ▲/▼ de Wyscout y en el
+| sentido contrario, la etiqueta no sale como orden: sale «Contraste: …».
+*/
+const FAMILIAS_CONTRASTE: { etiqueta: RegExp; rasgo: RegExp; siManda?: string }[] = [
+  { etiqueta: /a[eé]re|por alto|cabeza/i, rasgo: /a[eé]re/i, siManda: "no buscarle por alto" },
+  { etiqueta: /duelo|uno contra uno|1 ?x ?1|1 ?c ?1/i, rasgo: /duelos? (defensiv|ganad)|uno contra uno/i, siManda: "no buscarle el uno contra uno" },
+  { etiqueta: /regate|desborde|rompe por fuera/i, rasgo: /regate/i },
+  { etiqueta: /pase|salida|balón jugado|con balón/i, rasgo: /pase/i },
+  { etiqueta: /centr/i, rasgo: /centro/i },
+  { etiqueta: /remat|gol/i, rasgo: /remate|xg/i },
+];
+
+function contrasteDe(e: { texto: string; debil: boolean }, rasgos: RasgoCorto[]): string | null {
+  for (const f of FAMILIAS_CONTRASTE) {
+    if (!f.etiqueta.test(e.texto)) continue;
+
+    const opuesto = rasgos.find((r) => f.rasgo.test(r.corta) && (e.debil ? r.signo === "▲" : r.signo === "▼"));
+
+    if (!opuesto) continue;
+
+    const corta = e.texto.split(":")[0].trim();
+    const marca = opuesto.marca.replace(/^\s*·\s*/, "").trim();
+    const dato = `${opuesto.corta}${marca ? ` (${marca})` : ""}`;
+    const remate = e.debil && f.siManda ? ` → ${f.siManda}` : " → que manden más clips antes de darlo por hecho";
+
+    return `Contraste: el vídeo ve que ${corta}; Wyscout, ${dato}${remate}`;
+  }
+
+  return null;
+}
+
 export function LecturaDelJugador({
   enCaseta,
   rasgos,
@@ -2085,9 +2151,12 @@ export function LecturaDelJugador({
 }) {
   const apoyo = apoyoDeClips(clips);
   const tendencia = clips === 1;
-  const etiquetas = [...enCaseta.filter((e) => !e.debil), ...enCaseta.filter((e) => e.debil)];
+  const ordenadas = [...enCaseta.filter((e) => !e.debil), ...enCaseta.filter((e) => e.debil)];
+  const contrastes = ordenadas.map((e) => contrasteDe(e, rasgos));
+  const etiquetas = ordenadas.filter((_, i) => !contrastes[i]);
+  const avisos = [...new Set(contrastes.filter((c): c is string => !!c))];
 
-  if (!etiquetas.length && !rasgos.length) return null;
+  if (!etiquetas.length && !rasgos.length && !avisos.length) return null;
 
   return (
     <div className="min-w-0">
@@ -2102,6 +2171,11 @@ export function LecturaDelJugador({
           {apoyo && <span className="not-italic text-white/50"> · {apoyo}</span>}
         </p>
       )}
+      {avisos.map((a) => (
+        <p key={a} className="mb-0.5 text-[12px] leading-snug" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
+          {a}.
+        </p>
+      ))}
 
       {/* Su ▲/▼ en una línea de 12 px (18/11/2026, ronda 23): ninguna tarjeta sin conclusión. */}
       {conCifras && rasgos.length > 0 && (

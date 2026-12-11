@@ -19,7 +19,7 @@ import { aJornada, type FilaRival } from "@/lib/abp/jornada";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
 import { MapaDosEjes } from "@/components/data/visual/MapaDosEjes";
-import { veredictoCentros } from "@/lib/rivals/veredicto-centros";
+import { cuantoCentra, veredictoCentros, verboCentra } from "@/lib/rivals/veredicto-centros";
 import { lecturaDePuesto, type LecturaPuesto } from "@/lib/rivals/puesto-liga";
 import { cargaDatosMarcas } from "@/lib/abp/marcas-datos";
 import { motivoAtacante, ordenaAtacantes, ordenaMarcadores, type Atacante, type Marcador } from "@/lib/abp/marcas-corner";
@@ -600,6 +600,8 @@ function queHacemosConCentros(
   }
 
   const muchos = volumen.valor > volumen.mediana;
+  /* 10/12/2026 (fútbol): la palabra, de tres franjas (lib/rivals/veredicto-centros.ts); la orden, por encima o por debajo de la mediana. */
+  const verbo = verboCentra(cuantoCentra(volumen.valor, volumen.mediana, volumen.puesto ?? null, volumen.de ?? null));
   /* 29/10/2026: «bien» o «mal» sólo si el acierto se separa de la mediana más de
      2 puntos; con 33,8 % frente a 33,9 % no es poco, es lo de la liga. */
   const dif = acierto.valor - acierto.mediana;
@@ -611,7 +613,12 @@ function queHacemosConCentros(
     muchos && bien
       ? ["el centro es su vía de gol", "cerrar el carril exterior y proteger el segundo palo", `defensa del centro lateral con el segundo palo ocupado; objetivo: que acierte por debajo de la mediana de la liga (${cifra1(acierto.mediana, acierto.unidad)})`]
       : muchos && mal
-        ? ["centra mucho pero encuentra poco", "dejarle centrar desde fuera del área, nunca sin presión al que centra, y ganar el área", `defensa del área ante centro desde tres cuartos, con presión al que centra; objetivo: ${
+        ? /*
+            | UNA SOLA ORDEN CON LAS DEMÁS PANTALLAS (10/12/2026, fútbol): aquí decía
+            | «dejarle centrar desde fuera del área» y Ficha del rival, Cómo juega y el
+            | Plan, «cerrar su carril antes del centro». Ahora la misma.
+            */
+          [`${verbo} pero encuentra poco`, "cerrar su carril antes del centro, presión al que centra y defender el área con la línea ya hecha", `defensa del área ante centro desde tres cuartos, con presión al que centra; objetivo: ${
             /* La misma columna que su dato, «centros precisos %» (16/11/2026, 3.ª vuelta). */
             `que siga por debajo de la mediana de la liga en centros precisos (${cifra1(acierto.mediana, acierto.unidad)}; el equipo que mejor centra de la liga acierta el ${cifra1(acierto.maximo ?? acierto.mediana, acierto.unidad)})`
           }`]
@@ -635,7 +642,7 @@ function queHacemosConCentros(
   return {
     /* Con su base al lado (16/11/2026, jueces de análisis). */
     /* Una idea con su dato (16/11/2026, marketing): lo que reciben va en su bloque. */
-    titular: `${equipo} centra ${muchos ? "mucho" : "poco"}${deAcierto}${
+    titular: `${equipo} ${verbo}${deAcierto}${
       acierto.base && acierto.partidos ? `: ${Math.round(acierto.base.arriba)} precisos de ${Math.round(acierto.base.abajo)} en ${acierto.partidos} partidos` : ""
     }`,
     bloques: [nosCentran, ...(lesCentramos ? [lesCentramos] : [])],
@@ -1339,8 +1346,10 @@ export function AbpWyscoutRival({
         ? "bien"
         : "mal";
     const enlace = muchos !== arriba ? "pero" : "y";
+    /* 10/12/2026 (fútbol): «mucho» sólo en el cuarto de arriba, como en el resto del área. */
+    const verboMapa = comun ? verboCentra(comun.cuanto) : muchos ? "centra mucho" : "centra poco";
     const conclusion = suyo
-      ? `${nombreEquipo(suyo.equipo)} centra ${muchos ? "mucho" : "poco"} ${enlace} ${deAcierto}: ${puestoEn(suyo.x, con.map((p) => p.x))}.º de ${con.length} en volumen y ${puestoEn(suyo.y, con.map((p) => p.y))}.º en acierto${baseAcierto}`
+      ? `${nombreEquipo(suyo.equipo)} ${verboMapa} ${enlace} ${deAcierto}: ${puestoEn(suyo.x, con.map((p) => p.x))}.º de ${con.length} en volumen y ${puestoEn(suyo.y, con.map((p) => p.y))}.º en acierto${baseAcierto}`
       : `Cuánto centra y con qué acierto, frente a los ${con.length} de la liga`;
     return (
       <div className="mb-4 min-w-0 border-b border-white/10 pb-4">

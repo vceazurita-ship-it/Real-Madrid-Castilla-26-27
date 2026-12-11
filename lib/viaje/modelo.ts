@@ -1362,6 +1362,15 @@ export function trayectoUsable(trayecto: TrayectoEstadio | null | undefined): Tr
   return km !== undefined ? { km, minutos: Math.round((km / 70) * 60) } : null;
 }
 
+/*
+| LA VUELTA, CON MARGEN (10/12/2026, jueces de fútbol). «Salida bus a
+| Valdebebas 17:45» era la hora en que ACABA el partido de las 16:00 (90′ más
+| el descanso). La salida es el final más un margen para la ducha y la rueda
+| de prensa: 45′ por defecto (18:30), editable en la cita como cualquier otra.
+*/
+export const FIN_DEL_PARTIDO = 105;
+export const MARGEN_VUELTA = 45;
+
 export function diasPorDistancia(
   viaje: Desplazamiento,
   trayectoPedido: TrayectoEstadio | null,
@@ -1392,7 +1401,7 @@ export function diasPorDistancia(
           cita(partido - 30, "Calentamiento", "trabajo"),
           cita(partido, "Partido", "partido"),
           /* 27/11/2026 (jueces): la vuelta tampoco depende de la distancia (el final del partido más la ducha, como en el viaje corto); la salida de ida sí, y sin trayecto no se inventa. */
-          cita(partido + 105, `Salida bus a ${origen}`, "viaje"),
+          cita(partido + FIN_DEL_PARTIDO + MARGEN_VUELTA, `Salida bus a ${origen}`, "viaje"),
         ]),
       ],
     };
@@ -1405,7 +1414,7 @@ export function diasPorDistancia(
     const llegada = partido - 90;
     const salida = abajo(llegada - bus, 5);
     const comida = abajo(salida - 120, 15);
-    const vuelta = partido + 105;
+    const vuelta = partido + FIN_DEL_PARTIDO + MARGEN_VUELTA;
     const regreso = arriba(vuelta + bus, 5);
 
     return {
@@ -1442,7 +1451,7 @@ export function diasPorDistancia(
   ]);
   const dosDias = PLANTILLAS_VIAJE.find((item) => item.key === "dos-dias");
   /* La vuelta a Valdebebas: el final del partido más el mismo trayecto, no seis horas fijas. */
-  const regreso = arriba(partido + 105 + bus, 5);
+  const regreso = arriba(partido + FIN_DEL_PARTIDO + MARGEN_VUELTA + bus, 5);
   const diaPartido = dosDias
     ? diasDePlantillaViaje({ ...dosDias, dias: dosDias.dias.filter((d) => d.desplazamiento === 0) }, viaje).map((dia) =>
         conCitas(

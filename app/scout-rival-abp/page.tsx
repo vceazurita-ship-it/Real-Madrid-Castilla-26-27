@@ -1091,6 +1091,13 @@ export default function ScoutRivalAbpPage() {
                 <VolumenAciertoCorner equipo={equipo} id="x-idea-2126815799595696343-1" />
               )}
 
+              {/*
+                Cómo marca de córner (23/11/2026): primer toque, rechace o en corto, de Opta.
+                ARRIBA (10/12/2026, los tres jueces): dónde caen sus córners y quién gana el
+                rechace es lo más útil de la pantalla; antes iba al final, bajo las tablas.
+              */}
+              {vista === "resumen" && equipo && grupo === "liga" && <ComoMarcaCorner equipo={equipo} nombres={nombresPlantilla} />}
+
               {/* ---------------------- totales --------------------- */}
 
               {vista === "laminas" || vista === "apuntes" || vista === "coding" || vista === "registrar" || vista === "proyeccion" ? null : delEquipo.length === 0 ? (
@@ -1437,8 +1444,6 @@ export default function ScoutRivalAbpPage() {
                 </>
               )}
 
-              {/* Cómo marca de córner (23/11/2026): primer toque, rechace o en corto, de Opta; en Visual y en Detalle. */}
-              {vista === "resumen" && equipo && grupo === "liga" && <ComoMarcaCorner equipo={equipo} nombres={nombresPlantilla} />}
 
               {/* -------------------- estaturas --------------------- */}
 

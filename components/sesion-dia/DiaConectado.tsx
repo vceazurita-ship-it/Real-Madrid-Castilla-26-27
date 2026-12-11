@@ -93,6 +93,13 @@ export function DiaConectado({
   const disponibles = sesion ? sesion.jugadores.filter((j) => !j.baja).length : 0;
   const bajas = sesion ? sesion.jugadores.length - disponibles : 0;
   const conEquipos = sesion ? sesion.tareas.filter((t) => Object.values(t.sitio).some((s) => s !== "fuera")).length : 0;
+  /*
+  | 10/12/2026 (jueces): «0 jugadores · 14 de baja · 3 tareas con equipos»
+  | chocaba con NARANJA 7 / AMARILLO 7. Con equipos hechos manda quién está
+  | colocado en alguna tarea; de baja sólo cuenta quien no juega ninguna.
+  */
+  const colocados = new Set(sesion ? sesion.tareas.flatMap((t) => Object.entries(t.sitio).filter(([, s]) => s !== "fuera").map(([id]) => id)) : []);
+  const bajasFuera = sesion ? sesion.jugadores.filter((j) => j.baja && !colocados.has(j.id)).length : 0;
   const hayAlgo = Boolean(sesion) || porTarea.size > 0 || sinTarea.length > 0;
 
   /*
@@ -145,8 +152,11 @@ export function DiaConectado({
         ) : null}
         {sesion ? (
           <p className="min-w-0 text-[12px] text-white/70">
-            {disponibles} jugadores{bajas ? ` · ${bajas} de baja` : ""}
-            {conEquipos ? ` · ${conEquipos} ${conEquipos === 1 ? "tarea" : "tareas"} con equipos` : ""}
+            {conEquipos && colocados.size
+              ? `${colocados.size} ${colocados.size === 1 ? "jugador" : "jugadores"} en los equipos${bajasFuera ? ` · ${bajasFuera} de baja` : ""} · ${conEquipos} ${conEquipos === 1 ? "tarea" : "tareas"} con equipos`
+              : disponibles
+                ? `${disponibles} jugadores${bajas ? ` · ${bajas} de baja` : ""}`
+                : ""}
           </p>
         ) : null}
         <span className="flex-1" />

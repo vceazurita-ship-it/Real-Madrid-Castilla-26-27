@@ -130,6 +130,16 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   const escudoDe = (p: PuntoCorner) => (modoEquipo !== "nombre" && (conEscudos || rolDe(p) !== "fondo") ? escudoReal(p.nombre) : null);
   const radioDe = (p: PuntoCorner) => (escudoDe(p) ? ladoEscudo(rolDe(p)) / 2 + (rolDe(p) === "fondo" ? 2 : 4) : p.id === rival.id ? (compacto ? 7 : 8) : compacto ? 4 : 5);
   const hayEscudos = modoEquipo !== "nombre" && puntos.some((p) => escudoReal(p.nombre));
+  /*
+  | 10/12/2026 (fútbol): a 390 px el rótulo del rival tapaba «media 4,7». Los
+  | rótulos de las dos rayas de la media cuentan ya como sitio ocupado.
+  */
+  const cajaMedia = (x: number, y: number, texto: string, ancla: "start" | "end") => {
+    const w = texto.length * 11 * 0.58 + 2;
+
+    return { x0: ancla === "start" ? x : x - w, x1: ancla === "start" ? x + w : x, y0: y - 11, y1: y + 2 };
+  };
+  const ocupadoMedias = [cajaMedia(px(mediaX) + 4, M.t + 10, `media ${coma(mediaX)}`, "start"), cajaMedia(px(maxX) - 2, py(mediaY) - 5, `media ${coma(mediaY)}`, "end")];
   const sitios = colocaRotulos(
     [...puntos]
       .sort((a, b) => Number(b.id === rival.id) - Number(a.id === rival.id))
@@ -137,7 +147,7 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
       .filter((p) => !(modoEquipo === "escudo" && escudoDe(p) && rolDe(p) === "fondo"))
       .map((p) => ({ id: p.id, x: px(p.x), y: py(p.y), r: radioDe(p), texto: p.nombre, destacado: rolDe(p) !== "fondo", letra: p.id === rival.id ? 14 : compacto ? 11 : 12 })),
     rotulos,
-    { ancho: W, alto: H - M.b + 4 },
+    { ancho: W, alto: H - M.b + 4, ocupado: ocupadoMedias },
   );
 
   const nombre = rival.nombre;
@@ -152,7 +162,7 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
     ambos: {
       titulo: "De volumen y de acierto",
       frase: `${nombre} saca muchos córners y además marca más que la media en cada uno.`,
-      plan: "Doble aviso: cada córner concedido es un riesgo y concede muchos. Evitar córners en el plan sin balón (despejes a banda, no tirarla fuera bajo presión) y defenderlos con los mejores en el área.",
+      plan: "Doble aviso: saca muchos córners y marca más que la media en cada uno. Evitar córners en el plan sin balón (despejes a banda, no tirarla fuera bajo presión) y defenderlos con los mejores en el área.",
       riesgo: true,
     },
     volumen: {
@@ -264,6 +274,10 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
           )}
           <p className="text-[12px] text-white/45">
             Sólo cuentan los goles cuyo primer remate o segunda jugada nace del córner (Opta), sin penaltis. Media de córners: la de los {puntos.length} equipos; media de goles: todos los de córner de la liga entre todos sus córners.
+          </p>
+          {/* 10/12/2026 (fútbol): «4 goles» aquí y «2 goles en 72 córners» en «Cómo marca de córner»; se dice por qué. */}
+          <p className="text-[12px] text-white/45">
+            Puede no coincidir con «Cómo marca de córner»: aquí cuenta el resumen de goles de córner de Opta (también los que llegan tras varios toques); allí, sólo los remates atados a su córner evento a evento, con su propia fecha de corte.
           </p>
         </div>
       </div>

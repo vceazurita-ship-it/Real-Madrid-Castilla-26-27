@@ -344,6 +344,14 @@ export default function TeamValuesPage() {
 
   const etapaIndex = secciones.indexOf(seccion);
 
+  /* 10/12/2026: el primer contenido de la etapa, para la entradilla «Qué hacer hoy». */
+  const primeroHoy = useMemo(() => {
+    const r = data
+      .filter((x) => x.SECCION === seccion)
+      .sort((a, b) => Number(a.ORDEN) - Number(b.ORDEN))[0];
+    return r ? tituloElemento(r.TITULO) : "";
+  }, [data, seccion]);
+
   /* La semana real de la etapa, si la hoja la trae en FECHA. */
   const fechaEtapa = useMemo(
     () =>
@@ -678,8 +686,10 @@ export default function TeamValuesPage() {
 
                 {hechaPorVotacion && !editing && (
                   <p className="mt-2 max-w-2xl text-sm text-gray-300">
+                    {/* 10/12/2026 (marketing): la entradilla dice qué hacer hoy
+                        (el primer contenido de la etapa) y lo hecho va después. */}
                     {seccion === etapaHoy
-                      ? `Hecho: hasta ${rotuloSeccion(hechaPorVotacion)}, con la votación de los valores (${TOTAL_VOTOS_VALORES} votos de la plantilla). Esta etapa trae ${totalSeccion} contenido${totalSeccion === 1 ? "" : "s"}, en orden, debajo.`
+                      ? `${primeroHoy ? `Qué hacer hoy: empezar por «${primeroHoy}», ${totalSeccion > 1 ? `el primero de los ${totalSeccion} contenidos de la etapa (en orden, debajo)` : "el contenido de la etapa"}. ` : ""}Ya hecho: hasta ${rotuloSeccion(hechaPorVotacion)}, con la votación de los valores (${TOTAL_VOTOS_VALORES} votos de la plantilla).`
                       : secciones.indexOf(seccion) <= secciones.indexOf(hechaPorVotacion)
                         ? "Etapa hecha: la votación de los valores ya cerró."
                         : "Etapa por hacer."}

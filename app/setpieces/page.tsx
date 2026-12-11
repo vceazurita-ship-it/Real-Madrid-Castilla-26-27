@@ -3348,7 +3348,19 @@ const categoriasVisual: CategoriaVisual[] = [
         pocosCasos
         activo={resultadoFilter === "Gol"}
         onClick={() => pulsa("resultado", "Gol")}
-        referencia={temporada ? `Temporada: ${temporada.goles} en ${temporada.n} acciones` : undefined}
+        /* 10/12/2026 (jueces): la hoja decía 1 gol y Opta, en «¿Y frente al rival?», 0. Se dice qué gol es y por qué Opta puede no contarlo (no cuenta penaltis ni las jugadas de estrategia que no acaban en el saque). */
+        referencia={[
+          temporada ? `Temporada: ${temporada.goles} en ${temporada.n} acciones` : "",
+          (() => {
+            const goles = filtered.filter(LECTOR.gol);
+            if (!goles.length || goles.length > 4) return "";
+            const lista = goles.map((r) => [r.contexto.jornada.corto, r.tipoAccion ? hablado(r.tipoAccion.trim()).toLowerCase() : ""].filter(Boolean).join(", ")).join(" · ");
+            const penalti = goles.some((r) => /penal/i.test(r.tipoAccion));
+            return `${goles.length === 1 ? "El gol" : "Los goles"}: ${lista}.${penalti ? " Opta no cuenta penaltis en «goles a balón parado»." : " Opta sólo cuenta el gol de córner, falta directa o banda."}`;
+          })(),
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined}
       />
       {/* Con menos de 5 remates, «0,0 % · 0 de 2» no dice nada: la tarjeta no sale (30/10/2026). */}
       {metrics.shots >= 5 && !enVisual && (
@@ -3366,7 +3378,8 @@ const categoriasVisual: CategoriaVisual[] = [
 <Card
   title="Goles esperados por ABP"
   value={dosDecimales(metrics.xgAccion)}
-  hint="Peligro medio de cada lanzamiento"
+  /* 10/12/2026 (jueces): «0,02» suelto no se leía; con la cuenta de la que sale. */
+  hint={`Peligro medio de cada lanzamiento: ${unDecimal(metrics.xg)} goles esperados entre ${metrics.total} lanzamientos`}
   muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
 />
 )}

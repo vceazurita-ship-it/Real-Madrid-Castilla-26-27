@@ -937,8 +937,9 @@ export function PantallaGoles() {
   })();
   const tituloNube = nube?.titulo ?? "";
   /* «el tramo 76-90'» o «los tramos 0-15' y 76-90'»; con tres o más empatados no hay tramo que nombrar. */
-  const enTramo = (t: { tramos: string[]; goles: number } | null) =>
-    !t || t.tramos.length > 2 ? "" : `${t.tramos.length === 2 ? "los tramos" : "el tramo"} ${t.tramos.map(tramoLargo).join(" y ")} (${t.goles}${t.tramos.length === 2 ? " cada uno" : ""})`;
+  /* 10/12/2026 (jueces, análisis): con su base, «(7 de 26)», no «(7)». */
+  const enTramo = (t: { tramos: string[]; goles: number } | null, de = 0) =>
+    !t || t.tramos.length > 2 ? "" : `${t.tramos.length === 2 ? "los tramos" : "el tramo"} ${t.tramos.map(tramoLargo).join(" y ")} (${t.goles}${t.tramos.length === 2 ? " cada uno" : ""}${de > 0 ? ` de ${de}` : ""})`;
   /* 16/11/2026 (expertos, ronda 18): con 0-4 goles por franja es tendencia, no fortaleza: se dice en el titular. */
   /*
   | 05/12/2026 (jueces, análisis y marketing): «sobre todo en 61-75′ y 90+′ (1
@@ -951,7 +952,7 @@ export function PantallaGoles() {
   const conPeso = (t: typeof masGoleadora) => (t && t.goles >= TRAMO_MINIMO ? t : null);
   const golesConMinuto = totalFranjasGf + totalFranjasGc;
   const baseMinuto = golesConMinuto < gf + gc ? ` · ${golesConMinuto} de ${gf + gc} goles con minuto` : "";
-  const tramosNombrados = [enTramo(conPeso(masGoleadora)) && `${corto} marca sobre todo en ${enTramo(conPeso(masGoleadora))}`, enTramo(conPeso(masEncajada)) && `encaja sobre todo en ${enTramo(conPeso(masEncajada))}`]
+  const tramosNombrados = [enTramo(conPeso(masGoleadora)) && `${corto} marca sobre todo en ${enTramo(conPeso(masGoleadora), totalFranjasGf)}`, enTramo(conPeso(masEncajada)) && `encaja sobre todo en ${enTramo(conPeso(masEncajada), totalFranjasGc)}`]
     .filter(Boolean)
     .join(" y ")
     .replace(/^encaja/, `${corto} encaja`);

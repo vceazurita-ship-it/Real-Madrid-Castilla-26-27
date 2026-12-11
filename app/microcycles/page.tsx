@@ -1241,6 +1241,10 @@ export default function Page() {
       load: m.load,
       cog: m.cog,
       tareas: m.tareas,
+      /* 10/12/2026 (jueces): menos de la mitad de sus tareas de entreno valoradas = provisional (punto hueco, fuera de mejor, peor y último). */
+      provisional: m.entreno > 0 && m.valoradas * 2 < m.entreno,
+      valoradas: m.valoradas,
+      entreno: m.entreno,
     }));
     /* Segunda vuelta (16/11/2026): los micros del final sin ninguna valorada (el que
        está en curso) no entran: no son un hueco, aún no se han valorado. */
@@ -1446,6 +1450,7 @@ export default function Page() {
     const canonFase = (p: string) => (/abp|bal[oó]n\s+parado/i.test(p) ? "ABP" : p);
     let global = 0;
     let conFase = 0;
+    let sinFase = 0;
 
     for (const r of work) {
       const partes = String(r.fase ?? "")
@@ -1453,7 +1458,11 @@ export default function Page() {
         .map((s) => s.trim())
         .filter(Boolean);
 
-      if (!partes.length) continue;
+      /* 10/12/2026 (jueces): las tareas sin fase apuntada se saltaban y el anillo sumaba 11 de 13. Ahora se cuentan aparte. */
+      if (!partes.length) {
+        sinFase++;
+        continue;
+      }
 
       const peso = 1 / partes.length;
 
@@ -1528,7 +1537,7 @@ export default function Page() {
 
     const baseFaltan = porMicro.size >= 3 ? { media: [...porMicro.values()].reduce((s, n) => s + n, 0) / porMicro.size, micros: porMicro.size } : null;
 
-    return { datos, global, total: work.length, conFase, enAnillo: datos.reduce((s, d) => s + d.valor, 0), faltan, baseFaltan, principal: lista[0] ?? null };
+    return { datos, global, sinFase, total: work.length, conFase, enAnillo: datos.reduce((s, d) => s + d.valor, 0), faltan, baseFaltan, principal: lista[0] ?? null };
   }, [work, rows, micro]);
 
   const tipoMetrics = useMemo(() => groupBy("tipo", work), [work]);
@@ -1840,14 +1849,20 @@ export default function Page() {
             : `Predomina la carga física: ratio cognitivo/físico de ${fmtDec(cogRatio, 2)}.`,
     });
 
-    const topContenido = contenidoPrincipalMetrics[0];
+    /*
+    | 10/12/2026 (jueces): «El contenido más trabajado es "Global" (1 de 13)»
+    | no era el más trabajado de nada y chocaba con el reparto por fases. Ahora
+    | es el contenido principal con más TAREAS, sin «Global» (no es un
+    | contenido, es la falta de fase), y sólo si lo llevan 2 tareas o más.
+    */
+    const topContenido = [...contenidoPrincipalMetrics].filter((c) => !/^global/i.test(c.name)).sort((a, b) => b.tareas - a.tareas)[0];
 
-    if (topContenido) {
+    if (topContenido && topContenido.tareas >= 2) {
       out.push({
         icon: Layers,
         tone: "text-sky-400",
         peso: 20,
-        text: `El contenido más trabajado es "${topContenido.name}" (${topContenido.tareas} de ${baseTareas} · ${fmt1(topContenido.pctTareas)} %).`,
+        text: `El contenido con más tareas es "${topContenido.name}" (${topContenido.tareas} de ${baseTareas} · ${fmt1(topContenido.pctTareas)} %).`,
       });
     }
 
@@ -2144,18 +2159,19 @@ export default function Page() {
   | acabó el partido. El recuento baja a la línea de debajo.
   */
   const titularConclusion = (() => {
-    if (!selectedMicroStat || !titular || partidoPorJugar || !repartoFases.faltan.length) return "";
+    /* 10/12/2026 (jueces): también con el partido por jugar (la semana en curso), dicho «de momento». */
+    if (!selectedMicroStat || !titular || !repartoFases.faltan.length) return "";
     const corto = faltanCorto(repartoFases.faltan);
 
     if (!corto) return "";
-    const base = `0 de ${repartoFases.total} tareas${repartoFases.baseFaltan ? `; un micro tiene de media ${fmt1(repartoFases.baseFaltan.media)}` : ""}`;
+    const base = `0 de ${repartoFases.total} tareas${repartoFases.baseFaltan ? `; media ${fmt1(repartoFases.baseFaltan.media)} por micro en ${repartoFases.baseFaltan.micros}` : ""}`;
     const nuestro = partidoDelMicro ? comoNuestro(partidoDelMicro.p) : null;
     const resultado =
       nuestro?.jugado && nuestro.golesFavor !== null && nuestro.golesContra !== null
         ? `, antes de ${nuestro.golesFavor > nuestro.golesContra ? "ganar" : nuestro.golesFavor < nuestro.golesContra ? "perder" : "empatar"} ${nuestro.golesFavor}-${nuestro.golesContra} ${nuestro.lado === "casa" ? "con el" : "en el campo del"} ${nombreEquipo(nuestro.rival)}`
         : "";
 
-    return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: sin ${corto} (${base})${resultado}`;
+    return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: sin ${corto}${partidoPorJugar ? " de momento" : ""} (${base})${resultado}`;
   })();
 
   const yAxisWidth = isMobile ? 120 : isNarrow ? 160 : 220;
@@ -2230,10 +2246,12 @@ export default function Page() {
                     cuenta de tareas pasa a la línea de debajo. */}
                 <div className="min-w-0">
                   <h1 className={`min-w-0 font-semibold tracking-tight ${titular ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"}`}>
-                    {titularSemana || titularConclusion || titular || "Microciclo"}
+                    {/* 10/12/2026 (jueces de fútbol): la conclusión manda también con el partido por jugar; la semana baja a la línea de debajo. */}
+                    {titularConclusion || titularSemana || titular || "Microciclo"}
                   </h1>
                   {(titularSemana || titularConclusion) && titular ? (
                     <p className="mt-1 text-sm text-white/60">
+                      {titularConclusion && titularSemana ? `${titularSemana.replace(/^Micro [^·]+· /, "")} · ` : ""}
                       {titular.replace(/^Micro [^:]+: /, "")}
                       {noHechasDelMicro > 0 ? ` · ${noHechasDelMicro} ${noHechasDelMicro === 1 ? "no se hizo" : "no se hicieron"}` : ""}
                     </p>
@@ -3139,7 +3157,9 @@ export default function Page() {
                         {radarData.map((d) => {
                           /* 16/11/2026 (jueces): con menos de 5 micros con dato no hay media firme: «tendencia · 3 micros» y sin marca. */
                           const ref = mediaPerfil[d.metric];
-                          const firme = Boolean(ref && ref.n >= 5);
+                          /* 10/12/2026 (jueces): la evaluación de un micro con menos de la mitad de sus tareas valoradas también va rayada («provisional · 4 de 13»). */
+                          const provisional = d.metric === "Evaluación" && evalParcial;
+                          const firme = Boolean(ref && ref.n >= 5) && !provisional;
 
                           return (
                           <div key={d.metric} className="min-w-0">
@@ -3150,7 +3170,7 @@ export default function Page() {
                                 {fmtDec(d.value)}
                                 {ref ? (
                                   <span className="ml-1.5 font-normal text-white/55">
-                                    {firme ? `· media ${fmtDec(ref.media)} en ${ref.n} micros` : `· tendencia · ${ref.n} de ${ref.de} micros con dato`}
+                                    {provisional ? `· provisional · ${metrics.evaluadas} de ${metrics.tareasEntreno} valoradas` : firme ? `· media ${fmtDec(ref.media)} en ${ref.n} micros` : `· tendencia · ${ref.n} de ${ref.de} micros con dato`}
                                   </span>
                                 ) : null}
                               </span>
@@ -3182,14 +3202,14 @@ export default function Page() {
                           );
                         })}
                         {/* 17/11/2026 (r20): el rayado se explica. */}
-                        {radarData.some((d) => mediaPerfil[d.metric] && mediaPerfil[d.metric].n < 5) ? (
+                        {radarData.some((d) => mediaPerfil[d.metric] && mediaPerfil[d.metric].n < 5) || evalParcial ? (
                           <p className="flex items-center gap-2 text-[11px] text-white/55 sm:col-span-3">
                             <span
                               aria-hidden
                               className="inline-block h-2 w-8 rounded-full opacity-60"
                               style={{ background: "repeating-linear-gradient(135deg, #C8A96B 0 4px, transparent 4px 7px)" }}
                             />
-                            Rayada: menos de 5 micros con dato para comparar; se lee como tendencia, no como media.
+                            Rayada: menos de 5 micros con dato para comparar, o evaluación con menos de la mitad de las tareas valoradas; se lee como tendencia, no como media.
                           </p>
                         ) : null}
                       </div>
@@ -3281,7 +3301,15 @@ export default function Page() {
                           strokeWidth={3}
                           fill="url(#evalGrad)"
                           connectNulls={false}
-                          dot={{ r: 4, fill: COLORS.gold }}
+                          dot={(props: { cx?: number; cy?: number; index?: number; payload?: { provisional?: boolean; value: number | null } }) =>
+                            props.cx === undefined || props.cy === undefined || props.payload?.value == null ? (
+                              <g key={`d-${props.index}`} />
+                            ) : props.payload.provisional ? (
+                              <circle key={`d-${props.index}`} cx={props.cx} cy={props.cy} r={5} fill="var(--rmcf-surface, #0B0F14)" stroke={COLORS.gold} strokeWidth={2} strokeDasharray="2 2" />
+                            ) : (
+                              <circle key={`d-${props.index}`} cx={props.cx} cy={props.cy} r={4} fill={COLORS.gold} />
+                            )
+                          }
                           activeDot={{ r: 7 }}
                         />
                       </ComposedChart>
@@ -3292,7 +3320,8 @@ export default function Page() {
                     | pasar el ratón.
                     */}
                     {(() => {
-                      const valorados = trendData.filter((d) => d.value !== null) as { micro: string; value: number; rival: string }[];
+                      const valorados = trendData.filter((d) => d.value !== null && !d.provisional) as { micro: string; value: number; rival: string }[];
+                      const provisionales = trendData.filter((d) => d.value !== null && d.provisional);
 
                       if (valorados.length < 2) return null;
 
@@ -3310,7 +3339,17 @@ export default function Page() {
                         </div>
                       );
 
-                      return <div className="mt-3 grid grid-cols-3 gap-2">{[fila("Mejor", mejor), fila("Peor", peor), fila("Último", ultimo)]}</div>;
+                      return (
+                        <>
+                          <div className="mt-3 grid grid-cols-3 gap-2">{[fila("Mejor", mejor), fila("Peor", peor), fila("Último cerrado", ultimo)]}</div>
+                          {provisionales.length ? (
+                            <p className="mt-2 text-[12px] text-white/60">
+                              Punto hueco = provisional, fuera de mejor, peor y último:{" "}
+                              {provisionales.map((d) => `${d.micro} ${fmtDec(d.value ?? 0)} con ${d.valoradas} de ${d.entreno} tareas valoradas`).join(" · ")}.
+                            </p>
+                          ) : null}
+                        </>
+                      );
                     })()}
                   </Panel>
 
@@ -3326,13 +3365,11 @@ export default function Page() {
                     }
                     subtitle={`${
                       repartoFases.faltan.length
-                        ? `0 de ${repartoFases.total} tareas en ${repartoFases.faltan.join(", ")}${repartoFases.baseFaltan ? ` (un micro tiene de media ${fmt1(repartoFases.baseFaltan.media)}, en ${repartoFases.baseFaltan.micros} micros)` : ""} · `
+                        ? `0 de ${repartoFases.total} tareas en ${repartoFases.faltan.join(", ")}${repartoFases.baseFaltan ? ` (media ${fmt1(repartoFases.baseFaltan.media)} por micro en ${repartoFases.baseFaltan.micros})` : ""} · `
                         : ""
                     }${
                       repartoFases.global > 0
-                        ? `Fuera de Global (${fmt1(repartoFases.global)} de ${repartoFases.total}), ${repartoFases.conFase} tarea${repartoFases.conFase === 1 ? "" : "s"}${excludeComp ? " de entreno" : ""}: ${repartoFases.datos
-                            .map((f) => `${f.nombre} ${fmt1(f.valor)}`)
-                            .join(", ")}`
+                        ? `Las ${repartoFases.total}${excludeComp ? " de entreno" : ""}: ${[...repartoFases.datos.map((f) => `${f.nombre} ${fmt1(f.valor)}`), `Global ${fmt1(repartoFases.global)}`, ...(repartoFases.sinFase ? [`sin fase apuntada ${repartoFases.sinFase}`] : [])].join(", ")}`
                         : `Reparto por fase de juego · ${repartoFases.total} tarea${repartoFases.total === 1 ? "" : "s"}${excludeComp ? " de entreno" : ""}`
                     } · una tarea con dos fases cuenta media en cada una`}
                   >
@@ -3399,9 +3436,10 @@ export default function Page() {
                           datos={[
                             ...repartoFases.datos.map((f, i) => ({ nombre: f.nombre, valor: f.valor, color: colorDeFase(f.nombre, i) })),
                             ...(repartoFases.global > 0 ? [{ nombre: "Global", valor: repartoFases.global, color: "rgb(var(--rmcf-ink-rgb) / .22)" }] : []),
+                            ...(repartoFases.sinFase > 0 ? [{ nombre: "Sin fase apuntada", valor: repartoFases.sinFase, color: "rgb(var(--rmcf-ink-rgb) / .1)" }] : []),
                           ]}
                           activo={faseFilter}
-                          total={Math.round((repartoFases.enAnillo + repartoFases.global) * 10) / 10}
+                          total={Math.round((repartoFases.enAnillo + repartoFases.global + repartoFases.sinFase) * 10) / 10}
                           onElige={(n) => {
                             const fil = repartoFases.datos.find((d) => d.nombre === n)?.filtro;
 
@@ -3437,7 +3475,7 @@ export default function Page() {
                             </span>
 
                             <span className="w-12 text-right text-xs text-white/45">
-                              {repartoFases.enAnillo + repartoFases.global > 0 ? fmt1((100 * f.valor) / (repartoFases.enAnillo + repartoFases.global)) : "0"} %
+                              {repartoFases.total > 0 ? fmt1((100 * f.valor) / repartoFases.total) : "0"} %
                             </span>
                           </button>
                         ))}
@@ -3446,7 +3484,15 @@ export default function Page() {
                             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .22)" }} />
                             <span className="min-w-0 flex-1 text-sm text-white/70">Global (sin fase concreta)</span>
                             <span className="text-sm font-semibold tabular-nums">{fmt1(repartoFases.global)}</span>
-                            <span className="w-12 text-right text-xs text-white/45">{fmt1((100 * repartoFases.global) / (repartoFases.enAnillo + repartoFases.global))} %</span>
+                            <span className="w-12 text-right text-xs text-white/45">{fmt1((100 * repartoFases.global) / Math.max(1, repartoFases.total))} %</span>
+                          </div>
+                        ) : null}
+                        {repartoFases.sinFase > 0 ? (
+                          <div className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left">
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-dashed" style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / .35)" }} />
+                            <span className="min-w-0 flex-1 text-sm text-white/70">Sin fase apuntada en la hoja</span>
+                            <span className="text-sm font-semibold tabular-nums">{repartoFases.sinFase}</span>
+                            <span className="w-12 text-right text-xs text-white/45">{fmt1((100 * repartoFases.sinFase) / Math.max(1, repartoFases.total))} %</span>
                           </div>
                         ) : null}
                       </div>

@@ -412,8 +412,22 @@ export default function EmotionPage() {
     if (todos.length < 2) return null;
 
     const nombreDe = (p: Player) => nombreVisible(mejorCasado([p.jugador], plantilla, (j) => [j.nombre, j.apodo])?.nombre || p.jugador);
-    const peores = [...todos].sort((x, y) => average(x) - average(y)).slice(0, 3);
-    const lista = peores.map((p) => `${nombreDe(p)} ${coma(average(p))}`);
+    /* 10/12/2026 (fútbol): si el último del corte empata (a un decimal, que
+       es lo que se ve), entran todos los empatados y se agrupan: «Óscar
+       Naasei y Roberto 6,3», no uno sí y otro no. */
+    const decima = (p: Player) => Math.round(average(p) * 10);
+    const ordenados = [...todos].sort((x, y) => average(x) - average(y));
+    const corte = ordenados.length > 3 ? decima(ordenados[2]) : Infinity;
+    const peores = ordenados.filter((p) => decima(p) <= corte);
+    const grupos: { nombres: string[]; v: number }[] = [];
+    for (const p of peores) {
+      const g = grupos.at(-1);
+      if (g && g.v === decima(p)) g.nombres.push(nombreDe(p));
+      else grupos.push({ nombres: [nombreDe(p)], v: decima(p) });
+    }
+    const yLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}` : xs[0]);
+    const trozos = grupos.map((g) => `${yLista(g.nombres)} ${coma(g.v / 10)}`);
+    const lista = grupos.at(-1)!.nombres.length > 1 ? [trozos.join(", ")] : trozos;
     const ejes = AXES.map((axis) => ({ axis, v: todos.reduce((acc, p) => acc + p[axis.key], 0) / todos.length })).sort((x, y) => x.v - y.v);
     const flojo = ejes[0];
     /* 27/11/2026 (fútbol, ronda 9): las dos medias con su nombre; «6,6 de

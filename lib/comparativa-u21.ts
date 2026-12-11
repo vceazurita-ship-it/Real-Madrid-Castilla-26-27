@@ -46,7 +46,7 @@ export type Referencia = "u21" | "u23" | "todos";
 | igual en las dos pantallas.
 */
 export const EDAD_SUB21 = 21;
-export const CORTE_SUB21_TEXTO = "21 años o menos (edad de Wyscout)";
+export const CORTE_SUB21_TEXTO = "21 años o menos, edad de Wyscout";
 
 export const REFERENCIAS: { key: Referencia; label: string; edad: number }[] = [
   { key: "u21", label: "Sub-21 de la categoría", edad: EDAD_SUB21 },

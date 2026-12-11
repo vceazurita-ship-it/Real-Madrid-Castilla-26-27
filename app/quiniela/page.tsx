@@ -482,6 +482,10 @@ function Quiniela() {
 
     if (!segundo || !dos) return base;
 
+    /* 10/12/2026 (marketing): con segundo, la tarjeta «Líder» del ranking ya da
+       los aciertos y la media del grupo; aquí sólo la carrera, sin repetirlos. */
+    const corta = `${nombreCorto(uno)} manda con el ${primero.total.porcentaje.toFixed(0)} %;`;
+
     const distancia = primero.total.aciertos - segundo.total.aciertos;
     const NUMEROS = ["", "un", "dos", "tres", "cuatro", "cinco"];
 
@@ -502,9 +506,9 @@ function Quiniela() {
         ? `${empatados.slice(0, -1).join(", ")} y ${empatados[empatados.length - 1]}`
         : nombreCorto(dos);
 
-    if (distancia <= 0) return `${base} ${nombres}, con los mismos aciertos.`;
+    if (distancia <= 0) return `${corta} ${nombres}, con los mismos aciertos.`;
 
-    return `${base} ${nombres}, a ${NUMEROS[distancia] ?? distancia} ${distancia === 1 ? "acierto" : "aciertos"}.`;
+    return `${corta} ${nombres}, a ${NUMEROS[distancia] ?? distancia} ${distancia === 1 ? "acierto" : "aciertos"}.`;
   }, [tabla, maxJugados]);
 
   /*
@@ -1083,6 +1087,8 @@ function Quiniela() {
                               >
                                 Última jugada · J{ultimaCerrada.numero}
                               </button>
+                              {/* 10/12/2026 (marketing): el sentido de la columna, a la vista. */}
+                              <span className="block text-[11px] normal-case tracking-normal text-white/45">aciertos de cada uno</span>
                               {ultimaCerrada.conResultado < ultimaCerrada.total && (
                                 <span className="block text-[11px] normal-case tracking-normal text-white/45">
                                   {ultimaCerrada.conResultado} de {ultimaCerrada.total} jugados · {ultimaCerrada.total - ultimaCerrada.conResultado} {ultimaCerrada.total - ultimaCerrada.conResultado === 1 ? "aplazado" : "aplazados"}
@@ -1090,7 +1096,10 @@ function Quiniela() {
                               )}
                             </th>
                           )}
-                          <th className="hidden w-20 pb-2 pt-1.5 text-right font-medium sm:table-cell">Ganadas</th>
+                          <th className="hidden w-20 pb-2 pt-1.5 text-right font-medium sm:table-cell" title="Jornadas en que acertó más que nadie">
+                            Ganadas
+                            <span className="block text-[11px] normal-case tracking-normal text-white/45">jornadas</span>
+                          </th>
                         </tr>
                       </thead>
 
@@ -1749,7 +1758,17 @@ function Quiniela() {
                 {/* La fecha ya la dice la franja de estado («Se juega desde el…»): aquí no se repite. */}
 
                 {/* 30/11/2026: los equipos con escudo, nombre o los dos (la misma preferencia que los gráficos). */}
-                <div className="mb-2 flex justify-end">
+                {/* 10/12/2026 (marketing): una sola línea en vez de nueve «se verá
+                    al cerrar» (una por partido, en el móvil y en la tabla). */}
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  {!yo && !plazo.cerrada ? (
+                    <p className="min-w-0 text-[13px] text-white/60">
+                      <Lock size={12} aria-hidden className="mr-1 inline" />
+                      El 1-X-2 de cada uno se verá al cerrar la jornada.
+                    </p>
+                  ) : (
+                    <span />
+                  )}
                   <SelectorModoEquipo />
                 </div>
 
@@ -1785,12 +1804,6 @@ function Quiniela() {
                         </div>
                         <ChipVivo vivo={vivos[indice]} resultado={resultado} />
 
-                        {!yo && !plazo.cerrada && (
-                          <p className="mt-1 text-[12px] text-white/50">
-                            <Lock size={11} aria-hidden className="mr-1 inline" />
-                            El 1-X-2 de cada uno se verá al cerrar
-                          </p>
-                        )}
                         {/* Sin sesión no hay casillas: los 1-X-2 apagados no se leían y
                             no servían (experto de fútbol, 29/10/2026). */}
                         {(yo || resultado) && (
@@ -1861,8 +1874,8 @@ function Quiniela() {
                         ) : (
                           <>
                             {!mismaFecha && <th className="w-24 pb-2 pt-1.5 text-right font-medium">Fecha</th>}
-                            {/* 17/11/2026 (marketing): sin sesión, la tabla dice dónde irá el 1-X-2. */}
-                            {!plazo.cerrada && <th className="w-36 pb-2 pt-1.5 text-center font-medium">1-X-2 de cada uno</th>}
+                            {/* 17/11/2026 (marketing): sin sesión, la tabla dice dónde irá el 1-X-2.
+                                10/12/2026: lo dice una sola línea encima de la tabla. */}
                             {laJornada.resultados.some(Boolean) && (
                               <th className="w-20 pb-2 pt-1.5 text-center font-medium">Resultado</th>
                             )}
@@ -1914,7 +1927,8 @@ function Quiniela() {
                             <td className="py-2 pl-2">
                               {/* 20/11/2026 (ronda 4, marketing): el visitante, al mismo tamaño que el local.
                                   20/11/2026 (ronda 7): una ficha por equipo, con y sin sesión. */}
-                              <div className="space-y-2.5 py-1">
+                              {/* 10/12/2026 (marketing): en escritorio ancho, local y visitante en una sola línea. */}
+                              <div className="space-y-2.5 py-1 xl:grid xl:grid-cols-2 xl:gap-x-6 xl:space-y-0">
                                 <Equipo nombre={partido.local} hoy={hoy} />
                                 <Equipo nombre={partido.visitante} hoy={hoy} />
                               </div>
@@ -1944,12 +1958,6 @@ function Quiniela() {
                                 {!mismaFecha && (
                                   <td className="py-2 text-right text-[13px] tabular-nums text-white/60">
                                     {fechaCorta(partido.fecha)}
-                                  </td>
-                                )}
-                                {!plazo.cerrada && (
-                                  <td className="py-2 text-center text-[12px] text-white/50">
-                                    <Lock size={11} aria-hidden className="mr-1 inline" />
-                                    se verá al cerrar
                                   </td>
                                 )}
                                 {laJornada.resultados.some(Boolean) && (
@@ -2815,7 +2823,8 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
       */}
       <div className={`mt-1.5 flex flex-wrap gap-1.5 ${escudo ? "sm:pl-9" : ""}`}>
         <Link href={conRivalEnUrl("/rivals", llaves)} title={`La ficha de ${nombre}: forma, plantilla, goles en vídeo, balón parado y plan`} className={CHIP_EQUIPO}>
-          Rival ›
+          {/* 10/12/2026 (marketing): que diga a qué lleva. */}
+          Ficha, goles y ABP ›
         </Link>
       </div>
     </div>

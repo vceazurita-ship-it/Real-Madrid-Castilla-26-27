@@ -54,6 +54,7 @@ import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
+import { useAmenazaAbp } from "@/components/rivals/AmenazaAbp";
 
 import {
   Activity,
@@ -1800,6 +1801,8 @@ export default function MatchPreparation() {
   }, []);
   /* Lo suyo que hay que parar: el mismo bloque «Cómo nos hacen daño» del Scout colectivo. */
   const amenaza = useAmenazaDelRival(rivalActivo?.EQUIPO ?? "");
+  /* Su balón parado como amenaza, la misma regla que «Cómo nos hacen daño» del Scout colectivo (10/12/2026). */
+  const amenazaAbp = useAmenazaAbp(String(rivalActivo?.EQUIPO ?? ""));
   /* El duelo que decide va en «Cómo le ganamos»; abajo no se repite (16/11/2026, ronda 17). */
   /* La regla es la de lib/duelos.ts (20/11/2026, ronda 5): la misma en Plantillas rivales y en Duelos. */
   const claveDelQueDecide = dueloQueDecide(duelosClave?.grupos)?.clave;
@@ -1904,6 +1907,24 @@ export default function MatchPreparation() {
           ...(amenaza.some((p) => p.clave === "centros")
             ? [{ href: `/scout-rival-area?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), ...(rivalActivo.ID ? { rival: String(rivalActivo.ID) } : {}) }).toString()}`, texto: "Sus centros →" }]
             : []),
+        ],
+      });
+    }
+    /*
+    | SU BALÓN PARADO (10/12/2026, jueces de fútbol): «Cómo le ganamos» no
+    | hablaba del balón parado con un rival que es el mejor de su grupo en
+    | córners con remate. Si su ABP es una de sus vías (la regla de
+    | components/rivals/AmenazaAbp.tsx), va como punto propio con su dato y los
+    | enlaces a su ABP y a la pizarra de balón parado con el rival ya elegido.
+    */
+    if (amenazaAbp && rivalActivo?.EQUIPO) {
+      ideas.push({
+        titulo: "A balón parado",
+        texto: amenazaAbp.orden.replace(/^./, (c) => c.toUpperCase()),
+        base: `${amenazaAbp.dato}. Fuente: ${amenazaAbp.base}.`,
+        enlaces: [
+          { href: `/scout-rival-abp${equipoQ}`, texto: "Su balón parado →" },
+          { href: enlacePizarraAbp(rivalActivo), texto: "La pizarra de ABP →" },
         ],
       });
     }

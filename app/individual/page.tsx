@@ -1756,7 +1756,11 @@ function MapaAtender({
      sobre Izan Regueira · Rachad). Ahora van en una columna dentro de la
      franja, a 13 unidades como mínimo, y con una guía hasta su punto. */
   const columna = Math.max(xRaya + 6, Math.min(xRaya + 34, W - M.r - 130));
-  const rotulos = grupos.reduce<{ f: (typeof atender)[number]; texto: string; px: number; py: number; xx: number; yy: number; izquierda: boolean }[]>(
+  /* 10/12/2026 (los jueces: aún se pisaban): en el gráfico, el nombre fijo
+     sólo de los 5 mejor valorados de la franja; todos, con su nota y sus
+     días, en la lista de debajo, que abre la ficha. */
+  const conRotulo = [...grupos].sort((a, b) => b.f.jugador.score - a.f.jugador.score).slice(0, 5);
+  const rotulos = grupos.filter((g) => conRotulo.includes(g)).reduce<{ f: (typeof atender)[number]; texto: string; px: number; py: number; xx: number; yy: number; izquierda: boolean }[]>(
     (acc, { f, nombres }) => {
       const previo = acc.length ? acc[acc.length - 1].yy : -Infinity;
       const px = x(f.dias);
@@ -1900,6 +1904,24 @@ function MapaAtender({
           </g>
         ))}
       </svg>
+      {atender.length > 0 && (
+        <ul aria-label="A atender" className="mt-1.5 flex max-w-[520px] min-w-0 flex-wrap gap-1.5">
+          {atender.map((f) => (
+            <li key={f.jugador.idJugador} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => onSelect(f.jugador)}
+                className="inline-flex min-h-[28px] max-w-full items-center gap-1 rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2.5 py-0.5 text-xs text-white/85 hover:text-white"
+              >
+                <span className="min-w-0 truncate font-semibold">{nombreVisible(f.jugador.name)}</span>
+                <span className="shrink-0 tabular-nums text-white/60">
+                  {coma(f.jugador.score)} · {f.dias === null ? "nunca" : `${f.dias} d`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {/* 27/11/2026 (análisis, ronda 9): la base y el umbral, en texto, también en el móvil. */}
       {/* 27/11/2026 (marketing, ronda 11): una sola línea de base bajo el gráfico. */}
       <p className="mt-1 text-[12px] text-white/65">
@@ -4478,7 +4500,8 @@ export default function IndividualPage() {
 
               {/* INDICADORES */}
 
-              <div className="mt-6 grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 lg:pr-12 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
+              {/* 10/12/2026 (marketing): cada tarjeta a su altura (items-start); en 390 px «Jugadores» quedaba estirada y vacía junto a «Seguimientos». */}
+              <div className="mt-6 grid min-w-0 grid-cols-2 items-start gap-3 md:grid-cols-3 lg:pr-12 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
                 {/* 30/10/2026: tres cifras (2 + 1 en el móvil) y vídeos e
                     informes en una línea aparte, para que la primera ficha
                     se vea sin desplazarse. */}
@@ -4522,9 +4545,18 @@ export default function IndividualPage() {
                     </p>
                   )}
 
-                  {/* 07/12/2026 (jueces): la fuente de los minutos y las notas, una vez aquí y no en cada tarjeta. */}
+                  {/* 17/11/2026 (ronda 19): la base de la línea de cada ficha, una vez.
+                      20/11/2026 (ronda 5, marketing y análisis): plegada tras
+                      «Cómo se lee», con la leyenda de los iconos de cada ficha. */}
+                  {/* 10/12/2026 (marketing): la fuente de minutos y notas y los de otros equipos, dentro de «Cómo se lee»; la tarjeta queda en cifra, vídeos e informes. */}
+                  <details className="mt-2 text-xs text-white/60">
+                    <summary className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 font-semibold text-white/70 hover:text-white">
+                      <Star size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
+                      Cómo se lee cada ficha
+                    </summary>
+                    <div className="mt-1 space-y-1.5 pl-5">
                   {posiblesValoraciones > 0 && (
-                    <p className="mt-2 text-xs text-white/60">
+                    <p>
                       Minutos y notas de cada ficha: Valoraciones (minutos de Opta; la nota, del cuerpo técnico){hastaValoraciones ? `, ${hastaValoraciones}` : ""}.
                       {fueraConNota.length > 0 &&
                         ` Con nota en Valoraciones y fuera de esta lista (por eso /ratings cuenta más): ${fueraConNota
@@ -4532,16 +4564,6 @@ export default function IndividualPage() {
                           .join(", ")}.`}
                     </p>
                   )}
-
-                  {/* 17/11/2026 (ronda 19): la base de la línea de cada ficha, una vez.
-                      20/11/2026 (ronda 5, marketing y análisis): plegada tras
-                      «Cómo se lee», con la leyenda de los iconos de cada ficha. */}
-                  <details className="mt-2 text-xs text-white/60">
-                    <summary className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 font-semibold text-white/70 hover:text-white">
-                      <Star size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
-                      Cómo se lee cada ficha
-                    </summary>
-                    <div className="mt-1 space-y-1.5 pl-5">
                       {posiblesValoraciones > 0 && (
                         <p>
                           «nota del scout», la nota de su ficha de scout · «media de sus últ. 3 notas», la nota media de sus 3 últimos partidos en Valoraciones, la misma cuenta que /ratings (con menos de 4 partidos con nota en la temporada, «tend.»); las dos notas, de 0 a 10, más es mejor · «810′ de {posiblesValoraciones}′», sus minutos de los posibles en Valoraciones (Opta; la misma cuenta que el Dashboard de plantilla, que pone primero los de Wyscout). Sin minutos, la línea no sale. «Wyscout pendiente» (u Opta): jugó nuestro último partido y esa fuente aún no lo tiene; su ficha saldrá sin él en lo de esa fuente.

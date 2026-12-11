@@ -5841,7 +5841,8 @@ function Coding() {
                       | de uno en uno o cambiar de sesión y perder el vídeo
                       | abierto. Sólo aparece cuando hay algo que vaciar.
                       */}
-                      {sesion.sesion.clips.length > 0 && (
+                      {/* 10/12/2026 (marketing): con un solo corte no hay tanda que vaciar (se borra desde su fila). */}
+                      {sesion.sesion.clips.length > 1 && (
                         <Button
                           icon={Eraser}
                           onClick={() => setVaciando(true)}
@@ -5852,7 +5853,8 @@ function Coding() {
                       )}
 
                       {/* 16/11/2026 (fútbol): sin nada que reproducir, el botón no sale (antes, apagado). */}
-                      {colaParaReproducir.length > 0 && (
+                      {/* 10/12/2026 (marketing): con un solo corte, «Reproducir todos» sobra: se reproduce desde su fila. */}
+                      {colaParaReproducir.length > 1 && (
                       <Button
                         icon={Play}
                         onClick={() => lanzaCola(colaParaReproducir)}

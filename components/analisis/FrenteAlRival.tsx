@@ -143,7 +143,14 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
     elige("elegidos", nueva);
   };
 
-  const filas = comparaFrente(area, base.porEquipo, base.grupo, CASTILLA_OPTA, rivales, periodo);
+  /*
+  | 10/12/2026 (jueces, banda defensiva): «Peor que Real Zaragoza» con 86 % frente a
+  | 85 %. Una diferencia de menos de 3 puntos en un porcentaje, o dos cifras que se
+  | enseñan iguales, no la gana nadie: «Igual que».
+  */
+  const filas = comparaFrente(area, base.porEquipo, base.grupo, CASTILLA_OPTA, rivales, periodo).map((f) =>
+    f.gana != null && f.nuestro != null && f.rival != null && ((f.m.modo === "pct" && Math.abs(f.nuestro - f.rival) < 0.03) || textoFrente(f.m, f.nuestro) === textoFrente(f.m, f.rival)) ? { ...f, gana: null } : f,
+  );
   const nombreRival =
     rivales.length === 1
       ? base.nombre.get(rivales[0]) ?? "el rival"
@@ -174,6 +181,9 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
     const n = lado === "nuestro" ? nNuestros : nSuyos;
     return filaEnTotal(f) && v != null ? `${Math.round(v * n)} en ${n}` : textoFrente(f.m, v);
   };
+  /* 10/12/2026 (jueces): «0 en 15 … media del grupo 0,16» mezclaba unidades. Si la fila va en total, la media también. */
+  const mediaDe = (f: FilaFrente) =>
+    filaEnTotal(f) && f.media != null ? `≈${(f.media * nNuestros).toFixed(1).replace(".", ",")} en ${nNuestros}` : textoFrente(f.m, f.media);
   /*
   | 27/11/2026 (jueces, ronda 11): Castilla y el rival con las mismas cifras
   | (5,2 / 1,2 / 2,2) parecían copiadas. Comprobado: cada uno sale de sus
@@ -326,6 +336,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
                   activa={enfocada === f.m.clave}
                   onEnfoca={() => setEnfocada((v) => (v === f.m.clave ? null : f.m.clave))}
                   cifra={(lado) => cifraDe(f, lado)}
+                  mediaTexto={mediaDe(f)}
                   sentido={enTotales}
                 />
               ))}
@@ -534,6 +545,7 @@ function FilaMariposa({
   activa,
   onEnfoca,
   cifra,
+  mediaTexto,
   sentido = false,
 }: {
   f: FilaFrente;
@@ -543,6 +555,8 @@ function FilaMariposa({
   onEnfoca: () => void;
   /** 27/11/2026 (ronda 11): la cifra como se enseña («2 en 13» en ABP); sin ella, la de siempre. */
   cifra?: (lado: "nuestro" | "rival") => string;
+  /** 10/12/2026: la media del grupo en la misma unidad que las cifras («≈2,4 en 15» si la fila va en total). */
+  mediaTexto?: string;
   /** 27/11/2026 (ronda 11, ABP): el sentido de la cifra junto al nombre («menos es mejor»). */
   sentido?: boolean;
 }) {
@@ -624,7 +638,7 @@ function FilaMariposa({
         </span>
       </div>
       <span className="sr-only">
-        Castilla {texto("nuestro")}, {nombreRival} {texto("rival")}, media del grupo {textoFrente(f.m, f.media)}.
+        Castilla {texto("nuestro")}, {nombreRival} {texto("rival")}, media del grupo {mediaTexto ?? textoFrente(f.m, f.media)}.
       </span>
     </button>
   );

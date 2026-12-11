@@ -487,7 +487,15 @@ export default function AnalisisEntrenamientoPage() {
       if (pasados.some((d) => d.fecha === hoyDia && (conObjetivos(d) || d.analisis))) return;
 
       const ultimo = (lista: DiaEntreno[]) => lista.reduce<string | null>((a, d) => (!a || d.fecha > a ? d.fecha : a), null);
-      const validado = ultimo(pasados.filter(conMuestra)) ?? ultimo(pasados.filter(conValidadas));
+      const conMuestraUltimo = ultimo(pasados.filter(conMuestra));
+      /*
+      | 10/12/2026 (jueces de fútbol): abría en el 04/11 (1 de 125 revisadas)
+      | aunque hoy se entrena. Si ningún día tiene muestra (15 validadas o más)
+      | y hoy hay sesión en el registro, se queda en HOY con su paso «Poner los
+      | objetivos de hoy»; el último analizado queda como enlace del resumen.
+      */
+      if (!conMuestraUltimo && Array.isArray(registro) && planDeRegistro(registro, hoyDia).length > 0) return;
+      const validado = conMuestraUltimo ?? ultimo(pasados.filter(conValidadas));
       /*
       | 27/11/2026 (jueces, ronda 9): el entreno sin analizar más reciente solía
       | ser HOY mismo (tiene tareas en el registro), y el salto acababa en hoy,
@@ -549,6 +557,57 @@ export default function AnalisisEntrenamientoPage() {
     [players],
   );
   const plantillaCastilla = useMemo(() => players.filter((p) => p.esCastilla && p.activo !== false).map((p) => ({ id: p.id, nombre: p.nombre, apodo: p.apodo })), [players]);
+  /*
+  | EL NOMBRE LARGO, EL DE LA LISTA DEL DÍA (10/12/2026, jueces de fútbol).
+  | La hoja JUGADORES escribe el nombre deportivo («Lamini», «Rachad», «Óscar
+  | Nassei»); la lista de Jugadores sesión, el completo («LAMINI FATI», «RACHAD
+  | FETTAL», «OSCAR NAASEI»). Para LEER se usa el de la lista: todas las
+  | palabras del nombre deportivo en él (o su inicial: «Á. Leiva»), y si no,
+  | el mismo nombre de pila con el apellido a una o dos letras («Nassei» →
+  | «Naasei»). Sólo si casa UNA persona. Los enlaces a la ficha siguen con el
+  | nombre deportivo, que es con el que /individual la encuentra.
+  */
+  const nombresLista = useMemo(() => {
+    const vistos = new Map<string, string>();
+
+    for (const s of almacenEquipos?.sesiones ?? []) for (const j of s.jugadores ?? []) if (j.nombre?.trim() && !j.etiqueta) vistos.set(j.nombre.trim().toUpperCase(), j.nombre.trim());
+
+    return [...vistos.values()];
+  }, [almacenEquipos]);
+  const nombreLargo = useCallback(
+    (id: string, apodo: string) => {
+      const corto = nombreCompleto(id, apodo);
+      const palabras = (t: string) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      const titulo = (t: string) => t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()).replace(/\b(De|Del|La|Las|Los|Y)\b/g, (m) => m.toLowerCase());
+      const distancia = (a: string, b: string) => {
+        const fila = Array.from({ length: b.length + 1 }, (_, k) => k);
+        for (let i = 1; i <= a.length; i++) {
+          let previo = fila[0];
+          fila[0] = i;
+          for (let k = 1; k <= b.length; k++) {
+            const guardado = fila[k];
+            fila[k] = Math.min(fila[k] + 1, fila[k - 1] + 1, previo + (a[i - 1] === b[k - 1] ? 0 : 1));
+            previo = guardado;
+          }
+        }
+        return fila[b.length];
+      };
+      const suyas = palabras(corto);
+      if (!suyas.length || !nombresLista.length) return corto;
+      const casan = nombresLista.filter((n) => {
+        const largas = palabras(n);
+        return suyas.every((p) => largas.includes(p) || (p.length === 1 && largas.some((l) => l.startsWith(p)))) && suyas.some((p) => p.length >= 3);
+      });
+      if (casan.length === 1) return titulo(casan[0]);
+      if (casan.length > 1 || suyas.length < 2) return corto;
+      const parecidos = nombresLista.filter((n) => {
+        const largas = palabras(n);
+        return largas.length >= 2 && largas[0] === suyas[0] && distancia(largas[largas.length - 1], suyas[suyas.length - 1]) <= 2;
+      });
+      return parecidos.length === 1 ? titulo(parecidos[0]) : corto;
+    },
+    [nombreCompleto, nombresLista],
+  );
 
   const anteriorConObjetivos = ultimoDiaConObjetivos(dias, fecha);
 
@@ -1154,7 +1213,7 @@ export default function AnalisisEntrenamientoPage() {
                   <div className="flex flex-wrap items-center gap-2 text-xs text-white/70">
                     <span>
                       {cuentasDia.validadas
-                        ? `Las cifras salen de las ${cuentasDia.validadas} acciones revisadas; ${sinValidar.length} siguen por revisar (rayado) y no cuentan.`
+                        ? `Las cifras salen ${cuentasDia.validadas === 1 ? "de la acción revisada" : `de las ${cuentasDia.validadas} acciones revisadas`}; ${sinValidar.length} ${sinValidar.length === 1 ? "sigue" : "siguen"} por revisar (rayado) y no cuentan.`
                         : `Ninguna acción revisada todavía: las ${sinValidar.length} propuestas van rayadas y no cuentan hasta que las revises.`}
                     </span>
                     <button type="button" onClick={abreRevision} className="rounded-md border border-[#C8A96B]/50 px-2 py-1 font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10">
@@ -1162,11 +1221,11 @@ export default function AnalisisEntrenamientoPage() {
                     </button>
                   </div>
                 ) : null}
-                <PanelVisual dias={dias} fecha={fecha} onAbre={setVisor} onIrAlDia={(f) => setFecha(f)} nombreCompleto={nombreCompleto} />
+                <PanelVisual dias={dias} fecha={fecha} onAbre={setVisor} onIrAlDia={(f) => setFecha(f)} nombreCompleto={nombreCompleto} nombreLargo={nombreLargo} />
               </div>
             ) : (
               <ResumenSinAnalisis
-                objetivos={conTexto.map((o) => ({ id: o.id, numero: numeroDe.get(o.id)?.numero ?? 0, texto: o.objetivo, jugadores: o.jugadores.map((j) => nombreCompleto(j.id, j.nombre)).join(", "), tarea: o.tarea }))}
+                objetivos={conTexto.map((o) => ({ id: o.id, numero: numeroDe.get(o.id)?.numero ?? 0, texto: o.objetivo, jugadores: o.jugadores.map((j) => nombreLargo(j.id, j.nombre)).join(", "), tarea: o.tarea }))}
                 analizado={Boolean(analisis) && !cambiados}
                 sinMedir={analisis ? cambiados : 0}
                 futuro={futuro}

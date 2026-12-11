@@ -726,14 +726,27 @@ export default function FaltasPage() {
       (menos de 15 faltas de ese lado), no por cuántas caen en la zona: con 24
       a favor la cifra ya se lee; con 11 en contra, no.
     */
+    /*
+      10/12/2026 (jueces, análisis): la cifra del partido se apoya en 18 y 13
+      faltas; al lado, la de la temporada (todas las faltas de los partidos a
+      la vista), para que la lectura no dependa de un solo partido.
+    */
+    const deTemporada = partidosVisibles.flatMap((p) => p.faltas);
+    const nPartidos = partidosVisibles.length;
+    const temporada = (lado: "contra" | "favor", zona: string) => {
+      const todas = deTemporada.filter((f) => (lado === "favor" ? f.lado === "ofensivo" : f.lado !== "ofensivo"));
+      if (nPartidos < 2 || todas.length === 0) return "";
+      const n = todas.filter((f) => sitioEnCampo(f).zona === zona).length;
+      return ` · temporada (${nPartidos} partidos): ${pc(n, todas.length)} %, ${n} de ${todas.length}`;
+    };
     const partes: string[] = [];
     if (enContra.length) {
       const atras = enContra.filter((f) => sitioEnCampo(f).zona === "nuestro campo").length;
-      partes.push(`Cometidas: ${atras} de ${enContra.length} en nuestro tercio (${pc(atras, enContra.length)} %${enContra.length < 15 ? ", tendencia" : ""})`);
+      partes.push(`Cometidas: ${atras} de ${enContra.length} en nuestro tercio (${pc(atras, enContra.length)} %${enContra.length < 15 ? ", tendencia" : ""})${temporada("contra", "nuestro campo")}`);
     }
     if (aFavor.length) {
       const arriba = aFavor.filter((f) => sitioEnCampo(f).zona === "campo rival").length;
-      partes.push(`Recibidas: ${arriba} de ${aFavor.length} en su tercio (${pc(arriba, aFavor.length)} %${aFavor.length < 15 ? ", tendencia" : ""})`);
+      partes.push(`Recibidas: ${arriba} de ${aFavor.length} en su tercio (${pc(arriba, aFavor.length)} %${aFavor.length < 15 ? ", tendencia" : ""})${temporada("favor", "campo rival")}`);
     }
     return partes;
   })();
@@ -1102,6 +1115,13 @@ export default function FaltasPage() {
             )}
 
             {enVisual && bloqueCampo}
+            {/* 10/12/2026 (jueces, marketing): «Sin alarma esta semana», en una línea bajo el mapa (como en robos y pérdidas); antes iba al final, dentro de las barras. */}
+            {enVisual && comparativa && queHacemos && !queHacemos.alarma ? (
+              <p className="mt-4 text-[13px] leading-snug text-white/65">
+                <span className="font-semibold text-white/80">{queHacemos.rotulo}: </span>
+                {queHacemos.titular}. {queHacemos.lineas.join(" ")}
+              </p>
+            ) : null}
             {/* 22/11/2026: el Castilla frente al rival o rivales que se elijan (Opta). */}
             {enVisual && <FrenteAlRival area="faltas" rivalPartido={partido?.rival ?? ""} className="mt-5" radarPlegado />}
             {/* 05/12/2026 (jueces, marketing): la cifra que no se explicaba, en una línea. */}
@@ -1210,19 +1230,6 @@ export default function FaltasPage() {
                   anteriores={comparativa.anteriores}
                   titulo={`${partido ? jornadaCorta(partido.jornada) : "Este partido"}${partidoDeOpta ? " (Opta)" : ""} frente a los anteriores`}
                   tendencia={partidoDeOpta}
-                  cabecera={
-                    queHacemos && !queHacemos.alarma ? (
-                      <>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">{queHacemos.rotulo}</p>
-                        <p className="mt-1 text-base font-semibold text-white sm:text-lg">{queHacemos.titular}</p>
-                        {queHacemos.lineas.map((l, i) => (
-                          <p key={i} className="mt-1 text-sm leading-relaxed text-white/80">
-                            {l}
-                          </p>
-                        ))}
-                      </>
-                    ) : undefined
-                  }
                   /* 17/11/2026 (ronda 20, marketing): los casos escasos, dentro del gráfico al que afectan; y de qué fuente es cada partido. */
                   pie={[
                     anterioresOpta ? `De los ${comparativa.anteriores} anteriores, ${comparativa.anteriores - anterioresOpta} del vídeo etiquetado y ${anterioresOpta} de Opta.` : "",

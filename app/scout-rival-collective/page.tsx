@@ -333,6 +333,22 @@ const POR_QUE_DEL_CAMPO: Record<string, { porque: string; porqueVarios: string; 
 };
 
 /*
+| CADA TARJETA ACABA EN «QUÉ HACEMOS» (10/12/2026, fútbol; lo pidió también
+| la ronda anterior): «Cómo nos hacen daño» ya lo tenía y «Dónde hacerles
+| daño» no. La consecuencia es la del campo, rotulada como deducida: el
+| analista no la ha escrito.
+*/
+const RESPUESTA_AL_DANO: Record<string, string> = {
+  DEF_BLOQUE_MEDIO_ESPALDA: "desmarques de ruptura a la espalda de su bloque medio y el pase en cuanto nuestro central reciba de cara.",
+  DEF_BLOQUE_ALTO_ESPALDA: "superar su primera presión y buscar rápido el balón a la espalda de su línea alta.",
+  DEF_REINICIO_JUGADORES_DEBILES: "iniciar nuestros reinicios por su zona y salir por detrás de quien peor presiona.",
+  DEF_REINICIO_ACTIVOS_PRESION: "fijar a los que activan su presión y salir por el lado contrario.",
+  DEF_AREA_JUGADOR_DEBIL: "cargar el área sobre su zona: centros y desmarques hacia él.",
+  TRANSICION_DEF_DIFICULTADES_ESPALDA: "tras robo, el primer pase a su espalda, sin pausa.",
+  OF_INICIO_JUGADOR_DEBIL_DENTRO: "saltar a presionar al que reciba por dentro, de espaldas, y cerrarle el pase de cara.",
+};
+
+/*
 | «Montalvo - Eugeni: el más débil» (11/11/2026, fútbol): dos nombres para un
 | singular. Si el campo trae dos nombres («A - B», «A / B», «A y B»), la frase
 | va en plural.
@@ -1013,7 +1029,7 @@ export default function ScoutRivalCollective() {
           queHacemos: varios ? porque.queHacemosVarios : porque.queHacemos,
           deducido: true,
         });
-      else lista.push({ campo, rotulo, texto });
+      else lista.push({ campo, rotulo, texto, ...(RESPUESTA_AL_DANO[campo] ? { queHacemos: RESPUESTA_AL_DANO[campo], deducido: true } : {}) });
     }
 
     return lista.slice(0, 3);
@@ -1796,7 +1812,7 @@ export default function ScoutRivalCollective() {
               </p>
               {/* 07/11/2026 (marketing): el rótulo lleva a su tarjeta; fuera el «Ver la tarjeta entera ↓» repetido y la frase meta. */}
               <ul className="mt-2 grid gap-3 md:grid-cols-3">
-                {dano.map((d) => (
+                {dano.map((d, i) => (
                   <li key={d.campo} className="min-w-0">
                     {/* Un solo enlace al pie (16/11/2026, jueces de marketing): tres «↓» seguidos eran ruido. */}
                     <p className="text-[12px] font-semibold text-white/65">{d.rotulo}</p>
@@ -1809,7 +1825,10 @@ export default function ScoutRivalCollective() {
                     {d.campo === "OF_INICIO_CENTRAL_CAPACIDAD" && contrastePresion && (
                       <p className="mt-1 text-[13px] leading-5" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>{contrastePresion}</p>
                     )}
-                    {admin === true && contrasteDuelos(conPlantilla(d.texto, nombresRival, fichasRival)) && (
+                    {/* Una sola vez (10/12/2026, fútbol): el mismo contraste salía, palabra por palabra, en dos tarjetas. */}
+                    {admin === true &&
+                      contrasteDuelos(conPlantilla(d.texto, nombresRival, fichasRival)) &&
+                      !dano.slice(0, i).some((o) => contrasteDuelos(conPlantilla(o.texto, nombresRival, fichasRival)) === contrasteDuelos(conPlantilla(d.texto, nombresRival, fichasRival))) && (
                       <p className="mt-1 text-[12px] leading-5 text-[#C8A96B]">{contrasteDuelos(conPlantilla(d.texto, nombresRival, fichasRival))}</p>
                     )}
                     <FichasCitadas texto={conPlantilla(d.texto, nombresRival, fichasRival)} fichas={fichasRival} equipo={equipoActivo} rivalId={String(rivalActivo.ID ?? "")} />
@@ -2116,6 +2135,22 @@ export default function ScoutRivalCollective() {
                 abren con «Ver el detalle»; un enlace a una tarjeta de dentro las
                 abre solo (efecto `abreDetallesDelAncla`). En edición, abiertas.
               */}
+              {/*
+                LA PRIMERA CONSIGNA A LA VISTA (10/12/2026, marketing y análisis):
+                plegadas parecían huecos. Sigue plegado (05/12), pero con una
+                línea: el primer bloque con texto y su primera frase.
+              */}
+              {!modoEdicion && (() => {
+                const bloque = section.bloques.find((b) => b.campos.some(tiene));
+                const campo = bloque?.campos.find((f) => tiene(f) && !esVacio(primeraLinea(f.campo)));
+                const linea = campo ? primeraLinea(campo.campo) : "";
+
+                return bloque && linea ? (
+                  <p className="mt-4 text-sm leading-6 text-white/80">
+                    <b className="font-semibold text-white">{bloque.titulo}:</b> {conSiglas(sinPortero(sinErratas(conPlantilla(linea, nombresRival, fichasRival))))}
+                  </p>
+                ) : null;
+              })()}
               <DetalleFase editando={modoEdicion} bloques={section.bloques.filter((bloque) => bloque.campos.some(tiene)).length}>
               <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
                 {section.bloques

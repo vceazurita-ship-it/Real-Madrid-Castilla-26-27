@@ -215,6 +215,13 @@ export function PartidoDeLaSemana({
           <p className="mt-1 text-sm text-white/75">
             Objetivo: <span className="font-semibold tabular-nums text-white">{objetivo.minimo}-{objetivo.maximo}′</span>
           </p>
+          {/* 10/12/2026 (jueces): también con la semana vacía, de dónde sale el objetivo (90-100′ × 4/6 = 60-67′). */}
+          {objetivo.diasEntreno ? (
+            <p className="mt-0.5 text-[11px] leading-snug tabular-nums text-white/55 [overflow-wrap:anywhere]">
+              Base: 90-100′ en 6 días de sesión (cuerpo técnico)
+              {objetivo.diasEntreno < 6 ? ` × ${objetivo.diasEntreno}/6 = ${objetivo.minimo}-${objetivo.maximo}′` : ""}
+            </p>
+          ) : null}
 
           {onProponer && (
             <button

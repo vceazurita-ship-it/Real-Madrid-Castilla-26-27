@@ -541,8 +541,9 @@ export default function EscudosPage() {
                 <RefreshCw size={14} className={estado === "cargando" ? "animate-spin" : undefined} />
                 {estado === "cargando" && testigo > 0 ? "Comprobando…" : "Actualizar escudos"}
                 {/* 20/11/2026 (ronda 4, marketing): de cuándo son, junto al botón que los pone al día. */}
+                {/* 10/12/2026 (marketing): la fecha, en su chapa pegada al botón; antes se perdía en gris. */}
                 {estado !== "cargando" && fechaLarga(alDia) ? (
-                  <span className="text-white/50">· al día del {fechaLarga(alDia)}</span>
+                  <span className="rounded-full border border-white/20 px-2 py-0.5 text-[12px] font-semibold text-white/80">al día del {fechaLarga(alDia)}</span>
                 ) : null}
               </button>
             </div>
@@ -690,6 +691,22 @@ export default function EscudosPage() {
                         ))}
                       </div>
                     ) : null}
+                    {/* 10/12/2026 (marketing): con «Próximo rival» elegido, sus accesos a un toque (antes sólo filtraba). */}
+                    {filtro === "rival" && proximoRival ? (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+                        <Link href={`/rivals?equipo=${encodeURIComponent(proximoRival)}`} className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline-offset-2 hover:underline">
+                          Ficha de {proximoRival} →
+                        </Link>
+                        <BotonGolesEnVideo equipo={proximoRival} className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline-offset-2 hover:underline">
+                          Sus goles →
+                        </BotonGolesEnVideo>
+                        {hrefPlan ? (
+                          <Link href={hrefPlan} className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline-offset-2 hover:underline">
+                            Plan de partido →
+                          </Link>
+                        ) : null}
+                      </div>
+                    ) : null}
                     </div>
 
                     {conFiltro && !encontrados.length ? (
@@ -729,8 +746,10 @@ export default function EscudosPage() {
                                       ? "#F5B94A"
                                       : esNuestro(uno.equipo)
                                         ? "#C8A96B"
-                                        : undefined,
-                                  borderWidth: esNuestro(uno.equipo) ? 2 : undefined,
+                                        : uno.equipo === proximoRival
+                                          ? "#9CC3E6"
+                                          : undefined,
+                                  borderWidth: esNuestro(uno.equipo) || uno.equipo === proximoRival ? 2 : undefined,
                                 }}
                                 className="flex flex-col items-center gap-2 rounded-xl border border-white/10 p-3"
                               >
@@ -884,6 +903,28 @@ export default function EscudosPage() {
                                     ) : null}
                                     </MasEnlaces>
                                   </div>
+                                ) : null}
+                                {/* 10/12/2026 (marketing): los del otro grupo (sin partido en la
+                                    quiniela ni plan) llevan también «Ficha», para que todas las
+                                    tarjetas tengan su fila de enlaces. Sus goles y su ABP no los
+                                    tenemos (ronda 5): no se nombran. */}
+                                {!esNuestro(uno.equipo) && !(jornada.partidos.get(uno.equipo) || uno.equipo === proximoRival || planDe(uno.equipo)) ? (
+                                  <div className="flex flex-wrap items-center justify-center">
+                                    <Link
+                                      href={`/rivals?equipo=${encodeURIComponent(uno.equipo)}`}
+                                      title={`Ficha de ${uno.equipo}`}
+                                      style={{ color: "#F7D98B" }}
+                                      className="inline-flex min-h-8 items-center text-[12px] font-bold underline underline-offset-2"
+                                    >
+                                      Ficha
+                                    </Link>
+                                  </div>
+                                ) : null}
+                                {/* 10/12/2026 (marketing): el próximo rival, destacado y rotulado. */}
+                                {uno.equipo === proximoRival && !esNuestro(uno.equipo) ? (
+                                  <span style={{ color: "#9CC3E6" }} className="-mt-1 text-[11px] font-semibold uppercase tracking-[0.1em]">
+                                    Próximo rival
+                                  </span>
                                 ) : null}
                                 {/* El marco oro, explicado (10/11/2026). */}
                                 {esNuestro(uno.equipo) ? (

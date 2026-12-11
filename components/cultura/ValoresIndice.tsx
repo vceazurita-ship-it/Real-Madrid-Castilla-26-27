@@ -198,12 +198,16 @@ export function ValoresIndice() {
                 ))}
                 {/* 27/11/2026 (fútbol, ronda 9): el antivalor que añade el documento
                     va en su fila, con el rombo y sin barra de votos. */}
+                {/* 10/12/2026 (guionista y marketing): sin el texto «sin votos»;
+                    el nombre con su rombo y la barra vacía, como una fila más del
+                    gráfico. El porqué va en el title. */}
                 {anti.tambien.map((nombre) => (
-                  <span key={nombre} className="flex min-w-0 items-center gap-2 text-sm md:justify-end">
-                    <span className="text-gray-200">
+                  <span key={nombre} title="Antivalor del documento" className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
+                    <span className="shrink-0 whitespace-nowrap text-gray-200">
                       <span aria-hidden className="mr-1 text-red-400">◇</span>
-                      {nombre} <span className="text-xs text-gray-400">· sin votos; lo añade el documento</span>
+                      {nombre}
                     </span>
+                    <span aria-hidden className="block h-2 min-w-0 flex-1 rounded-full bg-white/[0.08]" />
                   </span>
                 ))}
               </div>

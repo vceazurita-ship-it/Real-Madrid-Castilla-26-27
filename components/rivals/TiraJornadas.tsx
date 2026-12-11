@@ -196,7 +196,12 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
         <p className="text-[12px] text-white/60">
           {n} {n === 1 ? "partido" : "partidos"} de liga{liga ? `; la mediana es la de los ${liga.equipos} equipos de su grupo` : ""}.
         </p>
-        {par?.conDato && (
+        {/*
+          SÓLO CON ALGO FLOJO (10/12/2026, fútbol): «Dónde atacarle» ponía una
+          FORTALEZA (pérdidas en campo propio, 1.º de 20) cuando no había nada
+          por debajo de la mediana. Ahora la línea sólo sale si hay un «flojo».
+        */}
+        {par?.conDato && par.flojo && (
           <p>
             <b className="text-white">Dónde atacarle:</b> {par.conDato}.
           </p>

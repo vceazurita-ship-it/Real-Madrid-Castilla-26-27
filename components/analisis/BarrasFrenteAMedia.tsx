@@ -74,7 +74,14 @@ export function BarrasFrenteAMedia({
   /** 27/11/2026 (ronda 11): la conclusión de la semana dentro del mismo bloque, encima de las barras (opcional; sin ella, como siempre). */
   cabecera?: ReactNode;
 }) {
-  const filas = metricas.filter((m) => m.actual !== null && m.media !== null);
+  /* 10/12/2026 (jueces, análisis): primero lo que sale peor (fuera de lo
+     normal, luego «normal, algo peor»); el resto, en su orden de siempre. */
+  const ORDEN: Record<string, number> = { peor: 0, "normal, algo peor": 1 };
+  const filas = metricas
+    .filter((m) => m.actual !== null && m.media !== null)
+    .map((m, i) => ({ m, i, o: ORDEN[juicio(m).palabra] ?? 2 }))
+    .sort((a, b) => a.o - b.o || a.i - b.i)
+    .map((x) => x.m);
 
   if (filas.length === 0) return null;
 
@@ -121,6 +128,8 @@ export function BarrasFrenteAMedia({
               {/* 20/11/2026 (ronda 4, marketing): la palabra en su columna fija;
                   pegada al número rompía en tres líneas. */}
               <span className="min-w-0 text-[12px] font-semibold leading-tight" style={{ color: j.color === ORO ? "var(--rmcf-gold-ink)" : j.color }}>
+                {/* 10/12/2026 (jueces, marketing): el veredicto con su icono, además del texto. */}
+                {j.palabra === "peor" ? <span aria-hidden>⚠ </span> : j.palabra === "mejor" ? <span aria-hidden>✓ </span> : null}
                 {palabra}
               </span>
               {/* 20/11/2026 (ronda 4, análisis): la regla junto a cada cifra, no

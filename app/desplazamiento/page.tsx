@@ -137,6 +137,7 @@ import {
   clavePlan,
   planPara,
   resumenValoracion,
+  type CitaHorario,
   type Desplazamiento,
   type ImagenViaje,
   type QueCopiar,
@@ -383,9 +384,19 @@ type AccionesAviso = {
  * cita con hora, de la primera a la última, en su sitio del reloj. En el móvil
  * se desliza de lado; el partido, en oro.
  */
-function LineaDelDia({ viaje }: { viaje: Desplazamiento }) {
+/*
+| PROPUESTA Y SALIDA QUE FALTA (10/12/2026, jueces de fútbol). Mientras el
+| horario sea el tipo (sin guardar), cada cita se ve como propuesta: punto
+| discontinuo y cursiva, no igual que una cita cerrada. Y si el viaje es fuera
+| y no tiene salida de ida (falta el tiempo de viaje), sale en su sitio una
+| marca discontinua «Salida desde Valdebebas · falta el tiempo de viaje»: sólo
+| aquí, nunca en el dossier ni en el PDF.
+*/
+function LineaDelDia({ viaje, propuesta = false, faltaSalida = "" }: { viaje: Desplazamiento; propuesta?: boolean; faltaSalida?: string }) {
   const dia = viaje.dias.find((d) => d.fecha === viaje.fecha);
-  const citas = (dia?.citas ?? []).filter(tieneHora).sort((a, b) => a.minuto - b.minuto);
+  const reales: Array<CitaHorario & { falta?: boolean }> = (dia?.citas ?? []).filter(tieneHora).sort((a, b) => a.minuto - b.minuto);
+  const llegada = reales.find((c) => /^llegada estadio/i.test(c.texto.trim()));
+  const citas = faltaSalida && llegada ? [...reales, { id: "falta-salida", minuto: Math.max(0, llegada.minuto - 1), texto: faltaSalida, tipo: "viaje" as const, falta: true }].sort((a, b) => a.minuto - b.minuto) : reales;
 
   if (citas.length < 2) return null;
 
@@ -403,15 +414,29 @@ function LineaDelDia({ viaje }: { viaje: Desplazamiento }) {
         {citas.map((c) => {
           const partido = c.tipo === "partido";
 
+          if (c.falta)
+            return (
+              <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title="Falta el tiempo de viaje al estadio: con él, la salida es la llegada menos el trayecto">
+                <span className="relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 border-dashed border-amber-300/80 bg-[#0B0F14] sm:self-auto" />
+                <span className="w-11 shrink-0 text-[14px] font-semibold tabular-nums text-amber-200 sm:mt-1.5 sm:w-auto sm:text-[13px]">¿?</span>
+                <span className="min-w-0 rounded border border-dashed border-amber-300/60 px-1 text-[14px] italic leading-snug text-amber-100 sm:mt-0.5 sm:text-[12px] sm:leading-tight">{c.texto}</span>
+              </li>
+            );
+
           return (
-            <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title={`${aHora(c.minuto)} · ${c.texto} (${Math.round((100 * (c.minuto - desde)) / tramo)} % del día)`}>
-              <span className={`relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 sm:self-auto ${partido ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/50 bg-[#0B0F14]"}`} />
+            <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title={`${aHora(c.minuto)} · ${c.texto} (${Math.round((100 * (c.minuto - desde)) / tramo)} % del día)${propuesta ? " · propuesta" : ""}`}>
+              <span className={`relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 sm:self-auto ${propuesta && !partido ? "border-dashed" : ""} ${partido ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/50 bg-[#0B0F14]"}`} />
               <span className={`w-11 shrink-0 text-[14px] font-semibold tabular-nums sm:mt-1.5 sm:w-auto sm:text-[13px] ${partido ? "text-[#C8A96B]" : "text-white"}`}>{aHora(c.minuto)}</span>
-              <span className={`min-w-0 text-[14px] leading-snug sm:mt-0.5 sm:text-[12px] sm:leading-tight ${partido ? "font-semibold text-white" : "text-white/70"}`}>{c.texto}</span>
+              <span className={`min-w-0 text-[14px] leading-snug sm:mt-0.5 sm:text-[12px] sm:leading-tight ${partido ? "font-semibold text-white" : "text-white/70"} ${propuesta && !partido ? "italic" : ""}`}>{c.texto}</span>
             </li>
           );
         })}
       </ol>
+      {propuesta ? (
+        <p className="mt-2 text-[12px] italic text-white/60">
+          En cursiva y con el punto discontinuo: propuesta por la hora del partido, sin confirmar por el cuerpo técnico. Se guarda en cuanto se cambie una cita.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -2808,6 +2833,17 @@ export default function DesplazamientoPage() {
                     <Link href={`/rivals?equipo=${encodeURIComponent(jornada?.equipo || partido.opponent)}`}>
                       <Button icon={ShieldHalf}>Su plantilla</Button>
                     </Link>
+                    {/* 10/12/2026 (jueces de marketing): el calendario del mes del partido y la sesión de la víspera (MD-1), que es lo que se busca antes de salir. */}
+                    {/^d{4}-d{2}-d{2}$/.test(partido.date) ? (
+                      <>
+                        <Link href={`/calendar_general?mes=${partido.date.slice(0, 7)}`}>
+                          <Button icon={ClipboardList}>Calendario del mes</Button>
+                        </Link>
+                        <Link href={`/jugadores-sesion?fecha=${new Date(Date.parse(`${partido.date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)}`}>
+                          <Button icon={ClipboardList}>Sesión del MD-1</Button>
+                        </Link>
+                      </>
+                    ) : null}
                       </div>
                     </details>
                   </>
@@ -2935,7 +2971,11 @@ export default function DesplazamientoPage() {
                         )}
 
                         {/* 17/11/2026 (r20, jueces): el día del partido en una línea de tiempo, arriba. */}
-                        <LineaDelDia viaje={viaje} />
+                        <LineaDelDia
+                          viaje={viaje}
+                          propuesta={!guardado}
+                          faltaSalida={!enCasa && !salidaDelViaje(viaje) ? `Salida desde ${(viaje.origen || "Valdebebas").split(",")[0].trim()} · falta el tiempo de viaje` : ""}
+                        />
                       </div>
                     );
                   })()}

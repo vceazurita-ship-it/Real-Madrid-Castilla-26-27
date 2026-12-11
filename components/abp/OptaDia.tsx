@@ -105,8 +105,12 @@ function Pista({ pos, juzgable, rotulo }: { pos: PosicionDia; juzgable: boolean;
         <span className="absolute inset-y-[-3px] left-1/2 w-px bg-white/30" aria-hidden />
         {pos.p != null && <span className="absolute inset-y-0 rounded-full" style={{ left: `${Math.min(50, pos.p)}%`, width: `${Math.abs(pos.p - 50)}%`, background: color }} />}
       </span>
-      <span className="w-12 shrink-0 text-right font-semibold tabular-nums" style={{ color }}>{`${pos.puesto}º/${pos.de}`}</span>
-      <span className="w-9 shrink-0 text-right tabular-nums text-white/45">{pos.p == null ? "" : `P${pos.p}`}</span>
+      {/* 10/12/2026 (jueces): «P53» era jerga; queda el puesto («10.º de 20») y el percentil, dicho con palabras, al pasar por encima. */}
+      <span
+        className="w-[4.25rem] shrink-0 text-right font-semibold tabular-nums"
+        style={{ color }}
+        title={pos.p == null ? undefined : `Mejor que el ${pos.p} % de los ${pos.de}`}
+      >{`${pos.puesto}.º de ${pos.de}`}</span>
     </div>
   );
 }

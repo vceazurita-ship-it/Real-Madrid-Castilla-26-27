@@ -1301,8 +1301,17 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
                 )}
                 style={{ height: alto(p.valor) }}
               >
+                {/* 10/12/2026 (marketing): a 390 px la cifra de la barra elegida
+                    («43,5 %») chocaba con la raya de la mediana. Va en su chapa,
+                    por encima de la raya, y en los extremos se ancla al borde. */}
                 {activa ? (
-                  <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold tabular-nums text-white">
+                  <span
+                    className={cn(
+                      "pointer-events-none absolute -top-5 z-20 whitespace-nowrap rounded px-1 text-[11px] font-semibold tabular-nums text-white",
+                      i >= serie.length - 2 ? "right-0" : i <= 1 ? "left-0" : "left-1/2 -translate-x-1/2",
+                    )}
+                    style={{ background: "color-mix(in srgb, var(--background) 85%, transparent)" }}
+                  >
                     {formatea(p.valor, c.unidad)}
                   </span>
                 ) : null}

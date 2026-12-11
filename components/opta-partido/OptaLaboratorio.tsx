@@ -286,8 +286,9 @@ export function ContrasteOpta({
   }
   return (
     <details className={`${className} rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] leading-relaxed text-white/70`}>
+      {/* 10/12/2026 (jueces, análisis y marketing): la base de cada bloque, a la vista sin abrir: el mapa es del partido, el bloque de abajo es Opta de la temporada. */}
       <summary className="cursor-pointer select-none font-semibold text-white/80">
-        ¿Por qué no coincide con Opta? Aquí {filas[0].cifra} · Opta {filas[1].cifra}
+        Aquí: {filas[0].cifra} de este partido ({deOpta ? "Opta, evento a evento" : "vídeo"}) · Opta cuenta {filas[1].cifra} con otra definición · «¿Y frente al rival?»: Opta, toda la temporada. <span className="font-normal underline decoration-dotted underline-offset-2">Por qué no coinciden</span>
       </summary>
       <dl className="mt-2 space-y-1.5">
         {filas.map((x) => (

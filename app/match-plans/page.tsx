@@ -30,6 +30,7 @@ import { ConmutadorVista, TituloConclusion, useVistaAnalisis } from "@/component
 import { useEtiquetadoEnVideo, type Etiquetado } from "@/hooks/useEtiquetadoEnVideo";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
+import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import Link from "next/link";
 
 import {
@@ -970,7 +971,9 @@ function MetricsPanel({
           }
           const d = Math.round((totalPuntos - medio) * 10) / 10;
           /* 27/11/2026 (ronda 9, análisis): la misma unidad que el Histórico (por partido) junto al total. */
-          const pp = `${coma1(totalPuntos / Math.max(1, metrics.played))} por partido frente a ${coma1(medio / Math.max(1, metrics.played))}`;
+          /* 10/12/2026 (jueces, análisis): con dos decimales; «1,4 frente a 1,4» parecía un error al lado de «0,7 por encima». */
+          const coma2 = (n: number) => n.toFixed(2).replace(".", ",");
+          const pp = `${coma2(totalPuntos / Math.max(1, metrics.played))} por partido frente a ${coma2(medio / Math.max(1, metrics.played))}`;
           /* 20/11/2026 (jueces, ronda 5): con menos de 20 partidos, «tendencia», junto a la comparación. */
           const base = `${totalPuntos} puntos (${pp}) · un equipo medio: ${coma1(medio)}, la media de los ${ligaBase?.equipos ?? 20} equipos${ligaBase ? ` tras la J${ligaBase.jornadas}` : ""}${metrics.played < 20 ? ` · ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}, tendencia` : ""} · calendario de BeSoccer`;
           return (
@@ -1419,12 +1422,14 @@ function MatchCard({
               /* 05/12/2026 (jueces, marketing): del partido al rival, ya elegido. */
               { href: `/rivals?equipo=${encodeURIComponent(match.opponent)}`, texto: "Ficha del rival" },
               { href: `/scout-rival-abp?equipo=${encodeURIComponent(match.opponent)}`, texto: "Su ABP" },
+              /* 10/12/2026 (jueces, análisis): y sus goles, con el rival ya elegido. */
+              { href: urlGolesDelEquipo(match.opponent), texto: "Sus goles" },
             ].filter((x): x is { href: string; texto: string } => x !== null);
             const cuantos = analisis.length + deVideo;
             if (!cuantos) return null;
             /* 05/12/2026 (jueces, análisis): «Análisis (5)» frente a «(6)» no decía qué faltaba; el rótulo dice qué hay dentro. */
             const queHay = [
-              ...analisis.slice(0, analisis.length - 2).map((a) => a.texto.toLowerCase()),
+              ...analisis.slice(0, analisis.length - 3).map((a) => a.texto.toLowerCase()),
               deVideo ? `${deVideo} de vídeo` : "",
               "rival",
             ].filter(Boolean);

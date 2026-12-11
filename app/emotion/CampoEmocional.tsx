@@ -446,6 +446,16 @@ export function CampoEmocional({
               : once === null
                 ? "Los mejor evaluados de cada puesto, en 4-2-3-1"
                 : "Leyendo la pizarra"}
+            {/* 10/12/2026 (marketing): del once al análisis de su rival, ya elegido. */}
+            {once?.partido?.rival && (
+              <Link
+                href={`/rivals?equipo=${encodeURIComponent(once.partido.rival)}`}
+                className="ml-2 inline-flex items-center gap-0.5 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                data-export-hide
+              >
+                Análisis de {once.partido.rival} <ArrowUpRight size={12} aria-hidden />
+              </Link>
+            )}
           </p>
           {once && !once.delTablero && (
             <p className="mt-0.5 text-[12px] text-white/55">
@@ -1421,7 +1431,8 @@ function LecturaDelOnce({
   return (
     <aside className={TARJETA}>
       <p className="text-[11px] uppercase tracking-[.2em] text-white/55">
-        Lectura del once{fecha && !caducada ? ` · última valoración ${diaCorto(fecha.slice(0, 10))}` : ""}
+        {/* 10/12/2026 (análisis): la fecha va con las cifras también caducada, marcada «a revisar». */}
+        Lectura del once{fecha ? ` · valoración del ${diaCorto(fecha.slice(0, 10))}${caducada ? " (a revisar)" : ""}` : ""}
       </p>
 
       <div className="mt-3 flex items-end gap-3">
@@ -1462,16 +1473,35 @@ function LecturaDelOnce({
         <p>
           <span className="font-semibold text-white">Se cuenta:</span> {TAREA_POR_EJE[flojo.axis.key].seCuenta}.
         </p>
-        {teamAverage && teamAverage[flojo.axis.key] > flojo.valor && (
-          <p>
-            <span className="font-semibold text-white">Objetivo:</span> llevar el once de {coma(flojo.valor)} a{" "}
-            {coma(teamAverage[flojo.axis.key])} en {flojo.axis.corto.toLowerCase()}, la media de la plantilla.
-            {/* 27/11/2026 (análisis, ronda 10): de dónde sale la cifra del objetivo. */}
-            <span className="block text-xs text-white/55">
-              {coma(flojo.valor)}: media en {flojo.axis.corto.toLowerCase()} de los {evaluados.length} titulares valorados; {coma(teamAverage[flojo.axis.key])}: la de todos los evaluados de la plantilla{fecha && !caducada ? `, valoración del ${diaCorto(fecha.slice(0, 10))}` : ""}.
-            </span>
-          </p>
-        )}
+        {/* 10/12/2026 (fútbol): se compara ya redondeado a un decimal, que es
+            lo que se ve; si la media de la plantilla no es mayor, el objetivo
+            es el umbral del siguiente nivel de la escala de esta pantalla
+            (nunca «de 6,5 a 6,5»). */}
+        {(() => {
+          const once = Math.round(flojo.valor * 10) / 10;
+          const plantillaEje = teamAverage ? Math.round(teamAverage[flojo.axis.key] * 10) / 10 : null;
+          const siguiente = [...SCALE].reverse().find((b) => b.min > once) ?? null;
+          const porPlantilla = plantillaEje !== null && plantillaEje > once;
+          if (!porPlantilla && !siguiente) return null;
+          return (
+            <p>
+              <span className="font-semibold text-white">Objetivo:</span> llevar el once de {coma(once)} a{" "}
+              {porPlantilla ? (
+                <>{coma(plantillaEje!)} en {flojo.axis.corto.toLowerCase()}, la media de la plantilla.</>
+              ) : (
+                <>{coma(siguiente!.min)} en {flojo.axis.corto.toLowerCase()}, el umbral de {siguiente!.label} de la escala.</>
+              )}
+              {/* 27/11/2026 (análisis, ronda 10): de dónde sale la cifra del objetivo. */}
+              <span className="block text-xs text-white/55">
+                {coma(once)}: media en {flojo.axis.corto.toLowerCase()} de los {evaluados.length} titulares valorados;{" "}
+                {porPlantilla
+                  ? `${coma(plantillaEje!)}: la de todos los evaluados de la plantilla`
+                  : `${coma(siguiente!.min)}: donde empieza ${siguiente!.label} en la escala de colores de esta pantalla${plantillaEje !== null ? ` (la plantilla está en ${coma(plantillaEje)})` : ""}`}
+                {fecha && !caducada ? `, valoración del ${diaCorto(fecha.slice(0, 10))}` : ""}.
+              </span>
+            </p>
+          );
+        })()}
         {/* 28/11/2026 (análisis y marketing, estilo): de la propuesta a la semana, a un toque. */}
         <Link href="/microcycles" className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline" data-export-hide>
           Meter la tarea en la semana (Microciclos) <ArrowUpRight size={12} aria-hidden />

@@ -100,7 +100,7 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
     <Lamina>
       <TituloConclusion
         pregunta={lado === "favor" ? "¿Desde dónde marca y cómo son sus goles?" : "¿Desde dónde le marcan y cómo?"}
-        fuente={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"}${ultimos === "todos" ? ", esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · los goles en propia puerta no son remates y no salen`}
+        fuente={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"}${ultimos === "todos" ? ", esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · los goles en propia puerta no son remates y no salen · más abajo, franjas y liga cuentan todos los partidos jugados (BeSoccer y Opta), por eso pueden salir más goles`}
       >
         {titular}
       </TituloConclusion>

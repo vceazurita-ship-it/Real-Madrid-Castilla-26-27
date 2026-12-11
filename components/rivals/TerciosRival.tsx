@@ -17,6 +17,7 @@
 
 import { terminado } from "@/lib/opta-archivo";
 import { useMemo } from "react";
+import Link from "next/link";
 
 import { ORO, tinta } from "@/components/data/graficas";
 import { useAsoma } from "@/hooks/useAsoma";
@@ -140,7 +141,7 @@ function Bloque({
       El rival por tercios · protección, control y amenaza
       {datos && (
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, sus últimos {datos.partidos} partidos y {datos.equipos} equipos de su liga
+          dato · Opta, sus últimos {datos.partidos} partidos con evento a evento y {datos.equipos} equipos de su liga
         </span>
       )}
     </p>
@@ -158,18 +159,47 @@ function Bloque({
 
   const fuerte = [...datos.zonas].sort((a, b) => b.nota - a.nota)[0];
   const debil = [...datos.zonas].sort((a, b) => a.nota - b.nota)[0];
-  const titular =
-    fuerte.nota - debil.nota < 10
+  /*
+  | SIN TERCIO DÉBIL NO SE MUERDE (10/12/2026, fútbol): con los tres tercios
+  | por encima de P70 decía «ahí merece la pena morderle» en un P81. Ahora:
+  | por debajo de 50, «flojo» y morderle; entre 50 y 70, «donde menos
+  | destaca», sin invitar a morder; con los tres en 70 o más, que no tiene
+  | tercio débil y el daño se busca en duelos concretos.
+  */
+  const sinDebil = debil.nota >= 70;
+  const debilDeVerdad = debil.nota < 50;
+  const titular = sinDebil
+    ? "Fuerte en los tres tercios"
+    : fuerte.nota - debil.nota < 10
       ? "Parejo en los tres tercios"
-      : `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}, flojo en la ${ROTULO[debil.zona].titulo.toLowerCase()}`;
+      : debilDeVerdad
+        ? `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}, flojo en la ${ROTULO[debil.zona].titulo.toLowerCase()}`
+        : `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}; ningún tercio por debajo de la mediana`;
 
   return (
     <section aria-label="El rival por tercios" className="portada-tarjeta portada-entra mb-6 min-w-0 px-4 py-4 sm:px-5">
       {cabecera}
       <h3 className="fuente-club mt-1.5 text-[22px] font-bold uppercase leading-[1.05] text-white sm:text-[28px]">{titular}</h3>
       <p className="mt-1 text-sm leading-6 text-white/70">
-        {nombreRival || "El rival"}: donde más le cuesta es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}); ahí merece la pena morderle.
-        Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
+        {sinDebil ? (
+          <>
+            {nombreRival || "El rival"} no tiene un tercio débil: es fuerte en los tres (percentil {Math.round(debil.nota)}-{Math.round(fuerte.nota)}). El daño hay que buscarlo en duelos concretos →{" "}
+            <Link href={`/duelos?equipo=${encodeURIComponent(nombreRival)}`} className="font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
+              ver Duelos
+            </Link>
+            .
+          </>
+        ) : debilDeVerdad ? (
+          <>
+            {nombreRival || "El rival"}: donde más le cuesta es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}); ahí merece la pena morderle.
+            Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
+          </>
+        ) : (
+          <>
+            {nombreRival || "El rival"}: donde menos destaca es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}), aun así por encima de la mediana.
+            Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
+          </>
+        )}
       </p>
 
       <div className="mt-3 flex min-w-0 items-stretch gap-2 sm:gap-3">
@@ -207,11 +237,16 @@ function Bloque({
         <Termometro horizontal rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
       </div>
 
-      <p className="mt-2 text-[11px] leading-5 text-white/55">
+      {/* 10/12/2026 (marketing): las cuatro líneas de explicación, en un «Cómo se lee» plegable. */}
+      <details className="group mt-2">
+        <summary className="cursor-pointer list-none text-[12px] font-semibold text-white/60 hover:text-white/85 [&::-webkit-details-marker]:hidden">Cómo se lee ›</summary>
+      <p className="mt-1 text-[12px] leading-5 text-white/60">
         De su portería a la nuestra: su tercio, el medio y el nuestro. Cada bloque es la media de los percentiles de sus tres métricas (pasa el ratón o toca para verlas) contra los
         demás equipos de su liga, sin él; debajo, cuánto se separa de la mediana de la liga en esa nota. En «toques del contrario» y «remates que concede», cuanto menos, más alto el
         percentil. Altura defensiva: la x media de sus entradas, intercepciones y recuperaciones (Opta, campo de 105 m), en percentil; la raya es la mediana de la liga.
+        Cuenta sólo sus últimos partidos con evento a evento de Opta; por eso son menos que los del resto de la página.
       </p>
+      </details>
     </section>
   );
 }

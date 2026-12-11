@@ -492,6 +492,12 @@ export function Marcador({
         <p className="mt-1 text-center font-mono text-[12px] tabular-nums" style={{ color: S.suave }}>
           Empate {porcentaje(barra.X)}
         </p>
+        {/* 10/12/2026 (jueces de fútbol): la base del resultado justo, debajo: con cuántos remates de cada uno sale. */}
+        {final ? (
+          <p className="mt-0.5 text-center text-[12px]" style={{ color: S.tenue }}>
+            Con los {c.L.tiros} {c.L.tiros === 1 ? "remate" : "remates"} de {cortoDe(p, "L")} y {c.V.tiros === 1 ? "el" : "los"} {c.V.tiros} de {cortoDe(p, "V")}
+          </p>
+        ) : null}
       </div>
     </section>
   );

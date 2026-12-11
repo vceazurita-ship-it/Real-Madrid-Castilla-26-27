@@ -261,11 +261,14 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           ) : null;
         })()
       ) : null}
+      {/* 10/12/2026 (jueces, marketing): en el móvil, aviso de que la tabla sigue a la derecha. */}
+      <p className="mb-1 text-[12px] text-white/60 sm:hidden">Desliza la tabla a la derecha para ver los 5 próximos →</p>
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 940 }}>
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-white/60">
-              <th className="px-2 py-1 text-left font-medium">Equipo</th>
+              {/* 10/12/2026 (jueces, marketing): la columna del equipo, fija al deslizar la tabla en el móvil. */}
+              <th className="sticky left-0 z-10 bg-[var(--rmcf-surface,var(--background))] px-2 py-1 text-left font-medium">Equipo</th>
               {[-5, -4, -3, -2, -1].map((n) => (
                 <th key={n} className="py-1 text-center font-medium tabular-nums">−{Math.abs(n)}</th>
               ))}
@@ -285,12 +288,16 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
               return (
                 <Fragment key={f.equipo}>
                   <tr style={oro}>
-                    <th scope="row" className="px-2 py-0.5 text-left font-normal" style={oro}>
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-10 bg-[var(--rmcf-surface,var(--background))] px-2 py-0.5 text-left font-normal"
+                      style={f.nuestro ? { background: "linear-gradient(rgb(200 169 107 / .16), rgb(200 169 107 / .16)), var(--rmcf-surface, var(--background))", boxShadow: "inset 3px 0 0 #C8A96B" } : undefined}
+                    >
                       <button
                         type="button"
                         onClick={() => setElegido(esAbierto ? "" : f.equipo)}
                         aria-expanded={esAbierto}
-                        className={`flex w-[150px] min-w-0 items-center gap-1 rounded text-left underline decoration-[#C8A96B]/50 underline-offset-2 hover:opacity-80 ${f.nuestro ? "font-bold" : "text-white/85"}`}
+                        className={`flex w-[104px] min-w-0 items-center gap-1 sm:w-[150px] rounded text-left underline decoration-[#C8A96B]/50 underline-offset-2 hover:opacity-80 ${f.nuestro ? "font-bold" : "text-white/85"}`}
                         title={`Ver el tramo de ${nombreDe(f.equipo)}`}
                       >
                         <EtiquetaEquipo nombre={nombreDe(f.equipo)} escudo={escudoFila(f.equipo)} corto lado={14} color={f.nuestro ? "var(--rmcf-gold-ink)" : undefined} className="min-w-0" />
