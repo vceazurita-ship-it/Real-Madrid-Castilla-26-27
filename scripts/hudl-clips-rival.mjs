@@ -65,6 +65,8 @@ const arg = (n) => {
 const MAX = Number(arg("max") ?? 300);
 const SOLO = arg("lista");
 const SECO = process.argv.includes("--seco");
+/* --ver-videos (11/12/2026): sólo lee la biblioteca y dice qué vídeo de jugador entra y por qué no; no baja ni escribe nada. */
+const VER_VIDEOS = process.argv.includes("--ver-videos");
 
 async function fin(codigo, texto) {
   console.log(`RESUMEN: ${texto}`);
@@ -240,6 +242,22 @@ try {
     if (!lib.pageInfo?.hasNextPage) break;
 
     after = lib.pageInfo.endCursor;
+  }
+
+  if (VER_VIDEOS) {
+    const vids = items.filter((x) => x?.__typename === "VideoItem").sort((a, b) => String(b.uploadedAt ?? b.createdAt ?? "").localeCompare(String(a.uploadedAt ?? a.createdAt ?? "")));
+    for (const x of vids.slice(0, 40)) {
+      const seg = Number(x.durationMs) / 1000;
+      const partes = leeTituloVideo(x.title);
+      const por = x.deletedAt ? "borrado" : x.status && x.status !== "Ready" ? `estado ${x.status}` : !(seg > 0) ? "sin duración" : seg > MAX_SEGUNDOS_VIDEO_JUGADOR ? `dura ${Math.round(seg / 60)} min (> 20)` : !partes ? "el título no se lee como RIVAL - JUGADOR" : `ENTRA (${JSON.stringify(partes)})`;
+      console.log(`${String(x.uploadedAt ?? x.createdAt ?? "").slice(0, 16)} · «${x.title}» · ${Math.round(seg)} s · ${por}`);
+    }
+    console.log("--- listas y otros que no son partidos ---");
+    for (const x of items.filter((x) => x?.__typename !== "VideoItem").sort((a, b) => String(b.updatedAt ?? b.createdAt ?? "").localeCompare(String(a.updatedAt ?? a.createdAt ?? ""))).slice(0, 30))
+      console.log(`${x.__typename} · ${String(x.updatedAt ?? x.createdAt ?? "").slice(0, 16)} · «${x.title}» · ${leeTituloLista(x.title) ? "se lee como lista de jugador" : "no se lee como RIVAL - JUGADOR"}`);
+    const jar = items.filter((x) => /jard/i.test(String(x?.title)));
+    console.log(`Con «jard» en el título: ${jar.length ? jar.map((x) => `${x.__typename} «${x.title}»`).join(" · ") : "ninguno"}`);
+    process.exit(0);
   }
 
   const listas = items

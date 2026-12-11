@@ -90,7 +90,8 @@ export const MAX_SEGUNDOS_VIDEO_JUGADOR = 20 * 60;
 export type DocHudlClips = { listas: Record<string, ListaHudl>; videos?: Record<string, VideoHudl>; actualizado?: string };
 
 /* Lo que va detrás del guion: «23», «FLAKUS», «23 FLAKUS», «MANU JUSTO», «A. YOLDI». */
-const TRAS_GUION = /^(?:(\d{1,2})\s*)?([\p{L}][\p{L}.' -]{0,40})?$/u;
+/* «0. UREÑA» (11/12/2026): el dorsal puede llevar punto; el 0 no es dorsal. */
+const TRAS_GUION = /^(?:(\d{1,2})\.?\s*)?([\p{L}][\p{L}.' -]{0,40})?$/u;
 
 /**
  * «RIVAL - Nº NOMBRE» → sus partes, o null si el título no es de ese tipo.
@@ -119,7 +120,7 @@ export function leeTituloLista(titulo: string): { rival: string; dorsal?: string
   /* «NASTIC - RM CASTILLA» es un partido, no un jugador. */
   if (/castilla|real madrid|^rm\b|\brmc?$/i.test(`${rival} | ${nombre ?? ""}`)) return null;
 
-  return { rival, ...(m[1] ? { dorsal: String(Number(m[1])) } : {}), ...(nombre ? { nombre } : {}) };
+  return { rival, ...(m[1] && Number(m[1]) > 0 ? { dorsal: String(Number(m[1])) } : {}), ...(nombre ? { nombre } : {}) };
 }
 
 /**
