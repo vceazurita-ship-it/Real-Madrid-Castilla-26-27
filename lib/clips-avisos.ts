@@ -30,11 +30,13 @@ export const PARA_CLIPS_POR_DEFECTO = "v.ceazurita@gmail.com";
 export const PANTALLA_CLIPS: Record<SeccionClips, string> = {
   rival: "/laboratorio/jugadores-rival",
   castilla: "/laboratorio/clips-propios",
+  hudl: "/laboratorio/jugadores-rival?vista=hudl",
 };
 
 const NOMBRE_SECCION: Record<SeccionClips, string> = {
   rival: "Jugadores rivales en vídeo",
   castilla: "Clips de los nuestros",
+  hudl: "Clips rival · listas de Hudl",
 };
 
 export type EstadoClip = "pendiente" | "montado" | "fallo";
@@ -78,7 +80,7 @@ export function normalizaDocAvisos(crudo: unknown): DocClipsAvisos {
   const entradas: Record<string, AvisoClip> = {};
   for (const [id, e] of Object.entries(d.entradas && typeof d.entradas === "object" ? d.entradas : {})) {
     if (!e || typeof e !== "object") continue;
-    if (e.seccion !== "rival" && e.seccion !== "castilla") continue;
+    if (e.seccion !== "rival" && e.seccion !== "castilla" && e.seccion !== "hudl") continue;
     if (e.estado !== "pendiente" && e.estado !== "montado" && e.estado !== "fallo") continue;
     if (!e.clave || !e.pedidoEn) continue;
     entradas[id] = { ...e, nombre: texto(e.nombre, 80) || e.clave };

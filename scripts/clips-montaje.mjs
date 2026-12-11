@@ -6,6 +6,7 @@
  * Monta lo editado a mano en las dos secciones, una detrás de otra:
  *   PASO 2/3  scripts/opta-clips-jugador.mjs --edicion   (jugadores rivales)
  *   PASO 3/3  scripts/opta-clips-castilla-edicion.mjs   (los nuestros)
+ *   y las listas de Hudl de Clips rival (11/12/2026): scripts/hudl-montaje.mjs
  * Cada uno sólo hace lo pendiente (pedido después de su último montaje), así
  * que pedir dos veces no monta dos veces.
  *
@@ -55,7 +56,7 @@ const nada = (r) => /^ningún vídeo/.test(r.resumen);
 
 const SITIO = (process.env.SITIO_PUBLICO || "https://rmcf-castilla.onrender.com").replace(/\/$/, "");
 const PARA = (process.env.AVISO_CLIPS_PARA || A.PARA_CLIPS_POR_DEFECTO).trim();
-const CLAVES = ["opta:clips-jugador", "opta:clips-castilla", E.CLAVE_EDICION_RIVAL, E.CLAVE_EDICION_CASTILLA];
+const CLAVES = ["opta:clips-jugador", "opta:clips-castilla", E.CLAVE_EDICION_RIVAL, E.CLAVE_EDICION_CASTILLA, "hudl:clips-montaje", E.CLAVE_EDICION_HUDL];
 
 /** Los vídeos editados de las dos secciones, con su edición y su último montaje. */
 async function videosEditados() {
@@ -72,6 +73,12 @@ async function videosEditados() {
     const p = partidos.find((x) => x?.partido === partido);
     const j = p?.jugadores?.find((x) => x.playerId === playerId);
     salida.push({ seccion: "castilla", clave, nombre: j?.nombre ?? clave, detalle: p ? `vs ${p.rival} · ${p.fecha}` : undefined, edicion, montaje: j?.montaje ?? null });
+  }
+  /* Las listas de Hudl (11/12/2026). */
+  const listas = docs["hudl:clips-montaje"]?.listas ?? {};
+  for (const [id, edicion] of Object.entries(E.normalizaDocEdicion(docs[E.CLAVE_EDICION_HUDL], "hudl").jugadores)) {
+    const l = listas[id];
+    salida.push({ seccion: "hudl", clave: id, nombre: l?.jugador ?? l?.titulo ?? id, detalle: l ? `${l.rival} · Hudl` : undefined, edicion, montaje: l?.montaje ?? null });
   }
   return salida;
 }
@@ -101,13 +108,16 @@ if (!VER && baseConfigurada()) {
 
 /* Revisión 29/11: lo que se pide mientras se monta entra en otra vuelta (antes se perdía y la pantalla decía «hecho»). Como mucho 3 vueltas. */
 console.log("PASO: 1/3 · qué vídeos hay que montar");
-let rival = { codigo: 0, resumen: "" }, nuestros = { codigo: 0, resumen: "" };
+let rival = { codigo: 0, resumen: "" }, nuestros = { codigo: 0, resumen: "" }, deHudl = { codigo: 0, resumen: "" };
 const juntos = { rival: [], nuestros: [] };
 for (let vuelta = 0; vuelta < 3; vuelta++) {
   console.log("PASO: 2/3 · jugadores rivales");
   const r = await corre("opta-clips-jugador.mjs", ["--edicion", ...extra]);
   console.log("PASO: 3/3 · clips de los nuestros");
   const n = await corre("opta-clips-castilla-edicion.mjs", extra);
+  console.log("PASO: 3/3 · listas de Hudl");
+  const h = await corre("hudl-montaje.mjs", extra.filter((a) => a === "--ver"));
+  if (!nada(h) && h.resumen && !/^listas de Hudl montadas: 0/.test(h.resumen)) deHudl = { codigo: h.codigo === 1 ? 1 : deHudl.codigo, resumen: h.resumen };
   if (!nada(r) && r.resumen) juntos.rival.push(r.resumen);
   if (!nada(n) && n.resumen) juntos.nuestros.push(n.resumen);
   rival = { codigo: Math.max(rival.codigo === 1 ? 1 : 0, r.codigo === 1 ? 1 : r.codigo), resumen: juntos.rival.join(" · ") || r.resumen };
@@ -116,17 +126,18 @@ for (let vuelta = 0; vuelta < 3; vuelta++) {
   if ((nada(r) && nada(n)) || [r.codigo, n.codigo].some((c) => c !== 0) || extra.includes("--ver")) break;
 }
 
-const codigos = [rival.codigo, nuestros.codigo];
+const codigos = [rival.codigo, nuestros.codigo, deHudl.codigo];
 const codigo = codigos.includes(1) ? 1 : codigos.includes(8) ? 8 : 0;
-const partes = [rival, nuestros].filter((r) => !nada(r)).map((r) => r.resumen).filter(Boolean);
+const partes = [rival, nuestros, deHudl].filter((r) => !nada(r)).map((r) => r.resumen).filter(Boolean);
 if (!nada(rival)) console.log("ENLACE: /laboratorio/jugadores-rival");
+else if (deHudl.resumen) console.log("ENLACE: /laboratorio/jugadores-rival?vista=hudl");
 else if (!nada(nuestros)) console.log("ENLACE: /laboratorio/clips-propios");
 
 /* El aviso: documento de la app y correo. Nada de esto cambia el código de salida. */
 if (antes.some((v) => E.montajePendiente(v.edicion, v.montaje))) {
   try {
     const ahora = new Date().toISOString();
-    const motivo = [rival, nuestros].find((r) => r.codigo !== 0)?.resumen ?? "";
+    const motivo = [rival, nuestros, deHudl].find((r) => r.codigo !== 0)?.resumen ?? "";
     const avisos = A.resultadoMontaje(antes, await videosEditados(), motivo, ahora);
     const correo = A.correoMontaje(avisos, SITIO, partes.join(" · "));
     const enviado = correo ? await mandaCorreo(correo.asunto, correo.texto) : null;

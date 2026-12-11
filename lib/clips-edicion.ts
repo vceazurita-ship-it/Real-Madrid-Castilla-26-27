@@ -29,10 +29,20 @@
 
 export const CLAVE_EDICION_RIVAL = "opta:clips-jugador-edicion";
 export const CLAVE_EDICION_CASTILLA = "opta:clips-castilla-edicion";
+/**
+ * LAS LISTAS DE HUDL DE LOS JUGADORES RIVALES (11/12/2026, el analista: «que
+ * sea una subsección de Clips rival y que tenga la misma funcionalidad»). Cada
+ * lista «RIVAL - JUGADOR» se monta en un vídeo (scripts/hudl-montaje.mjs) y se
+ * edita con el mismo editor. Clave = id de la lista en Hudl. Cada clip es un
+ * corte con `partido` = id del clip, `parte` 0 y `segundo` 0; `antes` y
+ * `despues` cuentan desde la mitad del clip bajado (no se puede alargar más
+ * allá de lo que dio Hudl: el montaje lo recorta a lo que hay).
+ */
+export const CLAVE_EDICION_HUDL = "hudl:clips-edicion";
 
-export type SeccionClips = "rival" | "castilla";
+export type SeccionClips = "rival" | "castilla" | "hudl";
 
-export const CLAVE_EDICION: Record<SeccionClips, string> = { rival: CLAVE_EDICION_RIVAL, castilla: CLAVE_EDICION_CASTILLA };
+export const CLAVE_EDICION: Record<SeccionClips, string> = { rival: CLAVE_EDICION_RIVAL, castilla: CLAVE_EDICION_CASTILLA, hudl: CLAVE_EDICION_HUDL };
 
 /**
  * La medida del vídeo de cada jugador rival: 2 min es a lo que apunta la
@@ -43,6 +53,8 @@ export const CLAVE_EDICION: Record<SeccionClips, string> = { rival: CLAVE_EDICIO
 export const TOPE_RIVAL_SEGUNDOS = 120;
 /** Carátula (3 s) + portada de fortalezas (5 s) del vídeo del rival. */
 export const PORTADA_RIVAL = 8;
+/** La carátula del club delante del vídeo de una lista de Hudl. */
+export const PORTADA_HUDL = 3;
 /** La carátula del vídeo completo de los nuestros. */
 export const PORTADA_CASTILLA = 4;
 /** Lo que dura el congelado con aro y nombre de un clip marcado (estilo de antes, sin la pausa del canal). */
@@ -113,6 +125,8 @@ export const LIMITES: Record<SeccionClips, { antes: [number, number]; despues: [
   rival: { antes: [1, 20], despues: [1, 20] },
   /* Los nuestros juntan acciones seguidas en un clip: el «después» llega más lejos. */
   castilla: { antes: [1, 12], despues: [1, 20] },
+  /* Los de Hudl: desde la mitad del clip; más de lo que dio Hudl no hay (el montaje lo recorta). */
+  hudl: { antes: [0.5, 30], despues: [0.5, 30] },
 };
 
 /** El jugador señalado por el analista en la imagen del clip. */

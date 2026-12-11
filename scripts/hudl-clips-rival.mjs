@@ -36,6 +36,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { abreHudl, cabecerasPara, espera } from "./hudl-chrome.mjs";
 import { FFMPEG, corteValido } from "./hudl-corte.mjs";
@@ -66,9 +67,22 @@ const MAX = Number(arg("max") ?? 300);
 const SOLO = arg("lista");
 const SECO = process.argv.includes("--seco");
 /* --ver-videos (11/12/2026): sólo lee la biblioteca y dice qué vídeo de jugador entra y por qué no; no baja ni escribe nada. */
+/* El bruto con margen de cada clip (ver bajaBruto). */
+const MARGEN = 8;
+const BRUTOS = !process.argv.includes("--sin-brutos");
 const VER_VIDEOS = process.argv.includes("--ver-videos");
 
+/* Hay clips o brutos nuevos: al acabar se monta el vídeo de cada lista. */
+let hayNuevos = false;
+
 async function fin(codigo, texto) {
+  /* 11/12/2026: con clips nuevos o brutos, el vídeo de cada lista (Clips rival · Hudl) se rehace aquí mismo. */
+  if (!SECO && !VER_VIDEOS && codigo !== 1 && hayNuevos) {
+    console.log("PASO: 4/4 · Montar el vídeo de cada lista (scripts/hudl-montaje.mjs)");
+    const r = await ejecuta(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "hudl-montaje.mjs")], { windowsHide: true, timeout: 1_500_000, maxBuffer: 20e6 }).catch((e) => e);
+    const resumen = String(r?.stdout ?? "").match(/^RESUMEN: (.*)$/m)?.[1];
+    if (resumen) texto += ` · ${resumen}`;
+  }
   console.log(`RESUMEN: ${texto}`);
   process.exitCode = codigo;
   setTimeout(() => process.exit(codigo), 300);
@@ -342,7 +356,7 @@ try {
   const pendientes = listas.filter((l) => {
     const ya = doc.listas[l.id];
 
-    return ya.actualizada !== l.actualizada || ya.clips.length < l.enHudl;
+    return ya.actualizada !== l.actualizada || ya.clips.length < l.enHudl || (BRUTOS && ya.clips.some((c) => !c.bruto));
   });
   const totalClips = pendientes.reduce((s, l) => s + Math.max(0, l.enHudl - doc.listas[l.id].clips.length), 0);
 
@@ -381,7 +395,21 @@ try {
       const previo = hechosAntes.get(c.id);
 
       if (previo) {
-        nuevos.push({ ...previo, titulo: String(c.title ?? previo.titulo), descripcion: c.description ?? previo.descripcion });
+        const sigue = { ...previo, titulo: String(c.title ?? previo.titulo), descripcion: c.description ?? previo.descripcion };
+
+        /* El bruto con margen (11/12/2026) de los clips bajados antes: para poder alargarlos en el editor. */
+        if (BRUTOS && !previo.bruto && hechos < MAX) {
+          const bruto = await bajaBruto(c, l).catch((e) => (console.log(`  ${l.titulo} · ${c.title ?? ""}: bruto sin bajar (${String(e.message).split(String.fromCharCode(10))[0].slice(0, 100)})`), null));
+
+          if (bruto) {
+            sigue.bruto = bruto;
+            hechos++;
+            hayNuevos = true;
+            console.log(`  ${l.titulo} · ${c.title ?? ""}: bruto con margen (${bruto.antes} s antes, ${bruto.despues} s después)`);
+          }
+        }
+
+        nuevos.push(sigue);
         continue;
       }
 
@@ -406,8 +434,10 @@ try {
         const url = await b2.sube(`hudl/clips/${interno(l.id)}/${interno(c.id)}.mp4`, datos, "video/mp4");
 
         fs.rmSync(fichero, { force: true });
-        nuevos.push({ id: c.id, titulo: String(c.title ?? "").trim(), ...(c.description ? { descripcion: String(c.description).trim() } : {}), url, bytes: datos.length, segundos: Math.round(dura) });
+        const bruto = BRUTOS ? await bajaBruto(c, l).catch(() => null) : null;
+        nuevos.push({ ...(bruto ? { bruto } : {}), id: c.id, titulo: String(c.title ?? "").trim(), ...(c.description ? { descripcion: String(c.description).trim() } : {}), url, bytes: datos.length, segundos: Math.round(dura) });
         hechos++;
+        hayNuevos = true;
         console.log(`  ${rotulo} (${(datos.length / 1e6).toFixed(1)} MB)`);
       } catch (error) {
         fallos++;
@@ -606,6 +636,53 @@ async function bajaVideo(item, fichero) {
  * abren, desde la página; se pegan detrás del `init` y ffmpeg recorta
  * [desde, desde + dura] y recodifica.
  */
+/*
+| EL BRUTO CON MARGEN (11/12/2026, el analista: «que tenga exactamente la
+| misma funcionalidad que Clips rival»): para poder ALARGAR un clip en el
+| editor hace falta vídeo de antes y de después. La URI del clip es
+| `encodedVideoTimeRanges=<vídeo>-s:<inicio ms>-<duración ms>` y los trozos
+| del HLS van alineados cada 4 s desde el principio del vídeo (comprobado:
+| startOffsetMs = inicio mod 4000). Se pide el tramo con MARGEN s por cada
+| lado y se sube a `privado/hudl-bruto/`. `antes`/`despues` = los segundos
+| de verdad que hay antes y después del clip de Hudl.
+*/
+
+async function bajaBruto(c, l) {
+  const uri = String(c.playbackUri ?? c.streams?.[0]?.playbackUri ?? "");
+  const ruta = uri.split("#")[0];
+  const m = ruta.match(/-s:(\d+)-(\d+)/);
+
+  if (!m) throw new Error("la URI no trae el tramo");
+
+  const inicio = Number(m[1]);
+  const dura = Number(m[2]);
+  const nuevoInicio = Math.max(0, inicio - MARGEN * 1000);
+  const ancha = ruta.replace(/-s:\d+-\d+/, `-s:${nuevoInicio}-${dura + (inicio - nuevoInicio) + MARGEN * 1000}`);
+  /* Dónde empieza el clip dentro del HLS ancho (que arranca en el trozo de 4 s anterior a nuevoInicio). */
+  const offset = (inicio - Math.floor(nuevoInicio / 4000) * 4000) / 1000;
+  const antes = Math.min(MARGEN, offset);
+  const fichero = path.join(tmp, `b-${interno(c.id)}.mp4`);
+
+  await bajaClip(`${HUDL}${ancha}`, offset - antes, antes + dura / 1000 + MARGEN, fichero);
+
+  const datos = fs.readFileSync(fichero);
+  const real = await duracionDe(fichero);
+
+  fs.rmSync(fichero, { force: true });
+
+  const rutaB2 = `privado/hudl-bruto/${interno(l.id)}/${interno(c.id)}.mp4`;
+
+  await b2.sube(rutaB2, datos, "video/mp4");
+
+  return { ruta: rutaB2, antes, despues: Math.max(0, Math.round(((real ?? antes + dura / 1000 + MARGEN) - antes - dura / 1000) * 10) / 10), bytes: datos.length };
+}
+
+async function duracionDe(fichero) {
+  const r = await ejecuta(FFMPEG, ["-i", fichero], { windowsHide: true }).catch((e) => e);
+  const m = String(r?.stderr ?? "").match(/Duration: (\d+):(\d+):([\d.]+)/);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
+}
+
 async function bajaClip(maestro, desde, dura, fichero) {
   const m = await textoDesdePagina(maestro);
 

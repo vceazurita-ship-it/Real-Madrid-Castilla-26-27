@@ -38,6 +38,9 @@ const CLAVES_VETADAS = new Set([
   "opta:clips-castilla",
   "opta:clips-jugador-edicion",
   "opta:clips-castilla-edicion",
+  /* 11/12/2026: las listas de Hudl montadas y su edición, como las de Opta (sólo admin, por /api/opta/clips-jugador?hudl=1 y /api/opta/clips-edicion). */
+  "hudl:clips-montaje",
+  "hudl:clips-edicion",
   /* 04/12/2026: los avisos del «Volver a montar», por /api/opta/clips-edicion?avisos=1. */
   "opta:clips-avisos",
 ]);

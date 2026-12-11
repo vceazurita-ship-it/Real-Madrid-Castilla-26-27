@@ -39,6 +39,12 @@
  * nombre no casa con nadie del rival, o el rival no tiene versión 1, sale su
  * tarjeta sola. Jugado el partido contra ese rival, se borra de B2.
  *
+ * LISTAS DE HUDL (11/12/2026, el analista: «que sea una subsección de Clips
+ * rival y que tenga exactamente la misma funcionalidad»): la pestaña «Listas de
+ * Hudl» (?vista=hudl) enseña cada lista «RIVAL - JUGADOR» de Hudl montada como
+ * estos vídeos, con el mismo editor, «Volver a montar», YouTube y descarga
+ * (components/laboratorio/ClipsHudlRival.tsx, scripts/hudl-montaje.mjs).
+ *
  * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-jugador
  * y /api/opta/clips-edicion) y en /api/video (la carpeta `privado/` sólo para
  * el administrador).
@@ -56,7 +62,9 @@ import { SubirYoutubeRival } from "@/components/laboratorio/SubirYoutubeRival";
 import { claveCorte, faltaMarcar, listaDeTrabajo, montajePendiente, normalizaDocEdicion, type DocEdicionClips, type EdicionClips, type SubidaYoutube } from "@/lib/clips-edicion";
 import { cortesBaseJugador, minutoDe, type ClipsJugador, type CorteJugador, type DocClipsJugador } from "@/lib/opta-clips-jugador";
 import { BotonPedir, useDocHudl } from "@/components/rivals/ClipsDeHudl";
-import { esDelEquipo, listasDelJugador, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
+import { ClipsHudlRival } from "@/components/laboratorio/ClipsHudlRival";
+import { usePestanaUrl } from "@/components/analisis/Pestanas";
+import { esDelEquipo, listasDelEquipo, listasDelJugador, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
 import { desnuda } from "@/lib/rivals/youtube-listas";
 
 /* Un color por fortaleza, el mismo en la barra, la etiqueta y el corte. */
@@ -401,19 +409,28 @@ export default function JugadoresRivalPage() {
 
   /* Los vídeos de jugador que el analista deja en Hudl (versión 2, 09/12/2026). */
   const docHudl = useDocHudl();
+  /* Subsección: los vídeos de Opta o las listas de Hudl (11/12/2026). */
+  const [vista, setVista] = usePestanaUrl<"opta" | "hudl">("vista", ["opta", "hudl"], "opta");
 
   /* Los equipos por cuándo se revisaron (el próximo rival suele ir primero en la pasada); detrás, los que sólo tienen vídeo de Hudl. */
   const equipos = useMemo(() => {
     const deOpta = doc ? Object.entries(doc.equipos).map(([teamId, e]) => ({ teamId, ...e })) : [];
     const soloHudl = new Map<string, (typeof deOpta)[number]>();
-    for (const v of Object.values(docHudl?.videos ?? {})) {
+    /* Los rivales con listas de Hudl (11/12/2026) también tienen pestaña aunque no tengan vídeo de Opta. */
+    const conLista = Object.values(docHudl?.listas ?? {})
+      .filter((l) => l.clips.some((c) => c.url))
+      .map((l) => ({ rival: l.rival, url: "lista" }));
+    for (const v of [...Object.values(docHudl?.videos ?? {}), ...conLista]) {
       if (!v.url || deOpta.some((e) => esDelEquipo(v, e.nombre))) continue;
+      if ([...soloHudl.values()].some((e) => esDelEquipo(v, e.nombre))) continue;
       const clave = `hudl:${desnuda(v.rival)}`;
       if (!soloHudl.has(clave)) soloHudl.set(clave, { teamId: clave, nombre: v.rival, jugadores: [], partidos: [] } as unknown as (typeof deOpta)[number]);
     }
     return [...deOpta, ...soloHudl.values()];
   }, [doc, docHudl]);
   const elegido = equipos.find((e) => e.teamId === equipo) ?? equipos[0];
+  /* Cuántas listas de Hudl con clips tiene el rival elegido (en la pestaña). */
+  const listasHudl = elegido ? listasDelEquipo(docHudl, elegido.nombre).filter((l) => l.clips.length).length : 0;
 
   const jugadores = useMemo(() => {
     const nada = { con: [] as { id: string; j: ClipsJugador; v2: VideoConId | null }[], sin: [] as ClipsJugador[], sueltos: [] as VideoConId[] };
@@ -491,6 +508,31 @@ export default function JugadoresRivalPage() {
                   })}
                 </div>
 
+                {/* Las dos subsecciones (11/12/2026): los vídeos de Opta y las listas de Hudl, con lo mismo. */}
+                <div role="tablist" aria-label="Subsección" className="mt-4 inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
+                  {(
+                    [
+                      ["opta", "Vídeos de Opta"],
+                      ["hudl", `Listas de Hudl${listasHudl ? ` (${listasHudl})` : ""}`],
+                    ] as const
+                  ).map(([k, t]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="tab"
+                      aria-selected={vista === k}
+                      onClick={() => setVista(k)}
+                      className={`min-h-9 rounded-lg px-3 text-[12.5px] font-semibold transition ${vista === k ? "bg-[#C8A96B]/20 text-white" : "text-white/65 hover:text-white"}`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+
+                {vista === "hudl" ? (
+                  <ClipsHudlRival key={elegido.nombre} equipo={elegido.nombre} docHudl={docHudl} escudo={escudoDe(elegido.nombre)} />
+                ) : (
+                <>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/55">
                   <span className="inline-flex items-center gap-1.5">
                     <Film className="h-3.5 w-3.5" /> {jugadores.con.length + jugadores.sueltos.length} jugadores con vídeo
@@ -574,6 +616,8 @@ export default function JugadoresRivalPage() {
                       ))}
                     </ul>
                   </details>
+                )}
+                </>
                 )}
               </>
             )}

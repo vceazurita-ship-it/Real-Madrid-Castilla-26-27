@@ -29,6 +29,12 @@ export type ClipHudl = {
   url: string;
   bytes: number;
   segundos?: number;
+  /**
+   * El mismo clip con margen (11/12/2026), para alargarlo en el editor de
+   * Clips rival (lib/hudl-montaje.ts): `privado/hudl-bruto/…` y los segundos
+   * que hay de verdad antes y después del clip de Hudl.
+   */
+  bruto?: { ruta: string; antes: number; despues: number; bytes?: number };
 };
 
 export type ListaHudl = {

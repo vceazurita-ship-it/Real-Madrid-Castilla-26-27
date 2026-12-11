@@ -192,7 +192,7 @@ async function bajaBytes(url: string, senal: AbortSignal) {
 }
 
 /** Un .zip con los clips de una o varias listas, en segundo plano. */
-function descargaZip(listas: ListaConId[], nombreZip: string, vuelta: string) {
+export function descargaZip(listas: ListaConId[], nombreZip: string, vuelta: string) {
   const piezas = listas.flatMap((l) => l.clips.map((c, i) => ({ nombre: nombreDelClip(l, c, i + 1), url: c.url })));
 
   if (!piezas.length) return;
@@ -223,9 +223,9 @@ function descargaUno(lista: ListaConId, clip: ClipHudl, n: number, vuelta: strin
   });
 }
 
-const aqui = () => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
+export const aqui = () => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
 
-const pesoDe = (listas: ListaConId[]) => listas.reduce((s, l) => s + l.clips.reduce((t, c) => t + (c.bytes || 0), 0), 0);
+export const pesoDe = (listas: ListaConId[]) => listas.reduce((s, l) => s + l.clips.reduce((t, c) => t + (c.bytes || 0), 0), 0);
 
 /* ------------------------------------------------------------------ */
 /*  Piezas                                                             */

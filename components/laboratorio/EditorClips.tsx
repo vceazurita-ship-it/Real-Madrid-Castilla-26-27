@@ -44,6 +44,7 @@ import {
   montajePendiente,
   mueve,
   PORTADA_CASTILLA,
+  PORTADA_HUDL,
   PORTADA_RIVAL,
   reloj,
   sobraDelTope,
@@ -124,7 +125,7 @@ export function EditorClips({
   const video = useRef<HTMLVideoElement>(null);
   const finTramo = useRef<number | null>(null);
 
-  const portada = seccion === "rival" ? PORTADA_RIVAL : PORTADA_CASTILLA;
+  const portada = seccion === "rival" ? PORTADA_RIVAL : seccion === "hudl" ? PORTADA_HUDL : PORTADA_CASTILLA;
   const total = duracionPrevista(lista, portada);
   const sobra = sobraDelTope(lista, seccion);
   const faltan = faltaMarcar(lista);
@@ -460,7 +461,7 @@ export function EditorClips({
                         </button>
                       )}
                       <p className="truncate text-[11.5px] text-white/55">
-                        {[c.rival ? `vs ${c.rival}` : "", fechaCorta(c.fecha), `${minuto(c.segundo)}`].filter(Boolean).join(" · ")}
+                        {[c.rival ? `vs ${c.rival}` : "", fechaCorta(c.fecha), seccion === "hudl" ? "" : `${minuto(c.segundo)}`].filter(Boolean).join(" · ")}
                         {c.nuevo && !enMontaje(c) ? <span className="ml-1.5 rounded-full border border-sky-300/40 px-1.5 text-[11px] text-sky-200">nuevo: se corta al montar</span> : null}
                         {c.punto ? <span className="ml-1.5 text-[#E2CB94]">· jugador marcado</span> : c.sinJugador ? <span className="ml-1.5 text-white/45">· no se le ve</span> : !c.fuera ? <span className="ml-1.5 text-amber-200/90">· sin marcar</span> : null}
                       </p>
@@ -537,7 +538,7 @@ export function EditorClips({
           </span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {extra}
-            <button type="button" onClick={() => setEligiendo(true)} disabled={!libres.length} title={libres.length ? "Acciones de Opta que no entraron" : "No quedan candidatos de Opta para este vídeo"} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/20 px-3 text-sm font-semibold disabled:opacity-40">
+            <button type="button" onClick={() => setEligiendo(true)} disabled={!libres.length} title={seccion === "hudl" ? "Los clips salen de tu lista de Hudl: añade el clip a la lista en Hudl y entra solo en la próxima pasada" : libres.length ? "Acciones de Opta que no entraron" : "No quedan candidatos de Opta para este vídeo"} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/20 px-3 text-sm font-semibold disabled:opacity-40">
               <Sparkles className="h-4 w-4" /> Pedir más clips {libres.length ? `(${libres.length})` : ""}
             </button>
             <button type="button" onClick={() => void monta()} disabled={pidiendo || pendiente} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-45">
@@ -689,7 +690,7 @@ function MarcaJugador({
             <h3 className="text-base font-black">Toca a {nombre}</h3>
             <p className="text-[12px] text-white/55">
               {corte.titulo ? `${corte.titulo} · ` : ""}
-              {corte.que} · {minuto(corte.segundo)} ·{" "}
+              {corte.que} · {corte.tipo === "Hudl" ? "" : `${minuto(corte.segundo)} · `}
               {conVideo ? "para el vídeo donde quieras y tócalo: la marca sale en ese instante." : "el instante de la acción."}
             </p>
           </div>

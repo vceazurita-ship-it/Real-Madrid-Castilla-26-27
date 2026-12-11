@@ -73,7 +73,7 @@ async function avisaPedido(aviso: AvisoClip) {
 }
 
 const mal = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
-const esSeccion = (v: unknown): v is SeccionClips => v === "rival" || v === "castilla";
+const esSeccion = (v: unknown): v is SeccionClips => v === "rival" || v === "castilla" || v === "hudl";
 
 export async function GET(request: NextRequest) {
   if (!esAdmin(request.cookies.get(COOKIE_ADMIN)?.value)) return mal("Entra como administrador.", 401);
