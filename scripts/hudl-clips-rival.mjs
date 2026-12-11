@@ -255,16 +255,70 @@ try {
     console.log("--- listas y otros que no son partidos ---");
     for (const x of items.filter((x) => x?.__typename !== "VideoItem").sort((a, b) => String(b.updatedAt ?? b.createdAt ?? "").localeCompare(String(a.updatedAt ?? a.createdAt ?? ""))).slice(0, 30))
       console.log(`${x.__typename} · ${String(x.updatedAt ?? x.createdAt ?? "").slice(0, 16)} · «${x.title}» · ${leeTituloLista(x.title) ? "se lee como lista de jugador" : "no se lee como RIVAL - JUGADOR"}`);
+    /* Las listas sin «RIVAL - JUGADOR» de los dos últimos días: qué clips traen, para saber de quién son. */
+    for (const x of items.filter((x) => x?.__typename === "PlaylistItem" && !leeTituloLista(x.title) && Date.now() - Date.parse(x.updatedAt ?? x.createdAt ?? 0) < 2 * 864e5)) {
+      const pagina = await textoDesdePagina(`${HUDL}/watch/playlist/${encodeURIComponent(x.id)}`);
+      const i = pagina?.t?.indexOf("window.__hudlEmbed=") ?? -1;
+      try {
+        const datos = JSON.parse(objetoEn(pagina.t, i + "window.__hudlEmbed=".length)).data;
+        const pr = typeof datos.playlistResult === "string" ? JSON.parse(datos.playlistResult) : datos.playlistResult;
+        const clips = pr?.data?.playlist?.clips?.items ?? [];
+        console.log(`«${x.title}» (${clips.length} clips): ${clips.slice(0, 8).map((c) => `${c.title} [${c.description ?? ""}]`).join(" | ")}`);
+      } catch {
+        console.log(`«${x.title}»: no se leen sus clips`);
+      }
+    }
     const jar = items.filter((x) => /jard/i.test(String(x?.title)));
     console.log(`Con «jard» en el título: ${jar.length ? jar.map((x) => `${x.__typename} «${x.title}»`).join(" · ") : "ninguno"}`);
     process.exit(0);
   }
 
+  /*
+  | LISTAS SIN NOMBRE (11/12/2026): «Wyscout Playlist» es el nombre por defecto
+  | al pasarla de Wyscout. Si todos sus clips son del mismo jugador
+  | («E. Espiau - Remates») y todos los partidos de la descripción
+  | («07/12/2026 Real Zaragoza-Águilas 1-0») comparten un equipo que no es el
+  | nuestro, la lista es «Real Zaragoza - E. Espiau».
+  */
+  const deducidas = new Map();
+
+  for (const x of items.filter((x) => x?.__typename === "PlaylistItem" && !x.deletedAt && !leeTituloLista(x.title) && /wyscout|playlist|lista/i.test(String(x.title)))) {
+    const pagina = await textoDesdePagina(`${HUDL}/watch/playlist/${encodeURIComponent(x.id)}`);
+    const i = pagina?.t?.indexOf("window.__hudlEmbed=") ?? -1;
+    let clips = [];
+
+    try {
+      const datos = JSON.parse(objetoEn(pagina.t, i + "window.__hudlEmbed=".length)).data;
+      const pr = typeof datos.playlistResult === "string" ? JSON.parse(datos.playlistResult) : datos.playlistResult;
+
+      clips = pr?.data?.playlist?.clips?.items ?? [];
+    } catch {
+      continue;
+    }
+
+    const jugadores = new Set(clips.map((c) => String(c.title ?? "").match(/^(.+?)\s+-\s+/)?.[1]?.trim() ?? ""));
+    const equipos = clips.map((c) => {
+      const m = String(c.description ?? "").match(/^\d{2}\/\d{2}\/\d{4}\s+(.+?)\s+\d+\s*-\s*\d+\s*$/);
+
+      return new Set(m ? m[1].split("-").map((e) => e.trim()) : []);
+    });
+    const comunes = equipos.length ? [...equipos[0]].filter((e) => e && equipos.every((s) => s.has(e)) && !/castilla|real madrid/i.test(e)) : [];
+
+    if (clips.length && jugadores.size === 1 && !jugadores.has("") && comunes.length === 1) {
+      const partes = leeTituloLista(`${comunes[0]} - ${[...jugadores][0]}`);
+
+      if (partes) {
+        deducidas.set(x.id, partes);
+        console.log(`«${x.title}» se lee por sus clips como «${comunes[0]} - ${[...jugadores][0]}»`);
+      }
+    }
+  }
+
   const listas = items
     .filter((x) => x?.__typename === "PlaylistItem" && !x.deletedAt)
-    .map((x) => ({ x, partes: leeTituloLista(x.title) }))
+    .map((x) => ({ x, partes: leeTituloLista(x.title) ?? deducidas.get(x.id) ?? null }))
     .filter(({ partes }) => partes)
-    .filter(({ x }) => !SOLO || String(x.title).toLowerCase().includes(SOLO.toLowerCase()))
+    .filter(({ x, partes }) => !SOLO || `${x.title} ${partes.rival} ${partes.nombre ?? ""}`.toLowerCase().includes(SOLO.toLowerCase()))
     .map(({ x, partes }) => ({ id: x.id, titulo: String(x.title).trim(), ...partes, actualizada: x.updatedAt, enHudl: Number(x.clipCount) || 0, prioridad: deEquipo(partes.rival) }))
     .sort((a, b) => a.prioridad - b.prioridad || String(b.actualizada).localeCompare(String(a.actualizada)));
 
