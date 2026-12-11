@@ -64,6 +64,7 @@ import { cortesBaseJugador, minutoDe, type ClipsJugador, type CorteJugador, type
 import { BotonPedir, useDocHudl } from "@/components/rivals/ClipsDeHudl";
 import { ClipsHudlRival } from "@/components/laboratorio/ClipsHudlRival";
 import { VideoConPortada } from "@/components/laboratorio/VideoConPortada";
+import { useParametro } from "@/components/condicional/utiles";
 import { comoJugarle, equipoCorto } from "@/lib/clips-consigna";
 import { usePestanaUrl } from "@/components/analisis/Pestanas";
 import { esDelEquipo, listasDelEquipo, listasDelJugador, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
@@ -455,7 +456,9 @@ export default function JugadoresRivalPage() {
     }
     return [...deOpta, ...soloHudl.values()];
   }, [doc, docHudl]);
-  const elegido = equipos.find((e) => e.teamId === equipo) ?? equipos[0];
+  /* ?equipo=NOMBRE (11/12/2026): desde ABP con Opta y otras pantallas, con el rival ya elegido. */
+  const equipoUrl = useParametro("equipo");
+  const elegido = equipos.find((e) => e.teamId === equipo) ?? (equipoUrl ? equipos.find((e) => esDelEquipo({ rival: equipoUrl }, e.nombre)) : undefined) ?? equipos[0];
   /* Cuántas listas de Hudl con clips tiene el rival elegido (en la pestaña). */
   const listasHudl = elegido ? listasDelEquipo(docHudl, elegido.nombre).filter((l) => l.clips.length).length : 0;
 
@@ -534,6 +537,15 @@ export default function JugadoresRivalPage() {
                     );
                   })}
                 </div>
+
+                {/* El rival elegido en las otras pantallas, a un toque (11/12/2026, los jueces). */}
+                <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
+                  <span className="font-semibold text-white/80">{elegido.nombre}:</span>
+                  <a href={`/rivals?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Plantilla</a>
+                  <a href={`/scout-rival-individual?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Scout individual</a>
+                  <a href={`/scout-rival-abp?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Su balón parado</a>
+                  <a href={`/duelos?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Duelos</a>
+                </p>
 
                 {/* Las dos subsecciones (11/12/2026): los vídeos de Opta y las listas de Hudl, con lo mismo. */}
                 <div role="tablist" aria-label="Subsección" className="mt-4 inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1">

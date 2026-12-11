@@ -1475,6 +1475,22 @@ function Portada({ ctx }: { ctx: Ctx }) {
             </div>
           );
         })()}
+        {(() => {
+          /* El próximo rival a un toque (11/12/2026, marketing: «el área no enlaza al ABP del próximo rival»). */
+          const prox = ctx.proximo ? (ctx.filas.find((f) => f.teamId === ctx.proximo) ?? ctx.otras.find((f) => f.teamId === ctx.proximo)) : null;
+          if (!prox) return null;
+          const eq = encodeURIComponent(prox.equipo);
+          return (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60" data-sin-captura>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white/80">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: AZUL }} /> {prox.equipo}
+              </span>
+              <a href={`/scout-rival-abp?equipo=${eq}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Su balón parado</a>
+              <a href="/abp-microciclo" className="underline decoration-white/25 underline-offset-2 hover:text-white">Microciclo de ABP</a>
+              <a href={`/laboratorio/jugadores-rival?equipo=${eq}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Sus jugadores en vídeo</a>
+            </p>
+          );
+        })()}
       </div>
 
       <div className="min-w-0">
