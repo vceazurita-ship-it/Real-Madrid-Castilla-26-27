@@ -62,7 +62,17 @@ export type FilaEq = {
   porTipo: Record<TipoAbpEq, Cuenta>;
   /** Cada partido del equipo, del más antiguo al último (también los de 0 remates). */
   serie: PartidoEq[];
+  /** Los remates que cuentan para el equipo (con los filtros), para mapas, minutos y rematadores (11/12/2026). */
+  lista: Remate[];
 };
+
+/**
+ * Los filtros comunes de la pestaña (11/12/2026, el analista: «varios filtros
+ * o selectores que afecten a todas las visualizaciones a la vez»): `ventana`
+ * = los últimos N partidos de cada equipo (0, la temporada) y `admite` = qué
+ * remate entra (parte, marcador, cuerpo…).
+ */
+export type OpcionesEq = { ventana?: number; admite?: (r: Remate) => boolean };
 
 type PartidoBase = { partido: string; fecha: string; teamId: string; equipo: string };
 
@@ -100,8 +110,18 @@ function partidosPorEquipo(t: TablaOpta | null) {
  * Una fila por equipo con lo que hace (favor) o le hacen (contra) a balón
  * parado, sólo con los tipos pedidos.
  */
-export function filasAbpEquipos(remates: Remate[], partidosT: TablaOpta | null, lado: LadoEq, tipos: TipoAbpEq[], nombreDe: (teamId: string, nombre: string) => string): FilaEq[] {
-  const { out: partidos, nombres } = partidosPorEquipo(partidosT);
+export function filasAbpEquipos(
+  remates: Remate[],
+  partidosT: TablaOpta | null,
+  lado: LadoEq,
+  tipos: TipoAbpEq[],
+  nombreDe: (teamId: string, nombre: string) => string,
+  opciones: OpcionesEq = {},
+): FilaEq[] {
+  const { out: todos, nombres } = partidosPorEquipo(partidosT);
+  const ventana = opciones.ventana ?? 0;
+  /* Los últimos N partidos de cada equipo (la lista ya va del más antiguo al último). */
+  const partidos = new Map([...todos].map(([id, l]) => [id, ventana > 0 ? l.slice(-ventana) : l]));
   const grupos = gruposDePartidos(partidosT);
   const filas = new Map<string, FilaEq>();
   const porPartido = new Map<string, Map<string, Cuenta>>();
@@ -115,6 +135,7 @@ export function filasAbpEquipos(remates: Remate[], partidosT: TablaOpta | null, 
       total: cero(),
       porTipo: { corner: cero(), falta: cero(), directa: cero(), banda: cero(), penalti: cero() },
       serie: [],
+      lista: [],
     });
     porPartido.set(teamId, new Map(lista.map((p) => [p.partido, cero()])));
   }
@@ -122,13 +143,17 @@ export function filasAbpEquipos(remates: Remate[], partidosT: TablaOpta | null, 
   for (const r of remates) {
     const tipo = TIPO_DE_SITUACION[r.situacion];
     if (!tipo || !tipos.includes(tipo)) continue;
+    if (opciones.admite && !opciones.admite(r)) continue;
     const id = lado === "favor" ? r.teamId : r.rivalId;
     const f = filas.get(id);
     if (!f) continue;
+    const c = porPartido.get(id)?.get(r.partido);
+    /* Fuera de la ventana de partidos del equipo, no cuenta. */
+    if (!c) continue;
     suma(f.total, r);
     suma(f.porTipo[tipo], r);
-    const c = porPartido.get(id)?.get(r.partido);
-    if (c) suma(c, r);
+    suma(c, r);
+    f.lista.push(r);
   }
 
   for (const f of filas.values()) {

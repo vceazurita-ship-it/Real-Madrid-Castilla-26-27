@@ -178,6 +178,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026): «Balón parado equipo a equipo» con filtros e imagen",
+        filas: [
+          { que: "Lo mismo que en ABP a favor y en contra", es: "Barra de filtros para todos los gráficos (penaltis fuera por defecto, saques, últimos partidos, parte, marcador, cabeza o pie, grupo o categoría, total o por partido), siete gráficos nuevos (18 en total) y «Imagen» en cada uno", cuenta: "components/data/PanelAbpOptaEquipos.tsx con components/abp/FiltrosAbpOpta.tsx y components/abp/AbpEquipoAEquipo.tsx" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces (el partido)",
         filas: [
           { que: "Ocasiones · Opta (las tres claves)", es: "Debajo del titular («Empatamos 0-0 con menos goles esperados…»), contra qué se compara: nuestra media de goles esperados en los otros partidos de Opta, con cuántos son", cuenta: "Media de ExpG del Castilla en los partidos de Opta de la temporada, sin el que se mira; con menos de 15, «tendencia»" },
@@ -631,7 +637,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-10",
+    revisada: "2026-12-11",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -777,6 +783,15 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
     revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026): pestaña «Categoría · Opta», filtros para todo e imagen de cada gráfico",
+        filas: [
+          { que: "Filtros para todos los gráficos", es: "Arriba de la pestaña, una barra que se queda pegada al bajar: qué saques (córner, falta lateral, falta directa, banda), penaltis (FUERA por defecto; «Con penaltis» los suma en todo), partidos (temporada o los últimos 10, 5 o 3 de cada equipo), parte, cómo iba el marcador, de cabeza o con el pie, su grupo o toda la categoría, y total o por partido. Cambia a la vez todos los gráficos de debajo (también «Cada córner y falta»). Lo elegido se recuerda en el aparato; «Quitar filtros» vuelve al principio", cuenta: "components/abp/FiltrosAbpOpta.tsx. Los últimos N partidos son los de cada equipo (no los mismos para todos). El bloque de arriba «Opta · en la categoría» son cifras de temporada que da Opta por equipo y no cambia con los filtros (lo dice)" },
+          { que: "Descargar la imagen", es: "Cada gráfico abierto lleva «Imagen»: baja un PNG con su título, el gráfico y, al pie, los filtros con que está hecho. También las cifras del Castilla de arriba, el bloque de la categoría y los mapas de cada córner y falta", cuenta: "components/data/visual/BotonImagen.tsx (capturaNodo, a doble nitidez, con el fondo del modo día o noche; los botones no salen en la imagen)" },
+          { que: "Siete gráficos nuevos (18 en total)", es: "«El Castilla, a favor y en contra» (lo que hace y lo que le hacen frente a frente, con su puesto), «Balance de la categoría» (xG, goles o remates a favor frente a en contra de cada equipo), «Cuándo» (por cuartos de hora frente a la mediana), «Desde dónde» (mapa de cada remate, pinchar abre el vídeo, y reparto por zonas), «Con qué se remata», «Según el marcador» y «Quién remata». Los de un equipo se pueden ver del Castilla o del próximo rival (o del equipo que pinches)", cuenta: "lib/abp-equipos-opta.ts calcula las dos caras (a favor y en contra) con los mismos filtros y guarda los remates de cada equipo; de opta:remates + opta:partidos. Zonas: área pequeña, frente a portería (ancho del área pequeña), resto del área y fuera" },
+          { que: "Sin penaltis, el Castilla", es: "Con los penaltis fuera, el Castilla no tiene goles a balón parado a favor esta temporada en Opta (sus 2 fueron de penalti) y tiene 4 en contra", cuenta: "Medido el 11/12/2026 con opta:remates (15 partidos)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
@@ -1094,6 +1109,15 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026): pestaña «Categoría · Opta», filtros para todo e imagen de cada gráfico",
+        filas: [
+          { que: "Filtros para todos los gráficos", es: "Arriba de la pestaña, una barra que se queda pegada al bajar: qué saques (córner, falta lateral, falta directa, banda), penaltis (FUERA por defecto; «Con penaltis» los suma en todo), partidos (temporada o los últimos 10, 5 o 3 de cada equipo), parte, cómo iba el marcador, de cabeza o con el pie, su grupo o toda la categoría, y total o por partido. Cambia a la vez todos los gráficos de debajo (también «Cada córner y falta»). Lo elegido se recuerda en el aparato; «Quitar filtros» vuelve al principio", cuenta: "components/abp/FiltrosAbpOpta.tsx. Los últimos N partidos son los de cada equipo (no los mismos para todos). El bloque de arriba «Opta · en la categoría» son cifras de temporada que da Opta por equipo y no cambia con los filtros (lo dice)" },
+          { que: "Descargar la imagen", es: "Cada gráfico abierto lleva «Imagen»: baja un PNG con su título, el gráfico y, al pie, los filtros con que está hecho. También las cifras del Castilla de arriba, el bloque de la categoría y los mapas de cada córner y falta", cuenta: "components/data/visual/BotonImagen.tsx (capturaNodo, a doble nitidez, con el fondo del modo día o noche; los botones no salen en la imagen)" },
+          { que: "Siete gráficos nuevos (18 en total)", es: "«El Castilla, a favor y en contra» (lo que hace y lo que le hacen frente a frente, con su puesto), «Balance de la categoría» (xG, goles o remates a favor frente a en contra de cada equipo), «Cuándo» (por cuartos de hora frente a la mediana), «Desde dónde» (mapa de cada remate, pinchar abre el vídeo, y reparto por zonas), «Con qué se remata», «Según el marcador» y «Quién remata». Los de un equipo se pueden ver del Castilla o del próximo rival (o del equipo que pinches)", cuenta: "lib/abp-equipos-opta.ts calcula las dos caras (a favor y en contra) con los mismos filtros y guarda los remates de cada equipo; de opta:remates + opta:partidos. Zonas: área pequeña, frente a portería (ancho del área pequeña), resto del área y fuera" },
+          { que: "Sin penaltis, el Castilla", es: "Con los penaltis fuera, el Castilla no tiene goles a balón parado a favor esta temporada en Opta (sus 2 fueron de penalti) y tiene 4 en contra", cuenta: "Medido el 11/12/2026 con opta:remates (15 partidos)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
           { que: "Qué pasa: diagnóstico, no recuento", es: "El titular de la conclusión abre con la acción de la que salen más goles y la zona que más concede, con la orden («Córner: 2 de los 3 goles; primer palo, 6 de las 13 ocasiones que caen en zona → vigilancia de primer palo»); el recuento («18 de 122 acaban en gol u ocasión») va detrás", cuenta: "misma zona que «¿Dónde nos cae?» (la que más gol u ocasión concentra, con 3 o más y sin empate)" },
@@ -1241,8 +1265,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda a favor",
     resumen: "Cada saque de banda a favor: dónde se saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda ofensivo, una fila por saque. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-10",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026): filtros e imagen en «Categoría · Opta»",
+        filas: [
+          { que: "Filtros", es: "Arriba de la pestaña: partidos (temporada o últimos 10, 5 o 3), parte y cómo iba el marcador; cambian «Cada saque de banda». Las cifras de temporada de Opta de arriba no cambian (lo dice)", cuenta: "components/abp/FiltrosAbpOpta.tsx (modo banda)" },
+          { que: "Descargar la imagen", es: "«Imagen» en el bloque de la categoría y en el de cada saque: PNG con los filtros al pie", cuenta: "components/data/visual/BotonImagen.tsx" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
@@ -1372,8 +1403,15 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda en contra",
     resumen: "Cada saque de banda del rival: dónde saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda defensivo, una fila por saque del rival. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-10",
+    revisada: "2026-12-11",
     bloques: [
+      {
+        titulo: "Lo nuevo (11/12/2026): filtros e imagen en «Categoría · Opta»",
+        filas: [
+          { que: "Filtros", es: "Arriba de la pestaña: partidos (temporada o últimos 10, 5 o 3), parte y cómo iba el marcador; cambian «Cada saque de banda». Las cifras de temporada de Opta de arriba no cambian (lo dice)", cuenta: "components/abp/FiltrosAbpOpta.tsx (modo banda)" },
+          { que: "Descargar la imagen", es: "«Imagen» en el bloque de la categoría y en el de cada saque: PNG con los filtros al pie", cuenta: "components/data/visual/BotonImagen.tsx" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [

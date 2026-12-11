@@ -11,13 +11,16 @@
 */
 
 import { AbpEquipoAEquipo } from "@/components/abp/AbpEquipoAEquipo";
+import { BarraFiltrosAbp, ProveedorFiltrosAbp } from "@/components/abp/FiltrosAbpOpta";
 import { Segmented } from "@/components/abp/ui";
 import { usePestanaUrl } from "@/components/analisis/Pestanas";
 
 export function PanelAbpOptaEquipos() {
   const [lado, pon] = usePestanaUrl<"favor" | "contra">("lado", ["favor", "contra"], "favor");
 
+  /* 11/12/2026: los mismos filtros comunes que en ABP a favor y en contra (sin penaltis por defecto). */
   return (
+    <ProveedorFiltrosAbp>
     <div className="min-w-0 space-y-4">
       <Segmented
         ariaLabel="A favor o en contra"
@@ -28,7 +31,9 @@ export function PanelAbpOptaEquipos() {
           { key: "contra", label: "En contra: lo que concede" },
         ]}
       />
+      <BarraFiltrosAbp lado={lado} />
       <AbpEquipoAEquipo key={lado} lado={lado} />
     </div>
+    </ProveedorFiltrosAbp>
   );
 }

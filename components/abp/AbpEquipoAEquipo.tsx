@@ -19,10 +19,14 @@
 | hacen. Pinchar un equipo lo elige para «Cara a cara» y lo resalta.
 */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 
 import { COLOR_TIPO_ABP, CSS_TIPOS_ABP } from "@/components/data/AbpDefensivoEquipos";
+import { BotonImagen } from "@/components/data/visual/BotonImagen";
+import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
+import { admiteRemate, textoFiltros, tiposDe, useFiltrosAbp } from "@/components/abp/FiltrosAbpOpta";
+import { useEnlaceClipOpta } from "@/hooks/useCortesOpta";
 import { useAncho } from "@/components/scout-liga/comun";
 import { EtiquetaEquipo, EtiquetaEquipoSvg, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { SelectorEstilo, useEstiloGrafico, type EstiloGrafico } from "@/components/data/visual/EstiloGrafico";
@@ -30,7 +34,7 @@ import { Segmented } from "@/components/abp/ui";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
-import { casaEquipo, pistaDe, rematesDe } from "@/lib/opta-eventos";
+import { casaEquipo, CUERPO, pistaDe, rematesDe, type Remate } from "@/lib/opta-eventos";
 import {
   filasAbpEquipos,
   medianaEq,
@@ -58,13 +62,14 @@ const tinta = (a: number) => `rgb(var(--rmcf-ink-rgb) / ${a})`;
 
 const coma = (v: number, d = 1) => v.toFixed(d).replace(".", ",").replace(/^-/, "−");
 
-type Poblacion = "grupo" | "todos";
 type Escala = "total" | "pp";
 
 /** Lo que comparten todas las visualizaciones. */
 type Ctx = {
   lado: LadoEq;
   filas: FilaEq[];
+  /** Las mismas filas del otro lado (en contra si la pantalla es a favor, y al revés), con los mismos filtros. */
+  otras: FilaEq[];
   escala: Escala;
   estilo: EstiloGrafico;
   proximo: string | null;
@@ -114,29 +119,15 @@ const ordena = (ctx: Ctx, v: (f: FilaEq) => number) => [...ctx.filas].sort((a, b
 /*  Piezas                                                             */
 /* ------------------------------------------------------------------ */
 
-function BotonPenaltis({ valor: v, onChange }: { valor: "con" | "sin"; onChange: (v: "con" | "sin") => void }) {
-  return (
-    <Segmented
-      ariaLabel="Con o sin penaltis"
-      value={v}
-      onChange={onChange}
-      options={[
-        { key: "con", label: "Con penaltis" },
-        { key: "sin", label: "Sin penaltis" },
-      ]}
-    />
-  );
-}
-
 function Seccion({
   numero,
   titulo,
   detalle,
   abierta,
   onToggle,
-  penaltis,
-  onPenaltis,
   estilo,
+  pie,
+  lado,
   children,
 }: {
   numero: number;
@@ -144,14 +135,17 @@ function Seccion({
   detalle: string;
   abierta: boolean;
   onToggle: () => void;
-  penaltis: "con" | "sin";
-  onPenaltis: (v: "con" | "sin") => void;
   estilo: EstiloGrafico;
+  /** Los filtros en una línea: salen debajo y en la imagen descargada. */
+  pie: string;
+  lado: LadoEq;
   children: ReactNode;
 }) {
   const moderno = estilo === "moderno";
+  const ref = useRef<HTMLElement>(null);
   return (
     <section
+      ref={ref}
       className={`min-w-0 overflow-hidden rounded-2xl border ${moderno ? "border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] shadow-[0_10px_30px_-18px_rgba(0,0,0,0.6)]" : "border-white/10 bg-white/[0.02]"}`}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
@@ -166,11 +160,16 @@ function Seccion({
             <span className="block text-sm font-semibold text-white">{titulo}</span>
             <span className="block text-[11px] leading-snug text-white/50">{detalle}</span>
           </span>
-          <ChevronDown size={16} className={`shrink-0 text-white/50 transition-transform ${abierta ? "rotate-180" : ""}`} aria-hidden />
+          <ChevronDown size={16} data-sin-captura className={`shrink-0 text-white/50 transition-transform ${abierta ? "rotate-180" : ""}`} aria-hidden />
         </button>
-        {abierta && <BotonPenaltis valor={penaltis} onChange={onPenaltis} />}
+        {abierta && <BotonImagen objetivo={ref} nombre={`ABP ${lado === "favor" ? "a favor" : "en contra"} - ${titulo}`} />}
       </div>
-      {abierta && <div className="min-w-0 border-t border-white/10 p-4 sm:p-5">{children}</div>}
+      {abierta && (
+        <div className="min-w-0 border-t border-white/10 p-4 sm:p-5">
+          {children}
+          <p className="mt-3 border-t border-white/[0.06] pt-2 text-[10.5px] text-white/40">Opta · {pie}</p>
+        </div>
+      )}
     </section>
   );
 }
@@ -840,6 +839,519 @@ function Reparto({ ctx }: { ctx: Ctx }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  12-18. Lo nuevo del 11/12/2026                                     */
+/* ------------------------------------------------------------------ */
+
+/** Las filas a favor y en contra, sea cual sea la pantalla. */
+const dosLados = (ctx: Ctx) => (ctx.lado === "favor" ? { favorF: ctx.filas, contraF: ctx.otras } : { favorF: ctx.otras, contraF: ctx.filas });
+
+/** El equipo que se mira en los gráficos de un solo equipo: el Castilla o el elegido (o el próximo rival). */
+function useFoco(ctx: Ctx) {
+  const otroId = ctx.elegido && ctx.elegido !== CASTILLA_OPTA ? ctx.elegido : ctx.proximo;
+  const otro = otroId ? ctx.filas.find((f) => f.teamId === otroId) ?? null : null;
+  const [quien, setQuien] = useState<"castilla" | "otro">("castilla");
+  const fila = quien === "otro" && otro ? otro : ctx.filas.find((f) => f.teamId === CASTILLA_OPTA) ?? null;
+  const selector = otro ? (
+    <Segmented
+      ariaLabel="De quién"
+      value={quien}
+      onChange={setQuien}
+      options={[
+        { key: "castilla", label: "Castilla" },
+        { key: "otro", label: `${otro.equipo}${otro.teamId === ctx.proximo ? " (próximo)" : ""}` },
+      ]}
+    />
+  ) : null;
+  return { fila, selector };
+}
+
+function Punto({ color, children }: { color: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: color, boxShadow: "0 0 0 1px rgba(0,0,0,0.4)" }} />
+      {children}
+    </span>
+  );
+}
+
+/* 12. El Castilla a favor y en contra, frente a frente */
+function CastillaDosLados({ ctx }: { ctx: Ctx }) {
+  const { favorF, contraF } = dosLados(ctx);
+  const nF = favorF.find((f) => f.teamId === CASTILLA_OPTA);
+  const nC = contraF.find((f) => f.teamId === CASTILLA_OPTA);
+  const moderno = ctx.estilo === "moderno";
+  if (!nF || !nC) return <p className="text-[13px] text-white/60">El Castilla no está en esta población.</p>;
+  const claves: ClaveEq[] = ["goles", "remates", "aPuerta", "xG", "cabeza", "xGRemate", "conversion"];
+  const v = (f: FilaEq, k: ClaveEq) => valor(ctx, f.total, f.partidos, k);
+  return (
+    <div className="min-w-0">
+      <div className="mb-3 grid grid-cols-[1fr_minmax(0,7.5rem)_1fr] items-end gap-2 text-[11px] sm:grid-cols-[1fr_minmax(0,10rem)_1fr]">
+        <span className="text-right font-semibold uppercase tracking-wider" style={{ color: ORO }}>
+          A favor
+        </span>
+        <span className="text-center text-white/45">
+          <RayaMediana texto="mediana" />
+        </span>
+        <span className="font-semibold uppercase tracking-wider" style={{ color: PEOR }}>
+          En contra
+        </span>
+      </div>
+      <ul className="space-y-2.5">
+        {claves.map((k) => {
+          const mF = favorF.map((f) => v(f, k));
+          const mC = contraF.map((f) => v(f, k));
+          const vf = v(nF, k);
+          const vc = v(nC, k);
+          const max = Math.max(1e-9, ...mF, ...mC);
+          const pF = percentilEq(vf, mF, true);
+          const pC = percentilEq(vc, mC, false);
+          const juzga = metricaEq(k).juzga;
+          const barra = (val: number, lado: "izq" | "der", color: string) => (
+            <span className={`absolute inset-y-0 ${lado === "izq" ? "right-0" : "left-0"} ${moderno ? "rounded-full" : ""}`} style={{ width: `${(Math.max(0, val) / max) * 100}%`, background: moderno ? `linear-gradient(${lado === "izq" ? 270 : 90}deg, ${color}, color-mix(in srgb, ${color} 55%, transparent))` : color, boxShadow: moderno ? `0 0 12px -3px ${color}` : undefined }} />
+          );
+          return (
+            <li key={k} className="grid min-w-0 grid-cols-[1fr_minmax(0,7.5rem)_1fr] items-center gap-2 sm:grid-cols-[1fr_minmax(0,10rem)_1fr]">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="w-12 shrink-0 text-right text-[12.5px] font-bold tabular-nums text-white" title={juzga ? `Percentil ${pF} a favor` : undefined}>
+                  {fmt(ctx, k, vf)}
+                </span>
+                <span className="relative block h-4 min-w-0 flex-1" style={{ background: tinta(0.04) }}>
+                  {barra(vf, "izq", ORO)}
+                  <span className="absolute inset-y-[-3px] border-l-2 border-dashed" style={{ right: `${(Math.max(0, medianaEq(mF)) / max) * 100}%`, borderColor: tinta(0.55) }} />
+                </span>
+              </span>
+              <span className="text-center text-[11.5px] leading-tight text-white/75">
+                {metricaEq(k).nombre}
+                {juzga && (
+                  <span className="block text-[10.5px] tabular-nums">
+                    <span style={{ color: colorPercentil(pF) }}>{1 + mF.filter((x) => x > vf).length}.º</span>
+                    <span className="text-white/35"> · </span>
+                    <span style={{ color: colorPercentil(pC) }}>{1 + mC.filter((x) => x < vc).length}.º</span>
+                    <span className="text-white/35"> de {mF.length}</span>
+                  </span>
+                )}
+              </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="relative block h-4 min-w-0 flex-1" style={{ background: tinta(0.04) }}>
+                  {barra(vc, "der", PEOR)}
+                  <span className="absolute inset-y-[-3px] border-l-2 border-dashed" style={{ left: `${(Math.max(0, medianaEq(mC)) / max) * 100}%`, borderColor: tinta(0.55) }} />
+                </span>
+                <span className="w-12 shrink-0 text-[12.5px] font-bold tabular-nums text-white" title={juzga ? `Percentil ${pC} en contra (menos es mejor)` : undefined}>
+                  {fmt(ctx, k, vc)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-[11px] text-white/55">
+        Balance: {nF.total.goles} goles a favor y {nC.total.goles} en contra ({nF.total.goles - nC.total.goles > 0 ? "+" : ""}
+        {nF.total.goles - nC.total.goles}); xG {coma(nF.total.xG, 1)} a favor y {coma(nC.total.xG, 1)} en contra ({nF.total.xG - nC.total.xG > 0 ? "+" : ""}
+        {coma(nF.total.xG - nC.total.xG, 1)}). Debajo de cada cifra, el puesto en la población: a favor, más es mejor; en contra, menos.
+      </p>
+    </div>
+  );
+}
+
+/* 13. Balance de la categoría: lo que crea frente a lo que concede */
+function Balance({ ctx }: { ctx: Ctx }) {
+  const [clave, setClave] = useState<"xG" | "goles" | "remates">("xG");
+  const [ref, ancho] = useAncho();
+  const { favorF, contraF } = dosLados(ctx);
+  const W = ancho || 640;
+  const H = Math.round(Math.min(440, Math.max(300, W * 0.62)));
+  const izq = 42;
+  const abajo = 36;
+  const arriba = 16;
+  const der = 16;
+  const moderno = ctx.estilo === "moderno";
+  const pts = favorF.flatMap((f) => {
+    const c = contraF.find((x) => x.teamId === f.teamId);
+    return c ? [{ f, vx: valor(ctx, f.total, f.partidos, clave), vy: valor(ctx, c.total, c.partidos, clave) }] : [];
+  });
+  if (pts.length < 2) return null;
+  const ticksX = marcasRedondas(Math.max(1e-9, ...pts.map((p) => p.vx)), 4, esConteo(ctx, clave));
+  const ticksY = marcasRedondas(Math.max(1e-9, ...pts.map((p) => p.vy)), 4, esConteo(ctx, clave));
+  const maxX = ticksX[ticksX.length - 1];
+  const maxY = ticksY[ticksY.length - 1];
+  const sx = (v: number) => izq + (v / maxX) * (W - izq - der);
+  const sy = (v: number) => H - abajo - (v / maxY) * (H - abajo - arriba);
+  const mx = medianaEq(pts.map((p) => p.vx));
+  const my = medianaEq(pts.map((p) => p.vy));
+  const nombre = metricaEq(clave).nombre;
+  const pp = ctx.escala === "pp" ? " por partido" : "";
+  return (
+    <div ref={ref} className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-sin-captura>
+        <Segmented
+          ariaLabel="Qué cifra"
+          value={clave}
+          onChange={setClave}
+          options={[
+            { key: "xG", label: "xG" },
+            { key: "goles", label: "Goles" },
+            { key: "remates", label: "Remates" },
+          ]}
+        />
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={`${nombre} a favor frente a en contra, un punto por equipo`}>
+        <rect x={sx(mx)} y={sy(my)} width={Math.max(0, W - der - sx(mx))} height={Math.max(0, H - abajo - sy(my))} rx={moderno ? 10 : 0} style={{ fill: MEJOR, fillOpacity: moderno ? 0.1 : 0.05 }} />
+        <rect x={izq} y={arriba} width={Math.max(0, sx(mx) - izq)} height={Math.max(0, sy(my) - arriba)} rx={moderno ? 10 : 0} style={{ fill: PEOR, fillOpacity: moderno ? 0.1 : 0.05 }} />
+        {ticksY.map((v) => (
+          <g key={`y${v}`}>
+            <line x1={izq} x2={W - der} y1={sy(v)} y2={sy(v)} style={{ stroke: tinta(v === 0 ? 0.35 : 0.07) }} />
+            <text x={izq - 6} y={sy(v) + 3} textAnchor="end" fontSize={10} style={{ fill: tinta(0.5) }}>
+              {marcaTexto(v)}
+            </text>
+          </g>
+        ))}
+        {ticksX.map((v) => (
+          <text key={`x${v}`} x={sx(v)} y={H - abajo + 14} textAnchor="middle" fontSize={10} style={{ fill: tinta(0.5) }}>
+            {marcaTexto(v)}
+          </text>
+        ))}
+        <line x1={izq} x2={izq} y1={arriba} y2={H - abajo} style={{ stroke: tinta(0.35) }} />
+        <line x1={sx(mx)} x2={sx(mx)} y1={arriba} y2={H - abajo} style={{ stroke: tinta(0.4) }} strokeDasharray="5 4" />
+        <line x1={izq} x2={W - der} y1={sy(my)} y2={sy(my)} style={{ stroke: tinta(0.4) }} strokeDasharray="5 4" />
+        <text x={W - der} y={H - 4} textAnchor="end" fontSize={11} style={{ fill: tinta(0.65) }}>
+          {nombre} a favor{pp} →
+        </text>
+        <text x={izq + 4} y={arriba + 2} fontSize={11} dominantBaseline="hanging" style={{ fill: tinta(0.65) }}>
+          ↑ {nombre} en contra{pp}
+        </text>
+        <text x={W - der - 6} y={H - abajo - 8} textAnchor="end" fontSize={11} fontWeight={700} style={{ fill: MEJOR }}>
+          Crea mucho y concede poco
+        </text>
+        <text x={sx(mx) - 6} y={arriba + 30} textAnchor="end" fontSize={11} fontWeight={700} style={{ fill: PEOR }}>
+          Crea poco y concede mucho
+        </text>
+        {pts.map(({ f, vx, vy }) => {
+          const m = marcaDe(ctx, f);
+          const c = m ? colorMarca(m) : tinta(0.55);
+          return (
+            <g key={f.teamId} onClick={() => ctx.elige(f.teamId)} className="cursor-pointer">
+              <title>{`${f.equipo}: ${fmt(ctx, clave, vx)} a favor · ${fmt(ctx, clave, vy)} en contra`}</title>
+              <circle cx={sx(vx)} cy={sy(vy)} r={12} fill="transparent" />
+              <circle cx={sx(vx)} cy={sy(vy)} r={m ? 7 : 5} style={{ fill: c, fillOpacity: m ? 1 : 0.7, stroke: moderno ? "none" : c }} />
+            </g>
+          );
+        })}
+        {pts
+          .filter((p) => marcaDe(ctx, p.f))
+          .map(({ f, vx, vy }) => {
+            const aLaIzq = sx(vx) > W * 0.7;
+            return <EtiquetaEquipoSvg key={`r${f.teamId}`} x={sx(vx) + (aLaIzq ? -11 : 11)} y={sy(vy)} nombre={f.equipo} corto anchor={aLaIzq ? "end" : "start"} fontSize={11} fontWeight={700} color={colorMarca(marcaDe(ctx, f))} />;
+          })}
+      </svg>
+      <p className="mt-2 text-[11px] leading-snug text-white/55">
+        Cada equipo con lo que hace (derecha, más) y lo que le hacen (arriba, más) a balón parado. Las rayas son las medianas: abajo a la derecha, <span style={{ color: MEJOR }}>el mejor balance</span>; arriba a la izquierda, <span style={{ color: PEOR }}>el peor</span>.
+      </p>
+    </div>
+  );
+}
+
+/* 14. Cuándo: por tramos de 15 minutos */
+const TRAMOS = ["0-15′", "15-30′", "30-45+′", "45-60′", "60-75′", "75-90+′"];
+const tramoDe = (r: Remate) => (r.parte === 1 ? Math.min(2, Math.floor(r.segundo / 900)) : r.parte === 2 ? 3 + Math.min(2, Math.floor(Math.max(0, r.segundo - 2700) / 900)) : -1);
+
+function Cuando({ ctx }: { ctx: Ctx }) {
+  const [que, setQue] = useState<"remates" | "goles" | "xG">("remates");
+  const { fila, selector } = useFoco(ctx);
+  const moderno = ctx.estilo === "moderno";
+  if (!fila) return <p className="text-[13px] text-white/60">El Castilla no está en esta población.</p>;
+  const porTramo = (f: FilaEq) => {
+    const v = [0, 0, 0, 0, 0, 0];
+    for (const r of f.lista) {
+      const t = tramoDe(r);
+      if (t < 0) continue;
+      v[t] += que === "remates" ? 1 : que === "goles" ? (r.gol ? 1 : 0) : r.xG;
+    }
+    const div = ctx.escala === "pp" ? Math.max(1, f.partidos) : 1;
+    return v.map((x) => x / div);
+  };
+  const suyo = porTramo(fila);
+  const todos = ctx.filas.map(porTramo);
+  const med = TRAMOS.map((_, i) => medianaEq(todos.map((t) => t[i])));
+  const max = Math.max(1e-9, ...suyo, ...med);
+  const texto = (v: number) => (que === "xG" || ctx.escala === "pp" ? coma(v, 2) : String(Math.round(v)));
+  const color = fila.teamId === CASTILLA_OPTA ? ORO : AZUL;
+  return (
+    <div className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-sin-captura>
+        <Segmented
+          ariaLabel="Qué cifra"
+          value={que}
+          onChange={setQue}
+          options={[
+            { key: "remates", label: "Remates" },
+            { key: "goles", label: "Goles" },
+            { key: "xG", label: "xG" },
+          ]}
+        />
+        {selector}
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/65">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} /> {fila.equipo}
+        </span>
+        <RayaMediana texto="Mediana de la población" />
+      </div>
+      <div className="grid grid-cols-6 gap-2 sm:gap-4">
+        {TRAMOS.map((t, i) => (
+          <div key={t} className="min-w-0" title={`${t}: ${texto(suyo[i])} ${que} ${verbo(ctx.lado)} · mediana ${texto(med[i])}`}>
+            <span className="block text-center text-[12px] font-bold tabular-nums text-white">{texto(suyo[i])}</span>
+            <span className="relative mt-1 block h-40">
+              <span className={`absolute inset-x-0 bottom-0 min-h-[2px] ${moderno ? "rounded-t-lg" : ""}`} style={{ height: `${(suyo[i] / max) * 100}%`, background: moderno ? `linear-gradient(180deg, color-mix(in srgb, ${color} 70%, white), ${color})` : color, boxShadow: moderno ? `0 0 14px -4px ${color}` : undefined }} />
+              <span className="absolute inset-x-[-4px] border-t-2 border-dashed" style={{ bottom: `${(med[i] / max) * 100}%`, borderColor: tinta(0.7) }} />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-6 gap-2 border-t border-white/15 pt-1 sm:gap-4">
+        {TRAMOS.map((t, i) => (
+          <span key={t} className={`text-center text-[10.5px] tabular-nums ${i === 3 ? "text-white/70" : "text-white/50"}`}>
+            {t}
+          </span>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-white/55">
+        {que === "goles" ? "Goles" : que === "xG" ? "xG" : "Remates"} {verbo(ctx.lado)} a balón parado en cada cuarto de hora (el añadido va con el último tramo de cada parte). La raya, la mediana de la población en ese tramo.
+      </p>
+    </div>
+  );
+}
+
+/* 15. Desde dónde: mapa de remates y zonas */
+const ZONAS_REMATE: { k: string; nombre: string; es: (r: Remate) => boolean }[] = [
+  { k: "pequena", nombre: "Área pequeña", es: (r) => r.x >= 94.2 && r.y >= 36.8 && r.y <= 63.2 },
+  { k: "penalti", nombre: "Frente a portería (zona de penalti)", es: (r) => r.x >= 83 && r.y >= 36.8 && r.y <= 63.2 },
+  { k: "lateral", nombre: "Área, a los lados", es: (r) => r.x >= 83 && r.y >= 21.1 && r.y <= 78.9 },
+  { k: "fuera", nombre: "Fuera del área", es: () => true },
+];
+const zonaRemate = (r: Remate) => ZONAS_REMATE.find((z) => z.es(r))?.k ?? "fuera";
+
+function DesdeDonde({ ctx }: { ctx: Ctx }) {
+  const { fila, selector } = useFoco(ctx);
+  const clip = useEnlaceClipOpta();
+  if (!fila) return <p className="text-[13px] text-white/60">El Castilla no está en esta población.</p>;
+  const todos = ctx.filas.flatMap((f) => f.lista);
+  const reparto = (l: Remate[]) => ZONAS_REMATE.map((z) => {
+    const de = l.filter((r) => zonaRemate(r) === z.k);
+    return { ...z, n: de.length, goles: de.filter((r) => r.gol).length, xG: de.reduce((s, r) => s + r.xG, 0), pct: l.length ? (de.length / l.length) * 100 : 0 };
+  });
+  const suyo = reparto(fila.lista);
+  const pob = reparto(todos);
+  const favor = ctx.lado === "favor";
+  return (
+    <div className="min-w-0">
+      {selector && (
+        <div className="mb-3" data-sin-captura>
+          {selector}
+        </div>
+      )}
+      <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+        <div className="min-w-0">
+          <CampoOpta vertical mitad ariaLabel={`Remates a balón parado ${favor ? "de" : "contra"} ${fila.equipo}`} maxAlto={440}>
+            {(p) =>
+              fila.lista.map((r, i) => {
+                const [cx, cy] = p(r.x, r.y);
+                const color = r.gol ? SOBRE_CESPED.gol : r.aPuerta ? SOBRE_CESPED.puerta : SOBRE_CESPED.fuera;
+                return (
+                  <a key={i} href={clip(r, "shots")} target="_blank" rel="noopener noreferrer" style={{ cursor: "pointer" }}>
+                    <circle cx={cx} cy={cy} r={6 + Math.sqrt(r.xG) * 22} style={{ fill: color, fillOpacity: r.gol ? 0.95 : 0.7, stroke: "rgba(0,0,0,0.45)", strokeWidth: 1.5 }}>
+                      <title>{`${r.fecha.slice(8, 10)}/${r.fecha.slice(5, 7)} ${r.minuto}′ · ${r.tirador}${favor ? "" : ` (${r.equipo})`} · ${CUERPO[r.cuerpo] ?? r.cuerpo} · xG ${coma(r.xG, 2)}${r.gol ? " · GOL" : ""} · pincha: vídeo`}</title>
+                    </circle>
+                  </a>
+                );
+              })
+            }
+          </CampoOpta>
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/55">
+            <Punto color={SOBRE_CESPED.gol}>Gol</Punto>
+            <Punto color={SOBRE_CESPED.puerta}>A puerta</Punto>
+            <Punto color={SOBRE_CESPED.fuera}>Fuera o bloqueado</Punto>
+            <span>Tamaño: xG del remate · {fila.lista.length} remates</span>
+          </p>
+        </div>
+        <div className="min-w-0 space-y-3">
+          <p className="text-[11px] uppercase tracking-wider text-white/45">Qué parte de los remates sale de cada zona</p>
+          {suyo.map((z, i) => (
+            <div key={z.k} className="min-w-0">
+              <p className="flex items-baseline justify-between gap-2 text-[12px]">
+                <span className="text-white/80">{z.nombre}</span>
+                <span className="tabular-nums text-white/60">
+                  {z.n} remates · {z.goles} {z.goles === 1 ? "gol" : "goles"} · {coma(z.xG, 1)} xG
+                </span>
+              </p>
+              <span className="relative mt-1 block h-3 rounded-full" style={{ background: tinta(0.06) }}>
+                <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${z.pct}%`, background: fila.teamId === CASTILLA_OPTA ? ORO : AZUL }} />
+                <span className="absolute inset-y-[-3px] border-l-2 border-dashed" style={{ left: `${pob[i].pct}%`, borderColor: tinta(0.7) }} title={`Población: ${coma(pob[i].pct, 0)} %`} />
+              </span>
+              <p className="mt-0.5 text-[10.5px] tabular-nums text-white/45">
+                {coma(z.pct, 0)} % · población {coma(pob[i].pct, 0)} %
+              </p>
+            </div>
+          ))}
+          <p className="text-[11px] text-white/50">La raya es la población elegida. {favor ? "Más remates cerca de la portería es mejor." : "Conceder remates lejos es mejor."}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 16-17. Cómo: con qué se remata y cómo iba el marcador */
+function RepartoRemates({ ctx, cats, de, titulo }: { ctx: Ctx; cats: { k: string; t: string; color: string }[]; de: (r: Remate) => string; titulo: string }) {
+  const { fila, selector } = useFoco(ctx);
+  const moderno = ctx.estilo === "moderno";
+  if (!fila) return <p className="text-[13px] text-white/60">El Castilla no está en esta población.</p>;
+  const todos = ctx.filas.flatMap((f) => f.lista);
+  const lineas = [
+    { quien: fila.teamId === CASTILLA_OPTA ? "Castilla" : fila.equipo, l: fila.lista, oro: true },
+    { quien: "Población", l: todos, oro: false },
+  ];
+  return (
+    <div className="min-w-0">
+      {selector && (
+        <div className="mb-3" data-sin-captura>
+          {selector}
+        </div>
+      )}
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/65">
+        {cats.map((c) => (
+          <span key={c.k} className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: c.color }} /> {c.t}
+          </span>
+        ))}
+      </div>
+      <p className="mb-1 text-[11px] uppercase tracking-wider text-white/45">{titulo}</p>
+      <div className="space-y-2">
+        {lineas.map((x) => (
+          <div key={x.quien} className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-[12px]">
+            <span className={`truncate ${x.oro ? "font-semibold text-[#C8A96B]" : "text-white/70"}`}>{x.quien}</span>
+            <span className={`flex h-7 min-w-0 overflow-hidden ${moderno ? "gap-[2px] rounded-full" : "gap-px"}`} style={{ background: tinta(0.05) }}>
+              {x.l.length > 0 &&
+                cats.map((c) => {
+                  const n = x.l.filter((r) => de(r) === c.k).length;
+                  if (!n) return null;
+                  const p = (n / x.l.length) * 100;
+                  return (
+                    <span key={c.k} title={`${x.quien} · ${c.t}: ${n} de ${x.l.length} (${coma(p, 0)} %)`} className="flex h-full items-center justify-center overflow-hidden text-[10.5px] font-semibold text-black/80" style={{ width: `${p}%`, background: c.color }}>
+                      {p >= 10 ? `${coma(p, 0)} %` : ""}
+                    </span>
+                  );
+                })}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[360px] text-left text-[12px] tabular-nums">
+          <thead>
+            <tr className="border-b border-white/10 text-[11px] text-white/50">
+              <th className="py-1.5 pr-2 font-semibold">{fila.teamId === CASTILLA_OPTA ? "Castilla" : fila.equipo}</th>
+              <th className="py-1.5 pr-2 text-right font-semibold">Remates</th>
+              <th className="py-1.5 pr-2 text-right font-semibold">Goles</th>
+              <th className="py-1.5 pr-2 text-right font-semibold">xG</th>
+              <th className="py-1.5 text-right font-semibold">A gol (población)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cats.map((c) => {
+              const l = fila.lista.filter((r) => de(r) === c.k);
+              const lp = todos.filter((r) => de(r) === c.k);
+              const conv = (x: Remate[]) => (x.length ? `${coma((x.filter((r) => r.gol).length / x.length) * 100, 0)} %` : "—");
+              return (
+                <tr key={c.k} className="border-b border-white/[0.06]">
+                  <td className="py-1.5 pr-2 text-white/80">
+                    <span className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: c.color }} />
+                    {c.t}
+                  </td>
+                  <td className="py-1.5 pr-2 text-right text-white/75">{l.length}</td>
+                  <td className="py-1.5 pr-2 text-right text-white/75">{l.filter((r) => r.gol).length}</td>
+                  <td className="py-1.5 pr-2 text-right text-white/75">{coma(l.reduce((s, r) => s + r.xG, 0), 1)}</td>
+                  <td className="py-1.5 text-right text-white/75">
+                    {conv(l)} <span className="text-white/40">({conv(lp)})</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const CATS_CUERPO = [
+  { k: "Head", t: "Cabeza", color: "#A98BF0" },
+  { k: "Right Foot", t: "Pie derecho", color: "#4F8FE8" },
+  { k: "Left Foot", t: "Pie izquierdo", color: "#3FBF9B" },
+  { k: "otro", t: "Otro", color: "#9AA4AF" },
+];
+const cuerpoDe = (r: Remate) => (r.cuerpo === "Head" || r.cuerpo === "Right Foot" || r.cuerpo === "Left Foot" ? r.cuerpo : "otro");
+const CATS_MARCADOR = (lado: LadoEq) => [
+  { k: "Tied", t: "Empatando", color: "#C8A96B" },
+  { k: "Ahead", t: lado === "favor" ? "Ganando" : "El rival gana", color: "#3FBF9B" },
+  { k: "Behind", t: lado === "favor" ? "Perdiendo" : "El rival pierde", color: "#E8735F" },
+  { k: "", t: "Sin dato", color: "#9AA4AF" },
+];
+
+/* 18. Quién remata */
+function QuienRemata({ ctx }: { ctx: Ctx }) {
+  const { fila, selector } = useFoco(ctx);
+  const moderno = ctx.estilo === "moderno";
+  if (!fila) return <p className="text-[13px] text-white/60">El Castilla no está en esta población.</p>;
+  const favor = ctx.lado === "favor";
+  const mapa = new Map<string, { tirador: string; equipo: string; remates: number; goles: number; xG: number; cabeza: number; aPuerta: number }>();
+  for (const r of fila.lista) {
+    const k = `${r.tiradorId || r.tirador}`;
+    const t = mapa.get(k) ?? { tirador: r.tirador || "—", equipo: r.equipo, remates: 0, goles: 0, xG: 0, cabeza: 0, aPuerta: 0 };
+    t.remates++;
+    if (r.gol) t.goles++;
+    if (r.aPuerta) t.aPuerta++;
+    if (r.cuerpo === "Head") t.cabeza++;
+    t.xG += r.xG;
+    mapa.set(k, t);
+  }
+  const lista = [...mapa.values()].sort((a, b) => b.xG - a.xG || b.remates - a.remates).slice(0, 12);
+  const max = Math.max(1e-9, ...lista.map((t) => t.xG));
+  const color = fila.teamId === CASTILLA_OPTA ? ORO : AZUL;
+  if (!lista.length) return <p className="text-[13px] text-white/60">Sin remates con estos filtros.</p>;
+  return (
+    <div className="min-w-0">
+      {selector && (
+        <div className="mb-3" data-sin-captura>
+          {selector}
+        </div>
+      )}
+      <p className="mb-2 text-[11px] uppercase tracking-wider text-white/45">
+        {favor ? `Quién remata de ${fila.equipo}` : `Quién le remata a ${fila.equipo}`} · ordenado por xG
+      </p>
+      <ol className="space-y-1">
+        {lista.map((t) => (
+          <li key={`${t.tirador}|${t.equipo}`} className="grid grid-cols-[minmax(0,9rem)_1fr_6.5rem] items-center gap-2 text-[12px] sm:grid-cols-[minmax(0,13rem)_1fr_8rem]" title={`${t.tirador}: ${t.remates} remates (${t.cabeza} de cabeza, ${t.aPuerta} a puerta), ${t.goles} goles, ${coma(t.xG, 2)} xG`}>
+            <span className="min-w-0 truncate text-white/85">
+              {t.tirador}
+              {!favor && <span className="ml-1 text-[11px] text-white/40">{t.equipo}</span>}
+            </span>
+            <span className="relative block h-4">
+              <span className={`absolute inset-y-0 left-0 ${moderno ? "rounded-full" : ""}`} style={{ width: `${(t.xG / max) * 100}%`, background: moderno ? `linear-gradient(90deg, color-mix(in srgb, ${color} 45%, transparent), ${color})` : color }} />
+              {Array.from({ length: t.goles }, (_, k) => (
+                <span key={k} className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-black/40" style={{ left: `calc(${(t.xG / max) * 100}% + ${4 + k * 12}px)`, background: SOBRE_CESPED.gol }} />
+              ))}
+            </span>
+            <span className="text-right tabular-nums text-white/75">
+              <b className="text-white">{coma(t.xG, 2)}</b> xG · {t.remates} rem. · {t.goles} g
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[11px] text-white/50">La barra es el xG que suma cada jugador; los puntos amarillos, sus goles. Los 12 que más xG suman con estos filtros.</p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Cabecera: las cifras del Castilla                                  */
 /* ------------------------------------------------------------------ */
 
@@ -885,25 +1397,30 @@ function Cabecera({ ctx }: { ctx: Ctx }) {
 /*  El bloque                                                          */
 /* ------------------------------------------------------------------ */
 
-const SECCIONES = ["goles", "remates", "xg", "rematesGoles", "golesXg", "embudo", "peligro", "todo", "cara", "partidos", "reparto"] as const;
+const SECCIONES = ["dosLados", "goles", "remates", "xg", "balance", "rematesGoles", "golesXg", "embudo", "peligro", "cuando", "donde", "cuerpo", "marcador", "quien", "todo", "cara", "partidos", "reparto"] as const;
 type ClaveSeccion = (typeof SECCIONES)[number];
 
 export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
   const { docs, cargando } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, TablaOpta]>(DOCS_OPTA.remates, DOCS_OPTA.partidos, DOCS_OPTA.jugadores, DOCS_OPTA.castilla);
   const [rematesT, partidosT, jugadoresT, castillaT] = docs;
   const [estilo] = useEstiloGrafico();
-  const [poblacion, setPoblacion] = useState<Poblacion>("grupo");
-  const [escala, setEscala] = useState<Escala>("total");
-  const [penaltis, setPenaltis] = useState<"con" | "sin">("con");
-  const [abiertas, setAbiertas] = useState<Set<ClaveSeccion>>(() => new Set<ClaveSeccion>(["goles", "rematesGoles"]));
+  /* 11/12/2026: los mandos son los comunes de la pestaña (components/abp/FiltrosAbpOpta.tsx); sin penaltis por defecto. */
+  const { f: filtros } = useFiltrosAbp();
+  const { poblacion, escala } = filtros;
+  const [abiertas, setAbiertas] = useState<Set<ClaveSeccion>>(() => new Set<ClaveSeccion>(["dosLados", "goles", "balance"]));
   const [elegido, setElegido] = useState<string | null>(null);
   const proximoNombre = useProximoRival();
+  const cabeceraRef = useRef<HTMLDivElement>(null);
 
   const remates = useMemo(() => rematesDe(rematesT, pistaDe(aObjetos(jugadoresT), aObjetos(castillaT))), [rematesT, jugadoresT, castillaT]);
-  const tipos = useMemo<TipoAbpEq[]>(() => TIPOS_ABP_EQ.map((x) => x.t).filter((t) => penaltis === "con" || t !== "penalti"), [penaltis]);
-  const todas = useMemo(() => filasAbpEquipos(remates, partidosT, lado, tipos, nombreDe), [remates, partidosT, lado, tipos]);
+  const tipos = useMemo<TipoAbpEq[]>(() => tiposDe(filtros), [filtros]);
+  const opciones = useMemo(() => ({ ventana: filtros.ventana, admite: admiteRemate(filtros) }), [filtros]);
+  const todas = useMemo(() => filasAbpEquipos(remates, partidosT, lado, tipos, nombreDe, opciones), [remates, partidosT, lado, tipos, opciones]);
+  const todasOtras = useMemo(() => filasAbpEquipos(remates, partidosT, lado === "favor" ? "contra" : "favor", tipos, nombreDe, opciones), [remates, partidosT, lado, tipos, opciones]);
   const grupoNuestro = todas.find((f) => f.teamId === CASTILLA_OPTA)?.grupo ?? null;
-  const filas = useMemo(() => (poblacion === "grupo" && grupoNuestro != null ? todas.filter((f) => f.grupo === grupoNuestro) : todas), [todas, poblacion, grupoNuestro]);
+  const enPoblacion = (l: FilaEq[]) => (poblacion === "grupo" && grupoNuestro != null ? l.filter((f) => f.grupo === grupoNuestro) : l);
+  const filas = useMemo(() => enPoblacion(todas), [todas, poblacion, grupoNuestro]); // eslint-disable-line react-hooks/exhaustive-deps
+  const otras = useMemo(() => enPoblacion(todasOtras), [todasOtras, poblacion, grupoNuestro]); // eslint-disable-line react-hooks/exhaustive-deps
   const proximo = useMemo(() => (proximoNombre ? casaEquipo(proximoNombre, todas.map((f) => ({ teamId: f.teamId, equipo: f.equipo }))) : null), [proximoNombre, todas]);
 
   if (cargando) {
@@ -916,7 +1433,7 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
   }
   if (filas.length < 2) return null;
 
-  const ctx: Ctx = { lado, filas, escala, estilo, proximo, elegido, elige: (id) => setElegido((e) => (e === id ? null : id)), tipos };
+  const ctx: Ctx = { lado, filas, otras, escala, estilo, proximo, elegido, elige: (id) => setElegido((e) => (e === id ? null : id)), tipos };
   const v = verbo(lado);
   const favor = lado === "favor";
   const toggle = (k: ClaveSeccion) =>
@@ -927,14 +1444,17 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
       return n;
     });
   const todasAbiertas = abiertas.size === SECCIONES.length;
-  const comun = { abierta: false, penaltis, onPenaltis: setPenaltis, estilo };
-  const sec = (k: ClaveSeccion) => ({ ...comun, abierta: abiertas.has(k), onToggle: () => toggle(k) });
+  const pie = textoFiltros(filtros);
+  const sec = (k: ClaveSeccion) => ({ abierta: abiertas.has(k), onToggle: () => toggle(k), estilo, pie, lado });
   const elegidoNombre = elegido ? filas.find((f) => f.teamId === elegido)?.equipo : null;
+  let n = 0;
+  const num = () => ++n;
 
   return (
     <section className="abp-def min-w-0 space-y-4" aria-label={`El balón parado ${v}, equipo a equipo`}>
       <style>{CSS_TIPOS_ABP}</style>
       <div
+        ref={cabeceraRef}
         className={`min-w-0 rounded-2xl border border-white/10 px-4 py-4 sm:px-5 ${estilo === "moderno" ? "" : "bg-white/[0.02]"}`}
         style={estilo === "moderno" ? { background: `radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, ${ORO} 16%, transparent), transparent 55%), linear-gradient(135deg, rgb(var(--rmcf-ink-rgb) / 0.06), rgb(var(--rmcf-ink-rgb) / 0.015))` } : undefined}
       >
@@ -947,55 +1467,42 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
               {elegidoNombre ? ` · elegido: ${elegidoNombre}` : ""}
             </p>
           </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2" data-sin-captura>
             <SelectorEstilo />
             <SelectorModoEquipo />
+            <BotonImagen objetivo={cabeceraRef} nombre={`ABP ${v} - cifras del Castilla`} />
+            <button
+              type="button"
+              onClick={() => setAbiertas(todasAbiertas ? new Set() : new Set(SECCIONES))}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-[12px] text-white/75 hover:bg-white/[0.05]"
+            >
+              {todasAbiertas ? <ChevronsDownUp size={14} aria-hidden /> : <ChevronsUpDown size={14} aria-hidden />}
+              {todasAbiertas ? "Plegar todo" : "Desplegar todo"}
+            </button>
           </div>
-        </div>
-        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-          <Segmented
-            ariaLabel="Con qué equipos"
-            value={poblacion}
-            onChange={setPoblacion}
-            options={[
-              { key: "grupo", label: "Su grupo" },
-              { key: "todos", label: "Toda la categoría" },
-            ]}
-          />
-          <Segmented
-            ariaLabel="Total o por partido"
-            value={escala}
-            onChange={setEscala}
-            options={[
-              { key: "total", label: "Total" },
-              { key: "pp", label: "Por partido" },
-            ]}
-          />
-          <BotonPenaltis valor={penaltis} onChange={setPenaltis} />
-          <button
-            type="button"
-            onClick={() => setAbiertas(todasAbiertas ? new Set() : new Set(SECCIONES))}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-[12px] text-white/75 hover:bg-white/[0.05]"
-          >
-            {todasAbiertas ? <ChevronsDownUp size={14} aria-hidden /> : <ChevronsUpDown size={14} aria-hidden />}
-            {todasAbiertas ? "Plegar todo" : "Desplegar todo"}
-          </button>
         </div>
         <div className="mt-4">
           <Cabecera ctx={ctx} />
         </div>
+        <p className="mt-2 text-[10.5px] text-white/40">Opta · {pie}</p>
       </div>
 
-      <Seccion numero={1} titulo={`Goles ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" {...sec("goles")}>
+      <Seccion numero={num()} titulo="El Castilla, a favor y en contra" detalle="Lo que hace y lo que le hacen, frente a frente y con su puesto" {...sec("dosLados")}>
+        <CastillaDosLados ctx={ctx} />
+      </Seccion>
+      <Seccion numero={num()} titulo={`Goles ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" {...sec("goles")}>
         <BarrasPorTipo ctx={ctx} clave="goles" />
       </Seccion>
-      <Seccion numero={2} titulo={`Remates ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" {...sec("remates")}>
+      <Seccion numero={num()} titulo={`Remates ${v}`} detalle="Por equipo y por tipo de saque, con la mediana" {...sec("remates")}>
         <BarrasPorTipo ctx={ctx} clave="remates" />
       </Seccion>
-      <Seccion numero={3} titulo={`Goles esperados (xG) ${v}`} detalle="Lo que valen las ocasiones, por tipo de saque" {...sec("xg")}>
+      <Seccion numero={num()} titulo={`Goles esperados (xG) ${v}`} detalle="Lo que valen las ocasiones, por tipo de saque" {...sec("xg")}>
         <BarrasPorTipo ctx={ctx} clave="xG" />
       </Seccion>
-      <Seccion numero={4} titulo="Remates y goles, juntos" detalle="Un punto por equipo: cuántos remates y cuántos goles" {...sec("rematesGoles")}>
+      <Seccion numero={num()} titulo="Balance de la categoría" detalle="Lo que crea cada equipo frente a lo que concede, en un mapa" {...sec("balance")}>
+        <Balance ctx={ctx} />
+      </Seccion>
+      <Seccion numero={num()} titulo="Remates y goles, juntos" detalle="Un punto por equipo: cuántos remates y cuántos goles" {...sec("rematesGoles")}>
         <Dispersion
           ctx={ctx}
           x="remates"
@@ -1003,30 +1510,45 @@ export function AbpEquipoAEquipo({ lado }: { lado: LadoEq }) {
           rotulos={favor ? { bueno: "remata mucho y marca mucho", malo: "remata poco y marca poco" } : { bueno: "concede pocos remates y pocos goles", malo: "concede muchos remates y muchos goles" }}
         />
       </Seccion>
-      <Seccion numero={5} titulo="Goles frente a xG" detalle={favor ? "¿Marca lo que dicen sus ocasiones?" : "¿Encaja lo que valen las ocasiones que concede?"} {...sec("golesXg")}>
+      <Seccion numero={num()} titulo="Goles frente a xG" detalle={favor ? "¿Marca lo que dicen sus ocasiones?" : "¿Encaja lo que valen las ocasiones que concede?"} {...sec("golesXg")}>
         <Dispersion ctx={ctx} x="xG" y="goles" diagonal rotulos={{ bueno: "", malo: "" }} />
       </Seccion>
-      <Seccion numero={6} titulo="Del remate al gol" detalle="Remates, a puerta y goles de cada equipo, uno dentro de otro" {...sec("embudo")}>
+      <Seccion numero={num()} titulo="Del remate al gol" detalle="Remates, a puerta y goles de cada equipo, uno dentro de otro" {...sec("embudo")}>
         <Embudo ctx={ctx} />
       </Seccion>
-      <Seccion numero={7} titulo="Peligro de cada remate" detalle="xG por remate: desde dónde y cómo se remata" {...sec("peligro")}>
+      <Seccion numero={num()} titulo="Peligro de cada remate" detalle="xG por remate: desde dónde y cómo se remata" {...sec("peligro")}>
         <PeligroPorRemate ctx={ctx} />
       </Seccion>
-      <Seccion numero={8} titulo="Todo junto" detalle="Las ocho cifras de cada equipo, con el color de su percentil" {...sec("todo")}>
+      <Seccion numero={num()} titulo="Cuándo" detalle="Por cuartos de hora, frente a la mediana" {...sec("cuando")}>
+        <Cuando ctx={ctx} />
+      </Seccion>
+      <Seccion numero={num()} titulo="Desde dónde" detalle="Mapa de cada remate (pincha: vídeo) y reparto por zonas frente a la población" {...sec("donde")}>
+        <DesdeDonde ctx={ctx} />
+      </Seccion>
+      <Seccion numero={num()} titulo="Con qué se remata" detalle="Cabeza, pie derecho o izquierdo, y cuánto acaba en gol" {...sec("cuerpo")}>
+        <RepartoRemates ctx={ctx} cats={CATS_CUERPO} de={cuerpoDe} titulo={`Remates ${v}, por parte del cuerpo`} />
+      </Seccion>
+      <Seccion numero={num()} titulo="Según el marcador" detalle="Cómo iba el partido en cada remate" {...sec("marcador")}>
+        <RepartoRemates ctx={ctx} cats={CATS_MARCADOR(lado)} de={(r) => r.marcador} titulo={`Remates ${v}, por cómo iba el marcador`} />
+      </Seccion>
+      <Seccion numero={num()} titulo={favor ? "Quién remata" : "Quién nos remata"} detalle="Los jugadores con más xG, sus remates y sus goles" {...sec("quien")}>
+        <QuienRemata ctx={ctx} />
+      </Seccion>
+      <Seccion numero={num()} titulo="Todo junto" detalle="Las ocho cifras de cada equipo, con el color de su percentil" {...sec("todo")}>
         <TodoJunto ctx={ctx} />
       </Seccion>
-      <Seccion numero={9} titulo="Cara a cara" detalle="El Castilla y el próximo rival (o el equipo que pinches) frente a la mediana" {...sec("cara")}>
+      <Seccion numero={num()} titulo="Cara a cara" detalle="El Castilla y el próximo rival (o el equipo que pinches) frente a la mediana" {...sec("cara")}>
         <CaraACara ctx={ctx} />
       </Seccion>
-      <Seccion numero={10} titulo="Partido a partido" detalle={`xG, goles y remates ${v} en cada partido`} {...sec("partidos")}>
+      <Seccion numero={num()} titulo="Partido a partido" detalle={`xG, goles y remates ${v} en cada partido`} {...sec("partidos")}>
         <PartidoAPartido ctx={ctx} />
       </Seccion>
-      <Seccion numero={11} titulo="De qué saque sale" detalle="El reparto por tipo de saque: el Castilla frente a todos" {...sec("reparto")}>
+      <Seccion numero={num()} titulo="De qué saque sale" detalle="El reparto por tipo de saque: el Castilla frente a todos" {...sec("reparto")}>
         <Reparto ctx={ctx} />
       </Seccion>
 
       <p className="text-[11px] text-white/45">
-        Opta, evento a evento: cada remate con jugada de córner, falta lateral, falta directa, saque de banda o penalti. Los autogoles no son remates y no entran.
+        Opta, evento a evento: cada remate con jugada de córner, falta lateral, falta directa, saque de banda{filtros.penaltis === "con" ? " o penalti" : " (los penaltis, fuera salvo que se pidan arriba)"}. Los autogoles no son remates y no entran.
       </p>
     </section>
   );

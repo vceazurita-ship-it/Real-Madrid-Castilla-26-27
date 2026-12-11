@@ -21,10 +21,12 @@
 
 import Link from "next/link";
 import { useEnlaceClipOpta } from "@/hooks/useCortesOpta";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Database, FlaskConical, Info, Map as MapaIcono } from "lucide-react";
 
 import { AbpEquipoAEquipo } from "@/components/abp/AbpEquipoAEquipo";
+import { admiteRemate, BarraFiltrosAbp, filtraSaques, ProveedorFiltrosAbp, textoBanda, textoFiltros, useFiltrosAbp } from "@/components/abp/FiltrosAbpOpta";
+import { BotonImagen } from "@/components/data/visual/BotonImagen";
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
 import { ORDEN_ZONAS, zonaCaida } from "@/components/abp-lab/OptaAbpEventos";
 import { Panel, Segmented } from "@/components/abp/ui";
@@ -175,6 +177,7 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
   const [equiposT, partidosT] = docs;
   const ctx = useMemo(() => contextoDia(equiposT, partidosT, area, lado), [equiposT, partidosT, area, lado]);
   const [abierta, setAbierta] = useState("");
+  const foto = useRef<HTMLDivElement>(null);
 
   if (cargando) return <Cargando texto="Leyendo los datos de Opta de la categoría…" />;
   if (!ctx || !ctx.lineas.length) {
@@ -250,12 +253,20 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
   const hasta = hastaTexto(ctx.hasta);
 
   return (
+    <div ref={foto} className="min-w-0">
     <Panel
       title={area === "abp" ? (lado === "favor" ? "Opta · nuestro balón parado en la categoría" : "Opta · el balón parado que nos hacen, en la categoría") : lado === "favor" ? "Opta · nuestros saques de banda en la categoría" : "Opta · los saques de banda del rival, en la categoría"}
       subtitle={`${quien} en ${ctx.partidos} partidos frente a ${ctx.nGrupo ? `los ${ctx.nGrupo} equipos de su grupo y ` : ""}los ${ctx.nTotal} de Primera RFEF. El puesto va del mejor al peor${lado === "contra" ? " (aquí, menos es mejor)" : ""}; en las de volumen, del que más al que menos.`}
       icon={Database}
-      action={<AlLaboratorio />}
+      action={
+        <span className="flex flex-wrap items-center gap-2" data-sin-captura>
+          <AlLaboratorio />
+          <BotonImagen objetivo={foto} nombre={`Opta ${area === "abp" ? "ABP" : "banda"} ${lado === "favor" ? "a favor" : "en contra"} - en la categoria`} />
+        </span>
+      }
     >
+      {/* 11/12/2026: son las cifras de temporada que da Opta por equipo; los filtros de arriba no las cambian. */}
+      <p className="mb-3 text-[11px] text-white/45">Cifras de temporada de Opta por equipo: los filtros de arriba no las cambian (sí todo lo de debajo).</p>
       {mejor && peor && mejor !== peor && (
         <div className="mb-4 space-y-1 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[13px] leading-relaxed text-white/85">
           <p>
@@ -323,6 +334,7 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
         Fuente: Opta{hasta ? ` · ${hasta}` : ""}.{area === "abp" ? " Goles en la temporada; el resto, por partido o en porcentaje." : ""}
       </Fuente>
     </Panel>
+    </div>
   );
 }
 
@@ -404,13 +416,30 @@ function TablaLanzadores({ ss, lado, max = 8 }: { ss: Saque[]; lado: LadoDia; ma
 type TipoAbp = "corner" | "falta";
 
 function SaquesAbp({ lado }: { lado: LadoDia }) {
-  const { saques, remates, equipos, cargando } = useSaquesOpta();
+  const { saques: todosSaques, remates: todosRemates, equipos, cargando } = useSaquesOpta();
   /* 18/11/2026: nuestro corte de B2 si está; si no, ProVision en ese segundo. */
   const clip = useEnlaceClipOpta();
-  const [tipo, setTipo] = useState<TipoAbp>("corner");
+  const [tipoElegido, setTipo] = useState<TipoAbp>("corner");
+  /* 11/12/2026: los filtros comunes de la pestaña (partidos, parte, marcador, saques y remate). */
+  const { f: filtros } = useFiltrosAbp();
+  const fotoSaques = useRef<HTMLDivElement>(null);
+  const fotoRemates = useRef<HTMLDivElement>(null);
+  const saques = useMemo(() => filtraSaques(todosSaques, filtros, lado), [todosSaques, filtros, lado]);
+  const remates = useMemo(() => {
+    const ok = admiteRemate(filtros);
+    const partidos = new Set(saques.map((s) => s.partido));
+    return todosRemates.filter((r) => ok(r) && partidos.has(r.partido));
+  }, [todosRemates, saques, filtros]);
 
   if (cargando) return <Cargando texto="Leyendo cada córner y falta de la categoría…" alto="h-64" />;
-  if (!saques.length) return null;
+  if (!todosSaques.length) return null;
+  const tiposVisibles = ([
+    { key: "corner", label: "Córners" },
+    { key: "falta", label: "Faltas al área" },
+  ] as const).filter((o) => filtros.saques.includes(o.key));
+  if (!tiposVisibles.length) return <p className="text-sm text-white/60">Elige córner o falta lateral en los filtros de arriba para ver cada saque.</p>;
+  const tipo: TipoAbp = tiposVisibles.some((o) => o.key === tipoElegido) ? tipoElegido : tiposVisibles[0].key;
+  const pie = `Opta · ${textoFiltros(filtros)}`;
 
   const delTipo = saques.filter((s) => (tipo === "corner" ? s.abp === "corner" : esFaltaAlArea(s)));
   const nuestros = deEquipo(delTipo, CASTILLA_OPTA, lado);
@@ -432,22 +461,17 @@ function SaquesAbp({ lado }: { lado: LadoDia }) {
   return (
     <div className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Segmented
-          ariaLabel="Qué saque"
-          options={[
-            { key: "corner", label: "Córners" },
-            { key: "falta", label: "Faltas al área" },
-          ]}
-          value={tipo}
-          onChange={setTipo}
-        />
+        {tiposVisibles.length > 1 && <Segmented ariaLabel="Qué saque" options={[...tiposVisibles]} value={tipo} onChange={setTipo} />}
         <AlLaboratorio />
       </div>
 
       {r.n === 0 ? (
         <p className="text-sm text-white/60">{favor ? `El Castilla no ha sacado ${nombreTipo} esta temporada.` : `No le han sacado ${nombreTipo} al Castilla esta temporada.`}</p>
       ) : (
-        <>
+        <div ref={fotoSaques} className="min-w-0">
+          <div className="mb-2 flex justify-end" data-sin-captura>
+            <BotonImagen objetivo={fotoSaques} nombre={`${favor ? "Nuestros" : "Sus"} ${nombreTipo} - donde caen`} />
+          </div>
           <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Cifra rotulo={favor ? "Saques" : "Nos sacan"} valor={String(r.n)} detalle={jugados.n ? `${coma(r.n / jugados.n, 2)} por partido en ${jugados.n} partidos` : undefined} />
             <Cifra rotulo={`Acaban en remate${favor ? "" : " suyo"}`} valor={remate.valor} detalle={remate.detalle} tono={remate.tono} />
@@ -515,11 +539,16 @@ function SaquesAbp({ lado }: { lado: LadoDia }) {
               <TablaLanzadores ss={nuestros} lado={lado} />
             </div>
           </div>
-        </>
+          <p className="mt-3 text-[10.5px] text-white/40">{pie}</p>
+        </div>
       )}
 
       {susRemates.length > 0 && (
-        <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <div ref={fotoRemates} className="mt-6 min-w-0">
+        <div className="mb-2 flex justify-end" data-sin-captura>
+          <BotonImagen objetivo={fotoRemates} nombre={`${favor ? "Nuestros" : "Sus"} remates de ${tipo === "corner" ? "corner" : "falta"}`} />
+        </div>
+        <div className="grid gap-5 lg:grid-cols-2">
           <div className="min-w-0">
             <h3 className="mb-1 text-[13px] font-semibold text-white">
               {favor ? "Nuestros remates" : "Sus remates"} de {tipo === "corner" ? "córner" : "falta"}: {susRemates.length}
@@ -580,6 +609,8 @@ function SaquesAbp({ lado }: { lado: LadoDia }) {
             </table>
           </div>
         </div>
+        <p className="mt-3 text-[10.5px] text-white/40">{pie}</p>
+        </div>
       )}
 
       <Fuente>
@@ -593,8 +624,12 @@ function SaquesAbp({ lado }: { lado: LadoDia }) {
 /* ---------------- Saque de banda ---------------- */
 
 function SaquesBanda({ lado }: { lado: LadoDia }) {
-  const { saques, equipos, cargando } = useSaquesOpta();
+  const { saques: todosSaques, equipos, cargando } = useSaquesOpta();
   const clip = useEnlaceClipOpta();
+  /* 11/12/2026: los filtros comunes (partidos, parte, marcador) e imagen de cada bloque. */
+  const { f: filtros } = useFiltrosAbp();
+  const saques = useMemo(() => filtraSaques(todosSaques, filtros, lado), [todosSaques, filtros, lado]);
+  const foto = useRef<HTMLDivElement>(null);
 
   if (cargando) return <Cargando texto="Leyendo cada saque de banda de la categoría…" alto="h-64" />;
   if (!saques.length) return null;
@@ -624,7 +659,10 @@ function SaquesBanda({ lado }: { lado: LadoDia }) {
   };
 
   return (
-    <div className="min-w-0">
+    <div ref={foto} className="min-w-0">
+      <div className="mb-2 flex justify-end" data-sin-captura>
+        <BotonImagen objetivo={foto} nombre={`Saques de banda ${favor ? "a favor" : "en contra"} - Opta`} />
+      </div>
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Cifra rotulo={favor ? "Saques de banda" : "Saques del rival"} valor={String(r.n)} detalle={jugados.n ? `${coma(r.n / jugados.n)} por partido en ${jugados.n} partidos` : undefined} />
         <Cifra rotulo={favor ? "Llegan a un compañero" : "Llegan a uno de los suyos"} valor={llegan.valor} detalle={llegan.detalle} tono={llegan.tono} />
@@ -700,7 +738,7 @@ function SaquesBanda({ lado }: { lado: LadoDia }) {
       </div>
 
       <Fuente>
-        Fuente: Opta{hasta ? ` · ${hasta}` : ""}. «Acaba en remate» es en la misma jugada (la secuencia de Opta): también cuenta el remate que llega tras varios pases.
+        Fuente: Opta{hasta ? ` · ${hasta}` : ""} · {textoBanda(filtros)}. «Acaba en remate» es en la misma jugada (la secuencia de Opta): también cuenta el remate que llega tras varios pases.
       </Fuente>
     </div>
   );
@@ -712,8 +750,11 @@ function SaquesBanda({ lado }: { lado: LadoDia }) {
 
 /** La pestaña «Categoría · Opta» de ABP ofensivo (favor) y defensivo (contra). */
 export function OptaAbpDia({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja | null }) {
+  /* 11/12/2026: un solo juego de filtros para toda la pestaña (sin penaltis por defecto). */
   return (
+    <ProveedorFiltrosAbp>
     <div className="space-y-5">
+      <BarraFiltrosAbp lado={lado} />
       <ContextoOpta area="abp" lado={lado} hoja={hoja} />
       {/* 10/12/2026: goles, remates y xG de cada equipo de la categoría, en once visualizaciones plegables. */}
       <AbpEquipoAEquipo lado={lado} />
@@ -724,6 +765,7 @@ export function OptaAbpDia({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja | n
         <SaquesAbp lado={lado} />
       </Plegado>
     </div>
+    </ProveedorFiltrosAbp>
   );
 }
 
@@ -760,7 +802,9 @@ export function NotaBasesBanda({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja
 
 export function OptaBandaDia({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja | null }) {
   return (
+    <ProveedorFiltrosAbp>
     <div className="space-y-5">
+      <BarraFiltrosAbp lado={lado} modo="banda" />
       <ContextoOpta area="banda" lado={lado} hoja={hoja} />
       <Plegado
         titulo={lado === "favor" ? "Cada saque de banda de la temporada" : "Cada saque de banda del rival"}
@@ -769,5 +813,6 @@ export function OptaBandaDia({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja |
         <SaquesBanda lado={lado} />
       </Plegado>
     </div>
+    </ProveedorFiltrosAbp>
   );
 }
