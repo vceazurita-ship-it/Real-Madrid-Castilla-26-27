@@ -7720,6 +7720,18 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, noche): la mesa de Hudl, portadas y «Cómo jugarle»",
+        filas: [
+          { que: "El proceso", es: "Mandas a Hudl una lista «RIVAL - JUGADOR» con sus clips de Wyscout y la app hace el resto: la corta (cada clip con 8 s de margen), la monta en un vídeo como los de Opta y la deja lista para revisar, editar, subir a YouTube y descargar. Cada noche, o al momento con «Pedir a Hudl»", cuenta: "scripts/hudl-clips-rival.mjs (corta) y scripts/hudl-montaje.mjs (monta) en el ordenador del club" },
+          { que: "Tu mesa de Hudl", es: "Arriba de «Listas de Hudl», todas las listas de todos los rivales: cuántas hay en cada paso (mandada, cortada, montada, en YouTube), cada lista con su barra de cuatro tramos y su estado («Cortados 6 de 10», «Vídeo montado», «No se montó: …») y «Abrir», que lleva a su rival. Lo que está en marcha o falla sale primero", cuenta: "components/laboratorio/MesaHudl.tsx; el paso sale de lib/hudl-clips.ts (pasoDeLista)" },
+          { que: "Lo que no entra", es: "Si en los últimos 30 días mandaste a Hudl una lista o un vídeo corto cuyo título no se lee como «RIVAL - JUGADOR» (o una «Wyscout Playlist» con clips de varios jugadores), sale en amarillo con el porqué y cómo arreglarlo. Lo nuestro (Castilla, Real Madrid) no se apunta", cuenta: "Lo apunta la pasada de Hudl en el documento hudl:clips-rival (sinLeer)" },
+          { que: "Portada del vídeo", es: "Cada vídeo sale con su portada (escudo, nombre, clips y duración) en vez de un recuadro negro, y se ve al pulsar ▶. Si no carga, lo dice: si es el tope diario de Backblaze, vuelve a la 1:00", cuenta: "La portada se dibuja en la página, sin pedir nada a Backblaze" },
+          { que: "Cómo jugarle", es: "Bajo los rasgos de cada jugador, una orden para el cuerpo técnico sacada del rasgo con más peso que da para una («Que no remate cómodo: zurda, frontal…», «Atacarle en el uno contra uno por su banda»), con el rasgo del que sale. Si ningún rasgo da para una orden, no sale", cuenta: "lib/clips-consigna.ts (comoJugarle)" },
+          { que: "Más limpio", es: "De los rasgos se ven los dos primeros («Ver N rasgos más» despliega el resto); el nombre del jugador lleva a la plantilla de su equipo; en cada clip, el rival con nombre que se entiende («Jaén», «Majadahonda», «At. Madrileño»)" },
+          { que: "Menos gasto de Backblaze", es: "El montaje usa la copia del clip que acaba de bajar en vez de volver a pedirla a Backblaze: así no se come el tope diario de bajada, que el 11/12 dejó los vídeos sin verse" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026): subsección «Listas de Hudl»",
         filas: [
           { que: "Dónde está", es: "Debajo de las pestañas de los rivales hay dos subsecciones: «Vídeos de Opta» (lo de siempre) y «Listas de Hudl» (con cuántas listas tiene ese rival). Un rival que sólo tiene listas de Hudl también sale en las pestañas", cuenta: "app/laboratorio/jugadores-rival/page.tsx (?vista=hudl) y components/laboratorio/ClipsHudlRival.tsx; las listas del rival salen de hudl:clips-rival (lib/hudl-clips.ts, listasDelEquipo)" },

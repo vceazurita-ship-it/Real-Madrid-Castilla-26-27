@@ -22,6 +22,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, Download, Film, Loader2, Scissors } from "lucide-react";
 
 import { EditorClips, type VistaClips } from "@/components/laboratorio/EditorClips";
+import { MesaHudl } from "@/components/laboratorio/MesaHudl";
+import { VideoConPortada } from "@/components/laboratorio/VideoConPortada";
+import { equipoCorto } from "@/lib/clips-consigna";
 import { SubirYoutubeRival } from "@/components/laboratorio/SubirYoutubeRival";
 import { aqui, BotonPedir, descargaZip, pesoDe } from "@/components/rivals/ClipsDeHudl";
 import { aviso } from "@/lib/avisos";
@@ -119,9 +122,17 @@ function TarjetaLista({
 
       {m?.url ? (
         <>
-          <div className="relative mx-4 mt-3 overflow-hidden rounded-xl border border-white/10 bg-black">
-            <video ref={video} src={enLaWeb(m.url)} controls preload="metadata" playsInline className="aspect-video w-full" onTimeUpdate={alAvanzar} />
-          </div>
+          <VideoConPortada
+            src={enLaWeb(m.url)}
+            videoRef={video}
+            onTimeUpdate={alAvanzar}
+            nombre={nombre}
+            detalle={`${lista.rival} · lista de Hudl`}
+            escudo={escudo}
+            clips={cortes.length}
+            segundos={m.segundos}
+            acento={colorDe(cortes[0]?.fortaleza ?? lista.titulo)}
+          />
           <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4">
             <button type="button" onClick={onEditar} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[12.5px] font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
               <Scissors className="h-4 w-4" /> Editar clips
@@ -176,7 +187,7 @@ function TarjetaLista({
                   <span className="h-2 w-2 rounded-full" style={{ background: colorDe(c.fortaleza) }} />
                   {c.titulo || c.que}
                   {c.fecha ? ` · ${fechaCorta(c.fecha)}` : ""}
-                  <span className="text-white/40">{c.rival ? c.rival.split(" ")[0] : ""}</span>
+                  <span className="text-white/40">{c.rival ? equipoCorto(c.rival) : ""}</span>
                 </button>
               </li>
             ))}
@@ -204,7 +215,20 @@ function TarjetaLista({
 }
 
 /** La subsección entera para el rival elegido. */
-export function ClipsHudlRival({ equipo, docHudl, escudo }: { equipo: string; docHudl: DocHudlClips | null; escudo: string | null }) {
+export function ClipsHudlRival({
+  equipo,
+  docHudl,
+  escudo,
+  onAbrir,
+  escudoDe,
+}: {
+  equipo: string;
+  docHudl: DocHudlClips | null;
+  escudo: string | null;
+  /** La mesa de Hudl (11/12/2026): lleva a la pestaña del rival de esa lista. */
+  onAbrir: (rival: string) => void;
+  escudoDe: (equipo: string) => string | null;
+}) {
   const [doc, setDoc] = useState<DocHudlMontaje | null>(null);
   const [error, setError] = useState("");
   const [ediciones, setEdiciones] = useState<DocEdicionClips>({ jugadores: {} });
@@ -260,17 +284,23 @@ export function ClipsHudlRival({ equipo, docHudl, escudo }: { equipo: string; do
     return { completo: enLaWeb(abierta.url), tramos };
   }, [abierta]);
 
+  const mesa = <MesaHudl docHudl={docHudl} montaje={doc} ediciones={ediciones} rivalElegido={equipo} onAbrir={onAbrir} escudoDe={escudoDe} />;
+
   if (!listas.length) {
     return (
-      <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
-        Deja en Hudl una lista titulada «RIVAL - JUGADOR» (por ejemplo «ZARAGOZA - JARDI») con sus clips de Wyscout: se baja sola cada noche o con «Pedir a Hudl», y aquí sale montada.
+      <>
+      {mesa}
+      <p id="clips-hudl-rival" className="scroll-mt-20 mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
+        De {equipo} todavía no hay listas en Hudl. Crea una titulada «RIVAL - JUGADOR» (por ejemplo «ZARAGOZA - JARDI») con sus clips de Wyscout: se corta y se monta sola cada noche o al pulsar «Pedir a Hudl».
       </p>
+      </>
     );
   }
 
   return (
     <>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/55">
+      {mesa}
+      <div id="clips-hudl-rival" className="mt-5 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/55">
         <span className="inline-flex items-center gap-1.5">
           <Film className="h-3.5 w-3.5" /> {listas.length} {listas.length === 1 ? "lista" : "listas"} de Hudl · {listas.reduce((s, l) => s + l.clips.length, 0)} clips
         </span>

@@ -457,6 +457,7 @@ async function main() {
       buscador: ["experto-futbol", "experto-analisis", "experto-marketing"],
       semana1: ["experto-futbol", "experto-analisis", "experto-marketing"],
       semana2: ["experto-futbol", "experto-analisis", "experto-marketing"],
+      semana3: ["experto-futbol", "experto-analisis", "experto-marketing"],
       informecond: ["experto-futbol", "experto-analisis", "experto-marketing"],
       buscadormenu: ["experto-futbol", "experto-analisis", "experto-marketing"],
     };

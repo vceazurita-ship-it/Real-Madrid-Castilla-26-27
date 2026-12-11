@@ -69,6 +69,8 @@ const GRUPOS = {
   /* 08/12/2026: el buscador del menú (Ctrl+K). Sin captura automática: las capturas y la salida del intérprete se dejan a mano en la carpeta. */
   buscadormenu: ["buscador del menú (Ctrl+K) en cualquier pantalla: paleta, respuesta, destino y bajada al bloque"],
   semana2: ["/quiniela", "/directo", "/rivals", "/individual", "/ratings"],
+  /* 11/12/2026: lo nuevo de la semana del 07 al 11/12 (ABP y banda con Opta, balón parado equipo a equipo, clips del rival con las listas de Hudl, informe de ABP). */
+  semana3: ["/setpieces?vista=opta", "/setpieces_def?vista=opta", "/throw-ins?vista=opta", "/data-analisis?area=abpOpta", "/laboratorio/jugadores-rival", "/abp-informe"],
   mejora: ["/individual (ficha → pestaña Área de mejora)", "/data-analisis?area=equipo (mapa «Progresar y pisar área»)"],
   ficha: ["/individual (ficha completa del jugador: Perfil, Seguimiento, Valoraciones, Área de mejora, Tendencia, Opta, Vídeos e Informe; captura propia scripts/agentes/captura-ficha.cjs)"],
 };

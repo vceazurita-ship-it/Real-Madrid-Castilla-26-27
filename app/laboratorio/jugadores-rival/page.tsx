@@ -63,6 +63,8 @@ import { claveCorte, faltaMarcar, listaDeTrabajo, montajePendiente, normalizaDoc
 import { cortesBaseJugador, minutoDe, type ClipsJugador, type CorteJugador, type DocClipsJugador } from "@/lib/opta-clips-jugador";
 import { BotonPedir, useDocHudl } from "@/components/rivals/ClipsDeHudl";
 import { ClipsHudlRival } from "@/components/laboratorio/ClipsHudlRival";
+import { VideoConPortada } from "@/components/laboratorio/VideoConPortada";
+import { comoJugarle, equipoCorto } from "@/lib/clips-consigna";
 import { usePestanaUrl } from "@/components/analisis/Pestanas";
 import { esDelEquipo, listasDelEquipo, listasDelJugador, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
 import { desnuda } from "@/lib/rivals/youtube-listas";
@@ -128,12 +130,10 @@ const nombreHudl = (v: VideoConId) => {
 };
 
 /** El vídeo de Hudl (versión 2): el vídeo y su subida al canal. */
-function VideoVersion2({ v, nombre, equipo, subido, onSubido }: { v: VideoConId; nombre: string; equipo: string; subido?: SubidaYoutube; onSubido: (s: Omit<SubidaYoutube, "en">) => void }) {
+function VideoVersion2({ v, nombre, equipo, escudo, subido, onSubido }: { v: VideoConId; nombre: string; equipo: string; escudo?: string | null; subido?: SubidaYoutube; onSubido: (s: Omit<SubidaYoutube, "en">) => void }) {
   return (
     <>
-      <div className="relative mx-4 mt-3 overflow-hidden rounded-xl border border-white/10 bg-black">
-        <video src={enLaWeb(v.url ?? "")} controls preload="metadata" playsInline className="aspect-video w-full" />
-      </div>
+      <VideoConPortada src={enLaWeb(v.url ?? "")} nombre={nombre} detalle={`${equipo} · versión 2 · Hudl`} escudo={escudo} segundos={v.segundos} />
       <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4 pb-4">
         {v.ruta && <SubirYoutubeRival nombre={nombre} equipo={equipo} ruta={v.ruta} segundos={v.segundos} subido={subido} onSubido={onSubido} />}
         <span className="text-[11.5px] text-white/55">
@@ -156,7 +156,7 @@ function TarjetaSoloHudl({ v, equipo, escudo, subido, onSubido }: { v: VideoConI
         </div>
         {v.segundos ? <span className="ml-auto shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] tabular-nums text-white/70">{duracion(v.segundos)}</span> : null}
       </header>
-      <VideoVersion2 v={v} nombre={nombreHudl(v)} equipo={equipo} subido={subido} onSubido={onSubido} />
+      <VideoVersion2 v={v} nombre={nombreHudl(v)} equipo={equipo} escudo={escudo} subido={subido} onSubido={onSubido} />
     </article>
   );
 }
@@ -215,6 +215,8 @@ function Tarjeta({
 
   const enVideo = j.fortalezas.filter((f) => f.enVideo);
   const rasgos = j.rasgos ?? [];
+  const [todosRasgos, setTodosRasgos] = useState(false);
+  const consigna = useMemo(() => comoJugarle(rasgos), [rasgos]);
 
   return (
     <article className="group relative min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.015] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)]">
@@ -223,7 +225,11 @@ function Tarjeta({
       <header className="relative flex items-center gap-3 px-4 pt-4">
         {escudo ? <img src={escudo} alt="" className="h-9 w-9 shrink-0 object-contain" /> : null}
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-black tracking-tight text-white">{j.nombre}</h3>
+          <h3 className="truncate text-lg font-black tracking-tight text-white">
+            <a href={`/rivals?equipo=${encodeURIComponent(j.equipo)}`} className="hover:underline" title={`Plantilla de ${j.equipo}`}>
+              {j.nombre}
+            </a>
+          </h3>
           <p className="text-[12px] text-white/55">
             {j.puesto}
             {j.rol && j.rol.toLowerCase() !== j.puesto.toLowerCase() ? ` · últimamente ${j.rol.toLowerCase()}` : ""}
@@ -258,7 +264,7 @@ function Tarjeta({
         <section className="relative mx-4 mt-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
           <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">Rasgos de su puesto{j.rol ? ` · ${j.rol.toLowerCase()}` : ""} · últimos 5 partidos</h4>
           <ul className="mt-2 space-y-2">
-            {rasgos.map((r) => (
+            {(todosRasgos ? rasgos : rasgos.slice(0, 2)).map((r) => (
               <li key={r.clave} className="text-[12px] leading-snug">
                 <span className="flex items-center gap-1.5 font-semibold text-white">
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color(r.clave), opacity: r.enVideo ? 1 : 0.35 }} />
@@ -274,7 +280,20 @@ function Tarjeta({
               </li>
             ))}
           </ul>
+          {rasgos.length > 2 && (
+            <button type="button" onClick={() => setTodosRasgos((t) => !t)} aria-expanded={todosRasgos} className="mt-1.5 inline-flex min-h-8 items-center text-[11.5px] font-semibold text-white/60 hover:text-white">
+              {todosRasgos ? "Ver menos" : `Ver ${rasgos.length - 2} rasgos más`}
+            </button>
+          )}
         </section>
+      )}
+
+      {/* La orden para el cuerpo técnico (11/12/2026): sale del rasgo con más peso que da para una. */}
+      {consigna && (
+        <p className="relative mx-4 mt-3 rounded-xl border px-3 py-2 text-[12.5px] leading-snug text-white" style={{ borderColor: "color-mix(in srgb, #C8A96B 45%, transparent)", background: "color-mix(in srgb, #C8A96B 9%, transparent)" }}>
+          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#E2CB94]">Cómo jugarle</span>
+          {consigna.texto}.<span className="ml-1 text-[11px] text-white/45">De «{consigna.de}».</span>
+        </p>
       )}
 
       {/* Versión 1 (Opta, montada por la app) y versión 2 (el vídeo del analista en Hudl). */}
@@ -297,12 +316,20 @@ function Tarjeta({
       )}
 
       {version === 2 && v2 ? (
-        <VideoVersion2 v={v2} nombre={j.nombre} equipo={j.equipo} subido={subidoV2} onSubido={onSubidoV2} />
+        <VideoVersion2 v={v2} nombre={j.nombre} equipo={j.equipo} escudo={escudo} subido={subidoV2} onSubido={onSubidoV2} />
       ) : j.url ? (
         <>
-          <div className="relative mx-4 mt-3 overflow-hidden rounded-xl border border-white/10 bg-black">
-            <video ref={video} src={j.url.replace(/^https?:\/\/[^/]+/, "")} controls preload="metadata" playsInline className="aspect-video w-full" onTimeUpdate={alAvanzar} />
-          </div>
+          <VideoConPortada
+            src={j.url.replace(/^https?:\/\/[^/]+/, "")}
+            videoRef={video}
+            onTimeUpdate={alAvanzar}
+            nombre={j.nombre}
+            detalle={`${j.equipo} · ${j.rol || j.puesto}`}
+            escudo={escudo}
+            clips={cortes.length}
+            segundos={j.segundos}
+            acento={color(enVideo[0]?.clave ?? "")}
+          />
           {/* Editar el vídeo por clips y subirlo al canal (29/11/2026). */}
           <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4">
             <button type="button" onClick={onEditar} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[12.5px] font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
@@ -350,7 +377,7 @@ function Tarjeta({
                 >
                   <span className="h-2 w-2 rounded-full" style={{ background: color(c.fortaleza) }} />
                   {frase(c.que) || capitulos.find((k) => i >= k.desde && i < k.desde + k.cortes)?.titulo} · {minutoDe(c.segundo)}
-                  <span className="text-white/40">{c.rival ? c.rival.split(" ")[0] : ""}</span>
+                  <span className="text-white/40">{c.rival ? equipoCorto(c.rival) : ""}</span>
                 </button>
               </li>
             ))}
@@ -530,7 +557,18 @@ export default function JugadoresRivalPage() {
                 </div>
 
                 {vista === "hudl" ? (
-                  <ClipsHudlRival key={elegido.nombre} equipo={elegido.nombre} docHudl={docHudl} escudo={escudoDe(elegido.nombre)} />
+                  <ClipsHudlRival
+                    key={elegido.nombre}
+                    equipo={elegido.nombre}
+                    docHudl={docHudl}
+                    escudo={escudoDe(elegido.nombre)}
+                    escudoDe={escudoDe}
+                    onAbrir={(rival) => {
+                      const e = equipos.find((x) => esDelEquipo({ rival }, x.nombre));
+                      if (e) setEquipo(e.teamId);
+                      document.getElementById("clips-hudl-rival")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                  />
                 ) : (
                 <>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/55">

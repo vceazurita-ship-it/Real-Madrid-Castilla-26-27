@@ -30,6 +30,7 @@
  * Termina con «RESUMEN: …». Códigos: 0 bien · 8 el Chrome del club está
  * ocupado o Hudl no tiene la sesión (se sigue en la próxima pasada) · 1 fallo.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -338,6 +339,42 @@ try {
 
   console.log(`${items.length} elementos en la biblioteca; ${listas.length} listas de jugador rival. Próximos rivales: ${proximos.join(", ") || "—"}.`);
 
+  /*
+  | MANDADO A HUDL Y SIN ENTRAR (11/12/2026): las listas de los últimos 30 días
+  | que no se leen como de un jugador rival, y los vídeos cortos (≤ 20 min) cuyo
+  | título no se lee, con el porqué y cómo arreglarlo. Clips rival lo enseña.
+  | Lo nuestro («Castilla», «Real Madrid», «RM») no se apunta: no es de rivales.
+  */
+  if (!SOLO) {
+    const dentro = new Set(listas.map((l) => l.id));
+    const reciente = (x) => Date.now() - Date.parse(x.updatedAt ?? x.uploadedAt ?? x.createdAt ?? 0) < 30 * 864e5;
+    const nuestro = (t) => /castilla|real madrid|\bRM\b/i.test(String(t));
+    const sinLeer = [];
+    for (const x of items) {
+      if (!x || x.deletedAt || !reciente(x) || nuestro(x.title)) continue;
+      const en = String(x.updatedAt ?? x.uploadedAt ?? x.createdAt ?? "") || undefined;
+      if (x.__typename === "PlaylistItem" && !dentro.has(x.id)) {
+        const sinNombre = /wyscout|playlist|lista/i.test(String(x.title));
+        sinLeer.push({
+          id: x.id,
+          titulo: String(x.title ?? "").trim(),
+          tipo: "lista",
+          en,
+          clips: Number(x.clipCount) || 0,
+          por: sinNombre ? "Lista sin nombre: sus clips no son de un solo jugador de un mismo rival" : "El título no se lee como «RIVAL - JUGADOR»",
+          consejo: "Ponle de título «RIVAL - JUGADOR» (por ejemplo «ZARAGOZA - JARDI» o «ZARAGOZA - 10 JARDI») y vuelve a pedirlo",
+        });
+      } else if (x.__typename === "VideoItem" && (!x.status || x.status === "Ready")) {
+        const seg = Number(x.durationMs) / 1000;
+        if (seg > 0 && seg <= MAX_SEGUNDOS_VIDEO_JUGADOR && !leeTituloVideo(x.title))
+          sinLeer.push({ id: x.id, titulo: String(x.title ?? "").trim(), tipo: "video", en, por: "Vídeo corto cuyo título no se lee como «RIVAL - JUGADOR»", consejo: "Si es de un jugador rival, ponle «RIVAL - JUGADOR» de título" });
+      }
+    }
+    doc.sinLeer = sinLeer.sort((a, b) => String(b.en ?? "").localeCompare(String(a.en ?? ""))).slice(0, 15);
+    doc.revisadoEn = new Date().toISOString();
+    if (doc.sinLeer.length) console.log(`Sin entrar: ${doc.sinLeer.map((s) => `«${s.titulo}» (${s.por})`).join(" · ")}`);
+  }
+
   /* El catálogo entero primero: la app sabe qué hay en Hudl aunque aún no esté bajado. */
   for (const l of listas) {
     const ya = doc.listas[l.id];
@@ -432,6 +469,7 @@ try {
 
         const datos = fs.readFileSync(fichero);
         const url = await b2.sube(`hudl/clips/${interno(l.id)}/${interno(c.id)}.mp4`, datos, "video/mp4");
+        aLaCopiaDelMontaje(`hudl/clips/${interno(l.id)}/${interno(c.id)}.mp4`, datos);
 
         fs.rmSync(fichero, { force: true });
         const bruto = BRUTOS ? await bajaBruto(c, l).catch(() => null) : null;
@@ -673,8 +711,25 @@ async function bajaBruto(c, l) {
   const rutaB2 = `privado/hudl-bruto/${interno(l.id)}/${interno(c.id)}.mp4`;
 
   await b2.sube(rutaB2, datos, "video/mp4");
+  aLaCopiaDelMontaje(rutaB2, datos);
 
   return { ruta: rutaB2, antes, despues: Math.max(0, Math.round(((real ?? antes + dura / 1000 + MARGEN) - antes - dura / 1000) * 10) / 10), bytes: datos.length };
+}
+
+/*
+| 11/12/2026: el montaje (scripts/hudl-montaje.mjs, función local) volvía a
+| bajar de B2 lo que se acababa de subir, y eso gasta el tope diario de bajada
+| de B2 (se agotó el 11/12 y los vídeos dejaron de verse en la app). El clip se
+| deja en SU copia local, con la misma clave (sha1 de la ruta de B2).
+*/
+function aLaCopiaDelMontaje(ruta, datos) {
+  try {
+    const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".cache", "hudl-montaje");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, crypto.createHash("sha1").update(ruta).digest("hex").slice(0, 20) + ".mp4"), datos);
+  } catch {
+    /* sin copia, el montaje la baja de B2 como antes */
+  }
 }
 
 async function duracionDe(fichero) {

@@ -93,7 +93,27 @@ export type VideoConId = VideoHudl & { id: string };
 /** Más largo que esto es un partido, no el vídeo de un jugador. */
 export const MAX_SEGUNDOS_VIDEO_JUGADOR = 20 * 60;
 
-export type DocHudlClips = { listas: Record<string, ListaHudl>; videos?: Record<string, VideoHudl>; actualizado?: string };
+/**
+ * LO QUE EL ANALISTA MANDA A HUDL Y NO ENTRA (11/12/2026).
+ *
+ * El analista: «el proceso va a ser: yo lo mando a Hudl y desde ahí lo hacemos
+ * clipeado». Si una lista o un vídeo de los últimos días no se lee como de un
+ * jugador rival, la pasada lo apunta aquí con el porqué y cómo arreglarlo, y
+ * Clips rival lo enseña («Mandado a Hudl y sin entrar»): antes sólo se veía con
+ * `--ver-videos` en el ordenador del club.
+ */
+export type SinLeerHudl = {
+  id: string;
+  titulo: string;
+  tipo: "lista" | "video";
+  /** Cuándo se tocó en Hudl. */
+  en?: string;
+  clips?: number;
+  por: string;
+  consejo?: string;
+};
+
+export type DocHudlClips = { listas: Record<string, ListaHudl>; videos?: Record<string, VideoHudl>; sinLeer?: SinLeerHudl[]; revisadoEn?: string; actualizado?: string };
 
 /* Lo que va detrás del guion: «23», «FLAKUS», «23 FLAKUS», «MANU JUSTO», «A. YOLDI». */
 /* «0. UREÑA» (11/12/2026): el dorsal puede llevar punto; el 0 no es dorsal. */
@@ -270,5 +290,32 @@ export function normalizaDocHudl(valor: unknown): DocHudlClips {
 
   for (const [id, v] of Object.entries((valor as DocHudlClips).videos ?? {})) if (v && typeof v === "object" && v.titulo && v.rival) videos[id] = { ...v, segundos: Number(v.segundos) || 0 };
 
-  return { listas: limpias, videos, actualizado: (valor as DocHudlClips).actualizado };
+  const sinLeer = Array.isArray((valor as DocHudlClips).sinLeer) ? (valor as DocHudlClips).sinLeer!.filter((s) => s && typeof s === "object" && s.id && s.titulo && s.por) : [];
+  const revisadoEn = (valor as DocHudlClips).revisadoEn;
+
+  return { listas: limpias, videos, sinLeer, ...(typeof revisadoEn === "string" ? { revisadoEn } : {}), actualizado: (valor as DocHudlClips).actualizado };
+}
+
+/*
+| EL CAMINO DE CADA LISTA (11/12/2026): mandada a Hudl → cortada (clips con
+| margen en B2) → montada (un vídeo como los de Opta) → en YouTube. Puro, para
+| la mesa de Clips rival y sus pruebas.
+*/
+export type PasoHudl = { paso: 1 | 2 | 3 | 4; texto: string; tono: "espera" | "marcha" | "bien" | "mal" };
+
+export function pasoDeLista(
+  l: Pick<ListaHudl, "enHudl" | "clips">,
+  montaje: { url?: string; montaje?: { ok?: boolean; texto?: string } } | null | undefined,
+  enYoutube: boolean,
+  montajePedido = false,
+): PasoHudl {
+  const bajados = l.clips.length;
+  const total = Math.max(l.enHudl, bajados);
+  if (enYoutube && montaje?.url) return { paso: 4, texto: "En YouTube", tono: "bien" };
+  if (montajePedido) return { paso: 3, texto: "Montando el vídeo", tono: "marcha" };
+  if (montaje?.url) return { paso: 3, texto: "Vídeo montado", tono: "bien" };
+  if (montaje?.montaje?.ok === false) return { paso: 3, texto: `No se montó${montaje.montaje.texto ? `: ${montaje.montaje.texto}` : ""}`, tono: "mal" };
+  if (!bajados) return { paso: 1, texto: total ? `En Hudl · ${total} clips por cortar` : "En Hudl, sin clips", tono: "espera" };
+  if (bajados < total) return { paso: 2, texto: `Cortados ${bajados} de ${total}`, tono: "marcha" };
+  return { paso: 2, texto: `${bajados} clips cortados · falta montar`, tono: "marcha" };
 }
