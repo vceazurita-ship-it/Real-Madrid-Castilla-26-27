@@ -18,6 +18,7 @@
  * Las listas de rivales ya jugados que nunca se montaron salen con «Montar vídeo».
  */
 
+import { useAdmin } from "@/hooks/useAdmin";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, Download, Film, Loader2, Scissors } from "lucide-react";
 
@@ -69,6 +70,8 @@ function TarjetaLista({
   onMontar: () => Promise<void>;
   onSubido: (s: Omit<SubidaYoutube, "en">) => void;
 }) {
+  /* Editar y lo pendiente de marcar, sólo el administrador (2.ª ronda de jueces, 11/12). */
+  const { admin } = useAdmin();
   const video = useRef<HTMLVideoElement>(null);
   const [activo, setActivo] = useState(-1);
   const [pidiendo, setPidiendo] = useState(false);
@@ -134,9 +137,11 @@ function TarjetaLista({
             acento={colorDe(cortes[0]?.fortaleza ?? lista.titulo)}
           />
           <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4">
+{admin && (
             <button type="button" onClick={onEditar} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[12.5px] font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
               <Scissors className="h-4 w-4" /> Editar clips
             </button>
+            )}
             {m.ruta && <SubirYoutubeRival nombre={nombre} equipo={lista.rival} ruta={m.ruta} segundos={m.segundos} subido={edicion?.youtube} onSubido={onSubido} />}
             <button
               type="button"
@@ -148,7 +153,7 @@ function TarjetaLista({
             </button>
             {montando ? (
               <span className="text-[11.5px] text-white/55">Montaje pedido al ordenador del club</span>
-            ) : pendientesDeMarca ? (
+            ) : pendientesDeMarca && admin ? (
               <button type="button" onClick={onEditar} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-amber-200 hover:underline">
                 <Crosshair className="h-3.5 w-3.5" /> Te falta indicar al jugador en {pendientesDeMarca === 1 ? "1 clip" : `${pendientesDeMarca} clips`}
               </button>

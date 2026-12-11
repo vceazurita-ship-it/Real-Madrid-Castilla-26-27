@@ -7932,6 +7932,15 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-11",
     bloques: [
       {
+        titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Cómo jugarle, primero y con su cifra", es: "La orden va bajo el nombre, antes de fortalezas y vídeo, y debajo la cifra que la sostiene (p. ej. «8 de 10 remates dentro del área») y de qué rasgo sale", cuenta: "primera frase con número del texto del rasgo, últimos 5 partidos (Opta)" },
+          { que: "Si el vídeo no carga", es: "La portada del jugador se queda (nunca un recuadro negro) y una franja arriba dice que el vídeo vuelve a la 1:00, cuando se renueva el tope diario de bajada de Backblaze" },
+          { que: "Editar, sólo el administrador", es: "«Editar clips» y «Te falta indicar al jugador en N clips» sólo los ve el administrador; el cuerpo técnico ve el vídeo, los capítulos y la subida al canal" },
+          { que: "Qué es p94", es: "Junto a «Fortalezas · temporada»: p94 = mejor que el 94 % de su línea en la categoría" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026, noche): la mesa de Hudl, portadas y «Cómo jugarle»",
         filas: [
           { que: "El proceso", es: "Mandas a Hudl una lista «RIVAL - JUGADOR» con sus clips de Wyscout y la app hace el resto: la corta (cada clip con 8 s de margen), la monta en un vídeo como los de Opta y la deja lista para revisar, editar, subir a YouTube y descargar. Cada noche, o al momento con «Pedir a Hudl»", cuenta: "scripts/hudl-clips-rival.mjs (corta) y scripts/hudl-montaje.mjs (monta) en el ordenador del club" },

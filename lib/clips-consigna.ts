@@ -9,7 +9,7 @@
  * Puro: lo prueban scripts/prueba-consigna.cjs y lo pinta /laboratorio/jugadores-rival.
  */
 
-export type RasgoConsigna = { clave: string; titulo: string; enVideo?: boolean; reciente?: boolean };
+export type RasgoConsigna = { clave: string; titulo: string; texto?: string; enVideo?: boolean; reciente?: boolean };
 
 const tras = (titulo: string) => (titulo.split("·")[1] ?? "").trim().toLowerCase();
 
@@ -55,13 +55,24 @@ function consignaDe(r: RasgoConsigna): string | null {
 }
 
 /** La orden principal y de qué rasgo sale, o null si ningún rasgo da para una. */
-export function comoJugarle(rasgos: RasgoConsigna[]): { texto: string; de: string } | null {
+export function comoJugarle(rasgos: RasgoConsigna[]): { texto: string; de: string; porque: string | null } | null {
   const orden = [...rasgos.filter((r) => r.enVideo && !r.reciente), ...rasgos.filter((r) => !r.enVideo || r.reciente)];
   for (const r of orden) {
     const texto = consignaDe(r);
-    if (texto) return { texto, de: r.titulo };
+    if (texto) return { texto, de: r.titulo, porque: porqueDe(r.texto) };
   }
   return null;
+}
+
+/**
+ * La cifra que sostiene la orden (2.ª ronda de jueces, 11/12: «la misma frase
+ * para tres jugadores; cada consigna con su cifra»): la primera frase del texto
+ * del rasgo que lleve un número, tal cual. Si no hay número, nada.
+ */
+export function porqueDe(texto?: string): string | null {
+  if (!texto) return null;
+  const frases = texto.split(/(?<=[.;])\s+/).map((f) => f.trim().replace(/[.;]$/, "")).filter(Boolean);
+  return frases.find((f) => /\d/.test(f)) ?? null;
 }
 
 /** «Real Jaén» → «Jaén», «Rayo Majadahonda» → «Majadahonda», «Atlético Madrileño» → «At. Madrileño»: corto y sin ambigüedad. */

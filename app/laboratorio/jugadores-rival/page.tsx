@@ -50,6 +50,7 @@
  * el administrador).
  */
 
+import { useAdmin } from "@/hooks/useAdmin";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Crosshair, Film, Play, Scissors } from "lucide-react";
 
@@ -217,6 +218,8 @@ function Tarjeta({
   const enVideo = j.fortalezas.filter((f) => f.enVideo);
   const rasgos = j.rasgos ?? [];
   const [todosRasgos, setTodosRasgos] = useState(false);
+  /* Editar y lo pendiente de marcar, sólo el administrador (2.ª ronda de jueces, 11/12). */
+  const { admin } = useAdmin();
   const consigna = useMemo(() => comoJugarle(rasgos), [rasgos]);
 
   return (
@@ -242,9 +245,18 @@ function Tarjeta({
         ) : null}
       </header>
 
+      {/* La orden para el cuerpo técnico (11/12/2026), lo primero bajo el nombre y con su cifra (2.ª ronda de jueces). */}
+      {consigna && (
+        <p className="relative mx-4 mt-3 rounded-xl border px-3 py-2 text-[12.5px] leading-snug text-white" style={{ borderColor: "color-mix(in srgb, #C8A96B 45%, transparent)", background: "color-mix(in srgb, #C8A96B 9%, transparent)" }}>
+          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#E2CB94]">Cómo jugarle</span>
+          {consigna.texto}.
+          <span className="mt-0.5 block text-[11.5px] text-white/60">{consigna.porque ? `${consigna.porque} · ` : ""}de «{consigna.de}», últimos 5 partidos</span>
+        </p>
+      )}
+
       {/* Sus fortalezas: barra de percentil contra los de su línea en la categoría. */}
       {/* De cuándo es cada cosa: las fortalezas, de la temporada; los rasgos, de sus últimos 5 partidos (como en la portada del vídeo). */}
-      {j.fortalezas.length > 0 && <h4 className="relative mt-3 px-4 text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">Fortalezas · temporada</h4>}
+      {j.fortalezas.length > 0 && <h4 className="relative mt-3 px-4 text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">Fortalezas · temporada <span className="font-normal normal-case tracking-normal">(p94 = mejor que el 94 % de su línea en la categoría)</span></h4>}
       <ul className="relative mt-1.5 space-y-1.5 px-4">
         {j.fortalezas.slice(0, 4).map((f) => (
           <li key={f.clave} className="grid grid-cols-[minmax(0,9.5rem)_1fr_2.6rem] items-center gap-2 text-[12px]">
@@ -283,18 +295,10 @@ function Tarjeta({
           </ul>
           {rasgos.length > 2 && (
             <button type="button" onClick={() => setTodosRasgos((t) => !t)} aria-expanded={todosRasgos} className="mt-1.5 inline-flex min-h-8 items-center text-[11.5px] font-semibold text-white/60 hover:text-white">
-              {todosRasgos ? "Ver menos" : `Ver ${rasgos.length - 2} rasgos más`}
+              {todosRasgos ? "Ver menos" : rasgos.length - 2 === 1 ? "Ver 1 rasgo más" : `Ver ${rasgos.length - 2} rasgos más`}
             </button>
           )}
         </section>
-      )}
-
-      {/* La orden para el cuerpo técnico (11/12/2026): sale del rasgo con más peso que da para una. */}
-      {consigna && (
-        <p className="relative mx-4 mt-3 rounded-xl border px-3 py-2 text-[12.5px] leading-snug text-white" style={{ borderColor: "color-mix(in srgb, #C8A96B 45%, transparent)", background: "color-mix(in srgb, #C8A96B 9%, transparent)" }}>
-          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#E2CB94]">Cómo jugarle</span>
-          {consigna.texto}.<span className="ml-1 text-[11px] text-white/45">De «{consigna.de}».</span>
-        </p>
       )}
 
       {/* Versión 1 (Opta, montada por la app) y versión 2 (el vídeo del analista en Hudl). */}
@@ -333,13 +337,15 @@ function Tarjeta({
           />
           {/* Editar el vídeo por clips y subirlo al canal (29/11/2026). */}
           <div className="relative mt-2 flex flex-wrap items-center gap-2 px-4">
+{admin && (
             <button type="button" onClick={onEditar} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[12.5px] font-semibold text-[#E2CB94] hover:bg-[#C8A96B]/20">
               <Scissors className="h-4 w-4" /> Editar clips
             </button>
+            )}
             {j.ruta && <SubirYoutubeRival nombre={j.nombre} equipo={j.equipo} ruta={j.ruta} segundos={j.segundos} subido={edicion?.youtube} onSubido={onSubido} />}
             {montando ? (
               <span className="text-[11.5px] text-white/55">Montaje pedido al ordenador del club</span>
-            ) : pendientesDeMarca ? (
+            ) : pendientesDeMarca && admin ? (
               <button type="button" onClick={onEditar} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-amber-200 hover:underline">
                 <Crosshair className="h-3.5 w-3.5" /> Te falta indicar al jugador en {pendientesDeMarca === 1 ? "1 clip" : `${pendientesDeMarca} clips`}
               </button>
