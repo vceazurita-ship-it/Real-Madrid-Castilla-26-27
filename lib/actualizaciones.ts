@@ -132,18 +132,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     encargo: "hudl-clips",
     enlace: "/scout-rival-individual",
   },
-  {
-    /* 24/11/2026: scripts/opta-clips-jugador.mjs (paso 12 de la jornada nocturna). Sólo el administrador. */
-    clave: "opta-clips-jugador",
-    nombre: "Jugadores rivales en vídeo (Opta)",
-    alimenta: "Jugadores rivales en vídeo (sólo el administrador): un vídeo de 2 minutos como mucho de cada jugador del rival con sus fortalezas",
-    fuente: "Opta ProVision (temporada de la categoría, evento a evento y vídeo de sus últimos 5 partidos)",
-    cuando: "Cada noche (con la jornada) y a las 6:00, para el rival de la próxima jornada; sólo se rehace si el rival ha jugado o cambia el rival (26/11/2026: ya no espera al lunes)",
-    grupo: "jornada",
-    cadaHoras: 8 * 24,
-    docs: ["opta:clips-jugador"],
-    enlace: "/laboratorio/jugadores-rival",
-  },
+  /* 12/12/2026: «Jugadores rivales en vídeo (Opta)» retirado; los del próximo rival salen de Hudl (hudl-clips). */
   {
     /* 26/11/2026: scripts/opta-clips-castilla.mjs (scripts/clips-al-dia.cmd: jornada nocturna y tarea de las 6:00). Sólo el administrador. */
     clave: "opta-clips-castilla",

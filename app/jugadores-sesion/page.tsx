@@ -369,7 +369,7 @@ function Chip({
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           /* 17/11/2026 (r20, jueces): con su palabra, no un icono sin destino claro. */
-          className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/15 px-1 text-[10px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
+          className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/15 px-1 text-[11px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
         >
           <UserRound size={11} aria-hidden />
           Ficha
@@ -385,7 +385,7 @@ function Chip({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/15 px-1 text-[10px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
+          className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/15 px-1 text-[11px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
         >
           <Activity size={11} aria-hidden />
           Seg.
@@ -491,7 +491,7 @@ function Caja({
         <span className="flex shrink-0 items-center gap-1.5">
           {atajo && activa && (
             <kbd
-              className="rounded border px-1 text-[10px] font-semibold opacity-70"
+              className="rounded border px-1 text-[11px] font-semibold opacity-70"
               style={{ borderColor: color ? `${tinta}55` : "rgba(255,255,255,0.2)" }}
             >
               {atajo}
@@ -765,7 +765,7 @@ function ResumenPuestos({
         {partes.map((p) => (
           <span
             key={p}
-            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${p === "POR" ? "bg-[#C8A96B]/20 text-[#E9D5A8]" : p === "?" ? "bg-white/[0.04] text-white/35" : "bg-white/[0.06] text-white/70"}`}
+            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wide ${p === "POR" ? "bg-[#C8A96B]/20 text-[#E9D5A8]" : p === "?" ? "bg-white/[0.04] text-white/35" : "bg-white/[0.06] text-white/70"}`}
             title={p === "?" ? "Sin puesto: ponlo en «Plantilla del día»" : PUESTOS.find((x) => x.clave === p)?.nombre}
           >
             {p === "?" ? "SIN PUESTO" : p}
@@ -792,7 +792,7 @@ function ResumenPuestos({
           return (
             <div
               key={p}
-              className="flex min-w-0 items-center gap-1.5 text-[10px] font-bold tracking-wide"
+              className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wide"
               title={`${PUESTOS.find((x) => x.clave === p)?.nombre ?? p}: ${n} en este equipo; parejo serían ${metaTexto}`}
             >
               <span className="w-7 shrink-0 text-white/70">{p}</span>
@@ -816,7 +816,7 @@ function ResumenPuestos({
           {extra.map((p) => (
             <span
               key={p}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${p === "POR" ? "bg-[#C8A96B]/20 text-[#E9D5A8]" : "bg-white/[0.04] text-white/35"}`}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wide ${p === "POR" ? "bg-[#C8A96B]/20 text-[#E9D5A8]" : "bg-white/[0.04] text-white/35"}`}
               title={p === "?" ? "Sin puesto: ponlo en «Plantilla del día»" : PUESTOS.find((x) => x.clave === p)?.nombre}
             >
               {p === "?" ? "SIN PUESTO" : p}
@@ -1758,6 +1758,24 @@ export default function JugadoresSesionPage() {
 
   const activa = sesion ? Math.min(pedida, Math.max(0, sesion.tareas.length - 1)) : 0;
 
+  /*
+  | En el móvil la tira de tareas se desliza (12/12/2026): la elegida, a la
+  | vista. Sólo se mueve la tira, nunca la página (scrollIntoView la bajaría).
+  */
+  const tira = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const caja = tira.current;
+    const boton = caja?.querySelector<HTMLElement>('[aria-current="true"]');
+
+    if (!caja || !boton || caja.scrollWidth <= caja.clientWidth) return;
+
+    /* La tira es `relative`: offsetLeft se mide desde ella, sin el desplazamiento. */
+    const izq = boton.offsetLeft;
+
+    if (izq < caja.scrollLeft || izq + boton.offsetWidth > caja.scrollLeft + caja.clientWidth) caja.scrollTo({ left: Math.max(0, izq - 16), behavior: "smooth" });
+  }, [activa, sesion?.id]);
+
   const tareaBase = sesion?.tareas[activa] ?? null;
 
   /*
@@ -1793,7 +1811,21 @@ export default function JugadoresSesionPage() {
   const acabaDeArrastrar = useRef(false);
 
   /* En el campograma: el hueco tocado, a la espera del segundo. */
-  const [huecoTocado, setHuecoTocado] = useState<{ equipo: string; hueco: number } | null>(null);
+  /* 12/12/2026: con el id del jugador tocado, para su barra (ficha, seguimiento, cancelar). */
+  const [huecoTocado, setHuecoTocado] = useState<{ equipo: string; hueco: number; jugador?: string } | null>(null);
+
+  /* Esc suelta al jugador tocado en el campo, como al elegido. */
+  useEffect(() => {
+    if (!huecoTocado) return;
+
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setHuecoTocado(null);
+    };
+
+    window.addEventListener("keydown", tecla);
+
+    return () => window.removeEventListener("keydown", tecla);
+  }, [huecoTocado]);
 
   /* «Campo grande»: menos campos por fila y cada uno más grande, para colocar con calma. */
   const [campoGrande, setCampoGrande] = useState(false);
@@ -3324,7 +3356,7 @@ export default function JugadoresSesionPage() {
   const selectorCriterio = (
     <div className="js-criterio flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">
+        <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">
           <SlidersHorizontal size={13} /> Criterio
         </span>
         <div role="radiogroup" aria-label="Criterio para proponer los equipos" className="flex min-w-0 flex-wrap gap-1.5">
@@ -3542,6 +3574,46 @@ export default function JugadoresSesionPage() {
 
   const disponibles = sesion?.jugadores.filter((j) => !j.baja).length ?? 0;
   const bajas = sesion?.jugadores.filter((j) => j.baja) ?? [];
+
+  /*
+  | Las tareas del día en cifras (12/12/2026): fuera del JSX para pintar la
+  | tarjeta en la fila de cifras y lo que falta en su propia línea.
+  | 27/11/2026: «listas» (sin nada que corregir) y «con equipos» (la regla de
+  | Microciclos) son dos cuentas; se dicen las dos.
+  | 05/12/2026: de cada una que falta, qué le falta («sin equipos», «1 aviso»).
+  */
+  const resumenTareas = (() => {
+    if (!sesion || !sesion.tareas.length) return null;
+
+    const esLista = (a: (typeof estadoTareas)[number]) => tareaLista(a) && !a.some((x) => x.nivel === "aviso");
+    const total = sesion.tareas.length;
+    const listas = estadoTareas.filter(esLista).length;
+    const conEquipos = sesion.tareas.filter((t) => Object.values(t.sitio).some((d) => d !== FUERA)).length;
+    const codigoDe = (i: number) => (enlacePlan[i] != null && planSesion[enlacePlan[i] as number]?.codigo) || `Tarea ${i + 1}`;
+    const faltan = estadoTareas
+      .map((a, i) => ({ a, i }))
+      .filter(({ a, i }) => Boolean(sesion.tareas[i]) && !esLista(a))
+      .map(({ a, i }, n) => {
+        const sinEquipos = !Object.values(sesion.tareas[i]?.sitio ?? {}).some((d) => d !== FUERA);
+        let que = "";
+
+        if (sinEquipos) que = "sin equipos";
+        else if (n === 0) {
+          /* La primera, en pocas palabras: el primer error o aviso («faltan 3 por colocar»). */
+          const aviso = a.find((x) => x.nivel === "error") ?? a.find((x) => x.nivel === "aviso");
+          const corto = aviso ? aviso.texto.split(":")[0].trim() : "";
+          que = corto ? `${corto.charAt(0).toLowerCase()}${corto.slice(1)}` : "";
+        } else {
+          const errores = a.filter((x) => x.nivel === "error").length;
+          const avisosN = a.filter((x) => x.nivel === "aviso").length;
+          que = [errores ? `${errores} ${errores === 1 ? "error" : "errores"}` : "", avisosN ? `${avisosN} ${avisosN === 1 ? "aviso" : "avisos"}` : ""].filter(Boolean).join(" y ");
+        }
+
+        return { i, que, codigo: codigoDe(i), nombre: sesion.tareas[i]?.nombre ?? "" };
+      });
+
+    return { total, listas, conEquipos, pct: Math.round((listas / total) * 100), faltan };
+  })();
 
   const colorDe = (sitio: Sitio | undefined) => {
     if (!tarea || !sitio) return undefined;
@@ -3762,121 +3834,50 @@ export default function JugadoresSesionPage() {
                   </select>
                 </label>
 
-                {/* Las cifras del día en grande (02/11/2026): quién está, quién no y cuántas tareas están listas. */}
-                <div className="flex min-w-0 flex-wrap items-stretch gap-1.5" role="group" aria-label="El día en cifras">
-                  <span className="js-cifra flex items-baseline gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1">
-                    <Users size={12} className="self-center text-[#C8A96B]" />
+                {/*
+                | Las cifras del día (02/11/2026), en UNA fila y a la misma altura (12/12/2026,
+                | jueces de comunicación): la tarjeta de disponibles se estiraba hasta la altura
+                | de la de tareas y dejaba un hueco vacío bajo la cifra. Qué falta, debajo y a
+                | todo el ancho (`resumenTareas`, más abajo en esta barra).
+                */}
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="El día en cifras">
+                  <span className="js-cifra flex min-h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1">
+                    <Users size={13} className="text-[#C8A96B]" aria-hidden />
                     <b className="js-num text-[20px] leading-none text-white">{disponibles}</b>
-                    <span className="text-[10px] uppercase tracking-[0.14em] text-white/50">disponibles</span>
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-white/55">disponibles</span>
                   </span>
                   {bajas.length > 0 && (
                     <span
-                      className="js-cifra flex items-baseline gap-1.5 rounded-xl border border-red-300/25 bg-red-500/[0.06] px-3 py-1"
+                      className="js-cifra flex min-h-10 items-center gap-1.5 rounded-xl border border-red-300/25 bg-red-500/[0.06] px-3 py-1"
                       title={bajas.map((j) => `${j.nombre}${j.baja ? ` (${j.baja.toLowerCase()})` : ""}`).join("\n")}
                     >
                       <b className="js-num text-[20px] leading-none text-red-200">{bajas.length}</b>
-                      <span className="text-[10px] uppercase tracking-[0.14em] text-red-200/70">{bajas.length === 1 ? "baja" : "bajas"}</span>
+                      <span className="text-[11px] uppercase tracking-[0.12em] text-red-200/75">{bajas.length === 1 ? "baja" : "bajas"}</span>
+                    </span>
+                  )}
+                  {resumenTareas && (
+                    <span
+                      className="js-cifra flex min-h-10 flex-col justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1"
+                      title={`Lista = sin nada que corregir. Con equipos: ${resumenTareas.conEquipos} de ${resumenTareas.total} (la cuenta de Microciclos).`}
+                    >
+                      <span className="flex items-baseline gap-1.5">
+                        <b className={`js-num text-[20px] leading-none ${resumenTareas.listas === resumenTareas.total ? "text-emerald-300" : "text-white"}`}>
+                          {resumenTareas.listas}/{resumenTareas.total}
+                        </b>
+                        <span className="text-[11px] uppercase tracking-[0.12em] text-white/55">tareas listas</span>
+                        <span className="text-[11px] text-white/55">· {resumenTareas.conEquipos} con equipos</span>
+                      </span>
+                      <span className="block h-1 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
+                        <span className="js-barra block h-full rounded-full bg-[#C8A96B]" style={{ width: `${resumenTareas.pct}%` }} />
+                      </span>
                     </span>
                   )}
                   {/* 16/11/2026: los porteros llevan su registro aparte; no cuentan en ninguna cifra. */}
                   {sesion.porteros?.length ? (
-                    <span className="self-center px-1 text-[11px] text-white/50" title="Llevan un registro independiente, con su entrenador: no entran en los equipos ni en las cifras">
+                    <span className="px-1 text-[11px] text-white/55" title="Llevan un registro independiente, con su entrenador: no entran en los equipos ni en las cifras">
                       Porteros aparte: {sesion.porteros.join(", ")}
                     </span>
                   ) : null}
-                  {sesion.tareas.length > 0 &&
-                    (() => {
-                      const listas = estadoTareas.filter((a) => tareaLista(a) && !a.some((x) => x.nivel === "aviso")).length;
-                      const pct = Math.round((listas / sesion.tareas.length) * 100);
-                      /* 17/11/2026 (r20, jueces): qué tarea falta, y un toque la abre. */
-                      const falta = estadoTareas.findIndex((a) => !(tareaLista(a) && !a.some((x) => x.nivel === "aviso")));
-                      const codigoFalta =
-                        falta >= 0 ? (enlacePlan[falta] != null && planSesion[enlacePlan[falta] as number]?.codigo) || `Tarea ${falta + 1}` : "";
-                      /* 20/11/2026 (jueces): qué le falta en concreto, en pocas palabras («sin equipos», «faltan 3 por colocar»). */
-                      const queFalta = (() => {
-                        if (falta < 0 || !sesion.tareas[falta]) return "";
-                        if (!Object.values(sesion.tareas[falta].sitio).some((d) => d !== FUERA)) return "sin equipos";
-                        const aviso = (estadoTareas[falta] ?? []).find((x) => x.nivel === "error") ?? (estadoTareas[falta] ?? []).find((x) => x.nivel === "aviso");
-                        const corto = aviso ? aviso.texto.split(":")[0].trim() : "";
-                        return corto ? `${corto.charAt(0).toLowerCase()}${corto.slice(1)}` : "";
-                      })();
-                      const masFaltan = estadoTareas.filter((a) => !(tareaLista(a) && !a.some((x) => x.nivel === "aviso"))).length - 1;
-                      /* 27/11/2026 (jueces): las otras que faltan, por su código (antes «y 2 más»). */
-                      const otrasQueFaltan = estadoTareas
-                        .map((a, i) => ({ a, i }))
-                        .filter(({ a, i }) => i !== falta && !(tareaLista(a) && !a.some((x) => x.nivel === "aviso")))
-                        .map(({ a, i }) => {
-                          /* 05/12/2026 (jueces): qué le falta a cada una («S-T2: 1 aviso · S-T4: sin equipos»); «También faltan: S-T2 S-T3» se leía como que faltaba todo. */
-                          const sinEquipos = !Object.values(sesion.tareas[i]?.sitio ?? {}).some((d) => d !== FUERA);
-                          const errores = a.filter((x) => x.nivel === "error").length;
-                          const avisos = a.filter((x) => x.nivel === "aviso").length;
-                          const que = sinEquipos
-                            ? "sin equipos"
-                            : [errores ? `${errores} ${errores === 1 ? "error" : "errores"}` : "", avisos ? `${avisos} ${avisos === 1 ? "aviso" : "avisos"}` : ""].filter(Boolean).join(" y ");
-
-                          return { i, que, codigo: (enlacePlan[i] != null && planSesion[enlacePlan[i] as number]?.codigo) || `Tarea ${i + 1}` };
-                        });
-                      /*
-                      | 27/11/2026 (jueces): Microciclos decía «4 tareas con equipos» y aquí
-                      | «1/4 tareas listas»: son dos reglas. Se dicen las dos, con su nombre:
-                      | con equipos (la de Microciclos) y listas (sin nada que corregir).
-                      */
-                      const conEquipos = sesion.tareas.filter((t) => Object.values(t.sitio).some((d) => d !== FUERA)).length;
-
-                      return (
-                        <span className="flex flex-col gap-1">
-                        <span className="js-cifra flex flex-col justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1" title="Tareas sin nada que corregir">
-                          <span className="flex items-baseline gap-1.5">
-                            <b className={`js-num text-[20px] leading-none ${listas === sesion.tareas.length ? "text-emerald-300" : "text-white"}`}>
-                              {listas}/{sesion.tareas.length}
-                            </b>
-                            <span className="text-[10px] uppercase tracking-[0.14em] text-white/50">tareas listas</span>
-                          </span>
-                          <span className="text-[10px] leading-tight text-white/55">
-                            {conEquipos} de {sesion.tareas.length} con equipos · lista = sin nada que corregir
-                          </span>
-                          <span className="block h-1 w-full overflow-hidden rounded-full bg-white/10">
-                            <span className="js-barra block h-full rounded-full bg-[#C8A96B]" style={{ width: `${pct}%` }} />
-                          </span>
-                        </span>
-                        {falta >= 0 && sesion.tareas[falta] ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVista("equipos");
-                              irATarea(falta);
-                            }}
-                            className="max-w-[280px] text-left text-[11px] font-semibold leading-snug text-[#C8A96B] underline-offset-2 hover:underline"
-                            title={`Abrir ${codigoFalta} · ${sesion.tareas[falta].nombre}`}
-                          >
-                            Falta {codigoFalta} · {sesion.tareas[falta].nombre}
-                            {queFalta ? <span className="font-normal text-white/65">: {queFalta}</span> : null}
-                            {masFaltan > 0 && !otrasQueFaltan.length ? <span className="font-normal text-white/55"> · y {masFaltan} más</span> : null} →
-                          </button>
-                        ) : null}
-                        {otrasQueFaltan.length ? (
-                          <span className="flex max-w-[280px] flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/55">
-                            <span>También faltan:</span>
-                            {otrasQueFaltan.map((o) => (
-                              <button
-                                key={o.i}
-                                type="button"
-                                onClick={() => {
-                                  setVista("equipos");
-                                  irATarea(o.i);
-                                }}
-                                className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline"
-                                title={`Abrir ${o.codigo} · ${sesion.tareas[o.i]?.nombre ?? ""}`}
-                              >
-                                {o.codigo}
-                                {o.que ? <span className="font-normal text-white/60">: {o.que}</span> : null}
-                              </button>
-                            ))}
-                          </span>
-                        ) : null}
-                        </span>
-                      );
-                    })()}
                 </div>
 
                 {/* 28/11/2026 (jueces, estilo): la acción que falta, una vez y arriba, para todas las tareas sin equipos. */}
@@ -3899,7 +3900,7 @@ export default function JugadoresSesionPage() {
                   <button
                     type="button"
                     onClick={() => setVista("diapositivas")}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3 py-1.5 text-[12px] font-semibold text-[#0B0F14] transition hover:bg-[#D8B97B]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3 py-1.5 text-[12px] font-semibold text-[#0B0F14] transition hover:bg-[#D8B97B] max-md:min-h-10"
                     /* Segunda vuelta: tinta azul noche fija en los dos temas (en día, el blanco sobre oro daba 2,25:1). */
                     style={{ color: "#0B0F14" }}
                     title="Ver, presentar y exportar las diapositivas de la sesión"
@@ -3919,7 +3920,7 @@ export default function JugadoresSesionPage() {
                 */}
                 <details ref={menuMas} className="relative">
                   <summary
-                    className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-[12px] font-semibold text-white/75 transition hover:bg-white/[0.06] hover:text-white [&::-webkit-details-marker]:hidden"
+                    className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-[12px] font-semibold text-white/75 transition hover:bg-white/[0.06] hover:text-white max-md:min-h-10 [&::-webkit-details-marker]:hidden"
                     aria-label="Más acciones de la sesión"
                   >
                     <MoreHorizontal size={14} /> Sesión
@@ -3955,7 +3956,7 @@ export default function JugadoresSesionPage() {
                           menuMas.current?.removeAttribute("open");
                           hace();
                         }}
-                        className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold text-white/80 hover:bg-white/[0.06] hover:text-white"
+                        className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold text-white/80 hover:bg-white/[0.06] hover:text-white max-md:min-h-10"
                       >
                         <Icono size={14} className="shrink-0" /> {rotulo}
                       </button>
@@ -3966,12 +3967,41 @@ export default function JugadoresSesionPage() {
                         menuMas.current?.removeAttribute("open");
                         borraSesion();
                       }}
-                      className="flex items-center gap-2 rounded-lg border-t border-white/[0.06] px-2.5 py-2 text-left text-[12px] font-semibold text-red-300 hover:bg-red-500/10"
+                      className="flex items-center gap-2 rounded-lg border-t border-white/[0.06] px-2.5 py-2 text-left text-[12px] font-semibold text-red-300 hover:bg-red-500/10 max-md:min-h-10"
                     >
                       <Trash2 size={14} className="shrink-0" /> Borrar esta sesión
                     </button>
                   </div>
                 </details>
+
+                {/*
+                | Qué falta, a todo el ancho y en una línea (12/12/2026): antes colgaba
+                | de la tarjeta de tareas y la estiraba. Cada código abre su tarea.
+                */}
+                {resumenTareas && resumenTareas.faltan.length > 0 && (
+                  <p className="flex basis-full flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px] leading-snug text-white/60">
+                    <span className="mr-0.5">{resumenTareas.faltan.length === 1 ? "Falta:" : "Faltan:"}</span>
+                    {resumenTareas.faltan.map((o, n) => (
+                      <Fragment key={o.i}>
+                        {n > 0 && <span aria-hidden className="text-white/30">·</span>}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVista("equipos");
+                            irATarea(o.i);
+                          }}
+                          className="inline-flex min-h-8 items-center rounded-md px-1 font-semibold text-[var(--rmcf-gold-ink)] underline-offset-2 hover:underline max-md:min-h-10"
+                          title={`Abrir ${o.codigo} · ${o.nombre}`}
+                        >
+                          {o.codigo}
+                          {n === 0 && o.nombre ? <span className="ml-1 font-normal text-white/70">{o.nombre}</span> : null}
+                          {o.que ? <span className="font-normal text-white/60">: {o.que}</span> : null}
+                          {n === 0 ? <ArrowRight size={12} className="ml-1" aria-hidden /> : null}
+                        </button>
+                      </Fragment>
+                    ))}
+                  </p>
+                )}
               </div>
             )}
 
@@ -4183,8 +4213,9 @@ export default function JugadoresSesionPage() {
               <>
                 {/* ---------------- TIRA DE TAREAS ---------------- */}
 
-                {/* 16/11/2026 (jueces): en el móvil, margen a la derecha para que el botón flotante no tape «+ Tarea». */}
-                <div className="mt-5 flex min-w-0 flex-wrap items-stretch gap-1.5">
+                {/* 16/11/2026 (jueces): en el móvil, margen a la derecha para que el botón flotante no tape «+ Tarea».
+                    12/12/2026: en el móvil, en una fila que se desliza: apiladas eran cuatro o cinco filas antes de ver un equipo. */}
+                <div ref={tira} className="relative mt-5 flex min-w-0 flex-wrap items-stretch gap-1.5 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none]">
                   {sesion.tareas.map((t, i) => {
                     const suyos = estadoTareas[i] ?? [];
 
@@ -4219,7 +4250,7 @@ export default function JugadoresSesionPage() {
                         title={`${t.nombre}${enlacePlan[i] != null && planSesion[enlacePlan[i] as number]?.codigo ? ` (${planSesion[enlacePlan[i] as number]?.codigo} en el microciclo)` : ""}. ${!tareaLista(suyos) ? "Punto rojo: falta algo" : suyos.some((a) => a.nivel === "aviso") ? "Punto ámbar: con avisos" : "Punto verde: lista"}${suyos.some((a) => a.nivel === "error" || a.nivel === "aviso") ? ` (${suyos.filter((a) => a.nivel === "error" || a.nivel === "aviso").map((a) => a.texto).join(" · ")})` : ""}. Arrástrala para cambiar el orden.`}
                         aria-label={`Tarea ${i + 1}: ${t.nombre}. ${!tareaLista(suyos) ? "Hay algo que corregir" : suyos.some((a) => a.nivel === "aviso") ? "Con avisos" : "Lista"}`}
                         aria-current={i === activa ? "true" : undefined}
-                        className={`flex min-w-0 cursor-grab items-center gap-2 rounded-xl border px-3 py-2 text-left transition active:cursor-grabbing ${
+                        className={`flex min-w-0 cursor-grab items-center gap-2 rounded-xl border px-3 py-2 text-left transition active:cursor-grabbing max-md:min-h-10 max-md:shrink-0 ${
                           i === activa
                             ? "border-[#C8A96B] bg-[#C8A96B]/12 text-white"
                             : "border-white/10 text-white/60 hover:border-white/25 hover:text-white"
@@ -4254,7 +4285,7 @@ export default function JugadoresSesionPage() {
                   <button
                     type="button"
                     onClick={anadeTarea}
-                    className="flex items-center gap-1.5 rounded-xl border border-dashed border-white/15 px-3 py-2 text-[12px] font-semibold text-white/55 transition hover:border-[#C8A96B]/60 hover:text-white"
+                    className="flex items-center gap-1.5 rounded-xl border border-dashed border-white/15 px-3 py-2 text-[12px] font-semibold text-white/55 transition hover:border-[#C8A96B]/60 hover:text-white max-md:min-h-10 max-md:shrink-0 max-md:mr-12"
                   >
                     <Plus size={13} /> Tarea
                   </button>
@@ -4309,7 +4340,7 @@ export default function JugadoresSesionPage() {
                                   type="button"
                                   onClick={() => aplicaFormato(f)}
                                   title={`${f.detalle}: pone ${f.equipos} equipos${f.comodines ? ` y ${f.comodines} ${f.comodines === 1 ? "comodín" : "comodines"}` : ""} y propone el reparto`}
-                                  className={`js-formato group flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
+                                  className={`js-formato group flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition max-md:min-h-10 ${
                                     actual ? "border-[#C8A96B] bg-[#C8A96B]/15 text-white" : "border-white/10 bg-white/[0.03] text-white/75 hover:border-[#C8A96B]/60 hover:text-white"
                                   }`}
                                 >
@@ -4329,7 +4360,7 @@ export default function JugadoresSesionPage() {
                         {/* 10/11/2026: el criterio y «Repetir reparto», plegados bajo «Más»;
                             a la vista sólo la fila de formatos. El rótulo dice el criterio en uso. */}
                         <details className="group min-w-0">
-                          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1 text-[12px] font-semibold text-white/70 hover:text-white [&::-webkit-details-marker]:hidden">
+                          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1 text-[12px] font-semibold text-white/70 hover:text-white max-md:min-h-10 [&::-webkit-details-marker]:hidden">
                             {/* 16/11/2026 (jueces): tres «Más» distintos confundían; éste dice lo que abre. */}
                             <SlidersHorizontal size={13} /> Criterio: {rotuloCriterio(criterio)}
                             {ultimaVez || fuentesCopia.length > 0 ? " · repetir reparto" : ""}
@@ -4399,7 +4430,7 @@ export default function JugadoresSesionPage() {
                         type="button"
                         onClick={() => setAjustesMovil((v) => !v)}
                         aria-expanded={ajustesMovil}
-                        className="js-acciones flex w-full min-w-0 items-center gap-2 text-left text-[13px] font-semibold text-white/80 md:hidden"
+                        className="js-acciones flex min-h-10 w-full min-w-0 items-center gap-2 text-left text-[13px] font-semibold text-white/80 md:hidden"
                       >
                         <SlidersHorizontal size={14} className="shrink-0 text-[#C8A96B]" />
                         <span className="min-w-0 flex-1 truncate">
@@ -4422,7 +4453,9 @@ export default function JugadoresSesionPage() {
                         />
                       </label>
 
-                      {/* Las reglas en una línea (21/10/2026): salen bajo el título de la diapositiva, con lo que trae la hoja de registro. */}
+                      {/* Las reglas en una línea (21/10/2026): salen bajo el título de la diapositiva, con lo que trae la hoja de registro.
+                          12/12/2026 (jueces de comunicación): vacías, plegadas en «Más opciones»; los equipos suben. */}
+                      {(masOpciones || Boolean(tarea.reglas?.trim())) && (
                       <label className="block min-w-[220px] flex-[2]">
                         <span className="mb-1.5 block text-[12px] uppercase tracking-[0.14em] text-white/55">
                           Reglas <span className="normal-case tracking-normal text-white/30">(salen en la diapositiva)</span>
@@ -4435,6 +4468,7 @@ export default function JugadoresSesionPage() {
                         />
                         {detalleDe(activa) && <span className="mt-1 block truncate text-[12px] text-white/50" title="Lo que trae la hoja de registro para esta tarea">De la hoja: {detalleDe(activa)}</span>}
                       </label>
+                      )}
 
                       {/* Lo que concluyó el análisis de entrenamiento en esta tarea (24/10/2026), y su valoración en la hoja. */}
                       {(() => {
@@ -4483,7 +4517,8 @@ export default function JugadoresSesionPage() {
                         />
                       </div>
 
-                      {(masOpciones || tarea.conEstructura) && (
+                      {/* 12/12/2026: el formato, también plegado; el botón de abajo dice «con estructura» cuando lo está. */}
+                      {masOpciones && (
                       <div>
                         <span className="mb-1.5 block text-[12px] uppercase tracking-[0.14em] text-white/55">Formato</span>
                         <Segmented
@@ -4541,7 +4576,7 @@ export default function JugadoresSesionPage() {
                                 cambiaTareaBase(quitaCambio);
                                 setFase("inicio");
                               }}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/45 transition hover:border-red-300/40 hover:text-red-300"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/45 transition hover:border-red-300/40 hover:text-red-300 max-md:h-10 max-md:w-10"
                               title="Quitar el cambio a mitad de tarea"
                               aria-label="Quitar el cambio a mitad de tarea"
                             >
@@ -4581,18 +4616,28 @@ export default function JugadoresSesionPage() {
                       </div>
                       )}
 
-                      {!(tarea.conEstructura && modoSoltar === "compartir") && (
-                        <button
-                          type="button"
-                          onClick={() => setMasOpciones((v) => !v)}
-                          aria-expanded={masOpciones}
-                          className="flex min-h-[32px] items-center gap-1 self-end rounded-lg px-2 py-1 text-[12px] font-semibold text-white/60 transition hover:text-white"
-                          title="Formato con estructura, cambio a mitad, tamaño del campo, comodines y qué pasa al soltar a un jugador encima de otro"
-                        >
-                          <ChevronRight size={13} className={`transition ${masOpciones ? "rotate-90" : ""}`} />
+                      {/*
+                      | 12/12/2026: siempre a la vista, y plegado dice lo que esconde en uso
+                      | («Más opciones · con estructura, reglas»).
+                      */}
+                      <button
+                        type="button"
+                        onClick={() => setMasOpciones((v) => !v)}
+                        aria-expanded={masOpciones}
+                        className="flex min-h-[32px] max-w-full items-center gap-1 self-end rounded-lg px-2 py-1 text-left text-[12px] font-semibold text-white/60 transition hover:text-white max-md:min-h-10"
+                        title="Reglas, formato con estructura, cambio a mitad, tamaño del campo, comodines y qué pasa al soltar a un jugador encima de otro"
+                      >
+                        <ChevronRight size={13} className={`shrink-0 transition ${masOpciones ? "rotate-90" : ""}`} />
+                        <span className="min-w-0">
                           {masOpciones ? "Menos opciones" : "Más opciones"}
-                        </button>
-                      )}
+                          {!masOpciones && (tarea.conEstructura || (!tarea.reglas?.trim() && detalleDe(activa))) ? (
+                            <span className="font-normal text-white/50">
+                              {" · "}
+                              {[tarea.conEstructura ? "con estructura" : "", !tarea.reglas?.trim() && detalleDe(activa) ? "reglas de la hoja" : ""].filter(Boolean).join(", ")}
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
 
                       {tarea.conEstructura && (masOpciones || campoGrande) && (
                         <div>
@@ -4678,7 +4723,7 @@ export default function JugadoresSesionPage() {
                         )}
                         <details ref={menuTarea} className="relative">
                           <summary
-                            className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-[13px] font-medium text-white/70 transition hover:border-white/25 hover:text-white [&::-webkit-details-marker]:hidden"
+                            className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-[13px] font-medium text-white/70 transition hover:border-white/25 hover:text-white [&::-webkit-details-marker]:hidden"
                             aria-label="Más acciones de esta tarea"
                           >
                             <MoreHorizontal size={13} /> Tarea
@@ -4712,7 +4757,7 @@ export default function JugadoresSesionPage() {
                                   else if (clave === "duplicar") duplica();
                                   else mueveTarea(activa, clave === "antes" ? activa - 1 : activa + 1);
                                 }}
-                                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold text-white/80 hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold text-white/80 hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 max-md:min-h-10"
                               >
                                 <Icono size={14} className="shrink-0" /> {rotulo}
                               </button>
@@ -4724,7 +4769,7 @@ export default function JugadoresSesionPage() {
                                 e.currentTarget.closest("details")?.removeAttribute("open");
                                 quitaTarea();
                               }}
-                              className="flex items-center gap-2 rounded-lg border-t border-white/[0.06] px-2.5 py-2 text-left text-[12px] font-semibold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="flex items-center gap-2 rounded-lg border-t border-white/[0.06] px-2.5 py-2 text-left text-[12px] font-semibold text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40 max-md:min-h-10"
                             >
                               <Trash2 size={14} className="shrink-0" /> Quitar esta tarea
                             </button>
@@ -4744,11 +4789,11 @@ export default function JugadoresSesionPage() {
                     {explicacionVisible && (
                       <div className="js-explicacion min-w-0 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-3" aria-live="polite">
                         <div className="mb-1.5 flex min-w-0 items-center gap-2">
-                          <span className="min-w-0 flex-1 truncate text-[10px] font-bold uppercase tracking-[0.18em] text-[#C8A96B]">Reparto · {explicacionVisible.criterio}</span>
+                          <span className="min-w-0 flex-1 truncate text-[11px] font-bold uppercase tracking-[0.18em] text-[#C8A96B]">Reparto · {explicacionVisible.criterio}</span>
                           <button
                             type="button"
                             onClick={deshazPropuesta}
-                            className="flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white"
+                            className="flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white max-md:min-h-10"
                             title="Vuelve a como estaba antes de proponer (Ctrl+Z)"
                           >
                             <Undo2 size={13} /> Deshacer
@@ -4757,7 +4802,7 @@ export default function JugadoresSesionPage() {
                             type="button"
                             onClick={() => setExplicacion(null)}
                             aria-label="Cerrar la explicación del reparto"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/45 transition hover:bg-white/[0.06] hover:text-white"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/45 transition hover:bg-white/[0.06] hover:text-white max-md:h-10 max-md:w-10"
                           >
                             <X size={14} />
                           </button>
@@ -4976,12 +5021,25 @@ export default function JugadoresSesionPage() {
                     </Caja>
                     )}
 
+                    {/*
+                    | 12/12/2026 (jueces de comunicación): el jugador elegido, en una barra
+                    | fija abajo. Antes la línea iba encima de los campos y, al tocar a
+                    | alguien en el campo, quedaba fuera de la pantalla: ni se veía qué
+                    | hacer ni su ficha. A la izquierda en el móvil, para no tapar el botón
+                    | flotante de herramientas.
+                    */}
                     {elegido && (
-                      <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#C8A96B]">
-                        <p>
-                          <b>{sesion.jugadores.find((j) => j.id === elegido)?.nombre}</b>: toca su equipo
-                          {tarea.equipos.length > 1 ? ` (o pulsa 1-${tarea.equipos.length}` : " (o pulsa 1"}
-                          {tarea.comodines > 0 ? ", C comodín" : ""}, F fuera, Esc cancelar)
+                      <div
+                        role="status"
+                        data-export-hide
+                        className="fixed bottom-3 left-3 right-16 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-[#C8A96B]/50 bg-[#11161C] px-3 py-2 text-[12px] text-white/75 shadow-2xl print:hidden sm:bottom-6 sm:right-24"
+                      >
+                        <p className="min-w-0 flex-1 basis-56">
+                          <b className="uppercase text-[var(--rmcf-gold-ink)]">{sesion.jugadores.find((j) => j.id === elegido)?.nombre}</b>: toca su equipo, un hueco del campo u otro jugador
+                          <span className="max-md:hidden">
+                            {tarea.equipos.length > 1 ? ` (o pulsa 1-${tarea.equipos.length}` : " (o pulsa 1"}
+                            {tarea.comodines > 0 ? ", C comodín" : ""}, F fuera, Esc cancelar)
+                          </span>
                         </p>
                         {/*
                         | 17/11/2026 (jueces): con un jugador elegido, su ficha y su
@@ -4997,17 +5055,67 @@ export default function JugadoresSesionPage() {
 
                           return (
                             <span className="flex flex-wrap gap-2">
-                              <a href={hrefJugador("ficha", { nombre })} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#C8A96B]/40 px-2 py-0.5 font-semibold hover:bg-[#C8A96B]/10">
+                              <a href={hrefJugador("ficha", { nombre })} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#C8A96B]/40 px-2 py-0.5 font-semibold text-[var(--rmcf-gold-ink)] hover:bg-[#C8A96B]/10 max-md:min-h-10">
                                 <UserRound size={12} aria-hidden /> Su ficha
                               </a>
-                              <a href={hrefJugador("seguimiento", { nombre })} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-0.5 font-semibold text-white/75 hover:text-white">
+                              <a href={hrefJugador("seguimiento", { nombre })} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/15 px-2 py-0.5 font-semibold text-white/75 hover:text-white max-md:min-h-10">
                                 Su seguimiento
                               </a>
                             </span>
                           );
                         })()}
+                        <button
+                          type="button"
+                          onClick={() => setElegido(null)}
+                          className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white max-md:min-h-10"
+                          title="Soltar al jugador elegido (Esc)"
+                        >
+                          <X size={13} aria-hidden /> Cancelar
+                        </button>
                       </div>
                     )}
+
+                    {/*
+                    | 12/12/2026 (pendiente de los jueces): tocar a un jugador EN EL CAMPO
+                    | también saca su barra, con lo que hace el siguiente toque y su ficha.
+                    */}
+                    {!elegido && huecoTocado?.jugador && (() => {
+                      const j = sesion.jugadores.find((x) => x.id === huecoTocado.jugador);
+
+                      if (!j) return null;
+
+                      const nombre = limpiaJugador(j).nombre;
+
+                      return (
+                        <div
+                          role="status"
+                          data-export-hide
+                          className="fixed bottom-3 left-3 right-16 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-[#C8A96B]/50 bg-[#11161C] px-3 py-2 text-[12px] text-white/75 shadow-2xl print:hidden sm:bottom-6 sm:right-24"
+                        >
+                          <p className="min-w-0 flex-1 basis-56">
+                            <b className="uppercase text-[var(--rmcf-gold-ink)]">{j.nombre}</b>: toca otro hueco de su campo para cambiarlos de sitio
+                          </p>
+                          {puestosAuto[j.id] ? (
+                            <span className="flex flex-wrap gap-2">
+                              <a href={hrefJugador("ficha", { nombre })} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#C8A96B]/40 px-2 py-0.5 font-semibold text-[var(--rmcf-gold-ink)] hover:bg-[#C8A96B]/10 max-md:min-h-10">
+                                <UserRound size={12} aria-hidden /> Su ficha
+                              </a>
+                              <a href={hrefJugador("seguimiento", { nombre })} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/15 px-2 py-0.5 font-semibold text-white/75 hover:text-white max-md:min-h-10">
+                                Su seguimiento
+                              </a>
+                            </span>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => setHuecoTocado(null)}
+                            className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white max-md:min-h-10"
+                            title="Soltar al jugador tocado"
+                          >
+                            <X size={13} aria-hidden /> Cancelar
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     {/* --- el cambio a mitad de tarea --- */}
                     {tareaBase?.cambio && sesion && (
@@ -5058,7 +5166,7 @@ export default function JugadoresSesionPage() {
                     {/* 16/11/2026 (jueces): el criterio del reparto, en la cabecera de los equipos y no sólo en el validador plegado. */}
                     {enTarea > 0 && (
                       <p className="mb-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-white/65">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">{explicacion?.tarea === tarea.id ? "Reparto propuesto" : "Criterio elegido"}</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">{explicacion?.tarea === tarea.id ? "Reparto propuesto" : "Criterio elegido"}</span>
                         <span className="font-semibold text-[#C8A96B]">{explicacion?.tarea === tarea.id ? explicacion.criterio : rotuloCriterio(criterio)}</span>
                         <span>·</span>
                         <span>{tarea.equipos.map((e) => `${e.nombre || "Equipo"} ${(reparto?.porEquipo[e.id] ?? []).length}`).join(" · ")}</span>
@@ -5185,7 +5293,7 @@ export default function JugadoresSesionPage() {
                               onToca={(hueco, huecos) => {
                                 if (acabaDeArrastrar.current) return;
                                 if (!huecoTocado || huecoTocado.equipo !== equipo.id) {
-                                  if (huecos[hueco]?.jugador) setHuecoTocado({ equipo: equipo.id, hueco });
+                                  if (huecos[hueco]?.jugador) setHuecoTocado({ equipo: equipo.id, hueco, jugador: huecos[hueco]?.jugador?.id });
                                   return;
                                 }
                                 if (huecoTocado.hueco !== hueco) {
@@ -5478,7 +5586,7 @@ export default function JugadoresSesionPage() {
                       </form>
                       <div className="max-h-[420px] overflow-y-auto">
                         <table className="w-full text-[12px]">
-                          <thead className="sticky top-0 bg-[#11161C] text-[10px] uppercase tracking-[0.14em] text-white/35">
+                          <thead className="sticky top-0 bg-[#11161C] text-[11px] uppercase tracking-[0.14em] text-white/35">
                             <tr>
                               <th className="px-4 py-2 text-left font-medium">Jugador</th>
                               <th className="hidden px-2 py-2 text-left font-medium sm:table-cell">Puesto</th>
@@ -5568,7 +5676,7 @@ export default function JugadoresSesionPage() {
                                     ) : (
                                       <span className="block font-semibold uppercase leading-tight text-white/80">
                                         {j.nombre}
-                                        {j.etiqueta && <span className="ml-1.5 text-[10px] text-[#C8A96B]" title={`Viene del ${significadoEtiqueta(j.etiqueta)}`}>{j.etiqueta}</span>}
+                                        {j.etiqueta && <span className="ml-1.5 text-[11px] text-[#C8A96B]" title={`Viene del ${significadoEtiqueta(j.etiqueta)}`}>{j.etiqueta}</span>}
                                         {(() => {
                                           /* El puesto aprendido o fijado de los que suben, también aquí (02/11/2026): se corrige igual. */
                                           const ap = puestoAprendidoDe(j);
@@ -5590,7 +5698,7 @@ export default function JugadoresSesionPage() {
                                             </button>
                                           ) : null;
                                         })()}
-                                        {j.baja && <span className="ml-1.5 text-[10px] text-red-300">{j.baja.toLowerCase()}</span>}
+                                        {j.baja && <span className="ml-1.5 text-[11px] text-red-300">{j.baja.toLowerCase()}</span>}
                                       </span>
                                     )}
                                     {reemplazando?.id !== j.id && <div className="mt-1 sm:hidden">{selector}</div>}
@@ -5726,7 +5834,7 @@ export default function JugadoresSesionPage() {
                 className="js-corrige fixed z-50 w-[224px] rounded-xl border border-white/15 bg-[#11161C] p-2 shadow-2xl"
                 style={{ left: `min(${Math.max(8, corrigiendo.x)}px, calc(100vw - 232px))`, top: `min(${corrigiendo.y + 4}px, calc(100vh - 360px))` }}
               >
-                <p className="px-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C8A96B]">¿Dónde juega {jCorrige.nombre}?</p>
+                <p className="px-1.5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#C8A96B]">¿Dónde juega {jCorrige.nombre}?</p>
                 <div className="grid grid-cols-2 gap-1">
                   {DEMARCACIONES.map((d, i) => (
                     <button

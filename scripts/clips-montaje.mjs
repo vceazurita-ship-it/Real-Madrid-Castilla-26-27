@@ -111,8 +111,8 @@ console.log("PASO: 1/3 · qué vídeos hay que montar");
 let rival = { codigo: 0, resumen: "" }, nuestros = { codigo: 0, resumen: "" }, deHudl = { codigo: 0, resumen: "" };
 const juntos = { rival: [], nuestros: [] };
 for (let vuelta = 0; vuelta < 3; vuelta++) {
-  console.log("PASO: 2/3 · jugadores rivales");
-  const r = await corre("opta-clips-jugador.mjs", ["--edicion", ...extra]);
+  /* 12/12/2026: los vídeos de jugador rival de Opta, retirados (el analista: «elimina y no volvamos a traerlos»). */
+  const r = { codigo: 0, resumen: "" };
   console.log("PASO: 3/3 · clips de los nuestros");
   const n = await corre("opta-clips-castilla-edicion.mjs", extra);
   console.log("PASO: 3/3 · listas de Hudl");

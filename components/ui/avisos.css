@@ -173,6 +173,36 @@
   color: var(--av-tinta);
 }
 
+/*
+| Dos botones («Quedarme con lo mío» y «Traer lo suyo», 12/12/2026): no caben
+| junto al texto y la tarjeta salía deformada. Bajan a su propia línea, bajo
+| el texto, del mismo alto y repartidos.
+*/
+.rmcf-avisos[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-cancel]) {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.rmcf-avisos[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-cancel]) [data-content] {
+  flex: 1 1 calc(100% - 42px);
+}
+
+.rmcf-avisos[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-cancel]) [data-button] {
+  flex: 1 1 0;
+  height: 34px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.rmcf-avisos[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-cancel]) [data-cancel] {
+  order: 1;
+  margin-left: 30px;
+}
+
+.rmcf-avisos[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-cancel]) [data-action] {
+  order: 2;
+}
+
 .rmcf-aviso-gira {
   animation: rmcf-aviso-gira 0.9s linear infinite;
 }

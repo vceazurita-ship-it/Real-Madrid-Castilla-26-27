@@ -78,6 +78,17 @@
  * Termina con «RESUMEN: …». Códigos: 0 bien · 8 falta el Chrome de Opta o su
  * sesión (se sigue en la próxima pasada) · 1 fallo.
  */
+
+/*
+| RETIRADO (12/12/2026). El analista: «se montan sólo los clips del próximo
+| rival de Hudl; los que traíamos de Opta, elimina y no volvamos a traerlos».
+| Los vídeos de Opta se borraron de B2 (privado/opta-jugador/) y del documento
+| opta:clips-jugador. Este script ya no hace nada salvo con --forzar-retirado.
+*/
+if (!process.argv.includes("--forzar-retirado")) {
+  console.log("RESUMEN: retirado el 12/12/2026: los jugadores rivales salen de Hudl (scripts/hudl-clips-rival.mjs)");
+  process.exit(0);
+}
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

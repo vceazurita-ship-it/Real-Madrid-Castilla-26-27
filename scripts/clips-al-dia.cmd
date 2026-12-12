@@ -12,7 +12,7 @@ rem  1. Los clips de los nuestros del ultimo partido del Castilla en Opta
 rem     (scripts/opta-clips-castilla.mjs): si ya estan, no hace nada; si
 rem     Opta aun no tiene el evento a evento, se vuelve a mirar en la
 rem     siguiente pasada.
-rem  2. El video de cada jugador del proximo rival (scripts/opta-clips-jugador.mjs):
+rem  2. (RETIRADO 12/12/2026) El video de cada jugador del proximo rival de Opta:
 rem     sus ultimos partidos se preguntan a Opta, y solo se rehace el de quien
 rem     tiene cortes nuevos (el rival ha jugado) o si cambia el rival.
 rem
@@ -34,10 +34,8 @@ echo --- Clips de los nuestros (Opta) · %DATE% %TIME% --- >> "%LOG%"
 call node scripts\opta-clips-castilla.mjs >> "%LOG%" 2>&1
 if errorlevel 1 echo AVISO: los clips de los nuestros no han terminado ^(codigo !errorlevel!^); sigue en la siguiente pasada >> "%LOG%"
 
-echo. >> "%LOG%"
-echo --- Video de los jugadores del proximo rival (Opta) · %DATE% %TIME% --- >> "%LOG%"
-call node scripts\opta-clips-jugador.mjs >> "%LOG%" 2>&1
-if errorlevel 1 echo AVISO: el video de los jugadores rivales no ha terminado ^(codigo !errorlevel!^); sigue en la siguiente pasada >> "%LOG%"
+rem 12/12/2026, el analista: los videos de jugador rival de Opta, fuera y no se vuelven a traer.
+rem Los del proximo rival salen de Hudl (scripts\hudl-clips-rival.mjs, paso 11 de la jornada).
 
 echo. >> "%LOG%"
 echo --- Condicional: GPS de la jornada por momentos (CONDICIONAL) · %DATE% %TIME% --- >> "%LOG%"

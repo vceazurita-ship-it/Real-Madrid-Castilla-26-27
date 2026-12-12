@@ -1733,6 +1733,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Guardar desde dos pantallas", es: "Si otra pantalla (otra pestaña, otro portátil o el coding de ABP) guarda a la vez y no tocó lo mismo, las dos versiones se juntan solas y no sale ningún aviso. Sólo si las dos cambiaron la misma diapositiva se pregunta qué versión se queda, con los dos botones debajo del texto." },
           { que: "Pizarra sin empezar: cuántas diapositivas", es: "Si la jornada que se copia trae otro número de diapositivas que la plantilla en blanco de abajo, se dice cuántas tiene cada una" },
         ],
       },
@@ -6730,6 +6731,10 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Cifras del día en una fila", es: "Disponibles, bajas y tareas listas a la misma altura; debajo, a todo el ancho, qué tarea falta y qué le falta. Cada código abre su tarea.", cuenta: "Lista = tarea sin errores ni avisos; con equipos = tareas con alguien colocado (la cuenta de Microciclos)." },
+          { que: "Más opciones plegado", es: "Reglas (si están vacías), formato con estructura, cambio a mitad, tamaño del campo, comodines y qué pasa al soltar encima de otro. Plegado, el botón dice lo que está en uso, por ejemplo «con estructura»." },
+          { que: "Barra del jugador elegido", es: "Al tocar a un jugador, en la lista o en el campo, sale abajo una barra con su nombre, qué hacer después, su ficha, su seguimiento (en otra pestaña) y Cancelar. Esc también lo suelta." },
+          { que: "Tareas en el móvil", es: "La tira de tareas va en una fila que se desliza y la tarea abierta se pone a la vista sola; los botones miden 40 px y no hay letra por debajo de 11 px." },
           { que: "Leyenda de las barras", es: "Bajo «Criterio elegido»: en cada equipo, DEF · MED · EXT · DEL n/m = jugadores de esa línea / los que le tocarían en un reparto equilibrado" },
           { que: "Pestañas en el móvil", es: "Diapositivas se llama «Diapos» en el móvil para que quepan las tres pestañas" },
         ],
@@ -7934,6 +7939,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Sólo Hudl, sólo el próximo rival", es: "Desde el 12/12/2026 los vídeos de jugador salen sólo de las listas que mandas a Hudl («RIVAL - JUGADOR»), y cada noche se bajan y montan sólo las del próximo rival; las de otros rivales siguen en la mesa y se montan si pides «Volver a montar». Los vídeos que se sacaban de Opta se han retirado y no se vuelven a traer.", cuenta: "próximo rival = primer partido sin jugar del calendario del Castilla" },
           { que: "Cómo jugarle, primero y con su cifra", es: "La orden va bajo el nombre, antes de fortalezas y vídeo, y debajo la cifra que la sostiene (p. ej. «8 de 10 remates dentro del área») y de qué rasgo sale", cuenta: "primera frase con número del texto del rasgo, últimos 5 partidos (Opta)" },
           { que: "Si el vídeo no carga", es: "La portada del jugador se queda (nunca un recuadro negro) y una franja arriba dice que el vídeo vuelve a la 1:00, cuando se renueva el tope diario de bajada de Backblaze" },
           { que: "Editar, sólo el administrador", es: "«Editar clips» y «Te falta indicar al jugador en N clips» sólo los ve el administrador; el cuerpo técnico ve el vídeo, los capítulos y la subida al canal" },

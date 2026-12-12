@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { descargarJson } from "@/lib/save-guard/exportar";
-import { mismoDocumento } from "@/lib/igualdad";
+import { juntaVersiones, mismoDocumento } from "@/lib/igualdad";
 
 export type DocStatus = "loading" | "saved" | "saving" | "offline" | "error";
 
@@ -82,6 +82,8 @@ interface Trabajo<T> {
    * el de otro.
    */
   basadaEn?: string | null;
+  /** Ya se juntó una vez con lo de otra pantalla: si vuelve a chocar, se pregunta. */
+  juntado?: boolean;
 }
 
 const claveCache = (key: string) => `${PREFIJO_CACHE}${key}`;
@@ -322,6 +324,9 @@ export function useRemoteDoc<T>({
    */
   const versionServidor = useRef<string | null | undefined>(undefined);
 
+  /** Lo que había en el servidor en esa versión: la base para juntar dos ediciones a la vez (12/12/2026). */
+  const baseServidor = useRef<unknown>(undefined);
+
   /** Para poder llamar al guardado desde temporizadores y desde `window`. */
   const flushRef = useRef<(() => Promise<boolean>) | null>(null);
 
@@ -401,6 +406,7 @@ export function useRemoteDoc<T>({
       setLocalOnly(false);
       setLastSavedAt(resultado.updatedAt);
       versionServidor.current = resultado.updatedAt;
+      baseServidor.current = trabajo.data;
       if (!alDia) rebasaPendiente(pendiente, trabajo.key, resultado.updatedAt);
       setStatus(alDia ? "saved" : "saving");
       yaAvisado.current = false;
@@ -436,6 +442,7 @@ export function useRemoteDoc<T>({
         /* Sólo si la pantalla sigue en este documento: si ya cambió, la versión sería de otro. */
         if (claveDelValor.current === trabajo.key) {
           versionServidor.current = error.updatedAt;
+          baseServidor.current = error.actual;
           setLastSavedAt(error.updatedAt);
         }
 
@@ -457,6 +464,39 @@ export function useRemoteDoc<T>({
         }
 
         return (await flushRef.current?.()) ?? false;
+      }
+
+      /*
+      | DOS EDICIONES QUE NO SE PISAN SE JUNTAN SOLAS (12/12/2026). El analista,
+      | en la Pizarra ABP: «este pop-up que no salga todo el rato». La pizarra
+      | guarda todas las jornadas en un documento: tocar la J16 aquí y otra cosa
+      | en otra pestaña (o el coding de ABP) chocaba siempre. Con la base de la
+      | última versión leída, lo que sólo cambió un lado se queda y se guarda
+      | sin preguntar; sólo se pregunta si los dos tocaron lo mismo.
+      */
+      if (
+        error instanceof ConflictoDeVersion &&
+        !trabajo.juntado &&
+        baseServidor.current !== undefined &&
+        claveDelValor.current === trabajo.key
+      ) {
+        const sigue = pendiente.current && pendiente.current.key === trabajo.key ? pendiente.current : trabajo;
+        const junto = juntaVersiones(baseServidor.current, sigue.data, error.actual);
+
+        if (junto) {
+          const datos = junto.valor as T;
+          versionServidor.current = error.updatedAt;
+          baseServidor.current = error.actual;
+          setLastSavedAt(error.updatedAt);
+          const nuevo: Trabajo<T> = { ...sigue, data: datos, basadaEn: error.updatedAt, juntado: true };
+          pendiente.current = nuevo;
+          escribeLocal(claveCola(nuevo.key), nuevo);
+          delServidor.current = datos;
+          setInternal(datos);
+          escribeLocal(claveCache(nuevo.key), datos);
+
+          return (await flushRef.current?.()) ?? false;
+        }
       }
 
       if (error instanceof ConflictoDeVersion) {
@@ -482,6 +522,7 @@ export function useRemoteDoc<T>({
                   }
 
                   versionServidor.current = forzado.updatedAt;
+                  baseServidor.current = trabajo.data;
                   setLastSavedAt(forzado.updatedAt);
                   setStatus("saved");
 
@@ -623,6 +664,7 @@ export function useRemoteDoc<T>({
 
           /* La versión sobre la que se edita a partir de ahora. */
           versionServidor.current = (body.updatedAt as string | null) ?? null;
+          baseServidor.current = body.data ?? undefined;
           setStatus("saved");
 
           /*

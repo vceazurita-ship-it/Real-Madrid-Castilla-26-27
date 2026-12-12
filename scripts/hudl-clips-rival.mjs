@@ -5,6 +5,7 @@
  *   node scripts/hudl-clips-rival.mjs --max 40     como mucho 40 clips en esta pasada
  *   node scripts/hudl-clips-rival.mjs --lista YOLDI   sólo las listas cuyo título lleve eso
  *   node scripts/hudl-clips-rival.mjs --seco       baja y sube, pero no escribe el documento (lo enseña)
+ *   node scripts/hudl-clips-rival.mjs --todos      también las listas de otros rivales (por defecto, sólo el próximo: 12/12/2026)
  *
  * El analista exporta de Wyscout los cortes de un jugador rival y los lleva a
  * Hudl; allí quedan como una LISTA (PlaylistItem) titulada «RIVAL - Nº»,
@@ -67,6 +68,7 @@ const arg = (n) => {
 const MAX = Number(arg("max") ?? 300);
 const SOLO = arg("lista");
 const SECO = process.argv.includes("--seco");
+const TODOS = process.argv.includes("--todos");
 /* --ver-videos (11/12/2026): sólo lee la biblioteca y dice qué vídeo de jugador entra y por qué no; no baja ni escribe nada. */
 /* El bruto con margen de cada clip (ver bajaBruto). */
 const MARGEN = 8;
@@ -390,8 +392,20 @@ try {
 
   await guarda();
 
+  /*
+  | SÓLO EL PRÓXIMO RIVAL (12/12/2026). El analista: «se montan sólo los clips
+  | del próximo rival al que nos vamos a enfrentar de Hudl, sólo eso». El
+  | catálogo sigue entero (la mesa enseña todo lo mandado), pero sólo se bajan
+  | los clips de las listas del próximo rival; con --lista o --todos, lo pedido.
+  */
+  const proximo = proximos[0] ?? null;
+  const delProximo = (l) => SOLO || TODOS || (proximo && deEquipo(l.rival) === deEquipo(proximo));
+  if (!SOLO && !TODOS) console.log(`Sólo el próximo rival: ${proximo ?? "— (sin calendario: no se baja nada)"}`);
+
   const pendientes = listas.filter((l) => {
     const ya = doc.listas[l.id];
+
+    if (!delProximo(l)) return false;
 
     return ya.actualizada !== l.actualizada || ya.clips.length < l.enHudl || (BRUTOS && ya.clips.some((c) => !c.bruto));
   });
