@@ -98,6 +98,7 @@ import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
 import { PorArriba } from "@/components/rivals/PorArriba";
+import { PorteroConBalon } from "@/components/rivals/PorteroConBalon";
 import { LineaDefensa } from "@/components/rivals/LineaDefensa";
 import { EsquemaAdversario } from "@/components/rivals/EsquemaAdversario";
 import { RepliegueParte } from "@/components/rivals/RepliegueParte";
@@ -2280,6 +2281,9 @@ export default function ScoutRivalCollective() {
 
           {/* Por arriba (03/12/2026, idea de X): remates que le hacen por parte del cuerpo, lo de cabeza contra la liga, y de dónde nacen los cabezazos y quién pierde el duelo aéreo (Opta). */}
           {!modoEdicion && rivalActivo?.EQUIPO && <PorArriba equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
+
+          {/* Su portero con el balón (12/12/2026, idea de X): saques de puerta y envíos tras blocar, dónde acaban, % en largo, en su campo, quién gana la siguiente y salida rápida; frente al grupo y al Castilla (Opta). */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <PorteroConBalon equipo={rivalActivo.EQUIPO} />}
 
           {/* Línea de 5 o línea de 4 (21/11/2026, idea de X): sus partidos partidos por el sistema de Wyscout, y el de sus últimos 3 por defecto. */}
           {!modoEdicion && rivalActivo?.EQUIPO && <LineaDefensa equipo={rivalActivo.EQUIPO} />}
