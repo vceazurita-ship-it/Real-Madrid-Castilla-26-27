@@ -65,7 +65,7 @@ const limpio = (s: string) =>
   nombreCanonico(s).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
 /** Su id de Opta en esos partidos: un solo jugador del equipo que case con alguno de sus nombres. */
-function idDe(partidos: PartidoCarril[], teamId: string, nombres: string[]): { id: string; nombre: string } | null {
+export function idDe(partidos: PartidoCarril[], teamId: string, nombres: string[]): { id: string; nombre: string } | null {
   const vistos = new Map<string, string>();
   for (const p of partidos) for (const j of p.jugadores) if (j.teamId === teamId && j.id) vistos.set(j.id, j.nombre);
   const candidatos = [...vistos].filter(([, n]) => nombres.some((m) => mismaPersona(n, m)));

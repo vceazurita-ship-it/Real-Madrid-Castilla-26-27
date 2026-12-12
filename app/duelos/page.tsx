@@ -48,6 +48,7 @@ import { aObjetos, DOCS_OPTA, traeOpta } from "@/lib/opta";
 import { planoDeExtremos, regateDelDuelo, type RegateDelDuelo } from "@/lib/duelos-regate";
 import { PlanoRegate, ROJO_ALERTA } from "@/components/duelos/plano-regate";
 import { CarrilExtremo } from "@/components/duelos/carril-extremo";
+import { NueveQueBaja } from "@/components/duelos/nueve-que-baja";
 import { SegundaJugada } from "@/components/duelos/segunda-jugada";
 import { ConSinSociedad } from "@/components/duelos/con-sin-sociedad";
 import { PlanoCentrales } from "@/components/duelos/plano-centrales";
@@ -684,10 +685,12 @@ export default function DuelosPage() {
     ...duelosVistos.filter((d) => ZONAS.some((z) => z.key === d.def.zona) && d.veredicto !== "sin-datos" && tendencias.has(d.def.clave)),
   ];
   const dueloConCarril = enTarjetas.find((d) => d.def.tipo === "lateral-extremo" && d.suyos[0]) ?? null;
+  const dueloConNueve = enTarjetas.find((d) => d.def.tipo === "central-delantero" && d.suyos[0]) ?? null;
   const dueloConRegate = modo !== "nuestro" ? (enTarjetas.find((d) => regateDelDuelo(d, planoRegate, jugadores ?? [])) ?? null) : null;
   const anclasDe = (d: ResultadoDuelo) => ({
     anclaCarril: d === dueloConCarril ? "x-idea-2122961967682064398-1" : undefined,
     anclaRegate: d === dueloConRegate ? "x-idea-2122420358632669660-1" : undefined,
+    anclaNueve: d === dueloConNueve ? "x-idea-2129991228070768825-1" : undefined,
   });
   const escudo = equipoVisto && modoEquipo !== "nombre" ? escudoDe(equipoVisto) : null;
 
@@ -2091,6 +2094,7 @@ function Tarjeta({
   delLado,
   anclaRegate,
   anclaCarril,
+  anclaNueve,
   centrales,
 }: {
   d: ResultadoDuelo;
@@ -2107,6 +2111,7 @@ function Tarjeta({
   /** El id de «Ver lo nuevo» (ideas de X), sólo en la primera tarjeta que lleva cada bloque. */
   anclaRegate?: string;
   anclaCarril?: string;
+  anclaNueve?: string;
   /** Sólo en el duelo de nuestro delantero: sus centrales, duelos/90 contra % ganados (27/11/2026). */
   centrales?: PlanoDeCentrales | null;
 }) {
@@ -2279,6 +2284,13 @@ function Tarjeta({
       {d.def.tipo === "lateral-extremo" && d.suyos[0] && (
         <div id={anclaCarril} className={modo === "nuestro" ? "hidden" : undefined}>
           <CarrilExtremo equipo={equipo} extremo={d.suyos[0]} lateral={d.nuestros[0] ?? null} delLado={delLado ?? null} onLectura={setFalsoExtremo} />
+        </div>
+      )}
+
+      {/* ¿Su 9 baja a recibir? (12/12/2026, idea de X): altura de sus toques y quién ataca el hueco, de Opta. */}
+      {d.def.tipo === "central-delantero" && d.suyos[0] && (
+        <div className={modo === "nuestro" ? "hidden" : undefined}>
+          <NueveQueBaja equipo={equipo} nueve={d.suyos[0]} centrales={d.nuestros} suyos={d.suyos.map((j) => j.corto ?? j.nombre)} ancla={anclaNueve} />
         </div>
       )}
 
