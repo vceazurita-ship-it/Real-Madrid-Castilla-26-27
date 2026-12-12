@@ -99,6 +99,7 @@ import { PerfilExtremo } from "./PerfilExtremo";
 import { PorMinutos } from "./PorMinutos";
 import { PerfilPivote } from "./PerfilPivote";
 import { CuadranteLaterales } from "./CuadranteLaterales";
+import { NueveSinGol } from "./NueveSinGol";
 import { Referente } from "./Referente";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
@@ -1847,6 +1848,11 @@ function Graficos({
       {/* Laterales en el cuadrante ataque-defensa (04/12/2026, idea de X): con los laterales (o todos) arriba. */}
       {(puesto === "LAT" || puesto === "todos") && (
         <CuadranteLaterales jugadores={jugadores} refe={refe} refLabel={refLabel} elegido={elegido} nombreDe={nombreDe} />
+      )}
+
+      {/* El 9 que suma sin marcar (12/12/2026, idea de X): con los delanteros (o todos) arriba. */}
+      {(puesto === "DEL" || puesto === "todos") && (
+        <NueveSinGol jugadores={jugadores} refe={refe} refLabel={refLabel} elegido={elegido} nombreDe={nombreDe} />
       )}
     </div>
   );

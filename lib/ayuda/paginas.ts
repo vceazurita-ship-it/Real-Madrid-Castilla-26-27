@@ -2544,8 +2544,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Frente a la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-12-11",
+    revisada: "2026-12-12",
     bloques: [
+      {
+        titulo: "Lo nuevo (12/12/2026): el 9 que suma sin marcar",
+        filas: [
+          { que: "Dónde está", es: "Pestaña «Gráficos» (?pestana=graficos), con el puesto «Delanteros» o «Todos» arriba: tarjeta «Delanteros · contribución sin gol», al final, debajo del plano de los laterales" },
+          { que: "Qué hace", es: "Un plano con cada delantero: a la derecha, su índice de trabajo; arriba, sus goles sin penalti por 90. Los nuestros en oro y el resto de la categoría en gris. Cuatro zonas: marca y trabaja, suma sin marcar (sostiene el modelo), vive del gol, ni marca ni trabaja. Debajo, cada uno de los nuestros en texto con sus tres percentiles", cuenta: "app/comparative_ind/NueveSinGol.tsx" },
+          { que: "De dónde sale", es: "La descarga de jugadores de Wyscout de toda la categoría, esta temporada (con el ajuste a la posesión puesto, la cifra ajustada)" },
+          { que: "Cómo se calcula", es: "Trabajo = media de tres percentiles contra los delanteros del grupo elegido (sub-21, sub-23 o todos) con 450′ o más: duelos atacantes ganados/90 («Duelos atacantes/90» × «Duelos atacantes ganados, %»), profundidad (media de los percentiles de «Aceleraciones/90» y «Carreras en progresión/90») y presión («Acciones defensivas realizadas/90»: Wyscout no da por jugador las recuperaciones en campo rival). Goles = «Goles, excepto los penaltis/90». Las líneas son la mediana del grupo; los nuestros salen aunque no lleguen a los minutos (tendencia) o pasen de la edad" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
