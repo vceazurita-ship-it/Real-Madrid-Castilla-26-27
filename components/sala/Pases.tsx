@@ -18,6 +18,7 @@ import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Lineas, NombreEquipo, Panel, Pastilla, S, type EnlaceJugador } from "@/components/sala/piezas";
 import { alMinuto, type Habitual } from "@/lib/sala/historial";
 import { nombreEquipoCorto, reloj, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
+import { EVENTO_PASES_TRAMO, type PasesTramo } from "@/lib/sala/esteril";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, matriz, metros, pasesHasta, secuenciasUltimoCuarto, type Pase, type Secuencia, type TramoPase } from "@/lib/sala/pases";
 
 type Estado = "todos" | "ok" | "fallo";
@@ -74,6 +75,26 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   const [rep, setRep] = useState<{ firma: string; idx: number } | null>(null);
   const [play, setPlay] = useState(false);
   const [vel, setVel] = useState(700);
+  /*
+  | 12/12/2026 (idea de X, dominio estéril): el aviso de Tendencia abre aquí los pases de un
+  | equipo en un tramo de 15′ (por el reloj, como Opta). Manda sobre «Mirar» hasta que se quita.
+  */
+  const [bloqueRep, setBloqueRep] = useState<number | null>(null);
+  useEffect(() => {
+    const oye = (ev: Event) => {
+      const d = (ev as CustomEvent<PasesTramo>).detail;
+      if (!d) return;
+      setLado(d.lado);
+      setBloqueRep(d.b);
+      setFoco(null);
+      setEstado("todos");
+      setPlay(false);
+      setRep(null);
+      setVerLista(true);
+    };
+    window.addEventListener(EVENTO_PASES_TRAMO, oye);
+    return () => window.removeEventListener(EVENTO_PASES_TRAMO, oye);
+  }, []);
 
   /* Dos del mismo apellido (Martínez, 5 y 16) o el mismo en los dos equipos (Aguado de cada lado): la regla de `rotuloJugador`. */
   const nombre = (id: string) => (p.jugadores.has(id) ? rotuloJugador(p, id) : "?");
@@ -88,7 +109,10 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   }, [v.desde, v.hasta, v.parte]);
 
   const todos = useMemo(() => pasesHasta(p, t), [p, t]);
-  const delTramo = useMemo(() => todos.filter((x) => x.lado === lado && enTramo(x.parte, x.min, x.reloj) && (conAbp || !x.saque)), [todos, lado, enTramo, conAbp]);
+  const delTramo = useMemo(
+    () => todos.filter((x) => x.lado === lado && (bloqueRep != null ? bloqueDe(x.parte, x.reloj) === bloqueRep : enTramo(x.parte, x.min, x.reloj)) && (conAbp || !x.saque)),
+    [todos, lado, enTramo, conAbp, bloqueRep],
+  );
   const m = useMemo(() => matriz(p, delTramo), [p, delTramo]);
 
   const secuencias = useMemo(() => secuenciasUltimoCuarto(p, t), [p, t]);
@@ -111,7 +135,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
     });
   }, [delTramo, estado, foco, secFoco]);
 
-  const firma = `${lado}|${tramo}|${estado}|${conAbp}|${JSON.stringify(foco)}|${minPases}`;
+  const firma = `${lado}|${tramo}|${bloqueRep}|${estado}|${conAbp}|${JSON.stringify(foco)}|${minPases}`;
   const idx = rep && rep.firma === firma ? Math.min(rep.idx, visibles.length - 1) : null;
   const actual = idx != null && idx >= 0 ? visibles[idx] : null;
   const ir = (i: number) => setRep({ firma, idx: Math.max(0, Math.min(visibles.length - 1, i)) });
@@ -154,7 +178,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   const maxBloque = Math.max(1, ...porBloque.map((b) => Math.max(b.L, b.V)));
   /* Lo que suele a este minuto (sus 5 últimos partidos): sólo con el partido entero hasta aquí y sin saques, que es como se cuenta lo habitual. */
   const hab = habituales?.[lado] ?? null;
-  const conSuele = !!hab && v.desde === 0 && !v.parte && !conAbp && minPases === 3;
+  const conSuele = !!hab && bloqueRep == null && v.desde === 0 && !v.parte && !conAbp && minPases === 3;
   /*
    * 30/11/2026 (jueces: «En una mirada» decía 21 y 46 y este bloque 16 y 57): eran
    * equipos distintos (allí el rival, aquí el elegido) y otra base (allí la media
@@ -179,7 +203,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
           : secFoco
             ? `secuencia del ${reloj(secFoco.relojDesde, secFoco.parte)}`
             : "";
-  const nombreTramo = v.nombre;
+  const nombreTramo = bloqueRep != null ? `el ${BLOQUES[bloqueRep].t}` : v.nombre;
   /*
   | 07/12/2026 (jueces: «4-0, 5-1… se leen como marcadores» y «destacar el tramo
   | extremo»): el bloque de 15′ donde un equipo acumula más parte de sus
@@ -207,7 +231,7 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
       titulo="Pases"
       detalle={
         <>
-          <b style={{ color: S.oro }}>Tramo: {nombreTramo}</b> (el de «Mirar», arriba). Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto: aquí, <b style={{ color: S.texto }}>último cuarto</b> = los 26 m finales; «Lo que pasó» y Duelos cuentan el <b style={{ color: S.texto }}>último tercio</b> (los 35 m finales). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
+          <b style={{ color: S.oro }}>Tramo: {nombreTramo}</b> {bloqueRep != null ? "(desde el aviso de dominio estéril; «Sólo el …» lo quita)" : "(el de «Mirar», arriba)"}. Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto: aquí, <b style={{ color: S.texto }}>último cuarto</b> = los 26 m finales; «Lo que pasó» y Duelos cuentan el <b style={{ color: S.texto }}>último tercio</b> (los 35 m finales). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
           <span style={{ color: rojo }}>{rojo === ROJO ? "en rojo" : "en naranja"}</span>, fallado (las dos con flecha). Ataca siempre hacia la derecha.
         </>
       }
@@ -240,6 +264,11 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         <Pastilla activa={conAbp} onClick={() => setConAbp((c) => !c)} titulo="Saques de banda, de puerta y córners">
           {conAbp ? "Con saques" : "Sin saques"}
         </Pastilla>
+        {bloqueRep != null && (
+          <button type="button" onClick={() => { setBloqueRep(null); setPlay(false); }} className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold" style={{ background: "rgba(233,196,106,0.16)", color: S.oro, border: `1px solid ${S.oro}` }} title="Volver al tramo de «Mirar»">
+            Sólo el {BLOQUES[bloqueRep].t} <X size={13} aria-hidden />
+          </button>
+        )}
         {foco && (
           <button type="button" onClick={() => cambiaFoco(null)} className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold" style={{ background: "rgba(233,196,106,0.16)", color: S.oro, border: `1px solid ${S.oro}` }} title="Quitar el filtro">
             {textoFoco} <X size={13} aria-hidden />

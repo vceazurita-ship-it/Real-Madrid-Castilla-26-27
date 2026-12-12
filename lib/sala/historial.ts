@@ -25,6 +25,7 @@
 import { mismoJugador } from "@/lib/informe-partido/modelo";
 import type { ResumenLineas } from "@/lib/sala/lineas";
 import { enArea, reloj, rotuloJugador, type Lado, type Partido } from "@/lib/sala/modelo";
+import { entradasPorTramo } from "@/lib/sala/esteril";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, pasesHasta, secuenciasUltimoCuarto } from "@/lib/sala/pases";
 
 export type Zonas = {
@@ -55,6 +56,8 @@ export type Huella = {
   zonas: Zonas;
   /** Llegadas al último cuarto (pases completados) por bloque de 15′. */
   bloques: number[];
+  /** Entradas al área (pases y conducciones) por bloque de 15′ (lib/sala/esteril.ts; desde el 12/12/2026, los resúmenes de antes no las traen). */
+  entradas?: number[];
 };
 
 const RECUPERA = new Set(["BallRecovery", "Interception", "Tackle"]);
@@ -102,6 +105,7 @@ export function huella(p: Partido, lado: Lado, t = Infinity): Huella {
     carril,
     zonas: z,
     bloques,
+    entradas: entradasPorTramo(p, lado, hasta),
   };
 }
 
@@ -132,6 +136,7 @@ const suma = (a: Huella, b: Huella): Huella => ({
   carril: [a.carril[0] + b.carril[0], a.carril[1] + b.carril[1], a.carril[2] + b.carril[2]],
   zonas: Object.fromEntries(Object.keys(a.zonas).map((k) => [k, a.zonas[k as keyof Zonas] + b.zonas[k as keyof Zonas]])) as Zonas,
   bloques: a.bloques.map((v, i) => v + (b.bloques[i] ?? 0)),
+  entradas: a.entradas && b.entradas ? a.entradas.map((v, i) => v + (b.entradas?.[i] ?? 0)) : undefined,
 });
 const escala = (a: Huella, f: number): Huella => ({
   min: a.min * f,
@@ -144,8 +149,9 @@ const escala = (a: Huella, f: number): Huella => ({
   carril: [a.carril[0] * f, a.carril[1] * f, a.carril[2] * f],
   zonas: Object.fromEntries(Object.entries(a.zonas).map(([k, v]) => [k, v * f])) as Zonas,
   bloques: a.bloques.map((v) => v * f),
+  entradas: a.entradas?.map((v) => v * f),
 });
-const CERO: Huella = { min: 0, intentos: 0, ok: 0, progresivos: 0, alCuarto: 0, sec3: 0, sec3Remate: 0, carril: [0, 0, 0], zonas: { bandaDer: 0, bandaIzq: 0, entreLineas: 0, area: 0, medioOk: 0, medioInt: 0, medioRec: 0 }, bloques: BLOQUES.map(() => 0) };
+const CERO: Huella = { min: 0, intentos: 0, ok: 0, progresivos: 0, alCuarto: 0, sec3: 0, sec3Remate: 0, carril: [0, 0, 0], zonas: { bandaDer: 0, bandaIzq: 0, entreLineas: 0, area: 0, medioOk: 0, medioInt: 0, medioRec: 0 }, bloques: BLOQUES.map(() => 0), entradas: BLOQUES.map(() => 0) };
 
 /** La media por partido de `equipo` (nombre de Opta) en los resúmenes dados. */
 export function habitual(equipo: string, lista: ResumenPartido[]): Habitual | null {

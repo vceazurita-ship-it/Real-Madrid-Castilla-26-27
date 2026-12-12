@@ -12,6 +12,8 @@
  *   en su zona del campo contra lo esperado a este minuto.
  * - Tendencia: lo de hoy contra lo habitual de cada uno y lo que suele
  *   conceder el otro, y las llegadas al último cuarto por tramos de 15′.
+ * - DominioEsteril (12/12/2026, idea de X): por tramos de 15′, quién tiene
+ *   mucho balón y no entra al área (lib/sala/esteril.ts).
  *
  * Las cuentas, en lib/sala/historial.ts; la carga, en ./useContexto.ts.
  */
@@ -21,8 +23,9 @@ import { NombreEquipo, Panel, S, useEscudoSala } from "@/components/sala/piezas"
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
 import { ZONA_DUELO, alMinuto, duelosEnVivo, enElCampo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
-import { nombreEquipoCorto, type Lado, type Partido } from "@/lib/sala/modelo";
+import { nombreEquipoCorto, relojEn, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES } from "@/lib/sala/pases";
+import { ESTERIL_POSESION, EVENTO_PASES_TRAMO, dominioEsteril, mediaPorTramo, type PasesTramo } from "@/lib/sala/esteril";
 import type { Cruce } from "@/lib/sala/rumbo";
 
 const uno = (x: number) => x.toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -331,7 +334,70 @@ export function TendenciaPanel({ p, t, tend, yo, el, cargando }: { p: Partido; t
           ))}
         </div>
       </div>
+      <DominioEsteril p={p} t={t} yo={yo} el={el} cargando={cargando} nuestroN={nuestroN} rivalN={rivalN} />
     </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  DOMINIO ESTÉRIL POR TRAMOS (12/12/2026, idea de X)                 */
+/* ------------------------------------------------------------------ */
+
+/** Abre el reproductor de Pases con ese equipo y ese tramo de 15′ (Pases escucha el evento). */
+const abrePases = (x: PasesTramo) => window.dispatchEvent(new CustomEvent<PasesTramo>(EVENTO_PASES_TRAMO, { detail: x }));
+
+function DominioEsteril({ p, t, yo, el, cargando, nuestroN, rivalN }: { p: Partido; t: number; yo: Habitual | null; el: Habitual | null; cargando: boolean; nuestroN: string; rivalN: string }) {
+  const nos = p.nuestro!;
+  const otro: Lado = nos === "L" ? "V" : "L";
+  const mYo = mediaPorTramo(yo?.hace.entradas), mEl = mediaPorTramo(el?.hace.entradas);
+  const medias = { [nos]: mYo, [otro]: mEl } as Record<Lado, number | null>;
+  const avisos = dominioEsteril(p, t, medias);
+  const nombre = (l: Lado) => (l === nos ? nuestroN : rivalN);
+  const base = [mYo != null && yo ? `${nuestroN} suele ${uno(mYo)} por tramo (${yo.n} partidos)` : "", mEl != null && el ? `${rivalN} ${uno(mEl)} (${el.n})` : ""].filter(Boolean).join("; ");
+  const entradasTxt = (n: number) => `${n} ${n === 1 ? "entrada" : "entradas"} al área`;
+  return (
+    <div id="x-idea-2130316443212267880-1" className="mt-4 scroll-mt-28">
+      <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>Dominio estéril por tramos · mucho balón, pocas entradas al área</p>
+      <p className="mb-2 text-[13px] leading-snug" style={{ color: S.tenue }}>
+        Salta cuando un equipo pasa del {Math.round(ESTERIL_POSESION * 100)} % de la posesión en un tramo de 15′ y entra al área menos de la mitad de lo que suele por tramo.
+        {base ? ` ${base}.` : ""}
+      </p>
+      {mYo == null && mEl == null ? (
+        <p className="text-[14px]" style={{ color: S.tenue }}>
+          {cargando ? "Leyendo los partidos previos…" : "Sus partidos previos de Opta no traen entradas al área: sin media con que comparar, no se avisa."}
+        </p>
+      ) : !avisos.length ? (
+        <p className="text-[14px]" style={{ color: S.suave }}>Ningún tramo así hasta el {relojEn(p, Math.min(t, p.ultimo))}: el balón de cada equipo, cuando lo ha tenido, ha llegado al área.</p>
+      ) : (
+        <ul className="grid gap-1.5 md:grid-cols-2">
+          {avisos.map((a) => {
+            const esNuestro = a.lado === nos;
+            const tono = esNuestro ? MAL : BIEN;
+            return (
+              <li key={`${a.lado}${a.b}`} className="min-w-0 rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${tono}` }}>
+                <p className="text-[15px] leading-snug" style={{ color: S.texto }}>
+                  <span className="mr-1.5 font-mono text-[12px] font-bold" style={{ color: S.oro }}>{BLOQUES[a.b].t}{a.enCurso ? " · en juego" : ""}</span>
+                  <b className="font-semibold">{nombre(a.lado)}: {pc(a.posesion)} de balón y {entradasTxt(a.entradas)}</b>
+                  <span style={{ color: tono }}>{esNuestro ? " → acelerar, atacar la espalda o mover el banquillo" : " → su balón no hace daño: mantener el bloque"}</span>
+                </p>
+                <p className="mt-0.5 text-[13px]" style={{ color: S.tenue }}>
+                  suele {uno(a.media)} por tramo · salta por debajo de {uno(a.liston)}{a.enCurso ? " (la mitad, llevada a los minutos jugados del tramo)" : " (la mitad)"}
+                  {((a.lado === nos ? yo : el)?.n ?? 0) < 3 ? " · tendencia" : ""}
+                </p>
+                <a
+                  href="#sala-pases"
+                  onClick={() => abrePases({ lado: a.lado, b: a.b })}
+                  className="mt-1 inline-block text-[13px] font-semibold underline-offset-2 hover:underline"
+                  style={{ color: S.oro }}
+                >
+                  Ver sus pases del {BLOQUES[a.b].t}, uno a uno ›
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
