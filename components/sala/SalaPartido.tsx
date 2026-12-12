@@ -31,6 +31,7 @@ import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { Pases } from "@/components/sala/Pases";
 import { DuelosVivo, EnUnaMirada, TendenciaPanel, conclusiones, duelosCruzados, tendencia } from "@/components/sala/Contexto";
 import { useDuelosPrevistos, usePrevios } from "@/components/sala/useContexto";
+import { ID_ROBOS, RobosTramos } from "@/components/sala/RobosTramos";
 import { LineasBloque } from "@/components/sala/LineasBloque";
 import { FilaDesliza } from "@/components/sala/FilaDesliza";
 import { habitual } from "@/lib/sala/historial";
@@ -601,7 +602,7 @@ export function SalaPartido() {
       [
         ["sala-campo", "Campo"],
         ["sala-pases", "Pases"],
-        ...(hayAcciones ? [["sala-lineas", "Líneas"]] : []),
+        ...(hayAcciones ? [["sala-lineas", "Líneas"], [ID_ROBOS, "Robos"]] : []),
         ...(cruce ? [["sala-duelos", "Duelos"], ...(hayTend ? [["sala-tendencia", "Tendencia"]] : [])] : []),
         ...(hayPlan ? [["sala-plan", "Plan"]] : []),
         ["sala-cara", "Cara a cara"],
@@ -764,6 +765,9 @@ export function SalaPartido() {
 
             {/* 30/11/2026 (el analista: «¿tenemos las distancias de líneas?»): altura y metros entre líneas, aproximado desde el evento a evento. */}
             <LineasBloque p={partido} t={tVista} v={ventana} suele={sueleLin} />
+
+            {/* 12/12/2026 (idea de X): dónde roba cada uno por tramos de 15′ contra su media; en rojo, el rival robándonos alto. */}
+            <RobosTramos p={partido} t={tVista} habituales={habituales} cargando={!!partido.nuestro && previos.lista == null} />
 
             {cruce && <DuelosVivo p={partido} lista={cruce.duelos} cargando={previstos.cargando} fallo={previstos.fallo} fuenteSuya={previstos.duelos?.fuenteSuya} href={`/duelos?equipo=${encodeURIComponent(rivalOpta)}`} cargandoPrevios={previos.lista == null} />}
             {cruce?.tend && <TendenciaPanel p={partido} t={tVista} tend={cruce.tend} yo={habYo} el={habEl} cargando={previos.lista == null} />}

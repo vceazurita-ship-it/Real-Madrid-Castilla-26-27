@@ -67,7 +67,8 @@ async function resumenDe(prefijo: string, id: string): Promise<ResumenPartido | 
   const guardado = lee<ResumenPartido>(COPIA + prefijo + id);
   /* 30/11/2026: los resúmenes de antes no traen las líneas; se bajan una sola vez más y se guardan con ellas. */
   /* 12/12/2026: y los de antes del dominio estéril no traen las entradas al área por tramo: lo mismo, una sola vez. */
-  if (guardado?.lin && guardado.hL.entradas && guardado.hV.entradas) return guardado;
+  /* 12/12/2026: y lo mismo con los robos por tramo (dónde roba cada uno). */
+  if (guardado?.lin && guardado.hL.entradas && guardado.hV.entradas && guardado.hL.rob && guardado.hV.rob) return guardado;
   /* Revisión 29/11: una lectura fallida se repite una vez (antes el habitual salía con menos partidos sin decirlo). */
   const d = (await doc<DocPartido>(prefijo + id)) ?? (await doc<DocPartido>(prefijo + id));
   const p = d ? partidoDe(d) : null;

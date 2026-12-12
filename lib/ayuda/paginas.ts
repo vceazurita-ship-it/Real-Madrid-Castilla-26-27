@@ -2911,6 +2911,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-12",
     bloques: [
       {
+        titulo: "Lo nuevo (12/12/2026): dónde roba cada uno, por tramos",
+        filas: [
+          { que: "Dónde está", es: "Bloque «Dónde roba cada uno, por tramos», debajo de «Líneas» (también en «Ir a» → Robos). En cualquier partido; la media y el rojo, sólo en los del Castilla." },
+          { que: "La tira", es: "Una fila por tramo de 15′ (0-15′ … 75-90′, el añadido con el último de su parte; el que se juega, «en juego»). Para cada equipo: altura media de sus robos en metros, % que roba en campo contrario, cuánto se separa de su media («+6 m») y cuántos robos lleva y cuántos arriba; en la pista, el punto es hoy y la raya gris su media. En la cabecera, lo que suele cada uno", cuenta: "Robo = recuperación, intercepción o entrada ganada del evento a evento de Opta (sin saques). Altura = x de Opta × 1,05 (metros desde su propia línea de fondo). Campo contrario = x ≥ 50. Media = sus últimos partidos de Opta (los mismos de Tendencia), por partido; por tramo, /6. Cuentas en lib/sala/robos.ts" },
+          { que: "En rojo", es: "El tramo en que el rival nos roba en nuestro campo muy por encima de lo que suele, con una frase debajo y la orden (salir más largo o con un apoyo más)", cuenta: "Sus robos en nuestro campo en el tramo ≥ 3 y ≥ 2 × su media de robos en campo contrario por tramo; en el tramo en juego, la media se lleva a los minutos jugados" },
+          { que: "Los robos en el campo", es: "Al pinchar un tramo, sus robos en el campo (círculo el local, rombo el visitante; con el ratón, minuto, jugador y tipo). El Castilla ataca hacia la derecha y el rival va girado: la mitad izquierda es nuestro campo y sus robos ahí llevan borde rojo. Sin pinchar, se ve el tramo en rojo o, si no hay, el último" },
+          { que: "Partidos previos", es: "Los resúmenes guardados en el aparato antes de esto no traían los robos por tramo: la primera vez se vuelven a leer sus partidos previos (una sola vez) y se guardan con ellos" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (12/12/2026): dominio estéril por tramos",
         filas: [
           { que: "Dónde está", es: "En los partidos del Castilla, bloque «Tendencia: hoy contra sus partidos previos», debajo de «Pases al último cuarto por tramos»: «Dominio estéril por tramos · mucho balón, pocas entradas al área»." },
