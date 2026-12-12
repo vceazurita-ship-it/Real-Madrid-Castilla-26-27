@@ -19,6 +19,7 @@
  * `components/sesion-equipos/LaminaEquipos.tsx`.
  */
 
+import { ajustaMenu } from "@/lib/ui/ajusta-menu";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -1812,7 +1813,12 @@ export default function JugadoresSesionPage() {
 
   /* En el campograma: el hueco tocado, a la espera del segundo. */
   /* 12/12/2026: con el id del jugador tocado, para su barra (ficha, seguimiento, cancelar). */
-  const [huecoTocado, setHuecoTocado] = useState<{ equipo: string; hueco: number; jugador?: string } | null>(null);
+  type HuecoTocado = { equipo: string; hueco: number; jugador?: string };
+  const [huecoTocadoBruto, setHuecoTocadoBruto] = useState<(HuecoTocado & { de: unknown }) | null>(null);
+  /* Revisión 12/12: atado a la sesión en que se tocó. Si la sesión cambia (vaciar, proponer, deshacer…),
+     el hueco ya no es el mismo: se suelta solo y la barra de abajo no se queda colgada. */
+  const huecoTocado: HuecoTocado | null = huecoTocadoBruto && huecoTocadoBruto.de === sesion ? huecoTocadoBruto : null;
+  const setHuecoTocado = useCallback((h: HuecoTocado | null) => setHuecoTocadoBruto(h ? { ...h, de: sesion } : null), [sesion]);
 
   /* Esc suelta al jugador tocado en el campo, como al elegido. */
   useEffect(() => {
@@ -3918,14 +3924,14 @@ export default function JugadoresSesionPage() {
                 | eran tres filas en el móvil antes de ver un solo campo. Quedan a la
                 | vista deshacer y rehacer, que se usan mientras se hacen equipos.
                 */}
-                <details ref={menuMas} className="relative">
+                <details ref={menuMas} className="relative" onToggle={(e) => ajustaMenu(e.currentTarget)}>
                   <summary
-                    className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-[12px] font-semibold text-white/75 transition hover:bg-white/[0.06] hover:text-white max-md:min-h-10 [&::-webkit-details-marker]:hidden"
+                    className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-medium text-white/75 transition hover:border-white/25 hover:text-white max-md:h-10 [&::-webkit-details-marker]:hidden"
                     aria-label="Más acciones de la sesión"
                   >
                     <MoreHorizontal size={14} /> Sesión
                   </summary>
-                  <div className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col gap-1 rounded-xl border border-white/15 bg-[#11161C] p-1.5 shadow-2xl">
+                  <div className="absolute right-0 top-full z-30 mt-1 flex w-56 max-w-[calc(100vw-24px)] flex-col gap-1 rounded-xl border border-white/15 bg-[#11161C] p-1.5 shadow-2xl">
                     {[
                       { icono: MessageSquareText, texto: "Copiar todo", titulo: "Todas las tareas en texto, para el grupo", hace: () => void copiaTexto(true) },
                       { icono: Keyboard, texto: "Atajos de teclado", titulo: "Atajos de teclado (?)", hace: () => setChuleta(true) },
@@ -4721,14 +4727,14 @@ export default function JugadoresSesionPage() {
                             Completar
                           </Button>
                         )}
-                        <details ref={menuTarea} className="relative">
+                        <details ref={menuTarea} className="relative" onToggle={(e) => ajustaMenu(e.currentTarget)}>
                           <summary
-                            className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-[13px] font-medium text-white/70 transition hover:border-white/25 hover:text-white [&::-webkit-details-marker]:hidden"
+                            className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-medium text-white/75 max-md:h-10 transition hover:border-white/25 hover:text-white [&::-webkit-details-marker]:hidden"
                             aria-label="Más acciones de esta tarea"
                           >
                             <MoreHorizontal size={13} /> Tarea
                           </summary>
-                          <div className="absolute right-0 top-full z-30 mt-1 flex w-60 sm:left-0 sm:right-auto flex-col gap-1 rounded-xl border border-white/15 bg-[#11161C] p-1.5 shadow-2xl">
+                          <div className="absolute right-0 top-full z-30 mt-1 flex w-60 max-w-[calc(100vw-24px)] flex-col gap-1 rounded-xl border border-white/15 bg-[#11161C] p-1.5 shadow-2xl">
                             {(
                               [
                                 { clave: "vaciar", icono: Eraser, texto: "Vaciar la tarea", titulo: "Saca a todos de los equipos y los comodines de esta tarea (se puede deshacer)", apagado: enTarea === 0 },

@@ -613,6 +613,9 @@ export function useRemoteDoc<T>({
         setInternal(fallback);
       }
 
+      /* Otra clave: la base de la anterior no vale para mezclar (revisión 12/12). La versión se deja: si la
+         carga no llega, el guardado choca y se pregunta, como antes (sin versión se escribiría encima). */
+      if (claveDelValor.current !== key) baseServidor.current = undefined;
       claveDelValor.current = key;
 
       try {
@@ -729,6 +732,7 @@ export function useRemoteDoc<T>({
                      apuntarla, lo siguiente que se editara chocaba con ella. */
                   if (claveDelValor.current === key) {
                     versionServidor.current = resultado.updatedAt;
+                    baseServidor.current = cola.data;
                   }
 
                   if (pendiente.current?.at !== cola.at) {
@@ -770,6 +774,7 @@ export function useRemoteDoc<T>({
                         setInternal(cola.data);
                         escribeLocal(claveCache(key), cola.data);
                         versionServidor.current = forzado.updatedAt;
+                        baseServidor.current = cola.data;
                         setLastSavedAt(forzado.updatedAt);
                         setStatus("saved");
                         borraLocal(`${claveCola(key)}:apartado`);

@@ -1573,7 +1573,8 @@ export function copiaTablero(
   return {
     ...destino,
     actualizado: cuando,
-    slides: origen.slides.map((slide) => ({
+    /* «Oculta» es de ese partido (12/12/2026): en la jornada nueva, todas a la vista. */
+    slides: origen.slides.map(({ oculta: _oculta, ...slide }) => ({
       ...slide,
       id: nuevoId("SL"),
       /* Las consignas heredadas se limpian al traerlas (mayúsculas sostenidas,

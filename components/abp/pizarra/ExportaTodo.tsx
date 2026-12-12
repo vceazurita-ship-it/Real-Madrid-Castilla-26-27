@@ -975,17 +975,28 @@ export function ExportaTodo({
             <button type="button" aria-label="Cerrar el menú" className="fixed inset-0 z-30 cursor-default" onClick={() => setAbierto(false)} />
             <div
               role="menu"
-              className="absolute right-0 top-full z-40 mt-1.5 w-[min(380px,calc(100vw-32px))] rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-2xl max-sm:left-0 max-sm:right-auto"
+              className="absolute left-0 top-full z-40 mt-1.5 max-h-[min(72vh,620px)] w-[min(380px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-2xl"
             >
               {avisos.length > 0 && (
                 <div className="mb-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[12px] leading-snug text-amber-300">
                   <p className="font-semibold">Antes de exportar, revisa {avisos.length === 1 ? "esto" : `estas ${avisos.length} cosas`}:</p>
+                  {/* 12/12/2026 (el analista: «se sale de mi pantalla»): dos a la vista, el resto plegado; las opciones de exportar, siempre arriba. */}
                   <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                    {avisos.slice(0, 5).map((aviso) => (
+                    {avisos.slice(0, 2).map((aviso) => (
                       <li key={aviso}>{aviso}</li>
                     ))}
                   </ul>
-                  {avisos.length > 5 && <p className="mt-1">… y {avisos.length - 5} más en «Revisión: convocatoria y consignas».</p>}
+                  {avisos.length > 2 && (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer font-semibold underline decoration-amber-300/40 underline-offset-2">Ver {avisos.length - 2} más</summary>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                        {avisos.slice(2, 12).map((aviso) => (
+                          <li key={aviso}>{aviso}</li>
+                        ))}
+                      </ul>
+                      {avisos.length > 12 && <p className="mt-1">… y {avisos.length - 12} más en «Revisión: convocatoria y consignas».</p>}
+                    </details>
+                  )}
                 </div>
               )}
 

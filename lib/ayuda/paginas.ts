@@ -1731,10 +1731,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-12",
     bloques: [
       {
+        titulo: "Lo nuevo (12/12/2026)",
+        filas: [
+          { que: "Menús que caben", es: "Los menús «Más» y «Exportar» se abren hacia donde caben, sin salirse de la pantalla del portátil; si son más altos que lo que queda, bajan con scroll. En «Exportar», los avisos enseñan dos y el resto se pliega en «Ver N más», así las opciones quedan a la vista. Los botones de arriba van todos a la misma altura y con el mismo estilo." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
           { que: "Ocultar al exportar", es: "Bajo la tira de diapositivas, «Ocultar al exportar» deja la diapositiva en la pizarra (atenuada, con borde discontinuo y «No se exporta») pero no sale en el PDF, el PPT, «Tal cual», el PDF por jugador ni la pizarra del informe de ABP. «Volver a exportarla» la recupera. Siempre queda al menos una para exportar." },
-          { que: "Guardar desde dos pantallas", es: "Si otra pantalla (otra pestaña, otro portátil o el coding de ABP) guarda a la vez y no tocó lo mismo, las dos versiones se juntan solas y no sale ningún aviso. Sólo si las dos cambiaron la misma diapositiva se pregunta qué versión se queda, con los dos botones debajo del texto." },
+          { que: "Guardar desde dos pantallas", es: "Si otra pantalla (otra pestaña, otro portátil o el coding de ABP) guarda a la vez y no tocó lo mismo, las dos versiones se juntan solas y no sale ningún aviso. Sólo si las dos cambiaron la misma jornada se pregunta qué versión se queda, con los dos botones debajo del texto." },
           { que: "Pizarra sin empezar: cuántas diapositivas", es: "Si la jornada que se copia trae otro número de diapositivas que la plantilla en blanco de abajo, se dice cuántas tiene cada una" },
         ],
       },
@@ -6729,6 +6735,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
     revisada: "2026-12-12",
     bloques: [
+      {
+        titulo: "Lo nuevo (12/12/2026)",
+        filas: [
+          { que: "Menús que caben", es: "Los menús «Sesión» y «Tarea» se abren hacia donde caben, sin salirse de la pantalla; la barra del jugador tocado se suelta sola si la tarea cambia (vaciar, proponer, deshacer)." },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [

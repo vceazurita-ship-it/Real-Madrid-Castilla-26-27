@@ -211,6 +211,7 @@ import {
 import { SCOUT_DOC_KEY, actionsOf } from "@/lib/abp/rivalScout";
 import { buildAerialThreats, cargaAlturasBesoccer } from "@/lib/abp/rival";
 import { enElCampo, sinOcultas } from "@/lib/abp/pizarra";
+import { ajustaMenu } from "@/lib/ui/ajusta-menu";
 import { nombreRivalPieza } from "@/lib/abp/nombre-rival";
 import { esPortero } from "@/lib/abp/pizarra-jugador";
 
@@ -2033,7 +2034,6 @@ export default function PizarraAbpPage() {
   /* Lo que se exporta: sin las diapositivas ocultas (12/12/2026). `visibles` = sus índices en la pizarra. */
   const tableroExporta = useMemo(() => (tablero ? sinOcultas(tablero) : null), [tablero]);
   const visibles = useMemo(() => (tablero ? tablero.slides.flatMap((s, i) => (s.oculta ? [] : [i])) : []), [tablero]);
-  const ocultas = tablero ? tablero.slides.length - visibles.length : 0;
 
   /*
   | Traer la jornada anterior **no borra lo de ésta**: antes de pisar las
@@ -2464,6 +2464,11 @@ export default function PizarraAbpPage() {
 
   const quitaSlide = useCallback(() => {
     if (!tablero || tablero.slides.length <= 1) return;
+    /* Revisión 12/12: no dejar sólo diapositivas ocultas (sin nada que exportar). */
+    if (!tablero.slides[activa]?.oculta && tablero.slides.filter((s) => !s.oculta).length <= 1) {
+      toast.info("Es la única que se exporta: vuelve a sacar otra antes de quitarla");
+      return;
+    }
 
     const fuera = tablero.slides[activa];
 
@@ -3034,8 +3039,9 @@ export default function PizarraAbpPage() {
                     total={visibles.length}
                     titulos={visibles.map((i) => tituloVisible(tablero.slides, i))}
                     nombre={`Pizarras ABP tal cual - ${nombreRivalPieza(tablero.rival || partido?.opponent) || "rival"}`}
-                    actual={Math.max(0, visibles.indexOf(activa))}
-                    ponPizarra={(i: number) => setPedida(visibles[i] ?? 0)}
+                    /* -1 si la que está en pantalla está oculta: al acabar se vuelve a ella (revisión 12/12). */
+                    actual={visibles.indexOf(activa)}
+                    ponPizarra={(i: number) => setPedida(i < 0 ? activa : (visibles[i] ?? 0))}
                     nodo={() => laminaPantalla.current?.querySelector<HTMLElement>(":scope > :not([data-fuera-de-exportar])") ?? laminaPantalla.current}
                     antes={() => setSeleccion(null)}
                   />
@@ -3056,14 +3062,15 @@ export default function PizarraAbpPage() {
                 {/* Lo menos usado, en un menú: una sola fila de botones a la vista.
                     10/11/2026 (jueces): «Colocar en todas» también va aquí; con la
                     pizarra sin empezar, la acción principal está en el aviso. */}
-                <details className="relative">
-                  <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 text-sm text-white/70 transition hover:border-white/25 hover:text-white marker:hidden max-sm:h-11">
+                <details className="relative" onToggle={(e) => ajustaMenu(e.currentTarget)}>
+                  <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-medium text-white/70 transition hover:border-white/25 hover:text-white marker:hidden max-sm:h-11">
                     Más
                     <ChevronRight size={13} className="rotate-90" />
                   </summary>
 
                   <div
-                    className="absolute left-0 z-30 mt-1 flex min-w-[220px] flex-col items-stretch gap-2 rounded-2xl border border-white/10 bg-[#0B0F14] p-2 shadow-xl"
+                    /* 12/12/2026 (el analista: «se sale de mi pantalla en el portátil»): abre hacia la izquierda, filas de menú sin borde. */
+                    className="absolute right-0 z-30 mt-1 flex w-64 max-w-[calc(100vw-24px)] flex-col items-stretch gap-0.5 rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-2xl max-sm:left-0 max-sm:right-auto [&>button]:w-full [&>button]:justify-start [&>button]:border-transparent [&>button]:text-left [&>button]:text-white/80 [&>button:hover]:bg-white/10"
                     onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
                   >
                     <Button

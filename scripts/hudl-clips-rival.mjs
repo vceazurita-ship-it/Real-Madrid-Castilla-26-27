@@ -564,6 +564,8 @@ try {
       continue;
     }
 
+    /* Sólo el próximo rival, también los vídeos sueltos (revisión 12/12). */
+    if (!delProximo(v)) continue;
     if (v.url && v.actualizada === x.updatedAt) continue;
 
     const ruta = `privado/hudl-jugador/${x.internalId ?? interno(x.id)}.mp4`;

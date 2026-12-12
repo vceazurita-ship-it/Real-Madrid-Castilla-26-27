@@ -49,15 +49,15 @@ export function TalCual({
   };
 
   return (
-    <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1" role="group" aria-label="Exportar las pizarras tal cual se ven">
-      <span className="px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{rotulo ?? "Tal cual"}</span>
+    <div className="flex h-9 items-center gap-0.5 rounded-xl border border-white/12 p-0.5 max-sm:h-11" role="group" aria-label="Exportar las pizarras tal cual se ven">
+      <span className="px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/50">{rotulo ?? "Tal cual"}</span>
       {(["pdf", "pptx"] as const).map((formato) => (
         <button
           key={formato}
           type="button"
           disabled={rotulo != null}
           onClick={() => void exporta(formato)}
-          className="min-h-[36px] rounded-lg px-3 text-xs font-bold text-white/85 hover:bg-white/10 disabled:opacity-50"
+          className="h-full rounded-lg px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
         >
           {formato === "pdf" ? "PDF" : "PPT"}
         </button>
