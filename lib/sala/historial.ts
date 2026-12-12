@@ -172,7 +172,19 @@ export function habitual(equipo: string, lista: ResumenPartido[]): Habitual | nu
     partidos.push({ rival: casa ? r.V : r.L, fecha: r.fecha, marcador: casa ? `${r.goles[0]}-${r.goles[1]}` : `${r.goles[1]}-${r.goles[0]}`, casa });
   }
   const f = 1 / suyos.length;
-  return { equipo, n: suyos.length, partidos, hace: escala(hace, f), concede: escala(concede, f) };
+  const out = { equipo, n: suyos.length, partidos, hace: escala(hace, f), concede: escala(concede, f) };
+  /*
+  | Entradas y robos llegaron después (12/12/2026): un resumen viejo sin ellos
+  | no anula la media; se hace con los partidos que sí los traen.
+  */
+  for (const lado of ["hace", "concede"] as const) {
+    const huellas = suyos.map((r) => ((r.L === equipo) === (lado === "hace") ? r.hL : r.hV));
+    const conEntradas = huellas.filter((h) => h.entradas);
+    out[lado].entradas = conEntradas.length ? escala(conEntradas.reduce(suma, CERO), 1 / conEntradas.length).entradas : undefined;
+    const conRob = huellas.filter((h) => h.rob);
+    out[lado].rob = conRob.length ? escala(conRob.reduce(suma, CERO), 1 / conRob.length).rob : undefined;
+  }
+  return out;
 }
 
 /** Lo habitual llevado al minuto t (la media es de un partido de ~95′ de reloj). */

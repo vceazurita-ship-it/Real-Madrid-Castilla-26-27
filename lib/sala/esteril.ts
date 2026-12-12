@@ -104,7 +104,8 @@ export function dominioEsteril(p: Partido, t: number, medias: Record<Lado, numbe
     if (total < MIN_PASES) return;
     for (const lado of ["L", "V"] as Lado[]) {
       const media = medias[lado];
-      if (media == null || media <= 0) continue;
+      /* Si lo normal para él es casi no entrar (listón por debajo de una entrada), no es «estéril» (revisión 12/12/2026). */
+      if (media == null || media * ESTERIL_FRACCION < 1) continue;
       const posesion = pases[b][lado] / total;
       const liston = media * ESTERIL_FRACCION * (jugados / 15);
       if (posesion > ESTERIL_POSESION && entradas[lado][b] < liston) salida.push({ lado, b, posesion, entradas: entradas[lado][b], media, liston, enCurso });

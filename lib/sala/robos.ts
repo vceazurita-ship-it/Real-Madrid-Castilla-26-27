@@ -106,7 +106,8 @@ export function tiraRobos(p: Partido, t: number, rival: Lado | null, mediaRival:
     if (rival && mediaRival) {
       fila.liston = mediaRival.altoPorTramo * ROBO_ALTO_VECES * (Math.max(jugados, 1) / 15);
       const suyo = fila[rival].alto;
-      fila.rojo = suyo >= ROBO_ALTO_MIN && suyo >= fila.liston;
+      /* Con menos de 10 minutos del tramo no se pinta rojo (revisión 12/12/2026): el listón proporcional es casi cero. */
+      fila.rojo = jugados >= 10 && suyo >= ROBO_ALTO_MIN && suyo >= fila.liston;
     }
     out.push(fila);
   });
