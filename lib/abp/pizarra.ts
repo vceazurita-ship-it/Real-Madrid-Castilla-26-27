@@ -897,7 +897,18 @@ export type SlidePizarra = {
    * otra. Ver `lib/abp-lab/puente-pizarra.ts`.
    */
   laboratorio?: { rutinaId?: string; enviada: string };
+  /**
+   * Oculta en las exportaciones (12/12/2026, el analista: «en ese partido no
+   * se van a usar, pero que no se eliminen»). Sigue en la pizarra, atenuada;
+   * no sale en el PDF, el PPT, «Tal cual», el PDF por jugador ni el informe.
+   */
+  oculta?: boolean;
 };
+
+/** El tablero tal como se exporta: sin las diapositivas ocultas (12/12/2026). */
+export function sinOcultas<T extends { slides: SlidePizarra[] }>(tablero: T): T {
+  return tablero.slides.some((s) => s.oculta) ? { ...tablero, slides: tablero.slides.filter((s) => !s.oculta) } : tablero;
+}
 
 /**
  * Por qué se guardó una versión.

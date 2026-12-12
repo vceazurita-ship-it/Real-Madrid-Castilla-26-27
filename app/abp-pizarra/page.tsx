@@ -66,6 +66,8 @@ import {
   Type,
   Users,
   Wand2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { confirmar } from "@/lib/avisos";
@@ -208,7 +210,7 @@ import {
 } from "@/lib/abp/defensa-rival";
 import { SCOUT_DOC_KEY, actionsOf } from "@/lib/abp/rivalScout";
 import { buildAerialThreats, cargaAlturasBesoccer } from "@/lib/abp/rival";
-import { enElCampo } from "@/lib/abp/pizarra";
+import { enElCampo, sinOcultas } from "@/lib/abp/pizarra";
 import { nombreRivalPieza } from "@/lib/abp/nombre-rival";
 import { esPortero } from "@/lib/abp/pizarra-jugador";
 
@@ -2027,7 +2029,11 @@ export default function PizarraAbpPage() {
     [memoriaAlDia, disponibles, numeroJornada],
   );
 
-  const tableroParaJugadores = useMemo(() => (tablero ? rellenaParaExportar(tablero) : null), [tablero, rellenaParaExportar]);
+  const tableroParaJugadores = useMemo(() => (tablero ? rellenaParaExportar(sinOcultas(tablero)) : null), [tablero, rellenaParaExportar]);
+  /* Lo que se exporta: sin las diapositivas ocultas (12/12/2026). `visibles` = sus índices en la pizarra. */
+  const tableroExporta = useMemo(() => (tablero ? sinOcultas(tablero) : null), [tablero]);
+  const visibles = useMemo(() => (tablero ? tablero.slides.flatMap((s, i) => (s.oculta ? [] : [i])) : []), [tablero]);
+  const ocultas = tablero ? tablero.slides.length - visibles.length : 0;
 
   /*
   | Traer la jornada anterior **no borra lo de ésta**: antes de pisar las
@@ -2991,9 +2997,9 @@ export default function PizarraAbpPage() {
                   principal; «Colocar en todas» sólo lo es con la pizarra vacía.
                 */}
                 {/* 17/11/2026 (jueces, ronda 19): sin empezar no hay nada que exportar; la acción es la del aviso. */}
-                {guardado && tablero && tablero.slides.length > 0 && (
+                {guardado && tablero && tableroExporta && tableroExporta.slides.length > 0 && (
                   <ExportaTodo
-                    tablero={tablero}
+                    tablero={tableroExporta}
                     rellena={rellenaParaExportar}
                     avisos={avisosAlExportar}
                     players={porId}
@@ -3023,20 +3029,20 @@ export default function PizarraAbpPage() {
 
                 {/* «Tal cual» (13/11/2026, petición del analista): exactamente las
                     pizarras que se ven, fotografiadas de la pantalla, en PDF o PPT. */}
-                {guardado && tablero && tablero.slides.length > 0 && (
+                {guardado && tablero && visibles.length > 0 && (
                   <TalCual
-                    total={tablero.slides.length}
-                    titulos={tablero.slides.map((_, i) => tituloVisible(tablero.slides, i))}
+                    total={visibles.length}
+                    titulos={visibles.map((i) => tituloVisible(tablero.slides, i))}
                     nombre={`Pizarras ABP tal cual - ${nombreRivalPieza(tablero.rival || partido?.opponent) || "rival"}`}
-                    actual={activa}
-                    ponPizarra={setPedida}
+                    actual={Math.max(0, visibles.indexOf(activa))}
+                    ponPizarra={(i: number) => setPedida(visibles[i] ?? 0)}
                     nodo={() => laminaPantalla.current?.querySelector<HTMLElement>(":scope > :not([data-fuera-de-exportar])") ?? laminaPantalla.current}
                     antes={() => setSeleccion(null)}
                   />
                 )}
 
                 {/* Un PDF vertical por jugador, para el WhatsApp de antes del partido. */}
-                {guardado && tablero && tablero.slides.length > 0 && tableroParaJugadores && (
+                {guardado && tablero && visibles.length > 0 && tableroParaJugadores && (
                   <PizarrasJugadores
                     tablero={tableroParaJugadores}
                     players={porId}
@@ -3574,7 +3580,7 @@ export default function PizarraAbpPage() {
                             }}
                             onClick={() => setPedida(indice)}
                             title={`${item.titulo} — arrastra para moverla de sitio`}
-                            className={`min-w-0 cursor-grab rounded-xl border px-3 py-2 text-left transition active:cursor-grabbing ${
+                            className={`min-w-0 cursor-grab rounded-xl border px-3 py-2 text-left transition active:cursor-grabbing ${item.oculta ? "border-dashed opacity-55 " : ""}${
                               destino
                                 ? "border-[#C8A96B] bg-[#C8A96B]/25 text-white"
                                 : activo
@@ -3615,7 +3621,12 @@ export default function PizarraAbpPage() {
                             {/* La cifra, sólo si falta alguien: completa no hace falta decir nada. */}
                             {/* 12/11/2026 (jueces): también sin empezar, diapositiva a diapositiva («0/10»). */}
                             {/* 17/11/2026 (ronda 19): sin empezar, nueve «0/10» no decían nada: no sale. */}
-                            {guardado && (!total || cubiertos < total) && (
+                            {item.oculta && (
+                              <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-white/55">
+                                <EyeOff size={11} /> No se exporta
+                              </span>
+                            )}
+                            {guardado && !item.oculta && (!total || cubiertos < total) && (
                               <span className="block text-[11px] tabular-nums text-amber-300/80">
                                 {total ? `${cubiertos}/${total} colocados` : "Libre"}
                               </span>
@@ -3656,6 +3667,25 @@ export default function PizarraAbpPage() {
                       <span className={`contents ${masSlide ? "" : "max-sm:hidden"}`}>
                       <Button icon={CopyPlus} onClick={duplicaSlide} title="Duplicar esta diapositiva justo detrás (Ctrl+D)">
                         Duplicar
+                      </Button>
+
+                      {/* Ocultar sin borrar (12/12/2026): en este partido no se usa, pero se queda. */}
+                      <Button
+                        icon={slide?.oculta ? Eye : EyeOff}
+                        onClick={() => {
+                          if (!slide) return;
+                          const id = slide.id;
+                          const ocultar = !slide.oculta;
+                          if (ocultar && visibles.length <= 1) {
+                            toast.info("Tiene que quedar al menos una diapositiva para exportar");
+                            return;
+                          }
+                          mutaTablero((actual) => ({ ...actual, slides: actual.slides.map((s) => (s.id === id ? { ...s, oculta: ocultar || undefined } : s)) }));
+                        }}
+                        aria-pressed={Boolean(slide?.oculta)}
+                        title={slide?.oculta ? "Volver a sacarla en el PDF, el PPT, «Tal cual», el PDF por jugador y el informe" : "No sacarla en las exportaciones de este partido, sin borrarla"}
+                      >
+                        {slide?.oculta ? "Volver a exportarla" : "Ocultar al exportar"}
                       </Button>
 
                       {admin && (

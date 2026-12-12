@@ -1733,6 +1733,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Ocultar al exportar", es: "Bajo la tira de diapositivas, «Ocultar al exportar» deja la diapositiva en la pizarra (atenuada, con borde discontinuo y «No se exporta») pero no sale en el PDF, el PPT, «Tal cual», el PDF por jugador ni la pizarra del informe de ABP. «Volver a exportarla» la recupera. Siempre queda al menos una para exportar." },
           { que: "Guardar desde dos pantallas", es: "Si otra pantalla (otra pestaña, otro portátil o el coding de ABP) guarda a la vez y no tocó lo mismo, las dos versiones se juntan solas y no sale ningún aviso. Sólo si las dos cambiaron la misma diapositiva se pregunta qué versión se queda, con los dos botones debajo del texto." },
           { que: "Pizarra sin empezar: cuántas diapositivas", es: "Si la jornada que se copia trae otro número de diapositivas que la plantilla en blanco de abajo, se dice cuántas tiene cada una" },
         ],

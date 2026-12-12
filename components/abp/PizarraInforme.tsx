@@ -29,6 +29,7 @@ import {
   TABLERO_H,
   TABLERO_W,
   normalizaTablero,
+  sinOcultas,
   tituloVisible,
   type PizarraStore,
   type TableroPizarra,
@@ -77,10 +78,11 @@ export function tableroDelPartido(
       ? suyos.find(([clave, tablero]) => (jornadaDeClave(clave) ?? Number(tablero.jornada)) === jornada)
       : undefined;
 
-  if (deLaJornada) return deLaJornada[1];
+  /* Las diapositivas ocultas no van al informe (12/12/2026). */
+  if (deLaJornada) return sinOcultas(deLaJornada[1]);
 
   /* Sin jornada que case, el último que se tocó. */
-  return suyos.sort(([, a], [, b]) => (b.actualizado ?? "").localeCompare(a.actualizado ?? ""))[0][1];
+  return sinOcultas(suyos.sort(([, a], [, b]) => (b.actualizado ?? "").localeCompare(a.actualizado ?? ""))[0][1]);
 }
 
 export type PizarraInformeEstado = {
