@@ -27,7 +27,7 @@
 | cuenta cada paso y deja cancelar; lo que falle en un paso no tumba el resto.
 */
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Check, ChevronDown, Clapperboard, FileStack, Loader2, MonitorPlay, PackageOpen, Printer, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -291,6 +291,14 @@ export function ExportaTodo({
   const [tareas, setTareas] = useState<Tarea[] | null>(null);
   const [enMarcha, setEnMarcha] = useState(false);
   const [abierto, setAbierto] = useState(false);
+  /* 12/12/2026 (el analista: «se sale de mi pantalla»): el menú mide lo que queda hasta abajo y baja con scroll. */
+  const panelMenu = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = panelMenu.current;
+    if (!abierto || !el) return;
+    const libre = window.innerHeight - el.getBoundingClientRect().top - 12;
+    el.style.maxHeight = `${Math.max(260, libre)}px`;
+  }, [abierto]);
   const [porFases, setPorFases] = useState(false);
   /* Lo que tardará y pesará cada opción, calculado al abrir el menú (lee lo ya hecho). */
   const [cuentas, setCuentas] = useState<Record<Opcion, { segundos: number; mb: number }> | null>(null);
@@ -974,6 +982,7 @@ export function ExportaTodo({
           <>
             <button type="button" aria-label="Cerrar el menú" className="fixed inset-0 z-30 cursor-default" onClick={() => setAbierto(false)} />
             <div
+              ref={panelMenu}
               role="menu"
               className="absolute left-0 top-full z-40 mt-1.5 max-h-[min(72vh,620px)] w-[min(380px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-2xl"
             >
