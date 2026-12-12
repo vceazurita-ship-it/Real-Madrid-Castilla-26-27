@@ -1818,7 +1818,12 @@ export default function JugadoresSesionPage() {
   /* Revisión 12/12: atado a la sesión en que se tocó. Si la sesión cambia (vaciar, proponer, deshacer…),
      el hueco ya no es el mismo: se suelta solo y la barra de abajo no se queda colgada. */
   const huecoTocado: HuecoTocado | null = huecoTocadoBruto && huecoTocadoBruto.de === sesion ? huecoTocadoBruto : null;
-  const setHuecoTocado = useCallback((h: HuecoTocado | null) => setHuecoTocadoBruto(h ? { ...h, de: sesion } : null), [sesion]);
+  /* La sesión vista por el setter en el momento del toque: así el setter es estable (no cambia con cada edición). */
+  const sesionActual = useRef(sesion);
+  useEffect(() => {
+    sesionActual.current = sesion;
+  }, [sesion]);
+  const setHuecoTocado = useCallback((h: HuecoTocado | null) => setHuecoTocadoBruto(h ? { ...h, de: sesionActual.current } : null), []);
 
   /* Esc suelta al jugador tocado en el campo, como al elegido. */
   useEffect(() => {
@@ -1831,7 +1836,7 @@ export default function JugadoresSesionPage() {
     window.addEventListener("keydown", tecla);
 
     return () => window.removeEventListener("keydown", tecla);
-  }, [huecoTocado]);
+  }, [huecoTocado, setHuecoTocado]);
 
   /* «Campo grande»: menos campos por fila y cada uno más grande, para colocar con calma. */
   const [campoGrande, setCampoGrande] = useState(false);
@@ -1967,7 +1972,7 @@ export default function JugadoresSesionPage() {
     setFase("inicio");
     setElegido(null);
     setHuecoTocado(null);
-  }, []);
+  }, [setHuecoTocado]);
 
   /** Cambia la tarea guardada tal cual, sin pasar por el momento (marcar o quitar el cambio). */
   const cambiaTareaBase = useCallback(
