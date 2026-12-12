@@ -1799,7 +1799,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Asignaciones", es: "La lámina es azul noche en los dos temas; el rótulo «Asignaciones» se queda en oro claro también en modo día" },
           { que: "Control de la convocatoria", es: "Con avisos se abre solo, con todos a la vista y su «Ir a arreglarla»" },
           { que: "Poner fichas sueltas", es: "Sirve para dibujar a alguien sin puesto en la jugada (un rechace, un hombre libre)" },
-          { que: "Tal cual: PDF · PPT", es: "Saca exactamente las pizarras como las has pintado: pasa por cada una, la fotografía de la pantalla y pone una por hoja en el PDF y una por diapositiva en el PowerPoint. No recoloca, no rellena ni cambia nada; sólo deja fuera el botón «ampliar» del móvil y quita la selección. Al acabar vuelve a la pizarra en la que estabas", cuenta: "PDF: cada hoja mide lo que la foto, sin recortar ni estirar. PPT: diapositiva 16:9 con la foto entera centrada (si la pizarra no es 16:9 quedan márgenes azul marino, nunca se deforma). Es una imagen: para mover fichas en PowerPoint, el «Exportar» de siempre" },
+          { que: "Tal cual: PDF · PPT", es: "Saca exactamente las pizarras como las has pintado: pasa por cada una, la fotografía de la pantalla y pone una por hoja en el PDF y una por diapositiva en el PowerPoint. No recoloca, no rellena ni cambia nada; sólo deja fuera el botón «ampliar» del móvil y quita la selección. Al acabar vuelve a la pizarra en la que estabas. Va en segundo plano, como el resto de descargas: en cuanto están las fotos puedes cambiar de pantalla; la píldora de abajo a la izquierda dice por dónde va y lo baja al terminar", cuenta: "PDF: cada hoja mide lo que la foto, sin recortar ni estirar. PPT: diapositiva 16:9 con la foto entera centrada (si la pizarra no es 16:9 quedan márgenes azul marino, nunca se deforma). Es una imagen: para mover fichas en PowerPoint, el «Exportar» de siempre" },
           { que: "Copiar de J.. y poner el once", es: "Trae jugadores, flechas y consignas de la jornada anterior y cambia a los que no están en el once. El aviso de «Pizarra sin empezar» dice antes cuántas diapositivas y jugadores trae y de qué partido" },
           { que: "Quitar diapositiva", es: "Al otro extremo de la barra; si la diapositiva tiene fichas o consignas, pide confirmación. Se puede deshacer justo después" },
           { que: "Su ABP · Sus goles en vídeo · Cómo le marcan · Plan de partido", es: "Bajo el partido, con el rival de la pizarra ya elegido: su balón parado (ABP del rival), sus goles y los que encaja en vídeo (en el pop-up de la portada, 18/11/2026; aparte, «Cómo son sus goles ›» a Análisis de goles) y su plan de partido" },
@@ -6546,7 +6546,7 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-12",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
@@ -6615,7 +6615,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Inicio», como «Hoy». Antes estaba en «Inicio» como «Real Madrid Castilla». El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
           { que: "Atajos según el día", es: "Los atajos de la portada cambian con el calendario. El día de partido: Sala de partido, Plan, Pizarra táctica y Viaje. MD+1 y MD+2: Vídeos de partidos, Robos, pérdidas y faltas, ABP del partido y Valoraciones. De MD-4 a MD-1: Ficha del rival, Cómo juega, Su balón parado, Duelos y Plan, con el rival ya puesto. El resto de la semana: Microciclo, Sesión de hoy y Análisis del entreno. Detrás, los de siempre. La cabecera del bloque dice qué día es («MD-3 · Jaén»)", cuenta: "components/portada/PanelHoy.tsx (momentoDeHoy): el próximo y el último partido del calendario (alrededorDe), con el día de Madrid" },
-          { que: "Buscar (Ctrl+K)", es: "El buscador de arriba encuentra pantallas por su nombre de ahora y el de antes, por lo que hay dentro («córner», «xG», «viaje»), cada pestaña suelta («ABP en contra») y, desde dos letras, los rivales (lleva a su ficha) y los jugadores de la plantilla (a su ficha; los jugadores sólo ven rivales)", cuenta: "components/ui/Paleta.tsx: rivales de cargaOrdenRivales y plantilla de cargaPlantilla, las dos ya en caché del aparato" },
+          { que: "Buscar (Ctrl+K)", es: "El buscador de arriba encuentra pantallas por su nombre de ahora y el de antes, por lo que hay dentro («córner», «xG», «viaje»), cada pestaña suelta («ABP en contra») y, desde dos letras, los rivales (lleva a su ficha) y los jugadores de la plantilla (a su ficha; los jugadores sólo ven rivales). Con el micrófono de la caja se busca hablando (móvil, tableta o portátil; Chrome, Edge o Safari): lo que dices se escribe solo y la lista se filtra mientras hablas. La primera vez el navegador pide permiso para el micrófono", cuenta: "components/ui/Paleta.tsx y lib/busqueda/dictado.ts (el reconocimiento de voz del propio navegador, en español; sin clave ni coste). Sin micrófono o en Firefox, el botón no sale. rivales de cargaOrdenRivales y plantilla de cargaPlantilla, las dos ya en caché del aparato" },
           { que: "Dónde estoy (migas)", es: "En escritorio, la línea dorada de arriba de cada pantalla dice dónde se está: «Próximo rival › Cómo juega › Real Jaén» o «Balón parado › ABP del partido › En contra». La sección y la entrada se pueden pulsar. En la portada sigue diciendo «Real Madrid Castilla»; en el móvil lo dice la tira de debajo", cuenta: "components/ui/Migas.tsx, del mismo menú (SECCIONES); el rival sólo en las pantallas que lo leen" },
           { que: "Ir a con el teclado (G y una letra)", es: "G I portada · G S Sala de partido · G M Microciclo · G R Ficha del rival · G C Cómo juega · G P Plan de partido · G B ABP del partido · G V Vídeos de partidos · G J Ficha del jugador · G D Análisis de datos. Las del rival van con el rival que se está mirando. No saltan escribiendo, con una ventana abierta ni en las pantallas con atajos propios; «?» enseña la lista", cuenta: "components/ui/ChuletaAtajos.tsx (IR_A)" },
           { que: "Atajos: menos y la sesión primero", es: "Los del día y como mucho dos de siempre. De MD-4 a MD-1, la Sesión de hoy la primera y, el MD-1, la Pizarra ABP en vez de Duelos; tras el partido, también el Informe post. «Todas las áreas» agrupa por las secciones del menú", cuenta: "components/portada/PanelHoy.tsx (momentoDeHoy); components/ui/ModulesExplorer.tsx" },
@@ -6984,6 +6984,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas de «Actualizaciones» son las de los documentos de Supabase o las de los ficheros publicados con la web.",
     bloques: [
       {
+        titulo: "Lo nuevo (12/12/2026)",
+        filas: [
+          { que: "Añadir todas (ideas de X)", es: "En «Actualizaciones automáticas desde X», «Añadir todas (N)» pone en la cola de una vez todas las ideas pendientes que se ven (con el filtro de cuenta, sólo las de esa cuenta), en ese orden. El ordenador del club las programa de una en una (~30 min cada una); cada una se comprueba y se publica sólo si compila, y se puede deshacer por separado. Las que otra pantalla ya pidió se saltan." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (07/12/2026): quiniela con Opta",
         filas: [
           { que: "Resultados de la quiniela", es: "«Actualizar ahora» pone el 1-X-2 con lo que Opta ya ha guardado (directo y repaso de la mañana) y sólo pregunta a BeSoccer por los que falten. Además se pone solo: el ordenador del club lo mira cada minuto, a la vez que el directo" },
@@ -7078,7 +7084,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-07",
+    revisada: "2026-12-12",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */

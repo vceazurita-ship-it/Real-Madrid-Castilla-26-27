@@ -16,7 +16,7 @@
  */
 
 import { capturaNodo } from "@/lib/export/captura";
-import { descarga, esperaFotos, pintado } from "@/lib/export/lienzos";
+import { esperaFotos, pintado } from "@/lib/export/lienzos";
 import { creaPptx } from "@/lib/export/pptx";
 
 export type Foto = { dataUrl: string; ancho: number; alto: number };
@@ -83,14 +83,15 @@ async function en16x9(foto: Foto): Promise<string> {
   return lienzo.toDataURL("image/png");
 }
 
-export async function pptTalCual(fotos: Foto[], titulos: string[], nombre: string, titulo: string) {
+/* 12/12/2026: devuelven el fichero; lo baja encargaDescarga (segundo plano, como el resto de la app). */
+export async function pptTalCual(fotos: Foto[], titulos: string[], nombre: string, titulo: string): Promise<{ blob: Blob; nombre: string }> {
   const diapositivas = [];
   for (let i = 0; i < fotos.length; i++) diapositivas.push({ titulo: titulos[i] ?? `Pizarra ${i + 1}`, imagen: await en16x9(fotos[i]) });
   const blob = creaPptx(diapositivas, { titulo, aplicacion: "Pizarra ABP · tal cual" });
-  descarga(blob, `${nombre}.pptx`);
+  return { blob, nombre: `${nombre}.pptx` };
 }
 
-export async function pdfTalCual(fotos: Foto[], nombre: string) {
+export async function pdfTalCual(fotos: Foto[], nombre: string): Promise<{ blob: Blob; nombre: string } | null> {
   const { jsPDF } = await import("jspdf");
   let doc: InstanceType<typeof jsPDF> | null = null;
   for (const f of fotos) {
@@ -102,6 +103,6 @@ export async function pdfTalCual(fotos: Foto[], nombre: string) {
     else doc.addPage([w, h], orientacion);
     doc.addImage(f.dataUrl, "PNG", 0, 0, w, h, undefined, "FAST");
   }
-  if (!doc) return;
-  descarga(doc.output("blob"), `${nombre}.pdf`);
+  if (!doc) return null;
+  return { blob: doc.output("blob"), nombre: `${nombre}.pdf` };
 }

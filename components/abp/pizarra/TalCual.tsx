@@ -7,7 +7,7 @@
  */
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { encargaDescarga } from "@/lib/trabajos/descargas";
 
 import { fotografiaPizarras, pdfTalCual, pptTalCual } from "@/lib/abp/exporta-tal-cual";
 
@@ -32,20 +32,37 @@ export function TalCual({
 }) {
   const [rotulo, setRotulo] = useState<string | null>(null);
 
-  const exporta = async (formato: "pdf" | "pptx") => {
+  /*
+  | En segundo plano (12/12/2026, el analista: «que exporte en background como
+  | el resto»): las fotos se sacan de la pantalla (pantalla: true, los enlaces
+  | esperan sólo eso) y el PDF o el PPT se arma después, aunque cambies de
+  | pantalla; la píldora de abajo dice por dónde va y lo baja al terminar.
+  */
+  const exporta = (formato: "pdf" | "pptx") => {
     antes?.();
-    setRotulo("Preparando…");
-    try {
-      const fotos = await fotografiaPizarras(total, ponPizarra, nodo, (hecho, de) => setRotulo(`${hecho}/${de}`));
-      if (formato === "pdf") await pdfTalCual(fotos, nombre);
-      else await pptTalCual(fotos, titulos, nombre, nombre);
-      toast.success(formato === "pdf" ? "PDF listo" : "PowerPoint listo", { description: `${fotos.length} pizarras, tal cual se ven.` });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se ha podido exportar.");
-    } finally {
-      ponPizarra(actual);
-      setRotulo(null);
-    }
+    setRotulo("Fotos…");
+    encargaDescarga({
+      titulo: `${formato === "pdf" ? "PDF" : "PowerPoint"} · ${nombre}`,
+      vuelta: typeof window !== "undefined" ? window.location.pathname + window.location.search : undefined,
+      pantalla: true,
+      tarea: async ({ avanza, sueltaPantalla }) => {
+        let fotos;
+        try {
+          fotos = await fotografiaPizarras(total, ponPizarra, nodo, (hecho, de) => {
+            setRotulo(`${hecho}/${de}`);
+            avanza(`Foto ${hecho} de ${de}`, (hecho / de) * 0.7);
+          });
+        } finally {
+          ponPizarra(actual);
+          setRotulo(null);
+          sueltaPantalla();
+        }
+        avanza(formato === "pdf" ? "Armando el PDF" : "Armando el PowerPoint", 0.85);
+        const hecho = formato === "pdf" ? await pdfTalCual(fotos, nombre) : await pptTalCual(fotos, titulos, nombre, nombre);
+        if (!hecho) throw new Error("No hay pizarras que exportar.");
+        return hecho;
+      },
+    });
   };
 
   return (
@@ -56,7 +73,7 @@ export function TalCual({
           key={formato}
           type="button"
           disabled={rotulo != null}
-          onClick={() => void exporta(formato)}
+          onClick={() => exporta(formato)}
           className="h-full rounded-lg px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
         >
           {formato === "pdf" ? "PDF" : "PPT"}

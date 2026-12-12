@@ -4,7 +4,8 @@ import { useEsJugador } from "@/hooks/useRolPlataforma"
 import { pantallaDeJugador } from "@/lib/acceso/rutas"
 import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { CornerDownLeft, CornerDownRight, History, Lightbulb, Navigation, Search, User, Users, X } from "lucide-react"
+import { CornerDownLeft, CornerDownRight, History, Lightbulb, Mic, Navigation, Search, User, Users, X } from "lucide-react"
+import { dicta, hayDictado } from "@/lib/busqueda/dictado"
 
 import { AJUSTES, entradasDelMenu, pantallasDe, SECCIONES, type Entrada } from "@/components/ui/sidebar"
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock"
@@ -138,6 +139,32 @@ export function Paleta() {
   const caja = useRef<HTMLInputElement>(null)
   const lista = useRef<HTMLDivElement>(null)
 
+  /* Dictar con el micrófono (12/12/2026): móvil, tableta o portátil. */
+  const puedeDictar = useSyncExternalStore(sinCambios, hayDictado, () => false)
+  const [escuchando, setEscuchando] = useState(false)
+  const [avisoVoz, setAvisoVoz] = useState<string | null>(null)
+  const paraVoz = useRef<(() => void) | null>(null)
+  const alternaVoz = useCallback(() => {
+    if (paraVoz.current) {
+      paraVoz.current()
+      return
+    }
+    setAvisoVoz(null)
+    setEscuchando(true)
+    paraVoz.current = dicta(
+      (texto) => {
+        setClave(texto)
+        setActiva(0)
+      },
+      (error) => {
+        paraVoz.current = null
+        setEscuchando(false)
+        setAvisoVoz(error ?? null)
+        caja.current?.focus()
+      },
+    )
+  }, [])
+
   /* Mismos permisos que el menú. Los dos hooks guardan su respuesta en el
      módulo, así que esto no añade ninguna petición. */
   const { admin } = useAdmin()
@@ -148,6 +175,8 @@ export function Paleta() {
   useBodyScrollLock(abierta)
 
   const cierra = useCallback(() => {
+    paraVoz.current?.()
+    setAvisoVoz(null)
     setAbierta(false)
     setClave("")
     setActiva(0)
@@ -480,8 +509,24 @@ export function Paleta() {
             aria-activedescendant={filas[activa] ? `paleta-fila-${activa}` : undefined}
             autoComplete="off"
             spellCheck={false}
-            className="w-full bg-transparent py-4 pl-11 pr-12 text-base text-white outline-none placeholder:text-white/30"
+            className={cn("w-full bg-transparent py-4 pl-11 text-base text-white outline-none placeholder:text-white/30", puedeDictar ? "pr-24" : "pr-12")}
           />
+
+          {puedeDictar && (
+            <button
+              type="button"
+              onClick={alternaVoz}
+              aria-label={escuchando ? "Dejar de escuchar" : "Buscar hablando"}
+              aria-pressed={escuchando}
+              title={escuchando ? "Escuchando… pulsa para parar" : "Buscar hablando"}
+              className={cn(
+                "absolute right-12 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg transition",
+                escuchando ? "animate-pulse bg-red-500/20 text-red-300" : "text-white/55 hover:bg-white/10 hover:text-white",
+              )}
+            >
+              <Mic className="h-[18px] w-[18px]" aria-hidden />
+            </button>
+          )}
 
           <button
             type="button"
@@ -492,6 +537,12 @@ export function Paleta() {
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {(escuchando || avisoVoz) && (
+          <p role="status" className={cn("shrink-0 border-b border-white/[0.08] px-4 py-2 text-[12px]", avisoVoz ? "text-amber-200" : "text-red-200")}>
+            {avisoVoz ?? "Escuchando… di lo que buscas: «córners del Zaragoza», «plan de partido»."}
+          </p>
+        )}
 
         {/* ---------- LAS FILAS ---------- */}
 

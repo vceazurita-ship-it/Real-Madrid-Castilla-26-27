@@ -63,11 +63,17 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!esAdmin(request.cookies.get(COOKIE_ADMIN)?.value)) return soloAdmin();
 
-  const cuerpo = (await request.json().catch(() => ({}))) as { id?: unknown; accion?: unknown };
-  const id = typeof cuerpo.id === "string" ? cuerpo.id.slice(0, 80) : "";
+  const cuerpo = (await request.json().catch(() => ({}))) as { id?: unknown; ids?: unknown; accion?: unknown };
+  /* «Añadir todas» (12/12/2026): `ids` pone varias en la cola de una vez, en ese orden. */
+  const ids = (Array.isArray(cuerpo.ids) ? cuerpo.ids : [cuerpo.id])
+    .filter((x): x is string => typeof x === "string" && x.length > 0)
+    .slice(0, 60)
+    .map((x) => x.slice(0, 80));
+  const id = ids[0] ?? "";
   const accion = cuerpo.accion as AccionIdea;
+  const varias = ids.length > 1;
 
-  if (!id || !ACCIONES_IDEA.includes(accion)) {
+  if (!id || !ACCIONES_IDEA.includes(accion) || (varias && accion !== "añadir")) {
     return NextResponse.json({ ok: false, error: "Falta la idea o el botón." }, { status: 400 });
   }
 
@@ -75,6 +81,26 @@ export async function POST(request: NextRequest) {
   let encargo = false;
 
   try {
+    if (varias) {
+      /* Las que ya no se pueden añadir (otra pantalla las pidió) se saltan sin error. */
+      const base = Date.now();
+      let pedidas = 0;
+      const doc = await cambiaDoc<DocIdeas>(CLAVE_X_IDEAS, "x", (actual) => {
+        let d = normalizaIdeas(actual);
+        pedidas = 0;
+        ids.forEach((x, i) => {
+          const hecho = aplicaAccion(d, x, "añadir", "victor-cea", new Date(base + i).toISOString());
+          if ("error" in hecho) return;
+          d = hecho.doc;
+          pedidas++;
+        });
+        return d;
+      });
+      if (!pedidas) return NextResponse.json({ ok: false, error: "Ninguna de esas ideas se puede añadir ya." }, { status: 409 });
+      await pideEncargo("x-idea", "victor-cea");
+      return NextResponse.json({ ok: true, pedidas, ideas: ordenaIdeas(doc.ideas) });
+    }
+
     /* Lo que no se puede, se contesta sin escribir nada. */
     const previo = aplicaAccion(normalizaIdeas((await readDoc(CLAVE_X_IDEAS)).data), id, accion, "victor-cea", new Date().toISOString());
 

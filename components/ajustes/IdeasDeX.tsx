@@ -169,6 +169,35 @@ export function IdeasDeX({
     }
   }, []);
 
+  /* «Añadir todas» (12/12/2026, el analista: «un botón de añadir todo de una sola vez»). */
+  const [todasPedidas, setTodasPedidas] = useState(false);
+  const anadeTodas = useCallback(async (lista: Idea[]) => {
+    if (!lista.length) return;
+    const si = await confirmar({
+      titulo: `¿Añadir las ${lista.length} ideas?`,
+      texto: `Se ponen todas en la cola, en el orden en que las ves. El ordenador del club las programa de una en una (~30 min cada una, unas ${Math.max(1, Math.round((lista.length * 30) / 60))} h en total); cada una se comprueba y se publica sólo si compila, y se puede deshacer por separado.`,
+      aceptar: `Añadir ${lista.length}`,
+    });
+    if (!si) return;
+    setTodasPedidas(true);
+    try {
+      const r = await fetch("/api/x-ideas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: lista.map((i) => i.id), accion: "añadir" }),
+      });
+      const d = (await r.json()) as Respuesta & { pedidas?: number };
+      if (!r.ok || !d.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+      setIdeas(d.ideas ?? null);
+      toast.success(`${d.pedidas ?? lista.length} ideas en cola`, { description: "Se programan de una en una; te aviso al terminar cada una." });
+    } catch (e) {
+      toast.error("No se ha podido", { description: e instanceof Error ? e.message : "Inténtalo otra vez" });
+    } finally {
+      setTodasPedidas(false);
+      setTestigo((n) => n + 1);
+    }
+  }, []);
+
   const lecturaEncargo = estadoEncargo("x", estado.x, ahora);
   const leyendo = lecturaEncargo === "pedido" || lecturaEncargo === "en-marcha";
   const ideaEncargo = estadoEncargo("x-idea", estado["x-idea"], ahora);
@@ -202,6 +231,7 @@ export function IdeasDeX({
   const delFiltro = (ideas ?? []).filter((i) => !deCuenta || cuentaDeIdea(i) === deCuenta);
   const vivas = delFiltro.filter((i) => i.estado !== "descartada" && !hecha(i)).sort((a, b) => (a.prioridad ?? 2) - (b.prioridad ?? 2));
   const hechas = delFiltro.filter(hecha);
+  const porAnadir = vivas.filter((i) => accionesDe(i).includes("añadir"));
   const descartadas = delFiltro.filter((i) => i.estado === "descartada");
 
   return (
@@ -294,6 +324,23 @@ export function IdeasDeX({
               {c ? `@${c} · ${porCuenta.get(c) ?? 0}` : "Todas"}
             </button>
           ))}
+        </div>
+      )}
+
+      {porAnadir.length > 1 && (
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <button
+            type="button"
+            disabled={todasPedidas}
+            onClick={() => void anadeTodas(porAnadir)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#C8A96B] bg-[#C8A96B] px-3.5 text-[13px] font-semibold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
+          >
+            {todasPedidas ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Plus size={14} aria-hidden />}
+            Añadir todas ({porAnadir.length})
+          </button>
+          <span className="text-[12px] text-white/50">
+            {deCuenta ? `Las de @${deCuenta} que se ven aquí` : "Las pendientes que se ven aquí"}, en este orden y de una en una.
+          </span>
         </div>
       )}
 
