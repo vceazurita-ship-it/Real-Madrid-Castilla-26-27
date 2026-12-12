@@ -80,7 +80,8 @@ export function dicta(alTexto: (texto: string, final: boolean) => void, alAcabar
     r.start();
   } catch {
     acabado = true;
-    alAcabar("No se ha podido abrir el micrófono.");
+    /* Después de devolver: quien llama ya ha guardado la función de parar y aquí la suelta. */
+    queueMicrotask(() => alAcabar("No se ha podido abrir el micrófono. Vuelve a pulsarlo."));
   }
   return () => {
     try {

@@ -2288,8 +2288,8 @@ function Tarjeta({
       )}
 
       {/* ¿Su 9 baja a recibir? (12/12/2026, idea de X): altura de sus toques y quién ataca el hueco, de Opta. */}
-      {d.def.tipo === "central-delantero" && d.suyos[0] && (
-        <div className={modo === "nuestro" ? "hidden" : undefined}>
+      {d.def.tipo === "central-delantero" && d.suyos[0] && modo !== "nuestro" && (
+        <div>
           <NueveQueBaja equipo={equipo} nueve={d.suyos[0]} centrales={d.nuestros} suyos={d.suyos.map((j) => j.corto ?? j.nombre)} ancla={anclaNueve} />
         </div>
       )}

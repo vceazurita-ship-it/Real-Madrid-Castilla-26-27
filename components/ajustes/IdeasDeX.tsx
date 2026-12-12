@@ -171,7 +171,9 @@ export function IdeasDeX({
 
   /* «Añadir todas» (12/12/2026, el analista: «un botón de añadir todo de una sola vez»). */
   const [todasPedidas, setTodasPedidas] = useState(false);
-  const anadeTodas = useCallback(async (lista: Idea[]) => {
+  const anadeTodas = useCallback(async (todas: Idea[]) => {
+    /* El servidor admite 60 por pedido: el aviso dice las que de verdad entran. */
+    const lista = todas.slice(0, 60);
     if (!lista.length) return;
     const si = await confirmar({
       titulo: `¿Añadir las ${lista.length} ideas?`,

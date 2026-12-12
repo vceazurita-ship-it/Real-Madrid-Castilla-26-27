@@ -23,6 +23,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { anclaPedida } from "@/lib/ancla-pedida";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, PUESTO_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
+import { terminado } from "@/lib/opta-archivo";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import type { JugadorDuelo } from "@/lib/duelos";
 import { ESPACIO_X, MAX_PARTIDOS, metros, nueveQueBaja, ULTIMO_TERCIO, VENTANA_S } from "@/lib/duelos-nueve";
@@ -76,7 +77,7 @@ function Indice(props: Props) {
   const ids = useMemo(() => {
     if (!rival || !Array.isArray(archivo?.partidos)) return [];
     return archivo.partidos
-      .filter((p) => p?.partido && (p.equipos ?? []).includes(rival.nombre))
+      .filter((p) => p?.partido && (p.equipos ?? []).includes(rival.nombre) && terminado(p))
       .sort((a, b) => String(b.fecha ?? "").localeCompare(String(a.fecha ?? "")))
       .slice(0, MAX_PARTIDOS)
       .map((p) => String(p.partido));
