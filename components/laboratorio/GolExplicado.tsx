@@ -33,7 +33,9 @@ function flecha(x1: number, y1: number, x2: number, y2: number, w: number) {
 
 export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
   const conGoles = partidos.filter((p) => (p.goles?.nuestros ?? 0) + (p.goles?.suyos ?? 0) > 0);
-  const [partido, setPartido] = useState(conGoles[0]?.partido ?? "");
+  /* Si la lista llega tarde, el primero con goles (no se queda vacío). */
+  const [elegido, setPartido] = useState("");
+  const partido = conGoles.find((p) => p.partido === elegido)?.partido ?? conGoles[0]?.partido ?? "";
   const meta = conGoles.find((p) => p.partido === partido) ?? null;
   const { docs, cargando } = useDocsOpta<[DocGoles]>(...(partido ? [`condicional:goles:${partido}`] : []));
   const doc = docs[0] ?? null;

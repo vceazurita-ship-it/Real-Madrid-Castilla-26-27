@@ -20,16 +20,13 @@ import {
   NOMBRE_FASE,
   OBJETIVO,
   UMBRAL,
-  castigo,
-  gravedades,
+  analizaPartido,
+  clavePatron,
+  controlCastigo,
   nombreRotura,
-  responsable,
-  tiempoRoto,
-  type Castigo,
+  type Analisis,
   type Responsable,
-  preparaReplica,
   resumenFases,
-  roturas,
   type DocReplica,
   type Punto,
   type Rotura,
@@ -83,10 +80,9 @@ export function SelectorPartido({ partidos, valor, cambia, etiqueta }: { partido
 
 export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
   /* ?partido= (desde el Condicional) elige el partido; si no, el último. Se monta tras cargar el índice: sin desajuste al hidratar. */
-  const [partido, setPartido] = useState(() => {
-    const pedido = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("partido");
-    return partidos.find((p) => p.partido === pedido)?.partido ?? partidos[0]?.partido ?? "";
-  });
+  /* Lo elegido (o lo pedido en la dirección); si aún no está en la lista (llega tarde), el último. */
+  const [elegido, setPartido] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("partido")));
+  const partido = partidos.find((p) => p.partido === elegido)?.partido ?? partidos[0]?.partido ?? "";
   const meta = partidos.find((p) => p.partido === partido) ?? null;
   const { docs, cargando } = useDocsOpta<[DocReplica]>(...(partido ? [`condicional:replica:${partido}`] : []));
   const doc = docs[0] ?? null;
@@ -113,94 +109,200 @@ export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
 
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
 
-function FrenteAnteriores({ doc, actual, partidos }: { doc: DocReplica; actual: TiempoRotoT[]; partidos: PartidoIndice[] }) {
-  const [ver, setVer] = useState(false);
-  /* Los 3 anteriores a éste (por fecha); sólo se piden al pulsar (~500 KB cada uno). */
-  const previos = useMemo(
-    () => partidos.filter((p) => p.partido !== doc.partido && p.fecha < doc.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3),
-    [partidos, doc],
-  );
-  const { docs, cargando } = useDocsOpta<DocReplica[]>(...(ver ? previos.map((p) => `condicional:replica:${p.partido}`) : []));
+type Previo = { etiqueta: string; a: Analisis };
+
+function FrenteAnteriores({ actual, prev, nombres, hayPrevios, ver, pide, cargando }: { actual: Analisis; prev: Previo[]; nombres: string; hayPrevios: boolean; ver: boolean; pide: () => void; cargando: boolean }) {
   const ref = useMemo(() => {
     const suma = new Map<number, { segundos: number; rotos: number; n: number; rotas: number }>();
-    let usados = 0;
-    for (const d of docs) {
-      if (!d?.partes) continue;
-      usados++;
-      const pr = preparaReplica(d);
-      for (const t of tiempoRoto(d, pr.instante)) {
-        const a = suma.get(t.fase) ?? { segundos: 0, rotos: 0, n: 0, rotas: 0 };
-        a.segundos += t.segundos;
-        a.rotos += t.rotos;
-        a.n += t.perdidas?.n ?? 0;
-        a.rotas += t.perdidas?.rotas ?? 0;
-        suma.set(t.fase, a);
+    for (const { a } of prev) {
+      for (const t of a.roto) {
+        const s = suma.get(t.fase) ?? { segundos: 0, rotos: 0, n: 0, rotas: 0 };
+        s.segundos += t.segundos;
+        s.rotos += t.rotos;
+        s.n += t.perdidas?.n ?? 0;
+        s.rotas += t.perdidas?.rotas ?? 0;
+        suma.set(t.fase, s);
       }
     }
-    return { suma, usados };
-  }, [docs]);
-  const nombres = previos.map((p) => `J${p.jornada ?? "?"}`).join("-");
+    return suma;
+  }, [prev]);
+  /* ¿Cuesta caro romperla? (2.ª ronda, análisis): por jugada, rota frente a entera; con los anteriores, sumados. */
+  const ctl = useMemo(() => {
+    const todos = [actual, ...prev.map((x) => x.a)].map(controlCastigo);
+    const suma = (k: "rota" | "entera") => todos.reduce((s, c) => ({ n: s.n + c[k].n, ultimo: s.ultimo + c[k].ultimo, remate: s.remate + c[k].remate }), { n: 0, ultimo: 0, remate: 0 });
+    return { rota: suma("rota"), entera: suma("entera"), partidos: todos.length };
+  }, [actual, prev]);
+  const usados = prev.length;
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/60">Tiempo con la forma rota, sin balón</h3>
-        {previos.length > 0 && !ver && (
-          <button type="button" onClick={() => setVer(true)} className="ml-auto rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/75 hover:bg-white/10">
+        {hayPrevios && !ver && (
+          <button type="button" onClick={pide} className="ml-auto rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/75 hover:bg-white/10">
             Frente a los anteriores ({nombres})
           </button>
         )}
         {ver && cargando && <span className="ml-auto text-xs text-white/50">Leyendo {nombres}…</span>}
       </div>
       <div className="mt-3 space-y-3">
-        {actual.map((t) => {
-          const r = ref.suma.get(t.fase);
+        {actual.roto.map((t) => {
+          const r = ref.get(t.fase);
           const yo = pct(t.rotos, t.segundos);
           const ellos = r && r.segundos ? pct(r.rotos, r.segundos) : null;
+          const episodios = actual.rots.filter((x) => x.fase === t.fase && x.que !== "detras").length;
           return (
             <div key={t.fase}>
               <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
                 <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR_FASE[t.fase] }} />
                 <b className="text-white/90">{NOMBRE_FASE[FASES[t.fase]]}:</b>
                 <span className="text-white/85">
-                  forma rota el <b>{yo} %</b> de {Math.round(t.segundos / 60)}′
+                  forma rota el <b>{yo} %</b> de {Math.round(t.segundos / 60)}′, en {episodios} {episodios === 1 ? "episodio" : "episodios"}
                   {ellos != null ? ` (${nombres}: ${ellos} %)` : ""}
                 </span>
               </div>
               {/* Una sola escala (%), con la marca de los anteriores encima. */}
               <div className="relative mt-1 h-2.5 w-full rounded-full bg-white/10">
-                <div className="h-2.5 rounded-full" style={{ width: `${yo}%`, background: ellos != null && yo > ellos ? "#E5484D" : "#C8A96B" }} />
+                <div className="h-2.5 rounded-full" style={{ width: `${yo}%`, background: ellos != null && yo > ellos + 5 ? "#E5484D" : "#C8A96B" }} />
                 {ellos != null && <div className="absolute -top-1 h-[18px] w-[3px] rounded" style={{ left: `calc(${ellos}% - 1px)`, background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} title={`${nombres}: ${ellos} %`} />}
               </div>
               {t.perdidas && t.perdidas.n > 0 && (
                 <p className="mt-1 text-[13px] text-white/75">
-                  Tras perder: en <b>{t.perdidas.rotas} de {t.perdidas.n}</b> pérdidas, menos de {UMBRAL.detras} por detrás del balón a los 5 s
-                  {r && r.n ? ` (${nombres}: ${r.rotas} de ${r.n})` : ""}.
+                  Tras perder: de {t.perdidas.n} pérdidas, en <b>{t.perdidas.rotas}</b> ({pct(t.perdidas.rotas, t.perdidas.n)} %) seguíamos con menos de {UMBRAL.detras} por detrás del balón a los 5 s
+                  {r && r.n ? ` (${nombres}: ${r.rotas} de ${r.n}, ${pct(r.rotas, r.n)} %${Math.abs(pct(t.perdidas.rotas, t.perdidas.n) - pct(r.rotas, r.n)) < 5 ? ": lo mismo" : ""})` : ""}.
                 </p>
               )}
             </div>
           );
         })}
       </div>
+      {ctl.rota.n > 0 && ctl.entera.n > 0 && (
+        <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white/85">
+          <b className="text-white">¿Cuesta caro romperla?</b> Con la forma rota, el rival llegó a nuestro último tercio en <b>{ctl.rota.ultimo} de {ctl.rota.n}</b> jugadas ({pct(ctl.rota.ultimo, ctl.rota.n)} %); con la forma entera, en <b>{ctl.entera.ultimo} de {ctl.entera.n}</b> ({pct(ctl.entera.ultimo, ctl.entera.n)} %). Remate: {ctl.rota.remate} de {ctl.rota.n} frente a {ctl.entera.remate} de {ctl.entera.n}.
+          {pct(ctl.entera.ultimo, ctl.entera.n) > 0 && pct(ctl.rota.ultimo, ctl.rota.n) > pct(ctl.entera.ultimo, ctl.entera.n) ? (
+            <span className="text-white/70"> Romperla multiplica por {(pct(ctl.rota.ultimo, ctl.rota.n) / pct(ctl.entera.ultimo, ctl.entera.n)).toFixed(1).replace(".", ",")} la llegada.</span>
+          ) : (
+            <span className="text-white/70"> Con estos partidos, romperla no se ha pagado más que tenerla entera: o el umbral es exigente o el rival llega igual. Mira los patrones de arriba, que sí se castigan.</span>
+          )}
+          <span className="block text-xs text-white/45">
+            {ctl.partidos === 1 ? "Este partido" : `${ctl.partidos} partidos sumados`}. Por jugada: cada rotura una vez (sin las que comparten jugada ni las de riesgo asumido) frente a tramos sin ninguna medida rota de la misma duración, en defensa organizada o tras perder; sólo las que empiezan con el balón fuera de nuestro último tercio.{ctl.rota.n < 20 ? " Menos de 20 roturas: tendencia." : ""}
+          </span>
+        </div>
+      )}
       <p className="mt-2 text-xs text-white/45">
         Rota: más de {UMBRAL.lineas} m entre líneas, bloque de más de {UMBRAL.longitud} m (en defensa organizada) o el bloque a más de {UMBRAL.basculacion} m del balón a lo ancho (salvo con el balón pegado a la banda). Segundo a segundo con el balón en juego. Las pérdidas recuperadas antes de 5 s cuentan como bien.
-        {ref.usados > 0 && ref.usados < 3 ? ` Con ${ref.usados} partido${ref.usados === 1 ? "" : "s"} detrás, tendencia.` : ref.usados === 3 ? " Tres partidos: tendencia, no regla." : ""}
+        {usados > 0 && usados < 3 ? ` Con ${usados} partido${usados === 1 ? "" : "s"} detrás, tendencia.` : usados === 3 ? " Tres partidos: tendencia, no regla." : ""}
       </p>
     </section>
   );
 }
 
-type TiempoRotoT = ReturnType<typeof tiempoRoto>[number];
+/* ------------- «Para el vídeo del lunes»: lo que se repite (2.ª ronda, experto de fútbol) ------------- */
+
+const LADO_TXT: Record<Rotura["lado"], string> = { izquierda: "balón a la izquierda", derecha: "balón a la derecha", centro: "balón por dentro" };
+
+function Patrones({ doc, fecha, an, prev, nombreCorto, ve }: { doc: DocReplica; fecha: string; an: Analisis; prev: Previo[]; nombreCorto: (k: string) => string; ve: (r: Rotura) => void }) {
+  const grupos = useMemo(() => {
+    const g = new Map<string, Rotura[]>();
+    for (const r of an.rots) {
+      const i = an.info.get(r)!;
+      if (i.riesgo || i.cas.repetida) continue;
+      const k = clavePatron(r, i);
+      g.set(k, [...(g.get(k) ?? []), r]);
+    }
+    const castig = (rs: Rotura[]) => rs.filter((r) => an.info.get(r)!.cas.nivel > 0);
+    return [...g.entries()]
+      .filter(([, rs]) => rs.length >= 3 || castig(rs).length >= 2)
+      .map(([k, rs]) => ({ k, rs, cas: castig(rs), peso: castig(rs).reduce((s, r) => s + an.info.get(r)!.grav, 0) }))
+      .sort((a, b) => b.peso - a.peso || b.rs.length - a.rs.length)
+      .slice(0, 3);
+  }, [an]);
+  if (!grupos.length) return null;
+  return (
+    <section className="rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] p-4">
+      <h3 className="text-sm font-semibold uppercase tracking-[0.14em]" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
+        Para el vídeo del lunes: lo que se repite
+      </h3>
+      <ol className="mt-3 grid gap-3 lg:grid-cols-3">
+        {grupos.map((g, idx) => {
+          const r0 = g.rs[0];
+          const i0 = an.info.get(r0)!;
+          /* El que más abre la forma en el patrón, sólo si está en la mitad o más. */
+          const c = new Map<string, number>();
+          for (const r of g.rs) for (const k of an.info.get(r)!.resp?.claves ?? []) c.set(k, (c.get(k) ?? 0) + 1);
+          const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0];
+          const quien = top && top[1] / g.rs.length >= 0.5 && r0.que !== "longitud" ? top : null;
+          const niveles = [5, 4, 3, 2, 1].map((n) => [n, g.cas.filter((r) => an.info.get(r)!.cas.nivel === n).length] as const).filter(([, v]) => v > 0);
+          const NOM = ["", "recepción entre líneas", "llegada al último tercio", "toque en el área", "remate", "gol"];
+          const NOMS = ["", "recepciones entre líneas", "llegadas al último tercio", "toques en el área", "remates", "goles"];
+          /* ¿Ya pasó? Mismo patrón, dos veces o más, en un partido anterior. */
+          const antes = prev
+            .map((p) => ({ e: p.etiqueta, n: p.a.rots.filter((r) => !p.a.info.get(r)!.riesgo && clavePatron(r, p.a.info.get(r)!) === g.k).length }))
+            .filter((x) => x.n >= 2);
+          /* Mal hecho: las dos más graves. Bien hecho: la misma situación con la forma entera y sin castigo. */
+          const malas = [...g.rs].sort((a, b) => an.info.get(b)!.cas.nivel - an.info.get(a)!.cas.nivel || an.info.get(b)!.grav - an.info.get(a)!.grav).slice(0, 2);
+          const bien =
+            an.enteras.find((e) => e.fase === r0.fase && e.lado === r0.lado && e.disparo === i0.disp.clave && e.nivel <= 1) ??
+            an.enteras.find((e) => e.fase === r0.fase && e.disparo === i0.disp.clave && e.nivel <= 1) ??
+            null;
+          const min = (s: number) => `${Math.floor(s / 60) + 1}′`;
+          return (
+            <li key={g.k} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
+                {idx + 1} · {NOMBRE_FASE[FASES[r0.fase]]}
+              </p>
+              <p className="mt-0.5 text-[15px] font-semibold leading-snug text-white">
+                {nombreRotura(r0).charAt(0).toUpperCase() + nombreRotura(r0).slice(1)} {i0.disp.texto}, {LADO_TXT[r0.lado]}
+              </p>
+              <p className="mt-1 text-sm text-white/80">
+                {g.rs.length} {g.rs.length === 1 ? "vez" : "veces"}
+                {g.cas.length ? `, ${g.cas.length} castigada${g.cas.length === 1 ? "" : "s"} (${niveles.map(([n, v]) => `${v} ${v === 1 ? NOM[n] : NOMS[n]}`).join(", ")})` : ", ninguna castigada"}.
+                {antes.length ? ` Ya pasó en ${antes.map((x) => `${x.e} (${x.n})`).join(" y ")}.` : prev.length ? " No se repite en los anteriores." : ""}
+              </p>
+              {quien && (
+                <p className="mt-1 text-sm text-white/80">
+                  Abre la forma: <b className="text-white">{nombreCorto(quien[0])}</b>, {quien[1]} de {g.rs.length}.
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {malas.map((r) => (
+                  <span key={`m${r.desde}`} className="inline-flex items-center gap-1">
+                    <VideoOpta evento={{ partido: doc.partido, fecha, parte: r.parte, segundo: Math.round(r.desde) }} etiqueta={`✗ Mal ${min(r.desde)}`} descripcion={`${nombreRotura(r)}, ${min(r.desde)}`} />
+                    <button type="button" onClick={() => ve(r)} className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/10">2D</button>
+                  </span>
+                ))}
+                {bien && (
+                  <VideoOpta evento={{ partido: doc.partido, fecha, parte: bien.parte, segundo: Math.round(bien.desde) }} etiqueta={`✓ Bien ${min(bien.desde)}`} descripcion={`La misma situación con la forma entera, ${min(bien.desde)}`} />
+                )}
+              </div>
+              {!bien && <p className="mt-1 text-[11px] text-white/45">Ningún tramo igual con la forma entera en este partido.</p>}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-2 text-xs text-white/45">
+        Un patrón: lo que se rompe, en qué fase, hacia dónde iba el balón y qué la desencadena (nuestra pérdida en los 10 s antes, y dónde, o su posesión). Salen los que pasan 3 veces o más o tienen 2 castigadas, ordenados por la gravedad de las castigadas; sin las de riesgo asumido. «Bien»: la misma situación sin ninguna medida rota y sin castigo.
+      </p>
+    </section>
+  );
+}
+
 const NIVEL_COLOR = ["#8A8F98", "#C8A96B", "#E8A33D", "#E5484D", "#E5484D", "#E5484D"];
 
 function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; partidos: PartidoIndice[] }) {
-  const prep = useMemo(() => preparaReplica(doc), [doc]);
-  const rots = useMemo(() => roturas(doc, prep.instante), [doc, prep]);
-  /* Cada rotura: si el rival la castigó, quién la abrió y su gravedad (0-100 dentro de su tipo). */
-  const info = useMemo(() => {
-    const g = gravedades(rots);
-    return new Map(rots.map((r) => [r, { cas: castigo(doc, r, prep.instante), resp: responsable(doc, r, prep.instante), grav: g.get(r) ?? 0 }] as [Rotura, { cas: Castigo; resp: Responsable | null; grav: number }]));
-  }, [rots, doc, prep]);
-  const roto = useMemo(() => tiempoRoto(doc, prep.instante), [doc, prep]);
+  const an = useMemo(() => analizaPartido(doc), [doc]);
+  const { prep, rots, info } = an;
+  /* Los 3 anteriores a éste (por fecha); sólo se piden al pulsar (~500 KB cada uno). */
+  const previos = useMemo(
+    () => partidos.filter((p) => p.partido !== doc.partido && p.fecha < doc.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3),
+    [partidos, doc],
+  );
+  const [verAnt, setVerAnt] = useState(false);
+  const { docs: docsAnt, cargando: cargandoAnt } = useDocsOpta<DocReplica[]>(...(verAnt ? previos.map((p) => `condicional:replica:${p.partido}`) : []));
+  const prev = useMemo<Previo[]>(
+    () => docsAnt.flatMap((d, k) => (d?.partes ? [{ etiqueta: `J${previos[k]?.jornada ?? "?"}`, a: analizaPartido(d) }] : [])),
+    [docsAnt, previos],
+  );
+  const nombres = previos.map((p) => `J${p.jornada ?? "?"}`).join("-");
   const resumen = useMemo(() => resumenFases(doc, prep.instante), [doc, prep]);
   /* Sólo las partes con posiciones (si falta una, no se ofrece). */
   const conDatos = [1, 2].filter((p) => (doc.partes[String(p)]?.pasos ?? 0) > 0);
@@ -273,7 +375,9 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
     return j ? `${x.texto} (${x.claves.map(nombreCorto).join(", ")})` : x.texto;
   };
   const orden = (a: Rotura, b: Rotura) => de(b).cas.nivel - de(a).cas.nivel || de(b).grav - de(a).grav;
-  const castigadas = filtradas.filter((r) => de(r).cas.nivel > 0).sort(orden);
+  /* Castigada: el rival la castiga y no es la misma jugada que otra ya contada (2.ª ronda, análisis). */
+  const esCastigada = (r: Rotura) => de(r).cas.nivel > 0 && !de(r).cas.repetida;
+  const castigadas = filtradas.filter(esCastigada).sort(orden);
   const sinCons = filtradas.filter((r) => de(r).cas.nivel === 0).sort(orden);
   const lista = todas ? filtradas : verSin ? sinCons.slice(0, 12) : castigadas.length >= 4 ? castigadas.slice(0, 12) : [...castigadas, ...sinCons.slice(0, 4 - castigadas.length)];
   /* Quién abre la forma: sólo en las castigadas. */
@@ -282,7 +386,7 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
     for (const r of rots) {
       const i = info.get(r)!;
       /* El bloque largo nombra a dos (el más adelantado y el último): no cuenta para nadie. */
-      if (i.cas.nivel > 0 && r.que !== "longitud") for (const k of i.resp?.claves ?? []) c.set(k, (c.get(k) ?? 0) + 1);
+      if (i.cas.nivel > 0 && !i.cas.repetida && !i.riesgo && r.que !== "longitud") for (const k of i.resp?.claves ?? []) c.set(k, (c.get(k) ?? 0) + 1);
     }
     return [...c.entries()].sort((a, b) => b[1] - a[1]);
   }, [rots, info]);
@@ -403,7 +507,9 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
         </aside>
       </div>
 
-      <FrenteAnteriores doc={doc} actual={roto} partidos={partidos} />
+      <Patrones doc={doc} fecha={fecha} an={an} prev={prev} nombreCorto={nombreCorto} ve={ve} />
+
+      <FrenteAnteriores actual={an} prev={prev} nombres={nombres} hayPrevios={previos.length > 0} ver={verAnt} pide={() => setVerAnt(true)} cargando={cargandoAnt} />
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-white/60">Lo que buscábamos y lo que hicimos, por fase</h3>
@@ -475,11 +581,15 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
                 {nombreRotura(r)}: {r.que === "detras" ? `${r.peor} de 10 por detrás a los 5 s` : `${Math.round(r.peor)} m · ${Math.max(1, Math.round(r.hasta - r.desde))} s`}{r.lado !== "centro" ? ` · balón ${r.lado === "izquierda" ? "a la izquierda" : "a la derecha"}` : ""}
               </span>
               <span className="basis-full text-[13px] leading-snug">
-                {de(r).cas.nivel > 0 ? (
+                {de(r).riesgo && <span className="mr-1.5 rounded-full border border-white/20 px-1.5 text-[11px] text-white/60">riesgo asumido</span>}
+                {de(r).cas.nivel > 0 && de(r).cas.repetida ? (
+                  <span className="text-white/55">La misma jugada que otra rotura ya contada ({de(r).cas.texto}).</span>
+                ) : de(r).cas.nivel > 0 ? (
                   <b style={{ color: NIVEL_COLOR[de(r).cas.nivel] }}>→ Lo castigan: {de(r).cas.texto}.</b>
                 ) : (
                   <span className="text-white/45">Sin consecuencia.</span>
                 )}
+                <span className="text-white/60"> Empieza {de(r).disp.texto}.</span>
                 {de(r).resp ? <span className="text-white/75"> Abre la forma: {quien(de(r).resp!)}.</span> : null}
                 <span className="text-white/40"> · gravedad {de(r).grav}</span>
               </span>
@@ -505,7 +615,7 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
           </p>
         )}
         <p className="mt-2 text-xs text-white/45">
-          Castigo: lo que hace el rival (Opta) desde que se rompe hasta 8 s después de cerrarse: marca, remata, toca en nuestra área, llega a nuestro último tercio o recibe entre nuestras líneas. Abre la forma: con el GPS del peor instante, el que más se separa de su línea (sólo si son 6 m o más, por el margen del GPS). Gravedad de 0 a 100 dentro de su tipo: cuánto pasa del umbral y cuánto dura. Las del mismo tipo a menos de 5 s cuentan como una.
+          Castigo: lo que hace el rival (Opta) desde que se rompe hasta 8 s después de cerrarse: marca, remata, toca en nuestra área, llega a nuestro último tercio o recibe entre nuestras líneas. Abre la forma: con el GPS del peor instante, el que más se separa de su línea (sólo si son 6 m o más, por el margen del GPS). Gravedad de 0 a 100 con escala fija (100 = el doble del umbral durante 20 s; tras perder, nadie por detrás), comparable entre partidos. Riesgo asumido: del 85′ en adelante y perdiendo; no cuenta en «Quién abre la forma» ni en los patrones. Las del mismo tipo a menos de 5 s cuentan como una.
         </p>
       </section>
     </div>

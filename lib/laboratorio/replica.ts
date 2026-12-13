@@ -259,6 +259,7 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
       if (peor) {
         prev.peor = r.peor;
         prev.nPeor = r.nPeor;
+        prev.fase = r.fase;
       }
       continue;
     }
@@ -268,27 +269,25 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
 }
 
 /**
- * Gravedad de 0 a 100 dentro de su tipo (13/12/2026, experto de análisis: antes
- * «líneas» llegaba a 170 y «pocos por detrás» a 24, y éstas nunca salían).
- * Exceso sobre el umbral (proporción) por la raíz de lo que dura, normalizado por
- * la peor de su tipo en el partido.
+ * Gravedad de 0 a 100 con una escala fija (13/12/2026, 2.ª ronda del experto de
+ * análisis: normalizada por la peor del partido, cada partido tenía su 100 y no se
+ * podía comparar). 100 = el doble del umbral durante 20 s; tras perder, nadie por detrás.
  */
-function bruta(r: Rotura) {
-  if (r.que === "detras") return UMBRAL.detras - r.peor;
+export function gravedad(r: Rotura) {
+  if (r.que === "detras") return Math.round((100 * (UMBRAL.detras - r.peor)) / UMBRAL.detras);
   const u = UMBRAL[r.que];
-  return ((r.peor - u) / u) * Math.sqrt(Math.max(3, Math.min(20, r.hasta - r.desde)));
-}
-export function gravedades(rs: Rotura[]) {
-  const max = new Map<Rotura["que"], number>();
-  for (const r of rs) max.set(r.que, Math.max(max.get(r.que) ?? 0, bruta(r)));
-  return new Map(rs.map((r) => [r, Math.round((100 * bruta(r)) / (max.get(r.que) || 1))]));
+  const b = ((r.peor - u) / u) * Math.sqrt(Math.max(3, Math.min(20, r.hasta - r.desde)));
+  return Math.max(0, Math.min(100, Math.round((100 * b) / Math.sqrt(20))));
 }
 
 /* ----------------------- castigo y responsable (experto de fútbol) ----------------------- */
 
 const TIROS = new Set(["AttemptSaved", "Miss", "Post", "Goal", "SavedShot"]);
-export type Castigo = { nivel: 0 | 1 | 2 | 3 | 4 | 5; texto: string; s: number | null };
+/* Para «toca en nuestra área / llega / recibe entre líneas», sólo acciones con el balón controlado (ni faltas, ni despejes, ni duelos). */
+const CONTROL = new Set(["Pass", "TakeOn", "BallTouch", "Cross", "Carry", "Shield", "Pickup", "Corner", "FreeKick", "OffsidePass"]);
+export type Castigo = { nivel: 0 | 1 | 2 | 3 | 4 | 5; texto: string; s: number | null; /** misma jugada que otra rotura (cuenta una vez) */ repetida?: boolean };
 const NIVEL_TXT = ["", "recibe entre nuestras líneas", "llega a nuestro último tercio", "toca el balón en nuestra área", "remata", "marca"];
+const nuestra = (f: number) => f === 1 || f === 2 || f === 3;
 
 /** Las dos líneas (defensa y medios) en un instante, con el mismo reparto que formaDe. */
 function lineasDe(doc: DocReplica, it: Instante) {
@@ -304,31 +303,63 @@ function lineasDe(doc: DocReplica, it: Instante) {
 }
 
 /**
- * ¿La castigó el rival? Sus eventos de Opta entre el inicio de la rotura y 8 s
- * después de cerrarse: 5 gol, 4 remate, 3 toque en nuestra área, 2 en nuestro
- * último tercio, 1 toque entre nuestras líneas o a la espalda de la defensa
- * (con nuestras líneas del GPS de ese segundo). En nuestro sentido: nuestra portería en x = 0.
+ * Lo más grave que hace el rival entre `desde` y `hasta` + 8 s (cortado en cuanto
+ * el balón vuelve a ser nuestro): 5 gol, 4 remate, 3 toque controlado en nuestra
+ * área, 2 en nuestro último tercio, 1 entre nuestras líneas o a su espalda (con
+ * nuestras líneas del GPS de ese segundo). Sentido nuestro: nuestra portería en x = 0.
  */
-export function castigo(doc: DocReplica, r: Rotura, instante: (parte: number, n: number) => Instante): Castigo {
-  const P = doc.partes[String(r.parte)];
+export function castigoVentana(doc: DocReplica, parte: number, desde: number, hasta: number, instante: (parte: number, n: number) => Instante): Castigo {
+  const P = doc.partes[String(parte)];
   let mejor: Castigo = { nivel: 0, texto: "sin consecuencia", s: null };
   if (!P) return mejor;
+  const fz = doc.fase[String(parte)] ?? "";
+  const paso = (s: number) => Math.max(0, Math.min(P.pasos - 1, Math.round((s - P.ini) * doc.hz)));
+  let fin = hasta + 8;
+  for (let n = paso(hasta); n <= paso(hasta + 8); n++) {
+    if (nuestra(Number(fz[n] ?? 0))) {
+      fin = P.ini + n / doc.hz;
+      break;
+    }
+  }
   for (const e of doc.balon) {
-    if (e[0] !== r.parte || e[5] !== 2 || e[1] < r.desde || e[1] > r.hasta + 8) continue;
+    if (e[0] !== parte || e[5] !== 2 || e[1] < desde || e[1] > fin) continue;
     const [x, y, tipo] = [e[2], e[3], e[4]];
     let nivel: Castigo["nivel"] = 0;
     if (tipo === "Goal") nivel = 5;
     else if (TIROS.has(tipo)) nivel = 4;
+    else if (!CONTROL.has(tipo)) nivel = 0;
     else if (x < 17 && y > 21 && y < 79) nivel = 3;
     else if (x < 33.3) nivel = 2;
     else {
-      const n = Math.max(0, Math.min(P.pasos - 1, Math.round((e[1] - P.ini) * doc.hz)));
-      const { xd, xm } = lineasDe(doc, instante(r.parte, n));
+      const { xd, xm } = lineasDe(doc, instante(parte, paso(e[1])));
       if (xd != null && xm != null && x < xm && x > xd - 25) nivel = 1;
     }
     if (nivel > mejor.nivel) mejor = { nivel, texto: NIVEL_TXT[nivel], s: e[1] };
   }
   return mejor;
+}
+
+/**
+ * El castigo de cada rotura, con cada jugada del rival contada una sola vez: si
+ * varias roturas (de distinto tipo, solapadas) se cuelgan del mismo remate, se
+ * queda con la más grave y las otras quedan como «misma jugada».
+ */
+export function castigos(doc: DocReplica, rs: Rotura[], instante: (parte: number, n: number) => Instante) {
+  const out = new Map<Rotura, Castigo>();
+  const duenos = new Map<string, Rotura>();
+  for (const r of rs) {
+    const c = castigoVentana(doc, r.parte, r.desde, r.hasta, instante);
+    out.set(r, c);
+    if (c.s == null || c.nivel === 0) continue;
+    const k = `${r.parte}-${c.s}`;
+    const otro = duenos.get(k);
+    if (!otro || gravedad(r) > gravedad(otro)) duenos.set(k, r);
+  }
+  for (const [r, c] of out) {
+    if (c.s == null || c.nivel === 0) continue;
+    if (duenos.get(`${r.parte}-${c.s}`) !== r) out.set(r, { ...c, repetida: true });
+  }
+  return out;
 }
 
 export type Responsable = { claves: string[]; texto: string };
@@ -339,12 +370,14 @@ export function responsable(doc: DocReplica, r: Rotura, instante: (parte: number
   const L = doc.campo.largo / 100;
   const A = doc.campo.ancho / 100;
   const it = instante(r.parte, r.nPeor);
-  const { campo, def, med, xd, xm } = lineasDe(doc, it);
+  const { campo, def, med } = lineasDe(doc, it);
   const dors = (k: string) => String(doc.jugadores[k]?.dorsal ?? doc.jugadores[k]?.nombre ?? k);
-  if (r.que === "lineas" && xd != null && xm != null) {
+  /* Contra la media de los OTROS de su línea (2.ª ronda: con él dentro, su desvío salía menor). */
+  const contraOtros = (linea: typeof def, k: string) => media(linea.filter((j) => j.k !== k).map((j) => j.p[0]));
+  if (r.que === "lineas") {
     const cand = [
-      ...def.map((j) => ({ k: j.k, d: (j.p[0] - xd) * L, linea: "defensa" })),
-      ...med.map((j) => ({ k: j.k, d: (j.p[0] - xm) * L, linea: "medios" })),
+      ...def.map((j) => ({ k: j.k, d: (j.p[0] - (contraOtros(def, j.k) ?? j.p[0])) * L, linea: "defensa" })),
+      ...med.map((j) => ({ k: j.k, d: (j.p[0] - (contraOtros(med, j.k) ?? j.p[0])) * L, linea: "medios" })),
     ]
       /* Abre las líneas quien se aleja de la otra: el defensa que se hunde o el medio que salta. */
       .filter((c) => (c.linea === "defensa" ? c.d < 0 : c.d > 0) && Math.abs(c.d) >= MIN_DESVIO)
@@ -354,22 +387,26 @@ export function responsable(doc: DocReplica, r: Rotura, instante: (parte: number
     return { claves: [c.k], texto: `${dors(c.k)} ${c.linea === "defensa" ? "se hunde" : "salta"} ${Math.round(Math.abs(c.d))} m ${c.linea === "defensa" ? "por detrás de su línea" : "por delante de su línea"}` };
   }
   if (r.que === "basculacion" && it.balon) {
-    const ys = def.map((j) => j.p[1]);
-    const my = media(ys);
-    if (my == null) return null;
-    const bLado = it.balon[1] > my ? 1 : -1;
-    /* El de la línea defensiva más lejos del lado del balón, contra la media de su línea. */
-    const cand = def.map((j) => ({ k: j.k, d: (my - j.p[1]) * bLado * A })).filter((c) => c.d >= MIN_DESVIO).sort((a, b) => b.d - a.d);
-    const c = cand[0];
-    if (!c) return null;
-    return { claves: [c.k], texto: `${dors(c.k)} se queda en el lado contrario, a ${Math.round(c.d)} m de su línea` };
+    /* La línea defensiva rota a lo ancho: el hueco entre dos defensas seguidos de más de 15 m; abre la forma el del lado contrario al balón. */
+    const orden = [...def].sort((a, b) => a.p[1] - b.p[1]);
+    let peor: { k: string; d: number } | null = null;
+    for (let i = 1; i < orden.length; i++) {
+      const d = (orden[i].p[1] - orden[i - 1].p[1]) * A;
+      if (d < 15 || (peor && d <= peor.d)) continue;
+      const lejos = Math.abs(orden[i].p[1] - it.balon[1]) > Math.abs(orden[i - 1].p[1] - it.balon[1]) ? orden[i] : orden[i - 1];
+      peor = { k: lejos.k, d };
+    }
+    if (!peor) return null;
+    return { claves: [peor.k], texto: `${dors(peor.k)} no cierra hacia el balón: ${Math.round(peor.d)} m de hueco con su compañero de línea` };
   }
-  if (r.que === "longitud" && campo.length >= 2) {
-    const orden = [...campo].sort((a, b) => a.p[0] - b.p[0]);
+  if (r.que === "longitud") {
+    /* Sin delanteros: que el punta se quede arriba es a propósito. */
+    const orden = campo.filter((j) => doc.jugadores[j.k]?.puesto !== "Attacker").sort((a, b) => a.p[0] - b.p[0]);
+    if (orden.length < 2) return null;
     const atras = orden[0];
     const delante = orden[orden.length - 1];
     if ((delante.p[0] - atras.p[0]) * L < UMBRAL.longitud) return null;
-    return { claves: [delante.k, atras.k], texto: `${dors(delante.k)} (el más adelantado) y ${dors(atras.k)} (el último), a ${Math.round((delante.p[0] - atras.p[0]) * L)} m` };
+    return { claves: [delante.k, atras.k], texto: `${dors(delante.k)} (el más adelantado sin contar a los delanteros) y ${dors(atras.k)} (el último), a ${Math.round((delante.p[0] - atras.p[0]) * L)} m` };
   }
   if (r.que === "detras" && it.balon) {
     const bx = it.balon[0];
@@ -384,6 +421,86 @@ export function responsable(doc: DocReplica, r: Rotura, instante: (parte: number
     return { claves: delante.map((c) => c.k), texto: `por delante del balón: ${delante.map((c) => `${dors(c.k)} (${Math.round(c.d)} m)`).join(", ")}` };
   }
   return null;
+}
+
+/* ---------------------- contexto: disparador, riesgo asumido ---------------------- */
+
+const tercioDe = (x: number) => (x < 33.3 ? "en nuestro campo" : x < 66.6 ? "en el centro del campo" : "en su campo");
+
+/** Lo que la desencadena: nuestra pérdida en los 10 s previos (y dónde) o su posesión (y dónde iba el balón). */
+export function disparador(doc: DocReplica, parte: number, desde: number, instante: (parte: number, n: number) => Instante): { clave: string; texto: string } {
+  const P = doc.partes[String(parte)];
+  if (!P) return { clave: "?", texto: "" };
+  const fz = doc.fase[String(parte)] ?? "";
+  const n1 = Math.max(0, Math.min(P.pasos - 1, Math.round((desde - P.ini) * doc.hz)));
+  for (let n = n1; n > Math.max(0, n1 - 10 * doc.hz); n--) {
+    if (nuestra(Number(fz[n - 1] ?? 0)) && !nuestra(Number(fz[n] ?? 0))) {
+      const b = instante(parte, n).balon;
+      const t = b ? tercioDe(b[0]) : "";
+      return { clave: `perdida|${t}`, texto: `tras perder el balón ${t}` };
+    }
+  }
+  const b = instante(parte, n1).balon;
+  const t = b ? tercioDe(b[0]) : "";
+  return { clave: `suya|${t}`, texto: `con balón del rival ${t}` };
+}
+
+/** «Riesgo asumido»: del 85′ en adelante y perdiendo (no es un error de comportamiento). */
+export function riesgoAsumido(doc: DocReplica, parte: number, s: number) {
+  if (s < 85 * 60) return false;
+  let nos = 0;
+  let ellos = 0;
+  for (const e of doc.balon) {
+    if (e[4] !== "Goal" || !(e[0] < parte || (e[0] === parte && e[1] < s))) continue;
+    if (e[5] === 1) nos++;
+    else ellos++;
+  }
+  return ellos > nos;
+}
+
+/* ------------- ventanas con la forma entera: la referencia del castigo (análisis) y el «bien hecho» (fútbol) ------------- */
+
+export type Entera = { parte: number; desde: number; hasta: number; fase: number; lado: Rotura["lado"]; disparo: string; nivel: number; /** x del balón al empezar */ bx: number | null };
+
+/**
+ * Tramos de defensa organizada o tras perder, sin solaparse, de la duración `dur`,
+ * en los que NINGUNA medida pasa del umbral, con lo que hizo el rival (mismo
+ * castigo que las roturas). Sirven de control y de ejemplo bien resuelto.
+ */
+export function ventanasEnteras(doc: DocReplica, instante: (parte: number, n: number) => Instante, dur = 6): Entera[] {
+  const out: Entera[] = [];
+  const largo = Math.round(dur * doc.hz);
+  for (const parte of [1, 2]) {
+    const P = doc.partes[String(parte)];
+    if (!P) continue;
+    const fz = doc.fase[String(parte)] ?? "";
+    let n = 0;
+    while (n + largo < P.pasos) {
+      const f = Number(fz[n] ?? 0);
+      if (f !== 4 && f !== 5) {
+        n++;
+        continue;
+      }
+      let sana = true;
+      for (let k = n; k <= n + largo && sana; k += doc.hz) {
+        if (Number(fz[k] ?? 0) !== f) sana = false;
+        const it = instante(parte, k);
+        const F = it.forma;
+        if (!F || (F.lineas ?? 0) > UMBRAL.lineas || (f === 4 && F.longitud > UMBRAL.longitud) || (!enBanda(it.balon) && (F.basculacion ?? 0) > UMBRAL.basculacion)) sana = false;
+        if (sana && f === 5 && k - n >= 5 * doc.hz && (F?.detras ?? 10) < UMBRAL.detras) sana = false;
+      }
+      if (!sana) {
+        n += doc.hz;
+        continue;
+      }
+      const desde = P.ini + n / doc.hz;
+      const b = instante(parte, n).balon;
+      const c = castigoVentana(doc, parte, desde, desde + dur, instante);
+      out.push({ parte, desde, hasta: desde + dur, fase: f, lado: b && b[1] > 62 ? "izquierda" : b && b[1] < 38 ? "derecha" : "centro", disparo: disparador(doc, parte, desde, instante).clave, nivel: c.nivel, bx: b ? b[0] : null });
+      n += largo + 8 * doc.hz;
+    }
+  }
+  return out;
 }
 
 /* --------------------- tiempo con la forma rota (experto de análisis) --------------------- */
@@ -460,6 +577,47 @@ export function resumenFases(doc: DocReplica, instante: (parte: number, n: numbe
   return [...acc.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([f, a]) => ({ fase: f, segundos: a.longitud.length, lineas: mediana(a.lineas), longitud: mediana(a.longitud), anchura: mediana(a.anchura), altura: mediana(a.altura), basculacion: mediana(a.basculacion) }));
+}
+
+/* ------------------------------ el partido entero, analizado ------------------------------ */
+
+export type InfoRotura = { cas: Castigo; resp: Responsable | null; grav: number; riesgo: boolean; disp: { clave: string; texto: string }; /** x del balón al empezar */ bx: number | null };
+export type Analisis = ReturnType<typeof analizaPartido>;
+
+/** Todo lo de un partido de una vez (el actual y los anteriores, igual). */
+export function analizaPartido(doc: DocReplica) {
+  const prep = preparaReplica(doc);
+  const rots = roturas(doc, prep.instante);
+  const cas = castigos(doc, rots, prep.instante);
+  const balonAl = (r: Rotura) => {
+    const P = doc.partes[String(r.parte)];
+    return P ? (prep.instante(r.parte, Math.max(0, Math.min(P.pasos - 1, Math.round((r.desde - P.ini) * doc.hz)))).balon?.[0] ?? null) : null;
+  };
+  const info = new Map<Rotura, InfoRotura>(
+    rots.map((r) => [r, { cas: cas.get(r)!, resp: responsable(doc, r, prep.instante), grav: gravedad(r), riesgo: riesgoAsumido(doc, r.parte, r.desde), disp: disparador(doc, r.parte, r.desde, prep.instante), bx: balonAl(r) }]),
+  );
+  /* El control dura lo que la rotura mediana (entre 4 y 15 s). */
+  const durs = rots.map((r) => r.hasta - r.desde).sort((a, b) => a - b);
+  const dur = Math.max(4, Math.min(15, durs[Math.floor(durs.length / 2)] ?? 6));
+  const enteras = ventanasEnteras(doc, prep.instante, dur);
+  return { prep, rots, info, enteras, roto: tiempoRoto(doc, prep.instante), dur };
+}
+
+/** La clave de un patrón: qué se rompe, en qué fase, hacia qué lado iba el balón y qué la desencadena. */
+export const clavePatron = (r: Rotura, i: InfoRotura) => `${r.que}|${r.fase}|${r.lado}|${i.disp.clave}`;
+
+/**
+ * ¿Cuesta caro romperla? Por jugada: con la forma rota (sin repetidas ni riesgo
+ * asumido) y con la forma entera. Sólo las que EMPIEZAN fuera de nuestro último
+ * tercio: el bloque está más junto justo cuando el rival ya está ahí, y compararlas
+ * todas daba al revés (llegar al último tercio desde dentro es seguro).
+ */
+const FUERA = (bx: number | null) => bx != null && bx >= 33.3;
+export function controlCastigo(a: Analisis) {
+  const rotas = a.rots.filter((r) => !a.info.get(r)!.cas.repetida && !a.info.get(r)!.riesgo && FUERA(a.info.get(r)!.bx)).map((r) => a.info.get(r)!.cas.nivel);
+  const ent = a.enteras.filter((e) => FUERA(e.bx)).map((e) => e.nivel);
+  const cuenta = (xs: number[]) => ({ n: xs.length, ultimo: xs.filter((x) => x >= 2).length, remate: xs.filter((x) => x >= 4).length });
+  return { rota: cuenta(rotas), entera: cuenta(ent) };
 }
 
 /* --------------------------------- el gol --------------------------------- */
