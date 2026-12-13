@@ -66,6 +66,7 @@ import { casaEquipo } from "@/lib/opta-eventos";
 import { useEquipoElegido } from "@/lib/data-analisis/eleccion-compartida";
 import { chipInk } from "@/lib/theme";
 
+import { Entrenar } from "@/components/ui/textos-analisis";
 type Archivo = { partidos?: EntradaLiga[] };
 
 /* ------------------------------------------------------------------ */
@@ -823,7 +824,11 @@ function Secuencias({ a, nombre, media, nuestro }: { a: Agregado; nombre: string
       </div>
 
       <Inicios a={a} />
-      {nuestro ? <QueEntrenamos a={a} media={media} /> : null}
+      {nuestro ? (
+        <Entrenar>
+          <QueEntrenamos a={a} media={media} />
+        </Entrenar>
+      ) : null}
     </Panel>
   );
 }

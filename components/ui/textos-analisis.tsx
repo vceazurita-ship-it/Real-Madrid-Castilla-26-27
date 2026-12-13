@@ -23,7 +23,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Lightbulb } from "lucide-react";
 
-let enVuelo: Promise<boolean> | null = null;
+let enVuelo: Promise<{ explicativos: boolean; entrenar: boolean }> | null = null;
 
 const EVENTO = "rmcf-textos";
 
@@ -36,14 +36,14 @@ export function avisaCambioTextos() {
 
 function leeInterruptor() {
   enVuelo ??= fetch("/api/textos", { cache: "no-store" })
-    .then((r) => r.json() as Promise<{ explicativos?: boolean }>)
-    .then((d) => Boolean(d.explicativos))
-    .catch(() => false);
+    .then((r) => r.json() as Promise<{ explicativos?: boolean; entrenar?: boolean }>)
+    .then((d) => ({ explicativos: Boolean(d.explicativos), entrenar: Boolean(d.entrenar) }))
+    .catch(() => ({ explicativos: false, entrenar: false }));
 
   return enVuelo;
 }
 
-export function useTextosExplicativos() {
+function useInterruptor(cual: "explicativos" | "entrenar") {
   const [encendidos, setEncendidos] = useState(false);
 
   const [testigo, setTestigo] = useState(0);
@@ -52,13 +52,13 @@ export function useTextosExplicativos() {
     let cancelado = false;
 
     leeInterruptor().then((valor) => {
-      if (!cancelado) setEncendidos(valor);
+      if (!cancelado) setEncendidos(valor[cual]);
     });
 
     return () => {
       cancelado = true;
     };
-  }, [testigo]);
+  }, [testigo, cual]);
 
   useEffect(() => {
     const recarga = () => setTestigo((n) => n + 1);
@@ -69,6 +69,33 @@ export function useTextosExplicativos() {
   }, []);
 
   return encendidos;
+}
+
+export function useTextosExplicativos() {
+  return useInterruptor("explicativos");
+}
+
+/**
+ * QUÉ ENTRENAR (13/12/2026, el analista: «elimina los mensajes de qué entrenar,
+ * qué hacer en el microciclo, etc. por defecto y que desde admin se puedan
+ * activar»). Los consejos de entrenamiento, las tareas MD y el botón «Llevar al
+ * microciclo» sólo se ven si el administrador lo enciende en Ajustes.
+ */
+export function useTextosEntrenar() {
+  return useInterruptor("entrenar");
+}
+
+/** Una frase que es un consejo de entrenamiento (para quitarla de listas de conclusiones). */
+export const esFraseEntrenar = (t: string) => /^\s*(qué entrenamos|qué entrenar|para entrenar|lo que pide (la semana|trabajo)|qué hacemos esta semana|al microciclo|llevar(la)? al microciclo)/i.test(t);
+
+/** «… frente a 36 % → tarea de córner» → «… frente a 36 %» (la flecha a la tarea, fuera). */
+export const quitaTarea = (t: string) => t.replace(/\s*→\s*(tarea|entrenar|trabajar)\b[^.]*/i, "");
+
+/** Lo que propone qué entrenar: sólo si el administrador lo ha encendido. */
+export function Entrenar({ children }: { children: ReactNode }) {
+  const encendidos = useTextosEntrenar();
+
+  return encendidos ? <>{children}</> : null;
 }
 
 /** Lo que explica el método: sólo si el administrador lo ha encendido. */
@@ -94,7 +121,12 @@ export function Conclusiones({
   enlace?: { href: string; rotulo: string };
   className?: string;
 }) {
-  const frases = items.filter((x): x is string => Boolean(x && x.trim()));
+  const entrenar = useTextosEntrenar();
+  const frases = items.filter((x): x is string => Boolean(x && x.trim()) && (entrenar || !esFraseEntrenar(x as string)));
+  if (!entrenar) {
+    enlace = undefined;
+    if (titular) titular = quitaTarea(titular);
+  }
   /* Los jugadores no tienen el microciclo: sin ese enlace (18/11/2026). */
   const esJugador = useEsJugador();
   if (esJugador && enlace && !pantallaDeJugador(enlace.href.split("?")[0])) enlace = undefined;

@@ -51,6 +51,7 @@ import { QuienLoEjecutaVista } from "@/components/identidad/QuienLoEjecuta";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
 import { mismaPersona, nombreCanonico } from "@/lib/data-analisis/nombres";
 
+import { Entrenar, useTextosEntrenar } from "@/components/ui/textos-analisis";
 /*
 | 08/11/2026: los jugadores de Wyscout (los de la categoría) para poner la
 | cifra del grupo bajo cada contenido medido. Una sola petición para la
@@ -1314,7 +1315,7 @@ export default function IdentidadPosicionalPage() {
                             {MINUTOS_CONTENIDO}′ o más.
                             {/* 20/11/2026 (guionista, ronda 5): qué se cuenta en la tarea, como en el resto. */}
                             {QUE_CONTAR[prioridad.cifra.columna] && (
-                              <> En la tarea, contar {QUE_CONTAR[prioridad.cifra.columna]}.</>
+                              <Entrenar> En la tarea, contar {QUE_CONTAR[prioridad.cifra.columna]}.</Entrenar>
                             )}
                           </p>
                           <EnlacesTarea nombres={prioridad.debajo.map((j) => ({ nombre: j.nombre, corto: nombrePlantilla(j.nombre, quienes) }))} />
@@ -1563,6 +1564,8 @@ export default function IdentidadPosicionalPage() {
 | jugador y contenido, el enlace a vídeo no sale.
 */
 function EnlacesTarea({ nombres }: { nombres: { nombre: string; corto: string }[] }) {
+  /* 13/12/2026: «Al microciclo», sólo con «Qué entrenar» encendido en Ajustes. */
+  if (!useTextosEntrenar()) return null;
   return (
     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
       <Link href="/microcycles" className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
@@ -1729,6 +1732,8 @@ function FichaContenido({
   quienes: Quien[];
   esPrioridad?: boolean;
 }) {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   const jugadoresWyscout = useJugadoresWyscout();
   const texto = (
     <Highlight
@@ -1892,7 +1897,7 @@ function FichaContenido({
               Es el de «Por dónde empezar a entrenar», arriba: allí van la tarea y el objetivo.
             </p>
           )}
-          {debajo.length > 0 && !esPrioridad && (
+          {debajo.length > 0 && !esPrioridad && verEntrenar && (
             <p className="mt-2 break-words rounded-lg border-l-2 border-amber-500/70 bg-amber-500/[0.06] px-3 py-2 text-gray-200">
               <span className="font-semibold text-white">Qué entrenamos · {yLista(debajo.map(nombre))}:</span> tarea de «
               {item.CONTENIDO.replace(/\bvs\.?(?=\s)/gi, "contra").replace(/\.$/, "")}»; contar{" "}

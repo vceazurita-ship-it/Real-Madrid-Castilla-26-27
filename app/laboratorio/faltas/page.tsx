@@ -86,8 +86,7 @@ import {
 import {
   Conclusiones,
   Explicativo,
-  useTextosExplicativos,
-} from "@/components/ui/textos-analisis";
+  useTextosExplicativos, useTextosEntrenar } from "@/components/ui/textos-analisis";
 
 const DISTANCIAS = ["frontal", "media", "lejana"];
 
@@ -205,6 +204,8 @@ function fechaCorta(iso: string) {
 }
 
 export default function FaltasPage() {
+  /* 13/12/2026: la tarea y «Llevarla al microciclo», sólo con «Qué entrenar» encendido en Ajustes. */
+  const verEntrenar = useTextosEntrenar();
   const explicativos = useTextosExplicativos();
   const [vista, setVista] = usePestanaUrl("vista", VISTAS, "resumen");
   /*
@@ -1119,7 +1120,7 @@ export default function FaltasPage() {
             {enVisual && comparativa && queHacemos && !queHacemos.alarma ? (
               <p className="mt-4 text-[13px] leading-snug text-white/65">
                 <span className="font-semibold text-white/80">{queHacemos.rotulo}: </span>
-                {queHacemos.titular}. {queHacemos.lineas.join(" ")}
+                {queHacemos.titular}. {verEntrenar ? queHacemos.lineas.join(" ") : queHacemos.lineas.join(" ").replace(" Sin tarea nueva; se vigila en el próximo partido.", "").replace("Sin tarea nueva; se vigila en el próximo partido.", "")}
               </p>
             ) : null}
             {/* 22/11/2026: el Castilla frente al rival o rivales que se elijan (Opta). */}
@@ -1140,9 +1141,9 @@ export default function FaltasPage() {
               {/* 27/11/2026 (marketing, ronda 11): sin alarma, la conclusión va dentro del bloque de barras (abajo), no en una caja aparte que decía lo mismo. */}
               {queHacemos && !(enVisual && !queHacemos.alarma) ? (
                 <div className={cn("mt-4 rounded-2xl border px-4 py-3", queHacemos.alarma ? "border-amber-400/40 bg-amber-400/[0.06]" : "border-white/10 bg-white/[0.03]")}>
-                  <p className={cn("text-[11px] font-semibold uppercase tracking-[0.16em]", queHacemos.alarma ? "text-amber-300" : "text-white/60")}>{queHacemos.rotulo}</p>
+                  <p className={cn("text-[11px] font-semibold uppercase tracking-[0.16em]", queHacemos.alarma ? "text-amber-300" : "text-white/60")}>{verEntrenar || !queHacemos.alarma ? queHacemos.rotulo : "Lo que se sale de lo normal"}</p>
                   <p className="mt-1 text-base font-semibold text-white sm:text-lg">{queHacemos.titular}</p>
-                  {queHacemos.lineas.map((l, i) => (
+                  {(verEntrenar || !queHacemos.alarma ? queHacemos.lineas : queHacemos.lineas.slice(0, 1)).map((l, i) => (
                     <p key={i} className={`mt-1 text-sm leading-relaxed ${i === 0 ? "text-white/85" : "text-white/75"}`}>
                       {l}
                     </p>
@@ -1164,7 +1165,7 @@ export default function FaltasPage() {
                       {queHacemos.ver.texto}
                     </button>
                   ) : null}
-                  {queHacemos.alarma ? (
+                  {queHacemos.alarma && verEntrenar ? (
                   <Link
                     href="/microcycles"
                     /* 27/11/2026 (ronda 9, marketing): más aire con la nota de criterio. */

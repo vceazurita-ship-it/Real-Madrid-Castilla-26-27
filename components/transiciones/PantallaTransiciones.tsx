@@ -118,8 +118,7 @@ import {
 import {
   Conclusiones,
   Explicativo,
-  useTextosExplicativos,
-} from "@/components/ui/textos-analisis";
+  useTextosExplicativos, useTextosEntrenar } from "@/components/ui/textos-analisis";
 
 export type ModoTransiciones = "robos" | "perdidas";
 
@@ -591,6 +590,8 @@ function textoGolCorto(texto: string) {
 }
 
 export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
+  /* 13/12/2026: la tarea y «Llevarla al microciclo», sólo con «Qué entrenar» encendido en Ajustes. */
+  const verEntrenar = useTextosEntrenar();
   const T = TEXTOS[modo];
   /* 17/11/2026 (ronda 19): el próximo rival, para ver a un toque cómo le marcan o cómo marca. */
   const { partidos: calendarioLab } = useCalendario();
@@ -1631,13 +1632,13 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       queToca && !queToca.alarma ? (
               <p className="mt-5 text-[13px] leading-snug text-white/65">
                 <span className="font-semibold text-white/80">{queToca.rotulo}: </span>
-                {queToca.titular}. Sin tarea nueva; se vigila en el próximo partido.
+                {queToca.titular}.{verEntrenar ? " Sin tarea nueva; se vigila en el próximo partido." : ""}
               </p>
             ) : queToca ? (
               <div className={`mt-5 rounded-2xl border px-4 py-3 ${queToca.alarma ? "border-amber-400/40 bg-amber-400/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
-                <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${queToca.alarma ? "text-amber-300" : "text-white/60"}`}>{queToca.rotulo}</p>
+                <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${queToca.alarma ? "text-amber-300" : "text-white/60"}`}>{verEntrenar ? queToca.rotulo : "Frente a nuestra media"}</p>
                 <p className="mt-1 text-base font-semibold text-white sm:text-lg">{queToca.titular}</p>
-                {queToca.lineas.map((l, i) => (
+                {(verEntrenar ? queToca.lineas : queToca.lineas.slice(0, 1)).map((l, i) => (
                   <p key={i} className={`mt-1 text-sm leading-relaxed ${i === 0 ? "text-white/85" : "text-white/75"}`}>
                     {l}
                   </p>
@@ -1655,7 +1656,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                   {modo === "robos" ? "Ver esos robos, uno a uno" : "Ver esas pérdidas, una a una"}
                 </button>
                 {/* 11/11/2026 (expertos, ronda 2): de la tarea al microciclo, donde se programa. */}
-                {queToca.alarma && (
+                {queToca.alarma && verEntrenar && (
                 <Link
                   href="/microcycles"
                   className="ml-2 mt-2 inline-block rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-sm text-white/80 transition hover:border-[#C8A96B]/40"

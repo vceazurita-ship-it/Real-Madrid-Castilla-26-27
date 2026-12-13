@@ -85,6 +85,7 @@ import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEje
 import { MarcoGrafico, usePesos, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import type { Puesto } from "@/lib/data-analisis/individual";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 const ORO = "#D8B45A";
 const AZUL = "#4F8FE8";
 const ROJO = "#E5484D";
@@ -336,6 +337,8 @@ export function AreaMejora({
   idJugador: string;
   ratings: RatingsSeason | null;
 }) {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   /* 05/12/2026 (el analista: «no veo cómo hacer de un partido en lugar del sumatorio de todos»): el partido elegido arriba manda en los bloques de Opta. */
   const partidoElegido = usePartidoElegido(nombre, apodo);
   const [jugadores, setJugadores] = useState<FilaJugador[] | null>(null);
@@ -765,7 +768,7 @@ export function AreaMejora({
                             : `${coma(p.valor, Math.abs(p.valor) >= 10 ? 1 : 2)} por 90′${base ? ` (≈ ${base.total} en ${analisis.fila.minutos}′${base.total < MUESTRA_MIN ? ", pocas: tendencia" : ""})` : ""}`}
                         {mediana !== null ? ` · mediana de su edad: ${p.metrica.unidad === "porcentaje" ? `${coma(mediana, 1)} %` : coma(mediana, Math.abs(mediana) >= 10 ? 1 : 2)}` : ""}
                       </p>
-                      {b.entrenar && tareaDe(p.metrica.nombre) && (
+                      {b.entrenar && verEntrenar && tareaDe(p.metrica.nombre) && (
                         <p className="mt-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[12px] text-white/75">
                           <b className="text-white/90">Qué entrenamos:</b> {tareaDe(p.metrica.nombre)!.tarea}.
                           <span className="mt-1 block text-white/70"><b className="text-white/85">Qué medir en la tarea:</b> {tareaDe(p.metrica.nombre)!.medir}, para ver si se acerca al objetivo de partido.</span>

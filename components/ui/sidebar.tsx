@@ -80,6 +80,7 @@ import {
   Compass,
   Video,
   Upload,
+  Radar,
   Sparkles,
   FileText,
   FileSearch,
@@ -393,6 +394,9 @@ export const SECCIONES: Seccion[] = [
          26/11/2026: «todo en zona de laboratorio de clips rivales o laboratorio de clips individuales propios». */
       { href: "/laboratorio/jugadores-rival", label: "Clips del rival", icon: Film, soloAdmin: true, claves: ["Laboratorio de clips rivales", "vídeo jugador rival"] },
       { href: "/laboratorio/clips-propios", label: "Clips propios", icon: Video, soloAdmin: true, claves: ["Laboratorio de clips individuales propios"] },
+      /* 13/12/2026: dos ideas de X (pitch-replay y el gol explicado de Astra), «secciones privadas sólo para mí». */
+      { href: "/laboratorio/replica", label: "Réplica del partido", icon: Radar, soloAdmin: true, claves: ["réplica 2D", "forma del equipo", "entre líneas", "basculación", "tracking", "pitch replay"] },
+      { href: "/laboratorio/gol-explicado", label: "Gol explicado", icon: Goal, soloAdmin: true, claves: ["gol explicado", "nota por jugador", "relato", "voz en off", "Astra"] },
       { href: "/data-center", label: "Subir CSV", icon: Upload, soloAdmin: true, claves: ["Centro de Datos", "CSV"] },
     ],
   },

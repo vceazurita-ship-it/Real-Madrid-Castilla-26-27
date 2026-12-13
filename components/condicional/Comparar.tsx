@@ -62,6 +62,7 @@ import { EnlaceVista } from "@/components/condicional/utiles";
 import { LlevarAlMicrociclo } from "@/components/microciclo/LlevarAlMicrociclo";
 import { deCampo, docPartidoCondicional, fmt as fmtLib, type ClaveMomento, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
+import { Entrenar } from "@/components/ui/textos-analisis";
 /* Lo que no tiene dato no se nombra: sin guion en vacío (el fmt de lib/condicional da «—»). */
 const fmt = (n: number | null | undefined, dec = 0) => (n == null || !Number.isFinite(n) ? "" : fmtLib(n, dec));
 
@@ -765,11 +766,13 @@ function QueHacemos({ a, b, quien, tendenciaB, baseB }: { a: Perfil; b: Perfil; 
   const contando = peor.que === "hsr" ? "contando las carreras a más de 19,8 km/h" : "contando los metros por minuto";
   const texto = `${quien} · ${peor.t}: ${metrica} ${signo(peor.c.d!)} (${fmt(peor.c.va, peor.c.dec)} frente a ${fmt(peor.c.vb, peor.c.dec)} m/min, en ${fmt(peor.minA)}′ frente a ${fmt(peor.minB)}′) → tarea de ${TAREA[peor.k]}, ${contando}${tendenciaB ? ` (tendencia: B es la ${baseB})` : ""}`;
   return (
-    <section className="min-w-0 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] p-3 sm:p-4" aria-label="Qué hacemos">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Qué hacemos</p>
-      <p className="mt-1 text-sm text-white/85">{texto}.</p>
-      <LlevarAlMicrociclo texto={`${texto}.`} className="mt-2" />
-    </section>
+    <Entrenar>
+      <section className="min-w-0 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] p-3 sm:p-4" aria-label="Qué hacemos">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Qué hacemos</p>
+        <p className="mt-1 text-sm text-white/85">{texto}.</p>
+        <LlevarAlMicrociclo texto={`${texto}.`} className="mt-2" />
+      </section>
+    </Entrenar>
   );
 }
 

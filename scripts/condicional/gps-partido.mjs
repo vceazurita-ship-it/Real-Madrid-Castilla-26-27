@@ -1808,12 +1808,113 @@ informe.acciones = {
 console.log(
   `Acciones: ${carrerasTot} carreras a alta intensidad (${controles.acciones.conBalonPct} % con el balón de Opta al lado) · rupturas ${cuentaAcc("R")} · apoyos ${cuentaAcc("A")} · laterales ${cuentaAcc("L")} · se suma ${cuentaAcc("S")} · conducciones ${cuentaAcc("C")} · repliegues ${cuentaAcc("P")} · presiones ${cuentaAcc("Q")} · presión tras pérdida en ${presionTP.length} pérdidas (${presionTP.filter((x) => x[4] != null).length} recuperadas en 8 s)`,
 );
+/* ------------------------------------------------------------------ */
+/*  10. RÉPLICA DEL PARTIDO Y GOLES (13/12/2026, Laboratorio)           */
+/* ------------------------------------------------------------------ */
+/*
+| Inspirado en «pitch-replay» y en el gol explicado de Astra (X, 12-13/12/2026).
+| Sólo los nuestros con GPS fiable (del rival no hay posiciones: no se adivinan).
+|   · condicional:replica:<partido>: el partido entero a 2 Hz, en el campo de Opta
+|     (0-100, atacando a la derecha), con la fase de cada medio segundo y todos los
+|     eventos de Opta con x/y (los del rival, girados a nuestro campo).
+|   · condicional:goles:<partido>: los 20 s antes de cada gol (y 2 después) a 5 Hz,
+|     con la velocidad de cada uno, para «Gol explicado».
+| Se leen sólo al abrir esas pantallas del Laboratorio.
+*/
+const finOpta = { 1: optaDe(1, finParte[1]), 2: optaDe(2, finParte[2]) };
+const posEnOpta = (g, v, parte, s, hz = 2) => {
+  const t = T0[parte] + (s - BASE[parte]);
+  if (!v || t < v[0] || t > v[1]) return null;
+  const j = muestra(g, t);
+  if (j < 0 || !g.lat[j]) return null;
+  return { j, uw: alCampo(g, j, parte), hz };
+};
+const docReplica = { partido: PARTIDO, fecha: informe.fecha, rival: informe.rival, hecho: informe.hecho, version: 1, hz: 2, codigo: docSecuencias.codigo, campo: docSecuencias.campo, jugadores: nombresSeq, partes: {}, pos: {}, fase: {}, balon: [] };
+for (const parte of [1, 2]) {
+  const ini = BASE[parte];
+  const fin = finOpta[parte];
+  const pasos = Math.max(0, Math.floor((fin - ini) * 2) + 1);
+  docReplica.partes[parte] = { ini, fin, pasos };
+  let f = "";
+  for (let n = 0; n < pasos; n++) {
+    const k = tick(T0[parte] + n / 2);
+    f += k >= 0 && k < N ? String(faseDe(k)) : "0";
+  }
+  docReplica.fase[parte] = f;
+  for (const { r, g, v } of fiables) {
+    const cj = clave.get(r.playerId);
+    let txt = "";
+    let vistos = 0;
+    for (let n = 0; n < pasos; n++) {
+      const q = posEnOpta(g, v, parte, ini + n / 2);
+      if (!q) {
+        txt += "~~~";
+        continue;
+      }
+      vistos++;
+      txt += cod(q.uw[0], q.uw[1]);
+    }
+    if (vistos) (docReplica.pos[cj] ??= {})[parte] = txt;
+  }
+}
+for (const ev of eventos) {
+  if (ev.x == null || ev.y == null) continue;
+  const nos = ev.teamId === CASTILLA;
+  docReplica.balon.push([ev.parte, Math.round(ev.segundo * 10) / 10, Math.round(nos ? ev.x : 100 - ev.x), Math.round(nos ? ev.y : 100 - ev.y), ev.tipo, nos ? 1 : 2, nos ? (clave.get(ev.jugadorId) ?? "") : ""]);
+}
+const nombreOpta = new Map(tabla(directo.jugadores ?? null).map((j) => [String(j.playerId), visible(String(j.jugador ?? ""))]));
+const golesOpta = eventos.filter((e) => e.tipo === "Goal" || e.tipo === "OwnGoal" || e.tipo === "GolPropia");
+const docGoles = { partido: PARTIDO, fecha: informe.fecha, rival: informe.rival, hecho: informe.hecho, version: 1, hz: 5, codigo: docSecuencias.codigo, campo: docSecuencias.campo, jugadores: nombresSeq, goles: [] };
+for (const ev of golesOpta) {
+  const propia = ev.tipo !== "Goal";
+  const aFavor = (ev.teamId === CASTILLA) !== propia;
+  const ini = Math.max(BASE[ev.parte], ev.segundo - 20);
+  const fin = Math.min(finOpta[ev.parte] + 3, ev.segundo + 2);
+  const pasos = Math.floor((fin - ini) * 5) + 1;
+  const pos = {};
+  const vel = {};
+  for (const { r, g, v } of fiables) {
+    const cj = clave.get(r.playerId);
+    let txt = "";
+    const vs = [];
+    let vistos = 0;
+    for (let n = 0; n < pasos; n++) {
+      const q = posEnOpta(g, v, ev.parte, ini + n / 5, 5);
+      if (!q) {
+        txt += "~~~";
+        vs.push(null);
+        continue;
+      }
+      vistos++;
+      txt += cod(q.uw[0], q.uw[1]);
+      vs.push(Math.round(vSuave(g, q.j) * 10) / 10);
+    }
+    if (vistos) {
+      pos[cj] = txt;
+      vel[cj] = vs;
+    }
+  }
+  const balon = eventos
+    .filter((e) => e.parte === ev.parte && e.segundo >= ini - 0.5 && e.segundo <= fin && e.x != null && e.y != null)
+    .map((e) => {
+      const nos = e.teamId === CASTILLA;
+      const gx = (v) => (v == null ? null : Math.round(nos ? v : 100 - v));
+      /* [t, x, y, tipo, lado, clave nuestra o nombre suyo, fin x, fin y, xG, nombre] */
+      return [Math.round((e.segundo - ini) * 10) / 10, gx(e.x), gx(e.y), e.tipo, nos ? 1 : 2, nos ? (clave.get(e.jugadorId) ?? "") : (nombreOpta.get(String(e.jugadorId)) ?? ""), gx(e.finX), gx(e.finY), e.xG ?? null, nombreOpta.get(String(e.jugadorId)) ?? ""];
+    });
+  docGoles.goles.push({ parte: ev.parte, segundo: ev.segundo, minuto: Math.floor(ev.segundo / 60), aFavor, propia, autor: nombreOpta.get(String(ev.jugadorId)) ?? "", xG: ev.xG ?? null, ini, pasos, pos, vel, balon });
+}
+console.log(`Réplica: ${Object.keys(docReplica.pos).length} jugadores, ${docReplica.partes[1].pasos + docReplica.partes[2].pasos} instantes, ${docReplica.balon.length} eventos · ${Math.round(JSON.stringify(docReplica).length / 1024)} KB · goles: ${docGoles.goles.length} (${Math.round(JSON.stringify(docGoles).length / 1024)} KB)`);
+if (SALIDA) fs.writeFileSync(SALIDA.replace(/\.json$/i, "") + "-replica.json", JSON.stringify(docReplica));
+if (SALIDA) fs.writeFileSync(SALIDA.replace(/\.json$/i, "") + "-goles.json", JSON.stringify(docGoles));
 if (SALIDA) fs.writeFileSync(SALIDA.replace(/\.json$/i, "") + "-secuencias.json", JSON.stringify(docSecuencias));
 if (SALIDA) fs.writeFileSync(SALIDA, JSON.stringify(informe));
 if (VER) fin(0, `relojes cuadrados y ${res.filter((r) => r.jugo).length} jugadores calculados con momentos de ${SIN_HUDL ? "Opta (sin Hudl)" : "Hudl"} (en seco, sin guardar)`);
 const { guardaDoc, leeDoc } = await import("../docs-base.mjs");
 await guardaDoc(`condicional:partido:${PARTIDO}`, "condicional", informe);
 await guardaDoc(`condicional:secuencias:${PARTIDO}`, "condicional", docSecuencias);
+await guardaDoc(`condicional:replica:${PARTIDO}`, "condicional", docReplica);
+await guardaDoc(`condicional:goles:${PARTIDO}`, "condicional", docGoles);
 /* El índice de la sección: un partido por fila, el más reciente primero. */
 /* Si la base falla al leer el índice, no se pisa con un solo partido (revisión, 03/12/2026): se para. */
 let indiceLeido;

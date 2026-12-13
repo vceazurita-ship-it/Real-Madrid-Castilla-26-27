@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
 
+import { useTextosEntrenar, esFraseEntrenar, quitaTarea } from "@/components/ui/textos-analisis";
 export function ConclusionPlegada({
   titular,
   base,
@@ -39,7 +40,14 @@ export function ConclusionPlegada({
   aLaVista?: number;
 }) {
   const [abierto, setAbierto] = useState(false);
-  const frases = items.filter((x): x is string => Boolean(x && x.trim()));
+  /* 13/12/2026: «Qué entrenamos» sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
+  const frases = items.filter((x): x is string => Boolean(x && x.trim()) && (verEntrenar || !esFraseEntrenar(x as string)));
+  /* Sin «Qué entrenar»: ni el «→ tarea de …» del titular ni el enlace al microciclo. */
+  if (!verEntrenar) {
+    enlace = undefined;
+    if (titular) titular = quitaTarea(titular);
+  }
   const orden = frases.find((f) => f.startsWith("Qué entrenamos"));
   /*
   | 05/12/2026 (jueces): tres líneas con etiqueta fija —Qué pasa (el titular),

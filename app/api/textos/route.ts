@@ -19,16 +19,17 @@ export const dynamic = "force-dynamic";
 
 const CLAVE = "ajustes:textos";
 
-type Textos = { explicativos?: boolean };
+/* 13/12/2026: «entrenar» = los consejos de qué entrenar y el botón al microciclo; apagados por defecto. */
+type Textos = { explicativos?: boolean; entrenar?: boolean };
 
 export async function GET() {
   try {
     const { data } = await readDoc<Textos>(CLAVE);
 
-    return NextResponse.json({ ok: true, explicativos: Boolean(data?.explicativos) });
+    return NextResponse.json({ ok: true, explicativos: Boolean(data?.explicativos), entrenar: Boolean(data?.entrenar) });
   } catch {
     /* Sin poder leerlo, lo de por defecto: escondidos. */
-    return NextResponse.json({ ok: true, explicativos: false });
+    return NextResponse.json({ ok: true, explicativos: false, entrenar: false });
   }
 }
 
@@ -39,12 +40,14 @@ export async function POST(request: NextRequest) {
 
   const cuerpo = (await request.json().catch(() => ({}))) as Textos;
 
-  const explicativos = Boolean(cuerpo.explicativos);
-
   try {
-    await writeDoc(CLAVE, "ajustes", { explicativos });
+    /* Cada interruptor por su lado: lo que no viene se queda como estaba. */
+    const { data: antes } = await readDoc<Textos>(CLAVE).catch(() => ({ data: null as Textos | null }));
+    const explicativos = cuerpo.explicativos != null ? Boolean(cuerpo.explicativos) : Boolean(antes?.explicativos);
+    const entrenar = cuerpo.entrenar != null ? Boolean(cuerpo.entrenar) : Boolean(antes?.entrenar);
+    await writeDoc(CLAVE, "ajustes", { explicativos, entrenar });
 
-    return NextResponse.json({ ok: true, explicativos });
+    return NextResponse.json({ ok: true, explicativos, entrenar });
   } catch (error) {
     console.error("[textos] guardar", error);
 

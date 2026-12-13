@@ -64,6 +64,7 @@ import {
   type PartidoCondicional,
 } from "@/lib/condicional";
 
+import { Entrenar } from "@/components/ui/textos-analisis";
 /* Colores: con balón azul, sin balón naranja, parado gris; las transiciones, más vivas. */
 const AZUL = "#4F8FE8";
 const NARANJA = PEOR;
@@ -1363,7 +1364,10 @@ function CurvasDiez({ p }: { p: PartidoCondicional }) {
                 <>
                   Tras perder, el equipo llega a su punta en el segundo <b className="text-white">{sPico}</b> ({fmt(vPico, 1)} km/h) y en el 5 va a {fmt(v5, 1)} km/h
                   {cae > 10 ? <>: <b className="text-white">cae un {cae} %</b>, la presión no se sostiene</> : <>: <b className="text-white">se sostiene</b></>}. Tras robar, arranca a {fmt(mr[1], 1)} km/h.{" "}
-                  <b className="text-[#C8A96B]">Qué entrenamos:</b> {cae > 10 ? "rondo de transición con 5 s de presión obligatoria tras perder (la regla de los 5 s), series de 1′." : "mantener la regla de los 5 s y llevarla a la salida tras robar."} Pasa el ratón por una línea para ver a cada jugador.
+                  <Entrenar>
+                    <b className="text-[#C8A96B]">Qué entrenamos:</b> {cae > 10 ? "rondo de transición con 5 s de presión obligatoria tras perder (la regla de los 5 s), series de 1′." : "mantener la regla de los 5 s y llevarla a la salida tras robar."}{" "}
+                  </Entrenar>
+                  Pasa el ratón por una línea para ver a cada jugador.
                 </>
               );
             })()}

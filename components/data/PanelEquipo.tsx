@@ -44,7 +44,7 @@ import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEje
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { chipInk } from "@/lib/theme";
-import { Explicativo } from "@/components/ui/textos-analisis";
+import { Explicativo, useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { ProfundidadAereo } from "@/components/data/ProfundidadAereo";
 
 const NOSOTROS = "Real Madrid Castilla";
@@ -213,6 +213,8 @@ export function PanelEquipo({
   /** Los nombres de su plantilla (hoja RIVALES): con ellos, «Flakus» y no «D. Flakus Bosilj» (16/11/2026). */
   nombresPlantilla?: string[];
 }) {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const entrenar = useTextosEntrenar();
   const [tipoProgresion, setTipoProgresion] = useTipoGrafico("progresion-equipos", "mapa", ["mapa", "ranking"] as const);
   const escudoDe = useEscudos();
   /* Nuestra competición por calendario y cada rival con su jornada (11/10/2026). */
@@ -531,7 +533,7 @@ export function PanelEquipo({
                       ];
               return (
                 <div className="mt-2 space-y-1 rounded-lg border border-[#D8B45A]/30 bg-[#D8B45A]/[0.06] px-3 py-2 text-[13px] leading-relaxed text-white/85">
-                  {lineas.map((l) => (
+                  {lineas.filter((l) => entrenar || l.rotulo !== "Qué entrenamos").map((l) => (
                     <p key={l.rotulo}>
                       <b>{l.rotulo}:</b> {l.texto}
                     </p>

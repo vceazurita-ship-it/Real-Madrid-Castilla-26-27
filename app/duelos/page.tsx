@@ -25,7 +25,7 @@ import { ChevronDown, ChevronUp, CircleDot, RotateCcw, Swords } from "lucide-rea
 
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { EsqueletoPantalla } from "@/components/ui/estados";
-import { Explicativo } from "@/components/ui/textos-analisis";
+import { Explicativo, useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { MEJOR, ORO, PEOR, tinta, useEscudos } from "@/components/data/graficas";
@@ -111,6 +111,8 @@ const ordenCorta = (c: string) => c.split(" (")[0].replace(/\.$/, "");
 
 /** La consigna en tres renglones: qué le decimos, la tarea y el objetivo (16/11/2026, ronda 17). */
 function ConsignaPartida({ c }: { c: string }) {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   const [que, resto = ""] = c.split(" Tarea: ");
   const [tarea, objetivo] = resto ? resto.split(" Objetivo: ") : ["", c.split(" Objetivo: ")[1] ?? ""];
   const queLimpio = que.split(" Objetivo: ")[0];
@@ -118,7 +120,7 @@ function ConsignaPartida({ c }: { c: string }) {
     <span className="block space-y-0.5 text-[13px] leading-snug text-white/85">
       <span className="block"><b style={{ color: ORO }}>Qué le decimos:</b> {queLimpio}</span>
       {/* «Qué entrenamos» (16/11/2026, ronda 18, fútbol): la tarea de 1 contra 1 que mide esa acción. */}
-      {tarea && <span className="block"><b className="text-white/90">Qué entrenamos:</b> {tarea.replace(/\.$/, "")}.</span>}
+      {tarea && verEntrenar && <span className="block"><b className="text-white/90">Qué entrenamos:</b> {tarea.replace(/\.$/, "")}.</span>}
       {objetivo && <span className="block"><b className="text-white/90">Objetivo:</b> {objetivo} <span className="text-white/55">({/\bP\d/.test(objetivo) ? "percentil contra su puesto, " : ""}Wyscout)</span></span>}
     </span>
   );
@@ -276,6 +278,8 @@ function seSabraAlLlegar(avisa: () => void) {
 }
 
 export default function DuelosPage() {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   const { players } = usePlayers();
   const escudoDe = useEscudos();
   /* 30/11/2026 (Escudo · Nombre · Ambos): en «Nombre», el selector de rival va sin escudo. */
@@ -905,7 +909,7 @@ export default function DuelosPage() {
                                   const tarea = c.split(" Tarea: ")[1]?.split(" Objetivo: ")[0]?.replace(/\.$/, "");
                                   /* Con el objetivo de la mediana de su puesto, en la misma unidad (17/11/2026, ronda 19, jueces de fútbol). */
                                   const objetivo = c.split(" Objetivo: ")[1]?.replace(/\.$/, "");
-                                  return tarea ? (
+                                  return tarea && verEntrenar ? (
                                     <span className="mt-0.5 block text-[13px] leading-snug text-white/70">
                                       <b className="text-white/85">Qué entrenamos:</b> {tarea}{objetivo ? `; objetivo: ${objetivo}` : ""}.
                                     </span>

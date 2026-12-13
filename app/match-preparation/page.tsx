@@ -91,6 +91,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { confirmar } from "@/lib/avisos";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 /*
 |--------------------------------------------------------------------------
 | PLAN DE PARTIDO
@@ -1440,6 +1441,8 @@ function ReplicarPlan({
 }
 
 export default function MatchPreparation() {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   const [rivales, setRivales] = useState<Rival[]>([]);
   /* Sólo para repintar cuando llega el calendario de BeSoccer. */
   const [, setCalendarioListo] = useState(0);
@@ -3656,7 +3659,7 @@ export default function MatchPreparation() {
                         {(() => {
                           const tarea = d.consigna.match(/Tarea: ([^.]+)\./)?.[1] ?? "";
                           const objetivo = d.consigna.match(/Objetivo: ([^.]+(?:\.\d[^.]*)?)\./)?.[1] ?? "";
-                          if (!tarea && !objetivo) return null;
+                          if ((!tarea && !objetivo) || !verEntrenar) return null;
                           return (
                             <span className="mt-1 block text-[13px] leading-5 text-white/75">
                               <b className="font-semibold text-[#C8A96B]">Qué entrenamos:</b> {[tarea, objetivo ? `objetivo: ${objetivo}` : ""].filter(Boolean).join("; ")}.

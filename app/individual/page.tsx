@@ -95,6 +95,7 @@ import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos, type
 import { confirmar } from "@/lib/avisos";
 import { encargaDescarga } from "@/lib/trabajos/descargas";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 /* ------------------------------------------------------------------ */
 /*  CONSTANTES                                                         */
 /* ------------------------------------------------------------------ */
@@ -2459,6 +2460,8 @@ const TABS: { key: TabKey; label: string }[] = [
 ];
 
 export default function IndividualPage() {
+  /* 13/12/2026: el borrador lleva «Qué entrenamos» sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   /* ---------------- datos remotos ---------------- */
 
   const { season: ratingsSeason, loading: loadingRatings } = useRatingsSeason();
@@ -5740,7 +5743,7 @@ export default function IndividualPage() {
                         {!playerReport ? (
                           /* 05/12/2026 (expertos, r1): el borrador como lámina (foto, titular con la conclusión, bloques), con las cifras de Área de mejora y su base, objetivos por tema sin repetidos, y PDF y envío al lado. */
                           (() => {
-                            const borrador = borradorInforme({ nombre: nombreVisible(selected.name), puesto: selected.puesto, entradas: playerRatings, sesiones: playerTracking, conBalon: selected.conBalon, sinBalon: selected.sinBalon, mental: selected.mental, mejora: mejoraInforme });
+                            const borrador = borradorInforme({ nombre: nombreVisible(selected.name), puesto: selected.puesto, entradas: playerRatings, sesiones: playerTracking, conBalon: selected.conBalon, sinBalon: selected.sinBalon, mental: selected.mental, mejora: mejoraInforme, entrenar: verEntrenar });
                             const apartados = [
                               { titulo: "Resumen", texto: borrador.RESUMEN_EJECUTIVO, de: "Valoraciones y Seguimiento" },
                               { titulo: "Fortalezas", texto: borrador.FORTALEZAS_INFORME, de: "Área de mejora" },

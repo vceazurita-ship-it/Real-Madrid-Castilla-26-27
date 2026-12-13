@@ -32,6 +32,7 @@ import { basePerdidas, useEstrecho, useParametro } from "@/components/condiciona
 import { enlaceConPartido } from "@/lib/post-partido";
 import { fmt, nombresCortos, type PartidoCondicional } from "@/lib/condicional";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 type Fase = "ataqueOrg" | "transOf" | "abpOf" | "defensaOrg" | "transDef" | "abpDef";
 type Bloque = { altura: number; longitud: number; anchura: number } | null;
 type Secuencia = {
@@ -527,6 +528,7 @@ export function VistaSecuencias({ p, abre, unSolo = false }: { p: PartidoCondici
 }
 
 function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecuencias; abre: (id: string) => void; unSolo: boolean }) {
+  const entrenar = useTextosEntrenar();
   /* Empieza por «Tras perder» (lo que más interesa al cuerpo técnico) o, si no hay, por la fase con más jugadas. */
   const [fases, setFases] = useState<Set<Fase>>(() => {
     const n = (f: Fase) => doc.secuencias.filter((x) => x.fase === f).length;
@@ -647,7 +649,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
         </p>
         {notaBase ? <p className="mt-0.5 text-xs text-white/50">{notaBase}.</p> : null}
         {/* 11/12/2026 (jueces): en el móvil, plegado tras el titular para que el campo suba. */}
-        {unaFase && (
+        {unaFase && entrenar && (
           <details key={estrecho ? "m" : "o"} open={!estrecho} className="group mt-1 text-sm text-white/75 [&_summary::-webkit-details-marker]:hidden">
             <summary className="cursor-pointer list-none text-[#C8A96B] sm:hidden">
               <b>Qué entrenamos</b> <span className="group-open:hidden">▾</span>
@@ -660,9 +662,11 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
         )}
         {unaFase && (
           <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
-            <Link href="/microcycles" className="inline-flex min-h-[32px] items-center rounded-lg border border-[#C8A96B]/45 px-2.5 font-semibold text-white hover:border-[#C8A96B]">
-              Llevarla al microciclo →
-            </Link>
+            {entrenar && (
+              <Link href="/microcycles" className="inline-flex min-h-[32px] items-center rounded-lg border border-[#C8A96B]/45 px-2.5 font-semibold text-white hover:border-[#C8A96B]">
+                Llevarla al microciclo →
+              </Link>
+            )}
             <Link href="/match-preparation" className="inline-flex min-h-[32px] items-center rounded-lg border border-white/15 px-2.5 text-white/80 hover:border-white/30">
               Plan de partido →
             </Link>

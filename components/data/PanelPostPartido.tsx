@@ -85,6 +85,7 @@ import {
 import { BASE_TRAMO, minutajeDe, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
 import { relojDeT, type DocPartido } from "@/lib/sala/modelo";
 
+import { Entrenar } from "@/components/ui/textos-analisis";
 /**
  * QUÉ TOCA EN EL MICROCICLO (16/11/2026, expertos, ronda 17): una o dos
  * órdenes atadas a una cifra del cara a cara, sólo cuando la diferencia es
@@ -668,7 +669,16 @@ function BarraReferencia({ g }: { g: NonNullable<OrdenMicro["grafico"]> }) {
 | del microciclo (precargarla exigiría tocar el editor: se pega en la sesión)
 | y, si Opta los tiene, los vídeos de esas acciones del partido.
 */
-function TareasMicro({ ordenes, datos, partido }: { ordenes: OrdenMicro[]; datos: DatosOpta; partido: string }) {
+function TareasMicro(props: { ordenes: OrdenMicro[]; datos: DatosOpta; partido: string }) {
+  /* 13/12/2026: las tareas al microciclo, sólo con «Qué entrenar» encendido en Ajustes. */
+  return (
+    <Entrenar>
+      <TareasMicroDentro {...props} />
+    </Entrenar>
+  );
+}
+
+function TareasMicroDentro({ ordenes, datos, partido }: { ordenes: OrdenMicro[]; datos: DatosOpta; partido: string }) {
   const { acciones } = useAcciones(datos);
   const [copiada, setCopiada] = useState("");
   const clips = useMemo(() => {

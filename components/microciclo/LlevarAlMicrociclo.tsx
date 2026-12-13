@@ -14,8 +14,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
+
 export function LlevarAlMicrociclo({ texto, className = "" }: { texto: string; className?: string }) {
   const [copiada, setCopiada] = useState(false);
+  /* 13/12/2026: sólo si el administrador enciende «Qué entrenar» en Ajustes. */
+  const entrenar = useTextosEntrenar();
+  if (!entrenar) return null;
   return (
     <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
       <Link

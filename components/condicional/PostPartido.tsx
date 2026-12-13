@@ -95,6 +95,7 @@ import {
   type Tramo5,
 } from "@/lib/condicional-post";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 /* ------------------------------------------------------------------ */
 /*  LÁMINA                                                             */
 /* ------------------------------------------------------------------ */
@@ -1650,7 +1651,9 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil, parte = "fisi
         { titulo: "Punta", valor: coma(t.vmax, 1), unidad: "km/h", serie: d.temporada.map((r) => r.vmax), d: dd(t.vmax, prom((r) => r.vmax)) },
       ]
     : [];
-  const tarea = d.tarea;
+  /* 13/12/2026: la tarea MD, sólo con «Qué entrenar» encendido en Ajustes. */
+  const entrenar = useTextosEntrenar();
+  const tarea = entrenar ? d.tarea : null;
   const tendencia = inf.aviso ? `${inf.nMedia === 1 ? `sólo ${d.etMedia || "1 jornada"}` : `media de ${inf.nMedia} jornadas`} · tendencia` : "";
   /* El titular de los casos aparte (jueces, 08/12/2026, tarde): sin GPS fiable, lo suyo de Opta; el portero, con el pie; el cambio, en sus minutos. */
   const pct = (a: number, b: number) => Math.round((a / b) * 100);
@@ -2028,6 +2031,8 @@ function EscaladaMovil({ children }: { children: ReactNode }) {
 }
 
 export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: JugadorCondicional[]; otros: FilaIndice[]; todos?: FilaIndice[] }) {
+  /* 13/12/2026: la lámina «Qué entrenamos», sólo con «Qué entrenar» encendido en Ajustes. */
+  const entrenar = useTextosEntrenar();
   /* La lámina y su PDF, con el tema de la app (08/12/2026). */
   const { theme } = useTheme();
   const paleta = theme === "light" ? CLARO : OSCURO;
@@ -2055,14 +2060,14 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
     if (inf.tramos.some((t) => t.mMin != null)) eq.push({ id: "ritmo", nombre: "El ritmo" });
     if (inf.acc) eq.push({ id: "carreras", nombre: "Las carreras" });
     if (inf.acc && inf.acc.perd > 0) eq.push({ id: "perder", nombre: "Tras perder" });
-    if (inf.conc.length) eq.push({ id: "entrenamos", nombre: "Qué entrenamos" });
+    if (entrenar && inf.conc.length) eq.push({ id: "entrenamos", nombre: "Qué entrenamos" });
     const out: { id: string; nombre: string; jugador: number | null; parte: ParteJugador }[] = eq.map((e) => ({ ...e, jugador: null, parte: "fisico" }));
     js.forEach((j, n) => {
       out.push({ id: j.playerId, nombre: "", jugador: n, parte: "fisico" });
       if (j.fiable) out.push({ id: `${j.playerId}-juego`, nombre: "", jugador: n, parte: "juego" });
     });
     return out;
-  }, [inf, js]);
+  }, [inf, js, entrenar]);
   const ids = useMemo(() => lista.map((l) => l.id), [lista]);
   const N_EQ = lista.filter((l) => l.jugador == null).length;
   /* Los índices de cada grupo de la tira: cada lámina del equipo suelta y cada jugador con las suyas. */
@@ -2322,9 +2327,11 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
 const enlace = "inline-flex min-h-[36px] items-center rounded-full border border-white/12 px-3 text-xs text-white/80 hover:border-white/30";
 
 function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
-  if (!inf.conc.length) return null;
+  const entrenar = useTextosEntrenar();
   return (
-    <section className="rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-3 sm:p-4" data-export-hide aria-label="Qué hacemos">
+    <section className="rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-3 sm:p-4" data-export-hide aria-label={entrenar ? "Qué hacemos" : "Más de este partido"}>
+      {entrenar && inf.conc.length > 0 && (
+        <>
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Qué hacemos esta semana</p>
       <ul className="mt-2 space-y-2">
         {inf.conc.map((c) => {
@@ -2337,8 +2344,10 @@ function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
           );
         })}
       </ul>
+        </>
+      )}
       {/* Jueces, 08/12/2026: el análisis del partido, robos y pérdidas, las jugadas de vídeo y el microciclo, a un toque. */}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className={`${entrenar && inf.conc.length > 0 ? "mt-3 " : ""}flex flex-wrap gap-2`}>
         <Link prefetch={false} href={urlPostDelPartido(p.fecha, p.rival)} className={enlace}>
           Análisis del partido
         </Link>
@@ -2366,6 +2375,7 @@ function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
 }
 
 function DebajoJugador({ p, j, inf, todos }: { p: PartidoCondicional; j: JugadorCondicional; inf: Informe; todos: FilaIndice[] }) {
+  const entrenar = useTextosEntrenar();
   const d = useDatosJugador(p, j, inf, todos);
   /* Su ruptura más rápida (o su carrera más rápida), con su vídeo de Opta. */
   const top = [...(d.acc?.lista ?? [])].sort((a, b) => Number(b[0] === "R") - Number(a[0] === "R") || b[8] - a[8])[0];
@@ -2392,7 +2402,7 @@ function DebajoJugador({ p, j, inf, todos }: { p: PartidoCondicional; j: Jugador
           />
         )}
       </div>
-      {d.tarea && (
+      {d.tarea && entrenar && (
         <p className="text-sm text-white/80">
           <b className="text-[#C8A96B]">Su tarea · {d.tarea.md}:</b> {d.tarea.tarea}. Objetivo: {d.tarea.objetivo}.
           <LlevarAlMicrociclo texto={`${j.nombre} · ${d.tarea.md}: ${d.tarea.tarea}. Objetivo: ${d.tarea.objetivo}. Qué contar: ${d.tarea.contar}. Por qué: ${d.tarea.porque}${d.tarea.baseCorta ? " (base corta)" : ""}.`} className="ml-2 align-middle" />

@@ -90,7 +90,7 @@ import {
   type PuntoJugador,
   type Referencia,
 } from "@/lib/comparativa-u21";
-import { Explicativo } from "@/components/ui/textos-analisis";
+import { Explicativo, useTextosEntrenar, esFraseEntrenar } from "@/components/ui/textos-analisis";
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
 import { RadiografiaPercentiles, type CunaPercentil } from "@/components/data/visual/RadiografiaPercentiles";
 import { MarcoGrafico, useTipoGrafico } from "@/components/data/visual/MarcoGrafico";
@@ -495,6 +495,8 @@ const AJENAS_AL_PUESTO: Partial<Record<Puesto, RegExp>> = {
 };
 
 export default function ComparativaCategoria() {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   const { players } = usePlayers();
   const { season } = useRatingsSeason();
   /* 30/11/2026 (Escudo · Nombre · Ambos): en «Nombre» no sale ningún escudo en la pantalla. */
@@ -1176,7 +1178,7 @@ export default function ComparativaCategoria() {
                               <p className={`text-sm font-semibold ${l.tono === "tendencia" ? "text-white/70" : "text-white"}`}>{l.titulo}</p>
                               {/* 17/11/2026 (ronda 19): a la vista, el titular y qué hacemos; las cifras y el porqué, plegados. */}
                               {/* 20/11/2026 (ronda 5, marketing): el objetivo en negrita y la primera tarjeta, abierta. */}
-                              {l.accion && <p className="mt-1.5 text-[13px] font-semibold leading-snug text-white">{l.accion}</p>}
+                              {l.accion && (verEntrenar || !esFraseEntrenar(l.accion)) && <p className="mt-1.5 text-[13px] font-semibold leading-snug text-white">{l.accion}</p>}
                               {suyos.length > 0 && (
                                 <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 text-xs">
                                   {suyos.map((x) => (

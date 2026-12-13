@@ -31,6 +31,7 @@ import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
 import { EnlaceVista, basePerdidas, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
 import { ACC_OPCIONALES, deCampo, fmt, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 /* ------------------------------ las acciones ------------------------------ */
 
 type Accion = {
@@ -503,6 +504,7 @@ const carril = (y: number) => (y >= 66.7 ? "izquierda" : y <= 33.3 ? "derecha" :
 | pasó»). Sale de las acciones que se ven (con los filtros puestos).
 */
 function LoQueDice({ p, fam, lista, corto, otros }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; otros: FilaIndice[] }) {
+  const entrenar = useTextosEntrenar();
   let dice = "";
   /*
   | «Qué entrenamos» (04/12/2026, jueces: +0,5): la tarea, qué se cuenta y el
@@ -663,7 +665,7 @@ function LoQueDice({ p, fam, lista, corto, otros }: { p: PartidoCondicional; fam
   return (
     <div className="mb-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm">
       <p className="text-white/85">{dice}</p>
-      {plan && (
+      {plan && entrenar && (
         <div className="mt-1.5 text-white/70">
           <b className="text-[#C8A96B]">Qué entrenamos:</b>
           <dl className="mt-0.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">

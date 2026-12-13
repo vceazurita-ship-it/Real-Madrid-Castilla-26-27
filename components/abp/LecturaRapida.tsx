@@ -18,6 +18,7 @@ import Link from "next/link";
 
 import type { HallazgoLectura, LecturaRapida as Lectura } from "@/lib/abp/lectura-rapida";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 
 /** Por debajo de esto un grupo es indicio, no fortaleza ni carencia. */
@@ -115,6 +116,8 @@ export function LecturaRapida({
   mejorAlto?: boolean;
   className?: string;
 }) {
+  /* 13/12/2026: «Qué entrenar» sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   if (!lectura) return null;
 
   const { base } = lectura;
@@ -123,7 +126,7 @@ export function LecturaRapida({
     h && h.n >= MUESTRA_VISIBLE && !(indicio(h) && h.resto < RESTO_MINIMO) ? h : null;
   const funciona = visible(lectura.funciona);
   const falla = visible(lectura.falla);
-  const entrenar = lectura.entrenar && falla ? lectura.entrenar : null;
+  const entrenar = verEntrenar && lectura.entrenar && falla ? lectura.entrenar : null;
 
   const gris = "var(--rmcf-rate-none)";
 

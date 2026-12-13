@@ -564,7 +564,7 @@ export function objetivosPorTema(sesiones: Sesion[], cuantas = 12) {
 }
 
 /** Lo que ya hay en la ficha, escrito como informe (sólo lo que tiene dato). */
-export function borradorInforme(o: { nombre: string; puesto: string; entradas: RatedEntry[]; sesiones: Sesion[]; conBalon?: string; sinBalon?: string; mental?: string; mejora?: MejoraParaInforme | null }): BorradorInforme {
+export function borradorInforme(o: { nombre: string; puesto: string; entradas: RatedEntry[]; sesiones: Sesion[]; conBalon?: string; sinBalon?: string; mental?: string; mejora?: MejoraParaInforme | null; entrenar?: boolean }): BorradorInforme {
   const conNota = o.entradas.filter((e) => e.entry.rating > 0);
   const media = conNota.length ? conNota.reduce((s, e) => s + e.entry.rating, 0) / conNota.length : null;
   const ult3 = conNota.slice(-3);
@@ -591,7 +591,7 @@ export function borradorInforme(o: { nombre: string; puesto: string; entradas: R
     .join(" ");
   const fortalezas = o.mejora?.fuertes.length ? [...o.mejora.fuertes.map((t) => `- ${t}`), `Fuente: ${o.mejora.fuente}.`].join("\n") : "";
   const porDatos = o.mejora?.carencias.length
-    ? ["Por datos:", ...o.mejora.carencias.map((c) => `- ${c.texto}${c.tarea ? `\nQué entrenamos: ${c.tarea}.` : ""}`), `Fuente: ${o.mejora.fuente}.`].join("\n")
+    ? ["Por datos:", ...o.mejora.carencias.map((c) => `- ${c.texto}${c.tarea && o.entrenar ? `\nQué entrenamos: ${c.tarea}.` : ""}`), `Fuente: ${o.mejora.fuente}.`].join("\n")
     : "";
   const aspectos = [
     o.conBalon?.trim() ? `Con balón:\n${o.conBalon.trim()}` : "",

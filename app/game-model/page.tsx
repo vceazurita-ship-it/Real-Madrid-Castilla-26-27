@@ -51,6 +51,7 @@ import { cargaCalendario } from "@/hooks/useCalendario";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
 import { urlPostDelPartido } from "@/lib/post-partido";
 
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 type Principio = {
   ID: number;
   FASE: string;
@@ -1213,6 +1214,8 @@ const nombreCorto = (c: CifraDelPrincipio) => enEspanol(c.nombre).replace(/\s*\(
 | la del último partido, con su base («82 de 534»).
 */
 function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: string }) {
+  /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
+  const verEntrenar = useTextosEntrenar();
   const serie = c.serie?.length
     ? c.serie
     : [{ valor: c.ultimo.valor, rival: c.ultimo.rival, fecha: c.ultimo.fecha, jornada: c.ultimo.jornada }];
@@ -1388,7 +1391,7 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
       </div>
 
       {/* 17/11/2026 (fútbol y marketing): si toca entrenarlo, qué tarea, qué se cuenta y el objetivo. */}
-      {!mayoria && (
+      {!mayoria && verEntrenar && (
         <div className="mt-3 rounded-lg border-l-2 border-amber-500/70 bg-amber-500/[0.06] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
           <span className="font-semibold text-white">Qué entrenamos:</span> tarea de «{principio}»; contar{" "}
           {c.ultimo.base ? `${nombreCorto(c).replace(/^% de /, "")} sobre el total (como ${c.ultimo.base.de} de ${c.ultimo.base.total} ante ${c.ultimo.rival})` : nombreCorto(c).toLowerCase()}; objetivo de partido{" "}
@@ -1405,7 +1408,7 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
         </div>
       )}
       {/* 20/11/2026 (fútbol, ronda 5): lo que se sostiene también acaba en el plan, como refuerzo. */}
-      {mayoria && (
+      {mayoria && verEntrenar && (
         <p className="mt-3 rounded-lg border-l-2 border-emerald-500/60 bg-emerald-500/[0.05] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
           <span className="font-semibold text-white">Refuerzo:</span> mantener «{principio}» en las tareas de la semana; listón,{" "}
           {c.mejorAlto ? "no bajar de" : "no pasar de"} <b className="text-white">{formatea(c.mediana, c.unidad)}</b>.{" "}

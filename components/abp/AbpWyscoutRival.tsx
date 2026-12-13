@@ -31,6 +31,7 @@ import { aObjetos, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { golesAbpOpta, gruposDePartidos } from "@/lib/opta-abp";
 
+import { Entrenar } from "@/components/ui/textos-analisis";
 /* Un color por origen del gol (24/11/2026); la jugada, neutra. */
 const ORIGEN_GOL = [
   { clave: "penalti", nombre: "Penalti", color: "#C8A96B" },
@@ -1384,6 +1385,7 @@ export function AbpWyscoutRival({
                       <>{b.frase.charAt(0).toUpperCase() + b.frase.slice(1)}.</>
                     )}
                   </p>
+                  <Entrenar>
                   <p>
                     <b className="text-white">Qué entrenamos: </b>
                     {b.tarea}.
@@ -1397,6 +1399,7 @@ export function AbpWyscoutRival({
                       </>
                     )}
                   </p>
+                  </Entrenar>
                   {b.rotulo.startsWith("Su ataque") && colectivo && contraste && (
                     <div className="mt-1 space-y-0.5 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-1.5 text-[13px] text-white/75">
                       {/* 27/11/2026 (ronda 9): dos líneas cortas y un veredicto; las citas, plegadas. */}
@@ -1451,10 +1454,12 @@ export function AbpWyscoutRival({
                     <b className="text-white">Qué hacemos: </b>
                     {o.frase.charAt(0).toUpperCase() + o.frase.slice(1)}.
                   </p>
-                  <p>
-                    <b className="text-white">Qué entrenamos: </b>
-                    {o.tarea}.
-                  </p>
+                  <Entrenar>
+                    <p>
+                      <b className="text-white">Qué entrenamos: </b>
+                      {o.tarea}.
+                    </p>
+                  </Entrenar>
                 </div>
               ))}
               <p className="text-[12px] text-white/55">

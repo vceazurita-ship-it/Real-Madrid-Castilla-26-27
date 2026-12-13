@@ -189,6 +189,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026): «Balón parado equipo a equipo» con filtros e imagen",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Lo mismo que en ABP a favor y en contra", es: "Portada con la cifra y la huella de la liga (toca un punto para elegir ese equipo), barra de filtros que se pliega en el móvil y al bajar, mosaico con el puesto del Castilla en cada bloque plegado, barra de filtros para todos los gráficos (penaltis fuera por defecto, saques, últimos partidos, parte, marcador, cabeza o pie, grupo o categoría, total o por partido), siete gráficos nuevos (18 en total) y «Imagen» en cada uno", cuenta: "components/data/PanelAbpOptaEquipos.tsx con components/abp/FiltrosAbpOpta.tsx y components/abp/AbpEquipoAEquipo.tsx" },
         ],
       },
@@ -646,7 +647,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -798,11 +799,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP a favor",
     resumen: "Córners y faltas a favor, acción por acción: qué se lanza, dónde cae, quién remata y cuánto peligro deja.",
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Goles: por qué Opta da otra cifra", es: "Debajo del total, qué gol es. Sólo se explica por qué Opta no lo cuenta si es un penalti o llegó en la segunda jugada (Opta lo apunta como jugada abierta)", cuenta: "hoja de ABP ofensivo: Resultado_Final y Segundo_Balon" },
           { que: "Ocasiones que no llegan a remate", es: "Bajo la barra de «¿Cómo acaban?»: cuántas ocasiones se quedan sin remate, y por eso gol + ocasión + remate sin ocasión no suman lo mismo que «con remate»", cuenta: "hoja: Resultado_Final (Gol/Ocasión) frente a Tipo_Remate" },
           { que: "Goles esperados cada 100 lanzamientos", es: "El peligro medio de cada córner o falta, por cada 100 lanzamientos y con un decimal; debajo, el total y los lanzamientos", cuenta: "xG total ÷ acciones × 100" },
@@ -1149,11 +1151,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP en contra",
     resumen: "Córners y faltas en contra, acción por acción: dónde nos atacan, quién nos hace daño y cuánto conceden.",
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Orden de la pantalla", es: "Arriba, «¿Cómo acaban?» y la conclusión; debajo, los filtros y los rivales plegados (el mismo orden que ABP a favor y banda)" },
           { que: "Objetivo en la misma unidad", es: "El objetivo y «Se cuenta» van en % de acciones del rival en gol u ocasión, como el titular; sólo si no hay meta por debajo de hoy pasa a % con remate, y lo dice. Con menos de 8 partidos, «tendencia»", cuenta: "nuestro mejor tercio de partidos con 3 acciones o más, o la media de las jornadas anteriores" },
           { que: "¿Dónde nos cae?: envíos frente a gente", es: "Si la zona que más envíos recibe es la que defendemos con menos jugadores, el titular lo dice con la orden (un jugador más ahí) y cuántas ocasiones nacen allí", cuenta: "hoja de ABP defensivo: Zona de caída y Oc_1P/Oc_Central/Oc_2P/Oc_Frontal, media de las acciones con estructura apuntada" },
@@ -1321,11 +1324,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda a favor",
     resumen: "Cada saque de banda a favor: dónde se saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda ofensivo, una fila por saque. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "¿Es lo de siempre?: umbral de tendencia", es: "El titular y la leyenda dicen el umbral: con menos de 25 saques en el partido, la fila es tendencia (círculo hueco)" },
           { que: "Objetivo con pocos partidos", es: "Si el objetivo sale de menos de 8 partidos, lleva «tendencia, pocos partidos»" },
           { que: "Marca de oro del mapa", es: "La marca «menos conservamos» o la de la conclusión, con la letra más grande para leerla en el móvil" },
@@ -1468,11 +1472,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda en contra",
     resumen: "Cada saque de banda del rival: dónde saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda defensivo, una fila por saque del rival. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "¿Es lo de siempre?: umbral de tendencia", es: "El titular y la leyenda dicen el umbral: con menos de 25 saques del rival en el partido, la fila es tendencia (círculo hueco)" },
           { que: "Objetivo con pocos partidos", es: "Si el objetivo sale de menos de 8 partidos, lleva «tendencia, pocos partidos»" },
           { que: "Sello de Opta", es: "Las jornadas cuyos datos salen de Opta llevan el sello «Datos de Opta» con su jornada y rival" },
@@ -1944,6 +1949,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Mapa «a atender»", es: "En el gráfico, el nombre fijo sólo de los 5 mejor valorados de la franja dorada (ya no se pisan); debajo, todos los de la franja en una lista con su nota del scout y sus días, que abre su ficha" },
           { que: "Tarjeta «Seguimientos»", es: "Queda en la cifra, los vídeos y los informes; la fuente de minutos y notas y los que tienen nota fuera de la lista pasan a «Cómo se lee cada ficha»" },
           { que: "Resumen en el móvil", es: "Cada tarjeta a su altura: «Jugadores» ya no se estira vacía junto a «Seguimientos»" },
@@ -2170,7 +2176,7 @@ export const AYUDAS: AyudaDePagina[] = [
       },
     ],
     ojo: ["Cada evento de Opta (saque, remate, penalti, acción, gol) lleva su vídeo (18/11/2026): si el ordenador del club ya bajó su corte a B2 (opta:goles-video, los goles; opta:acciones-video, las acciones del Castilla; 10 s antes y 6 s después), se ve aquí mismo, en un pop-up y sin sesión de Opta; si no, abre el Event Log de ProVision filtrado a esa parte y ese segundo, con el vídeo abierto (8 s antes y después), y hace falta la sesión de Opta (lib/opta-cortes.ts, lib/opta-video.ts). Sin reloj no hay enlace: el segundo no se inventa. Se comprueba con node scripts/opta-clips-comprueba.mjs (sólo lectura)."],
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
   },
   {
     ruta: "/individual_proc",
@@ -2544,11 +2550,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Frente a la categoría",
     resumen: "Cada jugador del Castilla frente a los de su puesto en la categoría (sub-21, sub-23 o todos), con Wyscout o con Opta: ranking, gráficos por fase, ficha y, según la fuente, contra otros equipos o su evolución por temporadas.",
     origen: "Wyscout: la descarga de jugadores de toda la categoría (esta temporada y la pasada) y, para el ajuste a la posesión, la posesión media de cada equipo en sus partidos de liga de Wyscout. Opta: sus tablas de jugadores de Primera RFEF, todas las temporadas que hay. Al lado, nuestras Valoraciones (nota) y la hoja de seguimiento (nº de registros).",
-    revisada: "2026-12-12",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (12/12/2026): el 9 que suma sin marcar",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Dónde está", es: "Pestaña «Gráficos» (?pestana=graficos), con el puesto «Delanteros» o «Todos» arriba: tarjeta «Delanteros · contribución sin gol», al final, debajo del plano de los laterales" },
           { que: "Qué hace", es: "Un plano con cada delantero: a la derecha, su índice de trabajo; arriba, sus goles sin penalti por 90. Los nuestros en oro y el resto de la categoría en gris. Cuatro zonas: marca y trabaja, suma sin marcar (sostiene el modelo), vive del gol, ni marca ni trabaja. Debajo, cada uno de los nuestros en texto con sus tres percentiles", cuenta: "app/comparative_ind/NueveSinGol.tsx" },
           { que: "De dónde sale", es: "La descarga de jugadores de Wyscout de toda la categoría, esta temporada (con el ajuste a la posesión puesto, la cifra ajustada)" },
@@ -2721,11 +2728,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once (BeSoccer; desde la J15, de Opta); si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales). ¿Su 9 baja a recibir?: evento a evento de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»).",
-    revisada: "2026-12-12",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (12/12/2026): ¿su 9 baja a recibir?",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Altura de sus toques", es: "En la tarjeta «Nuestros centrales vs su delantero», un bloque con la altura media de los toques de su 9 (metros desde su portería) en una franja del largo del campo, junto a la de los 9 de la liga. Chip «Baja a coser» o «Se queda arriba». No sale con «Con balón nuestro».", cuenta: "lib/duelos-nueve.ts: x media de sus toques de Opta (sin faltas, córners ni entradas fallidas) en los partidos que fue titular, × 1,05 m. Hacen falta 30 toques" },
           { que: "% fuera del último tercio, frente a los 9 de la liga", es: "La parte de sus toques antes del último tercio, con la mediana y su percentil frente a los delanteros centro titulares de sus rivales en esos mismos partidos (alto = baja más). Baja a coser si supera la mediana en más de 5 puntos.", cuenta: "Último tercio = x ≥ 66,7 (70 m). Referencia: titulares con puesto de Opta Centre Forward o Striker de los otros equipos, con 15 toques o más; hacen falta 3" },
           { que: "Quién ataca el hueco", es: "Los dos compañeros que más reciben en el área o al espacio en los 10 s siguientes a una bajada suya, con las veces, su parte de las bajadas y cuántas en el área y al espacio. Debajo, la consigna: si el central le sigue o pasa la marca y a quién vigila el otro central.", cuenta: "Bajada = toque suyo por detrás de su altura media (las encadenadas en 10 s cuentan una). Recibe = toca en el área rival, o un pase completado le llega al último tercio avanzando 15 m o más. Cada compañero, una vez por bajada" },
@@ -3357,6 +3365,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Base única de pérdidas", es: "En todas las vistas, las pérdidas en juego son las mismas (53 en J15); la presión se mide en las que tienen la posición del balón de Opta al perder (51), y Jugadas aparta las dudosas (52 a la vista)", cuenta: "perdidasEnJuego y presionTrasPerdida del motor GPS; la diferencia, pérdidas sin balón de Opta" },
           { que: "Ritmo frente al otro partido", es: "Con un solo partido de referencia se nombra (frente a J14) y sin flecha; con menos de 5, tendencia. La barra marca la referencia", cuenta: "media del índice de condicional (resumen.mMin)" },
           { que: "Sin balón corremos", es: "+9 %: el rival nos hizo correr más sin balón que con él; lo ideal, cerca de 0 o por debajo. Barra sin balón frente a con balón", cuenta: "m/min de los jugadores de campo con GPS fiable" },
@@ -3981,11 +3990,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plan de partido",
     resumen: "La preparación de cada jornada: contexto, proyección del juego, plan con y sin balón, duelos, análisis del rival y recursos de vídeo.",
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Partido modelo: tabla corta", es: "A la vista, los 5 partidos con más remates tras robo alto y el modelo; «Ver los N partidos» abre el resto" },
         ],
       },
@@ -5175,11 +5185,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
       "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Conversión del córner", es: "Goles por cada 100 córners con un decimal, la misma unidad que el plano de volumen y acierto; una línea explica por qué pueden no coincidir", cuenta: "Opta: remates de córner uno a uno frente al total por equipo" },
         ],
       },
@@ -5354,11 +5365,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Su 9: por arriba", es: "«Gana por arriba» sólo si gana un % de duelos aéreos igual o mayor que la mediana de los delanteros; si no, «disputa mucho por arriba pero gana el X % (mediana Y %)»", cuenta: "Wyscout, delanteros de la categoría con 450′" },
           { que: "Qué hacemos con sus centros", es: "Su ataque abre con «Cuando nos centran, el rival…»" },
         ],
@@ -5630,11 +5642,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Emocional",
     resumen: "El estado emocional del once de la pizarra táctica, línea a línea, en cuatro dimensiones de 0 a 10.",
     origen: "La hoja emocional (una fila por jugador, que se sobrescribe) y, encima, lo editado aquí en «Editar valoraciones» (documento «emotion:valoraciones» de Supabase), que manda jugador a jugador. El once, del tablero de la pizarra táctica. La flecha compara con la foto anterior guardada en este aparato.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Objetivo de «Qué entrenamos»", es: "Se compara ya redondeado a un decimal, que es lo que se ve: nunca «de 6,5 a 6,5». Si la media de la plantilla en ese eje no es mayor que la del once, el objetivo es el umbral del siguiente nivel de la escala («de 6,5 a 7,5, el umbral de ALTA»), y la línea de debajo dice de dónde sale", cuenta: "Escala de la pantalla: MEJORABLE < 6,5 · CORRECTA desde 6,5 · ALTA desde 7,5 · ÉLITE desde 8,5" },
           { que: "Más bajos del once (frase de arriba)", es: "Los tres titulares valorados con la media más baja; si el último del corte empata a un decimal con otro, entran todos los empatados, agrupados («Óscar Naasei y Roberto 6,3»)" },
           { que: "Lectura del once", es: "Lleva la fecha de la valoración también cuando tiene 14 días o más, marcada «(a revisar)»" },
@@ -5764,11 +5777,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Modelo de juego",
     resumen: "Los principios ofensivos y defensivos del modelo, por fase, bloque y apartado, y cómo se cumplen en el último partido los que se pueden medir.",
     origen: "Los principios: la hoja del modelo de juego del cuerpo técnico (se edita aquí y se escribe en la hoja). Las cifras de cada principio: Wyscout de nuestros partidos y de la categoría, el mismo cálculo que /identidad-campo; la jornada, del calendario de BeSoccer.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Cifra de la barra elegida", es: "Va en su chapa por encima de la raya de la mediana y, en las barras de los extremos, pegada al borde: a 390 px ya no choca con el rótulo de la mediana" },
         ],
       },
@@ -6998,6 +7012,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (12/12/2026)",
         filas: [
+          { que: "Qué entrenar y microciclo (13/12/2026)", es: "Segundo interruptor junto a «Textos explicativos»: enciende para todos «Qué entrenamos», las tareas MD de cada jugador, «Qué hacemos esta semana» y «Llevar al microciclo» en todos los análisis (Condicional, ABP, banda, faltas, robos y pérdidas, Data análisis, ficha individual, duelos, modelo de juego, identidad posicional, emocional, plan de partido). Por defecto, apagado", cuenta: "Se guarda en ajustes:textos (campo entrenar) por /api/textos (sólo el administrador lo cambia; cada interruptor se guarda por su lado)" },
           { que: "Añadir todas (ideas de X)", es: "En «Actualizaciones automáticas desde X», «Añadir todas (N)» pone en la cola de una vez todas las ideas pendientes que se ven (con el filtro de cuenta, sólo las de esa cuenta), en ese orden. El ordenador del club las programa de una en una (~30 min cada una); cada una se comprueba y se publica sólo si compila, y se puede deshacer por separado. Las que otra pantalla ya pidió se saltan." },
         ],
       },
@@ -7096,7 +7111,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-12",
+    revisada: "2026-12-13",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */
@@ -8329,6 +8344,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "El titular del campo, con la temporada", es: "«Cometidas: 2 de 18 en nuestro tercio (11 %)» sigue con «temporada (15 partidos): X %, n de N», para no leer un solo partido", cuenta: "todas las faltas de ese lado en los partidos a la vista; zona, la misma del campo" },
           { que: "«Sin alarma esta semana», bajo el mapa", es: "En una línea justo bajo el campo, como en robos y pérdidas; ya no va al final, dentro de las barras" },
           { que: "Barras: lo peor primero", es: "En «frente a los anteriores», primero lo que sale «peor» y «normal, algo peor» (faltas en contra, defensores por delante); «peor» lleva ⚠ y «mejor» ✓" },
@@ -8439,7 +8455,50 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los partidos mirados a ojo desde los clips, sin timeline de Hudl, no tienen jugador y no entran en «Por jugador».",
       "El etiquetado no apunta en qué acaba cada falta: el peligro se lee por el sitio.",
     ],
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
+  },
+
+  /* ==================== RÉPLICA DEL PARTIDO (13/12/2026, sólo admin) ==================== */
+  {
+    ruta: "/laboratorio/replica",
+    titulo: "Réplica del partido",
+    resumen: "El partido entero en 2D, con los nuestros por GPS y el balón por Opta, sincronizado con el vídeo: la forma del equipo en vivo y los momentos en que se rompe.",
+    origen: "condicional:replica:<partido>, que escribe el motor del Condicional (scripts/condicional/gps-partido.mjs, apartado 10) al procesar cada jornada: posiciones a 2 por segundo de los de GPS fiable, la fase de cada medio segundo y todos los eventos de Opta con x/y. Se lee sólo al abrir la pantalla (~500 KB por partido). Inspirada en «pitch-replay» (X, 13/12/2026)",
+    bloques: [
+      {
+        titulo: "Qué hay",
+        filas: [
+          { que: "El campo", es: "Los nuestros con su dorsal (el portero en verde), su estela de 4 s, el bloque como polígono del color de la fase, la línea defensiva (naranja) y la del medio (azul) con los metros entre ellas, y el balón. Se reproduce a ×1, ×4, ×8 o ×16; con un filtro de fase, salta de una jugada de esa fase a la siguiente" },
+          { que: "La forma en vivo", es: "Entre líneas, largo del bloque, basculación, cuántos por detrás del balón, ancho y altura de la línea defensiva. En rojo cuando pasa del umbral del entrenador: entre líneas más de 15 m, largo más de 40 m en defensa organizada, basculación más de 15 m, menos de 6 por detrás del balón a los 5 s de perderlo", cuenta: "Líneas por el puesto de Opta (defensas y medios); sin puestos, los 4 más retrasados y los 4 siguientes. Largo y ancho sin el más extremo de cada lado. Basculación: distancia a lo ancho entre el centro del bloque y el balón. Sin el portero" },
+          { que: "Lo que buscábamos y lo que hicimos", es: "Por fase, la mediana de cada medida segundo a segundo con el balón en juego, frente al objetivo (entre líneas ≤ 12 m, largo ≤ 35 m, basculación ≤ 10 m)" },
+          { que: "Momentos clave", es: "Cada vez que la forma se rompe 3 s o más con el balón en juego (o tras una pérdida), con el minuto, cuánto y hacia qué lado iba el balón; «Ver en 2D» lleva la réplica a 2 s antes y «▶ Vídeo» abre ese momento en Opta. En la línea del partido salen en rojo" },
+          { que: "Lo que no hace", es: "No sitúa al rival: no hay posiciones suyas (sólo sus eventos con balón). No exporta a MP4 todavía. El GPS se equivoca unos 4 m: las diferencias pequeñas no dicen nada" },
+        ],
+      },
+    ],
+    revisada: "2026-12-13",
+  },
+
+  /* ==================== GOL EXPLICADO (13/12/2026, sólo admin) ==================== */
+  {
+    ruta: "/laboratorio/gol-explicado",
+    titulo: "Gol explicado",
+    resumen: "Cada gol de los partidos con GPS, contado en 2D: los 20 s previos con las flechas de Opta y las carreras de los nuestros, un relato que se narra solo y la responsabilidad de cada uno.",
+    origen: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs, apartado 10): para cada gol de Opta, las posiciones a 5 por segundo y la velocidad de los nuestros con GPS fiable desde 20 s antes hasta 2 después, y los eventos de Opta de ese rato (con el final del pase, el xG y el nombre). Inspirado en el gol explicado de Astra (X, 12/12/2026)",
+    bloques: [
+      {
+        titulo: "Qué hay",
+        filas: [
+          { que: "Para entrenar (13/12/2026)", es: "La última frase del relato («Para entrenar: …») sólo sale con «Qué entrenar y microciclo» encendido en Ajustes; por defecto el relato acaba en el remate" },
+          { que: "La jugada", es: "Los nuestros con estela de 2 s, del color de su valoración (oro clave, blanco correcto, rojo mejorable) y su velocidad si van a más de 19,8 km/h; el balón; las flechas de los pases (discontinuas) y del remate, con el nombre del rival que lo hace. Abajo, el subtítulo de la frase del relato que toca" },
+          { que: "Con voz", es: "Al reproducir, la réplica se para en cada frase hasta que la voz del navegador la acaba (modo explicación). «Cámara lenta», «Desde el principio» y un botón por frase para saltar. La voz es de borrador: para el vestuario, mejor la del entrenador" },
+          { que: "Responsabilidades (en contra)", es: "Se parte de 6 y se acota de 0 a 10; sólo los que pasaron a menos de 25 m del balón en los 15 s previos", cuenta: "Reglas del experto de fútbol: defensa o medio más de 5 m por delante del balón en el pase clave −1; presiona al pasador a ≤ 4 m en los 2 s previos +1; a ≤ 3 m de la línea del pase +1, y el más cercano a más de 8 m −1; el más cercano al rematador a ≤ 3 m +1, de 3 a 6 m 0, a más de 6 m −2; el que pierde el balón y no recorta 5 m en 3 s −1; por delante del balón al perderlo, repliegue por debajo de 19,8 km/h −1 y por encima de 25 km/h +1; el último, más de 3 m por detrás de su línea con el remate por detrás de ella, −1 (habilita)" },
+          { que: "A favor", es: "Quién intervino con balón en la jugada y cuántos de los nuestros vigilaban atrás (a más de 20 m por detrás del balón) en el remate" },
+          { que: "Vista jugador y relato", es: "«Vista jugador» quita las cifras y deja clave, correcto o mejorable. «Copiar» lleva el relato y las valoraciones al portapapeles" },
+        ],
+      },
+    ],
+    revisada: "2026-12-13",
   },
 
   /* ==================== ROBOS Y TRANSICIONES (12/11/2026) ==================== */
@@ -8454,6 +8513,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Lo que pide la semana, coherente con las barras", es: "Si una cifra sale fuera de lo normal («peor» en las barras), es esa la que manda en «Lo que pide trabajo esta semana», aunque otra se aleje más de la media sin salirse de su franja", cuenta: "primero las cifras fuera del mínimo-máximo de los anteriores; entre ellas, la que más se aleja de la media" },
           { que: "Casillas con pocas acciones", es: "En el mapa, la casilla con menos de 5 lleva un asterisco (*): tendencia; la leyenda lo dice" },
           { que: "La base de cada bloque, a la vista", es: "Bajo el mapa, sin abrir nada: «Aquí: 34 robos de este partido (vídeo) · Opta cuenta 33 recuperaciones + 6 intercepciones con otra definición · «¿Y frente al rival?»: Opta, toda la temporada»; el porqué, al pulsar" },
@@ -8557,7 +8617,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "La transición son los 15 s tras el robo: lo que llega después cuenta como posesión.",
       "La «recuperación» de Opta no es la misma cuenta que el robo de aquí: se enseñan aparte.",
     ],
-    revisada: "2026-12-10",
+    revisada: "2026-12-13",
   },
 
   /* ==================== PÉRDIDAS Y TRANSICIONES DEFENSIVAS (12/11/2026) ==================== */
@@ -8572,6 +8632,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Lo que pide la semana, coherente con las barras", es: "En la J15 «la recuperamos al momento» (38,2 %) sale fuera de lo normal: ahora es ella la que pide tarea (recuperación inmediata, con su criterio de éxito), no «Sin alarma» con otra cifra", cuenta: "primero las cifras fuera del mínimo-máximo de los anteriores; entre ellas, la que más se aleja de la media" },
           { que: "Casillas con pocas acciones", es: "En el mapa, la casilla con menos de 5 lleva un asterisco (*): tendencia" },
           { que: "La base de cada bloque, a la vista", es: "Bajo el mapa, sin abrir nada: «Aquí: 55 pérdidas de este partido (vídeo) · Opta cuenta 109 con otra definición · «¿Y frente al rival?»: Opta, toda la temporada»" },
@@ -8674,7 +8735,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Pérdida es un balón nuestro que pasa al rival en juego: pase que no llega, conducción cortada, control o duelo perdido. Remates, despejes y faltas pitadas no cuentan.",
       "La «pérdida» de Opta no es la misma cuenta que la de aquí: se enseñan aparte.",
     ],
-    revisada: "2026-12-10",
+    revisada: "2026-12-13",
   },
 
   /* ==================== CREAR O EDITAR EL MICROCICLO (12/11/2026) ==================== */
@@ -9112,11 +9173,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Perfil por puesto",
     resumen: "Los contenidos individuales de cada puesto, con balón y sin balón, cómo están nuestros jugadores en lo que se mide y quién de toda la plantilla lo ejecuta mejor.",
     origen: "La hoja de identidad posicional (una fila por contenido); la escribe el cuerpo técnico, aquí o en la hoja. Los jugadores del puesto, de la plantilla; las cifras, de Wyscout (liga).",
-    revisada: "2026-12-11",
+    revisada: "2026-12-13",
     bloques: [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
           { que: "Base del grupo en la radiografía", es: "El título de «Radiografía del puesto» dice frente a cuántos del puesto se compara («frente a 62 centrales de la categoría con 450′ o más»), no sólo el pie", cuenta: "n de jugadores del puesto en la categoría con los minutos de corte (Wyscout)" },
           { que: "Letra de las notas", es: "La nota «Cifras de liga (Wyscout)…», las bases («≈ 72 en 1057′») y la leyenda de tendencia pasan a 13 px" },
         ],

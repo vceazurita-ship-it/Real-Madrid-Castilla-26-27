@@ -38,6 +38,7 @@ import { AXES, SCALE, SERIES_COLORS, TAREA_POR_EJE, average, bandFor, nombreLarg
 import { mejorCasado, onceDeLaProximaJornada, type OnceDeLaJornada } from "@/lib/tactics/onceDeLaPizarra";
 import { jugadorPedido } from "@/lib/jugador-url";
 
+import { Entrenar } from "@/components/ui/textos-analisis";
 /* ------------------------------------------------------------------ */
 /*  HISTORIA EN EL APARATO                                             */
 /* ------------------------------------------------------------------ */
@@ -1463,6 +1464,7 @@ function LecturaDelOnce({
           y el objetivo (la media de la plantilla en ese eje). */}
       {/* 27/11/2026 (análisis, ronda 10): con la valoración caducada no es una
           orden sino una propuesta a confirmar con la valoración nueva. */}
+      <Entrenar>
       <div className={`mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 ${caducada ? "border-dashed" : ""}`}>
         <p className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#C8A96B]">
           {caducada ? "Qué entrenamos · propuesta, a confirmar al valorar de nuevo" : "Qué entrenamos"}
@@ -1507,6 +1509,7 @@ function LecturaDelOnce({
           Meter la tarea en la semana (Microciclos) <ArrowUpRight size={12} aria-hidden />
         </Link>
       </div>
+      </Entrenar>
 
       {alertas.length > 0 && (
         <div className="mt-4 rounded-2xl px-3 py-2.5" style={{ background: "rgba(255,77,94,.1)", boxShadow: "inset 0 0 0 1px rgba(255,77,94,.35)" }}>
