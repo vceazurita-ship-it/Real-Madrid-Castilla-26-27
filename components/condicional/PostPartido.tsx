@@ -646,10 +646,8 @@ function DiapoRitmo({ p, op, inf, movil }: { p: PartidoCondicional; op: Partido 
   const ints = inf.tramos.filter((t) => t.mMin != null);
   const max = ints.reduce((a, t) => (t.mMin! > (a?.mMin ?? -1) ? t : a), null as Tramo5 | null);
   const min = ints.reduce((a, t) => (t.mMin! < (a?.mMin ?? 1e9) ? t : a), null as Tramo5 | null);
-  const tramo = (t: Tramo5) => {
-    const desde = t.k * 5 + (t.parte === 2 ? 45 : 0);
-    return `${desde}-${desde + 5}′`;
-  };
+  /* La etiqueta del tramo, la de ritmo5 (13/12/2026: se rehacía aquí y el descuento de la 1.ª salía como «45-50′»). */
+  const tramo = (t: Tramo5) => t.t;
   const titulo = max && min ? `El tramo más intenso, el ${tramo(max)} (${coma(max.mMin!)} m/min); el más flojo, el ${tramo(min)} (${coma(min.mMin!)})` : "El ritmo del partido, cada 5 minutos";
   return (
     <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: el ritmo`} movil={movil}>
@@ -661,7 +659,7 @@ function DiapoRitmo({ p, op, inf, movil }: { p: PartidoCondicional; op: Partido 
         sub={op ? "Columnas: metros por minuto de los que estaban en el campo, cada 5′ (oro, por encima de la media del partido; azul, por debajo). Debajo, la posesión de cada tramo y las ocasiones: las nuestras hacia arriba, las suyas hacia abajo (Opta)." : "Metros por minuto de los que estaban en el campo, cada 5′ (oro, por encima de la media del partido; azul, por debajo)."}
       />
       <Panel style={movil ? undefined : { flex: 1 }}>
-        <Ritmo p={p} op={op} tramos={inf.tramos} cortos={inf.cortos} ancho={movil ? A_MOVIL - 30 : 1436} alto={movil ? 260 : 540} />
+        <Ritmo p={p} op={op} tramos={inf.tramos} cortos={inf.cortos} ancho={movil ? A_MOVIL - 30 : 1436} alto={movil ? 330 : 540} />
       </Panel>
     </Lamina>
   );
@@ -895,12 +893,15 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
     cambios.set(k, v);
   }
   const fs = ancho < 600 ? 12.5 : alto2 ? 16 : 14;
+  /* En el móvil (13/12/2026: se pisaba todo): los cambios y los goles sólo con su minuto, y la posesión sin cifra si no cabe. */
+  const chico = ancho < 600;
+  const rotuloCambio = (c: { minuto: number; e: string[] }) => (chico ? `⇄ ${c.minuto + 1}′` : `⇄ ${c.minuto + 1}′ ${c.e.join(", ")}`);
   /* Los rótulos de los cambios, cada uno en el primer renglón libre (13/12/2026: se pisaban). */
   const renglones: number[] = [];
   const filaCambio = new Map<string, { fila: number; izq: boolean }>();
   for (const c of [...cambios.values()]) {
     const cx = x(eje.pos(c.parte, c.minuto) + 0.5);
-    const txt = `⇄ ${c.minuto + 1}′ ${c.e.join(", ")}`;
+    const txt = rotuloCambio(c);
     const largo = txt.length * fs * 0.56;
     const izq = cx + 3 + largo > ancho - 4;
     const a0 = izq ? cx - 3 - largo : cx;
@@ -940,7 +941,7 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
       {pts.length > 1 && <polyline points={pts.join(" ")} fill="none" stroke={C.mMedia} strokeOpacity={0.55} strokeWidth={1.5} />}
       <line x1={x0} x2={ancho - 8} y1={yI(media)} y2={yI(media)} stroke={`rgba(${C.ink},0.4)`} strokeDasharray="4 5" />
       <text x={ancho - 8} y={yI(media) - 4} textAnchor="end" fontSize={fs} fill={C.suave}>
-        media de los tramos {coma(media)}
+        {chico ? "media" : "media de los tramos"} {coma(media)}
       </text>
       {[maxT, minT].map((t, k) =>
         t && t.mMin != null ? (
@@ -959,7 +960,7 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
         return (
           <g key={`p${i}`}>
             <rect x={a + 1} y={yP} width={Math.max(2, b - a - 2)} height={hP} fill={nuestra ? C.azul : C.rojo} opacity={op2} rx={2} />
-            {b - a >= 15 && (
+            {b - a >= fs * 1.9 && (
               <text x={(a + b) / 2} y={yP + hP * 0.7} textAnchor="middle" fontSize={fs - 0.5} fontWeight={700} fill={op2 >= 0.5 ? "#fff" : C.texto}>
                 {Math.round(t.pos * 100)}
               </text>
@@ -989,7 +990,7 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
       ))}
       {[...cambios.values()].map((c, i) => {
         const cx = x(eje.pos(c.parte, c.minuto) + 0.5);
-        const txt = `⇄ ${c.minuto + 1}′ ${c.e.join(", ")}`;
+        const txt = rotuloCambio(c);
         const { fila, izq } = filaCambio.get(`${c.parte}-${c.minuto}`) ?? { fila: 0, izq: false };
         return (
           <g key={`c${i}`}>
@@ -1008,7 +1009,7 @@ function Ritmo({ p, op, tramos, cortos, ancho, alto }: { p: PartidoCondicional; 
             <line x1={cx} x2={cx} y1={12} y2={baseA + hA} stroke={g.nuestro ? C.verde : C.rojo} strokeWidth={2} />
             <circle cx={cx} cy={yT - 8} r={6} fill={g.nuestro ? C.verde : C.rojo} />
             <text x={cx + 9} y={yT - 4} fontSize={fs} fontWeight={700} fill={C.texto}>
-              ⚽ {g.minuto + 1}′ {g.quien}
+              ⚽ {g.minuto + 1}′{chico ? "" : ` ${g.quien}`}
             </text>
           </g>
         );
@@ -1309,41 +1310,47 @@ function PerfilFisico({ filas, ancho, etMedia, portero, corto = false }: { filas
         ))}
       </div>
     );
-  const wp = ancho - 132 - 84 - 16;
+  /* En el móvil (13/12/2026: las diferencias pisaban la cifra), columnas más estrechas y las diferencias en su renglón. */
+  const chico = ancho < 600;
+  const lab = chico ? 92 : 132;
+  const val = chico ? 64 : 84;
+  const wp = ancho - lab - val - 16;
   return (
-    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, gap: chico ? 10 : 0 }}>
       <LeyendaPista linea={filas.some((f) => f.linea != null)} />
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, minHeight: 0 }}>
         {filas.map((f) => {
           const { lo, hi } = escala([f.valor, ...f.puntos.map((p) => p.v), f.linea]);
           /* Con menos de 30′, fuera de sus minutos (sprints, punta…), la cifra sola: sin % ni puesto (jueces, 08/12/2026, tarde). */
           const sinComp = corto && !f.sub;
+          const difs = sinComp ? (
+            <div style={{ fontSize: 14, paddingLeft: 9, color: C.tenue }}>base corta: sin %</div>
+          ) : (
+            <div style={{ display: "flex", gap: 8, fontSize: 13.5, paddingLeft: chico ? 0 : 9, whiteSpace: "nowrap", flexWrap: chico ? "wrap" : "nowrap" }}>
+              <DifMarca v={f.valor} base={f.linea} color={C.mLinea} etq="puesto" />
+              <DifMarca v={f.valor} base={f.equipo} color={C.mEquipo} etq="eq." />
+              <DifMarca v={f.valor} base={f.media} color={C.mMedia} etq={etM} aro />
+            </div>
+          );
           return (
-            <div key={f.k} style={{ display: "grid", gridTemplateColumns: `132px ${wp}px 84px`, gap: 8, alignItems: "center" }}>
+            <div key={f.k} style={{ display: "grid", gridTemplateColumns: `${lab}px ${wp}px ${val}px`, gap: 8, alignItems: "center" }}>
               <div style={{ minWidth: 0, lineHeight: 1.15 }}>
                 <div style={{ fontSize: 15, fontWeight: 650 }}>{f.t}</div>
                 <div style={{ fontSize: 14, color: C.tenue, whiteSpace: "nowrap" }}>{f.unidad}</div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
                 <PistaSvg ancho={wp} alto={22} lo={lo} hi={hi} valor={f.valor} puntos={f.puntos} linea={f.linea} />
-                {sinComp ? (
-                  <div style={{ fontSize: 14, paddingLeft: 9, color: C.tenue }}>base corta: sin %</div>
-                ) : (
-                  <div style={{ display: "flex", gap: 8, fontSize: 13.5, paddingLeft: 9, whiteSpace: "nowrap" }}>
-                    <DifMarca v={f.valor} base={f.linea} color={C.mLinea} etq="puesto" />
-                    <DifMarca v={f.valor} base={f.equipo} color={C.mEquipo} etq="eq." />
-                    <DifMarca v={f.valor} base={f.media} color={C.mMedia} etq={etM} aro />
-                  </div>
-                )}
+                {!chico && difs}
               </div>
               <div style={{ textAlign: "right", lineHeight: 1.05 }}>
-                <div style={{ fontSize: 26, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(f.valor, f.dec)}</div>
+                <div style={{ fontSize: chico ? 22 : 26, fontWeight: 800, color: C.oro, fontVariantNumeric: "tabular-nums" }}>{coma(f.valor, f.dec)}</div>
                 {f.puesto != null && !sinComp && (
-                  <div style={{ fontSize: 15, color: C.suave, marginTop: 2, whiteSpace: "nowrap" }}>
+                  <div style={{ fontSize: chico ? 13 : 15, color: C.suave, marginTop: 2, whiteSpace: "nowrap" }}>
                     <b style={{ color: C.texto, fontWeight: 800 }}>{f.puesto}.º</b> de {f.de}
                   </div>
                 )}
               </div>
+              {chico && <div style={{ gridColumn: "1 / -1", marginTop: -4 }}>{difs}</div>}
             </div>
           );
         })}
@@ -1692,7 +1699,13 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil, parte = "fisi
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
               {[
                 PUESTO_ES[j.puesto ?? ""] ?? j.puesto ?? "",
-                t ? `${coma(t.min)}′ ${d.gpsOk ? "con GPS" : "jugados · GPS no fiable"}` : j.minOpta != null ? `${j.minOpta}′ en Opta` : "",
+                t
+                  ? j.gpsCorte
+                    ? `GPS del ${j.gpsCorte.desde}′ al ${j.gpsCorte.hasta}′ (jugó ${j.minOpta ?? j.gpsCorte.jugadoHasta - j.gpsCorte.jugadoDesde}′)`
+                    : `${coma(t.min)}′ ${d.gpsOk ? "con GPS" : "jugados · GPS no fiable"}`
+                  : j.minOpta != null
+                    ? `${j.minOpta}′ en Opta`
+                    : "",
                 entra ? `entró en el ${entra.minuto + 1}′` : "",
                 sale ? `se fue en el ${sale.minuto + 1}′` : "",
               ]

@@ -60,10 +60,12 @@ export type JugadorCondicional = {
   puesto?: string;
   dorsal?: number | string;
   minOpta?: number;
+  /** Su GPS no grabó todo lo que jugó (se apagó o se quitó): el tramo grabado y el jugado, en minutos del partido. */
+  gpsCorte?: { desde: number; hasta: number; jugadoDesde: number; jugadoHasta: number } | null;
   accionesConBalon?: number;
   momentos?: Record<ClaveMomento, Metricas>;
-  /** [parte, minuto, metros, metros a alta intensidad, metros con balón, metros sin balón] */
-  porMinuto?: [number, number, number, number, number, number][];
+  /** [parte, minuto, metros, metros a alta intensidad, metros con balón, metros sin balón, segundos contados (desde el 13/12/2026)] */
+  porMinuto?: [number, number, number, number, number, number, number?][];
   /** Velocidad media (km/h) en cada segundo 0-10 tras perder y tras robar; n = cuántas veces. */
   curvas?: { perdida: { v: (number | null)[]; n: number }; robo: { v: (number | null)[]; n: number } };
   /** El peor momento: m/min y m/min AI en la mejor ventana de 1 y de 5 minutos. */

@@ -117,7 +117,37 @@ function leeGps(fichero) {
     k++;
   }
   for (const key of Object.keys(g)) g[key] = g[key].subarray(0, k);
-  return { fichero, atleta: cab.Athlete ?? "", periodo: cab.Period ?? "", device: cab.DeviceId ?? "", refMs, unidades: cab["Speed Units"], n: k, ...g };
+  /*
+  | Lo que de verdad grabó (13/12/2026, J16: Fortea y Hugo de Llanos). Un GPS que
+  | se apaga o se quita (cambio, lesión, el descanso) sigue escribiendo filas sin
+  | posición (calidad 0): eso no es «mala señal» del jugador, es que ya no graba.
+  | Se recortan la cabeza y la cola muertas: el último (y el primer) minuto con la
+  | mitad de muestras buenas marca dónde acaba (y empieza) el registro.
+  */
+  const buena = (j) => !(g.hdop[j] > 2 || g.sats[j] < 6 || g.q[j] < 40) && g.lat[j] !== 0;
+  const BLOQUE = 600;
+  let fin = -1;
+  for (let e = k; e > 0 && fin < 0; e -= BLOQUE) {
+    const ini = Math.max(0, e - BLOQUE);
+    let n = 0;
+    for (let j = ini; j < e; j++) if (buena(j)) n++;
+    if (n >= (e - ini) / 2) for (let j = e - 1; j >= ini; j--) if (buena(j)) { fin = j; break; }
+  }
+  let ini = -1;
+  for (let s0 = 0; s0 < k && ini < 0; s0 += BLOQUE) {
+    const e = Math.min(k, s0 + BLOQUE);
+    let n = 0;
+    for (let j = s0; j < e; j++) if (buena(j)) n++;
+    if (n >= (e - s0) / 2) for (let j = s0; j < e; j++) if (buena(j)) { ini = j; break; }
+  }
+  const recorte = { cabezaS: 0, colaS: 0 };
+  if (fin >= 0 && ini >= 0 && fin > ini && (ini > 0 || fin < k - 1)) {
+    recorte.cabezaS = Math.round((g.s[ini] - g.s[0]) * 10) / 10;
+    recorte.colaS = Math.round((g.s[k - 1] - g.s[fin]) * 10) / 10;
+    for (const key of Object.keys(g)) g[key] = g[key].subarray(ini, fin + 1);
+    k = fin - ini + 1;
+  }
+  return { recorte, fichero, atleta: cab.Athlete ?? "", periodo: cab.Period ?? "", device: cab.DeviceId ?? "", refMs, unidades: cab["Speed Units"], n: k, ...g };
 }
 
 const ficheros = csvs(CARPETA);
@@ -164,6 +194,7 @@ for (const g of gps) {
   for (let k = 0; k < g.n; k++) if (g.v[k] > 36 || Math.abs(g.a[k]) > 8) picos++;
   g.picos = picos;
 }
+for (const g of gps) if (g.recorte.cabezaS || g.recorte.colaS) console.log(`  recorte ${g.nombre}: cabeza ${g.recorte.cabezaS} s · cola ${g.recorte.colaS} s`);
 console.log(`GPS: ${gps.length} jugadores · ${(gps[0].n / HZ / 60).toFixed(1)} min a 10 Hz · referencia ${new Date(ref0).toISOString()}`);
 
 /* Metros locales (este-norte) desde el centro de todas las posiciones. */
@@ -361,8 +392,9 @@ function sincroniza(parte, desde, hasta) {
   };
 }
 
-const finGps = Math.min(...gps.map((g) => g.desde + g.n / HZ));
-const iniGps = Math.max(...gps.map((g) => g.desde));
+/* Con el fichero entero (13/12/2026): un GPS que dejó de grabar en el descanso no acorta la búsqueda del reloj. */
+const finGps = Math.min(...gps.map((g) => g.desde + g.n / HZ + g.recorte.colaS));
+const iniGps = Math.max(...gps.map((g) => g.desde - g.recorte.cabezaS));
 const s1 = sincroniza(1, iniGps - 600, finGps - 2700);
 if (s1.t0 == null) fin(3, s1.motivo ?? "parte 1: no se puede fijar el reloj");
 const reloj1 = `${new Date(ref0 + s1.t0 * 1000).toISOString().slice(11, 21)} UTC`;
@@ -647,6 +679,10 @@ console.log(SIN_HUDL ? "Prueba cruzada Opta↔Hudl: sin Hudl (los momentos salen
 
 const cambios = marcas.filter((m) => m.tipo === "cambio" && m.teamId === CASTILLA);
 const enCampo = new Map();
+const cortes = new Map();
+const sinRegistro = new Map();
+/* Minuto del partido de una hora; en el descanso, el 45′. */
+const minutoReloj = (t) => Math.round(t >= T0[2] ? 45 + (t - T0[2]) / 60 : t > finParte[1] ? 45 : (t - T0[1]) / 60);
 for (const g of gps) {
   const id = g.opta.playerId;
   const entra = cambios.find((c) => c.entraId === id);
@@ -655,7 +691,20 @@ for (const g of gps) {
     enCampo.set(id, null);
     continue;
   }
-  enCampo.set(id, [entra ? horaDeOpta(entra.parte, entra.segundo) : T0[1], sale ? horaDeOpta(sale.parte, sale.segundo) : finParte[2]]);
+  const a = entra ? horaDeOpta(entra.parte, entra.segundo) : T0[1];
+  const b = sale ? horaDeOpta(sale.parte, sale.segundo) : finParte[2];
+  /* Sólo lo que grabó su GPS (13/12/2026): si se apagó antes de salir (o se encendió tarde), cuenta su tramo grabado. */
+  const gIni = g.desde;
+  const gFin = (g.refMs - ref0) / 1000 + g.s[g.n - 1];
+  const a2 = Math.max(a, gIni);
+  const b2 = Math.min(b, gFin);
+  if (b2 - a2 < 60) {
+    enCampo.set(id, null);
+    sinRegistro.set(id, { jugado: Math.round((b - a) / 60) });
+    continue;
+  }
+  if (a2 - a > 60 || b - b2 > 60) cortes.set(id, { desde: minutoReloj(a2), hasta: minutoReloj(b2), jugadoDesde: minutoReloj(a), jugadoHasta: minutoReloj(b) });
+  enCampo.set(id, [a2, b2]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -705,7 +754,8 @@ const vacio = () => ({ s: 0, m: 0, bandas: BANDAS.map(() => 0), hsr: 0, hmld: 0,
 /* El minuto de cada parte, con su parte: «p-m» (el descuento de la 1.ª no pisa el 45 de la 2.ª). */
 const minutoDe = (k) => {
   const t = t0Linea + k / HZ;
-  return t >= T0[2] ? `2-${45 + Math.floor((t - T0[2]) / 60)}` : `1-${Math.floor((t - T0[1]) / 60)}`;
+  /* La parte, por la misma décima que la fase (13/12/2026: una décima del saque de la 2.ª salía como «minuto 64 de la 1.ª»). */
+  return k >= tick(T0[2]) ? `2-${45 + Math.max(0, Math.floor((t - T0[2]) / 60))}` : `1-${Math.floor((t - T0[1]) / 60)}`;
 };
 const parteMinuto = (clave) => clave.split("-").map(Number);
 /*
@@ -860,8 +910,9 @@ for (const g of gps) {
       if (v5 > a.vmax) a.vmax = v5;
     }
     const mi = minutoDe(k);
-    porMinuto[mi] ??= { m: 0, hsr: 0, con: 0, sin: 0 };
+    porMinuto[mi] ??= { m: 0, hsr: 0, con: 0, sin: 0, s: 0 };
     porMinuto[mi].m += dm;
+    porMinuto[mi].s += 1 / HZ;
     if (v >= HSR) porMinuto[mi].hsr += dm;
     if (pos[k] === 1 && fase[k] === 2) porMinuto[mi].con += dm;
     if (pos[k] === 2 && fase[k] === 2) porMinuto[mi].sin += dm;
@@ -981,9 +1032,10 @@ for (const g of gps) {
     puesto: g.opta.puesto,
     dorsal: g.opta.dorsal,
     minOpta: Number(g.opta.Min),
+    gpsCorte: cortes.get(id) ?? null,
     accionesConBalon: accionesCon.get(id),
     momentos: Object.fromEntries(Object.entries(acum).map(([k, a]) => [k, redondea(a)])),
-    porMinuto: Object.entries(porMinuto).map(([mi, x]) => [...parteMinuto(mi), Math.round(x.m), Math.round(x.hsr), Math.round(x.con), Math.round(x.sin)]),
+    porMinuto: Object.entries(porMinuto).map(([mi, x]) => [...parteMinuto(mi), Math.round(x.m), Math.round(x.hsr), Math.round(x.con), Math.round(x.sin), Math.round(x.s)]),
     curvas: curvasDe(g, ventana),
     picos,
     huella,
@@ -1019,11 +1071,17 @@ for (const r of res.filter((x) => x.jugo)) {
   const seVa = pruebas.jugadoresFuera.find((x) => x.playerId === r.playerId);
   r.huecosS = g.faltaS;
   r.picosImposibles = g.picos;
-  r.fiable = r.momentos.total.calidad >= SENAL_MIN && r.dentroPct >= 95 && !seVa && g.faltaS <= 30;
+  /*
+  | La señal, con el balón en juego (13/12/2026, J16: Hugo de Llanos perdió señal
+  | en el suelo, lesionado y con el juego parado; eso no ensucia sus cifras).
+  */
+  const senal = r.momentos.enJuego?.calidad ?? r.momentos.total.calidad;
+  r.senalJuego = senal;
+  r.fiable = senal >= SENAL_MIN && r.dentroPct >= 95 && !seVa && g.faltaS <= 30;
   r.motivo = r.fiable
     ? null
-    : r.momentos.total.calidad < SENAL_MIN
-      ? `señal GPS mala (${r.momentos.total.calidad} % buena)`
+    : senal < SENAL_MIN
+      ? `señal GPS mala (${senal} % buena con el balón en juego)`
       : seVa
         ? `su posición no cuadra con sus acciones de Opta (${seVa.err} m)`
         : g.faltaS > 30

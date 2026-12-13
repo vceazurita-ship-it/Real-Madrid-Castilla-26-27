@@ -146,9 +146,11 @@ export function latido(p: PartidoCondicional, op: Partido | null, lado: Lado | n
   const eje = ejeMinutos(p.equipo.linea);
   const acum = new Map<string, { m: number; ai: number; n: number }>();
   for (const j of p.jugadores.filter(deCampo)) {
-    for (const [parte, minuto, m, ai] of j.porMinuto ?? []) {
+    for (const [parte, minuto, m, ai, , , seg] of j.porMinuto ?? []) {
       /* Un minuto a medias (el del cambio) baja la media: sólo los de 40 m o más. */
       if (m < 40) continue;
+      /* Ni el último de una parte si no llega a 50 s (13/12/2026: el 48′ de la J16 tenía 14 s y hundía el «45+′»). */
+      if (seg != null && seg < 50) continue;
       const k = clave(parte, minuto);
       const a = acum.get(k) ?? { m: 0, ai: 0, n: 0 };
       a.m += m;
@@ -513,6 +515,8 @@ export function minutosJugador(j: JugadorCondicional) {
  * a medias de la entrada y el de la salida. Hace falta haber jugado 30′.
  */
 export function caidaJugador(j: JugadorCondicional) {
+  /* Si su GPS se cortó antes de salir, sus «últimos 15′» grabados no son los de verdad (13/12/2026). */
+  if (j.gpsCorte) return null;
   let pm = j.porMinuto ?? [];
   if (pm.length && pm[0][2] < 40) pm = pm.slice(1);
   if (pm.length && pm[pm.length - 1][2] < 40) pm = pm.slice(0, -1);
