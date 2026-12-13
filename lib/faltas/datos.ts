@@ -5,7 +5,7 @@
  * scripts/faltas-datos.mjs a partir de los CSV de
  * Downloads/RMCF CASTILLA/ANALISIS FALTAS.
  *
- * Generado: 2026-12-07
+ * Generado: 2026-12-13
  */
 
 export type LadoFalta = "ofensivo" | "defensivo";
@@ -5893,7 +5893,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 48
         },
-        "jugador": "Joan Martínez"
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-48.mp4"
       },
       {
         "clip": "of-c02",
@@ -5908,7 +5909,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 72
         },
-        "jugador": "Diego Aguado"
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-72.mp4"
       },
       {
         "clip": "def-c01",
@@ -5923,7 +5925,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 149
         },
-        "jugador": "Martínez"
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-149.mp4"
       },
       {
         "clip": "def-c02",
@@ -5953,7 +5956,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 322
         },
-        "jugador": "Ángel Carvajal"
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-322.mp4"
       },
       {
         "clip": "def-c04",
@@ -5968,7 +5972,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 720
         },
-        "jugador": "Oscar Naasei"
+        "jugador": "Oscar Naasei",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-720.mp4"
       },
       {
         "clip": "of-c03",
@@ -5983,7 +5988,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 821
         },
-        "jugador": "Dani Meso"
+        "jugador": "Dani Meso",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-821.mp4"
       },
       {
         "clip": "def-c05",
@@ -5998,7 +6004,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 1014
         },
-        "jugador": "Joan Martínez"
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-1014.mp4"
       },
       {
         "clip": "def-c06",
@@ -6013,7 +6020,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 1123
         },
-        "jugador": "Diego Aguado"
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-1123.mp4"
       },
       {
         "clip": "of-c04",
@@ -6028,7 +6036,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 1154
         },
-        "jugador": "Daniel Yáñez"
+        "jugador": "Daniel Yáñez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-1154.mp4"
       },
       {
         "clip": "def-c07",
@@ -6043,7 +6052,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 1300
         },
-        "jugador": "Alexis Ciria"
+        "jugador": "Alexis Ciria",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-1300.mp4"
       },
       {
         "clip": "of-c05",
@@ -6057,7 +6067,8 @@ export const PARTIDOS: PartidoFaltas[] = [
         "hudl": {
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 1332
-        }
+        },
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-1332.mp4"
       },
       {
         "clip": "def-c08",
@@ -6072,7 +6083,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 1838
         },
-        "jugador": "Alexis Ciria"
+        "jugador": "Alexis Ciria",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-1838.mp4"
       },
       {
         "clip": "of-c06",
@@ -6087,7 +6099,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 2120
         },
-        "jugador": "Jorge Cestero"
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-2120.mp4"
       },
       {
         "clip": "def-c09",
@@ -6102,7 +6115,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 2228
         },
-        "jugador": "Jorge Cestero"
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-2228.mp4"
       },
       {
         "clip": "def-c10",
@@ -6117,7 +6131,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 2778
         },
-        "jugador": "Martínez"
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-2778.mp4"
       },
       {
         "clip": "of-c07",
@@ -6132,7 +6147,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 3409
         },
-        "jugador": "Jesús Fortea"
+        "jugador": "Jesús Fortea",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-3409.mp4"
       },
       {
         "clip": "def-c11",
@@ -6147,7 +6163,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 3464
         },
-        "jugador": "Dani Meso"
+        "jugador": "Dani Meso",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-3464.mp4"
       },
       {
         "clip": "def-c12",
@@ -6162,7 +6179,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 3722
         },
-        "jugador": "Alexis Ciria"
+        "jugador": "Alexis Ciria",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-3722.mp4"
       },
       {
         "clip": "of-c08",
@@ -6177,7 +6195,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 3953
         },
-        "jugador": "Martínez"
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-3953.mp4"
       },
       {
         "clip": "of-c09",
@@ -6192,7 +6211,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 4044
         },
-        "jugador": "Roberto Martín"
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-4044.mp4"
       },
       {
         "clip": "of-c10",
@@ -6207,7 +6227,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 4148
         },
-        "jugador": "Pol Fortuny"
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-4148.mp4"
       },
       {
         "clip": "def-c13",
@@ -6222,7 +6243,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 4333
         },
-        "jugador": "Álvaro Leiva"
+        "jugador": "Álvaro Leiva",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-4333.mp4"
       },
       {
         "clip": "def-c14",
@@ -6237,7 +6259,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 4581
         },
-        "jugador": "Roberto Martín"
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-4581.mp4"
       },
       {
         "clip": "def-c15",
@@ -6252,7 +6275,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 4721
         },
-        "jugador": "Diego Aguado"
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-4721.mp4"
       },
       {
         "clip": "of-c11",
@@ -6267,7 +6291,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 4943
         },
-        "jugador": "Álvaro Leiva"
+        "jugador": "Álvaro Leiva",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-4943.mp4"
       },
       {
         "clip": "of-c12",
@@ -6282,7 +6307,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 5159
         },
-        "jugador": "Roberto Martín"
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-5159.mp4"
       },
       {
         "clip": "def-c16",
@@ -6312,7 +6338,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 5487
         },
-        "jugador": "Jorge Cestero"
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-5487.mp4"
       },
       {
         "clip": "def-c18",
@@ -6327,7 +6354,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 5546
         },
-        "jugador": "Álvaro Leiva"
+        "jugador": "Álvaro Leiva",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-5546.mp4"
       },
       {
         "clip": "of-c13",
@@ -6342,7 +6370,487 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 5584
         },
-        "jugador": "Álvaro Leiva"
+        "jugador": "Álvaro Leiva",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-of-5584.mp4"
+      }
+    ]
+  },
+  {
+    "jornada": "J16",
+    "rival": "Real Zaragoza",
+    "local": true,
+    "fecha": "2026-12-12",
+    "resultado": "0-2",
+    "clips": "Hudl · Castilla · «2026-12-12 Real Madrid Castilla - Real Zaragoza 0 - 2» (timeline de Sportscode) y la cámara táctica J 16 RM CASTILLA - ZARAGOZA.mov",
+    "notas": [
+      "Sale del timeline de Sportscode subido a Hudl —minuto, quién la hace, sobre quién y la tarjeta— y cada falta se mira después en la retransmisión y en la cámara táctica del club: zona, carril, distancia, defensores y la nota salen de la imagen.",
+      "El campo se cuenta siempre hacia la portería que ataca quien saca la falta."
+    ],
+    "id": "j16-real-zaragoza",
+    "faltas": [
+      {
+        "clip": "of-c01",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Min 9-10 (TV 09:04): Mestre sale dentro de su área y choca con 9 Pau Sans en un balón suelto. El juego sigue, 23 Ureña acaba metiendo el balón junto al poste y el árbitro pita falta sobre el portero (saque desde dentro del área propia). En la táctica 9 de campo + portero por delante del balón (2 rojos al borde del área a ~4-5 m del balón, contados).",
+        "minuto": "9'04\" (táctica 9:07)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 542
+        },
+        "jugador": "Sergio Mestre",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-542.mp4"
+      },
+      {
+        "clip": "def-c01",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Min 14 (TV 13:36) Martínez (16) choca con Terrer Casas (16) en el pico del área del Zaragoza en su banda derecha tras un ataque del Castilla y caen los dos. Táctica: además del portero quedan 5 blancos claramente más cerca de su portería y otros 3-4 del Castilla junto o por delante del balón (uno dentro del área a la altura del balón no contado).",
+        "minuto": "13'36\" (táctica 13:40)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 814
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-814.mp4"
+      },
+      {
+        "clip": "of-c02",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Min 16 (TV 15:23): 9 Pau Sans derriba a 10 Fortuny en la línea de medio campo, en el lado derecho del círculo central, tras pelear Fortuny un balón dividido. Saca 6 Cestero según Hudl. En la táctica 5 rojos de campo + portero por delante del balón (el rojo abierto en la banda derecha está a la altura del balón, no contado).",
+        "minuto": "15'24\" (táctica 15:28)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 922
+        },
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-922.mp4"
+      },
+      {
+        "clip": "def-c02",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Min 25 (TV 24:49) Carvajal (19) pierde el balón en conducción y derriba a un jugador del Zaragoza (Hudl dice Pau Sans) unos 20-25 m delante del área del Zaragoza, ligeramente a su izquierda. Carvajal aleja el balón tras el silbato. Táctica (d≈+1): portero y 6 blancos más cerca de su portería (el lateral izquierdo abierto está casi a la altura del balón, dudoso) y 2-3 del Castilla por delante del balón.",
+        "minuto": "24'50\" (táctica 24:53)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 1488
+        },
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-1488.mp4"
+      },
+      {
+        "clip": "of-c03",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Min 26 (TV 25:42): 23 Ureña derriba a 17 Ciria justo por encima del círculo central ya en campo del Zaragoza, tras el envío largo de 21 Diego González. El árbitro deja seguir la ventaja unos segundos, para el juego y le enseña amarilla a Ureña. En la táctica 7 rojos de campo + portero por delante del balón (desfase d ≈ 0, aún antes del corte).",
+        "minuto": "25'41\" (táctica 25:45)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 1539
+        },
+        "jugador": "Alexis Ciria",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-1539.mp4"
+      },
+      {
+        "clip": "def-c03",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Min 35 (TV 34:26) Martínez (16) entra por detrás a Óscar Ureña (23) en el centro a unos 30-35 m de la portería del Zaragoza (frontera entre campo propio y medio campo) tras la recuperación de Diego González. Táctica (d≈-36): portero y 4 blancos claramente más cerca de su portería, otro a la derecha casi a la altura del balón (dudoso, serían 6) y el resto alrededor o por delante.",
+        "minuto": "34'28\" (táctica 33:54)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2066
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-2066.mp4"
+      },
+      {
+        "clip": "def-c04",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Min 37 (TV 36:38) Cestero (6) derriba a Pau Sans en la salida del Zaragoza justo fuera del pico derecho de su área (visto desde el Zaragoza) tras perder el Castilla el balón en el ataque por la izquierda de Aguado. Táctica (d≈-38): portero y 5 blancos más cerca de su portería (Fortuny incluido), Ciria a la altura del balón no contado y 2-3 del Castilla por delante dentro o junto al área.",
+        "minuto": "36'38\" (táctica 36:05)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2196
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-2196.mp4"
+      },
+      {
+        "clip": "of-c04",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "media",
+        "entre": 1,
+        "nota": "Min 40 (sin TV, sólo táctica): envío largo de 5 Joan a la banda derecha y 14 Iranzo derriba a 10 Fortuny pegado a la cal, a unos 30 m de la línea de fondo del Zaragoza (Fortuny en el suelo en el s 2357, d ≈ -34). En la táctica sólo el portero queda claramente por delante del balón: los otros 2 rojos del lío y uno por dentro están a la altura del balón (no contados, dudoso uno de ellos).",
+        "minuto": "39'52\" (táctica 39:18)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2390
+        },
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-2390.mp4"
+      },
+      {
+        "clip": "def-c05",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Tras el tiro del Zaragoza bloqueado por Fortea el rechace sale hacia el centro del campo y Carvajal (19) hace falta a Rubén Iranzo (14) justo pasada la línea de medio campo en campo del Castilla (TV 42:51). En la táctica el juego se para con el balón en el círculo central y quedan unos 7 blancos más el portero por debajo del balón (alguno casi a la altura del balón, conteo aproximado).",
+        "minuto": "42'50\" (táctica 42:16)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2568
+        },
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-2568.mp4"
+      },
+      {
+        "clip": "def-c06",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Ciria (17) conduce por su banda izquierda hasta el pico del área del Zaragoza y en el duelo con Sangalli (25) le pitan mano (TV 45:24-45:26, el juego sigue un instante y los del Zaragoza la reclaman con los brazos). Falta para el Zaragoza en su propio campo junto al pico de su área en su banda derecha. En la táctica (al fondo y pequeño) quedan unos 4 blancos claramente más cerca de su portería más Mestre y varios a la altura del balón o dentro del área rival (conteo con duda por lo lejano).",
+        "minuto": "45+0'24\" (táctica 44:50)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2722
+        },
+        "jugador": "Alexis Ciria",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-2722.mp4"
+      },
+      {
+        "clip": "of-c05",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 1,
+        "nota": "Min 47 de la 1ª parte, añadido (TV 46:39): tras el saque de banda de 25 Sangalli, 20 Martín roba junto a la banda izquierda y un rojo lo derriba (14 Iranzo según Hudl) justo fuera del lateral izquierdo del área, a unos 10 m de la línea de fondo (d ≈ -37). En la táctica sólo el portero está claramente más cerca de su línea de fondo: un rojo junto al palo corto está apenas 1-2 m por delante y los demás a la altura del balón (no contados, dudoso).",
+        "minuto": "45+1'39\" (táctica 46:05)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2797
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-2797.mp4"
+      },
+      {
+        "clip": "of-c06",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Tras el pase largo de Aguado, Terrer Casas (16) derriba a Roberto Martín (20) junto a la banda de los banquillos en campo propio del Castilla (TV 46:13, después hay empujones). En la táctica se ven 4 rojos claramente por delante del balón más el portero (uno a la altura del balón no cuenta) y la falta la saca Martínez hacia atrás para Mestre.",
+        "minuto": "46'15\" (táctica 49:06)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 2977
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-2977.mp4"
+      },
+      {
+        "clip": "def-c07",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Tras el saque de Westerveld el Zaragoza juega largo a Pau Sans (9) y Joan Martínez (5) le hace falta en el duelo justo en la línea de medio campo por la banda derecha del Zaragoza (TV 48:32-48:33, la saca Terrer Casas unos 20 s después). En la táctica el Castilla estaba presionando arriba y por detrás del balón sólo quedan 2 blancos (Fortea y Aguado en la TV) más Mestre.",
+        "minuto": "48'32\" (táctica 51:23)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 3114
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-3114.mp4"
+      },
+      {
+        "clip": "of-c07",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Después del saque de banda de Aguado (TV 49:14), Roberto Martín (20) cae entre el 16 y Ademo (6) delante del banquillo del Castilla, unos 10-15 m pasado el medio campo (TV 49:17). En la táctica quedan la línea de 4 rojos y el portero por delante del balón (un quinto rojo algo adelantado está casi a la altura, si se cuenta serían 6).",
+        "minuto": "49'16\" (táctica 52:07)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 3158
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-3158.mp4"
+      },
+      {
+        "clip": "of-c08",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 4,
+        "nota": "Rubén Iranzo (14) derriba a Roberto Martín (20) cuando recibe en el borde del círculo central, ya en campo del Zaragoza (TV 50:35, Martín en el suelo a las 50:36). En la táctica sólo 3 rojos y el portero quedan claramente por delante del balón (dos rojos más junto al balón y el resto por detrás).",
+        "minuto": "50'35\" (táctica 53:25)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 3237
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-3237.mp4"
+      },
+      {
+        "clip": "of-c09",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Mario Rivas mete el balón a Jorge Cestero (6) en la línea de medio campo y un rojo lo derriba nada más recibir, a unos 12-14 m del centro hacia la banda de los banquillos (TV 54:35, Hudl marca a Ademo y amarilla a Rubén Díez). En la táctica quedan 6 rojos y el portero por delante del balón (no cuento al que está encima de Cestero ni al que llega en plancha casi a su altura, con él serían 8) y el carril está en el límite izquierda-centro.",
+        "minuto": "54'35\" (táctica 57:26)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 3477
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-3477.mp4"
+      },
+      {
+        "clip": "def-c08",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Tras blocar Westerveld un centro del Castilla el Zaragoza sale rápido (Westerveld a Ademo y este a Terrer Casas) y Fortuny (10) corta la contra con falta sobre Terrer Casas (16) junto a la línea de medio campo por la banda izquierda del Zaragoza (TV 58:43-58:44, amarilla para Fortuny según Hudl). En la táctica quedan 4 blancos claramente por detrás del balón más Mestre y el resto a la altura o por delante.",
+        "minuto": "58'43\" (táctica 61:33)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 3725
+        },
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-3725.mp4"
+      },
+      {
+        "clip": "def-c09",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Tras un centro de Fortea (2) que se pierde por la banda, Fortuny (10) disputa el balón con Pau Sans (9) y lo derriba a la altura del borde del área del Zaragoza pegado a la banda (reloj TV 63:13), el Zaragoza la saca en su campo. En la táctica quedan por detrás del balón el portero y 4 de campo (tres en la línea media y uno a la izquierda), dudoso uno más junto a la línea del área a la altura del balón que no cuento.",
+        "minuto": "63'13\" (táctica 66:03)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 3995
+        },
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-3995.mp4"
+      },
+      {
+        "clip": "def-c10",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 2,
+        "nota": "Tras el saque largo de Westerveld (en la táctica el balón vuela en el 4333), Mario Rivas (4) comete falta en el duelo aéreo sobre Rubén Díez (19) a unos 30 m de la portería del Zaragoza y a unos 15 m de su banda derecha (reloj TV 69:23-24, en la táctica 4335 y los dos en el suelo en el 4336, d aprox. -36), el Zaragoza la saca pero en el 4346 la táctica tiene un corte y no se ve cómo. Por detrás del balón sólo quedan el portero y un central cerca del círculo central (el Castilla estaba presionando arriba), dudosos dos más casi a la altura del balón (uno en cada lado del duelo) que no cuento.",
+        "minuto": "69'24\" (táctica 72:15)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 4366
+        },
+        "jugador": "Mario Rivas",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-4366.mp4"
+      },
+      {
+        "clip": "of-c10",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Min 71 (TV 70:08): 3 Raúl Pereira presiona y derriba a 2 Fortea junto al lateral derecho del área del Castilla, cerca de su línea de fondo, y Fortea se queda con el balón para sacar. En la táctica (d ≈ −65) los 9 rojos de campo restantes + portero están por delante del balón (no cuento a Pereira, pegado al balón), el más cercano a la altura del frontal del área a unos 5 m (contado).",
+        "minuto": "70'08\" (táctica 72:21)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 4410
+        },
+        "jugador": "Jesús Fortea",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-4410.mp4"
+      },
+      {
+        "clip": "of-c11",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Min 74 (TV 73:16): 16 Terrer Casas derriba a 6 Cestero recién pasado el medio campo, en el centro-izquierda, por encima del círculo central. En la táctica (d ≈ −71) 5 rojos de campo + portero claramente por delante del balón y 3 rojos a su altura (no contados), dudoso alguno de ellos.",
+        "minuto": "73'17\" (táctica 75:31)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 4599
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-4599.mp4"
+      },
+      {
+        "clip": "def-c11",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "En la presión alta del Castilla, Carvajal (19) cae enredado con Jaime Tobajas (31) a unos 25-30 m de la portería del Zaragoza, por fuera del ancho del área en su banda izquierda (reloj TV 76:40), y el árbitro pita falta que saca el Zaragoza en su campo. En la táctica quedan por detrás del balón el portero y 4 de campo (los dos centrales y los laterales cerca del medio campo), dudoso un quinto en el centro casi a la altura del balón que no cuento.",
+        "minuto": "76'40\" (táctica 78:53)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 4802
+        },
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-4802.mp4"
+      },
+      {
+        "clip": "def-c12",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Tras un pase de Joan Martínez (5) a la derecha del ataque, Fortuny (10) pelea el balón con Jaime Tobajas (31) justo fuera del área del Zaragoza junto a su esquina izquierda y lo derriba (reloj TV 78:40), falta que saca el Zaragoza en su campo. En la táctica quedan por detrás del balón el portero y 5 de campo (centrales, mediocentro y el lateral derecho), el extremo de la otra banda está a la altura del balón y no lo cuento.",
+        "minuto": "78'40\" (táctica 80:54)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 4922
+        },
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-4922.mp4"
+      },
+      {
+        "clip": "def-c13",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 1,
+        "nota": "Tras un balón largo de Diego González (21) a la espalda, Fortea (2) cae en el duelo con un jugador del Zaragoza en la banda derecha del Castilla a unos 35-40 m de su portería y toca el balón con la mano en el suelo (reloj TV 79:22), amarilla para Fortea y falta que saca el Zaragoza. En la táctica con el Castilla volcado sólo queda por detrás del balón el portero, dudoso un blanco a la altura del balón por dentro que no cuento.",
+        "minuto": "79'22\" (táctica 81:35)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 4964
+        },
+        "jugador": "Jesús Fortea",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-4964.mp4"
+      },
+      {
+        "clip": "def-c14",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Tras un saque de banda del Castilla en campo del Zaragoza, Vadillo Nogues (17) se lleva el balón pegado a la banda derecha del Castilla y Joan Martínez (5) lo derriba por detrás (reloj TV 85:14), a unos 15-20 m del medio campo ya en campo del Zaragoza, que saca la falta. En la táctica quedan por detrás del balón el portero y los dos centrales cerca de la línea de medio campo, el resto del Castilla a la altura del balón o por delante.",
+        "minuto": "85'14\" (táctica 87:28)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 5316
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-5316.mp4"
+      },
+      {
+        "clip": "of-c12",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Min 86 (TV 85:56): 17 Vadillo derriba a 4 Mario Rivas en la esquina derecha del frontal del área propia del Castilla y ve la amarilla (TV 86:00). En la táctica (d ≈ −72) los 9 rojos de campo restantes + portero por delante del balón, con 2-3 de ellos sólo a unos metros (contados) y Vadillo a la altura del balón (no contado).",
+        "minuto": "85'56\" (táctica 88:10)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 5358
+        },
+        "jugador": "Mario Rivas",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-5358.mp4"
+      },
+      {
+        "clip": "def-c15",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Castellón (40) entra por detrás a Jaime Tobajas (31) cuando recibía de Diego González a unos 10 m del área del Zaragoza, por el centro algo caído a la banda derecha del Castilla (reloj TV 87:29), y el Zaragoza saca en su campo. En la táctica quedan claramente por detrás del balón dos de campo (uno en el círculo central y otro en el carril derecho) más el portero, que no sale en el encuadre, dudoso el lateral derecho casi a la altura del balón que no cuento.",
+        "minuto": "87'30\" (táctica 89:44)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 5452
+        },
+        "jugador": "Sergio Castellón Del Campo",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-5452.mp4"
+      },
+      {
+        "clip": "def-c16",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Tras un saque de banda de Aguado (3) en la banda izquierda del Castilla, Castellón (40) disputa el balón dividido con Marco Sangalli (25) y lo derriba pegado a esa banda, unos 10 m dentro del campo del Castilla (reloj TV 88:12), y el Zaragoza la saca desde ahí. En la táctica quedan por detrás del balón cinco de campo (tres defensas atrás, uno por dentro y Yáñez en el carril derecho) más el portero, con el resto del Castilla amontonado junto al balón en la banda.",
+        "minuto": "88'12\" (táctica 90:26)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 5494
+        },
+        "jugador": "Sergio Castellón Del Campo",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-def-5494.mp4"
+      },
+      {
+        "clip": "of-c13",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Min 94 (TV 93:34-93:36): 31 Jaime Tobajas derriba a 10 Fortuny junto al círculo central, en campo propio del Castilla, el balón se va suelto y un blanco lo recoge y lo coloca para sacar (TV 93:43). En la táctica (d ≈ −68) cuento 6 rojos de campo + portero claramente por delante del balón y 2-3 a su altura, recuento dudoso (6-8) por lo pequeños que se ven.",
+        "minuto": "90+3'37\" (táctica 95:51)",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+          "seg": 5819
+        },
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-5819.mp4"
       }
     ]
   }
