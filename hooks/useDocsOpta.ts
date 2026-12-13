@@ -83,7 +83,8 @@ export function useDocsOpta<T extends unknown[]>(...claves: string[]): { docs: {
 
   useEffect(() => {
     let vivo = true;
-    const lista = firma.split("\n");
+    /* Sin claves, nada que bajar (13/12/2026: antes pedía la clave vacía). */
+    const lista = firma ? firma.split("\n") : [];
     if (lista.every((c) => listos.has(c))) return;
     void Promise.all(lista.map(trae)).then((docs) => {
       if (vivo) setLlegados({ firma, docs });
@@ -93,7 +94,7 @@ export function useDocsOpta<T extends unknown[]>(...claves: string[]): { docs: {
     };
   }, [firma, testigo]);
 
-  const lista = firma.split("\n");
+  const lista = firma ? firma.split("\n") : [];
   const enCache = lista.every((c) => listos.has(c));
   const docs = enCache ? lista.map((c) => listos.get(c) ?? null) : llegados?.firma === firma ? llegados.docs : lista.map(() => null);
   const cargando = !enCache && llegados?.firma !== firma;

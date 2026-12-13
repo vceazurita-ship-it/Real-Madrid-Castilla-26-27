@@ -184,7 +184,8 @@ export function correccionDe(p: PartidoOpta, teamId: string, esquema: string): C
   if (usados.length < 2 || !p.eventos.length) return null;
   const [a, b] = usados;
   const fin = p.eventos.reduce((m, e) => Math.max(m, enEje(e)), 0);
-  if (fin < 60 * 60) return null;
+  /* Partido entero (revisión 12/12/2026: uno en directo sin estado podía colarse con 60′). */
+  if (fin < 85 * 60) return null;
   const ventana = VENTANA_MIN * 60;
 
   /* Orden: el que mejor encaja al principio y el otro al final. */

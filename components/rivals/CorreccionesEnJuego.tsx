@@ -32,6 +32,7 @@ import {
   correccionDe,
   enEje,
   MAX_PARTIDOS,
+  dibujosDe,
   MIN_TIEMPO,
   AJUSTE_CAMBIO_MIN,
   resumeCorrecciones,
@@ -138,19 +139,39 @@ function Bloque({
   partidos: { partido: string; fecha: string; rival: string }[];
   wyscout: FilaPartido[];
 }) {
-  const { docs, cargando } = useDocsOpta<DocDirecto[]>(...partidos.map((p) => DOCS_OPTA.directo(p.partido)));
+  /*
+  | Su fila de Wyscout de cada partido (mismo día, ±1) y si en ella usó dos
+  | dibujos: sólo de esos se baja el evento a evento (revisión 12/12/2026:
+  | cada uno son ~3 MB y con un solo dibujo no hay corrección que situar).
+  */
+  const filas = useMemo(
+    () =>
+      partidos.map((p) => {
+        const dia = diaDe(p.fecha);
+        const fila = wyscout.find((f) => Math.abs(diaDe(f.fecha) - dia) <= 36 * 3600 * 1000) ?? null;
+        const dos = Boolean(fila?.esquema && dibujosDe(fila.esquema).filter((d) => d.tiempo >= MIN_TIEMPO).length >= 2);
+        return { fila, dos };
+      }),
+    [partidos, wyscout],
+  );
+  const aBajar = partidos.filter((_, i) => filas[i].dos);
+  const { docs, cargando } = useDocsOpta<DocDirecto[]>(...aBajar.map((p) => DOCS_OPTA.directo(p.partido)));
 
   const datos = useMemo(() => {
     let leidos = 0;
     const lista: Correccion[] = [];
+    let k = 0;
     partidos.forEach((p, i) => {
-      const d = docs[i];
+      const { fila, dos } = filas[i];
+      if (!fila?.esquema) return;
+      /* Un solo dibujo: cuenta como leído, sin bajar sus eventos. */
+      if (!dos) {
+        leidos++;
+        return;
+      }
+      const d = docs[k++];
       const eventos = d ? leeEventos(d.eventos) : [];
       if (!eventos.length) return;
-      /* Su fila de Wyscout del mismo día (±1). */
-      const dia = diaDe(p.fecha);
-      const fila = wyscout.find((f) => Math.abs(diaDe(f.fecha) - dia) <= 36 * 3600 * 1000);
-      if (!fila?.esquema) return;
       leidos++;
       const cambios = aObjetos(d?.marcas ?? null)
         .filter((m) => String(m.tipo) === "cambio" && String(m.teamId) === rivalId)
@@ -159,7 +180,7 @@ function Bloque({
       if (c) lista.push(c);
     });
     return { leidos, lista, resumen: resumeCorrecciones(leidos, lista) };
-  }, [docs, partidos, wyscout, rivalId]);
+  }, [docs, partidos, filas, rivalId]);
 
   const yaLlegue = useRef(false);
   useEffect(() => {
