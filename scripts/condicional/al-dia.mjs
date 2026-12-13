@@ -75,11 +75,23 @@ const carpetas = fs
   });
 if (!carpetas.length) fin(SOLO ? `no hay ninguna carpeta de jornada que sea «${SOLO}» en CONDICIONAL` : "no hay carpetas de jornada en CONDICIONAL");
 
-const docs = await leeDocs(["opta:partidos", "condicional:indice"]);
+const docs = await leeDocs(["opta:partidos", "condicional:indice", "opta:directo:archivo"]);
 const t = docs["opta:partidos"];
 const partidos = t?.cols ? t.filas.map((f) => Object.fromEntries(t.cols.map((c, i) => [c, f[i]]))) : [];
 const nuestros = partidos.filter((p) => p.teamId === CASTILLA);
-const rivalDe = (id) => partidos.find((p) => p.partido === id && p.teamId !== CASTILLA)?.equipo ?? "";
+/*
+| 13/12/2026: opta:partidos se baja los lunes; el partido del sábado ya está
+| en el directo de Opta (que es lo que usa el motor). Si no está en la lista
+| de la temporada, se toma del archivo del directo.
+*/
+const rivalDirecto = new Map();
+for (const p of docs["opta:directo:archivo"]?.partidos ?? []) {
+  const eq = p?.equipos ?? [];
+  if (p?.estado !== "Played" || !eq.includes("Real Madrid II") || nuestros.some((n) => n.partido === p.partido)) continue;
+  nuestros.push({ partido: p.partido, fecha: p.fecha, teamId: CASTILLA });
+  rivalDirecto.set(p.partido, eq.find((e) => e !== "Real Madrid II") ?? "");
+}
+const rivalDe = (id) => partidos.find((p) => p.partido === id && p.teamId !== CASTILLA)?.equipo ?? rivalDirecto.get(id) ?? "";
 const hechos = new Map((docs["condicional:indice"]?.partidos ?? []).map((p) => [p.partido, p]));
 
 const resumen = [];
