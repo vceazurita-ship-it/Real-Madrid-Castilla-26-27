@@ -90,7 +90,11 @@ export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
       ) : !doc?.partes ? (
         <p className="text-white/60">Este partido aún no tiene réplica: se crea la próxima vez que se procese en el Condicional.</p>
       ) : (
-        <Replica key={partido} doc={doc} fecha={meta?.fecha ?? doc.fecha} />
+        [1, 2].some((p) => (doc.partes?.[String(p)]?.pasos ?? 0) > 0) ? (
+          <Replica key={partido} doc={doc} fecha={meta?.fecha ?? doc.fecha} />
+        ) : (
+          <p className="text-white/60">Este partido no tiene posiciones guardadas.</p>
+        )
       )}
     </div>
   );
@@ -100,7 +104,9 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
   const prep = useMemo(() => preparaReplica(doc), [doc]);
   const rots = useMemo(() => roturas(doc, prep.instante), [doc, prep]);
   const resumen = useMemo(() => resumenFases(doc, prep.instante), [doc, prep]);
-  const [parte, setParte] = useState(1);
+  /* Sólo las partes con posiciones (si falta una, no se ofrece). */
+  const conDatos = [1, 2].filter((p) => (doc.partes[String(p)]?.pasos ?? 0) > 0);
+  const [parte, setParte] = useState(conDatos[0] ?? 1);
   const [n, setN] = useState(0);
   const [juega, setJuega] = useState(false);
   const [vel, setVel] = useState(4);
@@ -178,7 +184,7 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            {[1, 2].map((p) => (
+            {conDatos.map((p) => (
               <button key={p} type="button" onClick={() => { setParte(p); setN(0); }} className={`rounded-full border px-3 py-1 text-sm ${parte === p ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/60"}`}>
                 {p === 1 ? "1.ª parte" : "2.ª parte"}
               </button>

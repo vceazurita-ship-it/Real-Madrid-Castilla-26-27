@@ -80,6 +80,8 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
   const [vistaJugador, setVistaJugador] = useState(false);
   const [hablando, setHablando] = useState(false);
   const dicha = useRef(new Set<number>());
+  /* La frase que suena ahora: el onend de una cancelada no reanuda el reloj. */
+  const sonando = useRef<SpeechSynthesisUtterance | null>(null);
   const notaDe = useMemo(() => new Map(ex.notas.map((n) => [n.k, n])), [ex]);
   const frase = [...ex.frases].reverse().find((f) => f.t <= t + 0.01) ?? null;
 
@@ -108,8 +110,13 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
     u.rate = 1.02;
     const es = window.speechSynthesis.getVoices().find((v) => v.lang?.startsWith("es"));
     if (es) u.voice = es;
-    u.onend = () => setHablando(false);
-    u.onerror = () => setHablando(false);
+    sonando.current = u;
+    u.onend = () => {
+      if (sonando.current === u) setHablando(false);
+    };
+    u.onerror = () => {
+      if (sonando.current === u) setHablando(false);
+    };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
     const id = window.setTimeout(() => setHablando(true), 0);
@@ -117,6 +124,11 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
   }, [juega, voz, frase]);
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
+
+  /* Al volver atrás con la barra, las frases de después se pueden volver a decir. */
+  useEffect(() => {
+    for (const k of [...dicha.current]) if (k > t + 0.01) dicha.current.delete(k);
+  }, [t]);
 
   const reinicia = () => {
     window.speechSynthesis?.cancel();

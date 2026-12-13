@@ -91,6 +91,14 @@ export const esFraseEntrenar = (t: string) => /^\s*(qué entrenamos|qué entrena
 /** «… frente a 36 % → tarea de córner» → «… frente a 36 %» (la flecha a la tarea, fuera). */
 export const quitaTarea = (t: string) => t.replace(/\s*→\s*(tarea|entrenar|trabajar)\b[^.]*/i, "");
 
+/** Dentro de una lectura, fuera las frases de tarea («Tarea: …», «Sin tarea nueva: …», «Criterio de éxito …»). */
+export const quitaFrasesTarea = (t: string) =>
+  t
+    .split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ¿«])/)
+    .filter((f) => !/^(tarea\b|sin tarea nueva|criterio\b|qué entrenamos|en el campo: tarea)/i.test(f))
+    .join(" ")
+    .trim();
+
 /** Lo que propone qué entrenar: sólo si el administrador lo ha encendido. */
 export function Entrenar({ children }: { children: ReactNode }) {
   const encendidos = useTextosEntrenar();
@@ -122,7 +130,10 @@ export function Conclusiones({
   className?: string;
 }) {
   const entrenar = useTextosEntrenar();
-  const frases = items.filter((x): x is string => Boolean(x && x.trim()) && (entrenar || !esFraseEntrenar(x as string)));
+  const frases = items
+    .filter((x): x is string => Boolean(x && x.trim()) && (entrenar || !esFraseEntrenar(x as string)))
+    .map((f) => (entrenar ? f : quitaFrasesTarea(f)))
+    .filter(Boolean);
   if (!entrenar) {
     enlace = undefined;
     if (titular) titular = quitaTarea(titular);

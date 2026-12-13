@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
 
-import { useTextosEntrenar, esFraseEntrenar, quitaTarea } from "@/components/ui/textos-analisis";
+import { useTextosEntrenar, esFraseEntrenar, quitaTarea, quitaFrasesTarea } from "@/components/ui/textos-analisis";
 export function ConclusionPlegada({
   titular,
   base,
@@ -42,7 +42,10 @@ export function ConclusionPlegada({
   const [abierto, setAbierto] = useState(false);
   /* 13/12/2026: «Qué entrenamos» sólo con el interruptor de Ajustes encendido. */
   const verEntrenar = useTextosEntrenar();
-  const frases = items.filter((x): x is string => Boolean(x && x.trim()) && (verEntrenar || !esFraseEntrenar(x as string)));
+  const frases = items
+    .filter((x): x is string => Boolean(x && x.trim()) && (verEntrenar || !esFraseEntrenar(x as string)))
+    .map((f) => (verEntrenar ? f : quitaFrasesTarea(f)))
+    .filter(Boolean);
   /* Sin «Qué entrenar»: ni el «→ tarea de …» del titular ni el enlace al microciclo. */
   if (!verEntrenar) {
     enlace = undefined;

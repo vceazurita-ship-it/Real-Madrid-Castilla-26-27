@@ -699,7 +699,8 @@ for (const g of gps) {
   const a2 = Math.max(a, gIni);
   const b2 = Math.min(b, gFin);
   if (b2 - a2 < 60) {
-    enCampo.set(id, null);
+    /* Su GPS no grabó lo que jugó: sale (con lo de Opta) pero fuera de las cuentas, con su motivo. */
+    enCampo.set(id, [a, b]);
     sinRegistro.set(id, { jugado: Math.round((b - a) / 60) });
     continue;
   }
@@ -1087,6 +1088,10 @@ for (const r of res.filter((x) => x.jugo)) {
         : g.faltaS > 30
           ? `faltan ${g.faltaS} s de datos`
           : `el GPS no le sitúa en el campo (${r.dentroPct} % dentro)`;
+  if (sinRegistro.has(r.playerId)) {
+    r.fiable = false;
+    r.motivo = `su GPS no grabó lo que jugó (${sinRegistro.get(r.playerId).jugado}′)`;
+  }
 }
 for (const r of res.filter((x) => x.jugo)) {
   const t = r.momentos.total;
