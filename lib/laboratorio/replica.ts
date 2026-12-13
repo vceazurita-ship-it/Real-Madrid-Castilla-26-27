@@ -1,12 +1,13 @@
 /*
-| RÉPLICA DEL PARTIDO Y GOL EXPLICADO (13/12/2026, Laboratorio, sólo admin).
+| RÉPLICA DEL PARTIDO Y GOL EXPLICADO (13/12/2026, Laboratorio; la réplica,
+| abierta a todo el staff desde el mismo día).
 |
 | Inspirado en dos vídeos de X que mandó el analista: «pitch-replay» (tracking
 | desde el vídeo: forma del equipo y repetición 2D sincronizada) y el gol
 | explicado de Astra (flechas, nota por jugador y voz en off).
 |
-| Lo nuestro no adivina: los nuestros salen del GPS (10 Hz, cuadrado con Opta a
-| ~4 m) y el balón de los eventos de Opta. Del rival no hay posiciones.
+| Lo nuestro no adivina: los nuestros salen del GPS (grabado a 10 Hz, guardado
+| aquí a 2 Hz, cuadrado con Opta a ~4 m) y el balón de los eventos de Opta. Del rival no hay posiciones.
 | Los documentos los escribe scripts/condicional/gps-partido.mjs (apartado 10):
 | condicional:replica:<partido> y condicional:goles:<partido>.
 |
@@ -107,7 +108,7 @@ export function balonEn(eventos: { s: number; x: number; y: number }[], s: numbe
 export type Forma = {
   /** Metros entre la línea defensiva y la del centro del campo. */
   lineas: number | null;
-  /** Largo del bloque sin el portero (sin el más extremo de cada lado), en metros. */
+  /** Largo del bloque sin el portero (del más retrasado al más adelantado de campo), en metros. */
   longitud: number;
   anchura: number;
   /** Altura de la línea defensiva desde nuestra portería, en metros. */
@@ -143,7 +144,9 @@ export function formaDe(ps: { p: Punto; puesto: string | null }[], balon: Punto 
   const cy = media(campoJ.map((x) => x.p[1]));
   return {
     lineas: md != null && mm != null ? Math.max(0, (mm - md) * L) : null,
-    longitud: (xs[xs.length - 2] - xs[1]) * L,
+    /* 13/12/2026 (experto de análisis): el bloque entero de campo; recortado (sin el más
+       adelantado ni el más retrasado) medía 21-28 m y el umbral de 40 nunca saltaba. */
+    longitud: (xs[xs.length - 1] - xs[0]) * L,
     anchura: (ys[ys.length - 2] - ys[1]) * A,
     altura: (media(xs.slice(0, 4)) ?? 0) * L,
     basculacion: balon && cy != null ? Math.abs(cy - balon[1]) * A : null,
@@ -180,7 +183,10 @@ export function preparaReplica(doc: DocReplica) {
   return { instante, balon, pos };
 }
 
-export type Rotura = { parte: number; desde: number; hasta: number; fase: number; que: "lineas" | "longitud" | "basculacion" | "detras"; peor: number; lado: "izquierda" | "derecha" | "centro" };
+export type Rotura = { parte: number; desde: number; hasta: number; fase: number; que: "lineas" | "longitud" | "basculacion" | "detras"; peor: number; lado: "izquierda" | "derecha" | "centro"; /** Décima (paso) del peor instante. */ nPeor: number };
+
+/** Balón pegado a la banda (a menos de ~12 m de la raya): ahí el bloque bien colocado ya queda lejos a lo ancho. */
+const enBanda = (b: Punto | null) => b != null && (b[1] < 18 || b[1] > 82);
 
 const QUE_ES: Record<Rotura["que"], string> = {
   lineas: "líneas separadas",
@@ -197,13 +203,13 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
   for (const parte of [1, 2]) {
     const P = doc.partes[String(parte)];
     if (!P) continue;
-    const abiertas = new Map<Rotura["que"], { n0: number; peor: number; fase: number; ys: number[] }>();
+    const abiertas = new Map<Rotura["que"], { n0: number; peor: number; nPeor: number; fase: number; ys: number[] }>();
     const cierra = (q: Rotura["que"], n: number) => {
       const a = abiertas.get(q);
       abiertas.delete(q);
       if (!a || n - a.n0 < minimo) return;
       const yb = media(a.ys) ?? 50;
-      out.push({ parte, desde: P.ini + a.n0 / doc.hz, hasta: P.ini + n / doc.hz, fase: a.fase, que: q, peor: a.peor, lado: yb > 62 ? "izquierda" : yb < 38 ? "derecha" : "centro" });
+      out.push({ parte, desde: P.ini + a.n0 / doc.hz, hasta: P.ini + n / doc.hz, fase: a.fase, que: q, peor: a.peor, nPeor: a.nPeor, lado: yb > 62 ? "izquierda" : yb < 38 ? "derecha" : "centro" });
     };
     /* Tras perder: a los 5 s de cada pérdida, cuántos por detrás del balón. */
     let inicioTD = -1;
@@ -214,7 +220,7 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
       if (inicioTD >= 0 && n - inicioTD === 5 * doc.hz) {
         const it = instante(parte, n);
         const d = it.forma?.detras;
-        if (d != null && d < UMBRAL.detras) out.push({ parte, desde: P.ini + inicioTD / doc.hz, hasta: it.s, fase: 5, que: "detras", peor: d, lado: it.balon && it.balon[1] > 62 ? "izquierda" : it.balon && it.balon[1] < 38 ? "derecha" : "centro" });
+        if (d != null && d < UMBRAL.detras) out.push({ parte, desde: P.ini + inicioTD / doc.hz, hasta: it.s, fase: 5, que: "detras", peor: d, nPeor: n, lado: it.balon && it.balon[1] > 62 ? "izquierda" : it.balon && it.balon[1] < 38 ? "derecha" : "centro" });
       }
       const sinBalon = f === 4 || f === 5;
       if (!sinBalon) {
@@ -226,12 +232,15 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
       const mira: [Rotura["que"], number | null, number][] = [
         ["lineas", F?.lineas ?? null, UMBRAL.lineas],
         ["longitud", f === 4 ? (F?.longitud ?? null) : null, UMBRAL.longitud],
-        ["basculacion", F?.basculacion ?? null, UMBRAL.basculacion],
+        ["basculacion", enBanda(it.balon) ? null : (F?.basculacion ?? null), UMBRAL.basculacion],
       ];
       for (const [q, v, u] of mira) {
         if (v != null && v > u) {
-          const a = abiertas.get(q) ?? { n0: n, peor: 0, fase: f, ys: [] };
-          a.peor = Math.max(a.peor, v);
+          const a = abiertas.get(q) ?? { n0: n, peor: 0, nPeor: n, fase: f, ys: [] };
+          if (v > a.peor) {
+            a.peor = v;
+            a.nPeor = n;
+          }
           if (it.balon) a.ys.push(it.balon[1]);
           abiertas.set(q, a);
         } else cierra(q, n);
@@ -246,7 +255,11 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
     const prev = juntas[juntas.length - 1];
     if (prev && prev.parte === r.parte && prev.que === r.que && r.desde - prev.hasta <= 5) {
       prev.hasta = Math.max(prev.hasta, r.hasta);
-      prev.peor = r.que === "detras" ? Math.min(prev.peor, r.peor) : Math.max(prev.peor, r.peor);
+      const peor = r.que === "detras" ? r.peor < prev.peor : r.peor > prev.peor;
+      if (peor) {
+        prev.peor = r.peor;
+        prev.nPeor = r.nPeor;
+      }
       continue;
     }
     juntas.push({ ...r });
@@ -254,11 +267,169 @@ export function roturas(doc: DocReplica, instante: (parte: number, n: number) =>
   return juntas.sort((a, b) => a.parte - b.parte || a.desde - b.desde);
 }
 
-/** Gravedad: cuánto pasa del umbral (en proporción) por cuánto dura; tras perder, cuántos faltan por detrás. */
-export function gravedad(r: Rotura) {
-  if (r.que === "detras") return (UMBRAL.detras - r.peor) * 4;
+/**
+ * Gravedad de 0 a 100 dentro de su tipo (13/12/2026, experto de análisis: antes
+ * «líneas» llegaba a 170 y «pocos por detrás» a 24, y éstas nunca salían).
+ * Exceso sobre el umbral (proporción) por la raíz de lo que dura, normalizado por
+ * la peor de su tipo en el partido.
+ */
+function bruta(r: Rotura) {
+  if (r.que === "detras") return UMBRAL.detras - r.peor;
   const u = UMBRAL[r.que];
-  return ((r.peor - u) / u) * 10 * Math.min(20, Math.max(3, r.hasta - r.desde));
+  return ((r.peor - u) / u) * Math.sqrt(Math.max(3, Math.min(20, r.hasta - r.desde)));
+}
+export function gravedades(rs: Rotura[]) {
+  const max = new Map<Rotura["que"], number>();
+  for (const r of rs) max.set(r.que, Math.max(max.get(r.que) ?? 0, bruta(r)));
+  return new Map(rs.map((r) => [r, Math.round((100 * bruta(r)) / (max.get(r.que) || 1))]));
+}
+
+/* ----------------------- castigo y responsable (experto de fútbol) ----------------------- */
+
+const TIROS = new Set(["AttemptSaved", "Miss", "Post", "Goal", "SavedShot"]);
+export type Castigo = { nivel: 0 | 1 | 2 | 3 | 4 | 5; texto: string; s: number | null };
+const NIVEL_TXT = ["", "recibe entre nuestras líneas", "llega a nuestro último tercio", "toca el balón en nuestra área", "remata", "marca"];
+
+/** Las dos líneas (defensa y medios) en un instante, con el mismo reparto que formaDe. */
+function lineasDe(doc: DocReplica, it: Instante) {
+  const campo = it.jugadores.filter((j) => doc.jugadores[j.k]?.puesto !== "Goalkeeper");
+  let def = campo.filter((j) => doc.jugadores[j.k]?.puesto === "Defender");
+  let med = campo.filter((j) => doc.jugadores[j.k]?.puesto === "Midfielder");
+  if (def.length < 3 || med.length < 2) {
+    const orden = [...campo].sort((a, b) => a.p[0] - b.p[0]);
+    def = orden.slice(0, 4);
+    med = orden.slice(4, 8);
+  }
+  return { campo, def, med, xd: media(def.map((j) => j.p[0])), xm: media(med.map((j) => j.p[0])) };
+}
+
+/**
+ * ¿La castigó el rival? Sus eventos de Opta entre el inicio de la rotura y 8 s
+ * después de cerrarse: 5 gol, 4 remate, 3 toque en nuestra área, 2 en nuestro
+ * último tercio, 1 toque entre nuestras líneas o a la espalda de la defensa
+ * (con nuestras líneas del GPS de ese segundo). En nuestro sentido: nuestra portería en x = 0.
+ */
+export function castigo(doc: DocReplica, r: Rotura, instante: (parte: number, n: number) => Instante): Castigo {
+  const P = doc.partes[String(r.parte)];
+  let mejor: Castigo = { nivel: 0, texto: "sin consecuencia", s: null };
+  if (!P) return mejor;
+  for (const e of doc.balon) {
+    if (e[0] !== r.parte || e[5] !== 2 || e[1] < r.desde || e[1] > r.hasta + 8) continue;
+    const [x, y, tipo] = [e[2], e[3], e[4]];
+    let nivel: Castigo["nivel"] = 0;
+    if (tipo === "Goal") nivel = 5;
+    else if (TIROS.has(tipo)) nivel = 4;
+    else if (x < 17 && y > 21 && y < 79) nivel = 3;
+    else if (x < 33.3) nivel = 2;
+    else {
+      const n = Math.max(0, Math.min(P.pasos - 1, Math.round((e[1] - P.ini) * doc.hz)));
+      const { xd, xm } = lineasDe(doc, instante(r.parte, n));
+      if (xd != null && xm != null && x < xm && x > xd - 25) nivel = 1;
+    }
+    if (nivel > mejor.nivel) mejor = { nivel, texto: NIVEL_TXT[nivel], s: e[1] };
+  }
+  return mejor;
+}
+
+export type Responsable = { claves: string[]; texto: string };
+const MIN_DESVIO = 6; /* el GPS va a ±4 m: por debajo de 6 m no se nombra a nadie */
+
+/** Quién abre la forma en el peor instante (con desvío ≥ 6 m), o nadie. */
+export function responsable(doc: DocReplica, r: Rotura, instante: (parte: number, n: number) => Instante): Responsable | null {
+  const L = doc.campo.largo / 100;
+  const A = doc.campo.ancho / 100;
+  const it = instante(r.parte, r.nPeor);
+  const { campo, def, med, xd, xm } = lineasDe(doc, it);
+  const dors = (k: string) => String(doc.jugadores[k]?.dorsal ?? doc.jugadores[k]?.nombre ?? k);
+  if (r.que === "lineas" && xd != null && xm != null) {
+    const cand = [
+      ...def.map((j) => ({ k: j.k, d: (j.p[0] - xd) * L, linea: "defensa" })),
+      ...med.map((j) => ({ k: j.k, d: (j.p[0] - xm) * L, linea: "medios" })),
+    ]
+      /* Abre las líneas quien se aleja de la otra: el defensa que se hunde o el medio que salta. */
+      .filter((c) => (c.linea === "defensa" ? c.d < 0 : c.d > 0) && Math.abs(c.d) >= MIN_DESVIO)
+      .sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+    const c = cand[0];
+    if (!c) return null;
+    return { claves: [c.k], texto: `${dors(c.k)} ${c.linea === "defensa" ? "se hunde" : "salta"} ${Math.round(Math.abs(c.d))} m ${c.linea === "defensa" ? "por detrás de su línea" : "por delante de su línea"}` };
+  }
+  if (r.que === "basculacion" && it.balon) {
+    const ys = def.map((j) => j.p[1]);
+    const my = media(ys);
+    if (my == null) return null;
+    const bLado = it.balon[1] > my ? 1 : -1;
+    /* El de la línea defensiva más lejos del lado del balón, contra la media de su línea. */
+    const cand = def.map((j) => ({ k: j.k, d: (my - j.p[1]) * bLado * A })).filter((c) => c.d >= MIN_DESVIO).sort((a, b) => b.d - a.d);
+    const c = cand[0];
+    if (!c) return null;
+    return { claves: [c.k], texto: `${dors(c.k)} se queda en el lado contrario, a ${Math.round(c.d)} m de su línea` };
+  }
+  if (r.que === "longitud" && campo.length >= 2) {
+    const orden = [...campo].sort((a, b) => a.p[0] - b.p[0]);
+    const atras = orden[0];
+    const delante = orden[orden.length - 1];
+    if ((delante.p[0] - atras.p[0]) * L < UMBRAL.longitud) return null;
+    return { claves: [delante.k, atras.k], texto: `${dors(delante.k)} (el más adelantado) y ${dors(atras.k)} (el último), a ${Math.round((delante.p[0] - atras.p[0]) * L)} m` };
+  }
+  if (r.que === "detras" && it.balon) {
+    const bx = it.balon[0];
+    /* Los delanteros se quedan arriba a propósito: se nombra a defensas y medios. */
+    const delante = campo
+      .filter((j) => doc.jugadores[j.k]?.puesto !== "Attacker")
+      .map((j) => ({ k: j.k, d: (j.p[0] - bx) * L }))
+      .filter((c) => c.d >= MIN_DESVIO)
+      .sort((a, b) => b.d - a.d)
+      .slice(0, 3);
+    if (!delante.length) return null;
+    return { claves: delante.map((c) => c.k), texto: `por delante del balón: ${delante.map((c) => `${dors(c.k)} (${Math.round(c.d)} m)`).join(", ")}` };
+  }
+  return null;
+}
+
+/* --------------------- tiempo con la forma rota (experto de análisis) --------------------- */
+
+export type TiempoRoto = { fase: number; segundos: number; rotos: number; perdidas?: { n: number; rotas: number } };
+
+/**
+ * % de segundos con la forma rota en defensa organizada y tras perder (a 1 Hz,
+ * con los mismos umbrales que las roturas), y la base de «tras perder»: de todas
+ * las pérdidas, en cuántas a los 5 s había menos de 6 por detrás (las recuperadas
+ * antes de 5 s cuentan como bien).
+ */
+export function tiempoRoto(doc: DocReplica, instante: (parte: number, n: number) => Instante): TiempoRoto[] {
+  const acc = new Map<number, { segundos: number; rotos: number }>();
+  let perd = 0;
+  let perdRotas = 0;
+  for (const parte of [1, 2]) {
+    const P = doc.partes[String(parte)];
+    if (!P) continue;
+    const fz = doc.fase[String(parte)] ?? "";
+    for (let n = 0; n < P.pasos; n += doc.hz) {
+      const f = Number(fz[n] ?? 0);
+      if (f !== 4 && f !== 5) continue;
+      const it = instante(parte, n);
+      const F = it.forma;
+      if (!F) continue;
+      const roto = (F.lineas ?? 0) > UMBRAL.lineas || (f === 4 && F.longitud > UMBRAL.longitud) || (!enBanda(it.balon) && (F.basculacion ?? 0) > UMBRAL.basculacion);
+      const a = acc.get(f) ?? { segundos: 0, rotos: 0 };
+      a.segundos++;
+      if (roto) a.rotos++;
+      acc.set(f, a);
+    }
+    for (let n = 0; n < P.pasos; n++) {
+      if (Number(fz[n] ?? 0) !== 5 || Number(fz[n - 1] ?? 0) === 5) continue;
+      perd++;
+      const n5 = n + 5 * doc.hz;
+      let sigue = true;
+      for (let k = n; k <= n5 && k < P.pasos; k++) if (Number(fz[k] ?? 0) !== 5) sigue = false;
+      if (!sigue || n5 >= P.pasos) continue;
+      const d = instante(parte, n5).forma?.detras;
+      if (d != null && d < UMBRAL.detras) perdRotas++;
+    }
+  }
+  return [...acc.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([fase, a]) => ({ fase, ...a, ...(fase === 5 ? { perdidas: { n: perd, rotas: perdRotas } } : {}) }));
 }
 
 /** Medianas de la forma por fase, a 1 Hz (para «lo que buscábamos y lo que hicimos»). */

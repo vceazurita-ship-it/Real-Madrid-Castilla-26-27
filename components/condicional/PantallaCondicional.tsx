@@ -20,7 +20,7 @@
 import { ProcesarAhora } from "@/components/condicional/ProcesarAhora";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, ArrowLeftRight, CheckCircle2, Clapperboard, ClipboardList, Film, Flame, Gauge, Grid3x3, Hourglass, Map as MapaIcono, PieChart, Presentation, Rocket, ShieldCheck, Swords, Target, Timer, TrendingUp, Users, XCircle, Zap } from "lucide-react";
+import { Activity, ArrowLeftRight, Radar, CheckCircle2, Clapperboard, ClipboardList, Film, Flame, Gauge, Grid3x3, Hourglass, Map as MapaIcono, PieChart, Presentation, Rocket, ShieldCheck, Swords, Target, Timer, TrendingUp, Users, XCircle, Zap } from "lucide-react";
 
 import { EnlacesJugador, hrefJugador } from "@/components/individual/EnlacesJugador";
 
@@ -461,6 +461,8 @@ function EstePartido({ p }: { p: PartidoCondicional }) {
     { href: "/match-preparation", texto: "Plan de partido", icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/rivals?equipo=${rival}`, texto: `Ficha del ${p.rival}`, icono: <Users size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/scout-rival-abp?equipo=${rival}`, texto: `ABP del ${p.rival}`, icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
+    /* 13/12/2026: la réplica en 2D de este partido. */
+    { href: `/laboratorio/replica?partido=${p.partido}`, texto: "Réplica en 2D", icono: <Radar size={13} className="text-[#C8A96B]" aria-hidden /> },
   ];
   return (
     <div className="relative">

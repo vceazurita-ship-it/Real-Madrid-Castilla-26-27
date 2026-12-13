@@ -20,8 +20,13 @@ import {
   NOMBRE_FASE,
   OBJETIVO,
   UMBRAL,
-  gravedad,
+  castigo,
+  gravedades,
   nombreRotura,
+  responsable,
+  tiempoRoto,
+  type Castigo,
+  type Responsable,
   preparaReplica,
   resumenFases,
   roturas,
@@ -77,7 +82,11 @@ export function SelectorPartido({ partidos, valor, cambia, etiqueta }: { partido
 }
 
 export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
-  const [partido, setPartido] = useState(partidos[0]?.partido ?? "");
+  /* ?partido= (desde el Condicional) elige el partido; si no, el último. Se monta tras cargar el índice: sin desajuste al hidratar. */
+  const [partido, setPartido] = useState(() => {
+    const pedido = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("partido");
+    return partidos.find((p) => p.partido === pedido)?.partido ?? partidos[0]?.partido ?? "";
+  });
   const meta = partidos.find((p) => p.partido === partido) ?? null;
   const { docs, cargando } = useDocsOpta<[DocReplica]>(...(partido ? [`condicional:replica:${partido}`] : []));
   const doc = docs[0] ?? null;
@@ -91,7 +100,7 @@ export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
         <p className="text-white/60">Este partido aún no tiene réplica: se crea la próxima vez que se procese en el Condicional.</p>
       ) : (
         [1, 2].some((p) => (doc.partes?.[String(p)]?.pasos ?? 0) > 0) ? (
-          <Replica key={partido} doc={doc} fecha={meta?.fecha ?? doc.fecha} />
+          <Replica key={partido} doc={doc} fecha={meta?.fecha ?? doc.fecha} partidos={partidos} />
         ) : (
           <p className="text-white/60">Este partido no tiene posiciones guardadas.</p>
         )
@@ -100,9 +109,98 @@ export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
   );
 }
 
-function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
+/* ----------- tiempo con la forma rota, frente a los partidos anteriores (experto de análisis) ----------- */
+
+const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
+
+function FrenteAnteriores({ doc, actual, partidos }: { doc: DocReplica; actual: TiempoRotoT[]; partidos: PartidoIndice[] }) {
+  const [ver, setVer] = useState(false);
+  /* Los 3 anteriores a éste (por fecha); sólo se piden al pulsar (~500 KB cada uno). */
+  const previos = useMemo(
+    () => partidos.filter((p) => p.partido !== doc.partido && p.fecha < doc.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3),
+    [partidos, doc],
+  );
+  const { docs, cargando } = useDocsOpta<DocReplica[]>(...(ver ? previos.map((p) => `condicional:replica:${p.partido}`) : []));
+  const ref = useMemo(() => {
+    const suma = new Map<number, { segundos: number; rotos: number; n: number; rotas: number }>();
+    let usados = 0;
+    for (const d of docs) {
+      if (!d?.partes) continue;
+      usados++;
+      const pr = preparaReplica(d);
+      for (const t of tiempoRoto(d, pr.instante)) {
+        const a = suma.get(t.fase) ?? { segundos: 0, rotos: 0, n: 0, rotas: 0 };
+        a.segundos += t.segundos;
+        a.rotos += t.rotos;
+        a.n += t.perdidas?.n ?? 0;
+        a.rotas += t.perdidas?.rotas ?? 0;
+        suma.set(t.fase, a);
+      }
+    }
+    return { suma, usados };
+  }, [docs]);
+  const nombres = previos.map((p) => `J${p.jornada ?? "?"}`).join("-");
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/60">Tiempo con la forma rota, sin balón</h3>
+        {previos.length > 0 && !ver && (
+          <button type="button" onClick={() => setVer(true)} className="ml-auto rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/75 hover:bg-white/10">
+            Frente a los anteriores ({nombres})
+          </button>
+        )}
+        {ver && cargando && <span className="ml-auto text-xs text-white/50">Leyendo {nombres}…</span>}
+      </div>
+      <div className="mt-3 space-y-3">
+        {actual.map((t) => {
+          const r = ref.suma.get(t.fase);
+          const yo = pct(t.rotos, t.segundos);
+          const ellos = r && r.segundos ? pct(r.rotos, r.segundos) : null;
+          return (
+            <div key={t.fase}>
+              <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR_FASE[t.fase] }} />
+                <b className="text-white/90">{NOMBRE_FASE[FASES[t.fase]]}:</b>
+                <span className="text-white/85">
+                  forma rota el <b>{yo} %</b> de {Math.round(t.segundos / 60)}′
+                  {ellos != null ? ` (${nombres}: ${ellos} %)` : ""}
+                </span>
+              </div>
+              {/* Una sola escala (%), con la marca de los anteriores encima. */}
+              <div className="relative mt-1 h-2.5 w-full rounded-full bg-white/10">
+                <div className="h-2.5 rounded-full" style={{ width: `${yo}%`, background: ellos != null && yo > ellos ? "#E5484D" : "#C8A96B" }} />
+                {ellos != null && <div className="absolute -top-1 h-[18px] w-[3px] rounded" style={{ left: `calc(${ellos}% - 1px)`, background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} title={`${nombres}: ${ellos} %`} />}
+              </div>
+              {t.perdidas && t.perdidas.n > 0 && (
+                <p className="mt-1 text-[13px] text-white/75">
+                  Tras perder: en <b>{t.perdidas.rotas} de {t.perdidas.n}</b> pérdidas, menos de {UMBRAL.detras} por detrás del balón a los 5 s
+                  {r && r.n ? ` (${nombres}: ${r.rotas} de ${r.n})` : ""}.
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs text-white/45">
+        Rota: más de {UMBRAL.lineas} m entre líneas, bloque de más de {UMBRAL.longitud} m (en defensa organizada) o el bloque a más de {UMBRAL.basculacion} m del balón a lo ancho (salvo con el balón pegado a la banda). Segundo a segundo con el balón en juego. Las pérdidas recuperadas antes de 5 s cuentan como bien.
+        {ref.usados > 0 && ref.usados < 3 ? ` Con ${ref.usados} partido${ref.usados === 1 ? "" : "s"} detrás, tendencia.` : ref.usados === 3 ? " Tres partidos: tendencia, no regla." : ""}
+      </p>
+    </section>
+  );
+}
+
+type TiempoRotoT = ReturnType<typeof tiempoRoto>[number];
+const NIVEL_COLOR = ["#8A8F98", "#C8A96B", "#E8A33D", "#E5484D", "#E5484D", "#E5484D"];
+
+function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; partidos: PartidoIndice[] }) {
   const prep = useMemo(() => preparaReplica(doc), [doc]);
   const rots = useMemo(() => roturas(doc, prep.instante), [doc, prep]);
+  /* Cada rotura: si el rival la castigó, quién la abrió y su gravedad (0-100 dentro de su tipo). */
+  const info = useMemo(() => {
+    const g = gravedades(rots);
+    return new Map(rots.map((r) => [r, { cas: castigo(doc, r, prep.instante), resp: responsable(doc, r, prep.instante), grav: g.get(r) ?? 0 }] as [Rotura, { cas: Castigo; resp: Responsable | null; grav: number }]));
+  }, [rots, doc, prep]);
+  const roto = useMemo(() => tiempoRoto(doc, prep.instante), [doc, prep]);
   const resumen = useMemo(() => resumenFases(doc, prep.instante), [doc, prep]);
   /* Sólo las partes con posiciones (si falta una, no se ofrece). */
   const conDatos = [1, 2].filter((p) => (doc.partes[String(p)]?.pasos ?? 0) > 0);
@@ -113,6 +211,7 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
   const [filtro, setFiltro] = useState(0);
   const [tipoRot, setTipoRot] = useState<Rotura["que"] | "">("");
   const [todas, setTodas] = useState(false);
+  const [verSin, setVerSin] = useState(false);
   const P = doc.partes[String(parte)];
   const fases = doc.fase[String(parte)] ?? "";
 
@@ -156,9 +255,37 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
     return out;
   }, [doc, prep, parte, n]);
   const enEsta = rots.filter((r) => r.parte === parte);
-  /* Por defecto, las 12 más graves; «Todas, por minuto» enseña el resto en orden. */
+  /*
+  | 13/12/2026 (experto de fútbol): por defecto, las que el rival castigó (más
+  | castigo primero, luego más gravedad), hasta 12; con menos de 4, se completan
+  | con las más graves sin consecuencia. «Sin consecuencia» y «Todas, por minuto», aparte.
+  */
   const filtradas = rots.filter((r) => !tipoRot || r.que === tipoRot);
-  const lista = todas ? filtradas : [...filtradas].sort((a, b) => gravedad(b) - gravedad(a)).slice(0, 12);
+  const de = (r: Rotura) => info.get(r)!;
+  const nombreCorto = (k: string) => {
+    const j = doc.jugadores[k];
+    return j ? `${j.dorsal != null ? `${j.dorsal} ` : ""}${j.nombre.split(" ").slice(-1)[0]}` : k;
+  };
+  /* El texto del responsable lleva dorsales; se le añade el apellido del primero. */
+  const quien = (x: Responsable) => {
+    const k = x.claves[0];
+    const j = doc.jugadores[k];
+    return j ? `${x.texto} (${x.claves.map(nombreCorto).join(", ")})` : x.texto;
+  };
+  const orden = (a: Rotura, b: Rotura) => de(b).cas.nivel - de(a).cas.nivel || de(b).grav - de(a).grav;
+  const castigadas = filtradas.filter((r) => de(r).cas.nivel > 0).sort(orden);
+  const sinCons = filtradas.filter((r) => de(r).cas.nivel === 0).sort(orden);
+  const lista = todas ? filtradas : verSin ? sinCons.slice(0, 12) : castigadas.length >= 4 ? castigadas.slice(0, 12) : [...castigadas, ...sinCons.slice(0, 4 - castigadas.length)];
+  /* Quién abre la forma: sólo en las castigadas. */
+  const quienes = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const r of rots) {
+      const i = info.get(r)!;
+      /* El bloque largo nombra a dos (el más adelantado y el último): no cuenta para nadie. */
+      if (i.cas.nivel > 0 && r.que !== "longitud") for (const k of i.resp?.claves ?? []) c.set(k, (c.get(k) ?? 0) + 1);
+    }
+    return [...c.entries()].sort((a, b) => b[1] - a[1]);
+  }, [rots, info]);
   const ve = (r: Rotura) => {
     setParte(r.parte);
     setN(Math.max(0, Math.round((r.desde - 2 - doc.partes[String(r.parte)].ini) * doc.hz)));
@@ -276,6 +403,8 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
         </aside>
       </div>
 
+      <FrenteAnteriores doc={doc} actual={roto} partidos={partidos} />
+
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-white/60">Lo que buscábamos y lo que hicimos, por fase</h3>
         <div className="mt-3 overflow-x-auto">
@@ -293,7 +422,9 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
             </thead>
             <tbody>
               {resumen.map((r) => {
-                const c = (v: number | null, o?: number) => <td className={`py-1.5 tabular-nums ${o != null && v != null && v > o ? "font-bold text-red-300" : "text-white/85"}`}>{v == null ? "·" : `${Math.round(v)} m`}</td>;
+                /* 13/12/2026 (expertos): el objetivo sólo sin balón (defensa organizada, tras perder, ABP en contra); con balón, en gris y sin objetivo. */
+                const sinBalon = r.fase === 4 || r.fase === 5 || r.fase === 6;
+                const c = (v: number | null, o?: number) => <td className={`py-1.5 tabular-nums ${o != null && v != null && v > o ? "font-bold text-red-300" : o == null && !sinBalon ? "text-white/50" : "text-white/85"}`}>{v == null ? "·" : `${Math.round(v)} m`}</td>;
                 return (
                   <tr key={r.fase} className="border-t border-white/10">
                     <td className="py-1.5">
@@ -301,7 +432,7 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
                       {NOMBRE_FASE[FASES[r.fase]]}
                     </td>
                     <td className="tabular-nums text-white/60">{Math.round(r.segundos / 60)}′</td>
-                    {c(r.lineas, OBJETIVO.lineas)}
+                    {c(r.lineas, sinBalon ? OBJETIVO.lineas : undefined)}
                     {c(r.longitud, r.fase === 4 ? OBJETIVO.longitud : undefined)}
                     {c(r.anchura)}
                     {c(r.altura)}
@@ -312,28 +443,45 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-white/45">Medianas, segundo a segundo, con el balón en juego. En rojo, peor que el objetivo.</p>
+        <p className="mt-2 text-xs text-white/45">Medianas, segundo a segundo, con el balón en juego. Los objetivos son de las fases sin balón; en rojo, peor que el objetivo. Con balón, en gris: ahí se busca ocupar entre líneas.</p>
       </section>
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="mr-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/60">{todas ? `La forma se rompe: las ${filtradas.length}, por minuto` : "Momentos clave: las 12 roturas más graves"}</h3>
+          <h3 className="mr-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/60">{todas ? `La forma se rompe: las ${filtradas.length}, por minuto` : verSin ? "Roturas sin consecuencia (las más graves)" : "Momentos clave: las roturas que el rival castigó"}</h3>
           {(["", "lineas", "longitud", "basculacion", "detras"] as const).map((q) => (
             <button key={q || "todas"} type="button" onClick={() => setTipoRot(q)} className={`rounded-full border px-2.5 py-0.5 text-xs ${tipoRot === q ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/55"}`}>
               {q ? `${nombreRotura({ que: q } as Rotura)} (${rots.filter((r) => r.que === q).length})` : "Todas"}
             </button>
           ))}
-          <button type="button" onClick={() => setTodas((v) => !v)} className="ml-auto rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/70 hover:bg-white/10">
-            {todas ? "Sólo las más graves" : `Todas, por minuto (${filtradas.length})`}
-          </button>
+          <span className="ml-auto flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => { setTodas(false); setVerSin(false); }} className={`rounded-full border px-2.5 py-0.5 text-xs ${!todas && !verSin ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/70 hover:bg-white/10"}`}>
+              Castigadas ({castigadas.length})
+            </button>
+            <button type="button" onClick={() => { setTodas(false); setVerSin(true); }} className={`rounded-full border px-2.5 py-0.5 text-xs ${!todas && verSin ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/70 hover:bg-white/10"}`}>
+              Sin consecuencia ({sinCons.length})
+            </button>
+            <button type="button" onClick={() => setTodas(true)} className={`rounded-full border px-2.5 py-0.5 text-xs ${todas ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/70 hover:bg-white/10"}`}>
+              Todas, por minuto ({filtradas.length})
+            </button>
+          </span>
         </div>
         <ul className="mt-3 grid gap-2 md:grid-cols-2">
           {lista.slice(0, 60).map((r, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 px-3 py-2">
+            <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 px-3 py-2" style={{ borderLeft: `3px solid ${NIVEL_COLOR[de(r).cas.nivel]}` }}>
               <span className="font-mono text-sm font-bold tabular-nums">{Math.floor(r.desde / 60) + 1}′</span>
               <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_FASE[r.fase] }} />
               <span className="text-sm text-white/85">
                 {nombreRotura(r)}: {r.que === "detras" ? `${r.peor} de 10 por detrás a los 5 s` : `${Math.round(r.peor)} m · ${Math.max(1, Math.round(r.hasta - r.desde))} s`}{r.lado !== "centro" ? ` · balón ${r.lado === "izquierda" ? "a la izquierda" : "a la derecha"}` : ""}
+              </span>
+              <span className="basis-full text-[13px] leading-snug">
+                {de(r).cas.nivel > 0 ? (
+                  <b style={{ color: NIVEL_COLOR[de(r).cas.nivel] }}>→ Lo castigan: {de(r).cas.texto}.</b>
+                ) : (
+                  <span className="text-white/45">Sin consecuencia.</span>
+                )}
+                {de(r).resp ? <span className="text-white/75"> Abre la forma: {quien(de(r).resp!)}.</span> : null}
+                <span className="text-white/40"> · gravedad {de(r).grav}</span>
               </span>
               <span className="ml-auto flex items-center gap-2">
                 <button type="button" onClick={() => ve(r)} className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/80 hover:bg-white/10">
@@ -345,7 +493,20 @@ function Replica({ doc, fecha }: { doc: DocReplica; fecha: string }) {
           ))}
         </ul>
         {todas && lista.length > 60 && <p className="mt-2 text-xs text-white/45">Se ven las 60 primeras; filtra por tipo para el resto.</p>}
-        <p className="mt-2 text-xs text-white/45">Gravedad: cuánto pasa del umbral por cuánto dura (tras perder, cuántos faltan por detrás). Las del mismo tipo a menos de 5 s cuentan como una.</p>
+        {quienes.length > 0 && (
+          <p className="mt-3 text-sm text-white/85">
+            <b className="text-white">Quién abre la forma</b> <span className="text-white/50">(en las castigadas)</span>:{" "}
+            {quienes.slice(0, 8).map(([k, c], j) => (
+              <span key={k}>
+                {j ? " · " : ""}
+                {nombreCorto(k)} ×{c}
+              </span>
+            ))}
+          </p>
+        )}
+        <p className="mt-2 text-xs text-white/45">
+          Castigo: lo que hace el rival (Opta) desde que se rompe hasta 8 s después de cerrarse: marca, remata, toca en nuestra área, llega a nuestro último tercio o recibe entre nuestras líneas. Abre la forma: con el GPS del peor instante, el que más se separa de su línea (sólo si son 6 m o más, por el margen del GPS). Gravedad de 0 a 100 dentro de su tipo: cuánto pasa del umbral y cuánto dura. Las del mismo tipo a menos de 5 s cuentan como una.
+        </p>
       </section>
     </div>
   );

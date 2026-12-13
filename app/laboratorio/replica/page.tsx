@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Laboratorio · Réplica del partido (13/12/2026, sólo administrador).
+ * Laboratorio · Réplica del partido (13/12/2026; abierta a todo el staff).
  * La pantalla vive en components/laboratorio/ReplicaPartido.tsx; las cuentas, en
  * lib/laboratorio/replica.ts.
  */
@@ -25,7 +25,7 @@ export default function ReplicaPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
-            <AbpHeader area="Réplica del partido · Sólo administrador" title="El partido entero en 2D, con la forma del equipo en vivo" lead="Los nuestros por GPS y el balón por Opta, segundo a segundo y sincronizados con el vídeo. Arriba, la forma en vivo (entre líneas, largo, basculación y cuántos por detrás del balón tras perder), con el umbral en que se rompe. Debajo, lo que buscábamos y lo que hicimos por fase y la lista de momentos en que la forma se rompió, cada uno con su vídeo." />
+            <AbpHeader area="Réplica del partido" title="El partido entero en 2D, con la forma del equipo en vivo" lead="Los nuestros por GPS y el balón por Opta, segundo a segundo y sincronizados con el vídeo. Arriba, la forma en vivo (entre líneas, largo, basculación y cuántos por detrás del balón tras perder), con el umbral en que se rompe. Debajo, lo que buscábamos y lo que hicimos por fase y la lista de momentos en que la forma se rompió, cada uno con su vídeo." />
             <div className="mt-6">{cargando && !partidos.length ? <p className="text-white/60">Leyendo los partidos con GPS…</p> : <ReplicaPartido partidos={partidos} />}</div>
           </div>
         </section>
