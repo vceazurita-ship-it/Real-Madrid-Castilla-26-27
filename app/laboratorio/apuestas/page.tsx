@@ -309,24 +309,10 @@ function porEquipo(apuestas: Apuesta[]) {
 }
 
 /*
-| 10/12/2026 (marketing): «Cómo funciona» sale abierto la primera vez que se
-| visita en este aparato y plegado después. Se lee una vez por carga de la
-| app; sin almacenamiento (privado), plegado.
+| 10/12/2026 (marketing): «Cómo funciona» salía abierto la primera vez.
+| 14/12/2026 (marketing, 3.ª vuelta): siempre en una sola línea, con «Ver
+| cómo funciona» para desplegar los tres pasos; la frase ya lo resume.
 */
-const CLAVE_VISTO = "apuestas:como-funciona-visto";
-let primeraVezCache: boolean | null = null;
-function leePrimeraVez(): boolean {
-  if (primeraVezCache === null) {
-    try {
-      primeraVezCache = !window.localStorage.getItem(CLAVE_VISTO);
-      window.localStorage.setItem(CLAVE_VISTO, "1");
-    } catch {
-      primeraVezCache = false;
-    }
-  }
-  return primeraVezCache;
-}
-const sinSuscripcion = () => () => {};
 
 export default function ApuestasPage() {
   const ahora = useAhora(60_000);
@@ -340,7 +326,6 @@ export default function ApuestasPage() {
   const { doc, estado, guarda } = useApuestasDoc();
 
   const quien = useSyncExternalStore(suscribeUrl, leeQuien, () => "");
-  const primeraVez = useSyncExternalStore(sinSuscripcion, leePrimeraVez, () => false);
   /*
   | 20/11/2026: «Ver todas» era un Link a la misma pantalla; la navegación de
   | Next no lanza `popstate`, así que el filtro por persona se quedaba puesto.
@@ -513,7 +498,7 @@ export default function ApuestasPage() {
     }
   };
 
-  const fila = (apuesta: Apuesta, extra: { desplegada?: boolean; sello?: string; sinEquipo?: string } = {}) => (
+  const fila = (apuesta: Apuesta, extra: { desplegada?: boolean; sello?: string; sinEquipo?: string; resumida?: boolean } = {}) => (
     <Tarjeta
       key={apuesta.id}
       apuesta={apuesta}
@@ -530,8 +515,15 @@ export default function ApuestasPage() {
   );
 
   /* Las de un mismo equipo, bajo su nombre y con sus enlaces una sola vez; cada apuesta, la misma fila. */
+  /*
+  | 14/12/2026 (marketing, 3.ª vuelta): en un bloque de tres o más (hoy «Fin de
+  | liga», 13), sólo la primera sale entera (titular, reparto y «Si se
+  | cumple…»); las demás, en una línea con su barra, y se abren al pulsar.
+  */
   const filasPorEquipo = (apuestas: Apuesta[], desplegada = false) => {
     const { juntas, sueltas } = porEquipo(apuestas);
+    const primeraId = apuestas.length >= 3 ? (juntas[0]?.[1][0] ?? sueltas[0])?.id : undefined;
+    const resumida = (a: Apuesta) => primeraId !== undefined && a.id !== primeraId;
 
     return (
       <div className="space-y-3">
@@ -543,10 +535,10 @@ export default function ApuestasPage() {
               </h4>
               <EnlacesEquipo nombre={equipo} rivales={rivales} hoy={hoy} />
             </div>
-            <div className="space-y-2">{xs.map((a) => fila(a, { desplegada, sinEquipo: equipo }))}</div>
+            <div className="space-y-2">{xs.map((a) => fila(a, { desplegada, sinEquipo: equipo, resumida: resumida(a) }))}</div>
           </section>
         ))}
-        {sueltas.length > 0 && <div className="space-y-2">{sueltas.map((a) => fila(a, { desplegada }))}</div>}
+        {sueltas.length > 0 && <div className="space-y-2">{sueltas.map((a) => fila(a, { desplegada, resumida: resumida(a) }))}</div>}
       </div>
     );
   };
@@ -598,9 +590,10 @@ export default function ApuestasPage() {
 
             {/* 05/12/2026 (marketing): quien llega por primera vez lee cómo funciona junto al botón de entrar. */}
             {estado === "listo" && doc.apuestas.length > 0 && !sesion.cargando && !sesion.yo && (
-              <details open={primeraVez || undefined} className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
+              <details className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
-                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.
+                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.{" "}
+                  <span className="font-semibold text-[#C8A96B]">Ver cómo funciona</span>
                 </summary>
                 <div className="mb-2 mt-1">{pasos}</div>
               </details>
@@ -950,9 +943,10 @@ export default function ApuestasPage() {
 
             {/* 05/12/2026 (marketing): sin sesión va arriba, junto a «Entrar para apostar»; con sesión, aquí. */}
             {estado === "listo" && doc.apuestas.length > 0 && sesion.yo && (
-              <details open={primeraVez || undefined} className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
+              <details className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
-                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.
+                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.{" "}
+                  <span className="font-semibold text-[#C8A96B]">Ver cómo funciona</span>
                 </summary>
                 <div className="mb-2 mt-1">{pasos}</div>
               </details>
@@ -1342,8 +1336,11 @@ function Tarjeta({
   desplegada = false,
   sello,
   sinEquipo = "",
+  resumida = false,
   onEntrar,
 }: {
+  /** En un bloque largo, cerrada en una línea (titular y barra) hasta que se pulsa. */
+  resumida?: boolean;
   /** Sin sesión: abre el acceso (14/12/2026, marketing: la acción a la vista en cada tarjeta). */
   onEntrar?: () => void;
   apuesta: Apuesta;
@@ -1364,6 +1361,7 @@ function Tarjeta({
   sinEquipo?: string;
 }) {
   const [abierta, setAbierta] = useState(desplegada);
+  const corta = resumida && !abierta;
 
   const estado = estadoDe(apuesta, hoy);
 
@@ -1448,7 +1446,7 @@ function Tarjeta({
       <Recuento favor={ladoFavor.length} contra={contra.length} juegan={juegan.length} faltan={estado === "abierta" ? faltan.length : 0} />
 
       {/* 20/11/2026 (ronda 4, marketing): el veredicto esperado, por nombres: quién gana si ocurre y quién si no. */}
-      {estado === "abierta" ? (
+      {estado === "abierta" && !corta ? (
         <p className="text-[12.5px] leading-snug text-white/70">
           {/* 27/11/2026 (guionista): «acierta» con uno, «aciertan» con dos o más. */}
           <span className="font-semibold text-emerald-300">Si se cumple</span>, {ladoFavor.length === 1 ? "acierta" : "aciertan"} {enLista(ladoFavor.map(cortoDe))}
@@ -1465,7 +1463,7 @@ function Tarjeta({
       ) : null}
 
       {/* Los enlaces: el jugador nuestro que nombra y el equipo de la liga, con el rival ya elegido. */}
-      {(jugadores.length > 0 || equipos.length > 0) && (
+      {!corta && (jugadores.length > 0 || equipos.length > 0) && (
         <div className="space-y-1.5">
           {jugadores.map(({ jugador, rotulo }) => (
             <div key={jugador.nombre} className="flex flex-wrap items-center gap-1.5">
@@ -1495,7 +1493,7 @@ function Tarjeta({
 
 
       {/* Con sesión, los dos botones a la vista. */}
-      {puedoPosicionarme && (
+      {puedoPosicionarme && !corta && (
         <div className="grid grid-cols-2 gap-2">
           {(["favor", "contra"] as const).map((lado) => {
             const activo = miPostura === lado;
@@ -1528,7 +1526,7 @@ function Tarjeta({
       )}
 
       {/* 14/12/2026 (marketing, 2.ª vuelta): sin sesión, la acción también a la vista: entrar para apostar o para dar el veredicto. */}
-      {!yo && onEntrar && (estado === "abierta" || estado === "a-comprobar") && (
+      {!yo && onEntrar && !corta && (estado === "abierta" || estado === "a-comprobar") && (
         <button
           type="button"
           onClick={onEntrar}

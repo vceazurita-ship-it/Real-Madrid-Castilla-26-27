@@ -59,7 +59,8 @@ const NARANJA = "#D95F02";
 /** 14/12/2026 (fútbol, ABP): los goles de la temporada según la hoja de ABP, para cuadrarlos con los de Opta en el mismo bloque. */
 type GolesDeLaHoja = { goles: number; acciones: number; jornadas: number };
 
-export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; className?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null }) {
+/** `notaBase` (14/12/2026, tercera vuelta): una frase bajo la fuente con por qué la base de Opta no es la del resto de la pantalla (p. ej. los saques del vídeo). */
+export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; className?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null; notaBase?: string }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>(1500);
   return (
     <div ref={caja} className={`min-w-0 ${props.className ?? ""}`}>
@@ -68,7 +69,7 @@ export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; r
   );
 }
 
-function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = false, golesHoja = null }: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null }) {
+function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = false, golesHoja = null, notaBase = "" }: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null; notaBase?: string }) {
   const { opta, cargando } = useOptaLigero();
   const proximo = useProximoRival();
   const escudoDe = useEscudos();
@@ -278,6 +279,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
       >
         {tituloCruce || titulo}
       </TituloConclusion>
+      {notaBase ? <p className="-mt-2 mb-3 text-[11px] leading-snug text-white/55">{notaBase}</p> : null}
       {tituloCruce ? (
         <div className="-mt-1.5 mb-3 space-y-1 text-[13px] leading-snug text-white/75">
           <p className="text-[12px] text-white/60">{poblacionCruce}</p>

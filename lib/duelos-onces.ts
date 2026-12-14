@@ -309,13 +309,45 @@ const AFINES: Record<string, string[]> = {
   DEL: ["DEL", "BAN"],
 };
 
+/*
+| 14/12/2026 (3.ª vuelta, fútbol): el puesto de cada bloque del campograma, en
+| el vocabulario de los huecos. Si su bloque cae en la familia del hueco, el
+| jugador está en su sitio aunque la hoja diga otra cosa («defensa» a secas).
+*/
+const PUESTO_DEL_BLOQUE: Record<string, string> = {
+  por: "POR",
+  dfc: "CEN",
+  dfci: "CEN",
+  dfcd: "CEN",
+  li: "LAT",
+  ld: "LAT",
+  cari: "LAT",
+  card: "LAT",
+  mci: "MED",
+  mcd: "MED",
+  inti: "MED",
+  intd: "MED",
+  ei: "BAN",
+  ed: "BAN",
+  mi: "BAN",
+  md: "BAN",
+  mp: "BAN",
+  dc: "DEL",
+  dci: "DEL",
+  dcd: "DEL",
+};
+
+/** Huecos de su dibujo que no tiene nuestro 4-2-3-1: el tercer central y el segundo punta (emparejados por zona). */
+export const HUECOS_DE_SU_DIBUJO: Record<string, string> = { "cen-c": "CEN", "del-2": "DEL" };
+
 /** `true` si el jugador ocupa un hueco que no es de su puesto ni de uno vecino (un central en la banda). */
-export function fueraDeSitio(j: JugadorDuelo | undefined, hueco: string) {
-  const h = HUECOS.find((x) => x.clave === hueco);
+export function fueraDeSitio(j: JugadorDuelo | undefined, hueco: string, bloque?: string | null) {
+  const puestoHueco = HUECOS.find((x) => x.clave === hueco)?.puesto ?? HUECOS_DE_SU_DIBUJO[hueco];
 
-  if (!j || !h) return false;
+  if (!j || !puestoHueco) return false;
+  if (bloque && PUESTO_DEL_BLOQUE[bloque] === puestoHueco) return false;
 
-  return !(AFINES[j.puesto] ?? [j.puesto]).slice(0, 2).includes(h.puesto);
+  return !(AFINES[j.puesto] ?? [j.puesto]).slice(0, 2).includes(puestoHueco);
 }
 
 /*
@@ -383,10 +415,17 @@ const HUECO_DEL_BLOQUE: Record<string, string> = {
 | todos los que sí lo tienen; antes se quedaban para el relleno por puesto,
 | que llegó a poner a un central de delantero.
 */
+/*
+| 14/12/2026 (3.ª vuelta, fútbol): el tercer central y el segundo punta ya no
+| se meten en un pivote o en la mediapunta (Kembo, central, salía en el
+| círculo central como «mediapunta» y su duelo no se medía). Van a su propio
+| hueco («cen-c», «del-2») y se emparejan por zona: el tercer central con
+| nuestro delantero, el segundo punta con nuestros centrales.
+*/
 const HUECO_SEGUNDO: Record<string, string[]> = {
-  dfc: ["cen-d", "cen-i", "piv-d", "piv-i"],
-  dcd: ["del", "media", "ban-d"],
-  dci: ["del", "media", "ban-i"],
+  dfc: ["cen-d", "cen-i", "cen-c"],
+  dcd: ["del", "del-2"],
+  dci: ["del", "del-2"],
   card: ["lat-d", "ban-d"],
   cari: ["lat-i", "ban-i"],
   dfcd: ["cen-d", "cen-i"],
@@ -535,7 +574,36 @@ export function puestoDelSuyo(j: JugadorDuelo, colocacion: Map<string, string>):
   return puestoDelRival(j.posicionHoja ?? "", colocacion.get(j.clave) ?? null).texto;
 }
 
-export function onceSuyoDe(suyos: JugadorDuelo[], base: JugadorDuelo[], manualDuelos: Record<string, string>, dePlantillas: Record<string, string> = {}) {
+export function onceSuyoDe(suyos: JugadorDuelo[], base: JugadorDuelo[], manualDuelos: Record<string, string>, dePlantillasEntero: Record<string, string> = {}) {
+  /*
+  | SU ONCE EN SU DIBUJO (14/12/2026, 3.ª vuelta, fútbol): los huecos que no
+  | tiene nuestro 4-2-3-1 («cen-c», «del-2») se apartan y se devuelven aparte;
+  | y con su once entero colocado (diez o más en un bloque), los huecos
+  | nuestros que su dibujo no llena (la mediapunta de un 3-4-3) se quedan
+  | vacíos en vez de rellenarse con un suplente o con un central.
+  */
+  const enDuelos = new Set(Object.values(manualDuelos));
+  const extras = Object.entries(dePlantillasEntero).filter(
+    ([h, c]) => h in HUECOS_DE_SU_DIBUJO && !enDuelos.has(c) && suyos.some((j) => j.clave === c),
+  );
+  const apartados = new Set(extras.map(([, c]) => c));
+  const dentro = Object.fromEntries(Object.entries(dePlantillasEntero).filter(([h]) => !(h in HUECOS_DE_SU_DIBUJO)));
+  const completo = Object.keys(dentro).length + extras.length >= 10;
+  const sinPar = completo
+    ? Object.fromEntries(HUECOS.filter((h) => !(h.clave in dentro) && !(h.clave in manualDuelos)).map((h) => [h.clave, HUECO_VACIO]))
+    : {};
+  const dePlantillas = { ...sinPar, ...dentro };
+  const enSuSitio = onceSuyoEnHuecos(
+    suyos.filter((j) => !apartados.has(j.clave)),
+    base.filter((j) => !apartados.has(j.clave)),
+    manualDuelos,
+    dePlantillas,
+  );
+  const porClave = new Map(suyos.map((j) => [j.clave, j]));
+  return { ...enSuSitio, ...Object.fromEntries(extras.map(([h, c]) => [h, porClave.get(c)])) } as Record<string, JugadorDuelo | undefined>;
+}
+
+function onceSuyoEnHuecos(suyos: JugadorDuelo[], base: JugadorDuelo[], manualDuelos: Record<string, string>, dePlantillas: Record<string, string>) {
   /* Lo de Duelos manda; lo colocado en Plantillas, debajo (sin repetir jugador). */
   const enDuelos = new Set(Object.values(manualDuelos));
   const manual = {
@@ -564,8 +632,13 @@ export function onceSuyoDe(suyos: JugadorDuelo[], base: JugadorDuelo[], manualDu
  * banda—, ese duelo no existe en el campo y no se mide: «nuestro lateral
  * contra su extremo» con un central enfrente sacaba conclusiones absurdas.
  */
-export function separaSinPareja(duelos: ResultadoDuelo[], onceSuyo: Record<string, JugadorDuelo | undefined>) {
-  const sinSitio = new Set(Object.entries(onceSuyo).filter(([h, j]) => fueraDeSitio(j, h)).map(([h]) => h));
+export function separaSinPareja(
+  duelos: ResultadoDuelo[],
+  onceSuyo: Record<string, JugadorDuelo | undefined>,
+  /** El bloque del campograma de cada uno (clave → bloque): si su bloque es de la familia del hueco, está en su sitio. */
+  colocacion?: Map<string, string>,
+) {
+  const sinSitio = new Set(Object.entries(onceSuyo).filter(([h, j]) => fueraDeSitio(j, h, j ? colocacion?.get(j.clave) : null)).map(([h]) => h));
   const conPareja = duelos.filter((d) => !d.def.suyos.some((h) => sinSitio.has(h)));
   const fueraDeSitioEn = [...sinSitio].map((h) => ({ hueco: h, jugador: onceSuyo[h]! }));
   return { conPareja, fueraDeSitioEn };
@@ -619,7 +692,7 @@ export function duelosDelPartido(entrada: {
   const onceSuyo = onceSuyoDe(suyos, base.lista, entrada.aMano.suyo, huecosDeBloques(probable.colocacion, probable.titulares));
   const onceNuestro = sinChoqueDeNombres(onceNuestroDe(nuestros, entrada.aMano.nuestro, entrada.baseNuestra, entrada.fichas), onceSuyo);
   return {
-    duelos: separaSinPareja(mideDuelos(onceNuestro, onceSuyo, referencias), onceSuyo).conPareja,
+    duelos: separaSinPareja(mideDuelos(onceNuestro, onceSuyo, referencias), onceSuyo, probable.colocacion).conPareja,
     fuenteSuya: base.fuente,
     /* 14/12/2026 (2.ª vuelta, fútbol): los once suyos, con su nombre de Wyscout y el de la hoja, para nombrar al titular del carril. */
     suyosDelOnce: Object.values(onceSuyo)

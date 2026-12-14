@@ -21,7 +21,7 @@
 
 import Link from "next/link";
 import { useEnlaceClipOpta } from "@/hooks/useCortesOpta";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Database, FlaskConical, Info, Map as MapaIcono } from "lucide-react";
 
 import { AbpEquipoAEquipo } from "@/components/abp/AbpEquipoAEquipo";
@@ -797,6 +797,30 @@ export function NotaBasesBanda({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja
         {" "}Opta registra {saquesOpta} en {ctx?.partidos ?? hoja.jornadas} partidos y sólo mira el primer toque («llegan a {lado === "favor" ? "un compañero" : "uno de los suyos"}», {llegan}). Por eso no coinciden; las cifras de Opta sólo salen en «¿Y frente al rival?» y «¿Y frente a la categoría?».
       </p>
     </details>
+  );
+}
+
+/*
+| 14/12/2026 (jueces, tercera vuelta, análisis): las tarjetas de ABP a favor y
+| en contra decían «menos es mejor» sin decir frente a qué. Esta es la
+| referencia del grupo en Opta para una cifra: el Castilla, la mediana de los
+| equipos de su grupo y su puesto. Es otra fuente (Opta registra todos los
+| saques con su propia regla), por eso se dice. Sin dato, cadena vacía.
+*/
+export function useReferenciaGrupoAbp(lado: LadoDia) {
+  const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
+  const [equiposT, partidosT] = docs;
+  const ctx = useMemo(() => contextoDia(equiposT, partidosT, "abp", lado), [equiposT, partidosT, lado]);
+  return useCallback(
+    (clave: string, que?: string) => {
+      const l = ctx?.lineas.find((x) => x.m.clave === clave);
+      if (!l) return "";
+      const pos = l.grupo ?? l.categoria;
+      if (pos.mediana == null) return "";
+      const unidad = UNIDAD[l.m.modo];
+      return `Referencia Opta, ${que ?? l.m.nombre.toLowerCase()}${unidad ? ` ${unidad}` : ""}: el Castilla ${textoAbp(l.m, l.valor)}, mediana ${l.grupo ? "de su grupo" : "de la categoría"} ${textoAbp(l.m, pos.mediana)} (${pos.puesto}.º de ${pos.de}${l.m.mejorAlto === false ? "; 1.º, el que menos concede" : ""}).`;
+    },
+    [ctx],
   );
 }
 

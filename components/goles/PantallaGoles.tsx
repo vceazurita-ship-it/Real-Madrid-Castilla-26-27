@@ -118,6 +118,7 @@ function GraficaFranjas({
 }) {
   const totalF = filas.reduce((a, f) => a + f.gf, 0);
   const totalC = filas.reduce((a, f) => a + f.gc, 0);
+  const partidosBase = filas[0]?.partidos ?? 0;
   const max = Math.max(0.01, ...filas.flatMap((f) => [media(f.gf, f.partidos), media(f.gc, f.partidos), f.ligaPP, f.ligaContraPP]));
   const alto = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
   /*
@@ -145,7 +146,7 @@ function GraficaFranjas({
             <div
               className={`relative w-3/5 max-w-[34px] transition-[height] duration-500 ${aFavor ? "rounded-t" : "rounded-b"}`}
               style={{ height: alto(pp), backgroundColor: color, opacity: goles ? 1 : 0.25, minHeight: 2, ...(esTendencia ? { outline: `1.5px dashed ${tinta(0.7)}`, outlineOffset: 2 } : {}) }}
-              title={`${f.franja.nombre} · ${aFavor ? "a favor" : "en contra"}: ${goles} (${fmt(pp)} por partido; liga ${fmt(liga)})${esTendencia ? " · tendencia, menos de 5 goles" : ""}`}
+              title={`${f.franja.nombre} · ${aFavor ? "a favor" : "en contra"}: ${goles} de ${total} (${fmt(pp)} por partido; liga ${fmt(liga)})${esTendencia ? " · tendencia, menos de 5 goles" : ""}`}
             />
             {/* 20/11/2026 (jueces, ronda 5): el número va FUERA de la barra, como hermano y con la tinta del texto: dentro se medía «4 *» naranja sobre naranja (1,0). */}
             <span
@@ -153,10 +154,11 @@ function GraficaFranjas({
               style={{ [aFavor ? "bottom" : "top"]: `calc(${alto(pp)} + 2px)`, color: goles ? tinta(0.9) : tinta(0.55) }}
             >
               {/* 05/12/2026 (jueces, análisis): sin los «0» repetidos; la franja sin goles se queda en la raya de la liga. */}
+              {/* 14/12/2026 (jueces, tercera vuelta): «2* de 18» se leía como una fracción rara. Ahora «2 goles» (en el móvil, la cifra);
+                  la base («de 18») va en el título de cada mitad y la tendencia es el borde discontinuo, explicado en la leyenda. */}
               {goles || ""}
-              {goles && esTendencia ? "*" : ""}
-              {/* La base, junto a la cifra («4 de 18»), donde cabe. */}
-              {goles ? <span className="hidden font-normal text-white/50 sm:inline"> de {total}</span> : null}
+              {goles ? <span className="hidden font-normal text-white/55 sm:inline"> {goles === 1 ? "gol" : "goles"}</span> : null}
+              {goles && alVideo ? <span className="hidden text-[9px] sm:inline" aria-hidden> ▶</span> : null}
             </span>
             {alVideo && goles > 0 ? (
               <button
@@ -181,7 +183,7 @@ function GraficaFranjas({
   return (
     <div className="min-w-0">
       <p className="mb-5 text-[11px] uppercase tracking-[0.16em]" style={{ color: ORO }}>
-        Goles a favor
+        Goles a favor <span className="normal-case tracking-normal text-white/55">· {totalF} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}</span>
       </p>
       {fila(true)}
       <div className="my-1 flex gap-1 border-y border-white/10 py-1.5 sm:gap-2">
@@ -196,15 +198,15 @@ function GraficaFranjas({
       </div>
       {fila(false)}
       <p className="mt-5 text-[11px] uppercase tracking-[0.16em]" style={{ color: PEOR }}>
-        Goles en contra
+        Goles en contra <span className="normal-case tracking-normal text-white/55">· {totalC} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}</span>
       </p>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/60">
         <span>La altura es por partido; el número, los goles (sin número: ninguno).</span>
         {/* 20/11/2026 (ronda 4, marketing): qué son las columnas del añadido, en el gráfico. */}
         {hayDescuento ? <span>45+′ y 90+′: los goles en el tiempo añadido de cada parte.</span> : null}
-        {hayTendencia ? <span>* y borde discontinuo: tendencia, menos de 5 goles en ese tramo.</span> : null}
-        {alVideo ? <span>Pulsa una barra para ver esos goles en vídeo, arriba.</span> : null}
+        {hayTendencia ? <span>Borde discontinuo: tendencia, menos de 5 goles en ese tramo.</span> : null}
+        {alVideo ? <span>▶ Pulsa una barra para ver esos goles en vídeo, arriba.</span> : null}
         <span className="inline-flex items-center gap-1.5">
           <span className="w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.5) }} /> Lo que marca (o encaja) un equipo medio de la liga
         </span>

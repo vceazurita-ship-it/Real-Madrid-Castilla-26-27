@@ -182,18 +182,20 @@ export function BarraReparto({
   const pequenos = rotulosFuera
     ? tramos.flatMap((t, i) => {
         const inicio = tramos.slice(0, i).reduce((a, x) => a + x.n / total, 0);
-        return t.n / total < 0.035 ? [{ ...t, centro: (inicio + t.n / total / 2) * 100 }] : [];
+        /* 14/12/2026 (jueces, tercera vuelta, análisis): en la compacta, el tramo que sólo enseña su cifra («10») también lleva su nombre encima («Remate sin ocasión · 10 de 123 (8 %)»). */
+        return t.n / total < (compacta ? 0.1 : 0.035) ? [{ ...t, centro: (inicio + t.n / total / 2) * 100 }] : [];
       })
     : [];
   return (
     <div className="min-w-0">
       {pequenos.length ? (
-        <div className="relative mb-1 h-4" aria-hidden>
-          {pequenos.map((t) => (
+        /* Cada rótulo en su propia línea: dos tramos pequeños cercanos se pisaban. */
+        <div className="relative mb-1" style={{ height: `${pequenos.length}rem` }} aria-hidden>
+          {pequenos.map((t, i) => (
             <span
               key={t.clave}
-              className="absolute bottom-0 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold tabular-nums text-white/85"
-              style={t.centro < 50 ? { left: `max(0px, calc(${t.centro}% - 4px))` } : { right: `max(0px, calc(${100 - t.centro}% - 4px))` }}
+              className="absolute flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold tabular-nums text-white/85"
+              style={{ bottom: `${(pequenos.length - 1 - i)}rem`, ...(t.centro < 50 ? { left: `max(0px, calc(${t.centro}% - 4px))` } : { right: `max(0px, calc(${100 - t.centro}% - 4px))` }) }}
             >
               <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: t.color }} />
               {/* 27/11/2026 (jueces, ronda 11): con su % y, si son 3 o menos, «tendencia», como en la tarjeta de goles. */}
@@ -600,7 +602,8 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
                 {m.mejorAlto === true ? <span className="text-white/50"> · ▲ más es mejor</span> : m.mejorAlto === false ? <span className="text-white/50"> · ▼ menos es mejor</span> : null}
               </span>
               <span className="min-w-0 tabular-nums">
-                <span className="text-[13px] font-bold" style={{ color: juicio === "mejor" || juicio === "peor" ? color : "var(--rmcf-gold-ink)" }}>
+                {/* 14/12/2026 (jueces, tercera vuelta): una tendencia no lleva color de veredicto: cifra en tinta y punto hueco gris. */}
+                <span className="text-[13px] font-bold" style={{ color: juicio === "mejor" || juicio === "peor" ? color : juicio === "tendencia" ? "rgb(var(--rmcf-ink-rgb) / .8)" : "var(--rmcf-gold-ink)" }}>
                   {fmt(actual)}
                 </span>
                 {/* 27/11/2026 (jueces, ronda 11): la base del partido, en la misma línea que el valor («18,2 % (4 de 22)»). */}
@@ -637,7 +640,7 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
               <span className="absolute -bottom-1 -top-1 w-[2px] rounded-full" style={{ left: `${x(media)}%`, background: "rgb(var(--rmcf-ink-rgb) / .7)" }} />
               <span
                 className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
-                style={{ left: `${x(actual)}%`, background: juicio === "tendencia" ? "transparent" : color, borderColor: color }}
+                style={{ left: `${x(actual)}%`, background: juicio === "tendencia" ? "transparent" : color, borderColor: juicio === "tendencia" ? "rgb(var(--rmcf-ink-rgb) / .55)" : color }}
               />
             </div>
             {rango || base ? (
@@ -708,7 +711,8 @@ export function VisualAbp({
   /** `porPeligro` (27/11/2026): el titular del campo lo manda la zona de más peligro, no la de más volumen. */
   /** `titulo` (11/12/2026): un titular ya hecho por la pantalla (p. ej. envíos cruzados con ocupación); manda sobre el calculado. */
   /** `unaBase` y `pie` (14/12/2026): una sola base en el titular y el desglose debajo, en letra pequeña. */
-  mapa?: { pregunta: string; nodo: ReactNode; ambito?: AmbitoMapa; porPeligro?: boolean; titulo?: string; pie?: string; unaBase?: boolean } | null;
+  /** `sinTitular` (14/12/2026, tercera vuelta, saque de banda): el campo ya lleva su título; arriba sólo la pregunta y la fuente (el titular repetía la conclusión). */
+  mapa?: { pregunta: string; nodo: ReactNode; ambito?: AmbitoMapa; porPeligro?: boolean; titulo?: string; pie?: string; unaBase?: boolean; sinTitular?: boolean; pieDebajo?: boolean } | null;
   /** El bloque de la categoría (Opta). */
   liga?: ReactNode;
   ligaPregunta?: string;
@@ -764,11 +768,20 @@ export function VisualAbp({
     <div className="mt-5 min-w-0 space-y-4">
       {mapa ? (
         <Lamina>
-          <TituloConclusion pregunta={mapa.pregunta} fuente={fuente}>
-            {tituloMapa || `${total} ${total === 1 ? unidad.uno : unidad.varios} en el campo`}
-          </TituloConclusion>
-          {pieMapa ? <p className="-mt-2 mb-3 text-[12px] leading-snug text-white/65">{pieMapa}</p> : null}
+          {mapa.sinTitular ? (
+            <header className="mb-2 min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>
+              <p className="mt-0.5 text-[11px] text-white/45">{fuente}</p>
+            </header>
+          ) : (
+            <TituloConclusion pregunta={mapa.pregunta} fuente={fuente}>
+              {tituloMapa || `${total} ${total === 1 ? unidad.uno : unidad.varios} en el campo`}
+            </TituloConclusion>
+          )}
+          {/* 14/12/2026 (tercera vuelta): `pieDebajo`, la base en una sola línea bajo el mapa. */}
+          {pieMapa && !mapa.sinTitular && !mapa.pieDebajo ? <p className="-mt-2 mb-3 text-[12px] leading-snug text-white/65">{pieMapa}</p> : null}
           {mapa.nodo}
+          {pieMapa && !mapa.sinTitular && mapa.pieDebajo ? <p className="mt-3 border-t border-white/10 pt-2 text-[12px] leading-snug text-white/65">{pieMapa}</p> : null}
         </Lamina>
       ) : null}
       {acciones && accionesConComparativa && comparativa && tituloComparada ? (

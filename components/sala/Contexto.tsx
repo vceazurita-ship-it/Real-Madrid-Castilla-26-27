@@ -20,7 +20,10 @@
 
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
-import { NombreEquipo, Panel, S, useEscudoSala } from "@/components/sala/piezas";
+import Link from "next/link";
+import { useState } from "react";
+
+import { NombreEquipo, Panel, S, useEscudoSala, type EnlaceJugador } from "@/components/sala/piezas";
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
 import { ZONA_DUELO, alMinuto, duelosEnVivo, enElCampo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
@@ -49,6 +52,10 @@ export type Conclusion = {
   poca?: boolean;
   /** 14/12/2026 (marketing): la base («media de sus 5 últimos partidos de Opta»), que se dice una vez en el panel. */
   base?: string;
+  /** 14/12/2026 (3.ª vuelta, análisis y marketing): los jugadores que cita (para su ficha y su seguimiento). */
+  jugadores?: { lado: Lado; nombre: string }[];
+  /** Habla de ellos (su ataque o su tendencia): lleva a sus goles en vídeo. */
+  deEllos?: boolean;
 };
 
 /** Menos acciones que esto en un duelo de zona: tendencia. */
@@ -453,6 +460,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   if (!p.nuestro || t < 15) return [];
   /* 11/12/2026 (análisis): la base en cada línea, y «tendencia» si sale de menos de 3 partidos. */
   const base = nPrevios ? `media de sus ${nPrevios === 1 ? "último partido" : `${nPrevios} últimos partidos`} de Opta${nPrevios < 3 ? " · tendencia" : ""}` : "";
+  /* 14/12/2026 (3.ª vuelta): la misma base corta en cada tarjeta («5 últimos de Opta»). */
+  const baseCorta = nPrevios ? `${nPrevios === 1 ? "su último partido" : `${nPrevios} últimos`} de Opta${nPrevios < 3 ? " · tendencia" : ""}` : "";
   const nuestroN = nombreEquipoCorto((p.nuestro === "L" ? p.local : p.visitante).nombre);
   const rivalN = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
   const salida: (Conclusion & { peso: number })[] = [];
@@ -469,12 +478,16 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
       ancla: "sala-duelos",
       tono: d.cruzado.tono,
       peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0),
-      texto: o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`,
-      /* 14/12/2026 (2.ª vuelta, análisis): con pocas acciones, sin orden (es tendencia) y con la base en la misma línea. */
+      /* 14/12/2026 (3.ª vuelta, análisis): con pocas acciones la cifra no sostiene la frase: «Posible: …». */
+      texto: poca ? `Posible: ${(o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`).replace(/^./, (x) => x.toLowerCase())}` : o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`,
+      /* 14/12/2026 (2.ª vuelta, análisis): con pocas acciones, sin orden (es tendencia). */
       orden: poca ? undefined : o?.[1],
-      detalle: [o ? d.def.titulo : "", d.v.texto, poca && base ? base : ""].filter(Boolean).join(" · "),
+      /* 14/12/2026 (3.ª vuelta, análisis y marketing): una sola base por tarjeta, la misma en todas, en la línea de la cifra. */
+      detalle: [o ? d.def.titulo : "", d.v.texto, baseCorta].filter(Boolean).join(" · "),
       poca,
       base,
+      deEllos: d.def.zona === "defensa",
+      jugadores: d.quien ? [...d.quien.nuestros.map((n) => ({ lado: p.nuestro as Lado, nombre: n })), ...d.quien.suyos.map((n) => ({ lado: (p.nuestro === "L" ? "V" : "L") as Lado, nombre: n }))] : undefined,
     });
   }
   if (tend) {
@@ -502,7 +515,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
           /* 14/12/2026 (2.ª vuelta, fútbol): conclusión → orden, como el Duelo; la cifra, detrás. */
           texto: `${esNuestro ? nuestroN : rivalN}: ${ot[0]}`,
           orden: ot[1],
-          detalle: [`${f.que} ${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" · "),
+          deEllos: !esNuestro,
+          detalle: [`${f.que} ${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : "", baseCorta].filter(Boolean).join(" · "),
           base,
         });
       }
@@ -523,10 +537,14 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
     .sort((a, b) => ORDEN[a.de] - ORDEN[b.de] || Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
 }
 
-export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string }) {
+export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido = "", enlace, golesRivalHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string; /** 14/12/2026 (3.ª vuelta): ficha y seguimiento del jugador citado (por nombre). */ enlace?: EnlaceJugador; /** Los goles del rival en vídeo, con el equipo ya elegido. */ golesRivalHref?: string }) {
+  /* 14/12/2026 (3.ª vuelta, análisis y marketing a 390 px): dos tarjetas y «ver las demás». Antes del return (regla de los hooks). */
+  const [todas, setTodas] = useState(false);
   if (!lista.length && !cargando) return null;
-  /* 14/12/2026 (marketing): la base, una sola vez bajo el título (antes, repetida en cada tarjeta). */
+  /* 14/12/2026 (marketing): la base, una vez bajo el título; y desde la 3.ª vuelta, también la misma base corta en cada tarjeta. */
   const bases = [...new Set(lista.map((c) => c.base).filter((b): b is string => Boolean(b)))];
+  const rivalCorto = rival ? nombreEquipoCorto(rival) : "";
+  const enlaceCls = "text-[13px] font-semibold underline-offset-2 hover:underline";
   return (
     <Panel
       id="sala-mirada"
@@ -534,7 +552,7 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
       detalle={
         /* 11/12/2026 (fútbol: «el método ocupa cinco líneas en el móvil antes del primer dato»): una línea; la fórmula, al tocar «esperado» y en la ayuda. */
         <>
-          Naranja, a corregir; verde, a mantener; gris, tendencia (menos de {POCAS_ACCIONES} acciones). Cada línea lleva a su bloque.{bases.length ? ` «Suele» y «esperado»: ${bases.join("; ")}.` : ""}{" "}
+          Naranja, a corregir; verde, a mantener; gris, tendencia (menos de {POCAS_ACCIONES} acciones: «posible»). Cada línea lleva a su bloque.{bases.length ? ` «Suele» y «esperado»: ${bases.join("; ")}.` : ""}{" "}
           <abbr title="Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques." className="cursor-help underline decoration-dotted underline-offset-2">
             ¿Qué es «esperado»?
           </abbr>
@@ -544,9 +562,12 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
       {!lista.length ? (
         <p className="text-[14px]" style={{ color: S.tenue }}>Cruzando el plan, los duelos y los partidos previos…</p>
       ) : (
+        <>
         <ul className="grid gap-1.5 md:grid-cols-2">
-          {lista.map((c, i) => (
-            <li key={i} className="min-w-0 rounded-xl" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.poca ? S.tenue : c.tono === "bien" ? BIEN : MAL}` }}>
+          {lista.map((c, i) => {
+            const fichas = (c.jugadores ?? []).map((j) => ({ ...j, e: enlace?.(j.lado, j.nombre) ?? null })).filter((j) => j.e);
+            return (
+            <li key={i} className={`min-w-0 rounded-xl ${i >= 2 && !todas ? "hidden md:block" : ""}`} style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.poca ? S.tenue : c.tono === "bien" ? BIEN : MAL}` }}>
               <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
                 <span className="mr-1.5 text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
                 {c.poca && (
@@ -559,28 +580,54 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
                 {/* 11/12/2026 (análisis): la cifra y su base en cada línea, también en el móvil. */}
                 {c.detalle && <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>{c.detalle}</span>}
               </a>
-              <span className="flex flex-wrap gap-x-3 px-3 pb-2">
+              <span className="flex flex-wrap gap-x-3 gap-y-0.5 px-3 pb-2">
                 {c.de === "Duelo" && planHref ? (
-                  <a href={planHref} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
+                  <a href={planHref} className={enlaceCls} style={{ color: S.oro }}>
                     Plan de partido ›
                   </a>
                 ) : null}
                 {/* 14/12/2026 (marketing): la tendencia también dice adónde lleva. */}
                 {c.de === "Tendencia" ? (
-                  <a href={`#${c.ancla}`} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
+                  <a href={`#${c.ancla}`} className={enlaceCls} style={{ color: S.oro }}>
                     Ver la tendencia del partido ›
                   </a>
                 ) : null}
+                {/* 14/12/2026 (3.ª vuelta, análisis y marketing): la ficha y el seguimiento de los jugadores que cita, por nombre. */}
+                {fichas.map((j) => (
+                  <span key={`${j.lado}${j.nombre}`} className="inline-flex flex-wrap gap-x-1.5">
+                    <Link href={j.e!.ficha} className={enlaceCls} style={{ color: S.oro }}>
+                      Ficha de {j.nombre} ›
+                    </Link>
+                    {j.e!.seguimiento ? (
+                      <Link href={j.e!.seguimiento} className={enlaceCls} style={{ color: S.suave }}>
+                        seguimiento
+                      </Link>
+                    ) : null}
+                  </span>
+                ))}
+                {/* 14/12/2026 (3.ª vuelta, análisis): las tarjetas que hablan de ellos llevan a sus goles en vídeo, con el equipo ya elegido. */}
+                {c.deEllos && golesRivalHref ? (
+                  <Link href={golesRivalHref} className={enlaceCls} style={{ color: S.oro }}>
+                    Goles de {rivalCorto} en vídeo ›
+                  </Link>
+                ) : null}
                 {/* 14/12/2026 (2.ª vuelta, análisis): los goles del partido en vídeo, en el pop-up de siempre. */}
                 {i === 0 && rival && partido ? (
-                  <BotonGolesEnVideo equipo={rival} lado="favor" partido={partido} className="text-[13px] font-semibold underline-offset-2 hover:underline">
+                  <BotonGolesEnVideo equipo={rival} lado="favor" partido={partido} className={enlaceCls}>
                     <span style={{ color: S.oro }}>▶ Los goles del partido en vídeo</span>
                   </BotonGolesEnVideo>
                 ) : null}
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
+        {lista.length > 2 && (
+          <button type="button" onClick={() => setTodas((v) => !v)} aria-expanded={todas} className="mt-2 inline-flex min-h-[32px] items-center rounded-full px-3 py-1 text-[13px] font-semibold md:hidden" style={{ border: `1px solid ${S.borde}`, color: S.texto }}>
+            {todas ? "Ver sólo las dos primeras" : `Ver las demás (${lista.length - 2})`}
+          </button>
+        )}
+        </>
       )}
     </Panel>
   );

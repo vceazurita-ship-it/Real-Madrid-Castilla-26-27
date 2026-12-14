@@ -129,6 +129,10 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Las cifras de cada fila en el móvil", es: "En pantallas estrechas, Defensa, Seguridad con balón y Progresión bajan a su propia línea, cada una en su celda con la inicial del bloque y su percentil (0-100). En pantalla ancha, barra y cifra." },
+          { que: "La constelación en el móvil", es: "Bajo el resumen sale la conclusión de la constelación (quién está en P75 o más en los dos ejes a la vez, o el que más se acerca). «Ver la constelación» abre el gráfico." },
+          { que: "La ficha", es: "En el móvil sube desde abajo como hoja (Cerrar o Esc). Orden: anillo y bloques, radiografía con sus bases, «Qué hacemos con él» y el botón principal «Comparar con» nuestro jugador del mismo puesto. Enlaces siempre con el jugador elegido: del Castilla, ficha y seguimiento; de un rival, su informe individual y el ABP de su equipo; fuera de Primera RFEF, la comparativa de su liga y su ficha en el Buscador." },
+          { que: "Cómo se lee la lista", es: "Arriba sólo la línea de pocos comparables por liga (menos de 25: orientativo). «Tendencia», el asterisco y ×N, dentro de «Cómo se lee»." },
           { que: "Filas", es: "Sin la pastilla «n»; un «*» marca el percentil orientativo (menos de 25 comparables), explicado en la leyenda de arriba. En estrecho, cada bloque es una cifra a ancho fijo con su color." },
           { que: "Constelación", es: "Leyenda del tamaño del punto (índice 0-100) y más contraste en los puntos no destacados; la cabecera deja sitio al menú ⋮." },
           { que: "Ficha", es: "El enlace junto a «Compararlo con nuestro…» dice «Ficha de [jugador del Castilla]»; los de otras ligas abren la Comparativa de ligas con su liga y su equipo ya elegidos." },
@@ -829,6 +833,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Rótulos de la barra de cómo acaban", es: "Los tramos pequeños (gol, remate sin ocasión) llevan encima su nombre, su base y su % («Remate sin ocasión · 10 de 123 (8 %)»), cada uno en su línea." },
+          { que: "Base de la conclusión", es: "Cuántas acciones son del tipo citado y cuántas del resto, y si suman las de la barra (todas con el dato apuntado) o cuántas no lo tienen." },
+          { que: "Referencia del grupo en «Goles esperados cada 100 lanzamientos»", es: "Bajo la tarjeta, de Opta y por partido: goles esperados a balón parado del Castilla, mediana de su grupo y su puesto. Es otra fuente (Opta) y otra unidad; sirve para saber si estamos arriba o abajo." },
+          { que: "Ver vídeo · minuto", es: "En «Acción a acción», la acción sin su corte se abre con el vídeo de Opta de ese minuto del partido (de 5 s antes del minuto a 30 s después). Sólo sale si el vídeo del partido está vigente." },
+          { que: "Crear tarea", es: "Con «Qué entrenar y microciclo» encendido, bajo la conclusión: abre el microciclo con la tarea del aspecto citado (p. ej. córner directo ofensivo) ya creada en la semana." },
           { que: "Conclusión sin tarea", es: "Si la lectura no trae tarea, el titular cierra con la zona de donde más gol u ocasión sale y su base («→ cargar el segundo palo en el córner (9 de las 17 en gol u ocasión que caen en zona)»). La suma «Gol u ocasión: a de n · con remate…» pasa a las lecturas plegadas." },
           { que: "¿Dónde cae?: una sola base", es: "El titular dice lo que recibe la zona que manda (acciones que caen en ella de las que caen en las cuatro zonas) y la orden; debajo, el desglose: de las que acaban en gol u ocasión, cuántas caen en las zonas y cuántas en esa." },
           { que: "El último partido y ¿Es lo de siempre?", es: "Una sola tarjeta: la lista acción a acción y, debajo, el partido frente a la media de las jornadas anteriores. El título dice «con su vídeo» sólo si las acciones tienen corte." },
@@ -1188,6 +1197,10 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Referencia del grupo en las tarjetas", es: "De Opta: remates de córner que concede, ocasiones a balón parado concedidas y goles encajados a balón parado; el Castilla, la mediana de su grupo y su puesto (1.º, el que menos concede). Goles esperados concedidos no la lleva: Opta no da esa cifra." },
+          { que: "Base de «¿Dónde nos cae?»", es: "Una sola línea bajo el mapa: acciones del rival, cuántas caen en las cuatro zonas del área (y las que no: corto, barrera o sin zona), en cuántas está apuntada la ocupación y dónde caen las de gol u ocasión." },
+          { que: "Conclusión de goles", es: "«Córner: 3 de los 4 goles (en N acciones de córner)»; con menos de 5 goles, empieza por «Tendencia»." },
+          { que: "Acción a acción", es: "Cada acción del rival con «Ver vídeo · minuto» (vídeo de Opta de ese minuto) si no tiene corte, junto a «Cómo lo defendimos, en la pizarra»; debajo, «La ficha de <rival> →» abre /rivals con el equipo elegido." },
           { que: "¿Dónde nos cae?: envíos y ocupación", es: "Si la zona de donde más gol u ocasión suya nace es también la que defendemos con menos gente (media de jugadores nuestros por acción con la estructura apuntada), el titular lo dice con una base y la orden («meter un hombre más en el primer palo»); el desglose del peligro va debajo." },
           { que: "Quién marca a quién y su balón parado", es: "En la tarjeta del próximo rival, «Quién marca a quién» abre la lámina del córner defensivo de la Pizarra ABP. Bajo las acciones del partido, «El balón parado de {rival}» abre su ABP." },
           { que: "¿Y frente al rival? defensivo", es: "Con un rival, el titular cruza nuestro ABP defensivo con su ABP ofensivo (Opta, la misma métrica de cada lado, con su puesto en el grupo) y dice de qué partidos sale cada cifra; la comparación de lo que concede cada uno va como segunda línea. Cada barra lleva una frase de lectura." },
@@ -1367,6 +1380,9 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "¿Cómo acaban? · N saques del vídeo", es: "La base del bloque es la hoja: los saques etiquetados en el vídeo y cómo acaba la jugada. Las cifras de Opta (que registra todos los saques y sólo mira el primer toque) van en «¿Y frente al rival?» y «¿Y frente a la categoría?», con una frase que explica por qué no coinciden." },
+          { que: "Saques de una zona con su vídeo", es: "Al pulsar un disco o una flecha del mapa (o «Ver los saques de … con su vídeo» de la conclusión), bajo el mapa sale la lista de esos saques (jornada, rival, minuto, perfil y desenlace), cada uno con su vídeo y «ver seguidas». Otra vez sobre el disco, se quita." },
+          { que: "Tendencia en «¿Es lo de siempre?»", es: "Una fila con poca muestra no lleva color de mejor/peor: cifra en tinta, punto hueco gris y la palabra «tendencia»." },
           { que: "Lecturas con pocos saques", es: "Con menos de 25 saques la lectura abre con «Tendencia (a de n) ·», sin superlativo ni orden, y va atenuada." },
           { que: "Nuestro tercio en el mapa", es: "La etiqueta dorada «nuestro tercio · a/n · %» se pulsa y filtra la página por ese tercio (las dos bandas); otra vez, lo quita." },
           { que: "¿Y frente al rival?, frase por barra", es: "Bajo cada barra, quién sale mejor y si el Castilla está por encima o por debajo de la media del grupo; en lo que es estilo, más o menos que el rival." },
@@ -1519,6 +1535,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Saques de una zona con su vídeo", es: "Igual que en banda a favor: al pulsar un disco, la lista de esos saques del rival con su vídeo bajo el mapa." },
           { que: "¿Y frente al rival? defensivo", es: "Con un rival, el titular pone nuestra cifra defensiva (saques rivales que llegan a uno de los suyos, menos es mejor) junto a la ofensiva del rival (sus saques que llegan a un compañero), cada una con su puesto entre los 20 del grupo y de qué partidos sale. «→ salto al receptor» sólo con «Qué entrenar y microciclo» encendido." },
           { que: "Lecturas con pocos saques y nuestro tercio", es: "Con menos de 25 saques, «Tendencia (a de n) ·» y atenuada. La etiqueta «nuestro tercio» del mapa filtra la página por ese tercio." },
           { que: "Titular de «¿Es lo de siempre?» (14/12/2026)", es: "Sólo cita una cifra que se ve (si la tendencia está en «N cifras más», esa fila sale a la vista). Los recuentos llevan su base y su unidad («transiciones tras robo, 3 de 6 robos, frente a 1,1 de media por partido») y el umbral se dice en saques («Con menos de 25 saques»)" },
@@ -1662,6 +1679,12 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Minutos de la semana", es: "Con la semana sin minutos: «0′ planificados de 60-67′», una barra con la marca del mínimo y cuántas tareas están puestas sin minutos (no suman). Base: 90-100′ en 6 días de sesión (cuerpo técnico) × días de sesión / 6." },
+          { que: "Pie de cada día", es: "Los minutos de ABP del día; con 0, «0′» y, si tiene tareas, «N tareas sin minutos»." },
+          { que: "Criterio propuesto", es: "En la ficha sin criterio de éxito, el criterio propuesto escrito y un solo botón, «Aceptar criterio propuesto». «Falta intensidad» sale aparte si falta." },
+          { que: "En las fichas", es: "Línea fija sobre la semana: OFENSIVO / DEFENSIVO = el lado, CAMPO = en el campo, HOJA = viene del registro de tareas, borde ámbar = falta intensidad o criterio. El resto de siglas y la carga, en «Más siglas y la carga»." },
+          { que: "Del rival: <nombre>", es: "Un solo botón que despliega su balón parado, sus goles en vídeo, cómo le marcan, sus goles y el plan de partido." },
+          { que: "Llegar con una tarea", es: "Desde «Crear tarea» de ABP a favor, en contra o banda, la tarea de ese aspecto y lado se abre ya creada en el primer día de sesión; se guarda con el editor, como siempre." },
           { que: "Carencias de la revisión (14/12/2026)", es: "Sólo es «carencia sin tarea» lo que acaba en peligro en un 15 % o más (ajustado por muestra), con su cifra en el título y «tendencia» si hay menos de 25 acciones. Lo que se repite mucho y casi nunca hace daño va en «Sin tarea, sin urgencia» con su base («7 de 208, 3 %»)" },
           { que: "«Aceptar criterio propuesto» en la ficha (14/12/2026)", es: "En las tareas sin criterio de éxito, un toque pone el criterio que propone el editor para sus aspectos, lados y medio, sin abrir la tarea" },
           { que: "Escudo del rival en la cabecera (14/12/2026)", es: "El de la Pizarra ABP; si el nombre del calendario no cruza, se busca por la fila de la hoja RIVALES" },
@@ -2819,6 +2842,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (12/12/2026): ¿su 9 baja a recibir?",
         filas: [
+          { que: "Su once en su dibujo", es: "En el campo, cada titular del once probable del rival va al sitio de su bloque en el campograma de Ficha del rival (p. ej. 3-4-3: tres centrales, dos carrileros, doble pivote y tres arriba). Lo cambiado a mano aquí va en su hueco." },
+          { que: "Emparejar por zona", es: "Cada duelo empareja por zona: el tercer central de una línea de tres con nuestro delantero; el segundo punta con nuestros centrales. El hueco nuestro que su dibujo no tiene (la mediapunta en un 3-4-3) se queda sin duelo. Si su bloque es de la familia del hueco, está en su sitio aunque la hoja diga otra cosa. La misma cuenta en el Plan y el informe." },
+          { que: "Minutaje del duelo", es: "«−25 · Joan 1085′ y Mario Rivas 1027′ frente a Juárez 472′ (Wyscout)»: la cifra del momento que decide y los minutos de cada uno esta temporada en Wyscout, en Qué hacemos, en las dos cajas y en la lista del móvil." },
+          { que: "Fuera de la lectura", es: "El motivo de cada duelo sin cifra: quién no llega a 90′ en Wyscout, o que ningún enfrentamiento de ese cruce tiene dato de los dos." },
+          { que: "Centro del campo", es: "Bajo el campo, la cifra del doble pivote y quién gana; cómo se lee, plegado." },
           { que: "Recuento", es: "«6 duelos: 1 para vigilar, 4 parejos, 1 con pocos minutos (tendencia)», igual que el Plan; «el duelo que más pesa» en singular." },
           { que: "Minutos junto a la cifra", es: "Cada duelo de «Qué hacemos» y de la lista del móvil lleva los minutos de Wyscout de los dos lados en la misma línea que la cifra." },
           { que: "Campo sin solapes", es: "Si una ficha suya queda a menos de 44 px de una nuestra, se aparta en vertical; los nombres prueban más sitios antes de pisarse." },
@@ -3012,6 +3040,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (12/12/2026): dónde roba cada uno, por tramos",
         filas: [
+          { que: "Balón parado · todas las acciones", es: "Bajo «Balón parado y transiciones», una fila por córner, falta lateral, falta directa, penalti y saque de banda largo, a favor y en contra, del evento a evento de Opta del tramo que se mira: dónde cae el envío, de quién es el primer contacto y el desenlace (gol o remate del que saca en 10 s, «despejado» o «nada»). La columna sin dato no sale; «▶ Opta» abre el corte. Al pie, el ABP del rival." },
+          { que: "Cabecera del marcador", es: "Marcador, titular y escalera del xG; el xG sale una vez. Cambios y tarjetas están en la línea de tiempo y cada marca se toca para ver minuto, jugador y su ficha." },
+          { que: "En una mirada", es: "Cada tarjeta lleva la conclusión → la orden y la cifra con una sola base («N últimos de Opta»). Un duelo con menos de 15 acciones sale en gris como «Posible: …» y sin orden. Enlaces a la ficha y el seguimiento del jugador citado y a los goles del rival en vídeo. En el móvil, dos tarjetas y «Ver las demás»." },
+          { que: "Lo que pasó", es: "Cada aviso con la forma conclusión → orden; la cifra, debajo en gris, y la muestra corta marcada como «tendencia». En los partidos del Castilla, el aviso sin orden no sale." },
+          { que: "Qué tocamos", es: "La orden de ataque cita su métrica (secuencias 3+ al último cuarto) con lo que suele y su base. Tarea, qué contar y objetivo sólo con «Qué entrenar y microciclo» encendido." },
           { que: "▶ Ver el gol", es: "Cada gol del xG acumulado abre su corte de Opta; si aún no está cortado, el pop-up con los goles de ese partido. Si no hay vídeo, no sale." },
           { que: "Tendencia con orden", es: "Cada línea de tendencia es «conclusión → orden» y la cifra va detrás; si la métrica no tiene orden, la línea no sale." },
           { que: "Duelos con pocas acciones", es: "Con menos de 15 acciones: etiqueta «tendencia», sin orden y con la base (sus últimos partidos de Opta) en la misma línea." },
@@ -3412,6 +3445,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (05/12/2026): familias de estilo y cómo nos va contra cada una",
         filas: [
+          { que: "Enlaces en las tarjetas de líder", es: "Cada tarjeta de «Qué equipos destacan» lleva Ficha, Goles, ABP y Plan con el equipo ya elegido (los del otro grupo, sus jugadores en el scout)." },
+          { que: "Métricas de dos fuentes", es: "Cuando una métrica sale en Wyscout y en Opta, el nombre va en su línea y debajo cada cifra con su percentil y su fuente (Wyscout u Opta)." },
+          { que: "PPDA", es: "Pases que deja dar el rival antes de presionar; menos es mejor (el percentil ya va invertido)." },
+          { que: "Mapa de estilos", es: "Las dos notas de cada equipo salen al pasar el ratón por su punto; las rayas discontinuas son la media de cada eje. La frase de debajo dice si los dos comportamientos suelen ir juntos (correlación de Pearson, al pasar el ratón)." },
+          { que: "Cómo nos va contra la familia", es: "Puntos totales y partidos del Castilla contra los rivales de su familia («0 puntos en 2 partidos»), de los Team Stats de Wyscout de esta temporada." },
           { que: "A un toque en la huella", es: "Columna final: Ficha, Goles, ABP y Plan con el equipo elegido (nuestro grupo); del otro grupo, sus jugadores en el scout." },
           { que: "Leyenda y nota de la huella", es: "Leyenda 0 bajo · 100 alto encima de la tabla; la nota larga, en una línea y el detalle al pasar el ratón. En el móvil, aviso y fundido de que hay más columnas." },
           { que: "Métricas de las tarjetas", es: "«% de …» delante; la misma métrica de Opta y de Wyscout en una sola fila con las dos fuentes; los rótulos bajan de línea enteros; un decimal desde 1." },
@@ -3804,6 +3842,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Mapa de la liga sin solapes", es: "Los escudos que caerían encima de otro se separan lo justo; el sitio real del equipo es el punto pequeño unido al escudo con una raya fina." },
+          { que: "Lista de goles en vídeo", es: "Una sola lista por tipo (en juego, balón parado, penalti): cada fila con ▶, minuto, quién marca, partido y fecha; tocarla pone ese gol en el vídeo." },
+          { que: "Franjas: goles del tramo", es: "Encima de cada barra, los goles del tramo; la base (goles y partidos) va en el título de cada mitad. Borde discontinuo: tendencia, menos de 5 goles. Tocar una barra pone esos goles en el vídeo." },
+          { que: "Base del campo", es: "Opta, partidos con remates (sin goles en propia puerta). Las franjas y la liga cuentan todos los partidos jugados (BeSoccer y Opta): puede haber uno más." },
+          { que: "Qué entrenamos (con el interruptor encendido)", es: "Si 3 de cada 4 goles (con 4 o más) llegan desde dentro del área: tarea de centros y segundas jugadas; objetivo, bajar de los remates dentro del área por partido de ahora." },
           { que: "Selector de equipo", es: "Fichas con escudo y nombre corto; el Castilla y el próximo rival, primero." },
           { que: "Por zonas", es: "Conmutador junto al campo: goles por zona del remate (área pequeña, área por el centro, por un lado, fuera del área) con recuento y porcentaje, coordenadas de Opta." },
           { que: "Goles por tipo", es: "Bajo el vídeo, los goles en juego, a balón parado y de penalti, cada uno con ▶ y su minuto: pulsarlo lo pone en el vídeo." },
@@ -4327,6 +4370,12 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [
+          { que: "Su once en su dibujo", es: "En el tablero de los onces, el rival se pinta en su dibujo (el elegido en Ficha del rival o el más usado en Wyscout): cada titular, en el bloque que le da el campograma de Ficha del rival (lo puesto a mano manda), llevado a su mitad del campo y en espejo. Dos en el mismo bloque se abren a lo ancho; quien no tiene bloque queda en el hueco de nuestro 4-2-3-1. El tablero de la semana se rehízo una vez con este dibujo (con «Deshacer»)." },
+          { que: "Así salen (escena de los onces)", es: "La nota de la escena «Onces · rival» es una frase sin cifras con los nombres de su once probable por líneas (atrás, carrileros, medio, por dentro, por fuera y arriba). Con menos de nueve colocados no se escribe. La orden sobre lo suyo sólo entra si se conoce su once probable." },
+          { que: "Barra en dos niveles", es: "A la vista: Propio, Rival, Balón, Reproducir y Exportar. En «Más»: más fichas, dibujo, por voz, escena, vista y los dorsales del rival (estos salen solos si aún no hay ninguna ficha suya en el campo)." },
+          { que: "Atajos y ayuda", es: "Qué hace la herramienta elegida, cómo animar y presentar, y los atajos de teclado, plegados tras «Atajos y ayuda»." },
+          { que: "Ficha rival elegida", es: "Al tocar una ficha del rival: «Su ficha y vídeo» y «Su balón parado», con él o su equipo ya elegido. En la cabecera, jornada, día y lugar del próximo partido y «Plan de partido» con el rival elegido." },
+          { que: "Sin once o sin rival", es: "Si al tablero de los onces le falta nuestro once o el suyo, un aviso dice de dónde sale cada uno (Valoraciones; once probable de Ficha del rival) y que se pone con «Rellenar otra vez», plegado en «Onces de la semana»." },
           { que: "Qué se cuenta de cada escena", es: "Una frase de vestuario sin cifras: la orden del duelo o de lo suyo que hay que parar (con el titular del once probable). Las escenas generadas con la cifra antigua y sin tocar se ponen al día al abrir; las escritas a mano no se tocan. El cuadro crece con el texto." },
           { que: "Cabecera", es: "Escudo del rival junto al nombre de la pizarra." },
           { que: "Pizarra en blanco", es: "Sin fichas ni dibujos, una línea dice cómo poner fichas o abrir «Once 4-2-3-1»." },
@@ -4430,6 +4479,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Vídeos enteros de jugador", es: "Plegados en una fila «N vídeos enteros de jugador · ver» cuando hay cortes de partido; la numeración y el orden de exportación no cambian. En «Quién» y «Categoría», el nombre del clip en texto." },
+          { que: "Seguim.", es: "En cada corte de un jugador nuestro, junto a su ficha, el enlace a su seguimiento." },
+          { que: "Lo ya hecho", es: "Primero los vídeos con cortes, del último corte al primero; el rótulo dice cuántos tienen cortes de cuántos hay." },
+          { que: "Reabrir el último vídeo", es: "Sin vídeo abierto y con cortes en la sesión, la franja negra abre el vídeo del último corte; «Elegir otro» baja al panel «El vídeo»." },
+          { que: "A un toque con un rival ya jugado", es: "Delante, el análisis de ese partido (Análisis de datos con el rival) y sus robos, pérdidas y faltas." },
           { que: "Recuento de cortes", es: "Una sola frase en la barra de arriba, el marcador y la lista: «N cortes · X de partido, Y vídeos enteros de jugador»." },
           { que: "Vídeos enteros en la lista", es: "La columna de categoría dice «Vídeo entero de jugador» en vez de quedar vacía." },
           { que: "A un toque", es: "Robos, Pérdidas y Faltas del partido siempre (con «(Opta)» si no está etiquetado), el análisis del partido (post) y la ficha del rival." },
@@ -4583,6 +4637,11 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Elegir rival", es: "En el ordenador, un solo selector «Ir a rival…» con próximos y jugados por grupos; de la tira sólo quedan el próximo y el elegido. En el móvil, «Cambiar equipo»." },
+          { que: "Campograma con once probable", es: "Cada bloque con titular pinta sólo al titular; los suplentes de ese puesto están en «+N ▾» junto a la chapa, que sigue contando a todos. Los tres centrales de una línea de tres (3-4-3, 3-5-2, 5-3-2) van a la misma altura." },
+          { que: "Fuera de tu once probable", es: "En Caras nuevas, quien jugó en dos de cada tres de sus 12 últimos partidos de Opta con la mitad o más de los minutos y no está en el once probable marcado: «X, 877′ en 10 de sus 12 últimos partidos (Opta)». Caras nuevas lleva «tendencia»: son sus 2 últimos." },
+          { que: "Quién crea la amenaza", es: "Base única: «Opta, sus últimos N partidos» (los leídos con evento a evento)." },
+          { que: "Barra del campograma", es: "A la vista: el dibujo, cuántos titulares probables (como dato) e Informe; «Usar el … (el que más repite)», sugerir el once y lo que se descarga, en «Más»." },
           { que: "Ya jugados", es: "Plegados tras el botón «Ya jugados (n)»; el selector «Ir a rival…» los lleva también." },
           { que: "Dónde nos hacen daño", es: "El punto de centros sólo nombra a un titular de su once probable (el de Duelos); si ninguno pone el 10 %, nombra la banda." },
           { que: "Cómo llega", es: "«En su campo / Lejos de casa» con 8 partidos o menos lleva «tendencia»; la clasificación dice «mediana 21-21»." },
@@ -5967,6 +6026,9 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "N de M con cifra · K se sostienen", es: "En la cabecera y en el menú de bloques: de los principios del apartado, cuántos tienen cifra de partido (Wyscout) y cuántos de ésos se sostienen (mayoría de partidos del lado bueno de la mediana de los equipos del grupo y los 3 últimos aguantan)." },
+          { que: "Quién más pesa", es: "Bajo cada cifra de equipo, los tres jugadores de la plantilla con más valor en la misma métrica por jugador (Wyscout, liga, 450′ o más, sin porteros), con enlace a su ficha y a su seguimiento. Sólo sale si la métrica tiene equivalente por jugador." },
+          { que: "Otros principios, sin cifra de partido", es: "Los principios del bloque que Wyscout no mide: no llevan gráfico ni veredicto y enlazan a verlos dibujados en el campo." },
           { que: "N de M se sostienen", es: "De los principios con cifra (Wyscout, liga), cuántos tienen la mayoría de partidos del lado bueno de la mediana y no fallan en 2 de los 3 últimos; en la cabecera y por bloque." },
           { que: "Otros principios", es: "Los que no tienen cifra, en tarjetas compactas con enlace a verlos en el campo." },
           { que: "Quién lo ejecuta mejor", es: "Bajo cada cifra, a Perfil por puesto con el puesto elegido." },
@@ -6296,6 +6358,8 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Cómo funciona", es: "Una línea plegada con «Ver cómo funciona»; al pulsarla salen los tres pasos (lanzar, apostar a favor o en contra, veredicto el día señalado)." },
+          { que: "Bloques largos del resto", es: "En un bloque de tres o más apuestas (p. ej. «Fin de liga»), la primera sale entera con su reparto y «Si se cumple…»; las demás, en una línea con titular y barra (verde a favor, rojo en contra), y se abren al pulsar." },
           { que: "Bloques abiertos", es: "Se abren el primero por fecha y el que más apuestas junta, con titular y reparto." },
           { que: "Acción en cada tarjeta", es: "Sin sesión, «Entrar para apostar» o «Entrar para dar el veredicto»; con sesión, sus botones." },
           { que: "Leyenda de las barras (14/12/2026)", es: "Verde, a favor; rojo, en contra; quien la lanza cuenta a favor. Quién puede apostar lo dice la entradilla." },
@@ -7664,6 +7728,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Portada del documento", es: "Cada valor con sus votos sobre los 32 del recuento; los votos afines que la plantilla escribió aparte (Amistad, Valentía / Pasión) no salen en la portada: se explican una vez bajo el gráfico y en la diapositiva de ese valor." },
           { que: "Nombre del valor", es: "Abre sus conductas; el seguimiento, una vez arriba." },
           { que: "Votos que no suman", es: "Asterisco y una nota bajo el gráfico con cuántos y por qué no entran." },
           { que: "Ver el documento", es: "Bajo Proyectar y Exportar, con la portada en miniatura; cada diapositiva a pantalla completa." },
@@ -8594,6 +8659,9 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Conclusión de arriba", es: "Este partido frente a la media de la temporada: cometidas (menos es mejor) y recibidas (más es mejor, nos dan balón parado); «tendencia» con menos de 15 faltas de un lado." },
+          { que: "Tarjeta del partido", es: "Cometidas y recibidas del partido, con el marcador, casa o fuera y el total de faltas." },
+          { que: "Lista en el móvil", es: "Bajo el campo, cada falta (minuto, a favor o en contra, jugador y zona); tocarla abre su vídeo, Hudl y, si es nuestra, la ficha de quien la comete." },
           { que: "Contexto arriba", es: "Dos cifras grandes: este partido (cometidas · recibidas) y la temporada por partido, cada una con su base." },
           { que: "Partido frente a rival", es: "La línea de alarma dice «J16 frente a los anteriores»; antes de «¿Y frente al rival?», un rótulo aclara que es la temporada frente al rival (Opta)." },
           { que: "Barras frente a los anteriores", es: "En Visual, plegadas y sólo las cifras con veredicto; las de estilo, en Detalle." },
@@ -8789,6 +8857,9 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Cifra grande", es: "La zona donde más robamos en el partido, con su base, y al lado el mismo porcentaje en los otros partidos de la temporada." },
+          { que: "Robos en campo rival", es: "Más es mejor: los de este partido frente a la media por partido de los anteriores (la misma cuenta que «frente a los anteriores»)." },
+          { que: "Lista de la casilla", es: "Al tocar una casilla del campo, debajo salen sus robos (minuto, jugador, cómo sale y ▶); cada fila abre su vídeo, Hudl y su fila." },
           { que: "Titular del campo", es: "La población (partido elegido o temporada) y la base en la cifra grande: «15 de 32 robos en medio campo · 46,9 %», la referencia de los otros partidos y, con un partido, aviso de tendencia." },
           { que: "Frente a los anteriores", es: "En Visual, plegado (se abre con un toque)." },
           { que: "El que más roba", es: "El enlace lleva a su ficha con el jugador ya elegido." },
@@ -8912,6 +8983,9 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): el partido y su lectura",
         filas: [
+          { que: "Cifra grande", es: "La zona donde más perdemos en el partido, con su base, y al lado el mismo porcentaje en los otros partidos." },
+          { que: "Pérdidas en nuestro campo", es: "Menos es mejor: las de este partido frente a la media por partido de los anteriores; la misma cuenta que Análisis de datos." },
+          { que: "Lista de la casilla", es: "Al tocar una casilla del campo, debajo salen sus pérdidas (minuto, jugador, qué hace el rival y ▶); cada fila abre su vídeo, Hudl y su fila." },
           { que: "Titular del campo", es: "Población y base en la cifra grande («38 de 81 pérdidas en campo rival · 46,9 %») y, aparte, «En nuestro campo, menos es mejor: 21 de 81 (25,9 %)», la misma cuenta que Análisis de datos." },
           { que: "Frente a los anteriores", es: "En Visual, plegado; el que más pierde enlaza a su ficha." },
           { que: "Rótulo de la métrica de la semana", es: "«Algo peor, dentro de lo normal» si la más justa queda del lado malo de la media pero dentro de lo que hicimos en los partidos anteriores; «Sin alarma esta semana» si no. Hay alarma cuando se sale de ese margen." },
@@ -9475,6 +9549,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "Jugadores fuera de la comparación", es: "Al final de la fila, en chip apagado y con sus minutos: los que no llegan a 450′ de liga y por eso no entran en las cifras del puesto." },
           { que: "Orden", es: "Primero los contenidos con más jugadores por debajo de la mediana; luego el resto, los de sólo tendencia y los que no se miden." },
           { que: "Ver sólo los que fallan", es: "Deja los contenidos con algún jugador por debajo de la mediana." },
           { que: "Fuera de la radiografía", es: "Si todos tienen menos de 15 acciones, sólo una nota con la base." },

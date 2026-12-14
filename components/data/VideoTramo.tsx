@@ -44,7 +44,8 @@ export function useVideoPartes() {
 
 const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export function VerTramoSeguido({ segmentos, titulo }: { segmentos: SegmentoTramo[]; titulo: string }) {
+/** `rotulo` (14/12/2026): el texto del botón; por defecto, el de siempre. */
+export function VerTramoSeguido({ segmentos, titulo, rotulo = "Ver el tramo seguido" }: { segmentos: SegmentoTramo[]; titulo: string; rotulo?: string }) {
   const [abierto, setAbierto] = useState(false);
   const [caducado, setCaducado] = useState(false);
   if (!segmentos.length) return null;
@@ -65,7 +66,7 @@ export function VerTramoSeguido({ segmentos, titulo }: { segmentos: SegmentoTram
         title="El vídeo de Opta de estos minutos, seguido, del principio al final del tramo"
       >
         <Film size={14} aria-hidden />
-        Ver el tramo seguido
+        {rotulo}
       </button>
       {caducado && <span className="text-[11px] text-white/60">El vídeo de este partido se está renovando en el ordenador del club; prueba en unos minutos o usa Opta.</span>}
       {abierto && typeof document !== "undefined" && createPortal(<Reproductor segmentos={segmentos} titulo={titulo} alCerrar={() => setAbierto(false)} />, document.body)}

@@ -44,6 +44,8 @@ type ThrowInFieldProps = {
   onFiltrar: (pares: [string, string][]) => void;
   /** 27/11/2026 (jueces, ronda 11): la zona (número de la hoja) que cita la conclusión: se marca en el campo con contorno y rótulo. */
   zonaConclusion?: number | null;
+  /** 14/12/2026 (jueces, tercera vuelta): dentro de una lámina, sin marco propio ni relleno (era tarjeta dentro de tarjeta y dejaba hueco debajo). */
+  plano?: boolean;
 };
 
 /** Desde cuántos saques una zona puede ser «la que menos recupera / conserva» del mapa. */
@@ -112,7 +114,7 @@ function destino(banda: Banda, zona: Zona, mode: Mode, salida: Salida) {
   };
 }
 
-export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = null }: ThrowInFieldProps) {
+export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = null, plano = false }: ThrowInFieldProps) {
   /*
   | La zona elegida ya no es un estado de aquí: es el filtro de la página.
   |
@@ -246,8 +248,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
   return (
     /* 01/12/2026 (S23): en el móvil, sin el marco intermedio (era tarjeta dentro de tarjeta y el rótulo se salía). */
     /* 14/12/2026 (jueces, segunda vuelta, marketing): dentro de la lámina de «Visual» es lo último: sin margen ni sombra debajo (dejaba un hueco en blanco). */
-    <section className="mb-7 last:mb-0 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-4 md:p-7">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <section className={plano ? "min-w-0" : "mb-7 last:mb-0 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-4 md:p-7"}>
+      <div className={`${plano ? "mb-3" : "mb-5"} flex flex-wrap items-end justify-between gap-3`}>
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-[#C8A96B]">Situación global</p>
           <h2 className="mt-1 text-xl font-semibold md:text-2xl">
@@ -255,7 +257,7 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
           </h2>
         </div>
         <p className="text-sm text-slate-400">
-          Pulsa una zona o una flecha para filtrar la página; otra vez para quitarlo.
+          {plano ? "Pulsa una zona: debajo salen sus saques, cada uno con su vídeo; otra vez para quitarla." : "Pulsa una zona o una flecha para filtrar la página; otra vez para quitarlo."}
         </p>
       </div>
 

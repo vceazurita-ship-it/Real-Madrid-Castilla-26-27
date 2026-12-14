@@ -240,3 +240,43 @@ export function minutosTemporada(teamId: string, partidos: Fila[], jugPartidos: 
   const lista = [...porId.values()].map((m) => ({ ...m, jugador: m.jugador || m.playerId, minutos: Math.round(m.minutos) }));
   return { lista, ultimo };
 }
+
+/*
+| LOS FIJOS DE SUS ÚLTIMOS PARTIDOS (14/12/2026, 3.ª vuelta, fútbol): para
+| decir quién juega siempre y no está en el once probable marcado («Víctor
+| García, 877′ en 10 de sus 12 últimos partidos (Opta), fuera de tu once
+| probable»). Misma tabla de Opta que «Quién crea la amenaza».
+*/
+export const PARTIDOS_FIJOS = 12;
+
+export type FijoReciente = { playerId: string; jugador: string; minutos: number; jugados: number; titular: number; de: number };
+
+export function fijosRecientes(teamId: string, partidos: Fila[], jugPartidos: Fila[], n = PARTIDOS_FIJOS): FijoReciente[] {
+  const fechaDe = new Map<string, string>();
+  for (const f of partidos) {
+    if (String(f.teamId ?? "") !== teamId) continue;
+    const id = String(f.partido ?? "");
+    const fecha = String(f.fecha ?? "").slice(0, 10);
+    if (id && fecha) fechaDe.set(id, fecha);
+  }
+  const ultimos = new Set([...fechaDe.entries()].sort((a, b) => b[1].localeCompare(a[1]) || b[0].localeCompare(a[0])).slice(0, n).map(([id]) => id));
+  const de = ultimos.size;
+  const porId = new Map<string, FijoReciente>();
+  for (const f of jugPartidos) {
+    if (String(f.teamId ?? "") !== teamId || !ultimos.has(String(f.partido ?? ""))) continue;
+    const id = String(f.playerId ?? "");
+    const min = num(f.Min) ?? 0;
+    if (!id || !(min > 0)) continue;
+    const a = porId.get(id) ?? { playerId: id, jugador: "", minutos: 0, jugados: 0, titular: 0, de };
+    if (f.jugador) a.jugador = String(f.jugador);
+    a.minutos += min;
+    a.jugados += 1;
+    if (num(f.GS) === 1) a.titular += 1;
+    porId.set(id, a);
+  }
+  /* Fijo: juega en dos de cada tres y con la mitad o más de los minutos posibles. */
+  return [...porId.values()]
+    .map((a) => ({ ...a, jugador: a.jugador || a.playerId, minutos: Math.round(a.minutos) }))
+    .filter((a) => de >= 5 && a.jugados >= Math.ceil((de * 2) / 3) && a.minutos >= de * 45)
+    .sort((a, b) => b.minutos - a.minutos);
+}

@@ -1558,18 +1558,22 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     const zonas = (["campo rival", "medio campo", "campo propio"] as const).map((z) => ({ z, n: robos.filter((r) => zonaDe(r) === z).length }));
     const top = [...zonas].sort((a, b) => b.n - a.n)[0];
     const dicho = (z: string) => (z === "campo propio" ? "nuestro campo" : z);
+    /* 14/12/2026 (jueces, tercera vuelta): el resto con su recuento («9 de 32 en campo rival»), la misma población que la cifra grande. */
     const resto = zonas
       .filter((x) => x.z !== top.z && x.n > 0)
-      .map((x) => `${pct(x.n, robos.length)} % en ${dicho(x.z)}`)
+      .map((x) => `${x.n} de ${robos.length} en ${dicho(x.z)} (${pct(x.n, robos.length)} %)`)
       .join(" y ");
     /* 16/11/2026 (expertos, ronda 18): con un partido y sin filtro, la misma
        zona en los otros partidos etiquetados, para leer si es lo de siempre. */
-    let enOtros = "";
+    /* 14/12/2026 (jueces, tercera vuelta): la referencia de los otros partidos, pegada a la cifra grande y con la misma cuenta. */
+    let enOtrosCorto = "";
     const vistos = new Set(robos.map((r) => r.partido));
     if (vistos.size === 1 && Object.keys(filtros).length === 0) {
       const otros = partidos.filter((p) => !vistos.has(p.id) && !esPretemporada(p.jornada)).flatMap((p) => p.robos);
       const nOtros = partidos.filter((p) => !vistos.has(p.id) && !esPretemporada(p.jornada) && p.robos.length > 0).length;
-      if (otros.length && nOtros >= 2) enOtros = ` (en los otros ${nOtros} partidos, ${pct(otros.filter((r) => zonaDe(r) === top.z).length, otros.length)} %)`;
+      if (otros.length && nOtros >= 2) {
+        enOtrosCorto = `en los otros ${nOtros} partidos, ${pct(otros.filter((r) => zonaDe(r) === top.z).length, otros.length)} %`;
+      }
     }
     /* 17/11/2026 (ronda 20, análisis): 35,4 % frente a 32,3 % no es «sobre todo»: a menos de 5 puntos del segundo, reparto parejo. */
     const segundo = [...zonas].sort((a, b) => b.n - a.n)[1];
@@ -1588,21 +1592,37 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     const unPartido = vistos.size === 1 ? partidos.find((p) => vistos.has(p.id)) : null;
     const poblacion = unPartido ? `${unPartido.jornada} · ${nombreEquipo(unPartido.rival)}, este partido` : `${vistos.size} ${vistos.size === 1 ? "partido" : "partidos"} de la temporada`;
     const propio = zonas.find((x) => x.z === "campo propio");
+    const clave = zonas.find((x) => x.z === (modo === "robos" ? "campo rival" : "campo propio"));
+    /* Sólo con un partido y sin filtros: la media de la comparativa es la de ese partido frente a los anteriores. */
+    const claveCampo = unPartido && Object.keys(filtros).length === 0 && comparativa && comparado && unPartido.id === comparado.id ? comparativa.metricas.find((m) => m.clave === "campo") ?? null : null;
     return (
       <>
         <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{poblacion}</span>
         <span className="block text-2xl font-black leading-tight text-[var(--rmcf-gold-ink)] sm:text-3xl">
           {top.n} de {robos.length} {T.unidad} en {dicho(top.z)} · {pct(top.n, robos.length)} %
+          {enOtrosCorto ? <span className="ml-2 align-middle text-[13px] font-semibold text-white/65 sm:text-sm">({enOtrosCorto})</span> : null}
         </span>
         <span className="block">{modo === "robos" ? "Es donde más robamos" : "Es donde más balones perdemos"}</span>
-        <span className="mt-0.5 block text-[12px] font-normal leading-snug text-white/60">
-          {enOtros ? `${enOtros.trim().replace(/^\(|\)$/g, "")}` : ""}
-          {enOtros && resto ? " · " : ""}
-          {resto}
-        </span>
-        {modo === "perdidas" && propio ? (
+        {resto ? <span className="mt-0.5 block text-[12px] font-normal leading-snug text-white/60">De los mismos {robos.length}: {resto}</span> : null}
+        {/* La cifra que se juzga (robos en campo rival, más es mejor; pérdidas en campo propio, menos es mejor) frente a la media por partido de los anteriores. */}
+        {claveCampo && clave ? (
+          <span className="mt-1 block text-[13px] font-semibold leading-snug text-white/85">
+            {modo === "robos" ? "En campo rival, los que más valen" : "En nuestro campo, las de más riesgo"} ({claveCampo.mejorAlto ? "más es mejor" : "menos es mejor"}): {clave.n} de {robos.length} ({pct(clave.n, robos.length)} %)
+            {claveCampo.media != null ? <span className="font-normal text-white/65"> · media de los {comparativa!.anteriores.n} anteriores, {numeroCorto(claveCampo.media)} por partido</span> : null}
+            {modo === "perdidas" ? <span className="font-normal text-white/55"> · la misma cuenta que Análisis de datos</span> : null}
+          </span>
+        ) : modo === "perdidas" && propio ? (
           <span className="mt-0.5 block text-[12px] font-normal leading-snug text-white/70">
             En nuestro campo, las de más riesgo (menos es mejor): {propio.n} de {robos.length} ({pct(propio.n, robos.length)} %), la misma cuenta que Análisis de datos.
+          </span>
+        ) : null}
+        {/* Qué entrenamos, junto al titular: sólo con «Qué entrenar y microciclo» encendido. */}
+        {verEntrenar && claveCampo && clave && claveCampo.media != null ? (
+          <span className="mt-1 block rounded-lg border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-2.5 py-1.5 text-[12.5px] font-normal leading-snug text-white/85">
+            <b className="text-[var(--rmcf-gold-ink)]">Qué entrenamos · </b>
+            {modo === "robos"
+              ? `presión alta tras pérdida en campo rival, contando los robos en campo rival de cada serie. Objetivo: más de ${numeroCorto(claveCampo.media)} por partido (la media de los ${comparativa!.anteriores.n} anteriores).`
+              : `salida de balón desde campo propio, contando las pérdidas en nuestro campo de cada serie. Objetivo: menos de ${numeroCorto(claveCampo.media)} por partido (la media de los ${comparativa!.anteriores.n} anteriores).`}
           </span>
         ) : null}
         {unPartido && robos.length < 40 ? (
@@ -1693,6 +1713,41 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             ) : null
   );
 
+  /* Tocar un punto (en el campo o en la lista de la casilla): su vídeo, Hudl y su fila. */
+  const abrePunto = (id: string, origen: { currentTarget: EventTarget | null; clientX?: number; clientY?: number }) => {
+    const r = paraCampo.find((x) => idDe(x) === id);
+
+    if (!r) return;
+
+    const opciones = opcionesDeAccion({
+      video: r.video,
+      opta: enlaceOptaDe(r),
+      hudl: r.hudlUrl && r.hudl != null ? { url: r.hudlUrl, seg: Math.round(r.hudl) } : null,
+      fila: robos.some((x) => idDe(x) === id) ? id : null,
+      /* La tabla vive en su pestaña: hay que ir a ella antes. */
+      aLaTabla: () => {
+        setVista("lista");
+        setVistaPantalla("detalle");
+      },
+    });
+
+    /* Sin vídeo ni fila, el punto hace lo de siempre: filtra su cajón. */
+    if (!abreMenu(origen, puntosCampo.find((p) => p.id === id)?.titulo.split("\n")[0] ?? "", opciones))
+      alternaVarios([
+        ["zona", zonaDe(r)],
+        ["carril", r.carril],
+      ]);
+  };
+
+  /*
+  | 14/12/2026 (jueces, tercera vuelta): al tocar una casilla (un tercio y un
+  | carril), su lista debajo del campo: minuto, quién y cómo sale, y cada fila
+  | abre su vídeo, Hudl y su fila. Con puntos amontonados ya no hay que
+  | acertar con el dedo.
+  */
+  const casilla = (filtros.zona?.length === 1 && filtros.carril?.length === 1) ? { zona: filtros.zona[0], carril: filtros.carril[0] } : null;
+  const enCasilla = casilla ? [...robos].filter((r) => zonaDe(r) === casilla.zona && r.carril === casilla.carril).sort((a, b) => a.seg - b.seg) : [];
+
   const bloqueCampo = (
     <div className="mt-5">
       {enVisual && tituloCampo ? (
@@ -1714,30 +1769,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
           <p className="p-4 text-sm text-white/45 sm:p-5">{base.length === 0 ? T.vacio : T.vacioFiltro}</p>
         ) : (
           <CampoZonas
-            onPunto={(id, origen) => {
-              const r = paraCampo.find((x) => idDe(x) === id);
-
-              if (!r) return;
-
-              const opciones = opcionesDeAccion({
-                video: r.video,
-                opta: enlaceOptaDe(r),
-                hudl: r.hudlUrl && r.hudl != null ? { url: r.hudlUrl, seg: Math.round(r.hudl) } : null,
-                fila: robos.some((x) => idDe(x) === id) ? id : null,
-                /* La tabla vive en su pestaña: hay que ir a ella antes. */
-                aLaTabla: () => {
-                  setVista("lista");
-                  setVistaPantalla("detalle");
-                },
-              });
-
-              /* Sin vídeo ni fila, el punto hace lo de siempre: filtra su cajón. */
-              if (!abreMenu(origen, puntosCampo.find((p) => p.id === id)?.titulo.split("\n")[0] ?? "", opciones))
-                alternaVarios([
-                  ["zona", zonaDe(r)],
-                  ["carril", r.carril],
-                ]);
-            }}
+            onPunto={abrePunto}
             puntos={puntosCampo}
             zonas={ZONAS_CAMPO}
             carriles={CARRILES_CAMPO}
@@ -1803,6 +1835,32 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             }
           />
         )}
+        {casilla && enCasilla.length > 0 ? (
+          <div className="border-t border-white/10 px-3 py-3 sm:px-4" aria-label={`${T.unidad} de la casilla`}>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/60">
+              {casilla.zona === "campo propio" ? "Nuestro campo" : casilla.zona.charAt(0).toUpperCase() + casilla.zona.slice(1)} · {casilla.carril === "centro" ? "por el centro" : `por la ${casilla.carril}`} · {enCasilla.length} {enCasilla.length === 1 ? T.unidadUna : T.unidad}
+            </p>
+            <ol className="mt-2 grid min-w-0 gap-1 sm:grid-cols-2">
+              {enCasilla.map((r) => (
+                <li key={idDe(r)} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={(e) => abrePunto(idDe(r), e)}
+                    className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-left text-[12.5px] transition hover:border-[#C8A96B]/50"
+                  >
+                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR_ACCION[r.accion] ?? ACERO }} />
+                    <span className="shrink-0 font-semibold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoDe(r) || reloj(r.seg)}</span>
+                    <span className="min-w-0 flex-1 truncate text-white/85">
+                      {jugadorDe(r) || tipoDe(r) || (modo === "robos" ? "Robo" : "Pérdida")}
+                      <span className="text-white/55"> · {NOMBRE_ACCION[r.accion] ?? r.accion}</span>
+                    </span>
+                    {r.video ? <span aria-hidden className="shrink-0 text-[11px] text-[var(--rmcf-gold-ink)]">▶</span> : null}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
       </Panel>
       {/* 17/11/2026 (ronda 20): por qué no coincide con Análisis de datos y con
           Opta. 20/11/2026 (ronda 4): bajo el mapa y plegada; la pantalla abre
@@ -1884,7 +1942,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                     .sort((a, b) => b.fecha.localeCompare(a.fecha))
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.jornada} · {nombreEquipo(p.rival)}
+                        {p.jornada} · {nombreEquipo(p.rival, "corto")}
                       </option>
                     ))}
                   <option value="todos">Temporada entera</option>

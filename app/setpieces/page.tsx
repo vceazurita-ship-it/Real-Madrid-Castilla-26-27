@@ -19,7 +19,8 @@ import {
   Film as PestanaFilm,
   Database as PestanaDatabase,
 } from "lucide-react";
-import { OptaAbpDia } from "@/components/abp/OptaDia";
+import { OptaAbpDia, useReferenciaGrupoAbp } from "@/components/abp/OptaDia";
+import { aspectoDeTexto, enlaceTareaAbp } from "@/lib/abp/enlace-tarea";
 import ABPFlowField, { zonaRemateDelCampo } from '@/components/abp/ABPFlowField';
 import { AbpHeader, FilterDrawer, Select, TeamPicker } from '@/components/abp/ui';
 import { useEscudos } from "@/hooks/useEscudos";
@@ -102,7 +103,9 @@ import {
 import Papa from "papaparse";
 import { traeRespaldoOpta } from "@/lib/opta-respaldo/cliente";
 import { enlacesConOpta, hojaConOpta } from "@/lib/opta-respaldo/abp-pantalla";
-import { esDeOpta, type FilaHojaOpta } from "@/lib/opta-respaldo/tipos";
+import { esDeOpta, type FilaHojaOpta, type PartidoOpta } from "@/lib/opta-respaldo/tipos";
+import { useVideoPartes } from "@/components/data/VideoTramo";
+import { videoPorMinutoDe } from "@/components/abp/VideoPorMinuto";
 import { SelloOpta } from "@/components/opta-respaldo/SelloOpta";
 import { nombreCorto } from "@/lib/abp/informe-graficos";
 import { CodingAbpRival } from "@/components/abp/coding/CodingAbpRival";
@@ -478,6 +481,9 @@ useEffect(() => {
   const [enlaces, setEnlaces] = useState<Map<string, EnlaceAccionAbp>>(() => new Map());
   /* Las filas de Opta de todos nuestros partidos: para el vídeo de cada acción (17/11/2026). */
   const [optaFilas, setOptaFilas] = useState<FilaHojaOpta[]>([]);
+  /* 14/12/2026 (jueces, tercera vuelta): los partidos de Opta (jornada → partido) y su vídeo por partes, para «Ver vídeo» de cada acción sin corte. */
+  const [partidosOpta, setPartidosOpta] = useState<PartidoOpta[]>([]);
+  const videoPartes = useVideoPartes();
 
   const [jornada, setJornada] =
     useState("ALL");
@@ -527,6 +533,8 @@ const [rutinaFilter, setRutinaFilter] = useState("ALL");
      que no había córners. Cambiar `intento` relanza la descarga saltándose
      la copia del aparato. */
   const [cargando, setCargando] = useState(true);
+  /* 14/12/2026 (jueces, tercera vuelta, análisis): la referencia del grupo (Opta) para las tarjetas. */
+  const referenciaGrupo = useReferenciaGrupoAbp("favor");
   const [error, setError] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
 
@@ -566,6 +574,7 @@ const [rutinaFilter, setRutinaFilter] = useState("ALL");
 
         setRows(filas);
         setOptaFilas(respaldo.filas);
+        setPartidosOpta(respaldo.partidos);
         setEnlaces(enlacesDeCortes(doc));
         setError(null);
 
@@ -879,6 +888,9 @@ const accionesLista: AccionDeLista[] = filasLista
     return fila ? [{ clave: claveDe.get(r) ?? null, jornada: r.contexto.jornada.corto, rival: r.rival, fila, orden: ordenJornada.get(r.contexto.jornada.clave ?? "") ?? 0 }] : [];
   })
   .sort((a, b) => a.orden - b.orden || a.fila.parte - b.fila.parte || a.fila.minuto - b.fila.minuto);
+
+/* 14/12/2026 (jueces, tercera vuelta): la acción sin su corte, con el vídeo de Opta de su minuto. */
+const videoAccion = videoPorMinutoDe(videoPartes, partidosOpta, ({ jornada: j, rival: r, minuto }) => `${j}${r ? ` · ${r}` : ""} · ${minuto}′`);
 
 /* El total de la barra: las acciones de la competición elegida, sin lo pinchado. */
 const totalCompeticion = sin(...dimensiones.map((d) => d.clave).filter((c) => c !== "competicion")).length;
@@ -2886,7 +2898,12 @@ const titularDecision = (() => {
 
   return {
     titular: `${sujetoFrase} ${/^env[ií]os /i.test(sujeto) ? "rinden" : "rinde"} menos que el resto${firme ? "" : " (tendencia)"}: ${pc(h.aciertos, h.n)} % en gol u ocasión (${h.aciertos} de ${h.n}) frente a ${pc(h.aciertosResto, h.resto)} % (${h.aciertosResto} de ${h.resto})${tarea ? ` → ${tarea}` : ""}`,
-    base: `Base: ${h.n} ${h.n === 1 ? "acción" : "acciones"} de ${sujeto.toLocaleLowerCase("es-ES")} frente a ${h.resto} del resto con el dato apuntado${firme ? "" : `; con menos de ${MUESTRA_FIRME} en un lado, se lee como tendencia`}.`,
+    /* 14/12/2026 (jueces, tercera vuelta, análisis): la base frente a las acciones de la barra, para que 77 + 46 no parezcan otra cuenta. */
+    base: `Base: ${h.n} ${h.n === 1 ? "acción" : "acciones"} de ${sujeto.toLocaleLowerCase("es-ES")} frente a ${h.resto} del resto${
+      h.n + h.resto >= filtered.length
+        ? `: son las ${filtered.length} de la barra, todas con el dato apuntado`
+        : `, de las ${filtered.length} de la barra (${filtered.length - h.n - h.resto} sin el dato apuntado)`
+    }${firme ? "" : `; con menos de ${MUESTRA_FIRME} en un lado, se lee como tendencia`}.`,
   };
 })();
 
@@ -3110,7 +3127,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
 
   {/* Selector + KPIs */}
-  <div className="mt-6 rounded-[24px] sm:rounded-[32px] border border-white/10 bg-white/[0.03] p-5 sm:p-8">{/* 14/12/2026 (jueces, segunda vuelta, marketing): plana, sin sombra ni elevación, como las demás secciones. */}
+  <div className="mt-6 min-w-0">{/* 14/12/2026 (jueces, tercera vuelta, marketing): sin tarjeta contenedora: la conclusión ya lleva su marco; plana como el resto. */}
 
     {/* 29/10/2026: 40 px a la derecha en el móvil para el botón flotante, que tapaba la tarjeta de la esquina. */}
     {/* Las conclusiones antes que las tarjetas, también en el ordenador y con
@@ -3137,7 +3154,8 @@ const categoriasVisual: CategoriaVisual[] = [
             </>
           ) : null
         }
-        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+        /* 14/12/2026 (jueces, tercera vuelta, fútbol): la tarea ya creada en el microciclo (sólo con «Qué entrenar y microciclo»). */
+        enlace={enlaceTareaAbp(aspectoDeTexto(titularConclusiones ?? ""), "ofensivo")}
         /* 20/11/2026 (ronda 7, análisis y marketing): titular + «Qué entrenamos» a la vista; las demás lecturas, todas tras un solo botón. */
         aLaVista={0}
         className="mt-5"
@@ -3368,6 +3386,8 @@ const categoriasVisual: CategoriaVisual[] = [
   /* 10/12/2026 (jueces): «0,02» suelto no se leía; con la cuenta de la que sale. */
   hint={`Peligro medio por lanzamiento: ${unDecimal(metrics.xg)} goles esperados en ${metrics.total} lanzamientos`}
   muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
+  /* 14/12/2026 (jueces, tercera vuelta, análisis): «1,9» sin referencia no decía si es bueno; la del grupo, de Opta, por partido. */
+  referencia={referenciaGrupo("xGSetPly", "goles esperados a balón parado") || undefined}
 />
 )}
 
@@ -3525,6 +3545,7 @@ const categoriasVisual: CategoriaVisual[] = [
                               enlaces={enlacesVistos}
                               fichaDe={fichaNuestra}
                               enlacesVisibles
+                              videoPorMinuto={videoAccion}
                               /* 27/11/2026 (jueces, ronda 10): de cada fila a la pizarra ABP con el rival ya elegido. */
                               pizarra={rivalAnalizado && new Set(accionesLista.map((a) => a.rival)).size <= 1 ? { rival: rivalAnalizado, texto: "En la pizarra" } : undefined}
                             />
@@ -3644,7 +3665,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
             {accionesLista.length > 0 && (
               <Panel title="Acción a acción" className="mt-6">
-                <AccionesDelPartido acciones={accionesLista} enlaces={enlacesVistos} fichaDe={fichaNuestra} enlacesVisibles />
+                <AccionesDelPartido acciones={accionesLista} enlaces={enlacesVistos} fichaDe={fichaNuestra} enlacesVisibles videoPorMinuto={videoAccion} />
               </Panel>
             )}
             </div>

@@ -142,7 +142,7 @@ export function tomasDeGoles(goles: Remate[], resumenes: ResumenRfef[], marcas: 
     const clip = clips[`${g.partido}|${g.parte}|${g.segundo}`];
     const titulo = `${g.tirador} · ${minutoTexto(g.minuto, g.parte)}`;
     /* 30/11/2026: el nombre de pantalla (lib/equipos), el mismo del selector de partido y del mapa. */
-    const cuando = `${fechaCorta(g.fecha)} · ${nombreEquipo(marca)} contra ${nombreEquipo(rival)}`;
+    const cuando = `${fechaCorta(g.fecha)} · ${nombreEquipo(marca, "corto")} contra ${nombreEquipo(rival, "corto")}`;
     const situacion = SITUACION[g.situacion] ?? "";
 
     if (clip?.url) {

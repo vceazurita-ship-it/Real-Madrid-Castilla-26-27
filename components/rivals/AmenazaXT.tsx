@@ -194,7 +194,8 @@ function Bloque({
           className="rounded-full border border-white/15 px-2 py-0.5 text-[12px] font-semibold normal-case tracking-normal text-white/60"
           title={`Opta tiene evento a evento de ${conEventos} de sus ${total} partidos${leidos < conEventos ? `; se leen los ${leidos} más recientes` : ""}`}
         >
-          dato · Opta, {sello} partidos{leidos < conEventos ? ` · últimos ${leidos}` : ""}
+          {/* 14/12/2026 (3.ª vuelta, fútbol): una base, la que se lee: «Opta, sus últimos 12 partidos». */}
+          dato · Opta, {leidos < total ? `sus últimos ${leidos} partidos` : `sus ${leidos} partidos`}
         </span>
       </p>
       {frase && <h3 className="fuente-club mt-1.5 text-[20px] font-bold leading-[1.15] text-white sm:text-[24px]">{frase}</h3>}

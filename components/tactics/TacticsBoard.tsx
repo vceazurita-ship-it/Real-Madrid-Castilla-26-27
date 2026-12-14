@@ -33,6 +33,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  ChevronDown,
   Circle,
   ClipboardCopy,
   Cone,
@@ -46,6 +47,9 @@ import {
   Grid3x3,
   LayoutGrid,
   Mic,
+  MoreHorizontal,
+  Pause,
+  Play,
   Plus,
   PersonStanding,
   Presentation,
@@ -347,6 +351,12 @@ interface Props {
   partido?: { rival: string; fecha: string; lado?: "casa" | "fuera" };
   /** Pinta sobre el césped hacia dónde ataca el Castilla (el tablero de los onces, 16/11/2026). */
   sentidoAtaque?: "derecha" | "izquierda";
+  /**
+   * La barra en dos niveles (14/12/2026, 3.ª vuelta, marketing): a la vista,
+   * fichas, Reproducir y Exportar; lo demás y los dorsales del rival tras
+   * «Más». Las ayudas, plegadas tras «Atajos». Sólo la pizarra táctica.
+   */
+  barraEnDosNiveles?: boolean;
 }
 
 export default function TacticsBoard({
@@ -360,6 +370,7 @@ export default function TacticsBoard({
   aPantallaCompleta = false,
   partido,
   sentidoAtaque,
+  barraEnDosNiveles = false,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -383,6 +394,7 @@ export default function TacticsBoard({
   }, []);
 
   const [tool, setTool] = useState<ToolId>("select");
+  const [masBarra, setMasBarra] = useState(false);
   const [color, setColor] = useState(DRAW_COLORS[0]);
   const [strokeWidth, setStrokeWidth] = useState<number>(LINE_WIDTHS[1]);
   const [dash, setDash] = useState<LineDash>("solid");
@@ -2179,37 +2191,14 @@ export default function TacticsBoard({
 
   const ocupado = formato !== null;
 
-  return (
-    /* En el teléfono el campo va primero y las barras debajo: antes había seis bloques de botones antes de verlo. */
-    <div ref={raizRef} className="flex flex-col gap-3">
-      {/* BARRA DE FICHAS Y ACCIONES */}
-
-      <div
-        data-export-hide
-        className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-2"
-      >
-        {/* En el móvil las cuatro fichas se reparten el ancho de la fila. */}
-        <div className="flex w-full gap-1 sm:w-auto sm:flex-wrap">
-          <TokenButton
-            label="Propio"
-            className="flex-1 justify-center sm:flex-none"
-            icon={<Circle size={14} />}
-            onClick={() => addToken("home")}
-          />
-          <TokenButton
-            label="Rival"
-            className="flex-1 justify-center sm:flex-none"
-            icon={<Circle size={14} className="text-[#F87171]" />}
-            onClick={() => addToken("away")}
-          />
-          <TokenButton
-            label="Balón"
-            className="flex-1 justify-center sm:flex-none"
-            icon={<Circle size={12} />}
-            onClick={() => addToken("ball")}
-          />
-        </div>
-
+  /*
+  | LA BARRA EN DOS NIVELES (14/12/2026, 3.ª vuelta, marketing): con
+  | `barraEnDosNiveles`, a la vista sólo las fichas, Reproducir y Exportar; Más
+  | fichas, Dibujo, Por voz, Escena, Vista y los dorsales del rival, tras «Más».
+  | Sin la marca (la pizarra de fases), la barra de siempre.
+  */
+  const herramientasA = (
+    <>
         {/*
           Una barra principal y «Más fichas» (20/11/2026, ronda 5, análisis): el
           cono y el jugador de la plantilla, que se usan menos, van dentro.
@@ -2385,8 +2374,10 @@ export default function TacticsBoard({
           {/* «Dictar» se leía «Distar» y no decía qué hacía (16/11/2026, jueces). */}
           <span className="hidden lg:inline">Por voz</span>
         </button>
-
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+    </>
+  );
+  const herramientasB = (
+    <>
           {/* Las dos acciones de escena en un solo mando (16/11/2026, ronda 17: la barra iba demasiado cargada). */}
           {!singleScene && (
             <Desplegable etiqueta="Escena" icono={<Copy size={13} />} titulo="Duplicar la escena o añadir una en blanco detrás" lado="derecha" ancho="w-64">
@@ -2522,6 +2513,58 @@ export default function TacticsBoard({
               </div>
             )}
           </Desplegable>
+    </>
+  );
+
+
+  return (
+    /* En el teléfono el campo va primero y las barras debajo: antes había seis bloques de botones antes de verlo. */
+    <div ref={raizRef} className="flex flex-col gap-3">
+      {/* BARRA DE FICHAS Y ACCIONES */}
+
+      <div
+        data-export-hide
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-2"
+      >
+        {/* En el móvil las cuatro fichas se reparten el ancho de la fila. */}
+        <div className="flex w-full gap-1 sm:w-auto sm:flex-wrap">
+          <TokenButton
+            label="Propio"
+            className="flex-1 justify-center sm:flex-none"
+            icon={<Circle size={14} />}
+            onClick={() => addToken("home")}
+          />
+          <TokenButton
+            label="Rival"
+            className="flex-1 justify-center sm:flex-none"
+            icon={<Circle size={14} className="text-[#F87171]" />}
+            onClick={() => addToken("away")}
+          />
+          <TokenButton
+            label="Balón"
+            className="flex-1 justify-center sm:flex-none"
+            icon={<Circle size={12} />}
+            onClick={() => addToken("ball")}
+          />
+        </div>
+
+        {!barraEnDosNiveles && herramientasA}
+
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {!barraEnDosNiveles && herramientasB}
+
+          {/* 14/12/2026 (3.ª vuelta, marketing): Reproducir y Exportar, las principales; el resto, tras «Más». */}
+          {barraEnDosNiveles && !singleScene && scenes.length > 1 && (
+            <button
+              type="button"
+              onClick={timeline.toggle}
+              title={timeline.playing ? "Parar la jugada (Espacio)" : "Reproducir la jugada escena a escena (Espacio)"}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3 py-2 text-[12px] font-bold text-[#0B0F14] transition hover:brightness-110"
+            >
+              {timeline.playing ? <Pause size={13} /> : <Play size={13} />}
+              {timeline.playing ? "Parar" : "Reproducir"}
+            </button>
+          )}
 
           {/* EXPORTAR */}
           <Desplegable
@@ -2609,7 +2652,31 @@ export default function TacticsBoard({
               </div>
             )}
           </Desplegable>
+
+          {barraEnDosNiveles && (
+            <button
+              type="button"
+              onClick={() => setMasBarra((v) => !v)}
+              aria-expanded={masBarra}
+              title="Más fichas, dibujo, por voz, escena, vista y dorsales del rival"
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-[12px] font-semibold transition",
+                masBarra ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-[#C8A96B]" : "border-white/10 bg-white/[0.03] text-white/75 hover:bg-white/[0.08] hover:text-white"
+              )}
+            >
+              <MoreHorizontal size={13} />
+              Más
+              <ChevronDown size={12} className={cn("transition", masBarra && "rotate-180")} aria-hidden />
+            </button>
+          )}
         </div>
+
+        {barraEnDosNiveles && masBarra && (
+          <div className="flex w-full flex-wrap items-center gap-2 border-t border-white/10 pt-2">
+            {herramientasA}
+            {herramientasB}
+          </div>
+        )}
       </div>
 
       {/* CAMBIO DE JUGADOR: al pinchar dos veces una ficha */}
@@ -2644,7 +2711,8 @@ export default function TacticsBoard({
 
       {/* DORSALES RIVALES */}
 
-      {rivalSquads.length > 0 && (
+      {/* En dos niveles (14/12/2026, 3.ª vuelta): tras «Más», salvo que aún no haya ninguno suyo en el campo. */}
+      {rivalSquads.length > 0 && (!barraEnDosNiveles || masBarra || !scene.tokens.some((token) => token.kind === "away")) && (
         <RivalPicker
           squads={rivalSquads}
           activeIds={rivalIds}
@@ -2715,6 +2783,17 @@ export default function TacticsBoard({
               </a>
             )}
 
+            {/* 14/12/2026 (3.ª vuelta, análisis): y su balón parado, con el rival ya elegido. */}
+            {unaElegida && unaElegida.kind === "away" && rivalDelCampo && (
+              <a
+                href={`/scout-rival-abp?equipo=${encodeURIComponent(rivalDelCampo)}`}
+                title={`El balón parado de ${rivalDelCampo}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 font-semibold text-white/70 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                Su balón parado ›
+              </a>
+            )}
+
             <Accion icono={<Copy size={13} />} onClick={duplicaElegidas} titulo="Duplicar (Ctrl+D)">
               Duplicar
             </Accion>
@@ -2736,8 +2815,9 @@ export default function TacticsBoard({
           <>
             <span className="min-w-0 flex-1 leading-snug">
               <span className="font-semibold text-white/80">{pista?.label}</span>
-              {pista ? ` · ${pista.hint}` : ""}
-              {tool === "select" && ". En vacío, arrastra para elegir varias."}
+              {/* 14/12/2026 (3.ª vuelta, marketing): en dos niveles, la explicación va dentro de «Atajos». */}
+              {!barraEnDosNiveles && (pista ? ` · ${pista.hint}` : "")}
+              {!barraEnDosNiveles && tool === "select" && ". En vacío, arrastra para elegir varias."}
             </span>
 
             <button
@@ -2746,16 +2826,29 @@ export default function TacticsBoard({
               aria-expanded={atajos}
               title="Atajos de teclado (?)"
               /* Sin teclado no sirven (20/11/2026, ronda 5, marketing): en táctil no sale. */
-              className="[@media(pointer:coarse)]:hidden inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-white/50 transition hover:bg-white/[0.08] hover:text-white"
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 transition hover:bg-white/[0.08] hover:text-white",
+                barraEnDosNiveles ? "text-[12px] font-semibold text-white/70" : "[@media(pointer:coarse)]:hidden text-white/50",
+              )}
             >
               <Keyboard size={13} />
-              <span className="hidden sm:inline">Atajos</span>
+              <span className={barraEnDosNiveles ? undefined : "hidden sm:inline"}>{barraEnDosNiveles ? "Atajos y ayuda" : "Atajos"}</span>
             </button>
           </>
         )}
       </div>
 
-      {atajos && <PanelAtajos onCierra={() => setAtajos(false)} singleScene={singleScene} />}
+      {atajos && (
+        <PanelAtajos
+          onCierra={() => setAtajos(false)}
+          singleScene={singleScene}
+          ayuda={
+            barraEnDosNiveles
+              ? [pista ? `${pista.label} · ${pista.hint}${tool === "select" ? ". En vacío, arrastra para elegir varias." : ""}` : "", hint ?? ""].filter(Boolean)
+              : undefined
+          }
+        />
+      )}
 
       {/* CAMPO */}
 
@@ -3287,7 +3380,7 @@ export default function TacticsBoard({
         onMueve={mueveEscena}
       />
 
-      {hint && <p className="text-[11px] leading-relaxed text-white/40">{hint}</p>}
+      {hint && !barraEnDosNiveles && <p className="text-[11px] leading-relaxed text-white/40">{hint}</p>}
     </div>
   );
 }
@@ -3322,10 +3415,23 @@ function PanelEscena({
   onCambia: (cambios: Partial<Pick<TacticScene, "nombre" | "nota">>) => void;
   onMueve: (paso: -1 | 1) => void;
 }) {
+  /*
+  | 14/12/2026 (3.ª vuelta, análisis): «Qué se cuenta» crece solo con el texto
+  | y no lleva tirador (en Safari `field-sizing` no llega): la altura se mide.
+  */
+  const notaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const nodo = notaRef.current;
+    if (!nodo) return;
+    nodo.style.height = "auto";
+    nodo.style.height = `${nodo.scrollHeight + 2}px`;
+  }, [escena.nota, escena.id]);
+
   return (
     <div
       data-export-hide
-      className="grid gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-3 sm:grid-cols-[minmax(0,240px)_1fr]"
+      className="grid min-w-0 gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-3 sm:grid-cols-[minmax(0,240px)_1fr]"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <label className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45" htmlFor={`escena-${escena.id}`}>
@@ -3378,23 +3484,24 @@ function PanelEscena({
           Qué se cuenta
         </label>
         <textarea
+          ref={notaRef}
           id={`nota-${escena.id}`}
           value={escena.nota ?? ""}
           disabled={deshabilitado}
           onFocus={onEmpieza}
           onChange={(event) => onCambia({ nota: event.target.value || undefined })}
           /* 14/12/2026 (2.ª vuelta, análisis): crece con el texto (la frase salía cortada). */
-          rows={Math.min(7, Math.max(2, Math.ceil((escena.nota ?? "").length / 55)))}
+          rows={2}
           maxLength={280}
           placeholder="Qué hay que mirar en esta escena (sale bajo el campo y en lo que se exporta)."
-          className="min-h-[3.25rem] w-full resize-y rounded-xl border border-white/10 bg-[#0F141B] px-2.5 py-2 text-[13px] leading-relaxed text-white/85 outline-none [field-sizing:content] placeholder:text-white/30 focus:border-[#C8A96B]/50"
+          className="min-h-[3.25rem] w-full resize-none overflow-hidden rounded-xl border border-white/10 bg-[#0F141B] px-2.5 py-2 text-[13px] leading-relaxed text-white/85 outline-none [field-sizing:content] placeholder:text-white/30 focus:border-[#C8A96B]/50"
         />
       </div>
     </div>
   );
 }
 
-function PanelAtajos({ onCierra, singleScene }: { onCierra: () => void; singleScene: boolean }) {
+function PanelAtajos({ onCierra, singleScene, ayuda }: { onCierra: () => void; singleScene: boolean; ayuda?: string[] }) {
   const filas: [string, string][] = [
     ["V · C", "Mover · Cámara"],
     ["A · P · L · F", "Flecha · Pase · Línea · Trazo libre"],
@@ -3432,6 +3539,15 @@ function PanelAtajos({ onCierra, singleScene }: { onCierra: () => void; singleSc
           <X size={13} />
         </button>
       </div>
+
+      {/* 14/12/2026 (3.ª vuelta, marketing): las ayudas de la pizarra, plegadas aquí y a 12 px. */}
+      {ayuda && ayuda.length > 0 && (
+        <ul className="mb-3 space-y-1 text-[12px] leading-snug text-white/75">
+          {ayuda.map((linea) => (
+            <li key={linea}>{linea}</li>
+          ))}
+        </ul>
+      )}
 
       <dl className="grid gap-x-6 gap-y-1.5 text-[11px] sm:grid-cols-2">
         {filas.map(([teclas, que]) => (

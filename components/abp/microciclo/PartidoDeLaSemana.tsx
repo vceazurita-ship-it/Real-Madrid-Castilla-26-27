@@ -12,7 +12,7 @@
  */
 
 import Link from "next/link";
-import { ArrowRight, CalendarClock, ClipboardList, Film, Flag, LayoutTemplate, Play, Sparkles, Swords } from "lucide-react";
+import { ArrowRight, CalendarClock, ChevronDown, ClipboardList, Film, Flag, LayoutTemplate, Play, Sparkles, Swords } from "lucide-react";
 
 import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
@@ -66,6 +66,7 @@ export function PartidoDeLaSemana({
   onVerPost,
   onProponer,
   pieza,
+  sinTiempo = 0,
 }: {
   partido: PartidoNuestro | null;
   anterior: { rival: string; cuando: string } | null;
@@ -89,6 +90,8 @@ export function PartidoDeLaSemana({
   onProponer?: () => void;
   /** Nuestro vídeo de ABP para los jugadores de esta jornada, si ya está subido. */
   pieza?: { url: string; segundos: number } | null;
+  /** 14/12/2026 (jueces, tercera vuelta, análisis): tareas puestas sin minutos (no suman): se dice junto a la barra. */
+  sinTiempo?: number;
 }) {
   /* «NO COMPETICIÓN» es como la hoja llama a una semana sin partido: no es
      un rival y no lleva escudo ni ABP del rival. */
@@ -215,9 +218,30 @@ export function PartidoDeLaSemana({
         <div className="min-w-0">
           <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Balón parado de la semana</p>
 
-          <p className="mt-1 text-sm text-white/75">
-            Objetivo: <span className="font-semibold tabular-nums text-white">{objetivo.minimo}-{objetivo.maximo}′</span>
+          {/*
+          | 14/12/2026 (jueces, tercera vuelta, análisis): no un «Objetivo: 60-67′»
+          | suelto, sino lo planificado frente al objetivo, en barra, con la
+          | marca del mínimo y las tareas que aún no tienen minutos.
+          */}
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-sm text-white/80">
+            <span className="text-xl font-semibold tabular-nums text-white">0′</span>
+            <span className="text-white/60">planificados de {objetivo.minimo}-{objetivo.maximo}′</span>
+            {sinTiempo > 0 ? (
+              <span className="text-[12px] text-amber-300">
+                · {sinTiempo === 1 ? "1 tarea puesta" : `${sinTiempo} tareas puestas`} sin minutos, que aún no suman
+              </span>
+            ) : null}
           </p>
+          <div
+            className="relative mt-2 h-2 rounded-full bg-white/[0.07]"
+            role="meter"
+            aria-label="Minutos de balón parado frente al objetivo"
+            aria-valuemin={0}
+            aria-valuemax={objetivo.maximo}
+            aria-valuenow={0}
+          >
+            <span aria-hidden className="absolute -top-0.5 h-3 w-px bg-white/50" style={{ left: `${(objetivo.minimo / Math.max(objetivo.maximo, 1)) * 100}%` }} />
+          </div>
           {/* 10/12/2026 (jueces): también con la semana vacía, de dónde sale el objetivo (90-100′ × 4/6 = 60-67′). */}
           {objetivo.diasEntreno ? (
             <p className="mt-0.5 text-[11px] leading-snug tabular-nums text-white/55 [overflow-wrap:anywhere]">
@@ -332,31 +356,37 @@ export function PartidoDeLaSemana({
           Pizarra ABP
         </Link>
 
-        {nombre && (
-          <Link href={enlaces.abpRival} className={enlaceClase}>
-            <Swords size={13} aria-hidden />
-            Su balón parado
-          </Link>
-        )}
+        {/*
+        | 14/12/2026 (jueces, tercera vuelta, marketing): cinco enlaces del rival
+        | sueltos competían con «Proponer boceto». Van juntos tras uno solo.
+        */}
+        {nombre ? (
+          <details className="group relative min-w-0">
+            <summary className={`${enlaceClase} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+              <Swords size={13} aria-hidden />
+              Del rival: {nombre}
+              <ChevronDown size={12} className="transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="mt-2 flex min-w-0 flex-wrap gap-2">
+        <Link href={enlaces.abpRival} className={enlaceClase}>
+          <Swords size={13} aria-hidden />
+          Su balón parado
+        </Link>
 
         {/* 16/11/2026 (jueces, ronda 18): sus goles y los que encaja, en vídeo, con el rival puesto.
             18/11/2026: en el pop-up de la portada; aparte, «Cómo son sus goles ›». */}
-        {nombre && (
           <BotonGolesEnVideo equipo={nombre} lado="favor" className={enlaceClase}>
             <Film size={13} aria-hidden />
             Sus goles en vídeo
           </BotonGolesEnVideo>
-        )}
 
-        {nombre && (
           <BotonGolesEnVideo equipo={nombre} lado="contra" className={enlaceClase}>
             <Film size={13} aria-hidden />
             Cómo le marcan
           </BotonGolesEnVideo>
-        )}
 
         {/* 28/11/2026 (jueces, estilo): un chip más, con el mismo aspecto que los demás, no texto suelto. */}
-        {nombre && <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={enlaceClase} />}
+        <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={enlaceClase} />
 
         {enlaces.plan && (
           <Link href={enlaces.plan} className={enlaceClase}>
@@ -364,6 +394,14 @@ export function PartidoDeLaSemana({
             Plan de partido
           </Link>
         )}
+            </div>
+          </details>
+        ) : enlaces.plan ? (
+          <Link href={enlaces.plan} className={enlaceClase}>
+            <ClipboardList size={13} aria-hidden />
+            Plan de partido
+          </Link>
+        ) : null}
 
         {onVerPost && (
           <button type="button" onClick={onVerPost} className={enlaceClase}>

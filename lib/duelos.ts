@@ -105,7 +105,7 @@ export type DefDuelo = {
 };
 
 export const DUELOS: DefDuelo[] = [
-  { clave: "cen-del", titulo: "Nuestros centrales vs su delantero", subtitulo: "Lo que nos pueden hacer por dentro", zona: "defensa", nuestros: ["cen-d", "cen-i"], suyos: ["del"], tipo: "central-delantero" },
+  { clave: "cen-del", titulo: "Nuestros centrales vs su delantero", subtitulo: "Lo que nos pueden hacer por dentro", zona: "defensa", nuestros: ["cen-d", "cen-i"], suyos: ["del", "del-2"], tipo: "central-delantero" },
   { clave: "latd-bani", titulo: "Nuestro lateral derecho vs su extremo izquierdo", subtitulo: "Nuestra banda derecha, defendiendo", zona: "defensa", nuestros: ["lat-d"], suyos: ["ban-i"], tipo: "lateral-extremo" },
   { clave: "lati-band", titulo: "Nuestro lateral izquierdo vs su extremo derecho", subtitulo: "Nuestra banda izquierda, defendiendo", zona: "defensa", nuestros: ["lat-i"], suyos: ["ban-d"], tipo: "lateral-extremo" },
   { clave: "piv-media", titulo: "Nuestros pivotes vs su mediapunta", subtitulo: "Quién controla el espacio entre líneas", zona: "medio", nuestros: ["piv-d", "piv-i"], suyos: ["media"], tipo: "pivote-mediapunta" },
@@ -113,7 +113,7 @@ export const DUELOS: DefDuelo[] = [
   { clave: "media-piv", titulo: "Nuestra mediapunta vs sus pivotes", subtitulo: "Si podemos recibir y girarnos entre líneas", zona: "medio", nuestros: ["media"], suyos: ["piv-d", "piv-i"], tipo: "mediapunta-pivote" },
   { clave: "band-lati", titulo: "Nuestro extremo derecho vs su lateral izquierdo", subtitulo: "Nuestra banda derecha, atacando", zona: "ataque", nuestros: ["ban-d"], suyos: ["lat-i"], tipo: "extremo-lateral" },
   { clave: "bani-latd", titulo: "Nuestro extremo izquierdo vs su lateral derecho", subtitulo: "Nuestra banda izquierda, atacando", zona: "ataque", nuestros: ["ban-i"], suyos: ["lat-d"], tipo: "extremo-lateral" },
-  { clave: "del-cen", titulo: "Nuestro delantero vs sus centrales", subtitulo: "Lo que les podemos hacer por dentro", zona: "ataque", nuestros: ["del"], suyos: ["cen-d", "cen-i"], tipo: "delantero-central" },
+  { clave: "del-cen", titulo: "Nuestro delantero vs sus centrales", subtitulo: "Lo que les podemos hacer por dentro", zona: "ataque", nuestros: ["del"], suyos: ["cen-d", "cen-i", "cen-c"], tipo: "delantero-central" },
 ];
 
 export const ZONAS: { key: DefDuelo["zona"]; label: string }[] = [
@@ -576,7 +576,8 @@ export function mideDuelos(
   });
 }
 
-export const ROTULO_HUECO = new Map(HUECOS.map((h) => [h.clave, h.rotulo]));
+/* «cen-c» y «del-2»: el tercer central y el segundo punta de su dibujo (14/12/2026), emparejados por zona. */
+export const ROTULO_HUECO = new Map([...HUECOS.map((h) => [h.clave, h.rotulo] as [string, string]), ["cen-c", "Central del medio"], ["del-2", "Segundo delantero"]]);
 
 /* ------------------------------------------------------------------ */
 /*  QUÉ LE DECIMOS (16/11/2026, jueces)                                */

@@ -3351,10 +3351,32 @@ export default function RivalPlayersPage() {
   /* Los duelos del partido, la misma cuenta que /duelos y el Plan: su orden manda sobre la de las etiquetas (16/11/2026, ronda 18). */
   const { datos: duelosDelRival, listo: duelosListos } = useDuelosClaveConEstado(selectedTeam);
   /* 14/12/2026 (2.ª vuelta, fútbol): su once probable, el mismo de Duelos, para nombrar sólo a titulares en «Dónde nos hacen daño». */
-  const titularesSuyosDuelos = useMemo(
+  const titularesSuyosDeDuelos = useMemo(
     () => (duelosDelRival?.titularesSuyos ?? []).flatMap((j) => [j.nombre, j.wyscout ?? ""]).filter(Boolean),
     [duelosDelRival],
   );
+  /*
+  | 14/12/2026 (3.ª vuelta, fútbol): «Dónde nos hacen daño» nombra sólo a
+  | titulares de SU once probable, el marcado en esta Ficha (el mismo que lee
+  | el Plan). Mientras llega el de Duelos, el de la Ficha; sin ninguno, la
+  | orden va a la banda (AmenazaDelRival ya no deja pasar a cualquiera).
+  */
+  const titularesSuyosDeLaFicha = useMemo(
+    () =>
+      pitchTeam === selectedTeam
+        ? players
+            .filter((p) => p.NOMBRE_EQUIPO === selectedTeam && titularesVistosSet.has(playerKey(p)))
+            .flatMap((p) => [String(p["NOMBRE DEPORTIVO"] ?? "").trim(), String(p.JUGADOR ?? "").trim()])
+            .filter(Boolean)
+        : [],
+    [players, selectedTeam, pitchTeam, titularesVistosSet],
+  );
+  /* Las claves de ficha (idDeJugador) de su once probable, para «Fuera de tu once probable» de Caras nuevas. */
+  const titularesClavesFicha = useMemo(
+    () => new Set(players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam && titularesVistosSet.has(playerKey(p))).map((p) => idDeJugador(p))),
+    [players, selectedTeam, titularesVistosSet],
+  );
+  const titularesSuyosDuelos = titularesSuyosDeLaFicha.length ? titularesSuyosDeLaFicha : titularesSuyosDeDuelos;
 
   /* 07/12/2026 (jueces): la base de minutos y partidos de «Dónde hacerles daño», de Opta (BeSoccer, bloqueado desde el 02/12, queda de reserva y dicho). */
   /* «Cómo sale con balón ›» de El once de un vistazo: su Estructura en Cómo juega, con el rival ya elegido (07/12/2026, jueces). */
@@ -4657,7 +4679,17 @@ export default function RivalPlayersPage() {
                     */}
                     <div className="min-w-0 flex-1">
                       <div id="fila-de-rivales" className="flex min-w-0 flex-wrap gap-1.5 pb-1">
-                        {teams.filter((team) => team !== proximo).map((team, i) => (i < 3 ? chip(team, false) : <span key={team.name} className="contents sm:hidden">{chip(team, false)}</span>))}
+                        {/*
+                          14/12/2026 (3.ª vuelta, análisis): la tira de chips y «Ir a rival…» se
+                          duplicaban. En el ordenador queda el próximo (y el elegido, si es otro)
+                          y el resto se elige en el selector, agrupado en próximos y jugados; en
+                          el móvil, al pulsar «Cambiar equipo», la lista entera en renglones.
+                        */}
+                        {teams.filter((team) => team !== proximo).map((team) => (team.name === selectedTeam ? chip(team, false) : <span key={team.name} className="contents sm:hidden">{chip(team, false)}</span>))}
+                        {(() => {
+                          const jugado = anteriores.find(({ team }) => team.name === selectedTeam && !teams.includes(team));
+                          return jugado ? <span key={`ya-elegido-${jugado.team.name}`} className="hidden sm:contents">{chip(jugado.team, false)}</span> : null;
+                        })()}
                       </div>
                     </div>
                     {/* 01/12/2026 (tableta): por debajo de lg, «Ir a rival…» y «Añadir» bajan a su renglón; antes los chips se montaban sobre el select. */}
@@ -4712,7 +4744,7 @@ export default function RivalPlayersPage() {
             {/* Los ya jugados, aparte (28/11/2026): del más reciente al más antiguo, con su jornada. */}
             {anteriores.length > 0 && (
               /* 14/12/2026 (2.ª vuelta, análisis): plegados tras un solo botón; el selector «Ir a rival…» los lleva también. */
-              <details className={`group mt-2 min-w-0 ${selectedTeam && !cambiandoEquipo ? "hidden sm:block" : "block"}`}>
+              <details className={`group mt-2 min-w-0 ${selectedTeam && !cambiandoEquipo ? "hidden" : "block sm:hidden"}`}>
                 <summary className="inline-flex min-h-[32px] cursor-pointer select-none list-none items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 text-[12px] font-semibold text-white/65 hover:border-white/30 [&::-webkit-details-marker]:hidden">
                   Ya jugados ({anteriores.length})
                   <span aria-hidden className="transition group-open:rotate-180">▾</span>
@@ -4788,6 +4820,7 @@ export default function RivalPlayersPage() {
                 <CarasNuevas
                   datos={carasNuevasDatos}
                   equipo={selectedTeam}
+                  titulares={pitchTeam === selectedTeam ? titularesClavesFicha : undefined}
                   nombreDe={(clave) => {
                     const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
                     return ficha ? conTildes(nombrePropio(String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim())) : "";
@@ -5006,7 +5039,8 @@ export default function RivalPlayersPage() {
                                   /* El once sugerido aún no ha llegado (20/11/2026): esqueleto, no «Sin titulares marcados». */
                                   <span aria-hidden className="mt-1 block h-2.5 w-28 max-w-full animate-pulse rounded-full bg-white/10" />
                                 ) : (
-                                  <span className="mt-0.5 block truncate text-[11px] normal-case tracking-normal text-white/50">
+                                  /* 14/12/2026 (3.ª vuelta, marketing): a 390 px se cortaba («QUIQUE F…»); ahora parte en dos líneas y a 12 px. */
+                                  <span className="mt-0.5 line-clamp-2 block break-words text-[12px] normal-case tracking-normal text-white/55">
                                     {line.players.filter((player) => player.NOMBRE_EQUIPO === pitchTeam && titularesVistosSet.has(playerKey(player))).map((player) => conTildes(String(player["NOMBRE DEPORTIVO"] || player.JUGADOR || "").trim())).join(" · ") ||
                                       (onceSugeridoVivo ? "Ninguno en el once probable" : onceResumen.titulares > 0 ? "Ninguno en el once marcado" : "Sin titulares marcados")}
                                   </span>
@@ -5252,11 +5286,12 @@ export default function RivalPlayersPage() {
                                   ? `Marcado a mano en ${once.doc.dibujo}; el analista espera el ${esperadoAnalista} tras el cambio de entrenador y ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}.`
                                   : `Marcado a mano en ${once.doc.dibujo}; ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}. Manda lo marcado hasta que se cambie.`}
                             </span>
+                            {/* 14/12/2026 (3.ª vuelta, marketing): en el escritorio, «Usar el …» va al menú «Más» de la barra (una sola acción visible: Informe). */}
                             <button
                               type="button"
                               data-export-hide
                               onClick={() => once.ponDibujo(dibujoSuyo)}
-                              className="min-h-8 rounded-full border px-3 py-1 text-[13px] font-semibold transition hover:bg-white/[0.06]"
+                              className="min-h-8 rounded-full border px-3 py-1 text-[13px] font-semibold transition hover:bg-white/[0.06] sm:hidden"
                               style={{ borderColor: "color-mix(in srgb, var(--rmcf-gold-ink, #C8A96B) 55%, transparent)" }}
                             >
                               Usar el {dibujoSuyo}
@@ -5391,7 +5426,7 @@ export default function RivalPlayersPage() {
                                 data-export-hide
                                 onClick={() => once.ponDibujo(dibujoSuyo)}
                                 title={`El ${once.doc.dibujo} lo ha elegido una persona. Su sistema más usado es el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}. Pulsa para volver a él.`}
-                                className="hidden items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-white/70 transition hover:border-[#C8A96B] hover:text-white sm:flex"
+                                className="hidden"
                               >
                                 <RotateCcw size={11} aria-hidden />
                                 Volver al {dibujoSuyo}
@@ -5467,7 +5502,8 @@ export default function RivalPlayersPage() {
                                   ? `Once probable propuesto con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a cualquiera para dejarlo puesto y cambiarlo`
                                   : "Titulares marcados en el once probable"
                             }
-                            className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold sm:px-2 sm:py-0.5"
+                            /* 14/12/2026 (3.ª vuelta, marketing): es un dato, no un botón: en el escritorio, texto sin pastilla. */
+                            className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold sm:border-transparent sm:bg-transparent sm:px-0 sm:py-0.5 sm:font-medium"
                             style={{
                               borderColor: `${ONCE_COLOR.titular}55`,
                               background: `${ONCE_COLOR.titular}18`,
@@ -5620,6 +5656,22 @@ export default function RivalPlayersPage() {
                             {sugiriendo ? <Loader2 size={11} className="animate-spin" /> : <Wand2 size={11} />}
                             Sugerir el once
                           </button>
+                          {/* 14/12/2026 (3.ª vuelta, marketing): «Usar el …» / «Volver al …», aquí y no suelto en la barra. */}
+                          {pitchPlayers.length > 0 && once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setExportarAbierto(false);
+                                once.ponDibujo(dibujoSuyo);
+                              }}
+                              title={`El ${once.doc.dibujo} lo ha elegido una persona. Su sistema más usado es el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}.`}
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-white/80 transition hover:bg-white/10"
+                            >
+                              <RotateCcw size={11} aria-hidden />
+                              Usar el {dibujoSuyo} (el que más repite)
+                            </button>
+                          )}
                           {/*
                             El once, en un PDF que salta a cada ficha.
 
@@ -9301,7 +9353,14 @@ function layoutPitch(
 
     let gente = todos;
 
-    if (todos.length >= AMONTONADO_DESDE) {
+    /*
+    | 14/12/2026 (3.ª vuelta, fútbol): con el once probable puesto, en un
+    | bloque con titular sólo se pinta el titular y los suplentes de ese
+    | puesto van al desplegable, también en el escritorio (Djetei y Aznar
+    | salían junto a Kembo y Salva Ruiz y la línea de tres no se leía).
+    */
+    const conTitular = todos.some((player) => asignados[playerKey(player)] === bloque.key);
+    if (todos.length >= AMONTONADO_DESDE || (conTitular && todos.length > 1)) {
       const titular = todos.filter((player) => asignados[playerKey(player)] === bloque.key);
       const porDorsal = [...todos].sort((a, b) => (Number(a.DORSAL) || 999) - (Number(b.DORSAL) || 999));
       const vistos = titular.length > 0 ? titular : porDorsal.slice(0, compact ? 1 : 2);

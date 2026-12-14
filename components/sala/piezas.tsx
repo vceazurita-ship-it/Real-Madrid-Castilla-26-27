@@ -26,11 +26,12 @@
 | de equipo o de tramo, y «ataca…» se lee en el móvil.
 */
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeftRight, Flame, Zap } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { Entrenar } from "@/components/ui/textos-analisis";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { useCortesOpta } from "@/hooks/useCortesOpta";
 import { corteOpta } from "@/lib/opta-cortes";
@@ -40,6 +41,7 @@ import { MX, MY, densidad } from "@/lib/opta-directo-mapas";
 import { type Cruce, type Rumbo } from "@/lib/sala/rumbo";
 import {
   DURACION,
+  accionesAbp,
   aPuertaDe,
   carriles,
   cifrasEntre,
@@ -62,6 +64,7 @@ import {
   relojEn,
   tramos15,
   transiciones,
+  type AccionAbp,
   type Alerta,
   type Calibracion,
   type Cifras,
@@ -252,13 +255,6 @@ export function Marcador({
   /** «▶ Ver gol» con el corte de Opta ya en B2 (sólo Primera RFEF). */
   conVideo?: boolean;
 }) {
-  /* El apellido para el móvil; la propia puerta conserva su marca («Cestero (p. p.)» salía «p.)»). */
-  const ultimoNombre = (n: string) => {
-    const PP = / \(p\. p\.\)$/;
-    const pp = PP.test(n);
-    const limpio = n.replace(PP, "");
-    return `${limpio.split(" ").slice(-1)[0] ?? limpio}${pp ? " (p.p.)" : ""}`;
-  };
   const [modoEquipo] = useModoEquipo();
   const escudoDe = useEscudoSala();
   /* 14/12/2026 (2.ª vuelta, análisis y marketing): si el gol aún no tiene su corte en B2, los goles del partido en el pop-up de siempre. */
@@ -268,7 +264,6 @@ export function Marcador({
   const R = 34;
   const circ = 2 * Math.PI * R;
   const final = modo === "final";
-  const marcas = hitos.filter((h) => h.tipo === "gol" || h.tipo === "amarilla" || h.tipo === "roja" || h.tipo === "cambio");
 
   const equipo = (l: Lado) => {
     const e = l === "L" ? p.local : p.visitante;
@@ -314,48 +309,9 @@ export function Marcador({
           <span aria-hidden className="hidden sm:inline">·</span>
           <span className="whitespace-nowrap">{aPuertaDe(yo, l === "L" ? k.aPuerta?.L : k.aPuerta?.V)} a puerta</span>
         </span>
-        {/* Goles, tarjetas y cambios (estos dos, en los documentos desde el 26/11/2026). En el móvil van debajo, a todo el ancho (eventos). */}
-        <div className="hidden w-full sm:block">{eventos(l)}</div>
+        {/* 14/12/2026 (3.ª vuelta, análisis y marketing): fuera de la cabecera la lista de cambios y tarjetas (en el móvil ocupaba media
+            pantalla antes del gráfico). Están en la línea del tiempo (se tocan) y los goles, en la ficha de cada gol bajo el gráfico. */}
       </div>
-    );
-  };
-
-  /* 01/12/2026 (S23): los goles, tarjetas y cambios de un lado. En el móvil se pintan debajo del marcador, a media pantalla cada lado («59′ Calça…» no cabía en la columna del nombre). */
-  const eventos = (l: Lado) => {
-    const delLado = marcas.filter((h) => h.lado === l);
-    const amarillas = delLado.filter((h) => h.tipo === "amarilla");
-    const juntas = amarillas.length >= 3;
-    const suyas = delLado.filter((h) => !(juntas && h.tipo === "amarilla"));
-    const derecha = l === "L";
-    return (
-      <>
-        {(suyas.length > 0 || juntas) && (
-          <ul className={`mt-2 grid min-w-0 gap-0.5 text-[13px] sm:text-[15px] ${derecha ? "justify-items-end" : ""}`} style={{ color: S.suave }}>
-            {suyas.map((h, i) => (
-              <li key={i} className="flex max-w-full items-center gap-1 truncate sm:gap-1.5">
-                {h.tipo === "gol" ? <span aria-label="Gol">⚽</span> : h.tipo === "amarilla" ? <span aria-label="Amarilla" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#F5D547" }} /> : h.tipo === "roja" ? <span aria-label="Roja" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#FF3B4E" }} /> : <ArrowLeftRight size={12} aria-label="Cambio" />}
-                <span className="shrink-0 font-mono text-[12px] tabular-nums sm:text-[15px]" style={{ color: S.texto }}>
-                  {reloj(h.reloj, h.parte)}
-                </span>
-                {/* En el móvil sólo el apellido («Ciria», no «Ciria po…»). */}
-                <span className="min-w-0 truncate sm:hidden">{h.tipo === "cambio" ? ultimoNombre(h.entra ?? "?") : ultimoNombre(h.jugador)}</span>
-                <span className="hidden truncate sm:inline">
-                  {h.tipo === "cambio" ? `${h.entra ?? "?"} por ${h.jugador}` : h.jugador}
-                  {h.tipo === "gol" && h.xG != null ? <span style={{ color: S.tenue }}> · xG {fmt(h.xG, 2)}</span> : null}
-                </span>
-              </li>
-            ))}
-            {juntas && (
-              <li className="flex max-w-full items-center gap-1 truncate sm:gap-1.5" title={amarillas.map((h) => `${reloj(h.reloj, h.parte)} ${h.jugador}`).join(" · ")}>
-                <span aria-label="Amarillas" className="inline-block h-3 w-2 rounded-[2px]" style={{ background: "#F5D547" }} />
-                <span className="min-w-0 truncate font-mono text-[12px] tabular-nums sm:text-[13px]" style={{ color: S.texto }}>
-                  {amarillas.length} amarillas<span className="hidden sm:inline"> · {amarillas.map((h) => reloj(h.reloj, h.parte)).join(" ")}</span>
-                </span>
-              </li>
-            )}
-          </ul>
-        )}
-      </>
     );
   };
 
@@ -402,12 +358,6 @@ export function Marcador({
         </div>
         {equipo("V")}
       </div>
-      {(marcas.length > 0) && (
-        <div className="relative mt-1 grid grid-cols-2 gap-3 sm:hidden">
-          <div className="min-w-0">{eventos("L")}</div>
-          <div className="min-w-0">{eventos("V")}</div>
-        </div>
-      )}
 
       {/* EL PARTIDO EN UNA FRASE. */}
       <div className="relative mx-auto mt-5 max-w-[46rem] text-center">
@@ -422,11 +372,7 @@ export function Marcador({
             titular.texto
           )}
         </p>
-        {titular.detalle && (
-          <p className="mt-1 font-mono text-[13px] tabular-nums" style={{ color: S.suave }}>
-            {titular.detalle}
-          </p>
-        )}
+        {/* 14/12/2026 (3.ª vuelta, análisis y marketing): el xG, una sola vez (junto a cada equipo); fuera la línea «xG 1,11 – 1,07» bajo el titular. */}
         <span aria-hidden className="mx-auto mt-2 block h-[2px] w-24 rounded-full" style={{ background: `linear-gradient(90deg, transparent, ${S.oro}, transparent)` }} />
       </div>
 
@@ -744,7 +690,7 @@ export function SelectorTramo({ valor, onCambia, disponibles }: { valor: TramoCl
 const BLOQUE_DE: { re: RegExp; id: string; texto: string }[] = [
   { re: /^carril/, id: "sala-campo", texto: "por dónde llega" },
   { re: /^tocar-salida/, id: "sala-abp", texto: "las pérdidas" },
-  { re: /^tocar-corner/, id: "sala-abp", texto: "el balón parado" },
+  { re: /^tocar-corner/, id: "sala-abp-lista", texto: "el balón parado, acción a acción" },
   { re: /^ppda/, id: "sala-duelo", texto: "el cara a cara" },
   { re: /^tocar-ataque/, id: "sala-campo", texto: "los remates" },
 ];
@@ -755,7 +701,24 @@ const BLOQUE_DE: { re: RegExp; id: string; texto: string }[] = [
  * ancho bajo el marcador, cada orden con su cifra y un salto al bloque de la
  * sala que la sostiene. Sólo en los partidos del Castilla (desde nuestro lado).
  */
-export function QueTocamos({ lista, final, planHref }: { lista: { clave: string; texto: string }[]; final: boolean; planHref?: string }) {
+/**
+ * LA TAREA DE CADA ORDEN (14/12/2026, 3.ª vuelta, análisis y marketing): qué
+ * tarea mide esa acción y qué se cuenta en ella. Sólo con el interruptor «Qué
+ * entrenar y microciclo» encendido (apagado por defecto). El objetivo con cifra
+ * sale sólo si la orden trae su métrica con base (`apoyo`); sin fuente, no hay cifra.
+ */
+const TAREA_DE: { re: RegExp; tarea: string; contar: string }[] = [
+  { re: /^tocar-ataque/, tarea: "finalización 6 contra 6 + 2 comodines en el último cuarto: el gol tras pase atrás o al segundo palo vale doble", contar: "remates tras pase atrás o al segundo palo sobre el total de remates" },
+  { re: /^tocar-corner/, tarea: "córner defensivo 8 contra 8 con oposición real, atacando el primer palo", contar: "primeros contactos ganados sobre los córners lanzados" },
+  { re: /^tocar-salida/, tarea: "salida de balón 6 contra 4 con presión alta: el pivote de tercer hombre o el envío largo", contar: "pérdidas en nuestro primer tercio" },
+  { re: /^carril/, tarea: "juego de posición 7 contra 7 con carril de banda: ayuda del interior al lateral", contar: "balones que entran por ese carril" },
+  { re: /^ppda/, tarea: "presión tras pérdida 5 contra 5 en espacio reducido: 6 segundos para robar", contar: "pases que da el rival antes de nuestra primera acción defensiva" },
+];
+
+/** La métrica que sostiene una orden: su cifra de hoy, lo que suele (con su base) y el objetivo, en la misma unidad. */
+export type ApoyoTocar = { metrica: string; objetivo?: string };
+
+export function QueTocamos({ lista, final, planHref, apoyo }: { lista: { clave: string; texto: string }[]; final: boolean; planHref?: string; apoyo?: Record<string, ApoyoTocar> }) {
   if (!lista.length) return null;
   return (
     <section className="sala-entra relative min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5" style={{ background: "linear-gradient(90deg, rgba(233,196,106,0.12), rgba(14,26,48,0.62))", border: "1px solid rgba(233,196,106,0.45)" }}>
@@ -785,6 +748,28 @@ export function QueTocamos({ lista, final, planHref }: { lista: { clave: string;
                     ver {b.texto} ↓
                   </a>
                 )}
+                {/* 14/12/2026 (3.ª vuelta, marketing): la métrica que la sostiene, con su «suele» y su base. */}
+                {apoyo?.[x.clave] && (
+                  <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>
+                    {apoyo[x.clave].metrica}
+                  </span>
+                )}
+                {(() => {
+                  const tarea = TAREA_DE.find((q) => q.re.test(x.clave));
+                  return tarea ? (
+                    <Entrenar>
+                      <span className="mt-1 block text-[13px] leading-snug" style={{ color: S.suave }}>
+                        <b style={{ color: S.oro }}>Tarea:</b> {tarea.tarea}. <b style={{ color: S.oro }}>Qué contar:</b> {tarea.contar}.
+                        {apoyo?.[x.clave]?.objetivo ? (
+                          <>
+                            {" "}
+                            <b style={{ color: S.oro }}>Objetivo:</b> {apoyo[x.clave].objetivo}.
+                          </>
+                        ) : null}
+                      </span>
+                    </Entrenar>
+                  ) : null;
+                })()}
               </span>
             </li>
           );
@@ -798,18 +783,62 @@ export function QueTocamos({ lista, final, planHref }: { lista: { clave: string;
 /*  AVISOS                                                             */
 /* ------------------------------------------------------------------ */
 
-export function Alertas({ lista, p, final = false }: { lista: Alerta[]; p: Partido; final?: boolean }) {
+/*
+| LA ORDEN DE CADA AVISO (14/12/2026, 3.ª vuelta, juez de fútbol: «cada línea de
+| "Lo que pasó" con la forma conclusión → orden, como Tendencia»). Por familia de
+| aviso y de quién es (nuestro o suyo). Sólo en los partidos del Castilla; si la
+| familia no tiene orden, la línea no sale (en los demás partidos, todas, sin orden).
+*/
+const ORDEN_AVISO: { re: RegExp; nos: string; riv: string }[] = [
+  { re: /^manda-/, nos: "seguir cargando por donde nace la amenaza", riv: "tener el balón, juntar líneas y cortarle el ritmo" },
+  { re: /^xg-/, nos: "mantener el volumen y afinar la última decisión", riv: "cerrar el carril por el que llega y salir antes a la presión" },
+  { re: /^eficaz-/, nos: "no fiarse: volver a generar ocasiones claras", riv: "quitarle los remates de calidad: cerrar el pase atrás" },
+  { re: /^racha-/, nos: "seguir apretando arriba tras pérdida", riv: "romper su racha: balón, falta táctica o bajar revoluciones" },
+  { re: /^previa-/, nos: "seguir por esa vía: es lo que le hace daño", riv: "cortar esa vía: vigilancias y bloque más junto" },
+  { re: /^ppda-baja-/, nos: "adelantar la primera línea y juntar el bloque", riv: "aprovechar que no aprieta: atraer en corto y salir jugando" },
+  { re: /^ppda-/, nos: "mantener la presión arriba con el bloque junto", riv: "saltar su presión: envío largo o por fuera" },
+  { re: /^portero-/, nos: "cortar antes los remates: nos llegan demasiado", riv: "seguir llegando con remates de más calidad (pase atrás, segundo palo)" },
+  { re: /^carril-/, nos: "cargar el lado débil con el extremo contrario por dentro", riv: "ayuda del interior a nuestro lateral de ese lado" },
+];
+const ordenAviso = (a: Alerta, p: Partido) => {
+  if (!p.nuestro || !a.lado) return null;
+  const o = ORDEN_AVISO.find((x) => x.re.test(a.clave));
+  return o ? (a.lado === p.nuestro ? o.nos : o.riv) : null;
+};
+/** Muestra corta dicha en la propia línea, no sólo entre paréntesis. */
+const marcaMuestra = (a: Alerta) => (/acierto puntual/.test(a.texto) ? "acierto puntual" : /, tendencia\b/.test(a.texto) ? "tendencia" : "");
+
+export function Alertas({ lista: entrada, p, final = false }: { lista: Alerta[]; p: Partido; final?: boolean }) {
+  /* 14/12/2026 (3.ª vuelta, fútbol): en los partidos del Castilla, sólo las líneas que llevan su orden. */
+  const lista = p.nuestro ? entrada.filter((a) => ordenAviso(a, p)) : entrada;
   /* Los de vigilar primero, luego por fuerza (el experto de comunicación: «lo importante se perdía»). */
   const orden = [...lista].sort((a, b) => Number(b.tono === "aviso") - Number(a.tono === "aviso") || b.fuerza - a.fuerza);
   const [principal, ...resto] = orden;
   const colorTono = (a: Alerta) => (a.tono === "favor" ? S.favor : a.tono === "aviso" ? S.aviso : S.info);
   /* La ventana sólo cuando es un tramo («61′-71′», «desde el 82′»): «todo el partido» repetido en cada tarjeta era ruido. */
-  const chip = (a: Alerta) =>
-    a.ventana && a.ventana !== "todo el partido" ? (
-      <span className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums" style={{ background: "rgba(255,255,255,0.05)", color: S.suave, border: `1px solid ${S.borde}` }}>
-        {a.ventana}
+  const chip = (a: Alerta) => {
+    const m = marcaMuestra(a);
+    const ventana = a.ventana && a.ventana !== "todo el partido" ? a.ventana : "";
+    return ventana || m ? (
+      <span className="flex shrink-0 flex-wrap gap-1">
+        {m && (
+          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ color: S.tenue, border: `1px solid ${S.borde}` }}>
+            {m}
+          </span>
+        )}
+        {ventana && (
+          <span className="rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums" style={{ background: "rgba(255,255,255,0.05)", color: S.suave, border: `1px solid ${S.borde}` }}>
+            {ventana}
+          </span>
+        )}
       </span>
     ) : null;
+  };
+  /* La orden, detrás de la conclusión y en su color (como Tendencia). */
+  const conOrden = (a: Alerta) => {
+    const o = ordenAviso(a, p);
+    return o ? <span style={{ color: colorTono(a) }}>{` → ${o}`}</span> : null;
+  };
   return (
     /* 11/12/2026 (fútbol): «amenaza» se define la primera vez que sale, con el texto del bloque Jugadores. */
     <Panel titulo={final ? "Lo que pasó" : "Lo que está pasando"} detalle={`${final ? (p.nuestro ? "Lo que se salió de lo normal en el partido. Verde, bueno para nosotros; naranja, malo." : "Lo que se salió de lo normal en el partido, frente a lo que suele hacer cada uno.") : p.nuestro ? "Verde, bueno para nosotros; naranja, a vigilar. Se recalcula a cada minuto." : "Lo que se sale de lo normal en el partido. Se recalcula a cada minuto."}${lista.some((a) => /amenaza/i.test(`${a.titulo} ${a.texto}`)) ? " Amenaza = goles esperados de sus remates + valor de sus demás acciones (xPV, de Opta)." : ""}`}>
@@ -825,6 +854,7 @@ export function Alertas({ lista, p, final = false }: { lista: Alerta[]; p: Parti
             <div className="min-w-0">
               <p className="fuente-club text-[clamp(18px,1.8vw,22px)] leading-tight" style={{ color: S.texto }}>
                 {principal.titulo}
+                {conOrden(principal)}
               </p>
               <p className="mt-1 text-[14px] leading-snug" style={{ color: S.suave }}>
                 {principal.texto}
@@ -841,8 +871,9 @@ export function Alertas({ lista, p, final = false }: { lista: Alerta[]; p: Parti
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-semibold leading-snug" style={{ color: S.texto }}>
                   {a.titulo}
+                  {conOrden(a)}
                 </p>
-                <p className="text-[13px] leading-snug" style={{ color: S.suave }}>
+                <p className="text-[13px] leading-snug" style={{ color: S.tenue }}>
                   {a.texto}
                 </p>
               </div>
@@ -1661,7 +1692,7 @@ export function Duelo({ p, v, k }: { p: Partido; v: Ventana; k: Calibracion }) {
 /*  BALÓN PARADO Y TRANSICIONES                                        */
 /* ------------------------------------------------------------------ */
 
-export function AbpTransiciones({ p, v, enlace }: { p: Partido; v: Ventana; enlace?: EnlaceJugador }) {
+export function AbpTransiciones({ p, v, enlace, abpHref, abpTexto }: { p: Partido; v: Ventana; enlace?: EnlaceJugador; /** 14/12/2026 (3.ª vuelta): el ABP del rival con el equipo ya elegido, al pie de la lista. */ abpHref?: string; abpTexto?: string }) {
   const c = useMemo(() => cifrasEntre(p, v.desde, v.hasta, v.parte), [p, v.desde, v.hasta, v.parte]);
   const tr = useMemo(() => transiciones(p, v.desde, v.hasta, v.parte), [p, v.desde, v.hasta, v.parte]);
   const conJugada = p.eventos.some((e) => e.jugada);
@@ -1741,8 +1772,104 @@ export function AbpTransiciones({ p, v, enlace }: { p: Partido; v: Ventana; enla
             </div>
           );
         })}
+        <AbpLista p={p} v={v} enlace={enlace} abpHref={abpHref} abpTexto={abpTexto} />
       </div>
     </Panel>
+  );
+}
+
+/*
+| BALÓN PARADO · TODAS LAS ACCIONES (14/12/2026, 3.ª vuelta, juez de fútbol): una
+| fila por córner, falta lateral, falta directa, penalti y saque de banda largo,
+| a favor y en contra, del evento a evento de Opta (`accionesAbp`, las mismas
+| reglas que el resumen de arriba). La columna sin dato no sale; cada fila
+| acaba en «▶ Opta» (el corte de B2 o ProVision, como las secuencias de Pases).
+*/
+function AbpLista({ p, v, enlace, abpHref, abpTexto }: { p: Partido; v: Ventana; enlace?: EnlaceJugador; abpHref?: string; abpTexto?: string }) {
+  const filas = useMemo(() => accionesAbp(p, v.desde, v.hasta, v.parte), [p, v.desde, v.hasta, v.parte]);
+  const [todas, setTodas] = useState(false);
+  if (!filas.length) return null;
+  const nos: Lado = p.nuestro ?? "L";
+  const grupos: { titulo: string; lista: AccionAbp[]; l: Lado }[] = (p.nuestro
+    ? [
+        { titulo: "A favor", lista: filas.filter((x) => x.lado === nos), l: nos },
+        { titulo: "En contra", lista: filas.filter((x) => x.lado !== nos), l: otro(nos) },
+      ]
+    : (["L", "V"] as Lado[]).map((l) => ({ titulo: cortoDe(p, l), lista: filas.filter((x) => x.lado === l), l }))
+  ).filter((g) => g.lista.length);
+  const conCaida = filas.some((x) => x.caida);
+  const conContacto = filas.some((x) => x.contacto);
+  const conVideo = !!p.fecha;
+  const TOPE = 6;
+  const colorDesenlace = (d: AccionAbp["desenlace"]) => (d === "gol" ? S.oro : d === "remate" ? S.texto : S.tenue);
+  return (
+    <div id="sala-abp-lista" className="scroll-mt-28">
+      <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: S.oro }}>
+        Balón parado · todas las acciones <span className="font-semibold normal-case tracking-normal" style={{ color: S.tenue }}>· {filas.length} · {v.nombre}</span>
+      </p>
+      <div className="grid gap-3">
+        {grupos.map((g) => {
+          const vista = todas ? g.lista : g.lista.slice(0, TOPE);
+          return (
+            <div key={g.titulo} className="min-w-0">
+              <p className="mb-0.5 flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: colorDe(p, g.l) }}>
+                {g.titulo}
+                {p.nuestro ? <span style={{ color: S.tenue }}>· <NombreEquipo p={p} l={g.l} lado={14} /></span> : null}
+                <span style={{ color: S.tenue }}>· {g.lista.length}</span>
+              </p>
+              <div className="sala-desliza overflow-x-auto">
+                <table className="w-full min-w-[30rem] text-[13px]" style={{ color: S.suave }}>
+                  <thead>
+                    <tr className="text-left text-[11.5px]" style={{ color: S.tenue }}>
+                      <th className="py-1 pr-2 font-semibold">Min.</th>
+                      <th className="pr-2 font-semibold">Tipo</th>
+                      <th className="pr-2 font-semibold">Saca</th>
+                      {conCaida && <th className="pr-2 font-semibold">Caída</th>}
+                      {conContacto && <th className="pr-2 font-semibold">1.er contacto</th>}
+                      <th className="pr-2 font-semibold">Desenlace</th>
+                      {conVideo && <th className="font-semibold"><span className="sr-only">Vídeo</span></th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vista.map((x, i) => {
+                      const j = p.jugadores.get(x.sacador);
+                      return (
+                        <tr key={i} className="border-t" style={{ borderColor: S.linea }}>
+                          <td className="whitespace-nowrap py-1 pr-2 font-mono tabular-nums" style={{ color: S.texto }}>{reloj(x.reloj, x.parte)}</td>
+                          <td className="whitespace-nowrap pr-2">{x.tipo}</td>
+                          <td className="whitespace-nowrap pr-2">{j ? <NombreJugador lado={x.lado} nombre={j.nombre} texto={j.corto} enlace={enlace} /> : "—"}</td>
+                          {conCaida && <td className="whitespace-nowrap pr-2">{x.caida ?? "—"}</td>}
+                          {conContacto && <td className="whitespace-nowrap pr-2" style={{ color: x.contacto ? (x.contacto === x.lado ? S.texto : S.tenue) : S.tenue }}>{x.contacto ? cortoDe(p, x.contacto) : "—"}</td>}
+                          <td className="whitespace-nowrap pr-2 font-semibold" style={{ color: colorDesenlace(x.desenlace) }}>{x.desenlace}</td>
+                          {conVideo && (
+                            <td className="whitespace-nowrap text-right">
+                              <VideoOpta evento={{ partido: p.id, fecha: p.fecha!.slice(0, 10), parte: x.parte, segundo: Math.round(x.reloj * 60) }} tipo={x.tipo === "penalti" || x.tipo === "falta directa" ? "shots" : "passes"} etiqueta="▶ Opta" descripcion={`${x.tipo[0].toUpperCase()}${x.tipo.slice(1)} de ${j?.corto ?? cortoDe(p, x.lado)}, ${reloj(x.reloj, x.parte)}`} />
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: S.tenue }}>
+        {grupos.some((g) => g.lista.length > TOPE) && (
+          <button type="button" onClick={() => setTodas((x) => !x)} aria-expanded={todas} className="inline-flex min-h-[32px] items-center rounded-full px-3 py-1 text-[13px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.texto }}>
+            {todas ? `Ver sólo las ${TOPE} primeras de cada lado` : `Ver las ${filas.length} acciones`}
+          </button>
+        )}
+        <span>Caída: dónde acaba el envío. 1.er contacto: quién toca primero tras él. Desenlace: gol o remate del que saca en 10 s; si no, despejado o nada.</span>
+        {abpHref ? (
+          <Link href={abpHref} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
+            {abpTexto || "ABP del rival"} →
+          </Link>
+        ) : null}
+      </p>
+    </div>
   );
 }
 
@@ -1818,12 +1945,41 @@ export function Jugadores({ p, v, enlace }: { p: Partido; v: Ventana; enlace?: E
 /*  BARRA DE REPETICIÓN                                                */
 /* ------------------------------------------------------------------ */
 
-export function Linea({ p, t, max, hitos, final, onCambia }: { p: Partido; t: number; max: number; hitos: Hito[]; final: boolean; onCambia: (m: number) => void }) {
+export function Linea({ p, t, max, hitos, final, onCambia, enlace }: { p: Partido; t: number; max: number; hitos: Hito[]; final: boolean; onCambia: (m: number) => void; enlace?: EnlaceJugador }) {
   /* Sin destripar la repetición (experto de análisis): lo que aún no ha pasado sale neutro, sin balón ni equipo. */
   const visto = (h: Hito) => final || h.min <= t;
   const goles = hitos.filter((h) => h.tipo === "gol");
   const tiros = hitos.filter((h) => h.tipo === "tiro" || h.tipo === "parada");
   const marcas = hitos.filter((h) => h.tipo === "amarilla" || h.tipo === "roja" || h.tipo === "cambio");
+  /*
+   * 14/12/2026 (3.ª vuelta, análisis y marketing): los cambios y las tarjetas salieron de la cabecera del
+   * marcador y viven aquí. Cada marca (y cada gol) se toca y dice qué fue, quién y, si la tiene, su ficha.
+   */
+  const [elegida, setElegida] = useState<Hito | null>(null);
+  const que = (h: Hito) => (h.tipo === "gol" ? "Gol" : h.tipo === "amarilla" ? "Amarilla" : h.tipo === "roja" ? "Roja" : "Cambio");
+  const marca = (h: Hito, i: number, contenido: ReactNode, clase: string, estilo: CSSProperties) => (
+    <button
+      key={`${h.tipo}${i}`}
+      type="button"
+      onClick={() => setElegida((x) => (x === h ? null : h))}
+      aria-label={`${que(h)} ${reloj(h.reloj, h.parte)}: ${h.tipo === "cambio" ? `entra ${h.entra ?? "?"} por ${h.jugador}` : h.jugador} (${cortoDe(p, h.lado)})`}
+      title={`${reloj(h.reloj, h.parte)} · ${que(h)} · ${h.tipo === "cambio" ? `${h.entra ?? "?"} por ${h.jugador}` : h.jugador}`}
+      className={`absolute z-10 -translate-x-1/2 ${clase}`}
+      style={{ left: `${(h.min / max) * 100}%`, ...estilo }}
+    >
+      {contenido}
+    </button>
+  );
+  const nombreCon = (l: Lado, n: string) => {
+    const e = enlace?.(l, n) ?? null;
+    return e ? (
+      <Link href={e.ficha} className="underline decoration-dotted underline-offset-2" style={{ color: S.oro }}>
+        {n}
+      </Link>
+    ) : (
+      <b style={{ color: S.texto }}>{n}</b>
+    );
+  };
   return (
     <div className="relative h-11 w-full">
       <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} />
@@ -1831,18 +1987,39 @@ export function Linea({ p, t, max, hitos, final, onCambia }: { p: Partido; t: nu
       {tiros.filter(visto).map((h, i) => (
         <span key={i} aria-hidden className="absolute hidden h-2 w-[2px] rounded sm:block" style={{ left: `${(h.min / max) * 100}%`, top: h.lado === "L" ? 7 : 28, background: colorDe(p, h.lado), opacity: h.tipo === "parada" ? 0.9 : 0.45 }} />
       ))}
-      {marcas.filter(visto).map((h, i) => (
-        <span key={i} aria-hidden className="absolute h-2.5 w-1.5 -translate-x-1/2 rounded-[1px]" style={{ left: `${(h.min / max) * 100}%`, top: h.lado === "L" ? 0 : 33, background: h.tipo === "amarilla" ? "#F5D547" : h.tipo === "roja" ? "#FF3B4E" : "rgba(255,255,255,0.7)" }} />
-      ))}
-      {goles.map((h, i) =>
-        visto(h) ? (
-          <span key={i} aria-hidden className="absolute -translate-x-1/2 text-[14px] leading-none" style={{ left: `${(h.min / max) * 100}%`, top: h.lado === "L" ? -4 : 28 }}>
-            ⚽
-          </span>
-        ) : null,
-      )}
       <input type="range" min={0} max={max} step={0.25} value={t} onChange={(e) => onCambia(Number(e.target.value))} aria-label="Minuto del partido" aria-valuetext={relojEn(p, t)} className="absolute inset-0 w-full cursor-pointer opacity-0" />
+      {/* Por encima del deslizador, para que se puedan tocar (el hueco de toque es mayor que la marca). */}
+      {marcas.filter(visto).map((h, i) =>
+        marca(
+          h,
+          i,
+          <span aria-hidden className="block h-2.5 w-1.5 rounded-[1px]" style={{ background: h.tipo === "amarilla" ? "#F5D547" : h.tipo === "roja" ? "#FF3B4E" : "rgba(255,255,255,0.7)", outline: elegida === h ? `2px solid ${S.oro}` : undefined }} />,
+          "grid h-4 w-4 place-items-center",
+          { top: h.lado === "L" ? -3 : 30 },
+        ),
+      )}
+      {goles.map((h, i) =>
+        visto(h) ? marca(h, i, <span aria-hidden>⚽</span>, "text-[14px] leading-none", { top: h.lado === "L" ? -4 : 28 }) : null,
+      )}
       <span aria-hidden className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${(t / max) * 100}%`, background: "#fff", boxShadow: "0 0 14px rgba(160,210,255,0.9)" }} />
+      {elegida && (
+        <span role="status" className="absolute top-full z-40 mt-1 flex max-w-[min(92vw,26rem)] items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] leading-snug shadow-lg" style={{ left: `clamp(0px, calc(${(elegida.min / max) * 100}% - 6rem), calc(100% - min(92vw, 26rem)))`, background: "#0A1730", border: `1px solid ${S.borde}`, color: S.suave }}>
+          <span className="min-w-0">
+            <span className="font-mono font-bold tabular-nums" style={{ color: S.texto }}>{reloj(elegida.reloj, elegida.parte)}</span> · {que(elegida)} ·{" "}
+            {elegida.tipo === "cambio" ? (
+              <>
+                entra {nombreCon(elegida.lado, elegida.entra ?? "?")} por {nombreCon(elegida.lado, elegida.jugador)}
+              </>
+            ) : (
+              nombreCon(elegida.lado, elegida.jugador)
+            )}{" "}
+            <span style={{ color: colorDe(p, elegida.lado) }}>({cortoDe(p, elegida.lado)})</span>
+          </span>
+          <button type="button" onClick={() => setElegida(null)} aria-label="Cerrar" className="shrink-0 px-1 text-[14px]" style={{ color: S.tenue }}>
+            ×
+          </button>
+        </span>
+      )}
     </div>
   );
 }

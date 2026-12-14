@@ -41,7 +41,7 @@ import { filaDelPlan, planEnElCampo, rumbo, type FilaPlan } from "@/lib/sala/rum
 import { AvisoDominio, useTemporadaDescanso } from "./AvisoDominio";
 import { dominioSinPremio } from "@/lib/sala/dominio";
 import { CASTILLA_EN_OPTA, estructuraLiga, nombreLista, type EntradaLiga, type Liga } from "@/lib/sala/liga";
-import { AbpTransiciones, Alertas, Campo, Duelo, EscudosSala, HaciaDonde, NombreEquipo, PlanEnCampo, Jugadores, Lectura, Linea, Marcador, Probabilidad, Pulso, QueTocamos, S, SelectorTramo, SinAcciones, Tramos, type Capa, type EnlaceJugador } from "./piezas";
+import { AbpTransiciones, Alertas, Campo, type ApoyoTocar, Duelo, EscudosSala, HaciaDonde, NombreEquipo, PlanEnCampo, Jugadores, Lectura, Linea, Marcador, Probabilidad, Pulso, QueTocamos, S, SelectorTramo, SinAcciones, Tramos, type Capa, type EnlaceJugador } from "./piezas";
 import { SelectorModoEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 
 /* 29/11/2026: «elite» = el Como, el PSG y el Arsenal (el analista: «sólo para mi usuario»; la API sólo se lo da al administrador). */
@@ -668,6 +668,28 @@ export function SalaPartido() {
     return w && tVista >= 15 ? queTocar(partido, w.desde, w.hasta, w.parte, k) : [];
   }, [partido, k, calculo, tramo, tVista]);
   const clavesTocar = useMemo(() => new Set(tocar.map((x) => x.clave)), [tocar]);
+  /*
+   * 14/12/2026 (3.ª vuelta, análisis y marketing): la métrica que sostiene cada orden de «Qué tocamos»,
+   * con su «suele» y su base; el objetivo, en la misma unidad, de lo que concede el rival (o lo que solemos).
+   * Sólo la del ataque tiene hoy media de Opta; las demás no llevan cifra de objetivo.
+   */
+  const apoyoTocar = useMemo(() => {
+    const out: Record<string, ApoyoTocar> = {};
+    const f = cruce?.tend?.nuestras.find((x) => x.clave === "sec");
+    if (!f || !partido?.nuestro || !tocar.some((x) => x.clave === "tocar-ataque")) return out;
+    const rivalN = nombreEquipoCorto((partido.nuestro === "L" ? partido.visitante : partido.local).nombre);
+    const nYo = habYo?.n, nEl = habEl?.n;
+    out["tocar-ataque"] = {
+      metrica: `${f.que}: ${f.texto(f.hoy)}${f.hab != null ? ` · suele ${f.texto(f.hab)}${nYo ? ` (media de sus ${nYo} últimos partidos de Opta, a este minuto)` : ""}` : ""}`,
+      objetivo:
+        f.concede != null && nEl
+          ? `${f.texto(f.concede)} ${f.que.toLowerCase()}, lo que suele conceder ${rivalN} (${nEl} últimos de Opta)`
+          : f.hab != null && nYo
+            ? `${f.texto(f.hab)} ${f.que.toLowerCase()}, lo que solemos (${nYo} últimos de Opta)`
+            : undefined,
+    };
+    return out;
+  }, [cruce, partido, tocar, habYo, habEl]);
   const omitir = useMemo(() => new Set([...omitirBase, ...clavesTocar]), [omitirBase, clavesTocar]);
   /* Los avisos que «Qué tocar» ya convierte en consigna no se repiten arriba (experto de análisis). */
   const avisos = useMemo(() => (calculo?.alertas ?? []).filter((a) => !clavesTocar.has(a.clave)), [calculo, clavesTocar]);
@@ -710,7 +732,7 @@ export function SalaPartido() {
             {/* 29/11/2026 (análisis y marketing, segunda vuelta): «Qué tocamos» va siempre bajo el campo; arriba, el partido. */}
 
             {/* EN UNA MIRADA (28/11/2026): lo que más se separa de lo previsto, cruzando plan, duelos y partidos previos. Sólo con el Castilla. */}
-            {cruce && <EnUnaMirada lista={cruce.mirada} cargando={tVista >= 15 && (previos.lista == null || previstos.cargando)} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} rival={partido.nuestro === "L" ? partido.visitante.nombre : partido.nuestro === "V" ? partido.local.nombre : ""} partido={partido.id} />}
+            {cruce && <EnUnaMirada lista={cruce.mirada} cargando={tVista >= 15 && (previos.lista == null || previstos.cargando)} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} rival={partido.nuestro === "L" ? partido.visitante.nombre : partido.nuestro === "V" ? partido.local.nombre : ""} partido={partido.id} enlace={enlaceJugador} golesRivalHref={fuente === "castilla" && partido.nuestro ? urlGolesDelEquipo(partido.nuestro === "L" ? partido.visitante.nombre : partido.local.nombre) : ""} />}
 
             {/* 28/11/2026 (jueces de estilo): «Mirar» sube bajo el marcador, a todo el ancho: manda en
                 todo lo de debajo (campo, cara a cara, lectura) y en el móvil quedaba tras la lectura. */}
@@ -749,14 +771,14 @@ export function SalaPartido() {
 
             {tocar.length > 0 &&
               (modo === "final" ? (
-                <QueTocamos lista={tocar} final planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
+                <QueTocamos lista={tocar} final apoyo={apoyoTocar} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
               ) : (
                 /* 29/11/2026 (análisis): en juego, la consigna semanal no compite con el partido: plegada. */
                 <details className="rounded-2xl" style={{ border: "1px solid rgba(233,196,106,0.45)" }}>
                   <summary className="cursor-pointer px-4 py-3 text-[15px] font-bold" style={{ color: S.oro }}>
                     Qué tocar ahora · {tocar.length} {tocar.length === 1 ? "consigna" : "consignas"}
                   </summary>
-                  <QueTocamos lista={tocar} final={false} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
+                  <QueTocamos lista={tocar} final={false} apoyo={apoyoTocar} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
                 </details>
               ))}
 
@@ -781,7 +803,13 @@ export function SalaPartido() {
             <div id="sala-cara" className="grid min-w-0 scroll-mt-28 gap-4 lg:grid-cols-2">
               <Duelo p={partido} v={ventana} k={k} />
               <div className="grid min-w-0 content-start gap-4">
-                <AbpTransiciones p={partido} v={ventana} enlace={enlaceJugador} />
+                <AbpTransiciones
+                  p={partido}
+                  v={ventana}
+                  enlace={enlaceJugador}
+                  abpHref={fuente === "castilla" && partido.nuestro ? `/scout-rival-abp?equipo=${encodeURIComponent(partido.nuestro === "L" ? partido.visitante.nombre : partido.local.nombre)}` : undefined}
+                  abpTexto={partido.nuestro ? `ABP de ${nombreEquipoCorto(partido.nuestro === "L" ? partido.visitante.nombre : partido.local.nombre)}` : undefined}
+                />
                 <Tramos p={partido} t={tVista} />
               </div>
             </div>
@@ -808,7 +836,7 @@ export function SalaPartido() {
           </div>
         ),
       } : null,
-    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta, sueleLin],
+    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, apoyoTocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta, sueleLin],
   );
 
   const tv = pantalla || tvUrl;
@@ -1059,7 +1087,12 @@ export function SalaPartido() {
                 </Link>
               );
               return (
-                <nav aria-label="A un toque" className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 pr-10 sm:pr-0">
+                <>
+                {/* 14/12/2026 (3.ª vuelta, análisis a 390 px): en el móvil, todos en una sola fila que se desliza, para que el marcador suba. */}
+                <nav aria-label="A un toque" className="sala-desliza mt-2 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 pr-10 sm:hidden">
+                  {[...vista, ...mas].map(pastilla)}
+                </nav>
+                <nav aria-label="A un toque" className="mt-2 hidden min-w-0 flex-wrap items-center gap-1.5 sm:flex">
                   {vista.map(pastilla)}
                   {mas.length > 0 && (
                     <details className="group min-w-0 open:w-full">
@@ -1070,6 +1103,7 @@ export function SalaPartido() {
                     </details>
                   )}
                 </nav>
+                </>
               );
             })()
           );
@@ -1081,6 +1115,8 @@ export function SalaPartido() {
         {fuente === "castilla" && partido?.nuestro && partido.acabado && !castillaEnJuego && partido.id === ultimoConAccionesCastilla && (
           <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.12em] [overflow-wrap:anywhere]" style={{ color: S.suave }}>
             El Castilla no juega ahora · su último partido{partido.id !== ultimoJugado ? " con acciones de Opta" : ""}{partido.fecha ? `, ${fechaCorta(partido.fecha)}` : ""}
+            {/* 14/12/2026 (3.ª vuelta, marketing): la base de «suele» en la misma línea. */}
+            {habYo?.n ? <span className="font-semibold normal-case tracking-normal" style={{ color: S.tenue }}> · «suele» = media de sus {Math.min(habYo.n, habEl?.n ?? habYo.n)} últimos partidos de Opta</span> : null}
             {vivosTodos.length > 0 && <span className="font-semibold normal-case tracking-normal" style={{ color: S.tenue }}> · arriba, los partidos en directo</span>}
           </p>
         )}
@@ -1136,6 +1172,7 @@ export function SalaPartido() {
                   max={Math.max(partido.ultimo, 1)}
                   hitos={calculo.hitosTodos}
                   final={modo === "final"}
+                  enlace={enlaceJugador}
                   onCambia={(m) => {
                     setSiguiendo(false);
                     setReproduce(false);

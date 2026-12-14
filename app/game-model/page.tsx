@@ -42,13 +42,18 @@ import {
 import { cn } from "@/lib/utils";
 import { confirmar } from "@/lib/avisos";
 import {
+  MINUTOS_CONTENIDO,
   cifrasDelModelo,
   medidaDelPrincipio,
   type CifraDelPrincipio,
 } from "@/lib/identidad/campo";
+import { esNuestro, puestoDe, universoDe, valorDe } from "@/lib/data-analisis/individual";
+import { mismaPersona } from "@/lib/data-analisis/nombres";
+import { usePlayers } from "@/hooks/usePlayers";
+import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { formatea } from "@/lib/data-analisis/metricas";
 import { cargaCalendario } from "@/hooks/useCalendario";
-import type { FilaPartido } from "@/lib/data-analisis/leer";
+import type { FilaJugador, FilaPartido } from "@/lib/data-analisis/leer";
 import { urlPostDelPartido } from "@/lib/post-partido";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
@@ -758,9 +763,9 @@ export default function GameModelPage() {
                       {sost ? (
                         <span
                           className="block text-[11px] font-semibold"
-                          title={`${sost.sostienen} de los ${sost.medidos} principios con cifra se sostienen`}
+                          title={`${sost.medidos} de los ${total} principios tienen cifra; de ellos, ${sost.sostienen} se sostienen`}
                         >
-                          {sost.sostienen}/{sost.medidos} se sostienen
+                          {sost.medidos}/{total} con cifra · {sost.sostienen} se sostiene{sost.sostienen === 1 ? "" : "n"}
                         </span>
                       ) : null}
                     </span>
@@ -884,7 +889,9 @@ export default function GameModelPage() {
                         )}
                         title="Principios con cifra cuya mayoría de partidos queda del lado bueno de la mediana del grupo (y los 3 últimos aguantan)"
                       >
-                        {sostenidosApartado.sostienen} de {sostenidosApartado.medidos} con cifra se sostienen
+                        {/* 14/12/2026 (marketing, 3.ª vuelta): sobre el total, que «0 de 2» junto a «6 principios» no cuadraba. */}
+                        {sostenidosApartado.medidos} de {totalApartado} con cifra · {sostenidosApartado.sostienen}{" "}
+                        {sostenidosApartado.sostienen === 1 ? "se sostiene" : "se sostienen"}
                       </span>
                     ) : null}
                     {/* 07/11/2026: era texto dorado que no parecía enlace. */}
@@ -1015,8 +1022,9 @@ export default function GameModelPage() {
                     {/* 14/12/2026 (marketing, 2.ª vuelta): a la vista, sin plegar, en
                         tarjetas compactas; cada una lleva a verlo dibujado en el campo. */}
                     <h2 className="text-sm font-semibold text-gray-200">
-                      {otros.length === 1 ? "Otro principio del bloque" : `Otros ${otros.length} principios del bloque`}
-                      <span className="ml-2 text-xs font-normal text-gray-400">se trabajan en el campo y en vídeo</span>
+                      {/* 14/12/2026 (marketing, 3.ª vuelta): dice por qué no llevan gráfico. */}
+                      {otros.length === 1 ? "Otro principio del bloque, sin cifra de partido" : `Otros ${otros.length} principios del bloque, sin cifra de partido`}
+                      <span className="ml-2 text-xs font-normal text-gray-400">Wyscout no los mide; se trabajan en el campo y en vídeo</span>
                     </h2>
                     <ul className="grid gap-2 sm:grid-cols-2">
                       {otros.map((p) => (
@@ -1190,15 +1198,18 @@ function cuentaSostenidos(ps: Principio[], cifras: EstadoCifras): { medidos: num
 }
 
 let promesaCifras: Promise<Map<string, CifraDelPrincipio[]>> | null = null;
+/* 14/12/2026 (marketing, 3.ª vuelta): los jugadores de la misma lectura, para «Quién más pesa». */
+let jugadoresDelModelo: FilaJugador[] = [];
 
 /* 10/11/2026: con el calendario, para decir la jornada de verdad del último
    partido (como /identidad-campo) y no el número de partidos jugados. */
 const pideCifras = () =>
   (promesaCifras ??= Promise.all([
-    traeJson<{ ok: boolean; partidos?: FilaPartido[] }>("/api/data-analisis"),
+    traeJson<{ ok: boolean; partidos?: FilaPartido[]; jugadores?: FilaJugador[] }>("/api/data-analisis"),
     cargaCalendario().catch(() => []),
   ]).then(([r, calendario]) => {
     if (!r.ok || !r.partidos) throw new Error("Sin partidos");
+    jugadoresDelModelo = r.jugadores ?? [];
     return cifrasDelModelo(r.partidos, calendario);
   }));
 
@@ -1467,6 +1478,8 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
         </Link>
       </div>
 
+      <QuienPesa c={c} />
+
       {/* 17/11/2026 (fútbol y marketing): si toca entrenarlo, qué tarea, qué se cuenta y el objetivo. */}
       {(!mayoria || vigilar) && verEntrenar && (
         <div className="mt-3 rounded-lg border-l-2 border-amber-500/70 bg-amber-500/[0.06] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
@@ -1502,6 +1515,69 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
         </p>
       )}
     </figure>
+  );
+}
+
+/*
+| 14/12/2026 (marketing, 3.ª vuelta): bajo cada cifra de equipo, los tres
+| jugadores de la plantilla que más pesan en ella: la misma métrica, pero por
+| jugador (Wyscout, liga, 450′ o más). Sólo sale con métrica de jugador que
+| case y sólo con nombres de la plantilla; si no, no se nombra.
+*/
+const COLUMNA_JUGADOR: [RegExp, string][] = [
+  [/duelos? (ofensiv|atacante)/i, "Duelos atacantes ganados, %"],
+  [/duelos? defensiv/i, "Duelos defensivos ganados, %"],
+  [/a[eé]re/i, "Duelos aéreos ganados, %"],
+  [/progresiv/i, "Pases progresivos/90"],
+  [/toques.*[aá]rea/i, "Toques en el área de penalti/90"],
+  [/recuperac|intercep/i, "Interceptaciones/90"],
+];
+
+function QuienPesa({ c }: { c: CifraDelPrincipio }) {
+  const { players } = usePlayers();
+  const columna = COLUMNA_JUGADOR.find(([re]) => re.test(c.nombre))?.[1];
+
+  if (!columna || !c.mejorAlto || !jugadoresDelModelo.length) return null;
+
+  const plantilla = players.filter((j) => j.esCastilla);
+  const top = universoDe(jugadoresDelModelo, "liga")
+    .filter((j) => esNuestro(j) && j.minutos >= MINUTOS_CONTENIDO && puestoDe(j.posicion) !== "POR")
+    .flatMap((j) => {
+      const v = valorDe(j, columna);
+      const suyo = plantilla.find((q) => mismaPersona(j.jugador, q.nombre ?? "") || (q.apodo ? mismaPersona(j.jugador, q.apodo) : false));
+
+      return v !== null && Number.isFinite(v) && suyo ? [{ nombre: suyo.nombre ?? "", corto: suyo.apodo || suyo.nombre || "", valor: v as number }] : [];
+    })
+    .sort((a, b) => b.valor - a.valor)
+    .slice(0, 3);
+
+  if (!top.length) return null;
+
+  const pct = columna.includes("%");
+  const texto = (v: number) => (pct ? `${v.toFixed(1).replace(".", ",")} %` : `${v.toFixed(2).replace(".", ",")}/90′`);
+
+  return (
+    <div className="mt-2 text-[13px] text-gray-300">
+      <p>
+        <span className="font-semibold text-white">Quién más pesa:</span>{" "}
+        <span className="text-gray-400">
+          {columna.replace(/\/90$/, " por 90′").replace(/, %$/, " (%)")} · Wyscout, liga, {MINUTOS_CONTENIDO}′ o más
+        </span>
+      </p>
+      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        {top.map((j) => (
+          <li key={j.nombre} className="inline-flex flex-wrap items-center gap-x-2 tabular-nums">
+            <Link href={hrefJugador("ficha", { nombre: j.nombre })} className="font-semibold text-white hover:underline">
+              {j.corto}
+            </Link>
+            <span className="text-[color:var(--rmcf-gold-ink,#C8A96B)]">{texto(j.valor)}</span>
+            <Link href={hrefJugador("seguimiento", { nombre: j.nombre })} className="text-xs font-semibold text-gray-400 hover:text-white hover:underline">
+              Seguimiento →
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

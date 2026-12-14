@@ -1382,6 +1382,96 @@ export function detalleAbp(p: Partido, lado: Lado, desde: number, hasta: number,
 }
 
 /**
+ * BALÓN PARADO · TODAS LAS ACCIONES (14/12/2026, 3.ª vuelta, juez de fútbol):
+ * una fila por córner, falta lateral, falta directa, penalti y saque de banda
+ * largo, con las mismas reglas que `detalleAbp` (el envío es el siguiente pase
+ * propio en 30 s; el primer contacto, el evento siguiente al envío). Zona de
+ * caída por el fin del envío: fuera del área, «frontal»; dentro, entre los
+ * palos (±6 del centro) «punto de penalti» o «área pequeña»; si no, «primer
+ * palo» (del lado del que sale) o «segundo palo». Desenlace: gol o remate del
+ * que saca en 10 s; si no, «despejado» (primer contacto del otro) o «nada».
+ */
+export type AccionAbp = {
+  lado: Lado;
+  min: number;
+  reloj: number;
+  parte: number;
+  tipo: "córner" | "falta lateral" | "falta directa" | "penalti" | "banda larga";
+  sacador: string;
+  caida: string | null;
+  /** Quién toca primero tras el envío (null si no hay envío que medir). */
+  contacto: Lado | null;
+  desenlace: "gol" | "remate" | "despejado" | "nada";
+};
+
+export function accionesAbp(p: Partido, desde: number, hasta: number, parte?: number): AccionAbp[] {
+  const out: AccionAbp[] = [];
+  const ev = p.eventos;
+  const zona = (ox: number, oy: number, fx: number, fy: number) => {
+    if (!enArea(fx, fy)) return "frontal";
+    if (Math.abs(fy - 50) <= 6) return fx >= 94.2 ? "área pequeña" : "punto de penalti";
+    return (oy < 50) === (fy < 50) ? "primer palo" : "segundo palo";
+  };
+  /* Remate del que saca en los 10 s siguientes (gol o no). */
+  const remateTras = (desdeIdx: number, lado: Lado, desdeMin: number) => {
+    for (let m = desdeIdx; m < ev.length && ev[m].min - desdeMin <= 10 / 60; m++) {
+      if (ev[m].lado === lado && TIROS.has(ev[m].tipo)) return ev[m].tipo === "Goal" ? "gol" : "remate";
+    }
+    return null;
+  };
+  for (let i = 0; i < ev.length; i++) {
+    const e = ev[i];
+    if (e.min > hasta) break;
+    if (e.min < desde || (parte && e.parte !== parte)) continue;
+    const lado = e.lado;
+    const base = { lado, min: e.min, reloj: e.reloj, parte: e.parte, sacador: e.jugador };
+    if (TIROS.has(e.tipo) && e.jugada === "penalti") {
+      out.push({ ...base, tipo: "penalti", caida: null, contacto: null, desenlace: e.tipo === "Goal" ? "gol" : "remate" });
+      continue;
+    }
+    const esCorner = e.tipo === "Corner" && e.x >= 50;
+    const esFalta = e.tipo === "FreeKick" && e.x >= 55;
+    const esBanda = e.tipo === "Pass" && e.saque === "banda" && e.x >= 66.7 && e.fx != null && e.fy != null && enArea(e.fx, e.fy);
+    if (!esCorner && !esFalta && !esBanda) continue;
+    if (esBanda) {
+      const sig = ev[i + 1];
+      const contacto = sig ? sig.lado : null;
+      out.push({ ...base, tipo: "banda larga", caida: zona(e.x, e.y, e.fx!, e.fy!), contacto, desenlace: remateTras(i + 1, lado, e.min) ?? (contacto && contacto !== lado ? "despejado" : "nada") });
+      continue;
+    }
+    let k = i + 1;
+    while (k < ev.length && ev[k].min - e.min <= 0.5 && !(ev[k].lado === lado && (ev[k].tipo === "Pass" || TIROS.has(ev[k].tipo)))) k++;
+    const envio = ev[k];
+    if (!envio || envio.min - e.min > 0.5) {
+      if (esCorner) out.push({ ...base, tipo: "córner", caida: null, contacto: lado === "L" ? "V" : "L", desenlace: "despejado" });
+      continue;
+    }
+    let tipo: AccionAbp["tipo"] = "córner";
+    if (esFalta) {
+      if (TIROS.has(envio.tipo)) {
+        /* El penalti ya tiene su fila (sale del remate). */
+        if (envio.jugada === "penalti") continue;
+        out.push({ ...base, sacador: envio.jugador || e.jugador, tipo: "falta directa", caida: null, contacto: null, desenlace: envio.tipo === "Goal" ? "gol" : "remate" });
+        continue;
+      }
+      if (!(envio.x >= 60 && (envio.y < 25 || envio.y > 75) && envio.fx != null && envio.fy != null && enArea(envio.fx, envio.fy))) continue;
+      tipo = "falta lateral";
+    }
+    const sig = ev[k + 1];
+    const contacto = envio.fx != null && sig ? sig.lado : null;
+    out.push({
+      ...base,
+      sacador: envio.jugador || e.jugador,
+      tipo,
+      caida: envio.fx != null && envio.fy != null ? zona(envio.x, envio.y, envio.fx, envio.fy) : null,
+      contacto,
+      desenlace: remateTras(k + 1, lado, envio.min) ?? (contacto && contacto !== lado ? "despejado" : "nada"),
+    });
+  }
+  return out;
+}
+
+/**
  * QUÉ TOCAR (experto de fútbol: «el descanso con frases para actuar»). Reglas
  * sobre lo que ya cuenta la sala, siempre desde nuestro lado: por dónde nos
  * entran, pérdidas en salida que acaban en remate, la presión frente a su

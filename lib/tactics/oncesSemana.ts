@@ -38,6 +38,7 @@ import { nombreCortoUnico } from "./nombreCorto";
 import { fuenteUltimoOnce, huecosDelUltimoOnce } from "./ultimoOnce";
 import { rivalTokenId } from "./rivals";
 import { PITCH_HEIGHT, type TacticToken } from "./types";
+import { dibujoDeCampo, type BloqueOnce } from "@/lib/rivals/campograma-motor";
 
 type Fila = Record<string, unknown>;
 
@@ -88,6 +89,8 @@ export type OncesSemana = {
   /** De dónde sale cada once, para decirlo en pantalla. */
   fuenteNuestra: string;
   fuenteSuya: string;
+  /** «Así salen: tres atrás (…)»: la frase de vestuario de la escena de los onces, sin cifras; vacía si no se sabe su dibujo. */
+  asiSalen?: string;
 };
 
 async function leeDoc<T>(key: string): Promise<T | null> {
@@ -112,15 +115,16 @@ async function leeDoc<T>(key: string): Promise<T | null> {
 | cambio de motor rellena una vez (con «Deshacer» a mano). Los lectores que
 | parten la marca por «|» siguen leyendo día y rival en [0] y [1].
 */
-const MOTOR_ONCES = "duelos";
+/* 14/12/2026 (3.ª vuelta, fútbol): «duelos-dibujo», el rival ya va en SU dibujo; el cambio de marca rellena una vez (con «Deshacer»). */
+const MOTOR_ONCES = "duelos-dibujo";
 
 /** La semana del próximo partido, sin cargar nada más: para saber si hay que rellenar. */
-export async function semanaActual(): Promise<{ semana: string; rival: string; fecha: string; lado: "casa" | "fuera"; anteriorCuando: string | null } | null> {
+export async function semanaActual(): Promise<{ semana: string; rival: string; fecha: string; lado: "casa" | "fuera"; anteriorCuando: string | null; jornada: number } | null> {
   const partidos = await cargaCalendario();
   const { proximo, anterior } = alrededorDe(partidos, Date.now());
 
   return proximo
-    ? { semana: `${soloDia(proximo.cuando)}|${proximo.rival}|${MOTOR_ONCES}`, rival: proximo.rival, fecha: soloDia(proximo.cuando), lado: proximo.lado, anteriorCuando: anterior?.cuando ?? null }
+    ? { semana: `${soloDia(proximo.cuando)}|${proximo.rival}|${MOTOR_ONCES}`, rival: proximo.rival, fecha: soloDia(proximo.cuando), lado: proximo.lado, anteriorCuando: anterior?.cuando ?? null, jornada: proximo.jornada || 0 }
     : null;
 }
 
@@ -318,15 +322,22 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
 
   const fichaDe = new Map(plantilla.map((p) => [p.id, p]));
   const idHoja = new Map(hoja.map((f) => [playerKey(f as never), texto(f.ID_JUGADOR)]));
+  /*
+  | SU ONCE EN SU DIBUJO (14/12/2026, 3.ª vuelta, fútbol): el rival salía en
+  | nuestro 4-2-3-1 en espejo (cuatro atrás y un central de mediapunta). Cada
+  | ficha suya va ahora al bloque que le da el campograma de Plantillas
+  | rivales (`probable.colocacion`) dentro de SU dibujo; quien no tenga bloque
+  | se queda en el sitio de antes. Los huecos siguen siendo los nuestros:
+  | sólo cambia dónde se pinta.
+  */
+  const sitioEnSuDibujo = sitiosEnSuDibujo(probable.dibujo, probable.colocacion, onceSuyo);
 
-  const tokens: TacticToken[] = HUECOS.flatMap((h) => {
+  const nuestrasFichas: TacticToken[] = HUECOS.flatMap((h) => {
     const ficha = FICHA_DEL_HUECO[h.clave];
     const nuestro: JugadorDuelo | undefined = onceNuestro[h.clave];
-    const suyo: JugadorDuelo | undefined = onceSuyo[h.clave];
 
     if (!ficha) return [];
 
-    const sitio = sitioDeFicha(ficha);
     /*
     | El dorsal sale siempre de la ficha (10/11/2026, jueces): sin `fichaId`
     | (cruzado sólo por Wyscout) caía el número del hueco y Carvajal salía con
@@ -344,20 +355,44 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
         nombre: p ? nombreCortoUnico(p, plantilla) : nuestro?.nombre,
         foto: p?.foto ?? nuestro?.foto,
         posicion: p?.posicion ?? nuestro?.posicion,
-        ...sitio,
-      },
-      {
-        id: suyo ? rivalTokenId(idHoja.get(suyo.clave) || `${equipo}-${suyo.nombre}`) : `once-away-${ficha}`,
-        kind: "away" as const,
-        label: suyo?.dorsal || NUMERO_DEL_HUECO[h.clave],
-        nombre: suyo?.nombre,
-        foto: suyo?.foto,
-        posicion: suyo?.posicion,
-        x: 100 - sitio.x,
-        y: PITCH_HEIGHT - sitio.y,
+        ...sitioDeFicha(ficha),
       },
     ];
   });
+
+  /*
+  | Las suyas salen de TODAS las claves de su once con jugador (14/12/2026,
+  | 3.ª vuelta): con el emparejamiento por zona puede traer huecos que no son
+  | de nuestro 4-2-3-1 («cen-c», el tercer central; «del-2», el segundo punta)
+  | y dejar vacíos los nuestros sin equivalente («media» en un 3-4-3). Sólo si
+  | faltan jugadores (bajas) se ponen fichas sin nombre en los huecos libres.
+  */
+  const sitioPorDefecto = (clave: string) => {
+    const ficha = FICHA_DEL_HUECO[clave];
+    const sitio = ficha ? sitioDeFicha(ficha) : { x: 30, y: PITCH_HEIGHT / 2 };
+    return { x: 100 - sitio.x, y: PITCH_HEIGHT - sitio.y };
+  };
+  const conJugador = Object.entries(onceSuyo).filter((par): par is [string, JugadorDuelo] => Boolean(par[1]));
+  const suyasFichas: TacticToken[] = conJugador.map(([clave, suyo]) => ({
+    id: rivalTokenId(idHoja.get(suyo.clave) || `${equipo}-${suyo.nombre}`),
+    kind: "away" as const,
+    label: suyo.dorsal || NUMERO_DEL_HUECO[clave] || "",
+    nombre: suyo.nombre,
+    foto: suyo.foto,
+    posicion: suyo.posicion,
+    ...(sitioEnSuDibujo.get(clave) ?? sitioPorDefecto(clave)),
+  }));
+  const libres = HUECOS.filter((h) => FICHA_DEL_HUECO[h.clave] && !onceSuyo[h.clave]).slice(0, Math.max(0, 11 - suyasFichas.length));
+  const tokens: TacticToken[] = [
+    ...nuestrasFichas,
+    ...suyasFichas,
+    ...libres.map((h) => ({
+      id: `once-away-${FICHA_DEL_HUECO[h.clave]}`,
+      kind: "away" as const,
+      label: NUMERO_DEL_HUECO[h.clave],
+      ...sitioPorDefecto(h.clave),
+    })),
+  ];
 
   return {
     semana: semana.semana,
@@ -365,7 +400,96 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
     tokens: [...sinNumeroRepetido(tokens.filter((t) => t.kind === "home")), ...sinNumeroRepetido(tokens.filter((t) => t.kind === "away"))],
     fuenteNuestra: `${fuenteUltimoOnce(reparto)}${Object.keys(aMano.nuestro).length ? ", con lo cambiado en Duelos" : ""}`,
     fuenteSuya: `${baseSuya.fuente}${Object.keys(aMano.suyo).length ? ", con lo cambiado en Duelos" : ""}`,
+    asiSalen: asiSalenDe(probable.dibujo, probable.colocacion, onceSuyo),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/*  SU ONCE EN SU DIBUJO                                              */
+/* ------------------------------------------------------------------ */
+
+/** El bloque de cada hueco suyo (hueco → bloque del dibujo), sólo los que lo tienen. */
+function bloquesDelOnce(dibujo: string, colocacion: Map<string, string>, onceSuyo: Record<string, JugadorDuelo | undefined>) {
+  const bloques = new Map(dibujoDeCampo(dibujo).map((b) => [b.key, b]));
+  const salida = new Map<string, { bloque: BloqueOnce; jugador: JugadorDuelo }>();
+
+  for (const [hueco, jugador] of Object.entries(onceSuyo)) {
+    const bloque = jugador ? bloques.get(colocacion.get(jugador.clave) ?? "") : undefined;
+    if (jugador && bloque) salida.set(hueco, { bloque, jugador });
+  }
+
+  return salida;
+}
+
+/**
+ * Dónde va cada ficha suya en el tablero: el ancla de su bloque (ataque hacia
+ * arriba: anchorY 0,1 el delantero y 0,93 el portero; anchorX 0, su banda
+ * izquierda) llevada a su mitad del campo y en espejo, como se pinta el rival.
+ * Dos en el mismo bloque se abren a lo ancho para no taparse.
+ */
+function sitiosEnSuDibujo(dibujo: string, colocacion: Map<string, string>, onceSuyo: Record<string, JugadorDuelo | undefined>) {
+  const salida = new Map<string, { x: number; y: number }>();
+  const porBloque = new Map<string, string[]>();
+
+  for (const [hueco, { bloque }] of bloquesDelOnce(dibujo, colocacion, onceSuyo)) porBloque.set(bloque.key, [...(porBloque.get(bloque.key) ?? []), hueco]);
+
+  const bloques = new Map(dibujoDeCampo(dibujo).map((b) => [b.key, b]));
+
+  for (const [clave, huecos] of porBloque) {
+    const bloque = bloques.get(clave);
+    if (!bloque) continue;
+    /* Lo hondo, en el % del largo de `lib/formations` (12 el portero, 87 el delantero). */
+    const hondo = 12 + ((0.93 - bloque.anchorY) / 0.83) * 75;
+
+    huecos.forEach((hueco, i) => {
+      const abre = huecos.length > 1 ? (i - (huecos.length - 1) / 2) * 0.12 : 0;
+      const ancho = Math.min(0.94, Math.max(0.06, bloque.anchorX + abre));
+
+      salida.set(hueco, { x: 100 - comprime(hondo), y: PITCH_HEIGHT - ancho * PITCH_HEIGHT });
+    });
+  }
+
+  return salida;
+}
+
+const NUMERO_EN_LETRA = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis"];
+
+const enLista = (nombres: string[]) => (nombres.length < 2 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`);
+
+/**
+ * La frase de vestuario de la escena de los onces (14/12/2026, 3.ª vuelta,
+ * fútbol): cómo salen, línea a línea y sin cifras —«Así salen: tres atrás
+ * (Kembo, Fornos y Salva Ruiz), Molina y Rodríguez de carrileros…»—. Sólo con
+ * nombres de su once; con menos de nueve colocados en su dibujo, nada.
+ */
+function asiSalenDe(dibujo: string, colocacion: Map<string, string>, onceSuyo: Record<string, JugadorDuelo | undefined>): string {
+  const colocados = [...bloquesDelOnce(dibujo, colocacion, onceSuyo).values()].filter(({ bloque }) => bloque.key !== "por");
+
+  if (colocados.length < 9) return "";
+
+  const nombre = (j: JugadorDuelo) => j.corto || j.nombre;
+  /* De su banda izquierda a la derecha, como se ven en el campograma. */
+  const de = (vale: (b: BloqueOnce) => boolean) =>
+    colocados
+      .filter(({ bloque }) => vale(bloque))
+      .sort((a, b) => a.bloque.anchorX - b.bloque.anchorX)
+      .map(({ jugador }) => nombre(jugador));
+  const atras = de((b) => b.anchorY >= 0.7);
+  const carrileros = de((b) => b.anchorY < 0.7 && (b.key === "cari" || b.key === "card"));
+  const medio = de((b) => b.anchorY < 0.7 && b.anchorY >= 0.4 && b.key !== "cari" && b.key !== "card");
+  const fuera = de((b) => b.anchorY < 0.4 && b.anchorY >= 0.2 && b.banda);
+  const media = de((b) => b.anchorY < 0.4 && b.anchorY >= 0.2 && !b.banda);
+  const arriba = de((b) => b.anchorY < 0.2);
+  const partes = [
+    atras.length ? `${NUMERO_EN_LETRA[atras.length] || atras.length} atrás (${enLista(atras)})` : "",
+    carrileros.length ? `${enLista(carrileros)} de carrileros` : "",
+    medio.length ? `${enLista(medio)} en el medio` : "",
+    media.length ? `${enLista(media)} por dentro` : "",
+    fuera.length ? `${enLista(fuera)} por fuera` : "",
+    arriba.length ? `arriba ${enLista(arriba)}` : "",
+  ].filter(Boolean);
+
+  return partes.length ? `Así salen: ${enLista(partes)}.` : "";
 }
 
 /**

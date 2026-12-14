@@ -56,6 +56,7 @@ import { centralesDelDuelo, type PlanoCentrales as PlanoDeCentrales } from "@/li
 import { lecturaDelAjuste, robadoresDelOnce, rotuloZona, UMBRAL_ROBADOR, type RoboJugador } from "@/lib/duelos-robador";
 import { baseSuyaDe, dibujoDeWyscout, huecosDeBloques, onceProbableDelRival, puestoDelSuyo, nuestrosDe, onceNuestroDe, onceSuyoDe, separaSinPareja, sinChoqueDeNombres, suyosDe } from "@/lib/duelos-onces";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
+import { dibujoDeCampo, type BloqueOnce } from "@/lib/rivals/campograma-motor";
 import { fuenteUltimoOnce, huecosDelUltimoOnce } from "@/lib/tactics/ultimoOnce";
 import { huecosDeLaPizarra } from "@/lib/tactics/huecosDeLaPizarra";
 import { leeTableroDeOnces, type TableroDeOnces } from "@/lib/tactics/onceDeLaPizarra";
@@ -129,7 +130,7 @@ function ConsignaPartida({ c }: { c: string }) {
 const firmaN = (v: number | null | undefined) => (v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`);
 
 /* El rótulo corto de cada hueco del 4-2-3-1, el de la pizarra: Pol en la mediapunta es «MP», no «BAN». */
-const CORTO_HUECO: Record<string, string> = { por: "POR", "lat-d": "LD", "cen-d": "DFC", "cen-i": "DFC", "lat-i": "LI", "piv-d": "MC", "piv-i": "MC", "ban-d": "ED", media: "MP", "ban-i": "EI", del: "DC" };
+const CORTO_HUECO: Record<string, string> = { por: "POR", "lat-d": "LD", "cen-d": "DFC", "cen-i": "DFC", "lat-i": "LI", "piv-d": "MC", "piv-i": "MC", "ban-d": "ED", media: "MP", "ban-i": "EI", del: "DC", "cen-c": "DFC", "del-2": "DC" };
 
 
 const ROTULO: Record<Veredicto, string> = {
@@ -149,6 +150,22 @@ const apellido = (nombre: string) => {
 
 /** Con la inicial del nombre cuando el apellido se repite en el once (J. Martínez, S. Martínez). */
 const apellidoDe = (j: JugadorDuelo): string => j.corto ?? apellido(j.nombre);
+
+/** «Joan 1085′ y Mario Rivas 1027′ frente a Juárez 472′ (Wyscout)» (14/12/2026, 3.ª vuelta, fútbol). */
+const minutajeDe = (d: ResultadoDuelo) =>
+  `${d.nuestros.map((j) => `${apellidoDe(j)} ${j.minutos}′`).join(" y ")} frente a ${d.suyos.map((j) => `${apellidoDe(j)} ${j.minutos}′`).join(" y ")} (Wyscout)`;
+
+/*
+| Por qué un duelo no tiene lectura (14/12/2026, 3.ª vuelta, fútbol): decía
+| «minutos insuficientes» de Gorostidi, con 1034′. Si alguien no tiene fila
+| de Wyscout o no llega a 90′, se dice quién; si no, es que ningún
+| enfrentamiento de ese cruce tiene dato en los dos lados.
+*/
+const motivoSinLectura = (d: ResultadoDuelo) => {
+  const sin = [...d.nuestros, ...d.suyos, ...(d.sinMinutos ?? [])].filter((j, i, l) => (!j.wyscout || j.minutos < 90) && l.indexOf(j) === i);
+  if (sin.length) return `${sin.map(apellidoDe).join(" y ")}, sin 90′ en Wyscout esta temporada`;
+  return "ningún enfrentamiento de ese cruce tiene dato de los dos";
+};
 
 /** Su ficha (16/11/2026, ronda 18): el nuestro en /individual; el suyo, sus cortes en Scout individual con el rival puesto. */
 const fichaDe = (j: JugadorDuelo, nuestro: boolean, equipo: string) =>
@@ -501,6 +518,24 @@ export default function DuelosPage() {
     () => onceSuyoDe(suyos, baseSuya.lista, aMano.suyo, huecosDeBloques(colocacion, probable.titulares)),
     [suyos, baseSuya, aMano.suyo, colocacion, probable.titulares],
   );
+  /*
+  | SU ONCE EN SU DIBUJO (14/12/2026, 3.ª vuelta, fútbol): en el campo, cada
+  | titular del once probable va al sitio de su bloque en el campograma de
+  | Plantillas rivales (el 3-4-3 con tres centrales y dos carrileros), no al
+  | hueco espejo de nuestro 4-2-3-1. Lo cambiado a mano aquí, en su hueco.
+  */
+  const sitiosSuyos = useMemo(() => {
+    const bloques = dibujoDeCampo(probable.dibujo);
+    const titulares = new Set(probable.titulares);
+    const salida: Record<string, { x: number; y: number }> = {};
+    for (const [hueco, j] of Object.entries(onceSuyo)) {
+      if (!j || hueco in aMano.suyo || !titulares.has(j.clave)) continue;
+      const b = bloques.find((x) => x.key === colocacion.get(j.clave));
+      if (b) salida[hueco] = sitioDelBloque(b);
+    }
+    return salida;
+  }, [onceSuyo, probable.dibujo, probable.titulares, colocacion, aMano.suyo]);
+  const dibujoSuyo = Object.keys(sitiosSuyos).length >= 8 ? probable.dibujo : null;
   const onceNuestro = useMemo(
     () => sinChoqueDeNombres(onceNuestroDe(nuestros, aMano.nuestro, baseNuestra, players), onceSuyo),
     [nuestros, aMano.nuestro, baseNuestra, players, onceSuyo],
@@ -547,8 +582,8 @@ export default function DuelosPage() {
 
   /* Sin el duelo cuyo hueco del rival lo ocupa alguien fuera de sitio (10/11/2026, jueces). */
   const { conPareja: duelos, fueraDeSitioEn } = useMemo(
-    () => separaSinPareja(mideDuelos(onceNuestro, onceSuyo, referencias), onceSuyo),
-    [onceNuestro, onceSuyo, referencias],
+    () => separaSinPareja(mideDuelos(onceNuestro, onceSuyo, referencias), onceSuyo, colocacion),
+    [onceNuestro, onceSuyo, referencias, colocacion],
   );
   /* Las bandas que hay que doblar (17/11/2026): su extremo desequilibrante y nuestro lateral por debajo de su media. */
   const enRojo = useMemo(
@@ -909,20 +944,17 @@ export default function DuelosPage() {
                                 <span className="flex items-baseline justify-between gap-2 text-sm font-semibold text-white/90">
                                   {/* Los nombres delante y el puesto debajo (17/11/2026, ronda 20): el mismo rótulo que en las cajas de abajo. */}
                                   <span className="min-w-0">
-                                    {i + 1}. {d.nuestros.map((j) => apellidoDe(j)).join(" y ")} <span className="font-normal text-white/50">vs</span> {d.suyos.map((j) => apellidoDe(j)).join(" y ")}
+                                    {/* 14/12/2026 (3.ª vuelta, fútbol): sin «1.» cuando sólo hay uno. */}
+                                    {tres.length > 1 ? `${i + 1}. ` : ""}
+                                    {d.nuestros.map((j) => apellidoDe(j)).join(" y ")} <span className="font-normal text-white/50">vs</span> {d.suyos.map((j) => apellidoDe(j)).join(" y ")}
                                     {esElQueDecide && <span className="mt-1 block w-fit rounded-full border border-[#C8A96B]/50 px-1.5 py-px text-[11px] font-semibold text-[#C8A96B] sm:ml-1.5 sm:mt-0 sm:inline">el que decide, como en el Plan</span>}
                                   </span>
-                                  {/* 14/12/2026 (2.ª vuelta, análisis): el minutaje en la misma línea que la cifra. */}
-                                  <span className="shrink-0 text-right tabular-nums">
-                                    <b style={{ color: (v ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(v)}</b>
-                                    <span className="ml-1 text-[12px] font-normal text-white/55">
-                                      {d.nuestros.map((j) => `${j.minutos}′`).join("+")} / {d.suyos.map((j) => `${j.minutos}′`).join("+")}
-                                    </span>
-                                  </span>
                                 </span>
-                                <span className="block text-xs text-white/55">{d.def.titulo} · {sentido === "sin" ? "con su balón" : "con nuestro balón"} · {d.nuestros.map((j) => `${j.minutos}′`).join(" y ")} / {d.suyos.map((j) => `${j.minutos}′`).join(" y ")} en Wyscout</span>
-                                {/* Una línea con la orden; la consigna entera, en la tarjeta del duelo (sin repetirla en tres sitios). */}
-                                <span className="mt-1 block text-[13px] leading-snug text-white/85">{ordenCorta(consignaDelDuelo(d, sentido))}</span>
+                                {/* 14/12/2026 (3.ª vuelta, fútbol y análisis): la cifra y el minutaje en una frase que se lee: «−25 · Joan 1085′ y Mario Rivas 1027′ frente a Juárez 472′ (Wyscout)». */}
+                                <span className="mt-0.5 block text-[13px] tabular-nums text-white/70">
+                                  <b style={{ color: (v ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(v)}</b> · {minutajeDe(d)}
+                                </span>
+                                <span className="block text-xs text-white/55">{d.def.titulo} · {sentido === "sin" ? "con su balón" : "con nuestro balón"}</span>
                                 {/* Y qué se entrena, si la consigna trae su tarea (16/11/2026, ronda 18, fútbol). */}
                                 {(() => {
                                   const c = consignaDelDuelo(d, sentido);
@@ -940,10 +972,11 @@ export default function DuelosPage() {
                                   para el jugador; la orden de arriba es la del cuerpo técnico.
                                 */}
                                 {(() => {
+                                  /* 14/12/2026 (3.ª vuelta, marketing): la orden iba dos veces (suelta y en «Al vestuario»); ahora una. */
                                   const orden = ordenCorta(consignaDelDuelo(d, sentido));
                                   const quien = d.nuestros.map((j) => apellidoDe(j)).join(" y ");
                                   const que = orden.includes(": ") ? orden.slice(orden.indexOf(": ") + 2) : orden;
-                                  if (!que || !quien) return null;
+                                  if (!que || !quien) return orden ? <span className="mt-1 block text-[13px] leading-snug text-white/85">{orden}</span> : null;
                                   const cierre = (v ?? 0) >= 0 ? "ahí le ganamos" : "ahí es donde nos pueden ganar";
                                   return (
                                     <span className="mt-1 block text-[13px] leading-snug" style={{ color: ORO }}>
@@ -987,6 +1020,7 @@ export default function DuelosPage() {
                     <Campo
                       once={onceNuestro}
                       suyo={onceSuyo}
+                      sitiosSuyos={sitiosSuyos}
                       duelos={duelosVistos}
                       dorsalNuestro={dorsalNuestro}
                       tendencias={tendencias}
@@ -1012,6 +1046,13 @@ export default function DuelosPage() {
                           <span className="h-0.5 w-4" style={{ background: ROJO_ALERTA }} /> Doblar la banda (su extremo desborda y nuestro lateral está bajo su media)
                         </span>
                       )}
+                      {dibujoSuyo && (
+                        <span className="basis-full">
+                          {equipoVisto}, en su {dibujoSuyo} (el de Plantillas rivales); cada duelo se empareja por zona
+                          {Object.keys(onceSuyo).some((h) => h === "cen-c" && onceSuyo[h]) ? ": su tercer central, con nuestro delantero" : ""}
+                          {Object.keys(onceSuyo).some((h) => h === "del-2" && onceSuyo[h]) ? "; su segundo punta, con nuestros centrales" : ""}.
+                        </span>
+                      )}
                       {/* La clave de los «P73» de las tarjetas, siempre a la vista:
                           la explicación larga de abajo se puede apagar (19/10/2026). */}
                       <span className="basis-full sm:basis-auto sm:ml-auto">P73 = mejor que el 73 % de los de su puesto (P100, el mejor)</span>
@@ -1022,10 +1063,16 @@ export default function DuelosPage() {
                         const quien =
                           m.balance >= UMBRAL_DUELO ? "gana el Castilla" : m.balance <= -UMBRAL_DUELO ? `gana ${equipoVisto || "el rival"}` : `parejo: hace falta ±${UMBRAL_DUELO} para que gane alguien`;
                         return (
-                          <span className="basis-full">
+                          /* 14/12/2026 (3.ª vuelta, marketing): bajo el campo, la cifra y quién gana; el porqué, plegado en «Cómo se lee». */
+                          <details className="basis-full">
+                            <summary className="cursor-pointer select-none">
+                              Centro del campo {firmaN(m.balance)}: {quien} · <span className="underline decoration-white/25 underline-offset-2">Cómo se lee</span>
+                            </summary>
                             {/* 28/11/2026 (jueces de fútbol): «+11» al lado de «+42» y «−15» parecía otra cuenta; se dice de qué sale. */}
-                            Centro del campo {firmaN(m.balance)}: nuestro doble pivote contra el suyo, {modo === "nuestro" ? "con el balón nuestro" : modo === "suyo" ? `con el balón de ${equipoVisto || "ellos"}` : "media de los dos momentos"}, en diferencia de percentil (+ a favor nuestro, − a favor de {equipoVisto || "ellos"}); {quien}.{modo !== "nuestro" && modo !== "suyo" ? " En «Qué hacemos», cada duelo va con la cifra del momento que decide (con o sin balón): por eso puede no coincidir." : ""}
-                          </span>
+                            <span className="mt-1 block">
+                              Nuestro doble pivote contra el suyo, {modo === "nuestro" ? "con el balón nuestro" : modo === "suyo" ? `con el balón de ${equipoVisto || "ellos"}` : "media de los dos momentos"}, en diferencia de percentil (+ a favor nuestro, − a favor de {equipoVisto || "ellos"}).{modo !== "nuestro" && modo !== "suyo" ? " En «Qué hacemos», cada duelo va con la cifra del momento que decide (con o sin balón): por eso puede no coincidir." : ""}
+                            </span>
+                          </details>
                         );
                       })()}
                     </div>
@@ -1110,7 +1157,7 @@ export default function DuelosPage() {
                 {/* El rival no juega con nuestro dibujo: quien cae fuera de sitio no tiene pareja y su duelo no se mide. */}
                 {fueraDeSitioEn.length > 0 && (
                   <p className="mt-6 text-xs text-white/50">
-                    Sin pareja en nuestro 4-2-3-1:{" "}
+                    Sin pareja por zona:{" "}
                     {fueraDeSitioEn.map(({ jugador, hueco }) => `${jugador.nombre}, ${puestoNatural(jugador)}, en el hueco de ${(ROTULO_HUECO.get(hueco) ?? hueco).toLowerCase()}`).join("; ")}.
                     En su dibujo no hay ese puesto y el duelo de ese sitio no se mide.
                   </p>
@@ -1118,8 +1165,9 @@ export default function DuelosPage() {
 
                 {fueraDeLectura.length > 0 && (
                   <p className="mt-6 text-xs text-white/40">
+                    {/* 14/12/2026 (3.ª vuelta, fútbol): el motivo de verdad, no «minutos insuficientes» para quien lleva 1034′. */}
                     Fuera de la lectura:{" "}
-                    {fueraDeLectura.map((d) => `${nombresDe(d.nuestros)} y ${nombresDe(d.suyos)}`).join("; ")} (minutos insuficientes).
+                    {fueraDeLectura.map((d) => `${nombresDe(d.nuestros)} y ${nombresDe(d.suyos)} (${motivoSinLectura(d)})`).join("; ")}.
                   </p>
                 )}
 
@@ -1168,9 +1216,24 @@ const SITIO: Record<string, { x: number; y: number }> = {
 
 const espejo = (p: { x: number; y: number }) => ({ x: 100 - p.x, y: 64 - p.y });
 
+/*
+| El sitio de un bloque del campograma de /rivals (ataque arriba, fracciones
+| del campo) en este campo de 100 × 64, ya en espejo para el rival
+| (14/12/2026, 3.ª vuelta). Calibrado con el 4-2-3-1: el portero cae en x 5,
+| los centrales en 17, los pivotes en 35 y el delantero en 71, como SITIO.
+*/
+function sitioDelBloque(b: BloqueOnce) {
+  return espejo({ x: 5 + ((0.93 - b.anchorY) / 0.83) * 66, y: 4 + b.anchorX * 56 });
+}
+
+/** Los huecos de su dibujo que no tiene nuestro 4-2-3-1, por si alguno no trae bloque. */
+const SITIO_EXTRA: Record<string, { x: number; y: number }> = { "cen-c": { x: 14, y: 32 }, "del-2": { x: 70, y: 40 } };
+const sitioDelHueco = (hueco: string) => SITIO[hueco] ?? SITIO_EXTRA[hueco] ?? { x: 50, y: 32 };
+
 function Campo({
   once,
   suyo,
+  sitiosSuyos = {},
   duelos,
   dorsalNuestro,
   tendencias,
@@ -1181,6 +1244,8 @@ function Campo({
 }: {
   once: Record<string, JugadorDuelo | undefined>;
   suyo: Record<string, JugadorDuelo | undefined>;
+  /** El sitio de cada hueco suyo en SU dibujo (100 × 64, ya en espejo); sin él, el espejo de nuestro hueco. */
+  sitiosSuyos?: Record<string, { x: number; y: number }>;
   duelos: ResultadoDuelo[];
   dorsalNuestro: Map<string, string>;
   tendencias: Set<string>;
@@ -1206,26 +1271,29 @@ function Campo({
   | campo (su DC sobre nuestro MP) se tapaban. La suya se aparta en vertical lo
   | justo para que los dos círculos se vean enteros; las rayas van a donde queda.
   */
+  /* 14/12/2026 (3.ª vuelta): los suyos, en su dibujo (`sitiosSuyos`); los huecos de su dibujo sin par en el nuestro («cen-c», «del-2») también. */
+  const huecosSuyos = Object.keys(suyo).filter((h) => suyo[h]);
+  const sitioBaseSuyo = (hueco: string) => px(sitiosSuyos[hueco] ?? espejo(sitioDelHueco(hueco)));
   const sitioSuyo = (() => {
     const nuestros = HUECOS.filter((h) => once[h.clave]).map((h) => px(SITIO[h.clave]));
     const mapa = new Map<string, { x: number; y: number }>();
-    for (const h of HUECOS) {
-      const p = px(espejo(SITIO[h.clave]));
+    for (const h of huecosSuyos) {
+      const p = sitioBaseSuyo(h);
       const cerca = nuestros.find((n) => Math.hypot(n.x - p.x, n.y - p.y) < 44);
-      if (cerca && suyo[h.clave]) {
+      if (cerca) {
         const dx = p.x - cerca.x;
         const dy = Math.sqrt(Math.max(0, 44 * 44 - dx * dx));
-        mapa.set(h.clave, { x: p.x, y: cerca.y + (p.y >= cerca.y ? dy : -dy) });
-      } else mapa.set(h.clave, p);
+        mapa.set(h, { x: p.x, y: cerca.y + (p.y >= cerca.y ? dy : -dy) });
+      } else mapa.set(h, p);
     }
-    return (hueco: string) => mapa.get(hueco) ?? px(espejo(SITIO[hueco]));
+    return (hueco: string) => mapa.get(hueco) ?? sitioBaseSuyo(hueco);
   })();
 
   /* El duelo medular (pivotes contra pivotes) se dibuja en el centro y no con cuatro rayas cruzadas. */
   const lineas = duelos.flatMap((d) =>
     d.def.nuestros.flatMap((hn) =>
       d.def.suyos
-        .filter(() => d.def.tipo !== "medio-medio")
+        .filter((hs) => d.def.tipo !== "medio-medio" && suyo[hs])
         .map((hs) => ({ d, a: px(SITIO[hn]), b: sitioSuyo(hs), clave: `${d.def.clave}-${hn}-${hs}` })),
     ),
   );
@@ -1238,7 +1306,7 @@ function Campo({
   const desplaza = (() => {
     const rotulos = [
       ...HUECOS.map((h) => ({ key: `n-${h.clave}`, j: once[h.clave], p: px(SITIO[h.clave]), nuestro: true })),
-      ...HUECOS.map((h) => ({ key: `s-${h.clave}`, j: suyo[h.clave], p: sitioSuyo(h.clave), nuestro: false })),
+      ...huecosSuyos.map((h) => ({ key: `s-${h}`, j: suyo[h], p: sitioSuyo(h), nuestro: false })),
     ].filter((r) => r.j);
     /*
     | 20/11/2026 (los tres jueces): seguían pisándose Flakus, Mario y Sergio, y
@@ -1250,11 +1318,12 @@ function Campo({
     const puestos: { x: number; y: number; w: number }[] = [];
     const salida = new Map<string, { dx: number; dy: number }>();
     for (const r of rotulos) {
-      const w = apellidoDe(r.j!).length * 12 + 12;
+      /* 14/12/2026 (3.ª vuelta, fútbol y marketing): se seguían pisando Mario Rivas y Sergio, y Fornos y Gazzaniga; se mide más ancho y con más aire. */
+      const w = apellidoDe(r.j!).length * 13 + 18;
       const base = r.nuestro ? 44 : -28;
       const paso = r.nuestro ? 22 : -22;
       const choca = (x: number, y: number) =>
-        puestos.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < 23) ||
+        puestos.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < 26) ||
         circulos.some((c) => c !== r.p && Math.abs(c.x - x) < w / 2 + 19 && y - 16 < c.y + 19 && y + 4 > c.y - 19);
       let elegido = { dx: 0, dy: base };
       /* 14/12/2026 (2.ª vuelta): más sitios que probar (siete alturas y dos apartados más de lado). */
@@ -1347,7 +1416,7 @@ function Campo({
       {/* La medular ya no va sobre el césped (tapaba a Leiva, 16/11/2026): su cifra está en la leyenda de debajo. */}
 
       {HUECOS.map((h) => ficha(once[h.clave], SITIO[h.clave], true, `n-${h.clave}`, estrecho))}
-      {HUECOS.map((h) => ficha(suyo[h.clave], espejo(SITIO[h.clave]), false, `s-${h.clave}`, estrecho))}
+      {huecosSuyos.map((h) => ficha(suyo[h], sitioBaseSuyo(h), false, `s-${h}`, estrecho))}
     </svg>
   );
 
@@ -1415,9 +1484,7 @@ function Campo({
                     </>
                   )}
                   {/* 14/12/2026 (2.ª vuelta, análisis): el minutaje en la misma línea. */}
-                  <span className="block text-[12px] text-white/50">
-                    {d.nuestros.map((j) => `${j.minutos}′`).join("+")} / {d.suyos.map((j) => `${j.minutos}′`).join("+")} en Wyscout
-                  </span>
+                  <span className="block text-[12px] text-white/55">{minutajeDe(d)}</span>
                 </span>
               </button>
             </li>
@@ -1488,7 +1555,7 @@ function BarraDosExtremos({ titulo, nuestro, suyo }: { titulo: string; nuestro: 
   const [a, b] = nuestro <= suyo ? [nuestro, suyo] : [suyo, nuestro];
 
   return (
-    <span className="mt-1 grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 text-[12px] text-white/65">
+    <span className="mt-1 grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 text-[13px] text-white/70">
       <span className="break-words leading-tight" title={titulo}>{titulo}</span>
       <span className="relative h-2 rounded-full bg-white/[0.07]" aria-hidden>
         <span className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-white/30" style={{ left: `${a}%`, width: `${b - a}%` }} />
@@ -1603,7 +1670,6 @@ function FilasClaves({
                   </b>
                   {/* Con poca muestra, la cifra va en gris y con el aviso pegado (30/10/2026). */}
                   <span className="shrink-0 text-right">
-                    <span className="mr-1.5 text-[12px] font-normal tabular-nums text-white/55" title={base.texto}>{base.corto}</span>
                     <b
                       className="tabular-nums"
                       style={{ color: pocaMuestra ? "var(--rmcf-muted, #9CA3AF)" : color }}
@@ -1614,12 +1680,20 @@ function FilasClaves({
                     </b>
                   </span>
                 </span>
+                {/* 14/12/2026 (3.ª vuelta, fútbol): el minutaje con nombre, legible, bajo los nombres. */}
+                <span className="mt-0.5 block text-[12px] tabular-nums text-white/60" title={base.texto}>{minutajeDe(d)}</span>
                 <span className="mt-0.5 block text-[12px] text-white/50">
                   {d.def.titulo} · {sentido === "con" ? "con balón nuestro" : "con balón suyo"}
                 </span>
                 {/* Una regla por enfrentamiento: la distancia se ve sin leer (10/11/2026, jueces). */}
                 {marcadas.length ? (
                   <span className="mt-1 block">
+                    {/* 14/12/2026 (3.ª vuelta, marketing): en tabla, con cabecera. */}
+                    <span className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] gap-2 text-[11px] font-semibold uppercase tracking-wider text-white/45" aria-hidden>
+                      <span>Enfrentamiento</span>
+                      <span>0 · percentil · 100</span>
+                      <span>nuestro · suyo</span>
+                    </span>
                     {marcadas.map((f) => (
                       <BarraDosExtremos key={f.titulo} titulo={f.titulo} nuestro={f.nuestro} suyo={f.suyo} />
                     ))}

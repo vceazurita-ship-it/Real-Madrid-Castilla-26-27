@@ -1295,23 +1295,27 @@ export default function IdentidadPosicionalPage() {
                         </span>
                       ))}
                       {cifrasPuesto.length > 0 && quienes.some((uno) => !conCifra.has(uno.corto)) && (
-                        <span className="basis-full text-[12px] text-gray-500 sm:basis-auto">
-                          Fuera de la comparación (menos de {MINUTOS_CONTENIDO}′):{" "}
+                        /* 14/12/2026 (marketing, 3.ª vuelta): chips apagados al final de la fila, con el motivo en el propio chip. */
+                        <>
                           {quienes
                             .filter((uno) => !conCifra.has(uno.corto))
-                            .map((uno, i) => (
-                              <span key={uno.nombre}>
-                                {i > 0 ? ", " : ""}
-                                <Link
-                                  href={`${hrefJugador("ficha", { nombre: uno.nombre ?? "" })}&pestana=mejora`}
-                                  className="hover:text-gray-300 hover:underline"
-                                >
-                                  {uno.corto}
-                                </Link>
-                                {minutosFuera.has(uno.corto) ? ` ${(minutosFuera.get(uno.corto) ?? 0).toLocaleString("es-ES")}′` : ""}
-                              </span>
+                            .map((uno) => (
+                              <Link
+                                key={uno.nombre}
+                                href={`${hrefJugador("ficha", { nombre: uno.nombre ?? "" })}&pestana=mejora`}
+                                title={`Menos de ${MINUTOS_CONTENIDO}′ de liga: no entra en la comparación`}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-full border border-dashed border-white/15 px-2.5 py-0.5 text-[12px] text-gray-500 opacity-80 transition-colors hover:text-gray-300",
+                                  focusRing,
+                                )}
+                              >
+                                {uno.corto}
+                                <span className="tabular-nums">
+                                  {minutosFuera.has(uno.corto) ? ` · ${(minutosFuera.get(uno.corto) ?? 0).toLocaleString("es-ES")}′` : ""} · fuera de la comparación
+                                </span>
+                              </Link>
                             ))}
-                        </span>
+                        </>
                       )}
                     </div>
                   )}
@@ -1976,7 +1980,8 @@ function FichaContenido({
           )}
           {debajo.length > 0 && esPrioridad && (
             <p className="mt-2 break-words text-[13px] text-amber-400">
-              Es el de «Por dónde empezar a entrenar», arriba: allí van la tarea y el objetivo.
+              {/* 14/12/2026 (marketing, 3.ª vuelta): con «Qué entrenar» apagado arriba sólo va el objetivo. */}
+              Es el de «Por dónde empezar a entrenar», arriba: allí {verEntrenar ? "van la tarea y el objetivo" : "va el objetivo"}.
             </p>
           )}
           {debajo.length > 0 && !esPrioridad && verEntrenar && (

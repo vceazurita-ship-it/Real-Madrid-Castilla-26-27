@@ -25,11 +25,13 @@ import { GolesDeSeguido, type PedidoGol } from "@/app/opta/_piezas/GolesDeSeguid
 import { MapaRemates } from "@/app/opta/_piezas/Remates";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { Entrenar } from "@/components/ui/textos-analisis";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { nombreEquipo } from "@/lib/equipos";
 import { casaEquipo, minutoTexto, SITUACION, type Remate } from "@/lib/opta-eventos";
 import type { LadoGoles } from "@/lib/rivals/goles-en-video";
 import { franjaDe, type Franja } from "@/lib/goles/analisis";
+import { fechaCorta } from "@/lib/opta-analisis";
 import { ORO, tinta } from "@/components/data/graficas";
 
 /** Un tramo pedido desde la gráfica de franjas («Ver en vídeo»): sólo los goles de ese tramo. */
@@ -160,16 +162,38 @@ function Cuerpo({
         goles.length >= 2 ? `: ${deArea === goles.length ? "todos" : `${deArea} de ${goles.length}`} desde dentro del área${tipo === "todos" ? ` y ${deJugadaVistos === goles.length ? "todos" : deJugadaVistos} en jugada` : ""}` : ""
       }`
     : `${quien} no ${verbo} goles${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""} en ${cuantos === nPartidos ? "estos partidos" : `sus últimos ${cuantos}`}`;
+  /* Qué entrenamos: sólo si la carencia es clara (al menos 4 goles y 3 de cada 4 desde dentro del área). */
+  const rematesDentro = delTipo.filter(enArea).length;
+  const porPartidoDentro = cuantos ? rematesDentro / cuantos : 0;
+  const coma1 = (v: number) => v.toFixed(1).replace(".", ",");
+  const queEntrenamos =
+    goles.length >= 4 && deArea / goles.length >= 0.75 && cuantos > 0
+      ? lado === "favor" && !esCastilla
+        ? `defender el área con gente (${deArea} de sus ${goles.length} goles, desde dentro): tarea de centros y segundas jugadas con remate dentro del área; se cuentan los remates que dejamos dentro. Objetivo: menos de ${coma1(porPartidoDentro)} por partido, lo que ${nombre} remata dentro ahora.`
+        : lado === "contra" && esCastilla
+          ? `defender el área con gente (${deArea} de los ${goles.length} que encajamos, desde dentro): tarea de centros y segundas jugadas con remate dentro del área; se cuentan los remates rivales dentro. Objetivo: menos de ${coma1(porPartidoDentro)} por partido, lo que nos rematan dentro ahora.`
+          : null
+      : null;
   const tituloVideo = `${lado === "favor" ? (esCastilla ? "Nuestros goles" : `Goles de ${nombre}`) : esCastilla ? "Los goles que encajamos" : `Goles que encaja ${nombre}`}${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""}`;
 
   return (
     <Lamina>
       <TituloConclusion
         pregunta={lado === "favor" ? "¿Desde dónde marca y cómo son sus goles?" : "¿Desde dónde le marcan y cómo?"}
-        fuente={`Base de este bloque: Opta, ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? ", esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · los goles en propia puerta no son remates y no salen · las franjas y la liga, más abajo, cuentan todos los partidos jugados (BeSoccer y Opta, con su base en cada bloque): por eso allí puede haber un partido y algún gol más`}
+        /* 14/12/2026 (jueces, tercera vuelta): la base en una frase corta; por qué cambia más abajo, también en una. */
+        fuente={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? " esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · sin goles en propia puerta (no son remates). Las franjas y la liga cuentan todos los partidos jugados (BeSoccer y Opta): puede haber uno más.`}
       >
         {titular}
       </TituloConclusion>
+      {/* 14/12/2026 (jueces, tercera vuelta): la carencia del titular atada a su métrica y a una tarea; sólo con «Qué entrenar y microciclo» encendido. */}
+      {queEntrenamos ? (
+        <Entrenar>
+          <p className="-mt-1 mb-3 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-3 py-2 text-[12.5px] leading-snug text-white/85">
+            <b className="text-[var(--rmcf-gold-ink)]">Qué entrenamos · </b>
+            {queEntrenamos}
+          </p>
+        </Entrenar>
+      ) : null}
 
       <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
         <Botonera
@@ -255,7 +279,8 @@ function Cuerpo({
               key={`seguido-${teamId}-${lado}-${tipo}-${ultimos}`}
               goles={goles}
               titulo={tituloVideo}
-              conLista
+              /* 14/12/2026 (jueces, tercera vuelta): una sola lista, la de por tipo (abajo), con ▶ en cada fila; antes salían dos. */
+              conLista={goles.length < 2}
               pedido={pedido}
               /* 28/11/2026 (estilo, los tres jueces): mientras llegan los vídeos (o si no llegan en 12 s), la columna
                  ya no queda en blanco: la lista de goles con minuto, rival y cómo fue, del más reciente al más antiguo. */
@@ -355,26 +380,34 @@ function PorTipo({ goles, alPedir }: { goles: Remate[]; alPedir: (g: Remate) => 
     .filter((g) => g.lista.length);
   return (
     <div className="mt-3 grid min-w-0 gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-2.5" aria-label="Los goles por tipo">
+      {/* 14/12/2026 (jueces, tercera vuelta): es LA lista de goles (ya no hay otra encima): cada fila con ▶, minuto, quién, contra quién y cuándo. */}
       {grupos.map((g) => (
         <div key={g.k} className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">
             {g.nombre} · {g.lista.length} de {goles.length}
           </p>
-          <div className="mt-1 flex flex-wrap gap-1.5">
+          <ol className="mt-1 grid min-w-0 gap-1 sm:grid-cols-2">
             {g.lista.map((x, i) => (
-              <button
-                key={`${x.partido}-${x.segundo}-${i}`}
-                type="button"
-                onClick={() => alPedir(x)}
-                title={`${x.tirador} · ${minutoTexto(x.minuto, x.parte)} · ${nombreEquipo(x.equipo, "corto")} – ${nombreEquipo(x.rival, "corto")}${SITUACION[x.situacion] ? ` · ${SITUACION[x.situacion]}` : ""}`}
-                className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[12px] text-white/85 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/10"
-              >
-                <span aria-hidden className="text-[var(--rmcf-gold-ink)]">▶</span>
-                <span className="font-semibold tabular-nums">{minutoTexto(x.minuto, x.parte)}</span>
-                <span className="max-w-[9rem] truncate text-white/60">{x.tirador.split(" ").slice(-1)[0]}</span>
-              </button>
+              <li key={`${x.partido}-${x.segundo}-${i}`} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => alPedir(x)}
+                  aria-label={`Ver en vídeo el gol de ${x.tirador}, minuto ${minutoTexto(x.minuto, x.parte)}`}
+                  className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-left text-[12px] transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/10"
+                >
+                  <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#C8A96B] text-[10px] text-black">▶</span>
+                  <span className="shrink-0 font-semibold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoTexto(x.minuto, x.parte)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-white/85">{x.tirador}</span>
+                    <span className="block truncate text-[11px] text-white/55">
+                      {fechaCorta(x.fecha)} · {nombreEquipo(x.equipo, "corto")} – {nombreEquipo(x.rival, "corto")}
+                      {SITUACION[x.situacion] && g.k === "abp" ? ` · ${SITUACION[x.situacion]}` : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       ))}
     </div>

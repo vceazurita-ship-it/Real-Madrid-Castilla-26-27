@@ -422,7 +422,18 @@ function TrabajoCard({
         {/* 05/12/2026 (jueces): «Añadir criterio de éxito» se repetía en todas
             las fichas. Lo dice el borde ámbar y la revisión de la semana; el
             botón sale sólo en la ficha completa y en corto. */}
-        {detalle && faltan.length > 0 && (
+        {/*
+        | 14/12/2026 (jueces, tercera vuelta, análisis y marketing): «Falta
+        | criterio» y «Aceptar criterio propuesto» eran dos botones para lo
+        | mismo. Con criterio propuesto, uno solo (aceptarlo) y el criterio,
+        | escrito a la vista; «Falta…» queda para lo que no tiene propuesta.
+        */}
+        {(() => {
+          const sugerido = detalle && onAceptaCriterio && !trabajo.objetivo?.trim() ? criterioDe(trabajo.aspectos, ladosDe(trabajo), trabajo.medio) : "";
+          const faltanResto = sugerido ? faltan.filter((f) => f !== "criterio de éxito") : faltan;
+          return (
+            <>
+              {detalle && faltanResto.length > 0 && (
           <button
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
@@ -430,29 +441,33 @@ function TrabajoCard({
             className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-400/20 max-sm:min-h-9"
           >
             <Plus size={11} aria-hidden />
-            Falta {faltan.length > 1 ? "intensidad y criterio" : faltan[0] === "intensidad" ? "intensidad" : "criterio"}
+            Falta {faltanResto.length > 1 ? "intensidad y criterio" : faltanResto[0] === "intensidad" ? "intensidad" : "criterio"}
           </button>
-        )}
+              )}
+              {sugerido && onAceptaCriterio ? (
+                <div className="mt-1 min-w-0">
+                  <p className="text-[11px] leading-snug text-white/65 [overflow-wrap:anywhere]">
+                    <span className="font-semibold text-white/80">Criterio propuesto:</span> {sugerido}
+                  </p>
+                  <button
+                    type="button"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => onAceptaCriterio(sugerido)}
+                    title={`Criterio de éxito propuesto: «${sugerido}»`}
+                    className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20 max-sm:min-h-9"
+                  >
+                    Aceptar criterio propuesto
+                  </button>
+                </div>
+              ) : null}
+            </>
+          );
+        })()}
 
         {/*
           14/12/2026 (marketing): el criterio propuesto (el mismo que sugiere el
           editor de la tarea), aceptado con un toque; el texto entero, en el title.
         */}
-        {detalle && onAceptaCriterio && !trabajo.objetivo?.trim() && (() => {
-          const sugerido = criterioDe(trabajo.aspectos, ladosDe(trabajo), trabajo.medio);
-
-          return sugerido ? (
-            <button
-              type="button"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => onAceptaCriterio(sugerido)}
-              title={`Criterio de éxito propuesto: «${sugerido}»`}
-              className="mt-1 ml-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20 max-sm:min-h-9"
-            >
-              Aceptar criterio propuesto
-            </button>
-          ) : null;
-        })()}
 
 {/*
         | Duplicar y quitar. Van en su propia fila y no encima de la ficha:
@@ -702,6 +717,22 @@ function DiaColumna({
         </div>
       )}
 
+      {/*
+      | 14/12/2026 (jueces, tercera vuelta, análisis): los minutos de cada día,
+      | también cuando son 0, en un día de sesión o con tareas sin tiempo: así
+      | «2 tareas sin tiempo» de la revisión se entiende sin abrir nada.
+      */}
+      {minutos === 0 && (plan.trabajos.length > 0 || (!descansa && plan.tipo !== "partido")) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 border-t border-white/10 px-2.5 py-1.5 text-[11px] tabular-nums">
+          <span className="font-semibold text-white/60">0′</span>
+          {plan.trabajos.length > 0 ? (
+            <span className="min-w-0 text-amber-300">
+              {plan.trabajos.length === 1 ? "1 tarea sin minutos" : `${plan.trabajos.length} tareas sin minutos`}
+            </span>
+          ) : null}
+        </div>
+      )}
+
       {minutos > 0 && (
         /* 30/10/2026 (expertos): el pie salta de línea en vez de cortarse
            («carga 18 (») y la fórmula va al lado, en la ⓘ. */
@@ -879,6 +910,10 @@ export function SemanaGrid({
           Ir a hoy · {DIAS.find((item) => item.key === hoy)?.label.toLowerCase()}
         </a>
       )}
+      {/* 14/12/2026 (jueces, tercera vuelta): en la tableta la semana no cabe; se dice que se desliza. */}
+      <p className="mb-1 hidden text-[11px] text-white/50 md:block 2xl:hidden" aria-hidden>
+        Desliza de lado para ver los {columnas.length} días →
+      </p>
       <div className="pb-1 md:overflow-x-auto">
         {/* La ficha completa necesita columna ancha: con 140 px «Falta lateral
             indirecta» se parte en cuatro renglones. */}

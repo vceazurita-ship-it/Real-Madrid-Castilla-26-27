@@ -144,7 +144,12 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = [], 
     const titu = JSON.parse(firmaTitulares) as string[];
     const normal = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const enElOnce = new Set(titu.flatMap((t) => [normal(t), normal(conNombre(t))]));
-    const esTitular = (j: string) => !titu.length || enElOnce.has(normal(j)) || enElOnce.has(normal(conNombre(j)));
+    /*
+    | 14/12/2026 (3.ª vuelta, fútbol): sin su once probable (`titu` vacío) dejaba
+    | pasar a cualquiera y salía «Cerrar a Víctor García», que no es titular.
+    | Sin once no se nombra a nadie: la orden va a la banda.
+    */
+    const esTitular = (j: string) => titu.length > 0 && (enElOnce.has(normal(j)) || enElOnce.has(normal(conNombre(j))));
 
     if (tEquipos && tJugPartidos) {
       const equipos = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));

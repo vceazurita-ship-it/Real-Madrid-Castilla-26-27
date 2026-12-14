@@ -22,6 +22,7 @@ import { asignaPerfiles } from "@/lib/rivals/perfil-wyscout";
 import {
   AUSENCIA_MINIMA,
   carasNuevas,
+  fijosRecientes,
   minutosTemporada,
   MINUTOS_MEDIA_PUESTO,
   PARTIDOS_RECIENTES,
@@ -45,6 +46,8 @@ export type CarasNuevasDatos = {
   porFicha: Map<string, CaraNueva>;
   /** playerId de Opta → clave de su ficha. */
   fichaDe: Map<string, string>;
+  /** Los fijos de sus últimos partidos de Opta, con la clave de su ficha si casa (14/12/2026). */
+  fijos: { clave: string; jugador: string; minutos: number; jugados: number; de: number }[];
 };
 
 /** La cuenta, para la franja y para la etiqueta «NUEVO» del campograma. */
@@ -58,7 +61,7 @@ export function useCarasNuevas<T extends FichaHoja>(equipo: string, plantilla: T
   const [tEquipos, tJugadores, tJugPartidos, tPartidos] = docs;
 
   return useMemo(() => {
-    const vacio: CarasNuevasDatos = { lectura: null, cargando, porFicha: new Map(), fichaDe: new Map() };
+    const vacio: CarasNuevasDatos = { lectura: null, cargando, porFicha: new Map(), fichaDe: new Map(), fijos: [] };
     if (!equipo || !tEquipos || !tJugadores || !tJugPartidos || !tPartidos) return vacio;
     const equipos = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
     const teamId = casaEquipo(equipo, equipos);
@@ -75,7 +78,11 @@ export function useCarasNuevas<T extends FichaHoja>(equipo: string, plantilla: T
       porFicha.set(clave, p.cara);
       fichaDe.set(p.cara.playerId, clave);
     }
-    return { lectura, cargando: false, porFicha, fichaDe };
+    /* Los fijos de sus últimos partidos, con su ficha (para decir quién se queda fuera del once probable). */
+    const listaFijos = fijosRecientes(teamId, aObjetos(tPartidos), aObjetos(tJugPartidos));
+    const fichaFijo = asignaPerfiles(plantilla, listaFijos.map((f) => ({ jugador: f.jugador, f })), claveDe);
+    const fijos = [...fichaFijo].map(([clave, p]) => ({ clave, jugador: p.f.jugador, minutos: p.f.minutos, jugados: p.f.jugados, de: p.f.de }));
+    return { lectura, cargando: false, porFicha, fichaDe, fijos };
   }, [equipo, tEquipos, tJugadores, tJugPartidos, tPartidos, plantilla, claveDe, cargando]);
 }
 
@@ -107,17 +114,49 @@ export function CarasNuevas({
   equipo,
   nombreDe,
   abrir,
+  titulares,
 }: {
   datos: CarasNuevasDatos;
   equipo: string;
+  /** Las claves de ficha de su once probable (el de la Ficha). Sin él, no se dice quién queda fuera. */
+  titulares?: Set<string>;
   /** El nombre de su ficha, si casa (Opta escribe el completo). */
   nombreDe: (clave: string) => string;
   /** Abre su ficha, si la tiene. */
   abrir: (clave: string) => void;
 }) {
   const { lectura, cargando, fichaDe } = datos;
+  /*
+  | 14/12/2026 (3.ª vuelta, fútbol): el fijo de sus últimos partidos que se
+  | queda fuera del once probable marcado, con su base de Opta.
+  */
+  const fuera = titulares && titulares.size >= 7 ? datos.fijos.filter((f) => !titulares.has(f.clave)) : [];
+  const lineaFuera =
+    fuera.length > 0 ? (
+      <p className="mt-2 text-[13px] leading-snug text-white/75">
+        <b className="text-white">Fuera de tu once probable:</b>{" "}
+        {fuera.map((f, i) => (
+          <span key={f.clave}>
+            {i > 0 ? "; " : ""}
+            <button type="button" onClick={() => abrir(f.clave)} className="font-semibold underline decoration-white/25 underline-offset-2 hover:decoration-[#C8A96B]">
+              {nombreDe(f.clave) || f.jugador}
+            </button>
+            , {f.minutos}′ en {f.jugados} de sus {f.de} últimos partidos
+          </span>
+        ))}{" "}
+        (Opta).
+      </p>
+    ) : null;
 
   if (!lectura || !lectura.lista.length) {
+    if (lineaFuera && !cargando) {
+      return (
+        <section aria-label="Fijos fuera del once probable" className="portada-tarjeta portada-entra mt-6 min-w-0 px-4 py-3 sm:px-5">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Su once probable · quién juega siempre</p>
+          {lineaFuera}
+        </section>
+      );
+    }
     /* Sólo si se llega desde el enlace de la idea: una línea que diga por qué no hay nada. */
     if (cargando || !anclaPedida(ID_CARAS_NUEVAS)) return null;
     return (
@@ -141,6 +180,10 @@ export function CarasNuevas({
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[12px] font-semibold normal-case tracking-normal text-white/60">
           dato · Opta, sus {PARTIDOS_RECIENTES} últimos{tramo ? ` (${tramo})` : ""}
         </span>
+        {/* 14/12/2026 (3.ª vuelta, análisis): con 5 partidos o menos, «tendencia». */}
+        <span className="rounded-full border border-white/20 px-1.5 py-px text-[12px] font-semibold normal-case tracking-normal text-white/65" title="Dos partidos: se lee como tendencia">
+          tendencia
+        </span>
       </p>
       <h3 className="fuente-club mt-1.5 text-[18px] font-bold leading-[1.15] text-white sm:text-[22px]">
         {lectura.lista.length === 1
@@ -150,6 +193,7 @@ export function CarasNuevas({
       <p className="mt-1 text-[12px] text-white/55">
         Titular por primera vez o tras {AUSENCIA_MINIMA} o más partidos sin jugar. En el campograma llevan «NUEVO».
       </p>
+      {lineaFuera}
 
       {/*
         UNA FRANJA, NO UNA PANTALLA (10/12/2026, marketing): las fichas ocupaban la
@@ -222,7 +266,7 @@ function Ficha({ c, nombre, abrir }: { c: CaraNueva; nombre: string; abrir: (() 
       <dl className="mt-1 grid grid-cols-5 gap-1 text-center tabular-nums">
         {cifras.map((x) => (
           <div key={x.k} className="min-w-0 rounded-lg bg-white/[0.04] px-1 py-1.5">
-            <dt className="truncate text-[10px] text-white/50">{x.k}</dt>
+            <dt className="truncate text-[11px] text-white/55">{x.k}</dt>
             <dd className="text-[15px] font-bold text-white">{x.v}</dd>
           </div>
         ))}

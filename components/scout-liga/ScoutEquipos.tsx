@@ -100,7 +100,7 @@ export function ScoutEquipos() {
         <Cifra valor={COMPORTAMIENTOS.length} texto="comportamientos colectivos" />
         <Cifra valor={alertas.length} texto="avisos con los filtros de ahora" />
         <Cifra
-          valor={<span className="text-base sm:text-lg">{[scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.wyHasta && `WY ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</span>}
+          valor={<span className="text-base sm:text-lg">{[scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.wyHasta && `Wyscout ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</span>}
           texto="hasta dónde llega cada fuente"
         />
       </div>
@@ -186,7 +186,10 @@ export function ScoutEquipos() {
 | dos fuentes («Duelos aéreos ganados» de Opta y «Duelos aéreos ganados %» de
 | Wyscout salían en dos filas).
 */
-const rotuloMet = (n: string) => (/\s%$/.test(n) ? `% de ${n.replace(/\s%$/, "").replace(/^./, (c) => c.toLowerCase())}` : n);
+/* 14/12/2026 (jueces, tercera vuelta): «% de aBP con remate» → «% de balón parado con remate»; PPDA explicado. */
+const minuscula = (t: string) => (/^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ]/.test(t) ? t : t.replace(/^./, (c) => c.toLowerCase()));
+const sinSiglas = (t: string) => t.replace(/\bABP\b/g, "balón parado").replace(/^PPDA$/, "PPDA (pases que deja dar antes de presionar)");
+const rotuloMet = (n: string) => sinSiglas(/\s%$/.test(n) ? `% de ${minuscula(n.replace(/\s%$/, ""))}` : n);
 const claveMet = (n: string) =>
   n
     .toLowerCase()
@@ -200,7 +203,7 @@ const claveMet = (n: string) =>
 const rotuloGrupo = (g: LecturaColectiva[]) => {
   const conPct = g.find((m) => /%$/.test(m.nombre.trim()));
   if (conPct) return rotuloMet(conPct.nombre);
-  return g.some((m) => /%\s*$/.test(m.texto)) && g.length > 1 ? `% de ${g[0].nombre.replace(/^./, (c) => c.toLowerCase())}` : rotuloMet(g[0].nombre);
+  return g.some((m) => /%\s*$/.test(m.texto)) && g.length > 1 ? sinSiglas(`% de ${minuscula(g[0].nombre)}`) : rotuloMet(g[0].nombre);
 };
 
 function MotivoEq({ m }: { m: LecturaColectiva }) {
@@ -215,7 +218,7 @@ function MotivoEq({ m }: { m: LecturaColectiva }) {
       <span className="ml-auto inline-flex shrink-0 items-center gap-2">
         <span className="tabular-nums text-white/55">{m.texto}</span>
         <ChipP p={m.percentil} />
-        <SelloFuente fuente={m.metrica.fuente} />
+        <SelloFuente fuente={m.metrica.fuente} largo />
       </span>
     </li>
   );
@@ -238,19 +241,23 @@ function MotivosEq({ motivos }: { motivos: LecturaColectiva[] }) {
         g.length === 1 ? (
           <MotivoEq key={`${g[0].metrica.fuente}:${g[0].metrica.clave}`} m={g[0]} />
         ) : (
-          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:flex-nowrap">
-            {/* 01/12/2026 (S23): en el móvil el nombre entero y debajo una fila por fuente (WY / Opta). */}
-            <span className="min-w-0 basis-full break-words leading-snug text-white/75 sm:flex-1 sm:basis-auto" title={rotuloGrupo(g)}>
+          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+            {/* 01/12/2026 (S23): en el móvil el nombre entero y debajo una fila por fuente (WY / Opta).
+                14/12/2026 (jueces, tercera vuelta): con dos fuentes, el rótulo SIEMPRE en su línea y las cifras debajo; en una
+                tarjeta de tres columnas «xG en contra por partido» se pintaba letra a letra en una columna estrecha. */}
+            <span className="min-w-0 basis-full break-words leading-snug text-white/75" title={rotuloGrupo(g)}>
               {rotuloGrupo(g)}
               {g[0].metrica.inv && <MenosEsMejor />}
             </span>
-            {g.map((m) => (
-              <span key={m.metrica.fuente} className="ml-auto inline-flex shrink-0 basis-full items-center justify-end gap-1.5 sm:ml-0 sm:basis-auto">
-                <span className="tabular-nums text-white/55">{m.texto}</span>
-                <ChipP p={m.percentil} />
-                <SelloFuente fuente={m.metrica.fuente} />
-              </span>
-            ))}
+            <span className="ml-auto inline-flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              {g.map((m) => (
+                <span key={m.metrica.fuente} className="inline-flex shrink-0 items-center gap-1.5">
+                  <span className="tabular-nums text-white/55">{m.texto}</span>
+                  <ChipP p={m.percentil} />
+                  <SelloFuente fuente={m.metrica.fuente} largo />
+                </span>
+              ))}
+            </span>
           </li>
         ),
       )}
@@ -287,9 +294,16 @@ function TarjetaEquipo({ alerta, onAbre }: { alerta: AlertaEquipo; onAbre: () =>
           </span>
         )}
       </div>
-      <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
+      <ul className="mb-3 mt-3 space-y-1.5 border-t border-white/10 pt-3">
         <MotivosEq motivos={alerta.motivos} />
       </ul>
+      {/* 14/12/2026 (jueces, tercera vuelta): los enlaces a un toque también en la tarjeta, con el equipo ya elegido. */}
+      {!e.esCastilla && (
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-2.5">
+          <span className="text-[10px] uppercase tracking-[0.14em] text-white/40">A un toque</span>
+          <EnlacesFila f={alerta.ficha} />
+        </div>
+      )}
     </article>
   );
 }
@@ -412,7 +426,7 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
       </div>
       <p
         className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45"
-        title="Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); en las tarjetas, «WY» es Wyscout."
+        title="Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); las cifras llevan su fuente (Wyscout u Opta)."
       >
         Nota 0-100 frente a su grupo: 90 = lo hace más que el 90 % de su grupo. En el otro grupo, sólo Opta. <span className="underline decoration-dotted underline-offset-2">Más detalle al pasar el ratón</span>.
       </p>
@@ -429,7 +443,7 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
 function EnlacesFila({ f }: { f: FichaEquipo }) {
   const e = f.equipo;
   const q = encodeURIComponent(e.nombre);
-  const cls = "whitespace-nowrap text-[11px] font-semibold text-white/65 underline-offset-2 hover:text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline";
+  const cls = "whitespace-nowrap text-[12px] font-semibold text-white/65 underline-offset-2 hover:text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline";
   if (e.esCastilla) return null;
   if (e.grupo !== 0)
     return (
@@ -527,7 +541,7 @@ function MapaEstilos({
 
   /* Castilla y próximo rival: etiqueta con escudo, nombre y X/Y, unida al punto con una flecha discontinua. */
   const anchoC = lado < 380 ? 128 : 156;
-  const altoC = 34;
+  const altoC = 26;
   const tope = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
   const llamadas = puntos
     .filter((p) => p.f.equipo.esCastilla || esProximo(p.f, proximo))
@@ -657,10 +671,10 @@ function MapaEstilos({
                 <line x1={px(mediaX)} x2={px(mediaX)} y1={py(0)} y2={py(100)} strokeWidth={1.2} strokeDasharray="6 4" style={{ stroke: tinta(0.55) }} />
                 <line x1={px(0)} x2={px(100)} y1={py(mediaY)} y2={py(mediaY)} strokeWidth={1.2} strokeDasharray="6 4" style={{ stroke: tinta(0.55) }} />
                 <text x={px(mediaX) + 4} y={py(100) + 11} fontSize={10} fontWeight={700} className="se-rotulo" style={{ fill: tinta(0.8) }}>
-                  X {coma1(mediaX)}
+                  media
                 </text>
                 <text x={px(100) - 2} y={py(mediaY) - 4} textAnchor="end" fontSize={10} fontWeight={700} className="se-rotulo" style={{ fill: tinta(0.8) }}>
-                  Y {coma1(mediaY)}
+                  media
                 </text>
               </g>
             )}
@@ -750,13 +764,11 @@ function MapaEstilos({
                 <g key={`llamada-${p.f.equipo.clave}`} style={{ pointerEvents: "none" }}>
                   {d > radio + 4 && <line x1={ax} y1={ay} x2={ex} y2={ey} strokeWidth={1.3} strokeDasharray="4 3" markerEnd="url(#se-flecha)" style={{ stroke: tinta(0.7) }} />}
                   <rect x={bx} y={by} width={anchoC} height={altoC} rx={7} strokeWidth={2} style={{ fill: "var(--rmcf-surface, #11161C)", stroke: c }} />
-                  {esc && <image href={esc} x={bx + 6} y={by + 7} width={20} height={20} preserveAspectRatio="xMidYMid meet" />}
-                  <text x={bx + (esc ? 31 : 8)} y={by + 14} fontSize={11} fontWeight={700} style={{ fill: c }}>
+                  {esc && <image href={esc} x={bx + 5} y={by + 4} width={18} height={18} preserveAspectRatio="xMidYMid meet" />}
+                  {/* 14/12/2026 (jueces, tercera vuelta): sin «X 94 · Y 63» en el dibujo; las dos notas, al pasar el ratón por el punto. */}
+                  <text x={bx + (esc ? 28 : 8)} y={by + 17} fontSize={11} fontWeight={700} style={{ fill: c }}>
                     {corto(p.f.equipo.nombre)}
                     {!p.f.equipo.esCastilla ? " · próx." : ""}
-                  </text>
-                  <text x={bx + (esc ? 31 : 8)} y={by + 27} fontSize={10} fontWeight={600} style={{ fill: tinta(0.7) }}>
-                    X {p.x} · Y {p.y}
                   </text>
                 </g>
               );
@@ -767,7 +779,14 @@ function MapaEstilos({
         {r != null && (
           <p className="mt-2 text-center text-[11px] tabular-nums text-white/60" title={`Correlación de Pearson r = ${coma2(r)}`}>
             {/* 14/12/2026 (jueces, visual): sin «r» ni «R²» a la vista; la frase, y la cifra al pasar el ratón. */}
-            Los dos ejes: <b className="text-white/80">{Math.abs(r) < 0.3 ? "casi independientes" : r > 0 ? (r >= 0.6 ? "suelen ir muy juntos" : "suelen ir juntos") : "uno sube cuando baja el otro"}</b>
+            {/* 14/12/2026 (jueces, tercera vuelta): la frase explicada, no «Los dos ejes: suelen ir muy juntos». */}
+            <b className="text-white/80">
+              {Math.abs(r) < 0.3
+                ? `Hacer mucho de ${cx.nombre.toLowerCase()} no dice nada de ${cy.nombre.toLowerCase()}`
+                : r > 0
+                  ? `El que hace mucho de ${cx.nombre.toLowerCase()} ${r >= 0.6 ? "casi siempre" : "suele"} hacer también mucho de ${cy.nombre.toLowerCase()}`
+                  : `El que hace mucho de ${cx.nombre.toLowerCase()} suele hacer poco de ${cy.nombre.toLowerCase()}`}
+            </b>
             <span className="text-white/45"> ({puntos.length} equipos)</span>
           </p>
         )}
@@ -801,10 +820,14 @@ function MapaEstilos({
 
 /** Colores de las familias: se leen en día y en noche y no chocan con el oro del Castilla. */
 const COLORES_FAMILIA = ["#4F8FE8", "#14B8A6", "#E8743B", "#A26BE0", "#D6487E"];
-const coma1 = (v: number) => v.toFixed(1).replace(".", ",");
 const coma2 = (v: number) => v.toFixed(2).replace(".", ",");
 /** Formato común (14/12/2026, jueces): un decimal desde 1 y dos sólo por debajo. */
-const comaN = (v: number) => v.toFixed(Math.abs(v) >= 1 ? 1 : 2).replace(".", ",");
+const comaN = (v: number) => (v === 0 ? "0" : v.toFixed(Math.abs(v) >= 1 ? 1 : 2).replace(".", ","));
+/** «0 puntos en 2 partidos» (14/12/2026, jueces): mejor que «0,00 puntos por partido». */
+const puntosEn = (b: BalanceFamilia) => {
+  const p = Math.round((b.puntosPorPartido ?? 0) * b.partidos);
+  return `${p} ${p === 1 ? "punto" : "puntos"} en ${b.partidos} ${b.partidos === 1 ? "partido" : "partidos"}`;
+};
 
 function TablaFamilias({
   familias,
@@ -866,7 +889,7 @@ function TablaFamilias({
                     </button>
                   </span>
                 ))}
-                {b && b.partidos > 0 && b.puntosPorPartido != null ? `; contra ellos, ${comaN(b.puntosPorPartido)} puntos por partido en ${b.partidos} ${b.partidos === 1 ? "partido" : "partidos"}` : ""}.
+                {b && b.partidos > 0 && b.puntosPorPartido != null ? `; contra ellos, ${puntosEn(b)}` : ""}.
               </>
             ) : (
               <>: el Castilla va solo en ella.</>
@@ -937,7 +960,7 @@ function TablaFamilias({
           ? "Puntos por partido y diferencia de goles esperados: los partidos del Castilla de esta temporada (Team Stats de Wyscout) contra los equipos de cada familia. Pincha una familia para resaltarla."
           : "Aún no han llegado los Team Stats de Wyscout del Castilla de esta temporada: el recuento de familias sí vale; los puntos y el xG saldrán con ellos."}
         {proximoNombre && delProximo != null && balances[delProximo]?.puntosPorPartido != null
-          ? ` ${proximoNombre} cae en la familia ${familias[delProximo].letra}: ${comaN(balances[delProximo].puntosPorPartido!)} puntos por partido contra ella (${comaN(balanceLiga.puntosPorPartido ?? 0)} en todo el mapa).`
+          ? ` ${proximoNombre} cae en la familia ${familias[delProximo].letra}: ${puntosEn(balances[delProximo])} contra ella (${comaN(balanceLiga.puntosPorPartido ?? 0)} puntos por partido en todo el mapa).`
           : ""}
       </p>
       <ul className="mt-3 space-y-2" aria-label="Equipos por familia">

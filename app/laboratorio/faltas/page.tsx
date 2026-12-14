@@ -758,6 +758,33 @@ export default function FaltasPage() {
   | justo debajo del partido, antes de la tabla; en «Detalle» sigue en su
   | pestaña «En el campo».
   */
+  /* Tocar una falta (en el campo o en la lista del móvil): su vídeo, Hudl, su fila y, si es nuestra, la ficha de quien la comete. */
+  const abreFalta = (id: string, origen: { currentTarget: EventTarget | null; clientX?: number; clientY?: number }) => {
+    const f = paraCampo.find((x) => x.clip === id);
+
+    if (!f) return;
+
+    const opciones = opcionesDeAccion({ video: f.video, opta: enlaceOptaDe(f), hudl: f.hudl, fila: faltas.some((x) => x.clip === id) ? id : null, aLaTabla: () => {
+        setVista("lista");
+        setVistaPantalla("detalle");
+      } });
+    /* 17/11/2026 (ronda 19): de nuestra falta, la ficha y el seguimiento de quien la comete. */
+    if (f.jugador && f.lado !== "ofensivo") {
+      opciones.push({ clave: "ficha", etiqueta: `Ficha de ${f.jugador}`, detalle: "Individual", icono: "grafico", href: `/individual?nombre=${encodeURIComponent(f.jugador)}` });
+      opciones.push({ clave: "seguimiento", etiqueta: `Seguimiento de ${f.jugador}`, detalle: "En su ficha", icono: "tabla", href: `/individual?nombre=${encodeURIComponent(f.jugador)}&pestana=seguimiento` });
+    }
+
+    /* Sin vídeo ni fila, el punto hace lo de siempre: filtra su cajón. */
+    if (!abreMenu(origen, `Falta ${f.lado === "ofensivo" ? "a favor" : "en contra"}${f.minuto ? ` · ${f.minuto}` : ""}`, opciones)) {
+      const sitio = sitioEnCampo(f);
+
+      alternaVarios([
+        ["zona", sitio.zona],
+        ["carril", sitio.carril],
+      ]);
+    }
+  };
+
   const bloqueCampo = (
     <div className="mt-5">
       {enVisual && tituloCampoFaltas.length ? (
@@ -798,35 +825,34 @@ export default function FaltasPage() {
               ["carril", carril],
             ])
           }
-          onPunto={(id, origen) => {
-            const f = paraCampo.find((x) => x.clip === id);
-
-            if (!f) return;
-
-            const opciones = opcionesDeAccion({ video: f.video, opta: enlaceOptaDe(f), hudl: f.hudl, fila: faltas.some((x) => x.clip === id) ? id : null, aLaTabla: () => {
-                setVista("lista");
-                setVistaPantalla("detalle");
-              } });
-            /* 17/11/2026 (ronda 19): de nuestra falta, la ficha y el seguimiento de quien la comete. */
-            if (f.jugador && f.lado !== "ofensivo") {
-              opciones.push({ clave: "ficha", etiqueta: `Ficha de ${f.jugador}`, detalle: "Individual", icono: "grafico", href: `/individual?nombre=${encodeURIComponent(f.jugador)}` });
-              opciones.push({ clave: "seguimiento", etiqueta: `Seguimiento de ${f.jugador}`, detalle: "En su ficha", icono: "tabla", href: `/individual?nombre=${encodeURIComponent(f.jugador)}&pestana=seguimiento` });
-            }
-
-            /* Sin vídeo ni fila, el punto hace lo de siempre: filtra su cajón. */
-            if (!abreMenu(origen, `Falta ${f.lado === "ofensivo" ? "a favor" : "en contra"}${f.minuto ? ` · ${f.minuto}` : ""}`, opciones)) {
-              const sitio = sitioEnCampo(f);
-
-              alternaVarios([
-                ["zona", sitio.zona],
-                ["carril", sitio.carril],
-              ]);
-            }
-          }}
+          onPunto={abreFalta}
           onZona={(zona) => alterna("zona", zona)}
           onCarril={(carril) => alterna("carril", carril)}
           onLado={alternaLado}
         />
+        {/* 14/12/2026 (jueces, tercera vuelta): en el teléfono, la lista de faltas bajo el campo; cada fila abre lo mismo que su punto. */}
+        {enVisual && paraCampo.length > 0 ? (
+          <ol className="mt-3 grid min-w-0 gap-1 sm:hidden" aria-label="Las faltas, una a una">
+            {[...paraCampo].slice(0, 40).map((f) => (
+              <li key={f.clip} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={(e) => abreFalta(f.clip, e)}
+                  className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-left text-[12.5px]"
+                >
+                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TINTA_LADO[f.lado === "ofensivo" ? "ofensivo" : "defensivo"] }} />
+                  <span className="shrink-0 font-semibold tabular-nums text-[var(--rmcf-gold-ink)]">{f.minuto ? f.minuto.split(" ")[0] : "—"}</span>
+                  <span className="min-w-0 flex-1 truncate text-white/85">
+                    {f.lado === "ofensivo" ? "A favor" : "En contra"}
+                    {f.jugador ? <span className="text-white/60"> · {f.jugador}</span> : null}
+                    <span className="text-white/50"> · {sitioEnCampo(f).zona}</span>
+                  </span>
+                  {f.video ? <span aria-hidden className="shrink-0 text-[11px] text-[var(--rmcf-gold-ink)]">▶</span> : null}
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : null}
 
         {/* 17/11/2026 (ronda 19, marketing): lo que hace tocar un punto, a la vista (antes sólo al pasar el ratón). */}
         <p className="mt-2 text-[12px] text-white/60">Toca una falta: su vídeo, Hudl y, si es nuestra, la ficha y el seguimiento de quien la comete.</p>
@@ -861,7 +887,10 @@ export default function FaltasPage() {
               lead={
                 explicativos
                   ? "Análisis de faltas: dónde se comete cada falta y cuánta gente defendía entre ella y la portería. Sale de ver el partido falta a falta."
-                  : subtituloFaltas || "Dónde se comete cada falta y cuánta gente defendía"
+                  : /* 14/12/2026 (jueces, tercera vuelta): en Visual, con el partido y la temporada en sus dos cifras grandes, el subtítulo no las repite. */
+                    enVisual && partido && partidosEnOrden.length >= 2
+                    ? "Dónde se comete cada falta y cuánta gente defendía"
+                    : subtituloFaltas || "Dónde se comete cada falta y cuánta gente defendía"
               }
             />
 
@@ -1045,14 +1074,36 @@ export default function FaltasPage() {
               /* 14/12/2026 (jueces, segunda vuelta): una sola franja de contexto con dos cifras grandes, el partido y la temporada, cada una con su base debajo. */
               const cometidasJ = partido.faltas.filter((f) => f.lado !== "ofensivo").length;
               const recibidasJ = partido.faltas.filter((f) => f.lado === "ofensivo").length;
+              /*
+              | 14/12/2026 (jueces, tercera vuelta): UNA conclusión arriba que separa
+              | el partido de la temporada, con el sentido de cada cifra (menos
+              | cometidas es mejor; más recibidas, mejor) y «tendencia» por debajo de
+              | 15 faltas de un lado. El marcador va dentro de la tarjeta del partido
+              | (en Visual ya no sale la franja aparte que lo repetía).
+              */
+              const comoVa = (j: number, media: number, mejorAlto: boolean) => {
+                const d = j - media;
+                if (Math.abs(d) < 1) return "como la media";
+                return (d > 0) === mejorAlto ? `mejor que la media (${decimal(media)})` : `peor que la media (${decimal(media)})`;
+              };
+              const tend = (x: number) => (x < 15 ? ", tendencia" : "");
+              const [gl, gv] = partido.resultado.split("-").map((x) => x.trim());
+              const marcador = gl && gv ? `${partido.local ? "RM Castilla" : partido.rival} ${gl} · ${partido.local ? partido.rival : "RM Castilla"} ${gv}` : "";
               return (
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <>
+                <p className="mt-4 text-base font-semibold leading-snug text-white sm:text-lg">
+                  En la {jornadaCorta(partido.jornada)} cometimos {cometidasJ} ({comoVa(cometidasJ, cometidas, false)}{tend(cometidasJ)}) y nos hicieron {recibidasJ} ({comoVa(recibidasJ, recibidas, true)}{tend(recibidasJ)}).
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div className="rounded-2xl border border-[#C8A96B]/30 bg-white/[0.03] px-4 py-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Este partido · {jornadaCorta(partido.jornada)}</p>
                     <p className="mt-0.5 text-2xl font-black tabular-nums text-white">
                       {cometidasJ} <span className="text-[13px] font-semibold text-white/60">cometidas</span> · {recibidasJ} <span className="text-[13px] font-semibold text-white/60">recibidas</span>
                     </p>
-                    <p className="text-[11px] text-white/50">{cometidasJ + recibidasJ} faltas en el partido{cometidasJ + recibidasJ < 15 ? " · tendencia, pocos casos" : ""}</p>
+                    <p className="text-[11px] text-white/50">
+                      {enVisual && marcador ? `${marcador} · ${partido.local ? "en casa" : "fuera"} · ` : ""}
+                      {cometidasJ + recibidasJ} faltas en el partido{cometidasJ + recibidasJ < 15 ? " · tendencia, pocos casos" : ""}
+                    </p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Temporada · por partido</p>
@@ -1062,12 +1113,15 @@ export default function FaltasPage() {
                     <p className="text-[11px] text-white/50">{n} partidos, vídeo etiquetado y, donde falta, Opta</p>
                   </div>
                 </div>
+                <p className="mt-1.5 text-[11px] text-white/50">Cometidas: menos es mejor. Recibidas: más es mejor (nos dan balón parado).</p>
+                </>
               );
             })() : null}
 
             {/* ---------------- el partido ---------------- */}
 
-            {partido && (
+            {/* 14/12/2026 (jueces, tercera vuelta): en Visual el marcador ya va en la tarjeta del partido; la franja, en Detalle. */}
+            {partido && !(enVisual && partidosEnOrden.length >= 2) && (
               <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
                   {jornadaCorta(partido.jornada)}
@@ -1131,21 +1185,11 @@ export default function FaltasPage() {
             )}
 
             {enVisual && bloqueCampo}
-            {/* 14/12/2026 (jueces, móvil): en el teléfono los puntos son pequeños; la lista de faltas, con su vídeo, a un toque. */}
-            {enVisual && partido ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setVista("lista");
-                  setVistaPantalla("detalle");
-                }}
-                className="mt-3 w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2.5 text-left text-sm font-semibold text-white/85 transition hover:border-[#C8A96B]/40 sm:hidden"
-              >
-                Ver las {partido.faltas.length} faltas en lista, con su vídeo →
-              </button>
-            ) : null}
+            {/* 14/12/2026 (jueces, tercera vuelta): en el móvil, la lista de faltas va ya bajo el campo (bloqueCampo). */}
             {/* 10/12/2026 (jueces, marketing): «Sin alarma esta semana», en una línea bajo el mapa (como en robos y pérdidas); antes iba al final, dentro de las barras. */}
-            {enVisual && comparativa && queHacemos && !queHacemos.alarma ? (
+            {/* 14/12/2026 (jueces, tercera vuelta): en Visual la conclusión del partido ya va arriba; «frente a los anteriores», plegado más abajo y en Detalle.
+                Con «Qué entrenar y microciclo» encendido, la línea sigue (lleva la tarea). */}
+            {verEntrenar && enVisual && comparativa && queHacemos && !queHacemos.alarma ? (
               <p className="mt-4 text-[13px] leading-snug text-white/65">
                 {/* 14/12/2026 (jueces): que se lea que es el partido frente a los anteriores; lo de abajo es la temporada frente al rival. */}
                 <span className="font-semibold text-white/80">{partido ? `${jornadaCorta(partido.jornada)} frente a los anteriores · ` : ""}{queHacemos.rotulo}: </span>

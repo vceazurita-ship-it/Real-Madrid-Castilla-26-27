@@ -22,7 +22,9 @@ import {
   Film as PestanaFilm,
 } from "lucide-react";
 import { CodingAbpRival } from "@/components/abp/coding/CodingAbpRival";
-import { OptaAbpDia } from "@/components/abp/OptaDia";
+import { OptaAbpDia, useReferenciaGrupoAbp } from "@/components/abp/OptaDia";
+import { aspectoDeTexto, enlaceTareaAbp } from "@/lib/abp/enlace-tarea";
+import { EnlaceFichaRival } from "@/components/abp/EnlaceFichaRival";
 import ABPFlowField, { zonaRemateDelCampo } from '@/components/abp/ABPFlowField';
 import { AbpHeader, FilterDrawer, Select, TeamPicker } from '@/components/abp/ui';
 import { useEscudos } from "@/hooks/useEscudos";
@@ -119,7 +121,9 @@ import {
 import Papa from "papaparse";
 import { traeRespaldoOpta } from "@/lib/opta-respaldo/cliente";
 import { enlacesConOpta, hojaConOpta } from "@/lib/opta-respaldo/abp-pantalla";
-import { esDeOpta, type FilaHojaOpta } from "@/lib/opta-respaldo/tipos";
+import { esDeOpta, type FilaHojaOpta, type PartidoOpta } from "@/lib/opta-respaldo/tipos";
+import { useVideoPartes } from "@/components/data/VideoTramo";
+import { videoPorMinutoDe } from "@/components/abp/VideoPorMinuto";
 import { SelloOpta } from "@/components/opta-respaldo/SelloOpta";
 import {
   BarChart,
@@ -476,6 +480,9 @@ useEffect(() => {
   const [enlaces, setEnlaces] = useState<Map<string, EnlaceAccionAbp>>(() => new Map());
   /* Las filas de Opta de todos nuestros partidos: para el vídeo de cada acción (17/11/2026). */
   const [optaFilas, setOptaFilas] = useState<FilaHojaOpta[]>([]);
+  /* 14/12/2026 (jueces, tercera vuelta): los partidos de Opta (jornada → partido) y su vídeo por partes, para «Ver vídeo» de cada acción sin corte. */
+  const [partidosOpta, setPartidosOpta] = useState<PartidoOpta[]>([]);
+  const videoPartes = useVideoPartes();
 
   const [jornada, setJornada] =
     useState("ALL");
@@ -522,6 +529,8 @@ const [tramoFilter, setTramoFilter] = useState("ALL");
      que no había acciones. Cambiar `intento` relanza la descarga saltándose
      la copia del aparato. */
   const [cargando, setCargando] = useState(true);
+  /* 14/12/2026 (jueces, tercera vuelta, análisis): la referencia del grupo (Opta) para las tarjetas («menos es mejor», ¿frente a qué?). */
+  const referenciaGrupo = useReferenciaGrupoAbp("contra");
   const [error, setError] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
 
@@ -559,6 +568,7 @@ const [tramoFilter, setTramoFilter] = useState("ALL");
 
         setRows(filas);
         setOptaFilas(respaldo.filas);
+        setPartidosOpta(respaldo.partidos);
         setEnlaces(enlacesDeCortes(doc));
         setError(null);
 
@@ -879,6 +889,9 @@ const accionesLista: AccionDeLista[] = filasLista
     return fila ? [{ clave: claveDe.get(r) ?? null, jornada: r.contexto.jornada.corto, rival: r.rival, fila, orden: ordenJornada.get(r.contexto.jornada.clave ?? "") ?? 0 }] : [];
   })
   .sort((a, b) => a.orden - b.orden || a.fila.parte - b.fila.parte || a.fila.minuto - b.fila.minuto);
+
+/* 14/12/2026 (jueces, tercera vuelta): la acción sin su corte, con el vídeo de Opta de su minuto. */
+const videoAccion = videoPorMinutoDe(videoPartes, partidosOpta, ({ jornada: j, rival: r, minuto }) => `${j}${r ? ` · ${r}` : ""} · ${minuto}′`);
 
 /* El total de la barra: las acciones de la competición elegida, sin lo pinchado. */
 const totalCompeticion = sin(...dimensiones.map((d) => d.clave).filter((c) => c !== "competicion")).length;
@@ -2934,7 +2947,10 @@ const titularConclusiones = filtered.length
         .sort((x, y) => y.k - x.k);
       const lider = peligroZona.length >= 3 && zonas[0] && zonas[0].k >= 2 && !(zonas[1] && zonas[1].k === zonas[0].k) ? zonas[0] : null;
       const partes = [
-        g >= 2 && nGol >= 2 ? `${tipoGol}: ${nGol} de los ${g} goles` : "",
+        /* 14/12/2026 (jueces, tercera vuelta, análisis): con su base (de cuántas acciones de ese tipo) y, con menos de 5 goles, «tendencia». */
+        g >= 2 && nGol >= 2
+          ? `${g < 5 ? "Tendencia · " : ""}${tipoGol}: ${nGol} de los ${g} goles (en ${filtered.filter((r) => familia(r.tipoAccion) === tipoGol).length} acciones de ${tipoGol.toLowerCase()})`
+          : "",
         lider ? `${String(lider.nombre).toLowerCase()}, ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}` : "",
       ].filter(Boolean);
       /* 14/12/2026 (fútbol): una sola idea; el recuento ya está en la barra y no se repite en la cola. */
@@ -3046,7 +3062,8 @@ const tituloCruceZonas = (() => {
     const tendencia = peligroZonas < MUESTRA_FIRME;
     return {
       titulo: `${tendencia ? "Tendencia · " : ""}${nombreL} recibe ${lider.envios} de los ${enArea} envíos que caen en el área (${Math.round((lider.envios / enArea) * 100)} %) y es la zona con menos gente, ${cifra(lider.gente, 1)} jugadores de media → ${tendencia ? "vigilarla: " : ""}meter un hombre más en el ${lider.nombre}`,
-      pie: `De las ${peligroTotal} que acaban en gol u ocasión suya, ${peligroZonas} caen en las zonas y ${lider.peligro} en ${lider.nombre}${fuera > 0 ? ` (${fuera === 1 ? "la restante" : `las ${fuera} restantes`}, fuera de las zonas)` : ""}. Ocupación: media de jugadores nuestros en cada zona en ${conEstructura.length} acciones con la estructura apuntada.`,
+      /* 14/12/2026 (jueces, tercera vuelta, análisis): una sola línea de base, bajo el mapa, que ata las tres cuentas (acciones, envíos al área y ocupación). */
+      pie: `Base: ${filas.length} acciones del rival. ${enArea} caen en las cuatro zonas del área (las ${filas.length - enArea} restantes, fuera: en corto, a la barrera o sin zona apuntada); la ocupación, en las ${conEstructura.length} con la estructura apuntada. De las ${peligroTotal} en gol u ocasión suya, ${peligroZonas} caen en las zonas y ${lider.peligro} en ${lider.nombre}${fuera > 0 ? ` (${fuera === 1 ? "la restante" : `las ${fuera} restantes`}, fuera)` : ""}.`,
     };
   }
   const nombre = masEnvios.nombre.charAt(0).toUpperCase() + masEnvios.nombre.slice(1);
@@ -3145,7 +3162,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
 
   {/* Selector + KPIs */}
-  <div className="mt-6 rounded-[24px] sm:rounded-[32px] border border-white/10 bg-white/[0.03] p-5 sm:p-8">{/* 14/12/2026 (jueces, segunda vuelta, marketing): plana, sin sombra ni elevación, como las demás secciones. */}
+  <div className="mt-6 min-w-0">{/* 14/12/2026 (jueces, tercera vuelta, marketing): sin tarjeta contenedora: la conclusión ya lleva su marco; plana como el resto. */}
 
     {/* Las conclusiones antes que las tarjetas, también en el ordenador (10/11/2026, jueces). */}
     {/* 17/11/2026 (jueces, ronda 19): en Visual, primero el gráfico de cómo
@@ -3170,7 +3187,8 @@ const categoriasVisual: CategoriaVisual[] = [
             </>
           ) : null
         }
-        enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+        /* 14/12/2026 (jueces, tercera vuelta, fútbol): la tarea ya creada en el microciclo (sólo con «Qué entrenar y microciclo»). */
+        enlace={enlaceTareaAbp(aspectoDeTexto(titularConclusiones ?? ""), "defensivo")}
         /* 05/12/2026 (jueces): qué pasa, qué entrenamos y el objetivo a la vista; lo demás, plegado. */
         aLaVista={0}
         className="mt-5"
@@ -3298,7 +3316,7 @@ const categoriasVisual: CategoriaVisual[] = [
   /* 16/11/2026 (jueces): en la tabla «Remates concedidos» es un número (3);
      aquí es un porcentaje, y se llama como la fila de la tabla en %. */
   title="Acciones rivales con remate"
-  referencia={mediaAnterior("conRemate", pctComa)}
+  referencia={[mediaAnterior("conRemate", pctComa), referenciaGrupo("RematesCrnrOPP", "remates de córner que concede")].filter(Boolean).join(" ") || undefined}
   value={
     metrics.total
       ? `${(
@@ -3317,7 +3335,7 @@ const categoriasVisual: CategoriaVisual[] = [
   value={`${tasaPeligro.toFixed(1).replace(".", ",")} %`}
   hint="ABP que nos generan peligro real · menos es mejor"
   muestra={{ n: accionesPeligrosas, de: metrics.total, unidad: "acciones" }}
-  referencia={mediaAnterior("peligro", pctComa)}
+  referencia={[mediaAnterior("peligro", pctComa), referenciaGrupo("ChncSetPl|OPP", "ocasiones a balón parado que concede")].filter(Boolean).join(" ") || undefined}
   />
 
   <Card
@@ -3343,7 +3361,7 @@ const categoriasVisual: CategoriaVisual[] = [
   pocosCasos
   activo={resultadoFilter === "Gol Rival"}
   onClick={() => pulsa("resultado", "Gol Rival")}
-  referencia={mediaAnterior("golesRival", (n) => cifra(n, 1))}
+  referencia={[mediaAnterior("golesRival", (n) => cifra(n, 1)), referenciaGrupo("GoalSetPly|OPP", "goles encajados a balón parado")].filter(Boolean).join(" ") || undefined}
   />
 </div>
 
@@ -3419,6 +3437,7 @@ const categoriasVisual: CategoriaVisual[] = [
                   pregunta: "¿Dónde nos cae?",
                   titulo: tituloCruceZonas?.titulo,
                   pie: tituloCruceZonas?.pie,
+                  pieDebajo: true,
                   porPeligro: true,
                   ambito: { dentro: "caen en el área", fuera: "fuera de las cuatro zonas" },
                   nodo: (
@@ -3456,9 +3475,14 @@ const categoriasVisual: CategoriaVisual[] = [
                               acciones={accionesLista}
                               enlaces={enlacesVistos}
                               fichaDe={() => fichaRival(rivalAnalizado)}
+                              videoPorMinuto={videoAccion}
                               /* 27/11/2026 (jueces, ronda 10): cómo lo defendimos, en la pizarra ABP con el rival ya elegido. */
                               pizarra={rivalAnalizado && new Set(accionesLista.map((a) => a.rival)).size <= 1 ? { rival: rivalAnalizado, texto: "Cómo lo defendimos, en la pizarra" } : undefined}
                             />
+                            {/* 14/12/2026 (jueces, tercera vuelta, marketing): el rival del partido, a su ficha con él ya elegido. */}
+                            {rivalAnalizado && new Set(accionesLista.map((a) => a.rival)).size <= 1 ? (
+                              <EnlaceFichaRival rival={rivalAnalizado} rotulo={`La ficha de ${nombreCorto(rivalAnalizado)} →`} />
+                            ) : null}
                             {/* 14/12/2026 (jueces, segunda vuelta, marketing): del partido, a su balón parado con el rival ya elegido. */}
                             {rivalAnalizado && new Set(accionesLista.map((a) => a.rival)).size <= 1 ? (
                               <Link
@@ -3593,7 +3617,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
             {accionesLista.length > 0 && (
               <Panel title="Acción a acción" className="mt-6">
-                <AccionesDelPartido acciones={accionesLista} enlaces={enlacesVistos} fichaDe={() => fichaRival(rivalAnalizado)} />
+                <AccionesDelPartido acciones={accionesLista} enlaces={enlacesVistos} fichaDe={() => fichaRival(rivalAnalizado)} videoPorMinuto={videoAccion} />
               </Panel>
             )}
             </div>

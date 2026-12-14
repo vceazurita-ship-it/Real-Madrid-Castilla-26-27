@@ -1953,6 +1953,27 @@ function Coding() {
       .map(({ video }) => video);
   }, [sesion.sesion.clips, videosSesion]);
 
+  /*
+  | 14/12/2026 (jueces, tercera vuelta): «Lo ya hecho» (sin vídeo abierto)
+  | decía «42 vídeos» y enseñaba 6. Ahora, primero los que tienen cortes,
+  | del último corte al primero, y el rótulo dice cuántos tienen cortes de
+  | cuántos. Sólo esa lista: el orden de la exportación no se toca.
+  */
+  const videosHechos = useMemo(() => {
+    const primero = nombreDeFuente(videosSesion[0]);
+    const ultimo = new Map<string, string>();
+
+    for (const clip of sesion.sesion.clips) {
+      const nombre = clip.video ?? primero;
+      if ((ultimo.get(nombre) ?? "") < (clip.creadoEn ?? "")) ultimo.set(nombre, clip.creadoEn ?? "");
+    }
+
+    const con = videosSesion.filter((v) => ultimo.has(nombreDeFuente(v))).sort((a, b) => (ultimo.get(nombreDeFuente(b)) ?? "").localeCompare(ultimo.get(nombreDeFuente(a)) ?? ""));
+    const sin = videosSesion.filter((v) => !ultimo.has(nombreDeFuente(v)));
+
+    return { lista: [...con, ...sin], conCortes: con.length };
+  }, [sesion.sesion.clips, videosSesion]);
+
   const clipsFiltrados = useMemo(
     () => clips.filter((clip) => pasaFiltro(clip, filtro)),
     [clips, filtro],
@@ -4418,7 +4439,7 @@ function Coding() {
       : "";
   /* 27/11/2026 (jueces, ronda 10): los cortes de comportamiento de verdad, sin los «Vídeo completo». */
   const cortesDeComportamiento = clips.filter((c) => c.sujeto === "colectivo" && c.jugadorId !== SUJETO_VIDEO_COMPLETO.id).length;
-  const enlacesCoding =
+  const enlacesCodingBase =
     ambito === "rival"
       ? nombreRival
         ? [
@@ -4456,6 +4477,23 @@ function Coding() {
             { href: `/rivals?equipo=${encodeURIComponent(rivalPartido)}`, texto: "Ficha del rival" },
           ]
         : [];
+  /*
+  | 14/12/2026 (jueces, tercera vuelta): con un rival contra el que ya jugamos
+  | (y que no es el de esta semana), delante el análisis de ese partido en
+  | Análisis de datos y sus robos, pérdidas y faltas; antes caían en «Más».
+  */
+  const PRIMERO_SI_JUGADO = ["Post de nuestro partido contra él", "Robos de ese partido", "Pérdidas", "Faltas"];
+  const prioridadEnlace = (texto: string) => {
+    const i = PRIMERO_SI_JUGADO.findIndex((t) => texto.startsWith(t));
+    return i < 0 ? PRIMERO_SI_JUGADO.length : i;
+  };
+  const enlacesCoding =
+    ambito === "rival" && contraElRival && !esElDeLaSemana
+      ? enlacesCodingBase
+          .map((e, i) => ({ e, i }))
+          .sort((a, b) => prioridadEnlace(a.e.texto) - prioridadEnlace(b.e.texto) || a.i - b.i)
+          .map(({ e }) => (e.texto === "Post de nuestro partido contra él" ? { ...e, texto: "Análisis de ese partido" } : e))
+      : enlacesCodingBase;
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -5049,6 +5087,54 @@ function Coding() {
                   | DEBAJO, fuera de la vista. Antes era un texto quieto y no
                   | se sabía por dónde se elegía el vídeo.
                   */}
+                  {/*
+                  | 14/12/2026 (jueces, tercera vuelta): con la sesión ya empezada, la
+                  | acción principal es «Reabrir el último vídeo» (el del último corte),
+                  | en una franja baja; «Elegir otro» queda al lado, en pequeño.
+                  */}
+                  {!src && sesion.sesion.clips.length > 0 && (() => {
+                    const ultimo = [...sesion.sesion.clips].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))[0];
+                    const nombre = ultimo?.video ?? nombreDeFuente(videosSesion[0]);
+                    const video = videosSesion.find((v) => nombreDeFuente(v) === nombre);
+                    if (!video) return null;
+                    const listo = video.tipo !== "local" || Boolean(srcPorVideo[video.nombre]);
+                    return (
+                      <div className="absolute inset-0 z-10 flex flex-wrap items-center justify-center gap-2 bg-black px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!listo) {
+                              setCambiandoVideo(true);
+                              toast("Vuelve a abrir ese vídeo", {
+                                description: "Es un fichero del ordenador y el navegador no guarda el permiso al recargar. Sus cortes siguen aquí.",
+                              });
+                              return;
+                            }
+                            miraVideo(video);
+                          }}
+                          title={`Reabrir ${video.nombre}`}
+                          className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-[#C8A96B] px-4 py-2 text-sm font-semibold text-black"
+                        >
+                          <Play size={15} aria-hidden />
+                          <span className="truncate">Reabrir el último vídeo</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            document
+                              .getElementById("coding-el-video")
+                              ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                          }
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-[12px] font-semibold text-white/80 hover:text-white"
+                        >
+                          <Video size={13} aria-hidden /> Elegir otro
+                        </button>
+                        <span className="basis-full truncate text-[11px] text-white/60" title={video.nombre}>
+                          {nombreLimpio(video.nombre)}
+                        </span>
+                      </div>
+                    );
+                  })()}
                   {!src && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center">
                     <button
@@ -5208,12 +5294,12 @@ function Coding() {
                 {!src && videosSesion.length > 0 && (
                   <Panel
                     title={ambito === "rival" && nombreRival ? `Lo ya hecho de ${nombreRival}` : "Los vídeos de esta sesión"}
-                    subtitle={`${videosEnOrden.length} ${videosEnOrden.length === 1 ? "vídeo" : "vídeos"} · «Ver» lo abre y sigues donde lo dejaste`}
+                    subtitle={`${videosHechos.conCortes > 0 && videosHechos.conCortes < videosHechos.lista.length ? `${videosHechos.conCortes} con cortes de ${videosHechos.lista.length} vídeos` : `${videosHechos.lista.length} ${videosHechos.lista.length === 1 ? "vídeo" : "vídeos"}`}, del último corte al primero · «Ver» lo abre y sigues donde lo dejaste`}
                     icon={ListVideo}
                   >
                     <ul className="grid min-w-0 gap-1.5 sm:grid-cols-2">
-                      {videosEnOrden
-                        .filter((_, i) => verTodosVideos || i < 6)
+                      {videosHechos.lista
+                        .filter((_, i) => verTodosVideos || i < Math.max(6, videosHechos.conCortes))
                         .map((video) => {
                           const cuantos = clipsPorFuente.get(video.nombre) ?? 0;
                           const listo = video.tipo !== "local" || Boolean(srcPorVideo[video.nombre]);
@@ -5252,9 +5338,9 @@ function Coding() {
                           );
                         })}
                     </ul>
-                    {videosEnOrden.length > 6 ? (
+                    {videosHechos.lista.length > Math.max(6, videosHechos.conCortes) ? (
                       <div className="mt-2">
-                        <Button onClick={() => setVerTodosVideos((v) => !v)}>{verTodosVideos ? "Ver menos" : `Ver los ${videosEnOrden.length}`}</Button>
+                        <Button onClick={() => setVerTodosVideos((v) => !v)}>{verTodosVideos ? "Ver menos" : `Ver los ${videosHechos.lista.length}`}</Button>
                       </div>
                     ) : null}
                   </Panel>

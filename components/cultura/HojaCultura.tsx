@@ -542,7 +542,10 @@ function Portada({
                       textTransform: "uppercase",
                     }}
                   >
-                    {conVotos(entrada.votos)}
+                    {/* 14/12/2026 (marketing, 3.ª vuelta): en la portada, sin «(+3 votos a
+                        Amistad)» en cada fila; la nota va una vez bajo el gráfico de la
+                        pantalla y en la diapositiva de ese valor. */}
+                    {conVotos(entrada.votos.replace(/\s*\(\+\d+[^)]*\)/g, ""))}
                   </span>
                 </span>
               </div>

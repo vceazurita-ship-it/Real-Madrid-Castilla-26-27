@@ -161,7 +161,7 @@ function textoRemate(r: Remate, conTirador = true) {
     r.presion ? `presión ${(PRESION[r.presion] ?? r.presion).toLowerCase()}` : "",
     r.asistente ? `pase de ${r.asistente}` : "",
     MARCADOR[r.marcador] ? MARCADOR[r.marcador].toLowerCase() : "",
-    `${fechaCorta(r.fecha)} contra ${nombreEquipo(nombreDe(r.rivalId, r.rival))}`,
+    `${fechaCorta(r.fecha)} contra ${nombreEquipo(nombreDe(r.rivalId, r.rival), "corto")}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -219,7 +219,8 @@ export function MapaRemates({
     for (const x of remates) {
       if (m.has(x.partido)) continue;
       /* 27/11/2026 (ronda 9, fútbol): el nombre de la app («Villarreal B»), no el de Opta («Villarreal II»). */
-      const otro = nombreEquipo(enContra ? nombreDe(x.teamId, x.equipo) : nombreDe(x.rivalId, x.rival));
+      /* 14/12/2026 (jueces, tercera vuelta): el nombre corto («Algeciras», «Teruel», «Sant Andreu»), como el selector de equipo. */
+      const otro = nombreEquipo(enContra ? nombreDe(x.teamId, x.equipo) : nombreDe(x.rivalId, x.rival), "corto");
       m.set(x.partido, { clave: x.partido, fecha: x.fecha, nombre: `${fechaCorta(x.fecha)} · ${enContra ? "de" : "contra"} ${otro}` });
     }
     return [...m.values()].sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -393,7 +394,7 @@ export function MapaRemates({
                 <span className="font-semibold tabular-nums text-[#C8A96B]">{g.minuto}′</span>
                 {conTirador && <span className="font-semibold text-white/85">{g.tirador}</span>}
                 <span className="text-white/55">
-                  {[TIPO_REMATE[g.tipo] ?? g.tipo, SITUACION[g.situacion] ?? "", `xG ${dec(g.xG)}`, `${fechaCorta(g.fecha)} ${enContra ? "de" : "contra"} ${nombreEquipo(enContra ? nombreDe(g.teamId, g.equipo) : nombreDe(g.rivalId, g.rival))}`]
+                  {[TIPO_REMATE[g.tipo] ?? g.tipo, SITUACION[g.situacion] ?? "", `xG ${dec(g.xG)}`, `${fechaCorta(g.fecha)} ${enContra ? "de" : "contra"} ${nombreEquipo(enContra ? nombreDe(g.teamId, g.equipo) : nombreDe(g.rivalId, g.rival), "corto")}`]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

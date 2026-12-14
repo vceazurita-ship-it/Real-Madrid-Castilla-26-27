@@ -92,6 +92,7 @@ import {
   EMPTY_MICRO_STORE,
   LADOS,
   LADO_COLOR,
+  ASPECTOS,
   LADO_LABEL,
   MOMENTOS,
   ROLES,
@@ -1387,6 +1388,34 @@ export default function AbpMicrocicloPage() {
     [primerDiaSesion],
   );
 
+  /*
+  | 14/12/2026 (jueces, tercera vuelta, fútbol): desde la conclusión de ABP a
+  | favor o en contra se llega con «?aspecto=…&lado=…» y la tarea se abre ya
+  | creada en la semana (la misma función que «Crear tarea» de la revisión).
+  | Se lee de la barra una sola vez, con la hoja cargada, y se quita de la
+  | dirección para que recargar no la vuelva a abrir. No guarda nada: guarda el
+  | editor, como siempre.
+  */
+  const tareaPedidaHecha = useRef(false);
+  useEffect(() => {
+    if (tareaPedidaHecha.current || pedidoIncrustado || cargando || status === "loading") return;
+    const params = new URLSearchParams(window.location.search);
+    const aspecto = params.get("aspecto") ?? "";
+    const lado = params.get("lado") ?? "";
+    if (!aspecto && !lado) return;
+    /* Fuera del cuerpo del efecto (regla de React): en la siguiente vuelta. */
+    const aviso = window.setTimeout(() => {
+      tareaPedidaHecha.current = true;
+      const url = new URL(window.location.href);
+      for (const p of ["aspecto", "lado", "rival"]) url.searchParams.delete(p);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      const aspectoValido = ASPECTOS.find((a) => a.key === aspecto)?.key;
+      const ladoValido: AbpLado | null = lado === "ofensivo" || lado === "defensivo" ? lado : null;
+      if (aspectoValido && ladoValido) planificaAspecto(aspectoValido, ladoValido);
+    }, 0);
+    return () => window.clearTimeout(aviso);
+  }, [pedidoIncrustado, cargando, status, planificaAspecto]);
+
   /* La jornada de la hoja RIVALES de este partido: la llave de la pizarra. */
   const jornadaRival = useMemo(
     () =>
@@ -1968,6 +1997,8 @@ export default function AbpMicrocicloPage() {
               onVerPost={ventana.partido?.jugado ? () => setInformeAbierto(true) : undefined}
               onProponer={claveActiva && !semanaCerrada ? () => setBocetoAbierto(true) : undefined}
               pieza={pieza}
+              /* 14/12/2026 (jueces, tercera vuelta, análisis): las tareas puestas sin minutos, junto a la barra del objetivo. */
+              sinTiempo={entradas.filter(({ trabajo }) => !(trabajo.minutos > 0)).length}
             />
           )}
 
@@ -2078,9 +2109,13 @@ export default function AbpMicrocicloPage() {
                       dicen «ofensivo» y «defensivo» en palabras en todos los días. */}
                   {/* 20/11/2026 (jueces, ronda 4): en el móvil iba antes del primer día y medía siete renglones: plegada en «Leyenda». */}
                   {/* 27/11/2026 (jueces, ronda 9): plegada también en el ordenador; la semana, lo primero. */}
+                  {/* 14/12/2026 (jueces, tercera vuelta, marketing): las cuatro etiquetas de las fichas, a la vista en una línea; el resto, plegado. */}
+                  <p className="mb-1.5 text-[12px] leading-snug text-white/65">
+                    <span className="font-semibold text-white/80">En las fichas:</span> OFENSIVO / DEFENSIVO = el lado que se trabaja · CAMPO = en el campo · HOJA = viene del registro de tareas · borde ámbar = le falta intensidad o criterio
+                  </p>
                   <details className="mb-2">
                     <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border border-white/12 px-3 py-1 text-[12px] font-semibold text-white/75">
-                      Leyenda · siglas y carga
+                      Más siglas y la carga
                     </summary>
                     <p className="mt-2 text-[12px] leading-relaxed text-white/60">
                       PRE y POST = vídeo antes o después del campo · INTRA = vídeo durante la tarea · VÍDEO = sesión de vídeo · CAMPO = en el campo · HOJA = viene del registro de tareas · Ataca = la carencia de la temporada que trabaja la tarea (Mantiene, si es una fortaleza; Tendencia, con menos de 15 casos) · borde ámbar = le falta intensidad o criterio de éxito

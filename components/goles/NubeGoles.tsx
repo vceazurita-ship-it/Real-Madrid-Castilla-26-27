@@ -118,6 +118,51 @@ export function NubeGoles({
   const orden = [...puntos].sort((a, b) => Number(a.equipo === destacado || a.equipo === comparado) - Number(b.equipo === destacado || b.equipo === comparado));
 
   /*
+  | 14/12/2026 (jueces, tercera vuelta): Hércules, Huesca y Cartagena (y
+  | Torremolinos sobre Europa) se montaban. Los escudos se separan lo justo
+  | para no pisarse (unas cuantas pasadas de repulsión entre pares); el sitio
+  | de verdad queda marcado con un punto pequeño y una raya fina hasta el
+  | escudo cuando se ha movido. El elegido y el comparado se mueven menos.
+  */
+  const ladoDe = (e: string) => (e === destacado || e === comparado ? ladoGrande : lado);
+  const sitioEscudo = new Map(puntos.map((p) => [p.equipo, { x: px(p.x), y: py(p.y) }]));
+  for (let paso = 0; paso < 80; paso++) {
+    let movido = false;
+    for (let i = 0; i < puntos.length; i++)
+      for (let j = i + 1; j < puntos.length; j++) {
+        const a = sitioEscudo.get(puntos[i].equipo)!;
+        const b = sitioEscudo.get(puntos[j].equipo)!;
+        const minimo = (ladoDe(puntos[i].equipo) + ladoDe(puntos[j].equipo)) / 2 + 4;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= minimo) continue;
+        if (d < 0.01) {
+          dx = j % 2 ? 1 : -1;
+          dy = 0.5;
+        }
+        const n = Math.hypot(dx, dy);
+        const empuje = (minimo - d) / 2 + 0.5;
+        const pesoA = puntos[i].equipo === destacado || puntos[i].equipo === comparado ? 0.35 : 1;
+        const pesoB = puntos[j].equipo === destacado || puntos[j].equipo === comparado ? 0.35 : 1;
+        a.x -= (dx / n) * empuje * pesoA;
+        a.y -= (dy / n) * empuje * pesoA;
+        b.x += (dx / n) * empuje * pesoB;
+        b.y += (dy / n) * empuje * pesoB;
+        movido = true;
+      }
+    for (const p of puntos) {
+      const s = sitioEscudo.get(p.equipo)!;
+      const m = ladoDe(p.equipo) / 2 + 2;
+      s.x = Math.max(M.izquierda + m, Math.min(M.izquierda + dentroW - m, s.x));
+      s.y = Math.max(M.arriba + m, Math.min(M.arriba + dentroH - m, s.y));
+    }
+    if (!movido) break;
+  }
+  const ex = (p: PuntoNube) => sitioEscudo.get(p.equipo)!.x;
+  const ey = (p: PuntoNube) => sitioEscudo.get(p.equipo)!.y;
+
+  /*
   | 14/12/2026 (jueces, segunda vuelta): «Andreu» a secas, Torremolinos sobre
   | Europa y Real Zaragoza sobre Alcorcón. Ahora todos los rótulos llevan el
   | nombre corto del diccionario (lib/equipos) y se colocan sin pisarse: el
@@ -129,7 +174,7 @@ export function NubeGoles({
   const choca = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const ocupadas: Caja[] = puntos.map((p) => {
     const l = p.equipo === destacado || p.equipo === comparado ? ladoGrande : lado;
-    return { x0: px(p.x) - l / 2 - 2, x1: px(p.x) + l / 2 + 2, y0: py(p.y) - l / 2 - 2, y1: py(p.y) + l / 2 + 2 };
+    return { x0: ex(p) - l / 2 - 2, x1: ex(p) + l / 2 + 2, y0: ey(p) - l / 2 - 2, y1: ey(p) + l / 2 + 2 };
   });
   const sitioRotulo = new Map<string, { x: number; y: number; ancla: "start" | "middle" | "end" }>();
   const prioridad = (p: PuntoNube) => (p.equipo === destacado ? 3 : p.equipo === comparado ? 2 : extremos.has(p.equipo) ? 1 : 0);
@@ -144,8 +189,8 @@ export function NubeGoles({
     const fs = esYo || esOtro ? 12 : 11;
     const w = texto.length * fs * 0.58 + 4;
     const l = esYo || esOtro ? ladoGrande : lado;
-    const cx = px(p.x);
-    const cy = py(p.y);
+    const cx = ex(p);
+    const cy = ey(p);
     const sitios = [
       { x: cx, y: cy + l / 2 + 12, ancla: "middle" as const, c: { x0: cx - w / 2, x1: cx + w / 2, y0: cy + l / 2 + 2, y1: cy + l / 2 + 14 } },
       { x: cx, y: cy - l / 2 - 5, ancla: "middle" as const, c: { x0: cx - w / 2, x1: cx + w / 2, y0: cy - l / 2 - 16, y1: cy - l / 2 - 3 } },
@@ -217,8 +262,11 @@ export function NubeGoles({
           const esYo = p.equipo === destacado;
           const esOtro = !!comparado && p.equipo === comparado;
           const l = esYo || esOtro ? ladoGrande : lado;
-          const cx = px(p.x);
-          const cy = py(p.y);
+          const cx = ex(p);
+          const cy = ey(p);
+          const rx0 = px(p.x);
+          const ry0 = py(p.y);
+          const desplazado = Math.hypot(cx - rx0, cy - ry0) > 3;
           const escudo = modo === "nombre" || !(conEscudos || esYo || esOtro) ? null : escudoDe(p.equipo);
           /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie.
              30/11/2026: en modo «Escudo» los extremos no llevan nombre (lo dice su escudo). */
@@ -230,6 +278,12 @@ export function NubeGoles({
 
           return (
             <g key={p.equipo}>
+              {desplazado ? (
+                <g pointerEvents="none">
+                  <line x1={rx0} y1={ry0} x2={cx} y2={cy} stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
+                  <circle cx={rx0} cy={ry0} r={2} fill="currentColor" fillOpacity={0.55} />
+                </g>
+              ) : null}
               <circle cx={cx} cy={cy} r={l / 2 + 2} fill="var(--rmcf-surface, #11161C)" stroke={esYo ? ORO : esOtro ? AZUL : "currentColor"} strokeOpacity={esYo || esOtro ? 1 : 0.2} strokeWidth={esYo || esOtro ? 2.5 : 1} />
               {escudo ? (
                 <image href={escudo} x={cx - l / 2} y={cy - l / 2} width={l} height={l} preserveAspectRatio="xMidYMid meet" />

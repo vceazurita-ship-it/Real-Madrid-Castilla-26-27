@@ -25,6 +25,7 @@ import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
 import { ConclusionPlegada } from "@/components/abp/ConclusionPlegada";
+import { enlaceTareaAbp } from "@/lib/abp/enlace-tarea";
 import { RelacionadoAbp } from "@/components/abp/RelacionadoAbp";
 import { capturaNodo, fotograma } from "@/lib/export/captura";
 import { descargaEnMarcha, descargas, encargaDescarga } from "@/lib/trabajos/descargas";
@@ -2092,6 +2093,55 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
     return [{ video: v, titulo: `${minuto != null ? `${minuto}′ ` : ""}${rival ? `${rival} · ` : ""}${read(row, "Zona_Saque") || "saque"}`, detalle: parseResultado(read(row, "Resultado_Final")).label }];
   });
 
+  /*
+  | 14/12/2026 (jueces, tercera vuelta, análisis y marketing): pulsar un disco
+  | del mapa (o «nuestro tercio · 22/63» de la conclusión) abre debajo la lista
+  | de esos saques, cada uno con su vídeo, sin pasar a «Detalle».
+  */
+  const zonaElegida = filters.Zona_Saque || filters.Perfil || filters.Zona_Caida || "";
+  const nombreZonaElegida = [filters.Perfil, filters.Zona_Saque ? (LUGAR_ZONA[mode][filters.Zona_Saque.replace(/\D/g, "")] ?? filters.Zona_Saque) : "", filters.Zona_Caida ? `cae en ${filters.Zona_Caida}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const saquesElegidos = zonaElegida ? filtered.slice(0, MAX_TABLA) : [];
+  const cortesElegidos = saquesElegidos.flatMap((row) => {
+    const { accion, opta } = videoDeFila(row);
+    const v = accion?.video ?? opta?.video;
+    if (!v) return [];
+    const minuto = parseMinuto(row).minuto;
+    const rival = valorDe(row, "Rival");
+    return [{ video: v, titulo: `${minuto != null ? `${minuto}′ ` : ""}${rival ? `${rival} · ` : ""}${read(row, "Zona_Saque") || "saque"}`, detalle: parseResultado(read(row, "Resultado_Final")).label }];
+  });
+  const listaElegidos = saquesElegidos.length ? (
+    <div id="saques-de-la-zona" className="min-w-0 scroll-mt-24">
+      {cortesElegidos.length >= 2 ? (
+        <div className="mb-3">
+          <ReproductorSeguido cortes={cortesElegidos} />
+        </div>
+      ) : null}
+      <ul className="divide-y divide-white/10">
+        {saquesElegidos.map((row, i) => {
+          const { accion, opta } = videoDeFila(row);
+          const minuto = parseMinuto(row).minuto;
+          const resultado = parseResultado(read(row, "Resultado_Final"));
+          return (
+            <li key={i} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-[13px]">
+              <span className="min-w-0 text-white/85">
+                <b className="font-semibold">{parseJornada(read(row, "JORNADA")).corto}</b>
+                {valorDe(row, "Rival") ? <> · <EtiquetaEquipo nombre={valorDe(row, "Rival")} lado={16} /></> : null}
+                {minuto != null ? ` · ${minuto}′` : ""}
+                {read(row, "Perfil") ? ` · ${read(row, "Perfil")}` : ""}
+                {" · "}
+                <span className="font-medium" style={{ color: resultInk(resultado.label) }}>{sinHueco(resultado.label)}</span>
+              </span>
+              {accion || opta ? <VerAccion video={accion?.video ?? opta?.video} hudl={accion?.hudl} opta={opta?.opta} que="el saque" compacto /> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {filtered.length > saquesElegidos.length ? <p className="mt-2 text-[12px] text-white/55">Las {MAX_TABLA} primeras de {filtered.length}; el resto, en «Detalle».</p> : null}
+    </div>
+  ) : null;
+
   /* El minuto y el marcador van juntos y delante: sitúan la acción antes de
      leer nada más, que es para lo que se registran. */
   const tableColumns = isOffensive
@@ -2241,7 +2291,8 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                   filasVisual.length ? (
                     <>
                       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
-                        ¿Cómo acaban? · {filters.JORNADA ? filters.JORNADA : `la temporada, ${filtered.length} saques`}
+                        {/* 14/12/2026 (jueces, tercera vuelta): la fuente y la base, en el titular del bloque. */}
+                        ¿Cómo acaban? · {filters.JORNADA ? `${filters.JORNADA}, ${filtered.length} saques del vídeo` : `la temporada, ${filtered.length} saques del vídeo`}
                       </p>
                       <BarraReparto filas={filasVisual} categorias={categoriasVisual} />
                       {/* 27/11/2026 (jueces, ronda 10): qué cuenta cada palabra, junto a la barra. */}
@@ -2260,6 +2311,23 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       </p>
                       {/* 27/11/2026 (jueces, ronda 11): la hoja y Opta, dichas aquí arriba en una línea (antes sólo al final). */}
                       {!filters.JORNADA ? <NotaBasesBanda lado={isOffensive ? "favor" : "contra"} hoja={saquesHoja} /> : null}
+                      {/* 14/12/2026 (jueces, tercera vuelta): la zona de la conclusión, a un toque: abre sus saques con su vídeo bajo el mapa. */}
+                      {conclusiones.zona != null && enVisual ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilters((f) => {
+                              const next: Record<string, string> = { ...f, Zona_Saque: `Zona ${conclusiones.zona}` };
+                              delete next.Perfil;
+                              return next;
+                            });
+                            window.setTimeout(() => document.getElementById("saques-de-la-zona")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+                          }}
+                          className="mt-2 mr-2 inline-flex min-h-9 items-center rounded-full border border-[#C8A96B]/45 bg-[#C8A96B]/10 px-3 py-1.5 text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/20"
+                        >
+                          Ver los saques de {LUGAR_ZONA[mode][String(conclusiones.zona)] ?? `la zona ${conclusiones.zona}`} con su vídeo ›
+                        </button>
+                      ) : null}
                       {/* 05/12/2026 (jueces): un solo conmutador temporada / último partido, que también sirve para volver. */}
                       {jornadaPorDefecto && (!filters.JORNADA || filters.JORNADA === jornadaPorDefecto) ? (
                         <div role="group" aria-label="Qué se mira" className="mt-2 inline-flex min-w-0 flex-wrap rounded-full border border-white/10 p-0.5 text-[12px] font-semibold">
@@ -2282,7 +2350,11 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                     </>
                   ) : null
                 }
-                enlace={{ href: "/abp-microciclo", rotulo: "Ver la tarea en el microciclo" }}
+                /* 14/12/2026 (jueces, tercera vuelta): la tarea de la zona de la conclusión, ya creada en el microciclo (sólo con «Qué entrenar y microciclo»). */
+                enlace={enlaceTareaAbp(
+                  conclusiones.zona === 1 || conclusiones.zona === 2 || conclusiones.zona === 3 ? (`banda-z${conclusiones.zona}` as const) : null,
+                  isOffensive ? "ofensivo" : "defensivo",
+                )}
                 /* 05/12/2026 (jueces): la conclusión a dos líneas (qué pasa y qué entrenamos); las demás lecturas, plegadas. */
                 aLaVista={0}
                 className="mb-2"
@@ -2459,7 +2531,15 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                         rótulo suelto: lleva a sus goles en vídeo, su ABP y su plan, y
                         al lado va el de la semana. */}
                     <VisualAbp
-                      frente={<FrenteAlRival area={isOffensive ? "banda-of" : "banda-def"} rivalFiltro={filters.Rival ?? ""} rivalPartido={comparativa?.rival ?? ""} />}
+                      frente={
+                        <FrenteAlRival
+                          area={isOffensive ? "banda-of" : "banda-def"}
+                          rivalFiltro={filters.Rival ?? ""}
+                          rivalPartido={comparativa?.rival ?? ""}
+                          /* 14/12/2026 (jueces, tercera vuelta, análisis): por qué esta base no es la de arriba. */
+                          notaBase={`Base distinta de la de arriba: Opta registra todos los saques de cada partido y sólo mira si el primero llega a un compañero; los bloques de arriba usan los ${saquesHoja?.acciones ?? filtered.length} saques etiquetados en el vídeo y cómo acaba la jugada.`}
+                        />
+                      }
                       filas={filasVisual}
                       categorias={categoriasVisual}
                       marca={!filters.JORNADA && comparativa ? comparativa.elegida.clave : null}
@@ -2475,8 +2555,15 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       fuente={`Hoja de saque de banda ${isOffensive ? "ofensivo" : "defensivo"} · con los filtros de arriba`}
                       mapa={{
                         pregunta: isOffensive ? "¿Dónde sacamos?" : "¿Dónde saca el rival?",
-                        nodo: <ThrowInField rows={filasCampo} mode={mode} filtros={filters} onFiltrar={alternar} zonaConclusion={conclusiones.zona ?? null} />,
+                        nodo: <ThrowInField rows={filasCampo} mode={mode} filtros={filters} onFiltrar={alternar} zonaConclusion={conclusiones.zona ?? null} plano />,
+                        /* 14/12/2026 (jueces, tercera vuelta, marketing): sin el titular «El medio concentra…», que repetía la conclusión de arriba. */
+                        sinTitular: true,
                       }}
+                      acciones={
+                        listaElegidos
+                          ? { titulo: `${filtered.length} ${filtered.length === 1 ? "saque" : "saques"} · ${nombreZonaElegida} · cada uno con su vídeo`, nodo: listaElegidos }
+                          : null
+                      }
                       comparativa={
                         comparativa
                           ? {

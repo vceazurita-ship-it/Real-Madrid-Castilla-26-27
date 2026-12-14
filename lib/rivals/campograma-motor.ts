@@ -353,9 +353,12 @@ const ONCE_1_3_5_2: BloqueOnce[] = [
   { key: "intd", code: "INT", anchorX: 0.66, anchorY: 0.46, banda: false, admite: ["interior", "mediapunta"], lado: 1 },
   { key: "card", code: "CAR", anchorX: 0.91, anchorY: 0.44, banda: true, admite: ["lateral", "extremo"], lado: 1 },
 
-  { key: "dfci", code: "DFC", anchorX: 0.28, anchorY: 0.79, banda: false, admite: ["central"], lado: -1 },
-  { key: "dfc", code: "DFC", anchorX: 0.5, anchorY: 0.83, banda: false, admite: ["central"], lado: 0 },
-  { key: "dfcd", code: "DFC", anchorX: 0.72, anchorY: 0.79, banda: false, admite: ["central"], lado: 1 },
+  /* 14/12/2026 (3.ª vuelta, fútbol): los tres centrales a la misma altura. Con 0,79/0,83 el del medio caía
+     en otra banda (tumbado el margen es 0,03) y salía una columna por central: Kembo en el borde del área
+     y Fornos más abajo. En línea, se leen como lo que son: una línea de tres. */
+  { key: "dfci", code: "DFC", anchorX: 0.28, anchorY: 0.8, banda: false, admite: ["central"], lado: -1 },
+  { key: "dfc", code: "DFC", anchorX: 0.5, anchorY: 0.8, banda: false, admite: ["central"], lado: 0 },
+  { key: "dfcd", code: "DFC", anchorX: 0.72, anchorY: 0.8, banda: false, admite: ["central"], lado: 1 },
 
   POR,
 ];
@@ -375,9 +378,10 @@ const ONCE_1_5_3_2: BloqueOnce[] = [
   { key: "intd", code: "INT", anchorX: 0.67, anchorY: 0.42, banda: false, admite: ["interior", "mediapunta", "extremo"], lado: 1 },
 
   { key: "cari", code: "CAR", anchorX: 0.09, anchorY: 0.72, banda: true, admite: ["lateral"], lado: -1 },
-  { key: "dfci", code: "DFC", anchorX: 0.3, anchorY: 0.8, banda: false, admite: ["central"], lado: -1 },
-  { key: "dfc", code: "DFC", anchorX: 0.5, anchorY: 0.84, banda: false, admite: ["central"], lado: 0 },
-  { key: "dfcd", code: "DFC", anchorX: 0.7, anchorY: 0.8, banda: false, admite: ["central"], lado: 1 },
+  /* 14/12/2026: los tres centrales a la misma altura, como en el 3-5-2 y el 3-4-3. */
+  { key: "dfci", code: "DFC", anchorX: 0.3, anchorY: 0.82, banda: false, admite: ["central"], lado: -1 },
+  { key: "dfc", code: "DFC", anchorX: 0.5, anchorY: 0.82, banda: false, admite: ["central"], lado: 0 },
+  { key: "dfcd", code: "DFC", anchorX: 0.7, anchorY: 0.82, banda: false, admite: ["central"], lado: 1 },
   { key: "card", code: "CAR", anchorX: 0.91, anchorY: 0.72, banda: true, admite: ["lateral"], lado: 1 },
 
   POR,
@@ -399,9 +403,12 @@ const ONCE_1_3_4_3: BloqueOnce[] = [
   { key: "mcd", code: "MC", anchorX: 0.63, anchorY: 0.5, banda: false, admite: ["pivote", "interior", "mediapunta"], lado: 1 },
   { key: "card", code: "CAR", anchorX: 0.91, anchorY: 0.45, banda: true, admite: ["lateral"], lado: 1 },
 
-  { key: "dfci", code: "DFC", anchorX: 0.28, anchorY: 0.79, banda: false, admite: ["central"], lado: -1 },
-  { key: "dfc", code: "DFC", anchorX: 0.5, anchorY: 0.83, banda: false, admite: ["central"], lado: 0 },
-  { key: "dfcd", code: "DFC", anchorX: 0.72, anchorY: 0.79, banda: false, admite: ["central"], lado: 1 },
+  /* 14/12/2026 (3.ª vuelta, fútbol): los tres centrales a la misma altura. Con 0,79/0,83 el del medio caía
+     en otra banda (tumbado el margen es 0,03) y salía una columna por central: Kembo en el borde del área
+     y Fornos más abajo. En línea, se leen como lo que son: una línea de tres. */
+  { key: "dfci", code: "DFC", anchorX: 0.28, anchorY: 0.8, banda: false, admite: ["central"], lado: -1 },
+  { key: "dfc", code: "DFC", anchorX: 0.5, anchorY: 0.8, banda: false, admite: ["central"], lado: 0 },
+  { key: "dfcd", code: "DFC", anchorX: 0.72, anchorY: 0.8, banda: false, admite: ["central"], lado: 1 },
 
   POR,
 ];

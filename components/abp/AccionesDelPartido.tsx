@@ -98,6 +98,7 @@ export function AccionesDelPartido({
   fichaDe,
   enlacesVisibles = false,
   pizarra,
+  videoPorMinuto,
 }: {
   acciones: AccionDeLista[];
   enlaces: Map<string, EnlaceAccionAbp>;
@@ -111,6 +112,12 @@ export function AccionesDelPartido({
    * pizarra a secas.
    */
   pizarra?: { rival: string; texto: string };
+  /**
+   * 14/12/2026 (jueces, tercera vuelta, marketing y análisis): la acción sin
+   * su corte, con el vídeo de Opta de ese minuto («Ver vídeo · 82′»), junto a
+   * la pizarra. Opcional: quien no lo pasa, como siempre.
+   */
+  videoPorMinuto?: (a: AccionDeLista) => ReactNode;
 }) {
   const [todas, setTodas] = useState(false);
   const [idPizarra, setIdPizarra] = useState("");
@@ -254,9 +261,10 @@ export function AccionesDelPartido({
                     {variosPartidos && a.rival ? <span className="font-normal text-white/45"> · {a.rival}</span> : null}
                   </p>
                   {detalle && <p className="text-[13px] text-white/60">{detalle}</p>}
-                  {enlace || pizarra ? (
+                  {enlace || pizarra || videoPorMinuto ? (
                     <div className="flex min-w-0 flex-wrap items-start gap-1.5">
                       {enlace && <VerAccion video={enlace.video} hudl={enlace.hudl} opta={enlace.opta} que="la acción" compacto />}
+                      {!enlace?.video && videoPorMinuto ? videoPorMinuto(a) : null}
                       {pizarra ? (
                         <Link
                           href={hrefPizarra(a.fila)}

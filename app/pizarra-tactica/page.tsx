@@ -53,6 +53,7 @@ import type { TacticsDoc } from "@/lib/tactics/types";
 import { cn } from "@/lib/utils";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { useEscudos } from "@/components/data/graficas";
+import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
 
 interface BoardRef {
   id: string;
@@ -821,9 +822,20 @@ function BoardEditor({
             | Plan de partido (el duelo que decide, lo suyo que hay que parar) y
             | cada punto más es otra escena con los mismos onces, lista para dibujar.
             */
+            /*
+            | 14/12/2026 (3.ª vuelta, fútbol): la escena de los onces cuenta cómo
+            | salen («Así salen: tres atrás…», sin cifras y sólo con su once); los
+            | puntos del Plan van cada uno en su escena detrás.
+            */
             scenes: [
-              { id: idEscenaOnces(onces.tokens), nombre: `Onces · ${onces.rival}`, tokens: onces.tokens, shapes: [], ...(notasDelPlan.current[0] ? { nota: notasDelPlan.current[0] } : {}) },
-              ...notasDelPlan.current.slice(1).map((nota, i) => ({
+              {
+                id: idEscenaOnces(onces.tokens),
+                nombre: `Onces · ${onces.rival}`,
+                tokens: onces.tokens,
+                shapes: [],
+                ...(onces.asiSalen ? { nota: onces.asiSalen } : notasDelPlan.current[0] ? { nota: notasDelPlan.current[0] } : {}),
+              },
+              ...notasDelPlan.current.slice(onces.asiSalen ? 0 : 1).map((nota, i) => ({
                 id: `onces-plan-${i + 1}-${tacticId("scene")}`,
                 nombre: nombreDeEscena(nota),
                 tokens: onces.tokens,
@@ -847,7 +859,9 @@ function BoardEditor({
   );
 
   /* El próximo partido, para el pie de la lámina y la portada del vídeo de cualquier pizarra. */
-  const [partido, setPartido] = useState<{ rival: string; fecha: string; lado: "casa" | "fuera" } | undefined>(undefined);
+  const [partido, setPartido] = useState<{ rival: string; fecha: string; lado: "casa" | "fuera"; jornada?: number } | undefined>(undefined);
+  /* 14/12/2026 (3.ª vuelta): sin partido en el calendario, la pizarra lo dice (estado vacío). */
+  const [sinPartido, setSinPartido] = useState(false);
 
   /*
   | Los puntos de «Cómo le ganamos» que tienen orden y cifra (17/11/2026): el
@@ -865,17 +879,19 @@ function BoardEditor({
     notasDelPlan.current = [
       ...duelos.slice(0, 1).map(deDuelo),
       /* 14/12/2026 (2.ª vuelta, fútbol): frase de vestuario, sin cifras; el dato está en el Plan. */
-      ...amenazaDelPlan.slice(0, 1).map((a) => `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}.`),
+      /* 14/12/2026 (3.ª vuelta, fútbol): sin su once probable no se nombra a nadie de lo suyo (salía «Cerrar a Víctor García», que no es titular). */
+      ...(titularesDelPlan.length ? amenazaDelPlan : []).slice(0, 1).map((a) => `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}.`),
       ...duelos.slice(1, 2).map(deDuelo),
     ].map((t) => t.slice(0, 280));
-  }, [duelosDelPlan, amenazaDelPlan]);
+  }, [duelosDelPlan, amenazaDelPlan, titularesDelPlan]);
 
   useEffect(() => {
     let vivo = true;
 
     void semanaActual()
       .then((s) => {
-        if (vivo && s) setPartido({ rival: s.rival, fecha: s.fecha, lado: s.lado });
+        if (vivo && s) setPartido({ rival: s.rival, fecha: s.fecha, lado: s.lado, jornada: s.jornada || undefined });
+        if (vivo && !s) setSinPartido(true);
       })
       .catch(() => undefined);
 
@@ -1003,7 +1019,7 @@ function BoardEditor({
       }
       /* 14/12/2026 (2.ª vuelta, fútbol): la de «lo suyo que hay que parar» con su dato y fuente, sólo la orden (la de ahora, con el titular). */
       else if (/^[^:]{8,}: .*\((?:Wyscout|Opta)[^)]*\)\.$/u.test(nota)) {
-        const a = amenazaDelPlan[0];
+        const a = titularesDelPlan.length ? amenazaDelPlan[0] : undefined;
         nueva = a ? `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}.` : `${nota.split(": ")[0]}.`;
       }
       const delPlan = escena.id.startsWith("onces-plan-");
@@ -1015,7 +1031,7 @@ function BoardEditor({
     });
 
     if (cambia) setValue({ ...doc, scenes: escenas });
-  }, [deLaSemana, doc, duelosDelPlan, amenazaDelPlan, setValue, status]);
+  }, [deLaSemana, doc, duelosDelPlan, amenazaDelPlan, titularesDelPlan, setValue, status]);
 
   useEffect(() => {
     if (!deLaSemana || semanaMirada.current || status === "loading" || localOnly || roster.length === 0) return;
@@ -1122,6 +1138,10 @@ function BoardEditor({
   /* 14/12/2026 (2.ª vuelta, marketing): el escudo del rival en la cabecera. */
   const escudoDe = useEscudos();
   const escudoRival = rivalDelTablero ? escudoDe(rivalDelTablero) : null;
+  /* 14/12/2026 (3.ª vuelta, marketing): el Plan de partido con su `?rival=` (el ID de su jornada), junto al título. */
+  const jornadasRivales = useJornadasRivales();
+  const planDelRival = rivalDelTablero ? enlacesDelRival(jornadasRivales, rivalDelTablero, partido?.fecha)[0]?.href ?? "" : "";
+  const hrefPlan = planDelRival && planDelRival !== "/match-preparation" ? planDelRival : `/match-preparation?equipo=${encodeURIComponent(rivalDelTablero)}`;
 
   useEffect(() => {
     const nodo = lienzo.current;
@@ -1156,7 +1176,7 @@ function BoardEditor({
           {nombre}
           {deLaSemana && partido?.rival && partido.fecha && (
             <span className="ml-2 text-sm font-normal text-white/55">
-              · {diaYLugar(partido.fecha, rivalSquads.find((s) => mismoClub(s.equipo, partido.rival))?.equipo ?? partido.rival, partido)}
+              · {partido.jornada ? `J${partido.jornada} · ` : ""}{diaYLugar(partido.fecha, rivalSquads.find((s) => mismoClub(s.equipo, partido.rival))?.equipo ?? partido.rival, partido, true)}
             </span>
           )}
         </h2>
@@ -1175,11 +1195,11 @@ function BoardEditor({
         {/* El plan del mismo partido, al lado (05/12/2026, marketing): las notas de las escenas salen de su «Cómo le ganamos». */}
         {rivalDelTablero && !enPantallaCompleta && (
           <Link
-            href={`/match-preparation?equipo=${encodeURIComponent(rivalDelTablero)}`}
+            href={hrefPlan}
             title={`El Plan de partido contra ${rivalDelTablero}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/50 px-3 py-1 text-[12px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10"
           >
-            Ver el plan
+            Plan de partido
           </Link>
         )}
         {disponible && (
@@ -1227,9 +1247,18 @@ function BoardEditor({
         </p>
       )}
 
+      {/*
+        14/12/2026 (3.ª vuelta, análisis): plegado tras su rótulo. Antes del
+        campo había cuatro bloques de controles; abierto, lo de siempre.
+      */}
       {deLaSemana && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-[#C8A96B]/20 bg-[#C8A96B]/[0.05] px-3 py-2 text-[12px] text-white/65 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-          <span className="font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">Onces de la semana</span>
+        <details className="group rounded-2xl border border-[#C8A96B]/20 bg-[#C8A96B]/[0.05] px-3 py-2 text-[12px] text-white/65">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 [&::-webkit-details-marker]:hidden">
+            <span className="font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">Onces de la semana</span>
+            <span className="text-white/60">De dónde sale cada once, rellenar otra vez y probar sin guardar</span>
+            <ChevronDown size={14} className="ml-auto shrink-0 transition group-open:rotate-180" aria-hidden />
+          </summary>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
           {/* En el móvil, en su propia fila: al lado de los botones se quedaba en una palabra por renglón. */}
           {/* Tres renglones (16/11/2026, ronda 17): nuestro once, el suyo con su etiqueta, y cómo se cambia. */}
           {/*
@@ -1377,6 +1406,7 @@ function BoardEditor({
           )}
           </span>
         </div>
+        </details>
       )}
 
       {deLaSemana && prueba && (
@@ -1416,11 +1446,33 @@ function BoardEditor({
 
 
       {/* 14/12/2026 (2.ª vuelta, análisis): la pizarra vacía dice qué hacer, no se queda en un campo en blanco. */}
-      {!enPantallaCompleta && (doc.scenes ?? []).every((s) => !(s.tokens ?? []).length && !(s.shapes ?? []).length) && (
+      {!enPantallaCompleta && !deLaSemana && (doc.scenes ?? []).every((s) => !(s.tokens ?? []).length && !(s.shapes ?? []).length) && (
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[13px] leading-snug text-white/70">
           <b className="text-white/85">Pizarra en blanco.</b> Pon fichas con «Propio», «Rival» y «Balón» en la barra de encima del campo, o abre la pizarra «Once 4-2-3-1» de la lista: se rellena sola cada semana con nuestro último once y el probable del rival.
         </p>
       )}
+
+      {/*
+        14/12/2026 (3.ª vuelta, análisis): el tablero de los onces sin once o
+        sin rival dice por qué y qué hacer, en vez de enseñar un campo a medias.
+      */}
+      {!enPantallaCompleta && deLaSemana && !rellenando && status !== "loading" && (() => {
+        const fichas = (prueba ?? doc).scenes[0]?.tokens ?? [];
+        const conNombre = (kind: "home" | "away") => fichas.filter((t) => t.kind === kind && (t.nombre ?? "").trim()).length;
+        const sinNuestro = conNombre("home") === 0;
+        const sinSuyo = conNombre("away") === 0;
+        if (!sinNuestro && !sinSuyo) return null;
+        return (
+          <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[13px] leading-snug text-white/70">
+            <b className="text-white/85">{sinNuestro && sinSuyo ? "Aún no hay onces en el tablero." : sinNuestro ? "Falta nuestro once." : "Falta el once del rival."}</b>{" "}
+            {sinPartido
+              ? "No hay próximo partido en el calendario: sin rival no se puede proponer su once. Pon fichas con «Propio» y «Rival» en la barra de encima del campo."
+              : sinSuyo && !sinNuestro
+                ? `Su once sale del once probable de Ficha del rival${rivalDelTablero ? ` (${rivalDelTablero})` : ""}: márcalo allí o pulsa «Rellenar otra vez» en «Onces de la semana».`
+                : "Nuestro once sale del último partido en Valoraciones y el suyo, de Ficha del rival. Pulsa «Rellenar otra vez» en «Onces de la semana» para ponerlos."}
+          </p>
+        );
+      })()}
 
       <div ref={lienzo} data-lienzo-pizarra={lienzoALaVista ? "a-la-vista" : undefined}>
         <TacticsBoard
@@ -1431,6 +1483,7 @@ function BoardEditor({
           rivalSquads={rivalSquads}
           partido={partido}
           sentidoAtaque={deLaSemana ? "derecha" : undefined}
+          barraEnDosNiveles
           hint="Para animar: duplica la escena, mueve las fichas en la copia y pulsa ▶. Para presentar: pantalla completa y → (o el mando) avanza la jugada escena a escena."
         />
       </div>
@@ -1571,9 +1624,10 @@ function diaCorto(fecha: string) {
   return dia.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" }).replace(",", "");
 }
 
-function diaYLugar(fecha: string, rival: string, partido?: { rival: string; fecha: string; lado: "casa" | "fuera" }) {
+/* `conMes` (14/12/2026, 3.ª vuelta, marketing): en la cabecera, «domingo 20/12», con la jornada delante. */
+function diaYLugar(fecha: string, rival: string, partido?: { rival: string; fecha: string; lado: "casa" | "fuera" }, conMes = false) {
   const [anio, mes, dia] = fecha.split("-").map(Number);
-  const nombre = anio && mes && dia ? `${DIAS_SEMANA[new Date(anio, mes - 1, dia, 12).getDay()]} ${dia}` : fecha;
+  const nombre = anio && mes && dia ? `${DIAS_SEMANA[new Date(anio, mes - 1, dia, 12).getDay()]} ${dia}${conMes ? `/${String(mes).padStart(2, "0")}` : ""}` : fecha;
   const lado = partido && partido.fecha === fecha ? partido.lado : undefined;
 
   if (lado === "casa") return `${nombre} en casa contra el ${rival}`;

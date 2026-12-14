@@ -205,6 +205,13 @@ export function ListaClips({
   | pulsaba. El elegido se enseña aunque caiga más abajo.
   */
   const [enMovil, setEnMovil] = useState(POR_PAGINA_MOVIL);
+  /*
+  | 14/12/2026 (jueces, tercera vuelta): los vídeos enteros de jugador
+  | (00:00–00:11, «001-005») iban delante de los cortes de verdad. Con cortes
+  | de partido en la lista, se pliegan en una fila «N vídeos enteros de
+  | jugador»; la numeración y el orden (el de la exportación) no cambian.
+  */
+  const [enterosAbiertos, setEnterosAbiertos] = useState(false);
 
   const filas = clips.map((clip, indice) => ({
     clip,
@@ -218,6 +225,23 @@ export function ListaClips({
      son, la columna «Quién» no informa (decía «EQUIPO» en cada fila) y no sale. */
   const esCompleto = (clip: ClipCoding) => clip.jugadorId === SUJETO_VIDEO_COMPLETO.id;
   const conQuien = clips.some((clip) => !esCompleto(clip));
+  const nEnteros = clips.filter(esCompleto).length;
+  const plegables = conQuien && nEnteros > 0;
+  /** ¿Se esconde esta fila? Un vídeo entero, plegado, salvo que sea el elegido. */
+  const oculto = (clip: ClipCoding) => plegables && !enterosAbiertos && esCompleto(clip) && clip.id !== seleccionado;
+  /** El nombre del vídeo de un clip suelto, con o sin columna «Vídeo». */
+  const nombreDelVideo = (clip: ClipCoding) => (videoDe ? videoDe(clip) : clip.video ?? "");
+  const conmutaEnteros = plegables ? (
+    <button
+      type="button"
+      onClick={() => setEnterosAbiertos((v) => !v)}
+      aria-expanded={enterosAbiertos}
+      className="mb-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[12px] text-white/75 transition hover:border-white/25 hover:text-white"
+    >
+      {enterosAbiertos ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
+      {nEnteros} {nEnteros === 1 ? "vídeo entero" : "vídeos enteros"} de jugador · {enterosAbiertos ? "plegar" : "ver"}
+    </button>
+  ) : null;
 
   if (clips.length === 0) {
     return (
@@ -305,8 +329,9 @@ export function ListaClips({
           vídeo («J. Moreno · 1 contra 1 y dribling»), y la marca «vídeo entero» va
           pequeña junto a la duración. */}
       {esCompleto(clip) ? (
-        <span className="truncate text-[12px] font-medium text-white/80" title={videoDe ? videoDe(clip) : undefined}>
-          {videoDe ? quienDelVideo(nombreLegible(videoDe(clip))) : ""}
+        <span className="truncate text-[12px] font-medium text-white/80" title={nombreDelVideo(clip) || undefined}>
+          {/* 14/12/2026 (jueces, tercera vuelta): sin la columna «Vídeo» la celda salía vacía; el nombre del clip. */}
+          {nombreDelVideo(clip) ? quienDelVideo(nombreLegible(nombreDelVideo(clip))) || nombreLegible(nombreDelVideo(clip)) : clip.jugadorNombre}
         </span>
       ) : fichaDe && clip.sujeto !== "colectivo" && fichaDe(clip) ? (
         <a
@@ -322,6 +347,18 @@ export function ListaClips({
           {clip.jugadorNombre}
         </span>
       )}
+
+      {/* 14/12/2026 (jueces, tercera vuelta): el seguimiento del jugador, desde la propia fila (sólo los nuestros, que lo tienen). */}
+      {!esCompleto(clip) && clip.sujeto !== "colectivo" && fichaDe && fichaDe(clip)?.startsWith("/individual?") ? (
+        <a
+          href={`${fichaDe(clip)}&pestana=seguimiento`}
+          onClick={(evento) => evento.stopPropagation()}
+          title={`Seguimiento de ${clip.jugadorNombre}`}
+          className="shrink-0 text-[10px] font-semibold text-white/50 underline-offset-2 hover:text-[#C8A96B] hover:underline"
+        >
+          Seguim.
+        </a>
+      ) : null}
 
       {clip.estado === "revisar" && (
         <span className="shrink-0 rounded-full bg-amber-400/15 px-1.5 text-[9px] uppercase tracking-[0.12em] text-amber-300">
@@ -380,11 +417,12 @@ export function ListaClips({
       | flechas, que arrastrar con el dedo en una lista que también hace
       | scroll es un gesto que falla.
       */}
+      {conmutaEnteros}
       <ul className="space-y-1.5 sm:hidden">
         {filas.map((fila, indice) => {
           const activo = fila.clip.id === seleccionado;
 
-          if (indice >= enMovil && !activo) return null;
+          if ((indice >= enMovil && !activo) || oculto(fila.clip)) return null;
 
           return (
             <li
@@ -490,6 +528,8 @@ export function ListaClips({
           <tbody>
             {filas.map((fila, posicion) => {
               const { clip } = fila;
+
+              if (oculto(clip)) return null;
 
               const activo = clip.id === seleccionado;
 
@@ -624,7 +664,8 @@ export function ListaClips({
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {chapaCategoria(fila.categoria)}
                       {/* 14/12/2026 (jueces, segunda vuelta): el vídeo entero no deja la columna vacía: dice qué es. */}
-                      {!fila.categoria && esCompleto(clip) ? <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/60">Vídeo entero de jugador</span> : null}
+                      {/* 14/12/2026 (jueces, tercera vuelta): sin la píldora de tres renglones; el nombre del clip, en texto. */}
+                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{nombreDelVideo(clip) ? nombreLegible(nombreDelVideo(clip)) : "Vídeo entero"}</span> : null}
                       {chapaTags(fila.clip)}
                     </span>
                   </td>
@@ -639,7 +680,6 @@ export function ListaClips({
 
                   <td className="min-w-[4.5rem] whitespace-nowrap px-2 py-1.5 text-right text-[11px] tabular-nums text-white/40">
                     {formateaDuracion(duracionClip(clip))}
-                    {esCompleto(clip) ? <span className="ml-1 rounded bg-white/[0.06] px-1 text-[9px] uppercase tracking-[0.1em] text-white/45">vídeo entero</span> : null}
                     {chapaPizarras(fila.pizarras)}
                   </td>
 
