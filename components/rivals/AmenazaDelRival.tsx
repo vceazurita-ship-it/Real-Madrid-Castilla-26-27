@@ -47,7 +47,14 @@ export type PuntoAmenaza = {
 };
 
 /** Los dos puntos de su amenaza; vacío mientras carga o si no hay dato. */
-export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []): PuntoAmenaza[] {
+export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = [], titulares: string[] = []): PuntoAmenaza[] {
+  /*
+  | 14/12/2026 (2.ª vuelta, fútbol): con su once probable (`titulares`, nombres
+  | de la hoja o de Wyscout), el bloque de centros sólo nombra a un titular: si
+  | el que más centra de esa banda no está en el once, se nombra al titular que
+  | más centra por ahí (10 % o más de sus centros) y, si ninguno llega, la banda.
+  */
+  const firmaTitulares = JSON.stringify([...new Set(titulares.filter(Boolean))].sort());
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.jugadoresPartidos);
   const [tEquipos, tJugPartidos] = docs;
   const [bandas, setBandas] = useState<{ equipo: string; datos: PorDondeAtaca | null }>({ equipo: "", datos: null });
@@ -134,6 +141,10 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []):
     const puntos: PuntoAmenaza[] = [];
     const lista = JSON.parse(firmaNombres) as FichaNombre[];
     const conNombre = (j: string) => nombreDeRival(j, lista);
+    const titu = JSON.parse(firmaTitulares) as string[];
+    const normal = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const enElOnce = new Set(titu.flatMap((t) => [normal(t), normal(conNombre(t))]));
+    const esTitular = (j: string) => !titu.length || enElOnce.has(normal(j)) || enElOnce.has(normal(conNombre(j)));
 
     if (tEquipos && tJugPartidos) {
       const equipos = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
@@ -165,11 +176,17 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []):
       const porFuera = datos.bandas.filter((b) => b.banda !== "centro").sort((a, b) => b.acciones.centros - a.acciones.centros);
       const banda = porFuera[0];
       const parte = banda ? Math.round((100 * banda.acciones.centros) / totalCentros) : 0;
-      const lider = banda?.lider.centros ?? null;
+      const liderTemporada = banda?.lider.centros ?? null;
+      /* El que centra de esa banda, pero del once probable (si se sabe). */
+      const lider =
+        liderTemporada && esTitular(liderTemporada.jugador)
+          ? liderTemporada
+          : (banda?.centros ?? []).find((c) => esTitular(c.jugador) && (100 * c.acciones) / Math.max(1, totalCentros) >= 10) ?? null;
+      const conTitulares = titu.length > 0;
 
-      if (banda && parte >= 50 && lider) {
-        const nombre = conNombre(lider.jugador);
-        const suParte = Math.round((100 * lider.acciones) / totalCentros);
+      if (banda && parte >= 50) {
+        const nombre = lider ? conNombre(lider.jugador) : "";
+        const suParte = lider ? Math.round((100 * lider.acciones) / totalCentros) : 0;
         const veredicto = centrosLiga.equipo === equipo ? veredictoCentros(centrosLiga.filas) : null;
         /*
         | 27/11/2026 (ronda 11, fútbol): «Cerrar a Juan Duran» cuando él pone el
@@ -186,7 +203,7 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []):
             .map((tipo) => {
               const quien = lideres[tipo];
               const total = totales[tipo] ?? 0;
-              return quien && total > 0 ? { tipo, jugador: quien.jugador, parte: Math.round((100 * quien.acciones) / total) } : null;
+              return quien && total > 0 && esTitular(quien.jugador) ? { tipo, jugador: quien.jugador, parte: Math.round((100 * quien.acciones) / total) } : null;
             })
             .filter((x): x is NonNullable<typeof x> => x !== null && x.parte >= 10)
             .sort((a, b) => b.parte - a.parte);
@@ -205,14 +222,20 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []):
           dato: veredicto
             ? carga && quienCarga
               ? `${veredicto.frase}; lo que centra, el ${parte} % por la ${banda.banda}, pero esa banda la carga ${quienCarga} con balón: el ${carga.parte} % de sus ${carga.tipo === "progresivas" ? "acciones progresivas" : "regates"} (Wyscout, temporada)`
-              : `${veredicto.frase}; lo que centra, el ${parte} % por la ${banda.banda}, y ${nombre} pone el ${suParte} % (Wyscout, temporada)`
-            : `Centra sobre todo por la ${banda.banda}: ${parte} % de los ${totalCentros} centros de sus jugadores; ${nombre}, el ${suParte} % (Wyscout, temporada)`,
+              : nombre
+                ? `${veredicto.frase}; lo que centra, el ${parte} % por la ${banda.banda}, y ${nombre}${conTitulares ? " (titular en su once probable)" : ""} pone el ${suParte} % (Wyscout, temporada)`
+                : `${veredicto.frase}; lo que centra, el ${parte} % por la ${banda.banda}, repartido: ningún titular de su once probable pone el 10 % (Wyscout, temporada)`
+            : nombre
+              ? `Centra sobre todo por la ${banda.banda}: ${parte} % de los ${totalCentros} centros de sus jugadores; ${nombre}${conTitulares ? " (titular en su once probable)" : ""}, el ${suParte} % (Wyscout, temporada)`
+              : `Centra sobre todo por la ${banda.banda}: ${parte} % de los ${totalCentros} centros de sus jugadores, repartido entre varios (Wyscout, temporada)`,
           orden:
             veredicto && !veredicto.muchos
               ? quienCarga
                 ? `cerrar a ${quienCarga} por la ${banda.banda} sin dejar el pase interior: su peligro llega conduciendo y con pase hacia dentro, no con el centro`
                 : `cerrar la ${banda.banda} sin dejar el pase interior: su peligro no llega con el centro`
-              : `cerrar el carril de ${nombre} antes del centro y defender el área con la línea ya hecha`,
+              : nombre
+                ? `cerrar a ${nombre} por la ${banda.banda} antes del centro y defender el área con la línea ya hecha`
+                : `cerrar la ${banda.banda} antes del centro y defender el área con la línea ya hecha`,
           jugador: veredicto && !veredicto.muchos && quienCarga ? quienCarga : nombre,
           base: `${totalCentros} centros en Wyscout${veredicto?.partidos ? ` · ${veredicto.partidos} partidos` : ""}`,
         });
@@ -220,13 +243,14 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = []):
     }
 
     return puntos;
-  }, [tEquipos, tJugPartidos, bandas, equipo, firmaNombres, centrosLiga]);
+  }, [tEquipos, tJugPartidos, bandas, equipo, firmaNombres, centrosLiga, firmaTitulares]);
 }
 
 /** Los enlaces de un punto: su ficha en Scout individual y, en los centros, Área del rival. */
 export function EnlacesAmenaza({ punto, equipo, rivalId = "" }: { punto: PuntoAmenaza; equipo: string; rivalId?: string }) {
   return (
     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] font-semibold">
+      {punto.jugador && (
       <Link
         href={`/scout-rival-individual?${new URLSearchParams({ equipo, jugador: punto.jugador }).toString()}`}
         className="hover:underline"
@@ -234,6 +258,7 @@ export function EnlacesAmenaza({ punto, equipo, rivalId = "" }: { punto: PuntoAm
       >
         Su ficha y sus cortes ›
       </Link>
+      )}
       {punto.clave === "centros" && (
         <Link href={conRivalEnUrl("/scout-rival-area", { equipo, id: rivalId })} className="hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
           Sus centros ›
@@ -244,8 +269,8 @@ export function EnlacesAmenaza({ punto, equipo, rivalId = "" }: { punto: PuntoAm
 }
 
 /** Como sección (Scout colectivo): «Cómo nos hacen daño · lo que dicen los datos». */
-export function AmenazaDelRival({ equipo, rivalId = "", nombres = [] }: { equipo: string; rivalId?: string; nombres?: string[] }) {
-  const puntos = useAmenazaDelRival(equipo, nombres);
+export function AmenazaDelRival({ equipo, rivalId = "", nombres = [], titulares = [] }: { equipo: string; rivalId?: string; nombres?: string[]; titulares?: string[] }) {
+  const puntos = useAmenazaDelRival(equipo, nombres, titulares);
 
   if (!puntos.length) return null;
 

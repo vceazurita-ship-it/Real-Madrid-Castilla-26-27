@@ -60,6 +60,7 @@ import {
   RotateCcw,
   Shield,
   ShieldHalf,
+  Users,
   X,
   ZoomIn,
   ZoomOut,
@@ -2352,6 +2353,14 @@ export default function DesplazamientoPage() {
   const { admin } = useAdmin();
   /* 14/12/2026 (jueces de marketing): el microciclo de la semana del partido, si es la semana en curso. */
   const { semana: semanaHoy } = useSemanaDeHoy();
+  /* 14/12/2026 (2.ª vuelta, marketing): el tiempo de viaje que falta, escrito en línea bajo la línea del día; se aplica al pulsar «Poner» o Intro. */
+  const [tiempoEnLinea, setTiempoEnLinea] = useState("");
+  /*
+  | 14/12/2026 (2.ª vuelta, marketing): «Cómo va a quedar» abre a todo el ancho,
+  | encima del editor (a media columna la hoja no se leía). «Al lado del
+  | editor» vuelve a la vista de dos columnas con el documento fijo (12/11).
+  */
+  const [vistaAlLado, setVistaAlLado] = useState(false);
   const conEstado = admin === true || Boolean(recuento && (recuento.errores > 0 || recuento.avisos > 0));
   /* 20/11/2026 (ronda 5): lo por completar ya no abre la lista ni al administrador: es una pastilla «N datos por poner». */
   const estadoAbierto = estadoElegido ?? Boolean(recuento && recuento.errores > 0);
@@ -2817,6 +2826,12 @@ export default function DesplazamientoPage() {
                         <Button icon={CalendarRange}>{`Micro ${semanaHoy.etiqueta} · la semana`}</Button>
                       </Link>
                     ) : null}
+                    {/* 14/12/2026 (2.ª vuelta, marketing): la convocatoria del partido (los onces y convocados de la semana viven en la pizarra táctica); sólo con el partido de esta semana. */}
+                    {!esJugador && semanaHoy && semanaHoy.dias.some((d) => d.fecha === partido.date) ? (
+                      <Link href="/pizarra">
+                        <Button icon={Users}>Convocatoria</Button>
+                      </Link>
+                    ) : null}
 
                     <Link href={jornada ? enlaceAnalisisRival(jornada) : `/rivals?equipo=${encodeURIComponent(partido.opponent)}`}>
                       <Button icon={Binoculars}>Informe del rival</Button>
@@ -3002,6 +3017,37 @@ export default function DesplazamientoPage() {
                           faltaSalida={admin === true && !enCasa && !salidaDelViaje(viaje) ? `Salida desde ${(viaje.origen || "Valdebebas").split(",")[0].trim()} · falta el tiempo de viaje` : ""}
                           onFalta={() => irACampo({ clave: "tiempo", rotulo: "Tiempo de viaje", nombre: "tiempo de viaje al estadio", etiqueta: "Tiempo de viaje", hecho: false, seccion: "viaje-estadio" })}
                         />
+                        {/* 14/12/2026 (2.ª vuelta, marketing): el dato que falta se pone aquí mismo; con él, la salida sale sola (llegada menos trayecto). */}
+                        {admin === true && !enCasa && !salidaDelViaje(viaje) && !viaje.estadio.tiempo.trim() ? (
+                          <form
+                            className="mt-2 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-dashed border-amber-300/50 bg-amber-300/[0.05] px-3 py-2 text-[13px] text-amber-100"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const valor = tiempoEnLinea.trim();
+                              if (!valor) return;
+                              estadio({ tiempo: valor });
+                              setTiempoEnLinea("");
+                            }}
+                          >
+                            <label htmlFor="tiempo-en-linea" className="font-semibold">
+                              Tiempo de viaje de {(viaje.origen || "Valdebebas").split(",")[0].trim()} al estadio
+                            </label>
+                            <input
+                              id="tiempo-en-linea"
+                              value={tiempoEnLinea}
+                              onChange={(e) => setTiempoEnLinea(e.target.value)}
+                              placeholder="p. ej. 3 h 45"
+                              className="min-h-9 w-32 rounded-md border border-white/15 bg-white/[0.04] px-2 text-[13px] text-white outline-none focus:border-[#C8A96B]/60"
+                            />
+                            <button
+                              type="submit"
+                              disabled={!tiempoEnLinea.trim()}
+                              className="min-h-9 rounded-md border border-[#C8A96B]/50 px-3 font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
+                            >
+                              Poner
+                            </button>
+                          </form>
+                        ) : null}
                       </div>
                     );
                   })()}
@@ -3092,7 +3138,7 @@ export default function DesplazamientoPage() {
                   </div>
 
                   {/* 16/11/2026 (jueces): la vista previa, la columna ancha; a 1440 px no se leía. */}
-                  <div className="mt-5 flex min-w-0 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:items-start xl:gap-6">
+                  <div className={`mt-5 flex min-w-0 flex-col ${vistaAlLado ? "xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:items-start xl:gap-6" : ""}`}>
                   <div className="mt-5 min-w-0 xl:mt-0">
                   <div className="viaje-form">
 
@@ -3670,7 +3716,7 @@ export default function DesplazamientoPage() {
                   | (sticky, ~96 px) y con su propio desplazamiento si no cabe.
                   */}
                   {/* `order-first`: en el móvil, el documento va justo detrás del semáforo (12/11/2026, expertos). */}
-                  <div className="order-first min-w-0 xl:sticky xl:top-[104px] xl:order-none xl:max-h-[calc(100vh-112px)] xl:overflow-y-auto xl:overscroll-contain xl:pb-4">
+                  <div className={`order-first min-w-0 ${vistaAlLado ? "xl:sticky xl:top-[104px] xl:order-none xl:max-h-[calc(100vh-112px)] xl:overflow-y-auto xl:overscroll-contain xl:pb-4" : ""}`}>
 
                   <div className="scroll-mt-20" id="viaje-vista">
                     <Panel
@@ -3729,6 +3775,9 @@ export default function DesplazamientoPage() {
                           <Button tone="primary" icon={Download} onClick={pulsaSacar} title={motivoSacar || undefined}>
                             {rotuloSacar}
                           </Button>
+                          <Button onClick={() => setVistaAlLado((v) => !v)} title={vistaAlLado ? "La hoja a todo el ancho, encima del editor" : "La hoja fija a la derecha mientras se edita"}>
+                            {vistaAlLado ? "A todo el ancho" : "Al lado del editor"}
+                          </Button>
                         </span>
                       </div>
 
@@ -3749,7 +3798,7 @@ export default function DesplazamientoPage() {
                         title="Ver a pantalla completa"
                         className="group/vista relative mt-4 hidden w-full cursor-zoom-in overflow-hidden rounded-2xl border border-white/10 bg-[#11161C] p-3 text-left transition hover:border-[#C8A96B]/45 sm:block"
                       >
-                        {vista === "dossier" ? documentoVista : <div className="mx-auto max-w-[720px]">{documentoVista}</div>}
+                        {vista === "dossier" ? (vistaAlLado ? documentoVista : <div className="mx-auto max-w-[1100px]">{documentoVista}</div>) : <div className={`mx-auto ${vistaAlLado ? "max-w-[720px]" : "max-w-[860px]"}`}>{documentoVista}</div>}
                         <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#C8A96B] px-2.5 py-1 text-[13px] font-semibold text-[#0B0F14] opacity-0 transition group-hover/vista:opacity-100">
                           <Maximize2 size={13} aria-hidden />
                           Pulsa para leerlo a pantalla completa

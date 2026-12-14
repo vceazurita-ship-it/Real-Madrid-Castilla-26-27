@@ -44,6 +44,7 @@ import { AlturaCentrales } from "@/components/data/AlturaCentrales";
 import { HuellaLiga } from "@/components/data/HuellaLiga";
 import { HuellaTactica } from "@/components/data/HuellaTactica";
 import { PosesionSecuencias } from "@/components/data/PosesionSecuencias";
+import { FasesLiga } from "@/components/data/FasesLiga";
 import { RadiografiaJugador } from "@/components/data/RadiografiaJugador";
 import { useCalendarioCastilla } from "@/components/data/SelloJornada";
 import { EsqueletoPantalla, EstadoVacio } from "@/components/ui/estados";
@@ -76,6 +77,7 @@ const POBLACION: Record<AreaOpta, Poblacion> = {
   huella: "evento",
   radiografia: "jugadores",
   posesion: "evento",
+  fasesLiga: "evento",
 };
 
 function poblacionDe(area: AreaOpta, datos: DatosOpta): string {
@@ -167,7 +169,7 @@ export function PanelAreaOpta({ area }: { area: AreaOpta }) {
   return (
     <>
       {/* 07/12/2026: «Posesión por zonas» lleva su propio sello (partidos elegidos y media de la categoría). */}
-      <div className={area === "posesion" ? "hidden" : "mt-3"}>
+      <div className={area === "posesion" || area === "fasesLiga" ? "hidden" : "mt-3"}>
         <SelloFuente fuente="opta" poblacion={poblacionDe(area, datos)} hasta={area === "directo" || area === "partidosJugados" ? undefined : hastaDe(datos)} />
       </div>
 
@@ -205,6 +207,8 @@ export function PanelAreaOpta({ area }: { area: AreaOpta }) {
       {area === "huella" && <HuellaLiga />}
       {area === "radiografia" && <RadiografiaJugador datos={datos} />}
       {area === "posesion" && <PosesionSecuencias />}
+      {/* 14/12/2026: acciones por fase y en qué terminan, de toda la liga (lleva su propio sello). */}
+      {area === "fasesLiga" && <FasesLiga />}
     </>
   );
 }

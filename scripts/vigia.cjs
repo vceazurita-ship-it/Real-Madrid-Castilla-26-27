@@ -913,6 +913,17 @@ async function haceOpta() {
     },
   );
 
+  /*
+  | 14/12/2026: con la misma sesión, las acciones por fase y en qué terminan de
+  | toda la liga (opta:fases-liga, Análisis de datos → «Acciones por fase»).
+  | Sólo pide los partidos nuevos; si falla, la descarga de Opta vale igual.
+  */
+  if (codigo === 0) {
+    apunta("Opta: acciones por fase de la liga…");
+    const fases = await ejecuta("opta", process.execPath, [path.join(RAIZ, "scripts/opta-fases-liga.mjs")], progreso);
+    if (fases.codigo !== 0) apunta(`Opta: acciones por fase sin poner al día (código ${fases.codigo}).`);
+  }
+
   if (codigo === 0) {
     await acaba(
       "opta",

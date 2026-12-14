@@ -177,7 +177,7 @@ export function EstadoJornada({
   faltan?: string[];
   verCaritas?: boolean;
   onVerCaritas?: () => void;
-  /** 20/11/2026 (ronda 4, marketing): en las últimas horas, el botón de apostar junto al plazo. */
+  /** 20/11/2026 (ronda 4, marketing): el botón de apostar (o de entrar, sin sesión) junto al plazo. */
   apostar?: { href: string; texto: string };
   /** Lo que se despliega debajo (las caritas, la lista de quién juega). */
   children?: React.ReactNode;
@@ -263,10 +263,13 @@ export function EstadoJornada({
               {` · ${falta}`}
             </span>
             {` · jornada ${numero}`}
-            {ultimasHoras && apostar ? (
+            {/* 14/12/2026: también fuera de las últimas horas (el «Entrar» sin sesión va aquí, junto al plazo). */}
+            {apostar ? (
               <a
                 href={apostar.href}
-                className="ml-3 inline-flex min-h-10 items-center rounded-xl bg-[#C8A96B] px-4 align-middle text-[14px] font-semibold text-[#0B0F14] transition hover:brightness-110"
+                className={`ml-3 inline-flex items-center rounded-xl bg-[#C8A96B] align-middle font-semibold text-[#0B0F14] transition hover:brightness-110 ${
+                  ultimasHoras ? "min-h-10 px-4 text-[14px]" : "min-h-9 px-3.5 text-[13px]"
+                }`}
               >
                 {apostar.texto}
               </a>

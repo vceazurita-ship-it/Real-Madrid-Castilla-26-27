@@ -604,7 +604,7 @@ export function duelosDelPartido(entrada: {
   dibujoPlantillas?: string;
   /** Su sistema más usado en Wyscout (`dibujoDeWyscout`), como en /rivals. */
   sistemaWyscout?: string | null;
-}): { duelos: ResultadoDuelo[]; fuenteSuya: string } {
+}): { duelos: ResultadoDuelo[]; fuenteSuya: string; suyosDelOnce: { nombre: string; wyscout: string | null; puesto: string }[] } {
   const nuestros = nuestrosDe(entrada.jugadores, entrada.fichas);
   const suyos = suyosDe(entrada.filasHoja, entrada.equipo, entrada.jugadores);
   const probable = onceProbableDelRival(
@@ -621,5 +621,9 @@ export function duelosDelPartido(entrada: {
   return {
     duelos: separaSinPareja(mideDuelos(onceNuestro, onceSuyo, referencias), onceSuyo).conPareja,
     fuenteSuya: base.fuente,
+    /* 14/12/2026 (2.ª vuelta, fútbol): los once suyos, con su nombre de Wyscout y el de la hoja, para nombrar al titular del carril. */
+    suyosDelOnce: Object.values(onceSuyo)
+      .filter((j): j is JugadorDuelo => !!j)
+      .map((j) => ({ nombre: j.nombre, wyscout: j.wyscout?.jugador ?? null, puesto: j.puestoHoja ?? j.posicion })),
   };
 }

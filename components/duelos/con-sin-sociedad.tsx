@@ -122,7 +122,13 @@ function Bloque({ teamId, nombre, ids, suyos }: { teamId: string; nombre: string
     <div id="x-idea-2124598849268322563-2" className="mt-6 min-w-0 scroll-mt-20 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold">Con su trío y sin él · {nombre}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            Con su trío y sin él · {nombre}
+            {/* 14/12/2026 (2.ª vuelta, análisis): con pocos partidos o minutos, «tendencia» a la vista. */}
+            {(!fiable || r.partidos < 10) && (
+              <span className="rounded-full border border-white/20 px-2 py-0.5 text-[11px] font-semibold text-white/60">tendencia · {r.partidos} {r.partidos === 1 ? "partido" : "partidos"}</span>
+            )}
+          </p>
           <p className="mt-0.5 text-xs text-white/55">
             Su sociedad del último tercio: {trioTexto} · Opta, {r.partidos} {r.partidos === 1 ? "partido" : "partidos"} ({r.partidosJuntos} con los tres juntos)
           </p>

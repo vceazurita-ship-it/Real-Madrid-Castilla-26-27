@@ -206,7 +206,16 @@ export function RatingBar({ value }: { value: number }) {
 export function TrendPill({ value }: { value: number }) {
   if (!value) {
     /* 14/12/2026 (análisis): «=» solo, tan pequeño, se leía como dato ausente. */
-    return <span className="text-[11px] tabular-nums text-white/55" title="Sin cambio">= 0,0</span>;
+    /* 14/12/2026 (2.ª vuelta, análisis): «= 0,0» se leía como «+0,0»: «=» en una chapa como las demás. */
+    return (
+      <span
+        className="inline-flex items-center rounded-full border border-white/20 bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white/70"
+        title="Sin cambio: sus 3 últimas notas, igual que las 3 anteriores"
+        aria-label="Sin cambio"
+      >
+        =
+      </span>
+    );
   }
 
   const positive = value > 0;

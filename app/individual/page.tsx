@@ -1374,7 +1374,7 @@ function FormModal({
   aviso,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   onClose: () => void;
   onSubmit: () => void;
   submitLabel: string;
@@ -1699,7 +1699,11 @@ function MapaAtender({
   onSelect: (player: MergedPlayer) => void;
 }) {
   /* Nombres (04/12/2026): Destacados = los de la franja «a atender» (como antes); Todos = también el resto, donde quepan; Ninguno. */
-  const [modoRot, setModoRot] = useState<ModoRotulos>("destacados");
+  /* 14/12/2026 (2.ª vuelta, análisis y marketing: «Roberto» y los «41 d» seguían
+     pegados a los puntos): sin nombres fijos por defecto; el nombre sale al
+     pasar el ratón o tocar el punto, y las chips de debajo hacen de leyenda. */
+  const [modoRot, setModoRot] = useState<ModoRotulos>("ninguno");
+  const [encima, setEncima] = useState<string | null>(null);
   const puntos = filas.filter((f) => f.jugador.score > 0);
   if (puntos.length < 3) return null;
 
@@ -1729,7 +1733,8 @@ function MapaAtender({
     atender.length === 0
       ? `Ninguno con ficha de scout pasa de ${DIAS_SIN_SEGUIMIENTO} días sin seguimiento`
       : /* 07/12/2026 (análisis): el mejor de ESOS, no de la plantilla (Cestero 7,4 y Fortuny 7,2 no están entre ellos). */
-        `${atender.length} con ficha de scout a atender; de ${atender.length === 1 ? "él" : `los ${atender.length}`}, el mejor valorado es ${nombreVisible(mejor.jugador.name)} (${coma(mejor.jugador.score)})`;
+        /* 14/12/2026 (2.ª vuelta, análisis): la base del bloque en su título. */
+        `${puntos.length} de campo con ficha de scout: ${atender.length} a atender; de ${atender.length === 1 ? "él" : `los ${atender.length}`}, el mejor valorado es ${nombreVisible(mejor.jugador.name)} (${coma(mejor.jugador.score)})`;
   /* La conclusión en una línea: los buenos (scout 7 o más) que llevan más de 14 días sin seguir. */
   const buenosSinSeguir = atender.filter((f) => f.jugador.score >= 7);
   const conclusion = buenosSinSeguir.length
@@ -1864,6 +1869,7 @@ function MapaAtender({
           <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
         )}
         {cortado &&
+          modoRot !== "ninguno" &&
           puntos
             .filter((f) => f.dias !== null && f.dias > CORTE)
             .map((f) => (
@@ -1883,6 +1889,9 @@ function MapaAtender({
               strokeWidth={fuera ? 1 : 0}
               className="cursor-pointer"
               onClick={() => onSelect(f.jugador)}
+              onMouseEnter={() => setEncima(f.jugador.idJugador)}
+              onMouseLeave={() => setEncima((v) => (v === f.jugador.idJugador ? null : v))}
+              onTouchStart={() => setEncima(f.jugador.idJugador)}
             >
               <title>{`${nombreVisible(f.jugador.name)} · scout ${coma(f.jugador.score)} · ${f.dias === null ? "sin seguimiento" : `${f.dias} días desde el último`}`}</title>
             </circle>
@@ -1924,6 +1933,20 @@ function MapaAtender({
             </text>
           </g>
         ))}
+        {(() => {
+          /* El nombre del punto que se señala, con su nota y sus días, sobre él. */
+          const f = encima ? puntos.find((p) => p.jugador.idJugador === encima) : null;
+          if (!f) return null;
+          const px = x(f.dias);
+          const py = y(f.jugador.score);
+          const texto = `${nombreVisible(f.jugador.name)} · ${coma(f.jugador.score)} · ${f.dias === null ? "nunca" : `${f.dias} d`}`;
+          const izquierda = px > W * 0.6;
+          return (
+            <text x={izquierda ? px - 8 : px + 8} y={Math.max(M.t + 10, py - 7)} textAnchor={izquierda ? "end" : "start"} fontSize={10.5} fontWeight={700} style={{ ...FONDO_ROTULO, fill: "rgb(var(--rmcf-ink-rgb) / .95)", pointerEvents: "none" }}>
+              {texto}
+            </text>
+          );
+        })()}
       </svg>
       {atender.length > 0 && (
         <ul aria-label="A atender" className="mt-1.5 flex max-w-[520px] min-w-0 flex-wrap gap-1.5">
@@ -1935,8 +1958,10 @@ function MapaAtender({
                 className="inline-flex min-h-[28px] max-w-full items-center gap-1 rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2.5 py-0.5 text-xs text-white/85 hover:text-white"
               >
                 <span className="min-w-0 truncate font-semibold">{nombreVisible(f.jugador.name)}</span>
+                {/* 14/12/2026 (2.ª vuelta, marketing): la base en la propia chip: nota del scout, seguimientos y días. */}
                 <span className="shrink-0 tabular-nums text-white/60">
-                  {coma(f.jugador.score)} · {f.dias === null ? "nunca" : `${f.dias} d`}
+                  {coma(f.jugador.score)}
+                  {f.jugador.sessions != null ? ` · ${f.jugador.sessions} seguim.` : ""} · {f.dias === null ? "nunca" : `${f.dias} d`}
                 </span>
               </button>
             </li>
@@ -1946,7 +1971,7 @@ function MapaAtender({
       {/* 27/11/2026 (análisis, ronda 9): la base y el umbral, en texto, también en el móvil. */}
       {/* 27/11/2026 (marketing, ronda 11): una sola línea de base bajo el gráfico. */}
       <p className="mt-1 text-[12px] text-white/65">
-        {`Base: ${puntos.length} de ${filas.length} de campo con ficha de scout${filas.length > puntos.length ? ` (${filas.length - puntos.length} sin ella, sólo en la lista)` : ""} · nota del scout (0-10) frente a días sin seguimiento; franja dorada, más de ${DIAS_SIN_SEGUIMIENTO} días. Pincha un punto para abrir su ficha.`}
+        {`Base: ${puntos.length} de ${filas.length} de campo con ficha de scout${filas.length > puntos.length ? ` (${filas.length - puntos.length} sin ella, sólo en la lista)` : ""} · nota del scout (0-10) frente a días sin seguimiento; franja dorada, más de ${DIAS_SIN_SEGUIMIENTO} días. Pasa o toca un punto para ver quién es; púlsalo para abrir su ficha. Chip: nota del scout · seguimientos · días.`}
       </p>
     </figure>
   );
@@ -2004,6 +2029,9 @@ function LineaNotas({ player, rinde, sinScout = false }: { player: MergedPlayer;
 | Valoraciones», porque el Dashboard de plantilla cuenta los de Wyscout y
 | las cifras no casan. La misma regla para todos: sin minutos, no sale.
 */
+/** Por debajo de estos minutos en Valoraciones, lo de un jugador es tendencia. */
+const MINUTOS_TENDENCIA = 45;
+
 function LineaMinutos({ rinde }: { rinde?: Rinde }) {
   if (!rinde || rinde.posibles === 0 || rinde.minutos <= 0) return null;
 
@@ -2018,6 +2046,12 @@ function LineaMinutos({ rinde }: { rinde?: Rinde }) {
       >
         <span className="font-semibold text-white/85">{rinde.minutos}′</span> de {rinde.posibles}′
       </span>
+      {/* 14/12/2026 (2.ª vuelta, análisis): con menos de 45′ (Izan Regueira, 1′), su nota es tendencia. */}
+      {rinde.minutos < MINUTOS_TENDENCIA && (
+        <span className="whitespace-nowrap text-white/55" title={`Sólo ${rinde.minutos}′ en Valoraciones: su nota es tendencia y no entra en «Mejor valorados»`}>
+          · tendencia
+        </span>
+      )}
       {/* 07/12/2026 (los tres jueces): el aviso de la fuente pendiente, ya en la lista.
           14/12/2026 (análisis y marketing): se repetía en casi cada tarjeta; lo dice
           una vez la línea de arriba de la lista (<PendienteFuente>). */}
@@ -2069,7 +2103,11 @@ function AccesosFicha({
   /* 05/12/2026 (marketing y análisis): «Vídeos», la acción más buscada, sale
      a la vista junto a «Registrar»; en «Más» queda el resto. */
   const accesos = ACCESOS_FICHA.filter(
-    (a) => a.destino !== "videos" && (!portero || (a.destino !== "dashboard" && a.destino !== "calendario")),
+    (a) =>
+      a.destino !== "videos" &&
+      a.destino !== "notas" &&
+      !(a.destino === "comparativa" && !player.externo) &&
+      (!portero || (a.destino !== "dashboard" && a.destino !== "calendario")),
   );
   const titulo: Record<string, string> = {
     notas: "Sus notas en Valoraciones",
@@ -2095,51 +2133,47 @@ function AccesosFicha({
         más de 14 días sin seguimiento, «Registrar seguimiento»; al resto, «Ficha»
         (la tarjeta entera también la abre). «Seguimiento ›» y «Más», en texto.
       */}
-      {onRegistrar && !portero && estaSinSeguir(player) ? (
+      {/* 14/12/2026 (2.ª vuelta, marketing: «Registrar seguimiento» + «Seguimiento ›»
+          + «Más» competían): un solo botón principal, «Ficha». (análisis): a la vista,
+          en texto, sus Valoraciones y su fila de Frente a la categoría con él ya
+          elegido; Registrar y Seguimiento, dentro de «Más». */}
+      {onSelect && (
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onRegistrar(player);
+            onSelect(player);
           }}
-          title={`Nuevo seguimiento con ${jugador.nombre} ya elegido: lleva más de ${DIAS_SIN_SEGUIMIENTO} días sin uno`}
+          title={`Abrir la ficha completa de ${jugador.nombre}`}
           className={`${boton} border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/25`}
         >
-          <PlusCircle size={12} className="shrink-0" aria-hidden />
-          Registrar seguimiento
+          <UserRound size={12} className="shrink-0" aria-hidden />
+          Ficha
         </button>
-      ) : (
-        onSelect && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(player);
-            }}
-            title={`Abrir la ficha completa de ${jugador.nombre}`}
-            className={`${boton} border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/25`}
-          >
-            <UserRound size={12} className="shrink-0" aria-hidden />
-            Ficha
-          </button>
-        )
       )}
-      {/* 07/12/2026 (juez de fútbol): su seguimiento, directo y con él ya elegido, sin pasar por «Más». Los porteros lo llevan con su entrenador. */}
-      {!portero && !player.externo && (
+      <Link
+        href={hrefJugador("notas", jugador)}
+        title={`${titulo.notas} · ${jugador.nombre}`}
+        onClick={(e) => e.stopPropagation()}
+        className="inline-flex min-h-[30px] items-center px-1.5 text-[12px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
+      >
+        Valoraciones ›
+      </Link>
+      {!player.externo && (
         <Link
-          href={hrefJugador("dashboard", jugador)}
-          title={`${titulo.dashboard} · ${jugador.nombre}`}
+          href={hrefJugador("comparativa", jugador)}
+          title={`${titulo.comparativa} · ${jugador.nombre}`}
           onClick={(e) => e.stopPropagation()}
           className="inline-flex min-h-[30px] items-center px-1.5 text-[12px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
         >
-          Seguimiento ›
+          Categoría ›
         </Link>
       )}
       {/* Abierto, ocupa la fila entera: los accesos caen debajo sin salirse de la ficha. */}
       <details className="group/mas min-w-0 open:basis-full" onClick={(e) => e.stopPropagation()}>
         <summary
           className={`${boton} w-fit cursor-pointer list-none border-white/10 bg-white/[0.03] text-white/75 hover:text-white [&::-webkit-details-marker]:hidden`}
-          title={`${portero ? "" : "Registrar, "}Vídeos, Valoraciones, Comparativa, Data${portero ? "" : ", su seguimiento, su calendario"} y Emocional`}
+          title={`${portero ? "" : "Registrar, su seguimiento, "}Vídeos, Data${portero ? "" : ", su calendario"} y Emocional`}
         >
           Más
           <ChevronDown size={12} className="shrink-0 transition group-open/mas:rotate-180" aria-hidden />
@@ -2553,6 +2587,8 @@ export default function IndividualPage() {
   );
   /* El seguimiento grupal (13/10/2026): los demás jugadores en los que se replica el que se está creando. */
   const [replicarEn, setReplicarEn] = useState<string[]>([]);
+  /** 14/12/2026: a dónde vuelve el formulario abierto desde otra pantalla (?volver=). */
+  const [volverA, setVolverA] = useState("");
   const [trackingForm, setTrackingForm] = useState({
     FECHA: "",
     OBJETIVO_OFENSIVO: "",
@@ -2728,6 +2764,10 @@ export default function IndividualPage() {
              «Nuevo seguimiento» con el jugador ya elegido (desde Calendario,
              Dashboard Seguimiento, Valoraciones, Emocional…). */
           const nuevo = new URLSearchParams(window.location.search).get("nuevo") === "seguimiento";
+          /* 14/12/2026 (2.ª vuelta, análisis): ?volver=/calendar (sólo rutas de la app)
+             deja en el formulario un enlace de vuelta a la pantalla de origen. */
+          const volver = new URLSearchParams(window.location.search).get("volver") ?? "";
+          if (nuevo && /^\/[a-z_-]+$/i.test(volver)) setVolverA(volver);
 
           if (wanted && players.some((p) => p.idJugador === wanted)) {
             setSelectedId(wanted);
@@ -3228,7 +3268,13 @@ export default function IndividualPage() {
     }
 
     if (sortBy === "valoracion") {
-      return [...list].sort((a, b) => b.score - a.score);
+      /* 14/12/2026 (2.ª vuelta, análisis: Izan Regueira, 1′): quien apenas ha jugado
+         (menos de 45′ en Valoraciones) es tendencia y va al final, no entre los mejor valorados. */
+      const corto = (p: MergedPlayer) => {
+        const r = rinde.get(p.idJugador);
+        return r ? r.minutos > 0 && r.minutos < MINUTOS_TENDENCIA : false;
+      };
+      return [...list].sort((a, b) => Number(corto(a)) - Number(corto(b)) || b.score - a.score);
     }
 
     /* 07/11/2026: los que llevan más tiempo sin seguimiento, primero (sin ninguno, arriba del todo). */
@@ -3245,7 +3291,7 @@ export default function IndividualPage() {
         Number(Boolean(a.externo)) - Number(Boolean(b.externo)) ||
         Number(estaSinSeguir(b)) - Number(estaSinSeguir(a)),
     );
-  }, [baseList, lineFilter, sortBy]);
+  }, [baseList, lineFilter, sortBy, rinde]);
 
   /*
   | 07/12/2026 (análisis y marketing, 2.ª ronda): /ratings cuenta a todos los que
@@ -4429,12 +4475,19 @@ export default function IndividualPage() {
                 >
                   <h2 className="text-sm font-semibold text-white/90">
                     {sinSeguimiento.length > 0
-                      ? <>A quién toca seguir: <span className="text-[#C8A96B]">{sinSeguimiento.length} de {diasCampo.filas.length}</span> llevan más de {DIAS_SIN_SEGUIMIENTO} días sin seguimiento</>
+                      ? <>A quién toca seguir · {diasCampo.filas.length} de campo: <span className="text-[#C8A96B]">{sinSeguimiento.length}</span> llevan más de {DIAS_SIN_SEGUIMIENTO} días sin seguimiento</>
                       : <>Todos los {diasCampo.filas.length} con seguimiento en los últimos {DIAS_SIN_SEGUIMIENTO} días</>}
                     {diasCampo.mediana !== null && (
                       <span className="font-normal text-white/60"> · mediana {diasCampo.mediana} {diasCampo.mediana === 1 ? "día" : "días"} desde el último</span>
                     )}
                   </h2>
+                  {/* 14/12/2026 (2.ª vuelta, análisis: «13 de 18», «16 de 18», «11» y «22» convivían sin
+                      decir de dónde salían): una cifra de partida con su desglose, en una línea. */}
+                  {!pendiente.seguimiento && (
+                    <p className="mt-0.5 text-xs font-medium text-white/75">
+                      {`Partida: ${stats.players} jugadores = ${stats.deCampo} de campo + ${stats.players - stats.deCampo} porteros. Seguimiento y mapa, sobre los ${stats.deCampo} de campo; cada bloque dice su base en el título.`}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-[11px] text-white/55">
                     {/* 27/11/2026 (los dos jueces, ronda 11): una línea, con el sentido de la barra. */}
                     Días desde su último seguimiento: menos es mejor; la raya, {DIAS_SIN_SEGUIMIENTO} días. Los porteros, en su registro.
@@ -4588,7 +4641,7 @@ export default function IndividualPage() {
                         </p>
                       )}
                       <p>
-                        La tarjeta abre su ficha completa; un solo botón: «Registrar seguimiento» a quien lleva más de 14 días sin uno y «Ficha» al resto; «Seguimiento ›», su Dashboard de seguimiento con él ya elegido (los de campo del Castilla); «Registrar», un seguimiento nuevo con él ya elegido; «Vídeos», sus vídeos; «Más», su ficha, sus Valoraciones, su Comparativa, su Data análisis, su seguimiento, su calendario y su Emocional.
+                        La tarjeta abre su ficha completa; un solo botón, «Ficha»; en texto, «Valoraciones ›» (sus notas) y «Categoría ›» (su fila de Frente a la categoría, con él ya elegido); en «Más», «Registrar» (un seguimiento nuevo con él ya elegido), su seguimiento, sus vídeos, su Data análisis, su calendario y su Emocional. Quien lleva más de 14 días sin seguimiento lo dice en su chapa «Sin seguir».
                       </p>
                       <p>
                         «Sin seguir · N días»: jugador de campo del Castilla con más de {DIAS_SIN_SEGUIMIENTO} días sin registro (la misma regla que Calendario de seguimiento y Seguimiento).
@@ -5830,7 +5883,18 @@ export default function IndividualPage() {
             title={
               editingTracking ? "Editar seguimiento" : "Nuevo seguimiento"
             }
-            subtitle={nombreVisible(selected.name)}
+            subtitle={
+              volverA && !editingTracking ? (
+                <>
+                  {nombreVisible(selected.name)} ·{" "}
+                  <Link href={volverA} className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
+                    ← Volver {volverA === "/calendar" ? "al calendario" : "a la pantalla de antes"}
+                  </Link>
+                </>
+              ) : (
+                nombreVisible(selected.name)
+              )
+            }
             saving={saving}
             submitLabel={editingTracking ? "Actualizar" : "Guardar"}
             maxWidth="max-w-5xl"

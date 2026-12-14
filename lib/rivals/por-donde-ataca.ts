@@ -46,6 +46,12 @@ export type ParteBanda = {
   acciones: Record<TipoAccion, number>;
   /** Por tipo, el que más acciones tiene en esa banda y su parte sobre el TOTAL del equipo. */
   lider: Record<TipoAccion, { jugador: string; posicion: string; acciones: number } | null>;
+  /**
+   * 14/12/2026 (2.ª vuelta, fútbol): todos los que centran desde esa banda, de
+   * más a menos. Con él, «Cómo nos hacen daño» nombra al titular del carril y no
+   * a un suplente que es el líder de la temporada. Opcional (copias viejas).
+   */
+  centros?: { jugador: string; posicion: string; acciones: number }[];
 };
 
 export type PorDondeAtaca = {
@@ -161,7 +167,12 @@ export function porDondeAtaca(jugadores: FilaJugador[], equipo: string): PorDond
 
     for (const t of TIPOS_ACCION) acciones[t.key] = Math.round(porBanda.get(key)![t.key]);
 
-    return { banda: key, acciones, lider };
+    const centros = mapa
+      .filter((m) => m.acciones.centros >= 1)
+      .sort((a, b) => b.acciones.centros - a.acciones.centros)
+      .map((m) => ({ jugador: m.fila.jugador, posicion: m.fila.posicion.split(",")[0].trim(), acciones: Math.round(m.acciones.centros) }));
+
+    return { banda: key, acciones, lider, centros };
   });
 
   const redondeado = cero();

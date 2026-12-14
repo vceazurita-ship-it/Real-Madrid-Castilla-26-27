@@ -233,7 +233,17 @@
     {
       "jornada": 16,
       "fecha": "2026-12-12",
-      "partido": "Real Madrid Castilla - Real Zaragoza"
+      "partido": "Real Madrid Castilla - Real Zaragoza",
+      "hudl": {
+        "id": "VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk=",
+        "url": "https://www.hudl.com/watch/video/VmlkZW82YjFlZjhkZjJiMmI5NzY2MTVkYzExNTk="
+      },
+      "resumen": {
+        "id": "570p2JWfsQU",
+        "url": "https://www.youtube.com/watch?v=570p2JWfsQU",
+        "canal": "Real Federación Española Fútbol",
+        "titulo": "Resumen #PrimeraFederación | Real Madrid Castilla 0-2 Real Zaragoza | Jornada 16 | Temporada 2026/27"
+      }
     }
   ]
 }

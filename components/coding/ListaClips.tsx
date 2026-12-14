@@ -623,6 +623,8 @@ export function ListaClips({
                   <td className="px-2 py-1.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {chapaCategoria(fila.categoria)}
+                      {/* 14/12/2026 (jueces, segunda vuelta): el vídeo entero no deja la columna vacía: dice qué es. */}
+                      {!fila.categoria && esCompleto(clip) ? <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/60">Vídeo entero de jugador</span> : null}
                       {chapaTags(fila.clip)}
                     </span>
                   </td>

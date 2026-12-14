@@ -19,6 +19,7 @@
  */
 
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { NombreEquipo, Panel, S, useEscudoSala } from "@/components/sala/piezas";
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
@@ -68,6 +69,34 @@ const ORDEN_DUELO: Record<string, { mal: [string, string]; bien: [string, string
   "band-lati": { mal: ["No ganamos nuestra banda derecha", "doblaje del lateral derecho"], bien: ["Ganamos nuestra banda derecha", "seguir cargando ese lado"] },
   "bani-latd": { mal: ["No ganamos nuestra banda izquierda", "doblaje del lateral izquierdo"], bien: ["Ganamos nuestra banda izquierda", "seguir cargando ese lado"] },
   "del-cen": { mal: ["No llegamos a su área", "más gente dentro en cada centro"], bien: ["Llegamos a su área", "seguir metiendo balones al área"] },
+};
+
+/*
+| LA ORDEN DE CADA TENDENCIA (14/12/2026, 2.ª vuelta, juez de fútbol: «la línea de
+| Tendencia con la forma del Duelo, conclusión → orden»). Por métrica, de quién
+| es (nuestra o suya) y si va bien o mal para nosotros. Sin orden, la línea no sale.
+*/
+const ORDEN_TENDENCIA: Record<string, Record<"nos" | "riv", { mal: [string, string]; bien: [string, string] }>> = {
+  pase: {
+    nos: { mal: ["fallamos más pases de lo normal", "un toque más de seguridad en la salida y apoyos cerca"], bien: ["damos bien el pase", "seguir con la circulación"] },
+    riv: { mal: ["juega cómodo con el balón", "presionar antes al receptor"], bien: ["le cuesta dar el pase", "mantener la presión"] },
+  },
+  prog: {
+    nos: { mal: ["avanzamos poco con el pase", "que el pivote dé el pase vertical antes del tercer toque"], bien: ["avanzamos con el pase", "seguir buscando el pase vertical"] },
+    riv: { mal: ["nos supera con el pase", "cerrar las líneas de pase por dentro"], bien: ["no nos supera con el pase", "mantener las líneas juntas"] },
+  },
+  cuarto: {
+    nos: { mal: ["llegamos poco al último cuarto", "atacar el espacio a la espalda de su lateral"], bien: ["llegamos al último cuarto", "seguir atacando ese espacio"] },
+    riv: { mal: ["nos llega a nuestro último cuarto", "bloque más junto y vigilancias arriba"], bien: ["le cuesta llegar a nuestro último cuarto", "mantener la altura del bloque"] },
+  },
+  sec: {
+    nos: { mal: ["nos cuesta hilar jugadas hasta arriba", "más apoyos cerca del balón en campo rival"], bien: ["hilamos jugadas hasta arriba", "seguir con las asociaciones"] },
+    riv: { mal: ["hila jugadas hasta nuestra área", "saltar antes a la presión tras pérdida"], bien: ["no hila jugadas hasta arriba", "mantener la presión tras pérdida"] },
+  },
+  area: {
+    nos: { mal: ["pisamos poco su área", "más gente dentro en cada centro"], bien: ["pisamos su área", "seguir metiendo gente dentro"] },
+    riv: { mal: ["pisa nuestra área", "cerrar el centro antes de que salga"], bien: ["no pisa nuestra área", "mantener la línea"] },
+  },
 };
 
 /* ------------------------------------------------------------------ */
@@ -441,8 +470,9 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
       tono: d.cruzado.tono,
       peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0),
       texto: o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`,
-      orden: o?.[1],
-      detalle: [o ? d.def.titulo : "", d.v.texto, poca ? `tendencia: ${d.v.hoy} acciones` : ""].filter(Boolean).join(" · "),
+      /* 14/12/2026 (2.ª vuelta, análisis): con pocas acciones, sin orden (es tendencia) y con la base en la misma línea. */
+      orden: poca ? undefined : o?.[1],
+      detalle: [o ? d.def.titulo : "", d.v.texto, poca && base ? base : ""].filter(Boolean).join(" · "),
       poca,
       base,
     });
@@ -455,6 +485,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
         const bueno = esNuestro ? d > 0 : d < 0;
         const refs = [f.hab, f.concede].filter((x): x is number => x != null);
         const e = refs.reduce((a, b) => a + b, 0) / refs.length;
+        const ot = ORDEN_TENDENCIA[f.clave]?.[esNuestro ? "nos" : "riv"]?.[bueno ? "bien" : "mal"];
+        if (!ot) continue;
         salida.push({
           de: "Tendencia",
           ancla: "sala-tendencia",
@@ -467,8 +499,10 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
            */
           /* 07/12/2026 (jueces): la cifra y el sentido en la frase; la fórmula del «esperado», una vez en la leyenda del bloque. */
           /* 11/12/2026 (fútbol): primero la conclusión en lenguaje de vestuario; la cifra y su base, detrás. */
-          texto: `${esNuestro ? nuestroN : rivalN}: ${d > 0 ? "más" : "menos"} ${f.que.toLowerCase()} de lo esperado, ${bueno ? "bien" : "mal"} para nosotros`,
-          detalle: [`${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" · "),
+          /* 14/12/2026 (2.ª vuelta, fútbol): conclusión → orden, como el Duelo; la cifra, detrás. */
+          texto: `${esNuestro ? nuestroN : rivalN}: ${ot[0]}`,
+          orden: ot[1],
+          detalle: [`${f.que} ${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" · "),
           base,
         });
       }
@@ -489,7 +523,7 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
     .sort((a, b) => ORDEN[a.de] - ORDEN[b.de] || Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
 }
 
-export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string }) {
+export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string }) {
   if (!lista.length && !cargando) return null;
   /* 14/12/2026 (marketing): la base, una sola vez bajo el título (antes, repetida en cada tarjeta). */
   const bases = [...new Set(lista.map((c) => c.base).filter((b): b is string => Boolean(b)))];
@@ -515,12 +549,17 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
             <li key={i} className="min-w-0 rounded-xl" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.poca ? S.tenue : c.tono === "bien" ? BIEN : MAL}` }}>
               <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
                 <span className="mr-1.5 text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
+                {c.poca && (
+                  <span className="mr-1.5 rounded-full px-1.5 py-px text-[11px] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.tenue }}>
+                    tendencia
+                  </span>
+                )}
                 <b className="font-semibold">{c.texto}</b>
                 {c.orden && <span style={{ color: c.poca ? S.suave : c.tono === "bien" ? BIEN : MAL }}>{` → ${c.orden}`}</span>}
                 {/* 11/12/2026 (análisis): la cifra y su base en cada línea, también en el móvil. */}
                 {c.detalle && <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>{c.detalle}</span>}
               </a>
-              <span className="block px-3 pb-2">
+              <span className="flex flex-wrap gap-x-3 px-3 pb-2">
                 {c.de === "Duelo" && planHref ? (
                   <a href={planHref} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
                     Plan de partido ›
@@ -531,6 +570,12 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
                   <a href={`#${c.ancla}`} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
                     Ver la tendencia del partido ›
                   </a>
+                ) : null}
+                {/* 14/12/2026 (2.ª vuelta, análisis): los goles del partido en vídeo, en el pop-up de siempre. */}
+                {i === 0 && rival && partido ? (
+                  <BotonGolesEnVideo equipo={rival} lado="favor" partido={partido} className="text-[13px] font-semibold underline-offset-2 hover:underline">
+                    <span style={{ color: S.oro }}>▶ Los goles del partido en vídeo</span>
+                  </BotonGolesEnVideo>
                 ) : null}
               </span>
             </li>

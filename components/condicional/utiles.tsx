@@ -14,6 +14,7 @@
 |   (?vista=secuencias&fase=TD…) sin recargar; la vista nueva los lee al montar.
 */
 
+import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { FilaIndice, PartidoCondicional } from "@/lib/condicional";
 
@@ -199,4 +200,30 @@ export function refDeOtros(otros: FilaIndice[], n: number) {
     return { uno: true, texto: `frente a ${nombre}, el único otro partido con GPS`, corto: `frente a ${nombre}`, tendencia: true };
   }
   return { uno: false, texto: `frente a la media de nuestros otros ${n} partidos con GPS`, corto: `media de ${n} partidos`, tendencia: n < MIN_SERIE };
+}
+
+/*
+| PLAN DE PARTIDO Y FICHA DEL RIVAL CON EL RIVAL YA ELEGIDO (14/12/2026, análisis:
+| «junto a la conclusión de presión, no sólo en la fila Este partido»). Los dos
+| leen ?equipo=NOMBRE (match-preparation y rivals).
+*/
+export function hrefPlanRival(rival: string) {
+  return `/match-preparation?equipo=${encodeURIComponent(rival)}`;
+}
+export function hrefFichaRival(rival: string) {
+  return `/rivals?equipo=${encodeURIComponent(rival)}`;
+}
+export function EnlacesRival({ rival, className }: { rival: string; className?: string }) {
+  if (!rival) return null;
+  const chip = "inline-flex min-h-[32px] items-center rounded-lg border border-white/15 px-2.5 text-xs text-white/80 hover:border-white/30 hover:text-white";
+  return (
+    <span className={className ?? "flex flex-wrap gap-1.5"}>
+      <Link href={hrefPlanRival(rival)} className={chip}>
+        Plan de partido · {rival} ›
+      </Link>
+      <Link href={hrefFichaRival(rival)} className={chip}>
+        Ficha del {rival} ›
+      </Link>
+    </span>
+  );
 }

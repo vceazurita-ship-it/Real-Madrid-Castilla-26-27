@@ -609,7 +609,8 @@ export function MarcadorCoding({
               /* 27/11/2026 (marketing, ronda 11): una frase con verbo y sin el «0 cortes» cuando sólo hay clips de jugador. */
               <span className="block text-[12px] text-white/65" title="Cortes del partido: acciones marcadas con entrada y salida sobre el vídeo del partido. Clips de jugador: vídeos enteros de un jugador, subidos aparte.">
                 {total > 0
-                  ? `${total} marcados en el partido y ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
+                  ? /* 14/12/2026 (jueces, segunda vuelta): la misma frase en la barra de arriba, aquí y en la lista. */
+                    `${total} de partido, ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
                   : aparte === 1
                     ? "Es un vídeo entero de jugador"
                     : `Son ${aparte} vídeos enteros de jugador`}

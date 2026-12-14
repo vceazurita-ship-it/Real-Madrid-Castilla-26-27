@@ -3350,6 +3350,11 @@ export default function RivalPlayersPage() {
 
   /* Los duelos del partido, la misma cuenta que /duelos y el Plan: su orden manda sobre la de las etiquetas (16/11/2026, ronda 18). */
   const { datos: duelosDelRival, listo: duelosListos } = useDuelosClaveConEstado(selectedTeam);
+  /* 14/12/2026 (2.ª vuelta, fútbol): su once probable, el mismo de Duelos, para nombrar sólo a titulares en «Dónde nos hacen daño». */
+  const titularesSuyosDuelos = useMemo(
+    () => (duelosDelRival?.titularesSuyos ?? []).flatMap((j) => [j.nombre, j.wyscout ?? ""]).filter(Boolean),
+    [duelosDelRival],
+  );
 
   /* 07/12/2026 (jueces): la base de minutos y partidos de «Dónde hacerles daño», de Opta (BeSoccer, bloqueado desde el 02/12, queda de reserva y dicho). */
   /* «Cómo sale con balón ›» de El once de un vistazo: su Estructura en Cómo juega, con el rival ya elegido (07/12/2026, jueces). */
@@ -4706,8 +4711,13 @@ export default function RivalPlayersPage() {
 
             {/* Los ya jugados, aparte (28/11/2026): del más reciente al más antiguo, con su jornada. */}
             {anteriores.length > 0 && (
-              <div className={`mt-2 flex min-w-0 flex-wrap items-center gap-1.5 ${selectedTeam && !cambiandoEquipo ? "hidden sm:flex" : "flex"}`}>
-                <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/55">Ya jugados</span>
+              /* 14/12/2026 (2.ª vuelta, análisis): plegados tras un solo botón; el selector «Ir a rival…» los lleva también. */
+              <details className={`group mt-2 min-w-0 ${selectedTeam && !cambiandoEquipo ? "hidden sm:block" : "block"}`}>
+                <summary className="inline-flex min-h-[32px] cursor-pointer select-none list-none items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 text-[12px] font-semibold text-white/65 hover:border-white/30 [&::-webkit-details-marker]:hidden">
+                  Ya jugados ({anteriores.length})
+                  <span aria-hidden className="transition group-open:rotate-180">▾</span>
+                </summary>
+              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
                 {anteriores.map(({ team, jornada, local }, i) => (
                   <button
                     key={`ya-${team.name}`}
@@ -4729,6 +4739,7 @@ export default function RivalPlayersPage() {
                   </button>
                 ))}
               </div>
+              </details>
             )}
 
             {/* Una sola convención de jornada (16/11/2026, jueces de análisis): la J de cada chapa es la nuestra. */}
@@ -5911,6 +5922,7 @@ export default function RivalPlayersPage() {
                 <div id="como-llega" className="min-w-0 scroll-mt-24">
                 <VistazoRival
                   equipo={selectedTeam}
+                  titularesSuyos={titularesSuyosDuelos}
                   /* El dibujo que espera el analista, con el mismo nombre que el campograma (27/11/2026, ronda 11). */
                   dibujoEsperado={dibujoEsperadoTexto}
                   rivalId={enfrentamientoDe(ordenRivales, selectedTeam)?.id ?? ""}

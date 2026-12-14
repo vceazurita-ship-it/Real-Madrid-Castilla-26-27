@@ -14,6 +14,7 @@ import Papa from "papaparse";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { nombreEquipo } from "@/lib/equipos";
+import { frenteAEquipoMedio } from "@/lib/equipo-medio";
 import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { useEscudos } from "@/hooks/useEscudos";
 import { cn } from "@/lib/utils";
@@ -969,13 +970,15 @@ function MetricsPanel({
               </TituloConclusion>
             );
           }
-          const d = Math.round((totalPuntos - medio) * 10) / 10;
+          /* 14/12/2026 (jueces): la misma cuenta y el mismo redondeo que la Clasificación (lib/equipo-medio): 21,8 − 21 = 0,8. */
+          const fm = frenteAEquipoMedio(totalPuntos, ligaPuntosPP ?? 0, metrics.played);
+          const d = fm.dif;
           /* 27/11/2026 (ronda 9, análisis): la misma unidad que el Histórico (por partido) junto al total. */
           /* 10/12/2026 (jueces, análisis): con dos decimales; «1,4 frente a 1,4» parecía un error al lado de «0,7 por encima». */
           const coma2 = (n: number) => n.toFixed(2).replace(".", ",");
           const pp = `${coma2(totalPuntos / Math.max(1, metrics.played))} por partido frente a ${coma2(medio / Math.max(1, metrics.played))}`;
           /* 20/11/2026 (jueces, ronda 5): con menos de 20 partidos, «tendencia», junto a la comparación. */
-          const base = `${totalPuntos} puntos (${pp}) · un equipo medio: ${coma1(medio)}, la media de los ${ligaBase?.equipos ?? 20} equipos${ligaBase ? ` tras la J${ligaBase.jornadas}` : ""}${metrics.played < 20 ? ` · ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}, tendencia` : ""} · calendario de BeSoccer`;
+          const base = `${totalPuntos} puntos (${pp}) · un equipo medio: ${coma1(fm.medio)}, la media de los ${ligaBase?.equipos ?? 20} equipos${ligaBase ? ` tras la J${ligaBase.jornadas}` : ""}${metrics.played < 20 ? ` · ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}, tendencia` : ""} · calendario de BeSoccer`;
           return (
             <TituloConclusion pregunta="¿Cómo va la temporada?" fuente={base}>
               {Math.abs(d) < 0.5
@@ -1122,6 +1125,23 @@ function CurvaPuntos({ puntos, partidos, ligaPuntosPP, equipos, jornadas }: { pu
         ))}
         {liga ? <polyline points={liga.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="5 4" /> : null}
         <polyline points={puntos.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" stroke="#C8A96B" strokeWidth={2.5} strokeLinejoin="round" />
+        {/* 14/12/2026 (jueces, segunda vuelta): la diferencia de la última jornada, sobre la propia línea («21 frente a 21,8»). */}
+        {liga && puntos.length ? (
+          <text
+            x={x(puntos.length - 1) - 12}
+            y={Math.min(y(puntos[puntos.length - 1]), y(liga[liga.length - 1])) - 10}
+            textAnchor="end"
+            fontSize={12}
+            fontWeight={700}
+            fill="currentColor"
+            stroke="var(--rmcf-surface, #11161C)"
+            strokeWidth={3}
+            paintOrder="stroke"
+            strokeLinejoin="round"
+          >
+            {`${puntos[puntos.length - 1]} frente a ${frenteAEquipoMedio(puntos[puntos.length - 1], ligaPuntosPP ?? 0, puntos.length).medio.toFixed(1).replace(".", ",")}`}
+          </text>
+        ) : null}
         {puntos.map((v, i) => {
           const p = partidos[i];
           const j = p?.microciclo.match(/(\d+)/)?.[1];
@@ -1415,30 +1435,44 @@ function MatchCard({
           <BotonGolesEnVideo equipo={match.opponent} fecha={dia} className={BOTON_TARJETA} title="Los goles de este partido en vídeo, de los dos equipos">
             ▶ Goles
           </BotonGolesEnVideo>
+          {/*
+          | 14/12/2026 (jueces, segunda vuelta): robos, pérdidas y faltas, tres
+          | chips directos con el partido ya elegido y siempre en el mismo sitio
+          | (las tres pantallas sacan de Opta lo que aún no está etiquetado),
+          | y el Coding de ese día junto al post y los goles. El vídeo y el
+          | rival, en un «Más» con el mismo rótulo en todas las tarjetas.
+          */}
           {(() => {
             const del = { fecha: dia, rival: match.opponent };
-            const analisis = [
-              etiquetado?.robos(del) ? { href: enlaceConPartido("/laboratorio/transiciones", del), texto: "Robos" } : null,
-              etiquetado?.perdidas(del) ? { href: enlaceConPartido("/laboratorio/perdidas", del), texto: "Pérdidas" } : null,
-              etiquetado?.faltas(del) ? { href: enlaceConPartido("/laboratorio/faltas", del), texto: "Faltas" } : null,
+            return (
+              <>
+                <Link href={`/coding?ambito=partido&dia=${encodeURIComponent(dia)}`} className={BOTON_TARJETA} title="Los cortes de este partido en Coding, con el día ya elegido">
+                  Coding
+                </Link>
+                <Link href={enlaceConPartido("/laboratorio/transiciones", del)} className={BOTON_TARJETA} title={`Robos del partido contra ${match.opponent}${etiquetado?.robos(del) ? "" : " (de Opta mientras no esté etiquetado)"}`}>
+                  Robos
+                </Link>
+                <Link href={enlaceConPartido("/laboratorio/perdidas", del)} className={BOTON_TARJETA} title={`Pérdidas del partido contra ${match.opponent}${etiquetado?.perdidas(del) ? "" : " (de Opta mientras no esté etiquetado)"}`}>
+                  Pérdidas
+                </Link>
+                <Link href={enlaceConPartido("/laboratorio/faltas", del)} className={BOTON_TARJETA} title={`Faltas del partido contra ${match.opponent}${etiquetado?.faltas(del) ? "" : " (de Opta mientras no esté etiquetado)"}`}>
+                  Faltas
+                </Link>
+              </>
+            );
+          })()}
+          {(() => {
+            const rival = [
               /* 05/12/2026 (jueces, marketing): del partido al rival, ya elegido. */
               { href: `/rivals?equipo=${encodeURIComponent(match.opponent)}`, texto: "Ficha del rival" },
               { href: `/scout-rival-abp?equipo=${encodeURIComponent(match.opponent)}`, texto: "Su ABP" },
               /* 10/12/2026 (jueces, análisis): y sus goles, con el rival ya elegido. */
               { href: urlGolesDelEquipo(match.opponent), texto: "Sus goles" },
-            ].filter((x): x is { href: string; texto: string } => x !== null);
-            const cuantos = analisis.length + deVideo;
-            if (!cuantos) return null;
-            /* 05/12/2026 (jueces, análisis): «Análisis (5)» frente a «(6)» no decía qué faltaba; el rótulo dice qué hay dentro. */
-            const queHay = [
-              ...analisis.slice(0, analisis.length - 3).map((a) => a.texto.toLowerCase()),
-              deVideo ? `${deVideo} de vídeo` : "",
-              "rival",
-            ].filter(Boolean);
+            ];
             return (
               <details className="min-w-0 open:basis-full">
-                <summary className={`${BOTON_TARJETA} cursor-pointer list-none [overflow-wrap:anywhere]`} title={`Dentro: ${queHay.join(", ")}`}>
-                  Análisis: {queHay.join(" · ")} ▾
+                <summary className={`${BOTON_TARJETA} cursor-pointer list-none`} title={`Dentro: ${deVideo ? `${deVideo} de vídeo y ` : ""}el rival`}>
+                  {deVideo ? `Vídeo (${deVideo}) y rival` : "Rival"} ▾
                 </summary>
                 {deVideo > 0 ? (
                   <AccesosVideo
@@ -1450,7 +1484,7 @@ function MatchCard({
                   />
                 ) : null}
                 <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  {analisis.map((a) => (
+                  {rival.map((a) => (
                     <Link key={a.texto} href={a.href} className={BOTON_TARJETA}>
                       {a.texto}
                     </Link>

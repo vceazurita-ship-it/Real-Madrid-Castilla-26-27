@@ -81,8 +81,12 @@ export function useEscudoDe() {
 }
 
 /** El nombre sin el «Real», «C.D.»… de delante, para cuando el sitio aprieta. */
+/* 14/12/2026 (jueces): también las siglas de detrás y las de Cataluña («Algeciras CF» → «Algeciras», «UE Sant Andreu» → «Sant Andreu»). */
 export const nombreCorto = (nombre: string) =>
-  nombre.replace(/^(Real|Club|C\.?D\.?|U\.?D\.?|S\.?D\.?|F\.?C\.?|C\.?F\.?|R\.?C\.?D\.?|S\.?S\.?|A\.?D\.?|C\.?P\.?)\s+/i, "").trim() || nombre;
+  nombre
+    .replace(/^(Real|Club|C\.?D\.?|U\.?D\.?|U\.?E\.?|C\.?E\.?|S\.?D\.?|F\.?C\.?|C\.?F\.?|R\.?C\.?D\.?|S\.?S\.?|A\.?D\.?|C\.?P\.?)\s+/i, "")
+    .replace(/\s+(C\.?F\.?|F\.?C\.?|S\.?A\.?D\.?)$/i, "")
+    .trim() || nombre;
 
 function Imagen({ src, lado, onFallo }: { src: string; lado: number; onFallo: () => void }) {
   /* eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy del mismo origen (se exporta a PNG/PDF) */

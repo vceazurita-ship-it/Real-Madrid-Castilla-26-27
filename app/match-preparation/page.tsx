@@ -1803,7 +1803,9 @@ export default function MatchPreparation() {
     };
   }, []);
   /* Lo suyo que hay que parar: el mismo bloque «Cómo nos hacen daño» del Scout colectivo. */
-  const amenaza = useAmenazaDelRival(rivalActivo?.EQUIPO ?? "");
+  /* 14/12/2026 (2.ª vuelta, fútbol): sólo nombra a titulares de su once probable (el mismo de Duelos). */
+  const titularesSuyos = useMemo(() => (duelosClave?.titularesSuyos ?? []).flatMap((j) => [j.nombre, j.wyscout ?? ""]).filter(Boolean), [duelosClave]);
+  const amenaza = useAmenazaDelRival(rivalActivo?.EQUIPO ?? "", [], titularesSuyos);
   /* Su balón parado como amenaza, la misma regla que «Cómo nos hacen daño» del Scout colectivo (10/12/2026). */
   const amenazaAbp = useAmenazaAbp(String(rivalActivo?.EQUIPO ?? ""));
   /* El duelo que decide va en «Cómo le ganamos»; abajo no se repite (16/11/2026, ronda 17). */
@@ -1829,7 +1831,19 @@ export default function MatchPreparation() {
       PosWonA3rd: "Presionar arriba tras pérdida",
       wContra: "Correr al robo",
     };
-    if (nuestro) ideas.push({ titulo: "Con balón · lo nuestro", texto: VERBO[nuestro.clave] ?? "Explotar lo nuestro", base: nuestro.frase });
+    /* 14/12/2026 (2.ª vuelta, análisis): también con su enlace y el rival elegido, como las otras. */
+    if (nuestro)
+      ideas.push({
+        titulo: "Con balón · lo nuestro",
+        texto: VERBO[nuestro.clave] ?? "Explotar lo nuestro",
+        base: nuestro.frase,
+        enlaces: rivalActivo?.EQUIPO
+          ? [
+              { href: `/scout-rival-area?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), ...(rivalActivo.ID ? { rival: String(rivalActivo.ID) } : {}) }).toString()}`, texto: "Cómo defiende su área →" },
+              { href: `/duelos${equipoQ}`, texto: "Quién nos abre el área, en Duelos →" },
+            ]
+          : undefined,
+      });
     const partidosW = perfilesRival?.partidos ? `Wyscout, ${perfilesRival.partidos} partidos` : "Wyscout";
     if (cornerEnContra) {
       ideas.push({
@@ -1906,10 +1920,14 @@ export default function MatchPreparation() {
         texto: ordenes.join("; ").replace(/^./, (c) => c.toUpperCase()),
         base: amenaza.map((p) => `${p.dato}.`).join(" "),
         enlaces: [
-          { href: `/scout-rival-individual?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), jugador: primero.jugador }).toString()}`, texto: `${primero.jugador}, su ficha →` },
-          ...(amenaza.some((p) => p.clave === "centros")
-            ? [{ href: `/scout-rival-area?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), ...(rivalActivo.ID ? { rival: String(rivalActivo.ID) } : {}) }).toString()}`, texto: "Sus centros →" }]
+          ...(primero.jugador
+            ? [{ href: `/scout-rival-individual?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), jugador: primero.jugador }).toString()}`, texto: `${primero.jugador}, su ficha →` }]
             : []),
+          /* 14/12/2026 (2.ª vuelta, marketing): Área del rival siempre, con el rival elegido. */
+          {
+            href: `/scout-rival-area?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), ...(rivalActivo.ID ? { rival: String(rivalActivo.ID) } : {}) }).toString()}`,
+            texto: amenaza.some((p) => p.clave === "centros") ? "Sus centros, en Área del rival →" : "Área del rival →",
+          },
         ],
       });
     }
@@ -2649,7 +2667,8 @@ export default function MatchPreparation() {
 
             {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice.
                 14/12/2026 (jueces de fútbol, análisis y marketing): sólo al analista; el cuerpo técnico no ve lo que falta. */}
-            {admin === true && <PendienteFuente className="mt-2 max-w-3xl" />}
+            {/* 14/12/2026 (2.ª vuelta, los tres jueces): ni la franja ámbar ni «pendiente»; una línea gris de hasta dónde llega cada fuente. */}
+            <PendienteFuente comoSello className="mt-2 max-w-3xl" />
 
             <p className="mt-2 text-sm text-white/50">
               Estrategia operativa de la jornada: contexto, plan de juego,
@@ -3199,7 +3218,13 @@ export default function MatchPreparation() {
                   <div className="mp-no-print" aria-label="Cómo le ganamos">
                   <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#C8A96B]">
                     Cómo le ganamos
-                    <span className="text-[12px] font-normal normal-case tracking-normal text-white/55">la orden es lectura nuestra; debajo, el dato del que sale y su pantalla</span>
+                    {/* 14/12/2026 (2.ª vuelta, análisis): marcado como lectura del analista, no como dato. */}
+                    <span className="rounded-full border border-white/20 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/70">lectura del analista</span>
+                    <span className="text-[12px] font-normal normal-case tracking-normal text-white/55">la orden es nuestra; debajo, el dato del que sale y su pantalla</span>
+                  </p>
+                  {/* 14/12/2026 (2.ª vuelta, análisis): las siglas, explicadas en una línea antes de su primer uso. */}
+                  <p className="mb-2 text-[12px] leading-snug text-white/60">
+                    <b className="text-white/75">PPDA</b> pases que nos deja dar antes de presionar (menos, más presión) · <b className="text-white/75">xG</b> goles esperados · <b className="text-white/75">CP</b> ataque posicional · <b className="text-white/75">CR</b> contraataque · <b className="text-white/75">PTO</b> portero
                   </p>
                   <div className={`grid gap-3 sm:grid-cols-2 ${tresIdeas.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
                     {tresIdeas.map((idea, i) => (
@@ -3329,10 +3354,16 @@ export default function MatchPreparation() {
               {rivalActivo.EQUIPO && (
                 <div id="proyeccion" className="mp-no-print scroll-mt-56 print:hidden">
                   <PanelProyeccion tipo="juego" equipo={String(rivalActivo.EQUIPO)} jornada={jornadaDelPlan} />
-                  {/* Si le dejamos tocar, ¿se nos va? (18/11/2026): pases por posesión según el PPDA. */}
-                  <PasesSegunPresion equipo={String(rivalActivo.EQUIPO)} />
-                  {/* Partido modelo (19/11/2026, idea de X): quién ya le hizo daño robándole alto. */}
-                  <PartidoModeloRoboAlto equipo={String(rivalActivo.EQUIPO)} rivalId={String(rivalActivo.ID ?? "")} />
+                  {/* 14/12/2026 (2.ª vuelta, análisis y marketing): plegados, para recortar la página; dentro, lo mismo de antes. */}
+                  <details className="group mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+                    <summary className="cursor-pointer select-none text-sm font-semibold text-white/80">
+                      Más del partido · si le dejamos tocar y el partido modelo (quién ya le hizo daño robándole alto)
+                    </summary>
+                    {/* Si le dejamos tocar, ¿se nos va? (18/11/2026): pases por posesión según el PPDA. */}
+                    <PasesSegunPresion equipo={String(rivalActivo.EQUIPO)} />
+                    {/* Partido modelo (19/11/2026, idea de X): quién ya le hizo daño robándole alto. */}
+                    <PartidoModeloRoboAlto equipo={String(rivalActivo.EQUIPO)} rivalId={String(rivalActivo.ID ?? "")} />
+                  </details>
                 </div>
               )}
 
@@ -3563,16 +3594,9 @@ export default function MatchPreparation() {
                   return (
                     <p className="mb-1 text-[15px] font-semibold text-white/90">
                       {/* La misma frase que el titular de Duelos (17/11/2026, ronda 19, jueces de análisis): los de pocos minutos, aparte y antes de los dos puntos. */}
-                      {duelosClave.medidos - duelosClave.grupos.tendencia.length} {duelosClave.medidos - duelosClave.grupos.tendencia.length === 1 ? "duelo medido" : "duelos medidos"}
-                      {duelosClave.grupos.tendencia.length > 0 && (
-                        <span className="font-normal text-white/55">
-                          {" y "}
-                          <a href="#duelos-tendencia" className="underline decoration-white/25 underline-offset-4 hover:text-[#C8A96B]">
-                            {duelosClave.grupos.tendencia.length} con pocos minutos (tendencia)
-                          </a>
-                        </span>
-                      )}
-                      {r.partes.length > 0 && ": "}
+                      {/* 14/12/2026 (2.ª vuelta, análisis): un solo recuento, «6 duelos: 1 para vigilar, 4 parejos, 1 con pocos minutos (tendencia)», igual que en Duelos. */}
+                      {duelosClave.medidos} {duelosClave.medidos === 1 ? "duelo" : "duelos"}
+                      {(r.partes.length > 0 || duelosClave.grupos.tendencia.length > 0) && ": "}
                       {r.partes.map((p, i) => (
                         <span key={p.grupo}>
                           {i > 0 && ", "}
@@ -3581,6 +3605,14 @@ export default function MatchPreparation() {
                           </a>
                         </span>
                       ))}
+                      {duelosClave.grupos.tendencia.length > 0 && (
+                        <span className="font-normal text-white/55">
+                          {r.partes.length > 0 ? ", " : ""}
+                          <a href="#duelos-tendencia" className="underline decoration-white/25 underline-offset-4 hover:text-[#C8A96B]">
+                            {duelosClave.grupos.tendencia.length} con pocos minutos (tendencia)
+                          </a>
+                        </span>
+                      )}
                       {r.partes.length > 0 && <span className="text-[13px] font-normal text-white/55"> · cada uno con nuestro balón y con el suyo; cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en Duelos</span>}
                     </p>
                   );

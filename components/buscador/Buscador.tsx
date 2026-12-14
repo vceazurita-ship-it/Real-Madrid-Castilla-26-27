@@ -1008,13 +1008,13 @@ function Jugadores({ res, porIndice, pedido, sel, setSel, cuantos, verMas, taman
         <TiraTop res={lista} setSel={abre} />
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(400px,480px)]">
-        <Panel title={refParecido ? `Los ${lista.length} más parecidos` : `Los ${lista.length} primeros`} subtitle={poblacion} icon={Users} action={herramientas} className="@container" bodyClassName="p-2 sm:p-3">
+        <Panel title={refParecido ? `Los ${lista.length} más parecidos` : `Los ${lista.length} primeros`} subtitle={poblacion} icon={Users} action={herramientas} className="@container [&>header]:pr-12" bodyClassName="p-2 sm:p-3">
           <div className="mb-2 space-y-1 px-2 text-[11px] text-white/55">
             {/* Una sola leyenda arriba: la muestra corta y, por liga, cuando hay pocos comparables (antes iba fila a fila). */}
             {/* 05/12/2026 (expertos): las marcas van en la fila de cada uno; aquí sólo qué significan, y la cifra de la derecha es el índice (antes, «índice» repetido en cada fila). */}
             <p className="[overflow-wrap:anywhere]">
               A la derecha, el índice (0-100){orden.k !== "indice" ? " y, debajo, lo que ordena" : ""}. En la fila: <b className="font-semibold text-white/70">tendencia</b>, menos de la mitad de los minutos del que más lleva en su liga;{" "}
-              <b className="font-semibold text-white/70">«n» y una cifra</b> (borde a rayas), cuántos comparables tiene en su puesto y su liga cuando son menos de {BASE_CORTA}: percentil orientativo
+              <b className="font-semibold text-white/70">*</b>, menos de {BASE_CORTA} comparables en su puesto y su liga (cuántos, en la línea de debajo): percentil orientativo
               {pedido.ajusteLiga ? <>; <b className="font-semibold text-white/70">×N</b>, el peso de su liga en el índice</> : null}.
             </p>
             {basesCortas(lista, tamano).map((t) => (
@@ -1113,13 +1113,13 @@ const puestoCorto = (codigo: string) => {
 | Antes iban en un aviso general arriba y no se veía a quién se referían.
 */
 function MarcasFila({ r, corta, base, factor }: { r: Resultado; corta: boolean; base: number; factor: number }) {
-  const chip = "shrink-0 rounded-full border border-white/15 px-1.5 text-[11px] font-medium leading-4 text-white/65";
   return (
     <>
       <Tendencia min={r.j.min} corta={corta} />
+      {/* 14/12/2026 (jueces, segunda vuelta): sin la pastilla «n 21» en cada fila; la base va en la leyenda única de arriba y aquí sólo un asterisco. */}
       {base > 0 && base < BASE_CORTA && (
-        <span className={`${chip} border-dashed`} title={`Percentil sobre ${base} comparables de su puesto en su liga (menos de ${BASE_CORTA}): orientativo`}>
-          n {base}
+        <span className="text-[11px] font-semibold text-white/55" title={`Percentil sobre ${base} comparables de su puesto en su liga (menos de ${BASE_CORTA}): orientativo`} aria-label={`Orientativo: ${base} comparables`}>
+          *
         </span>
       )}
       {/* 11/12/2026 (marketing): el «×0,98» del ajuste por liga sale en la ficha y en la cabecera, no en cada fila. */}
@@ -1157,10 +1157,12 @@ function FilaJugador({ r, i, on, onClick, corta, comparar, dato, acciones, base 
           <span className="mt-0.5 flex items-center gap-2">
             <span className="w-[72px] shrink-0 truncate text-[11px] text-white/45">{puestoCorto(r.j.posicion.split(",")[0])}</span>
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              {/* 14/12/2026 (jueces, segunda vuelta): a 390 px la barra se montaba en la cifra del bloque siguiente; en estrecho, sólo la cifra (con el color del bloque) a ancho fijo. */}
               {r.bloques.map((b, k) => (
                 <span key={b.k} className="flex min-w-0 items-center gap-1" style={{ flex: `${perfil[k]?.peso ?? 0.3} 1 0` }} title={`${b.nombre}: ${b.p == null ? "sin dato" : `percentil ${Math.round(b.p)}`}`}>
-                  <span aria-hidden className="h-1 min-w-[10px] flex-1 rounded-full" style={{ background: b.p == null ? "rgb(var(--rmcf-ink-rgb) / .08)" : `linear-gradient(90deg, ${COLOR_BLOQUE[k]} ${b.p}%, rgb(var(--rmcf-ink-rgb) / .08) ${b.p}%)` }} />
-                  <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/70">
+                  <span aria-hidden className="hidden h-1 min-w-[10px] flex-1 rounded-full @sm:block" style={{ background: b.p == null ? "rgb(var(--rmcf-ink-rgb) / .08)" : `linear-gradient(90deg, ${COLOR_BLOQUE[k]} ${b.p}%, rgb(var(--rmcf-ink-rgb) / .08) ${b.p}%)` }} />
+                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-sm @sm:hidden" style={{ background: COLOR_BLOQUE[k] }} />
+                  <span className="w-5 shrink-0 text-right text-[11px] font-semibold tabular-nums text-white/70">
                     <span className="sr-only">{b.nombre} </span>
                     {cifra(b.p)}
                   </span>
@@ -1395,7 +1397,7 @@ function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuest
         )}
         {alCastilla.map((e) => (
           <Link key={e.href} href={e.href} title={e.titulo} className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-white/70 underline decoration-dotted underline-offset-2 hover:text-white">
-            {e.icono} su ficha
+            {e.icono} Ficha de {nuestro?.j.nombre ?? "nuestro jugador"}
           </Link>
         ))}
       </div>
@@ -1540,7 +1542,7 @@ function Constelacion({ res, sel, setSel, minutos }: { res: Resultado[]; sel: st
     H - P + 6,
   );
   return (
-    <Panel title="La constelación" subtitle={`${res.length} ${(ROLES.find((x) => x.k === rol)?.plural ?? "jugadores").toLowerCase()} de ${minutos}′ o más (los de la lista). Cada punto, uno; el tamaño, su índice; el color, su liga. En los dos ejes, más es mejor: arriba a la derecha, los que lo hacen todo`} icon={Sparkles}>
+    <Panel title="La constelación" className="[&>header]:pr-12" subtitle={`${res.length} ${(ROLES.find((x) => x.k === rol)?.plural ?? "jugadores").toLowerCase()} de ${minutos}′ o más (los de la lista). Cada punto, uno; el tamaño, su índice; el color, su liga. En los dos ejes, más es mejor: arriba a la derecha, los que lo hacen todo`} icon={Sparkles}>
       <p className="mb-3 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{titularConstelacion(conSitio, ix, iy, ejes[ix].nombre, ejes[iy].nombre)}</p>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-white/55">Eje horizontal</span>
@@ -1616,7 +1618,7 @@ function Constelacion({ res, sel, setSel, minutos }: { res: Resultado[]; sel: st
             const c = colorLiga(r.j.liga);
             const on = foco === r.j.id;
             return (
-              <g key={r.j.id} style={{ cursor: "pointer" }} onClick={() => setSel(r.j.id)} onMouseEnter={() => setEncima(r.j.id)} onMouseLeave={() => setEncima(null)} opacity={foco && !on ? 0.75 : 1}>
+              <g key={r.j.id} style={{ cursor: "pointer" }} onClick={() => setSel(r.j.id)} onMouseEnter={() => setEncima(r.j.id)} onMouseLeave={() => setEncima(null)} opacity={foco && !on ? 0.9 : 1}>
                 <title>{`${r.j.nombre} (${r.j.equipo}) · ${ejes[ix].nombre} ${cifra(r.bloques[ix].p)} · ${ejes[iy].nombre} ${cifra(r.bloques[iy].p)} · índice ${Math.round(r.ajustado)}`}</title>
                 <circle cx={x} cy={y} r={rad + 6} fill="transparent" />
                 <circle cx={x} cy={y} r={rad} fill={c} fillOpacity={1} stroke={on ? tinta(0.95) : tinta(0.85)} strokeWidth={on ? 3 : 1.75} filter={on || res.indexOf(r) < 3 ? "url(#bus-luz)" : undefined} style={{ transition: "all .3s", animation: `bus-entra .6s ${Math.min(k * 15, 600)}ms both` }} />
@@ -1645,6 +1647,12 @@ function Constelacion({ res, sel, setSel, minutos }: { res: Resultado[]; sel: st
         </svg>
       </div>
       <div className="mt-2 flex flex-wrap gap-3 text-xs text-white/60">
+        {/* 14/12/2026 (jueces, segunda vuelta): qué dice el tamaño del punto, en la leyenda. */}
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="inline-block h-2 w-2 rounded-full border border-white/50" />
+          <span aria-hidden className="inline-block h-4 w-4 rounded-full border border-white/50" />
+          tamaño = índice (0-100)
+        </span>
         {[...new Set(res.map((r) => r.j.liga))].map((l) => (
           <span key={l} className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: colorLiga(l) }} /> {res.find((r) => r.j.liga === l)?.j.ligaCorto}

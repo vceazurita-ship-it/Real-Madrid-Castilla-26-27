@@ -3383,10 +3383,11 @@ function PanelEscena({
           disabled={deshabilitado}
           onFocus={onEmpieza}
           onChange={(event) => onCambia({ nota: event.target.value || undefined })}
-          rows={2}
+          /* 14/12/2026 (2.ª vuelta, análisis): crece con el texto (la frase salía cortada). */
+          rows={Math.min(7, Math.max(2, Math.ceil((escena.nota ?? "").length / 55)))}
           maxLength={280}
           placeholder="Qué hay que mirar en esta escena (sale bajo el campo y en lo que se exporta)."
-          className="min-h-[3.25rem] w-full resize-y rounded-xl border border-white/10 bg-[#0F141B] px-2.5 py-2 text-xs leading-relaxed text-white/85 outline-none placeholder:text-white/30 focus:border-[#C8A96B]/50"
+          className="min-h-[3.25rem] w-full resize-y rounded-xl border border-white/10 bg-[#0F141B] px-2.5 py-2 text-[13px] leading-relaxed text-white/85 outline-none [field-sizing:content] placeholder:text-white/30 focus:border-[#C8A96B]/50"
         />
       </div>
     </div>

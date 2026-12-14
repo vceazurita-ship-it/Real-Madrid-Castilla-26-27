@@ -245,7 +245,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
 
   return (
     /* 01/12/2026 (S23): en el móvil, sin el marco intermedio (era tarjeta dentro de tarjeta y el rótulo se salía). */
-    <section className="mb-7 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-4 sm:shadow-xl md:p-7">
+    /* 14/12/2026 (jueces, segunda vuelta, marketing): dentro de la lámina de «Visual» es lo último: sin margen ni sombra debajo (dejaba un hueco en blanco). */
+    <section className="mb-7 last:mb-0 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-4 md:p-7">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-[#C8A96B]">Situación global</p>
@@ -418,7 +419,7 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                         ? rotuloConclusion
                         : enConclusion(node) ? "la conclusión" : "";
                   /* 11/12/2026 (jueces, semana3): la marca a 3 unidades (≈11 px a 390 px), que a 2,7 no se leía en el móvil. */
-                  const anchoMarca = marca.length * 1.78 + 2.4;
+                  const anchoMarca = (marca.length + (marca && marca === rotuloConclusion && nodosConclusion.length ? 2 : 0)) * 1.78 + 2.4;
                   /* Que el rótulo largo no se salga del dibujo por los lados. */
                   const xMarca = Math.max(anchoMarca / 2 + 0.5, Math.min(99.5 - anchoMarca / 2, x));
                   const yMarca = y < 50 ? yTexto + 5.6 : yTexto - 6;
@@ -428,7 +429,23 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                       <text x={x} y={yTexto} textAnchor="middle" fontSize="3.3" fontWeight="700" style={{ fill: "#FFFFFF" }}>
                         {rotulo}
                       </text>
-                      {marca ? (
+                      {marca && marca === rotuloConclusion && nodosConclusion.length ? (
+                        /* 14/12/2026 (jueces, segunda vuelta, marketing): «nuestro tercio · 22/63» abre esos saques: filtra la página por el tercio entero (las dos bandas). */
+                        <g
+                          pointerEvents="auto"
+                          className="cursor-pointer"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onFiltrar([["Zona_Saque", `Zona ${nodosConclusion[0].zona}`]]);
+                          }}
+                        >
+                          <title>{`${marca}: pulsa para ver sólo esos saques (otra vez para quitarlo)`}</title>
+                          <rect x={xMarca - anchoMarca / 2} y={yMarca - 3.6} width={anchoMarca} height={4.9} rx={2.45} style={{ fill: "#C8A96B", fillOpacity: 0.95 }} />
+                          <text x={xMarca} y={yMarca} textAnchor="middle" fontSize="3" fontWeight="800" style={{ fill: "#07111F" }}>
+                            {marca} ›
+                          </text>
+                        </g>
+                      ) : marca ? (
                         <>
                           <rect x={xMarca - anchoMarca / 2} y={yMarca - 3.6} width={anchoMarca} height={4.9} rx={2.45} style={{ fill: "#C8A96B", fillOpacity: 0.95 }} />
                           <text x={xMarca} y={yMarca} textAnchor="middle" fontSize="3" fontWeight="800" style={{ fill: "#07111F" }}>

@@ -440,17 +440,6 @@ const patronDeEnvio = (r: Row) => patronEnvio(r.tipoEnvio, r.zonaCaida);
 | los partidos de la hoja que con estos filtros se quedan sin acciones salen
 | rotulados «sin acc.» en vez de desaparecer.
 */
-/** 27/11/2026 (jueces, ronda 10): el rival corto y en tipo de título («Torremolinos», no «TORREMOLINOS»). */
-const tituloEquipo = (equipo: string) => {
-  const corto = nombreCorto(equipo);
-  return corto === corto.toLocaleUpperCase("es-ES")
-    ? corto
-        .toLocaleLowerCase("es-ES")
-        .split(" ")
-        .map((palabra) => `${palabra.charAt(0).toLocaleUpperCase("es-ES")}${palabra.slice(1)}`)
-        .join(" ")
-    : corto;
-};
 
 export default function Page() {
 
@@ -2869,7 +2858,29 @@ const titularDecision = (() => {
   */
   const sinTarea = que.trim().toLocaleLowerCase("es-ES") === h.dimension.trim().toLocaleLowerCase("es-ES");
   const sujeto = sinTarea ? h.valor : que;
-  const tarea = sinTarea ? `tarea de ${h.valor.toLocaleLowerCase("es-ES")}` : accion.join(": ").replace(/^./, (c) => c.toLocaleLowerCase("es-ES"));
+  /*
+  | 14/12/2026 (jueces, segunda vuelta, fútbol): con un título sin «: »
+  | («Córner») la tarea quedaba vacía y la conclusión se cortaba sin flecha.
+  | Entonces cierra con la zona de donde más gol u ocasión sale (la misma
+  | regla que el mapa de «¿Dónde cae?»), con su base.
+  */
+  const cierreZona = (() => {
+    const conZona = filtered
+      .filter(LECTOR.peligro)
+      .map((r) => zonaDelArea(r.zonaCaida, "offensive"))
+      .filter((z): z is string => Boolean(z));
+    if (conZona.length < 3) return "";
+    const cuenta = new Map<string, number>();
+    for (const z of conZona) cuenta.set(z, (cuenta.get(z) ?? 0) + 1);
+    const [primera, segunda] = [...cuenta.entries()].sort((a, b) => b[1] - a[1]);
+    if (!primera || (segunda && segunda[1] === primera[1]) || primera[1] < 2) return "";
+    const z = primera[0].toLocaleLowerCase("es-ES");
+    const zonaFrase = /frontal/.test(z) ? "la frontal" : /6 ?m|penalti/.test(z) ? "el punto de penalti" : `el ${z}`;
+    const dondeTipo = /^c[oó]rner$/i.test(sujeto.trim()) ? " en el córner" : "";
+    return `cargar ${zonaFrase}${dondeTipo} (${primera[1]} de las ${conZona.length} en gol u ocasión que caen en zona)`;
+  })();
+  const tareaDada = sinTarea ? "" : accion.join(": ").replace(/^./, (c) => c.toLocaleLowerCase("es-ES"));
+  const tarea = tareaDada || cierreZona || `tarea de ${sujeto.toLocaleLowerCase("es-ES")}`;
   const sujetoFrase = `${sujeto.charAt(0).toLocaleUpperCase("es-ES")}${sujeto.slice(1)}`;
   const firme = h.n >= MUESTRA_FIRME && h.resto >= MUESTRA_FIRME;
 
@@ -3006,6 +3017,20 @@ const golesHoja = ligaHoja.length
   ? { goles: ligaHoja.filter(LECTOR.gol).length, acciones: ligaHoja.length, jornadas: new Set(ligaHoja.map((r) => r.contexto.jornada.clave)).size }
   : null;
 
+/*
+| 14/12/2026 (jueces, segunda vuelta, marketing): la suma que iba bajo la barra
+| de «¿Cómo acaban?», ahora como una lectura más (plegada). Dos cifras con la
+| misma base y, si las hay, las ocasiones que se quedan sin remate (en la hoja
+| una ocasión puede quedarse sin remate: el balón muerto que nadie toca).
+*/
+const sumaPeligro = (() => {
+  if (!metrics.total) return "";
+  const sinRemate = filtered.filter((r) => LECTOR.peligro(r) && !LECTOR.remate(r)).length;
+  return `Gol u ocasión: ${accionesPeligrosas} de ${metrics.total} (${cifra(tasaPeligro, 0)} %)${
+    metrics.shots > 0 ? ` · con remate: ${metrics.shots} de ${metrics.total} (${cifra((metrics.shots / Math.max(1, metrics.total)) * 100, 0)} %)` : ""
+  }${sinRemate > 0 ? `; ${sinRemate === 1 ? "1 ocasión acaba" : `${sinRemate} ocasiones acaban`} sin remate (el balón muerto en el área que nadie toca)` : ""}.`;
+})();
+
 /* Las filas de «Visual» y sus colores: las comparten la conclusión (la barra de cómo acaban) y las láminas. */
 const filasVisual: FilaVisualAbp[] = filtered.map((r) => {
   const res = normalizaResultado(r.resultadoFinal);
@@ -3085,7 +3110,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
 
   {/* Selector + KPIs */}
-  <div className="mt-6 rounded-[24px] sm:rounded-[32px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-sm">
+  <div className="mt-6 rounded-[24px] sm:rounded-[32px] border border-white/10 bg-white/[0.03] p-5 sm:p-8">{/* 14/12/2026 (jueces, segunda vuelta, marketing): plana, sin sombra ni elevación, como las demás secciones. */}
 
     {/* 29/10/2026: 40 px a la derecha en el móvil para el botón flotante, que tapaba la tarjeta de la esquina. */}
     {/* Las conclusiones antes que las tarjetas, también en el ordenador y con
@@ -3095,7 +3120,7 @@ const categoriasVisual: CategoriaVisual[] = [
     {enVisual ? (
       <>
       <ConclusionPlegada
-        items={conclusionesVista}
+        items={[sumaPeligro, ...conclusionesVista]}
         titular={titularConclusiones}
         base={titularDecision?.base}
         marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones` : undefined}
@@ -3108,30 +3133,7 @@ const categoriasVisual: CategoriaVisual[] = [
               </p>
               {/* 20/11/2026 (ronda 7, análisis): el gol (1 de 94) no se veía en la barra: rótulo encima. */}
               <BarraReparto filas={filasVisual} categorias={categoriasVisual} rotulosFuera compacta />
-              {/* 17/11/2026 (jueces, ronda 20): la barra separa gol y ocasión; aquí, la suma que daba la tarjeta (que en Visual ya no sale). */}
-              <p className="mt-2 text-[12px] leading-snug text-white/75">
-                {/* 14/12/2026 (fútbol y análisis): dos cifras limpias con la misma base y sin decimales («26 %» y «27 %», no «26» junto a «26,8»); la suma de 42 frente a 33, en el ⓘ. */}
-                <b className="font-semibold text-white/90">Gol u ocasión: {accionesPeligrosas} de {metrics.total}</b> ({cifra(tasaPeligro, 0)} %)
-                {metrics.shots > 0 ? <> · con remate: {metrics.shots} de {metrics.total} ({cifra((metrics.shots / Math.max(1, metrics.total)) * 100, 0)} %)</> : null}
-                {/* 11/12/2026 (jueces, semana3): Gol + Ocasión + Remate sin ocasión no suman «con remate»: en la hoja una ocasión puede quedarse sin remate (el balón muerto en el área que nadie toca). Se dice cuántas. */}
-                {(() => {
-                  const sinRemate = filtered.filter((r) => LECTOR.peligro(r) && !LECTOR.remate(r)).length;
-                  const suma = accionesPeligrosas + (metrics.shots - filtered.filter((r) => LECTOR.peligro(r) && LECTOR.remate(r)).length);
-                  return sinRemate > 0 ? (
-                    <>
-                      . {sinRemate === 1 ? "1 ocasión acaba" : `${sinRemate} ocasiones acaban`} sin remate.{" "}
-                      <span
-                        className="cursor-help rounded-full border border-white/20 px-1 text-[10.5px] font-semibold text-white/60"
-                        title={`Por eso gol, ocasión y remate sin ocasión suman ${suma} y «con remate», ${metrics.shots}: en la hoja una ocasión puede quedarse sin remate (el balón muerto en el área que nadie toca).`}
-                        aria-label={`Por eso gol, ocasión y remate sin ocasión suman ${suma} y «con remate», ${metrics.shots}`}
-                        tabIndex={0}
-                      >
-                        ⓘ
-                      </span>
-                    </>
-                  ) : null;
-                })()}
-              </p>
+              {/* 14/12/2026 (jueces, segunda vuelta, marketing): la línea «Gol u ocasión: 32 de 123… N ocasiones acaban sin remate» pasa a las lecturas plegadas (`sumaPeligro`): aquí, sólo la barra y la conclusión. */}
             </>
           ) : null
         }
@@ -3260,52 +3262,7 @@ const categoriasVisual: CategoriaVisual[] = [
       />
 
     </FilterDrawer>
-{/* 28/11/2026 (jueces, estilo): los chips de rivales, plegados (cerrados de entrada): en el móvil ocupaban una pantalla entera antes de la conclusión. */}
-<details className="group mt-5 min-w-0">
-  {/* 07/11/2026 (jueces): «Nuestro ABP contra (1)» → «Rival · Jornada 10». */}
-  <summary className="mb-3 flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-zinc-400">
-    {new Set(filasRival.map((r) => r.rival)).size === 1
-      ? `Rival${jornada !== "ALL" ? ` · ${jornadas.find((una) => una.clave === jornada)?.etiqueta ?? ""}` : ""}`
-      : `Rivales (${new Set(filasRival.map((r) => r.rival)).size})`}
-  {rival !== "ALL" ? <span className="font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>· {tituloEquipo(rival)}</span> : null}
-    <span aria-hidden className="text-[12px] font-semibold transition group-open:rotate-90" style={{ color: "var(--rmcf-gold-ink)" }}>›</span>
-  </summary>
-
-  <div className="flex flex-wrap gap-2">
-    {/* 17/11/2026 (jueces, ronda 20): por calendario (la jornada en que se le jugó) y con el nombre bien escrito. */}
-    {[...new Set(filasRival.map((r) => r.rival))]
-      .sort((a, b) => {
-        const ia = rivales.indexOf(a);
-        const ib = rivales.indexOf(b);
-        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b, "es");
-      })
-      .map((equipo) => (
-        <button
-  key={equipo}
-  type="button"
-  title={PULSA}
-  onClick={() => pulsa("rival", equipo)}
-  className={`
-    min-h-9
-    px-3
-    py-1.5
-    rounded-full
-    border
-    text-xs
-    transition-all
-
-    ${
-      rival === equipo
-        ? "bg-[#C8A96B] text-black border-[#C8A96B]"
-        : "bg-[#C8A96B]/10 text-[#C8A96B] border-white/10 hover:bg-[#C8A96B]/20"
-    }
-  `}
->
-  {tituloEquipo(equipo)}
-</button>
-      ))}
-  </div>
-</details>
+{/* 14/12/2026 (jueces, segunda vuelta, marketing): «Rivales (16) ›» iba suelto bajo los filtros y repetía el selector «Rival · por jornada» que ya está dentro de «Filtros» (plegado, con escudo y jornada): queda sólo ése. */}
     </div>
     {/* 30/10/2026 (expertos): cada fila de tarjetas se llena entera —la
         última no deja hueco a la derecha—: dos por fila en el móvil y las que
@@ -3519,12 +3476,16 @@ const categoriasVisual: CategoriaVisual[] = [
                 tipoFrenteAlResto
                 /* 27/11/2026 (jueces, ronda 11): el partido a partido ya va arriba («Gol u ocasión, partido a partido»); «¿Va a mejor?» sólo dice la tendencia. */
                 tendenciaEnUnaLinea
+                /* 14/12/2026 (jueces, segunda vuelta, análisis): «El último partido» y «¿Es lo de siempre?», una sola tarjeta. */
+                accionesConComparativa
                 unidad={{ uno: "acción", varios: "acciones", genero: "f" }}
                 exito={{ uno: "acaba en gol u ocasión", varios: "acaban en gol u ocasión", mejorAlto: true }}
                 fuente="Hoja de ABP ofensivo · con los filtros de arriba"
                 mapa={{
                   pregunta: "¿Dónde cae?",
                   porPeligro: true,
+                  /* 14/12/2026 (jueces, segunda vuelta, análisis): una sola base en el titular («segundo palo recibe 22 de las 69…»); de dónde nace el peligro, al pie. */
+                  unaBase: true,
                   /* 30/11/2026 (jueces): la frontal no es área; la base son las cuatro zonas (las tres del área y la frontal). */
                   ambito: { dentro: "caen en las cuatro zonas", fuera: "fuera de ellas" },
                   nodo: (
@@ -3552,7 +3513,11 @@ const categoriasVisual: CategoriaVisual[] = [
                 acciones={
                   accionesLista.length
                     ? {
-                        titulo: `${listaDeLaMarca && etiquetaAnalizada ? `El último partido · ${etiquetaAnalizada}${rivalAnalizado ? ` · ${nombreCorto(rivalAnalizado)}` : ""} · ` : ""}Acción a acción · ${accionesLista.length === 1 ? "la acción" : `las ${accionesLista.length}`} con su vídeo`,
+                        titulo: `${listaDeLaMarca && etiquetaAnalizada ? `El último partido · ${etiquetaAnalizada}${rivalAnalizado ? ` · ${nombreCorto(rivalAnalizado)}` : ""} · ` : ""}Acción a acción · ${accionesLista.length === 1 ? "la acción" : `las ${accionesLista.length}`}${(() => {
+                          /* 14/12/2026 (jueces, segunda vuelta): «con su vídeo» sólo si lo tienen; si no, no se promete. */
+                          const conVideo = accionesLista.filter((a) => a.clave && enlacesVistos.has(a.clave)).length;
+                          return conVideo === 0 ? "" : conVideo === accionesLista.length ? " con su vídeo" : ` · ${conVideo} con su vídeo`;
+                        })()}`,
                         nodo: (
                           <>
                             <AccionesDelPartido

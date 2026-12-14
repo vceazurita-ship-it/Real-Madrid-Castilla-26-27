@@ -539,21 +539,33 @@ export function RepositorioCultura({
               />
             )}
 
-            {antesDeLaVista}
-
+            {/* 14/12/2026 (marketing, 2.ª vuelta): el documento, justo bajo Proyectar y
+                Exportar (antes iba al final, tras el gráfico) y con la portada en miniatura. */}
             <div id="vista-previa-cultura" className="scroll-mt-24">
             {!(verDocumento || previa || (enlazaUrl && desdeAncla >= 0)) ? (
               <button
                 type="button"
                 onClick={() => setVerDocumento(true)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-sm font-semibold text-white/85 transition hover:border-[#C8A96B]/50 hover:text-white"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left text-sm font-semibold text-white/85 transition hover:border-[#C8A96B]/50 hover:text-white sm:px-4"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Layers size={16} aria-hidden />
-                  Ver el documento
-                  <span className="font-normal text-white/55">· {totalHojas} diapositivas</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  {aLaVista.diapositivas[0] ? (
+                    <span aria-hidden className="pointer-events-none block w-24 shrink-0 overflow-hidden rounded-md border border-white/10 sm:w-32">
+                      <Escalado ancho={SLIDE_W} alto={SLIDE_H}>
+                        <HojaCultura documento={aLaVista} hoja={aLaVista.diapositivas[0]} />
+                      </Escalado>
+                    </span>
+                  ) : (
+                    <Layers size={16} aria-hidden />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block">Ver el documento</span>
+                    <span className="block text-[13px] font-normal text-white/60">
+                      {totalHojas} diapositivas · cada una se abre a pantalla completa
+                    </span>
+                  </span>
                 </span>
-                <ChevronRight size={16} aria-hidden />
+                <ChevronRight size={16} aria-hidden className="shrink-0" />
               </button>
             ) : (
             <Panel
@@ -670,6 +682,8 @@ export function RepositorioCultura({
             </Panel>
             )}
             </div>
+
+            {antesDeLaVista}
 
             {visor !== null && visor < totalHojas && (
               <VisorCultura

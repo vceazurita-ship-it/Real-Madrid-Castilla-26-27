@@ -215,7 +215,8 @@ export function DiaConectado({
 
             return (
               <li key={`${p.codigo}-${k}`} className={`min-w-0 rounded-lg border border-white/[0.06] px-2.5 py-1.5 ${quitada ? "opacity-70" : ""}`}>
-                <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                {/* 14/12/2026 (2.ª vuelta, marketing): en /microcycles (sólo lectura) la tarea a 14 px y su detalle a 13 px; a 11-12 px no se leía. */}
+                <p className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${soloLectura ? "text-[14px]" : "text-[12px]"}`}>
                   <span className="font-semibold text-[#C8A96B]">{p.codigo}</span>
                   {/* 07/11/2026: el título es el nombre de la sesión (lo que se hizo) y el del plan va de nota debajo. */}
                   <span className={`min-w-0 truncate text-white/80 ${quitada ? "line-through decoration-white/30" : ""}`}>{(soloLectura ? sinGritos : (s: string) => s)(nombreVisible(otroNombre, t?.nombre, p.tipo, p.contenidoPrincipal, p.formato) || "Tarea sin nombre")}</span>
@@ -229,7 +230,7 @@ export function DiaConectado({
                   {eq && eq.comodines.length ? <span className="text-[11px] text-white/50" title={eq.comodines.join(", ")}>+{eq.comodines.length} {eq.comodines.length === 1 ? "comodín" : "comodines"}</span> : null}
                 </p>
                 {soloLectura && (p.tiempo > 0 || p.contenidoPrincipal || p.formato) ? (
-                  <p className="min-w-0 text-[11px] text-white/55">
+                  <p className="min-w-0 text-[13px] text-white/60">
                     {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal].filter(Boolean).join(" · ")}
                   </p>
                 ) : null}
@@ -243,19 +244,44 @@ export function DiaConectado({
                 ))}
                 {/* 17/11/2026 (jueces): la tarea medida lleva a sus clips del análisis de entrenamiento de ese día. */}
                 {/* 14/12/2026 (jueces de marketing): cada tarea, a un toque de sus equipos (los jugadores de cada uno) y de sus clips. */}
-                {soloLectura && (suyos.length > 0 || colocados.length > 0) && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? (
+                {/* 14/12/2026 (2.ª vuelta): también a su análisis del entreno cuando el día lo tiene, aunque esta tarea no tenga objetivo medido. */}
+                {soloLectura && (suyos.length > 0 || colocados.length > 0 || analizado) && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? (
                   <span className="mt-0.5 flex flex-wrap gap-x-3">
                     {colocados.length > 0 ? (
-                      <Link href={enlaceSesion(fecha)} className="inline-block text-[11px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline" title={colocados.map((e) => `${e.nombre}: ${e.jugadores.join(", ")}`).join(" · ")}>
+                      <Link href={enlaceSesion(fecha)} className="inline-block text-[12px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline" title={colocados.map((e) => `${e.nombre}: ${e.jugadores.join(", ")}`).join(" · ")}>
                         Ver sus equipos →
                       </Link>
                     ) : null}
-                    {suyos.length > 0 ? (
-                      <Link href={enlaceAnalisis(fecha)} className="inline-block text-[11px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
-                        Ver sus clips →
+                    {suyos.length > 0 || analizado ? (
+                      <Link href={enlaceAnalisis(fecha)} className="inline-block text-[12px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+                        {suyos.length > 0 ? "Ver sus clips →" : "Su análisis del entreno →"}
                       </Link>
                     ) : null}
                   </span>
+                ) : null}
+                {/* 14/12/2026 (2.ª vuelta, marketing): los jugadores de cada equipo, cada uno a su ficha. Plegado para no alargar el día. */}
+                {soloLectura && colocados.length > 0 ? (
+                  <details className="mt-0.5 min-w-0">
+                    <summary className="cursor-pointer text-[12px] text-white/60">
+                      Sus jugadores ({colocados.reduce((n, e) => n + e.jugadores.length, 0)})
+                    </summary>
+                    <div className="mt-1 space-y-0.5">
+                      {colocados.map((e) => (
+                        <p key={`j-${e.nombre}-${e.color}`} className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-white/70">
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20" style={{ background: e.color }} aria-hidden />
+                          <span className="font-semibold">{e.nombre}:</span>
+                          {e.jugadores.map((n, i) => (
+                            <span key={`${n}-${i}`}>
+                              <Link href={`/individual?nombre=${encodeURIComponent(n)}`} className="underline-offset-2 hover:text-[#C8A96B] hover:underline">
+                                {n}
+                              </Link>
+                              {i < e.jugadores.length - 1 ? "," : ""}
+                            </span>
+                          ))}
+                        </p>
+                      ))}
+                    </div>
+                  </details>
                 ) : null}
               </li>
             );

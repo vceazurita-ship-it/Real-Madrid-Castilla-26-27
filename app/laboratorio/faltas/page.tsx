@@ -1042,12 +1042,26 @@ export default function FaltasPage() {
               const n = partidosEnOrden.length;
               const cometidas = partidosEnOrden.reduce((s, p) => s + p.faltas.filter((f) => f.lado !== "ofensivo").length, 0) / n;
               const recibidas = partidosEnOrden.reduce((s, p) => s + p.faltas.filter((f) => f.lado === "ofensivo").length, 0) / n;
+              /* 14/12/2026 (jueces, segunda vuelta): una sola franja de contexto con dos cifras grandes, el partido y la temporada, cada una con su base debajo. */
+              const cometidasJ = partido.faltas.filter((f) => f.lado !== "ofensivo").length;
+              const recibidasJ = partido.faltas.filter((f) => f.lado === "ofensivo").length;
               return (
-                <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-[14px] leading-snug text-white/80">
-                  <b className="font-semibold text-white/90">{`Temporada, ${n} partidos:`}</b>{" "}
-                  {`${decimal(cometidas)} faltas cometidas y ${decimal(recibidas)} recibidas por partido`}
-                  <span className="text-white/65">{` · en la ${jornadaCorta(partido.jornada)}, ${partido.faltas.filter((f) => f.lado !== "ofensivo").length} y ${partido.faltas.filter((f) => f.lado === "ofensivo").length}`}</span>
-                </p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-[#C8A96B]/30 bg-white/[0.03] px-4 py-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Este partido · {jornadaCorta(partido.jornada)}</p>
+                    <p className="mt-0.5 text-2xl font-black tabular-nums text-white">
+                      {cometidasJ} <span className="text-[13px] font-semibold text-white/60">cometidas</span> · {recibidasJ} <span className="text-[13px] font-semibold text-white/60">recibidas</span>
+                    </p>
+                    <p className="text-[11px] text-white/50">{cometidasJ + recibidasJ} faltas en el partido{cometidasJ + recibidasJ < 15 ? " · tendencia, pocos casos" : ""}</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Temporada · por partido</p>
+                    <p className="mt-0.5 text-2xl font-black tabular-nums text-white">
+                      {decimal(cometidas)} <span className="text-[13px] font-semibold text-white/60">cometidas</span> · {decimal(recibidas)} <span className="text-[13px] font-semibold text-white/60">recibidas</span>
+                    </p>
+                    <p className="text-[11px] text-white/50">{n} partidos, vídeo etiquetado y, donde falta, Opta</p>
+                  </div>
+                </div>
               );
             })() : null}
 
@@ -1117,14 +1131,29 @@ export default function FaltasPage() {
             )}
 
             {enVisual && bloqueCampo}
+            {/* 14/12/2026 (jueces, móvil): en el teléfono los puntos son pequeños; la lista de faltas, con su vídeo, a un toque. */}
+            {enVisual && partido ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setVista("lista");
+                  setVistaPantalla("detalle");
+                }}
+                className="mt-3 w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2.5 text-left text-sm font-semibold text-white/85 transition hover:border-[#C8A96B]/40 sm:hidden"
+              >
+                Ver las {partido.faltas.length} faltas en lista, con su vídeo →
+              </button>
+            ) : null}
             {/* 10/12/2026 (jueces, marketing): «Sin alarma esta semana», en una línea bajo el mapa (como en robos y pérdidas); antes iba al final, dentro de las barras. */}
             {enVisual && comparativa && queHacemos && !queHacemos.alarma ? (
               <p className="mt-4 text-[13px] leading-snug text-white/65">
-                <span className="font-semibold text-white/80">{queHacemos.rotulo}: </span>
+                {/* 14/12/2026 (jueces): que se lea que es el partido frente a los anteriores; lo de abajo es la temporada frente al rival. */}
+                <span className="font-semibold text-white/80">{partido ? `${jornadaCorta(partido.jornada)} frente a los anteriores · ` : ""}{queHacemos.rotulo}: </span>
                 {queHacemos.titular}. {verEntrenar ? queHacemos.lineas.join(" ") : queHacemos.lineas.join(" ").replace(" Sin tarea nueva; se vigila en el próximo partido.", "").replace("Sin tarea nueva; se vigila en el próximo partido.", "")}
               </p>
             ) : null}
             {/* 22/11/2026: el Castilla frente al rival o rivales que se elijan (Opta). */}
+            {enVisual ? <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">Otra pregunta: la temporada frente al rival (Opta), no este partido</p> : null}
             {enVisual && <FrenteAlRival area="faltas" rivalPartido={partido?.rival ?? ""} className="mt-5" radarPlegado />}
             {/* 05/12/2026 (jueces, marketing): la cifra que no se explicaba, en una línea. */}
             {enVisual ? (
@@ -1227,8 +1256,13 @@ export default function FaltasPage() {
               */}
               {enVisual ? (
                 /* 17/11/2026 (ronda 19, análisis y marketing): en Visual, barras con la raya de la media y el rango; el método, una vez al pie. La tabla, en Detalle. */
+                /* 14/12/2026 (jueces, segunda vuelta): plegadas (la línea de arriba ya da la conclusión) y sin las filas de estilo, que se quedan en Detalle. */
+                <details className="group mt-4 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2">
+                  <summary className="dedo-44 cursor-pointer list-none text-[13px] font-semibold text-white/80 hover:text-white">
+                    {partido ? jornadaCorta(partido.jornada) : "Este partido"} frente a los {comparativa.anteriores} anteriores, cifra a cifra <span className="text-white/45 group-open:hidden">▾ ver</span><span className="hidden text-white/45 group-open:inline">▴ plegar</span>
+                  </summary>
                 <BarrasFrenteAMedia
-                  metricas={comparativa.metricas.filter((m) => !escasa(m)).map((m) => (m.formato ? m : { ...m, formato: numeroCorto }))}
+                  metricas={comparativa.metricas.filter((m) => !escasa(m) && m.mejorAlto != null).map((m) => (m.formato ? m : { ...m, formato: numeroCorto }))}
                   anteriores={comparativa.anteriores}
                   titulo={`${partido ? jornadaCorta(partido.jornada) : "Este partido"}${partidoDeOpta ? " (Opta)" : ""} frente a los anteriores`}
                   tendencia={partidoDeOpta}
@@ -1242,10 +1276,12 @@ export default function FaltasPage() {
                           .map((m) => `${m.nombre.toLowerCase()}, ${m.actual ?? 0}${m.media !== null ? ` (media ${decimal(m.media)})` : ""}`)
                           .join("; ")}.`
                       : "",
+                    comparativa.metricas.some((m) => !escasa(m) && m.mejorAlto == null) ? "Las de estilo, sin veredicto, en Detalle." : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
                 />
+                </details>
               ) : (
               <ComparativaPartido
                 partido={comparativa.partido}

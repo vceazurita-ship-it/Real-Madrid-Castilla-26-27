@@ -74,6 +74,7 @@ export function ConclusionPlegada({
     ...frases.filter((f) => f !== orden),
   ];
   const tendencia = Boolean(orden && /^Qué entrenamos[^:]*tendencia/i.test(orden));
+  /* 14/12/2026 (jueces, segunda vuelta, análisis): las lecturas que abren con «Tendencia» (poca muestra) van atenuadas. */
   const etiqueta = "inline-block min-w-[7.5rem] font-semibold text-white/90 max-sm:block max-sm:min-w-0";
 
   if (!titular && !frases.length) return null;
@@ -122,7 +123,7 @@ export function ConclusionPlegada({
       {resto.length && aLaVista > 0 ? (
         <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-[13px] leading-snug text-white/80 md:grid-cols-2">
           {resto.slice(0, aLaVista).map((frase) => (
-            <li key={frase} className="flex min-w-0 gap-2">
+            <li key={frase} className={`flex min-w-0 gap-2 ${/^Tendencia\b/.test(frase) ? "opacity-70" : ""}`}>
               <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[#C8A96B]" aria-hidden />
               <span className="min-w-0">{frase}</span>
             </li>
@@ -143,7 +144,7 @@ export function ConclusionPlegada({
           {abierto ? (
             <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-[13px] leading-snug text-white/80 md:grid-cols-2">
               {resto.slice(aLaVista).map((frase) => (
-                <li key={frase} className="flex min-w-0 gap-2">
+                <li key={frase} className={`flex min-w-0 gap-2 ${/^Tendencia\b/.test(frase) ? "opacity-70" : ""}`}>
                   <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[#C8A96B]" aria-hidden />
                   <span className="min-w-0">{frase}</span>
                 </li>

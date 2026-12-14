@@ -57,6 +57,8 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   /* 29/11/2026 (marketing: «un muro de texto»): la lista cronológica, plegada hasta que se pide o se reproduce. */
   const [verLista, setVerLista] = useState(false);
   const [verMatriz, setVerMatriz] = useState(false);
+  /* 14/12/2026 (2.ª vuelta, marketing): el párrafo del tramo, en una línea; el resto, al tocar «?». */
+  const [verTramo, setVerTramo] = useState(false);
   /* 29/11/2026 (análisis): las 5 secuencias más recientes y «ver todas». */
   const [todasSec, setTodasSec] = useState(false);
   const [lado, setLado] = useState<Lado>(p.nuestro ?? "L");
@@ -231,8 +233,16 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
       titulo="Pases"
       detalle={
         <>
-          <b style={{ color: S.oro }}>Tramo: {nombreTramo}</b> {bloqueRep != null ? "(desde el aviso de dominio estéril; «Sólo el …» lo quita)" : "(el de «Mirar», arriba)"}. Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto: aquí, <b style={{ color: S.texto }}>último cuarto</b> = los 26 m finales; «Lo que pasó» y Duelos cuentan el <b style={{ color: S.texto }}>último tercio</b> (los 35 m finales). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
-          <span style={{ color: rojo }}>{rojo === ROJO ? "en rojo" : "en naranja"}</span>, fallado (las dos con flecha). Ataca siempre hacia la derecha.
+          <b style={{ color: S.oro }}>Tramo: {nombreTramo}</b> · <b style={{ color: S.texto }}>último cuarto</b> = los 26 m finales · ataca hacia la derecha{" "}
+          <button type="button" onClick={() => setVerTramo((v) => !v)} aria-expanded={verTramo} aria-label="Más sobre cómo se lee" className="ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-[12px] font-bold" style={{ border: `1px solid ${S.borde}`, color: S.suave }}>
+            ?
+          </button>
+          {verTramo && (
+            <span className="block">
+              {bloqueRep != null ? "El tramo viene del aviso de dominio estéril; «Sólo el …» lo quita." : "El tramo es el de «Mirar», arriba."} Mapa, matriz de quién pasa a quién, el reproductor pase a pase y las secuencias que llegan al último cuarto. «Lo que pasó» y Duelos cuentan el <b style={{ color: S.texto }}>último tercio</b> (los 35 m finales). <span style={{ color: S.texto }}>Línea llena</span>, completado;{" "}
+              <span style={{ color: rojo }}>{rojo === ROJO ? "en rojo" : "en naranja"}</span>, fallado (las dos con flecha).
+            </span>
+          )}
         </>
       }
       derecha={

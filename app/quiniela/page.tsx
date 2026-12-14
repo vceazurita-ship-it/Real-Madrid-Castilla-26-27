@@ -1012,7 +1012,8 @@ function Quiniela() {
             {hayRanking && (
             <div className="mt-5">
               <Panel
-                title="Ranking de acierto · toda la temporada"
+                /* 14/12/2026 (marketing, 2.ª vuelta): la base de la temporada en el título. */
+                title={`Ranking de acierto · toda la temporada${maxJugados > 0 ? ` · ${maxJugados} ${maxJugados === 1 ? "partido" : "partidos"}` : ""}`}
                 /* La regla va una sola vez, al pie de la tabla (11/11/2026, marketing). */
                 subtitle={
                   /* 07/12/2026 (jueces): la fuente de los resultados y su hora, a la vista. */
@@ -1133,7 +1134,8 @@ function Quiniela() {
                               </tr>
                             )}
                             <tr
-                              className={`border-t border-white/[0.06] ${
+                              id={`ranking-${fila.slug}`}
+                              className={`scroll-mt-24 border-t border-white/[0.06] ${
                                 lider ? "bg-[#C8A96B]/[0.07]" : ""
                               }`}
                             >
@@ -1618,6 +1620,8 @@ function Quiniela() {
                 faltan={faltanQuiniela}
                 verCaritas={verCaritas}
                 onVerCaritas={() => setVerCaritas((v) => !v)}
+                /* 14/12/2026 (marketing, 2.ª vuelta): sin sesión, un solo «Entrar», junto al plazo. */
+                apostar={!yo && !plazo.cerrada ? { href: "#acceso-quiniela", texto: "Entrar" } : undefined}
               >
                 {panelQuienJuega}
               </EstadoJornada>
@@ -1629,9 +1633,9 @@ function Quiniela() {
                 empuje hacia abajo. Con la jornada cerrada el acceso baja al
                 final (lo que se quiere ver es el resumen y el reparto). */}
             {vista === "jornada" && !plazo.cerrada && (
-              <div id={yo ? undefined : "acceso-quiniela"} className={yo || quiereEntrar || !plazo.ultimasHoras ? "mt-5 scroll-mt-24" : "scroll-mt-24"}>
-                {/* Sin el botón de la tarjeta de cierre (fuera de las últimas horas), la franja sigue siendo la entrada. */}
-                {yo || quiereEntrar || !plazo.ultimasHoras ? (
+              <div id={yo ? undefined : "acceso-quiniela"} className={yo || quiereEntrar ? "mt-5 scroll-mt-24" : "scroll-mt-24"}>
+                {/* 14/12/2026: el «Entrar» va en la franja del plazo; la de acceso sólo sale al pulsarlo (o con sesión). */}
+                {yo || quiereEntrar ? (
                   <Acceso
                     compacto
                     abierto={quiereEntrar && !yo}
@@ -2140,13 +2144,12 @@ function Quiniela() {
                 };
                 const lider = tabla.find((fila) => fila.total.jugados > 0 && !pocasApuestas(fila));
                 const puestoLider = lider ? tablaBloque.findIndex((fila) => fila.slug === lider.slug) : -1;
-                const maxPct = Math.max(1, ...tablaBloque.map((fila) => fila.porcentaje));
 
                 return (
               <Panel
-                title="La comida · los dos primeros comen invitados"
+                title={`La comida · jornadas ${bloque.desde} a ${bloque.hasta}${base ? ` · ${base} ${base === 1 ? "partido" : "partidos"}` : ""}`}
                 /* 14/12/2026 (marketing): la base del bloque, en la cabecera y no sólo al pie. */
-                subtitle={`Sólo este bloque, no la temporada: jornadas ${bloque.desde} a ${bloque.hasta}${base ? ` · sobre ${base} ${base === 1 ? "partido jugado" : "partidos jugados"}` : ""}${cerrado ? " · bloque cerrado" : ""}`}
+                subtitle={`Los dos primeros comen invitados · cuenta sólo este bloque, no la temporada${cerrado ? " · bloque cerrado" : ""}`}
                 icon={UtensilsCrossed}
                 action={
                   <button
@@ -2241,14 +2244,21 @@ function Quiniela() {
                         >
                           <span className="text-right text-[12px] font-semibold tabular-nums text-white/55">{indice + 1}</span>
                           <Avatar slug={fila.slug} lado={22} />
-                          <span className={`truncate text-[13px] ${fila.invitado ? "font-semibold text-[#C8A96B]" : "text-white/85"}`}>
+                          {/* 14/12/2026 (marketing, 2.ª vuelta): el nombre lleva a su fila del ranking. */}
+                          <a
+                            href={`#ranking-${fila.slug}`}
+                            title={`${persona.nombre} en el ranking de la temporada`}
+                            className={`truncate text-[13px] underline decoration-white/20 underline-offset-2 hover:decoration-current ${fila.invitado ? "font-semibold text-[#C8A96B]" : "text-white/85"}`}
+                          >
                             {nombreCorto(persona)}
-                          </span>
-                          <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
+                          </a>
+                          {/* Barra de 0 a 100 %, como el acierto del ranking; la raya marca el 50 %. */}
+                          <span aria-hidden className="relative h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
                             <span
                               className={`block h-full rounded-full ${fila.invitado ? "bg-[#C8A96B]" : "bg-white/25"}`}
-                              style={{ width: `${(fila.porcentaje / maxPct) * 100}%` }}
+                              style={{ width: `${Math.max(0, Math.min(100, fila.porcentaje))}%` }}
                             />
+                            <span className="absolute inset-y-0 left-1/2 w-px bg-white/25" />
                           </span>
                           <span className="whitespace-nowrap text-right text-[13px] tabular-nums text-white/75">
                             {fila.jugados > 0 ? `${fila.aciertos}/${fila.jugados} · ${fila.porcentaje.toFixed(0)} %` : ""}
@@ -2258,7 +2268,12 @@ function Quiniela() {
                       );
                   };
 
-                  return <ol className="space-y-1.5">{tablaBloque.map((f, i) => pintaFila(f, i))}</ol>;
+                  return (
+                    <>
+                      <p className="mb-1.5 text-right text-[11.5px] text-white/50">Acierto del bloque · barra de 0 a 100 % (raya en el 50 %)</p>
+                      <ol className="space-y-1.5">{tablaBloque.map((f, i) => pintaFila(f, i))}</ol>
+                    </>
+                  );
                 })()}
 
                 {base > 0 ? (

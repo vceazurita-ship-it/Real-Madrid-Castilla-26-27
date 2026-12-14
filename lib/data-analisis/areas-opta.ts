@@ -26,6 +26,8 @@ export const AREAS_OPTA = [
   "radiografia",
   /* 07/12/2026: posesión por zona y secuencias de pase de cualquier equipo, con los partidos que se elijan. */
   "posesion",
+  /* 14/12/2026: acciones por fase y en qué terminan, equipo a equipo (opta:fases-liga). */
+  "fasesLiga",
 ] as const;
 export type AreaOpta = (typeof AREAS_OPTA)[number];
 

@@ -428,6 +428,8 @@ const AREAS: { key: Area; label: string; icono: typeof History; pregunta: string
   { key: "penaltis", label: "Penaltis", icono: CircleDot, pregunta: "¿Dónde se tiran los penaltis, quién los mete y quién los para?" },
   /* 07/12/2026: posesión por zona y secuencias de pase, de cualquier equipo y con los partidos que se elijan (components/data/PosesionSecuencias.tsx). */
   { key: "posesion", label: "Posesión por zonas", icono: LayoutGrid, pregunta: "¿Dónde tiene el balón un equipo y cómo son sus posesiones, zona a zona?" },
+  /* 14/12/2026 (el analista): acciones por fase y en qué terminan, de los equipos de la liga (components/data/FasesLiga.tsx). */
+  { key: "fasesLiga", label: "Acciones por fase", icono: Activity, pregunta: "¿Cuántas acciones tiene cada equipo en cada fase del juego y en qué terminan?" },
 ];
 
 /*
@@ -528,6 +530,7 @@ const LECTURAS: Partial<Record<Area, { area: Area; label: string }[]>> = {
   estilos: [
     { area: "estilos", label: "Estilos de juego" },
     { area: "huella", label: "Huella táctica" },
+    { area: "fasesLiga", label: "Acciones por fase" },
   ],
   talento: [
     { area: "talento", label: "Talento y goles" },

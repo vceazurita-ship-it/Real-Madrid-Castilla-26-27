@@ -399,8 +399,18 @@ export default function ApuestasPage() {
   const loVivo = loVivoTodo.filter(enParada);
   const resto = vivas.filter((a) => !esViva(a));
   const grupos = agrupa(resto.filter(pasaFiltro).filter(enParada), hoy);
-  const primerGrupo = agrupa(resto, hoy)[0]?.clave;
-  const abiertos = abiertosElegidos ?? new Set(primerGrupo ? [primerGrupo] : []);
+  const gruposTodos = agrupa(resto, hoy);
+  const primerGrupo = gruposTodos[0]?.clave;
+  /*
+  | 14/12/2026 (marketing, 2.ª vuelta): también abierto el bloque que más
+  | apuestas junta (hoy «Fin de liga», 13 de 19): plegado eran sólo barras;
+  | abierto, cada apuesta con su titular y su reparto, como el primero.
+  */
+  const grupoMayor = gruposTodos.reduce<(typeof gruposTodos)[number] | null>(
+    (mayor, g) => (g.apuestas.length >= 3 && (!mayor || g.apuestas.length > mayor.apuestas.length) ? g : mayor),
+    null,
+  )?.clave;
+  const abiertos = abiertosElegidos ?? new Set([primerGrupo, grupoMayor].filter((c): c is string => Boolean(c)));
 
   /* La línea de tiempo va con TODAS las vivas, sin el filtro. */
   const sinContrario = resto.filter((a) => bandos(a).contra.length === 0).length;
@@ -514,6 +524,7 @@ export default function ApuestasPage() {
       pide={pide}
       plantilla={plantilla}
       rivales={rivales}
+      onEntrar={sesion.yo || sesion.cargando ? undefined : abreAcceso}
       {...extra}
     />
   );
@@ -589,7 +600,7 @@ export default function ApuestasPage() {
             {estado === "listo" && doc.apuestas.length > 0 && !sesion.cargando && !sesion.yo && (
               <details open={primeraVez || undefined} className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
-                  <span className="font-semibold text-white/90">Cómo funciona:</span> uno lanza la apuesta, los demás apuestan a favor o en contra y el día señalado se da el veredicto.
+                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.
                 </summary>
                 <div className="mb-2 mt-1">{pasos}</div>
               </details>
@@ -941,7 +952,7 @@ export default function ApuestasPage() {
             {estado === "listo" && doc.apuestas.length > 0 && sesion.yo && (
               <details open={primeraVez || undefined} className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
                 <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
-                  <span className="font-semibold text-white/90">Cómo funciona:</span> uno lanza la apuesta, los demás apuestan a favor o en contra y el día señalado se da el veredicto.
+                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.
                 </summary>
                 <div className="mb-2 mt-1">{pasos}</div>
               </details>
@@ -1331,7 +1342,10 @@ function Tarjeta({
   desplegada = false,
   sello,
   sinEquipo = "",
+  onEntrar,
 }: {
+  /** Sin sesión: abre el acceso (14/12/2026, marketing: la acción a la vista en cada tarjeta). */
+  onEntrar?: () => void;
   apuesta: Apuesta;
   plantilla?: Player[];
   /** Las filas de la hoja RIVALES: dan el ID con el que abre el plan. */
@@ -1513,6 +1527,17 @@ function Tarjeta({
         </div>
       )}
 
+      {/* 14/12/2026 (marketing, 2.ª vuelta): sin sesión, la acción también a la vista: entrar para apostar o para dar el veredicto. */}
+      {!yo && onEntrar && (estado === "abierta" || estado === "a-comprobar") && (
+        <button
+          type="button"
+          onClick={onEntrar}
+          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[13px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/20 sm:w-fit"
+        >
+          <KeyRound size={14} aria-hidden /> {estado === "abierta" ? "Entrar para apostar" : "Entrar para dar el veredicto"}
+        </button>
+      )}
+
       {/* Al abrir: quién la lanzó, qué se juega, quién va a cada lado y quién falta. */}
       {abierta && (
         <div className="space-y-2.5 border-t border-white/[0.06] pt-2.5 text-[13px]">
@@ -1570,7 +1595,7 @@ function Tarjeta({
       ) : estado === "a-comprobar" ? (
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
           {puedoResolver ? (
-            <span className="text-[12px] text-white/60">¿Qué ha pasado?</span>
+            <span className="text-[12px] font-semibold text-white/75">Dar el veredicto: ¿qué ha pasado?</span>
           ) : (
             <span className="text-[12px] text-white/60">Espera veredicto</span>
           )}

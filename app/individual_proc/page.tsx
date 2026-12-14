@@ -903,6 +903,18 @@ export default function DashboardSeguimiento() {
   const diaDeSemana = ((hoy.getDay() + 6) % 7) + 1;
   /* Fecha LOCAL (08/11/2026): con toISOString, entre las 00:00 y las 02:00 de un lunes aún era domingo en UTC y la semana en curso salía como la anterior. */
   const semanaDeHoy = `S${getSeasonWeek(`${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`)}`;
+  /* 14/12/2026 (2.ª vuelta, análisis: «la semana del 7 dic, con 1 registro, sigue
+     dibujada junto a las completas»): los registros se apuntan con días de
+     retraso. La semana «abierta» es la de hoy (también el domingo) y, el lunes
+     y el martes, si la de hoy aún no tiene registros, la que acaba de cerrar.
+     La abierta va aparte del gráfico y fuera de la media. */
+  const semanaAnterior = (() => {
+    const d = new Date(hoy);
+    d.setDate(d.getDate() - 7);
+    return `S${getSeasonWeek(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)}`;
+  })();
+  const semanaAbierta = weeklyData.some((w) => w.week === semanaDeHoy) ? semanaDeHoy : diaDeSemana <= 2 ? semanaAnterior : semanaDeHoy;
+  const abiertaEsLaDeHoy = semanaAbierta === semanaDeHoy;
 
   /* 08/11/2026 (jueces): la media sólo con semanas completas; la que va en
      curso se pinta, pero no entra en la media. */
@@ -912,7 +924,7 @@ export default function DashboardSeguimiento() {
   const semanaDeInicio = `S${getSeasonWeek(`${primerDia}T12:00:00`)}`;
   const inicioEnLunes = new Date(`${primerDia}T12:00:00`).getDay() === 1;
   const semanasCerradas = weeklyData.filter(
-    (w) => !(w.week === semanaDeHoy && diaDeSemana < 7) && (inicioEnLunes || w.week !== semanaDeInicio),
+    (w) => w.week !== semanaAbierta && (inicioEnLunes || w.week !== semanaDeInicio),
   );
   const weeklyMean = semanasCerradas.length
     ? +(
@@ -948,13 +960,13 @@ export default function DashboardSeguimiento() {
   const weeklyDelta = useMemo(() => {
     if (weeklyData.length < 3) return null;
     /* La última semana va a medias: se compara la anterior con la otra. */
-    if (weeklyData[weeklyData.length - 1].week === semanaDeHoy && diaDeSemana < 7) return null;
+    if (weeklyData[weeklyData.length - 1].week === semanaAbierta) return null;
 
     const last = weeklyData[weeklyData.length - 1].value;
     const prev = weeklyData[weeklyData.length - 2].value;
 
     return last - prev;
-  }, [weeklyData, semanaDeHoy, diaDeSemana]);
+  }, [weeklyData, semanaAbierta]);
 
   const monthlyData = useMemo(() => {
     const map: Record<number, number> = {};
@@ -1069,6 +1081,8 @@ export default function DashboardSeguimiento() {
       icon: LucideIcon;
       tone: string;
       text: string;
+      /** 14/12/2026: para sacar de «Lecturas del periodo» las que ya dice un gráfico. */
+      clave?: "momento" | "objetivo";
       jugadores?: { id: string; nombre: string; detalle: string }[];
       /** 27/11/2026 (marketing, ronda 10): los jugadores, en su propia tarjeta con título. */
       tituloJugadores?: string;
@@ -1114,6 +1128,7 @@ export default function DashboardSeguimiento() {
       out.push({
         icon: Clock,
         tone: "text-violet-400",
+        clave: "momento",
         text: `El momento preferente de intervención es ${momentData[0].name.toLowerCase()} (${cm(momentData[0].percentage)} %).`,
       });
     }
@@ -1214,16 +1229,21 @@ export default function DashboardSeguimiento() {
         })
         /* 20/11/2026 (ronda 4, juez de fútbol): sin los que ya nombra el aviso
            de arriba (sin seguimiento en 14 días): salían dos veces. */
-        .filter((x) => x.falta && !(aCero.length > 0 && aCeroIds.has(x.p.id)))
+        /* 14/12/2026 (2.ª vuelta, análisis): si todos los que faltan ya están en el
+           aviso de arriba, se nombran igual (con su enlace): si no, la lectura no
+           llevaba a nadie. */
+        .filter((x, _i, todos) => x.falta && (!(aCero.length > 0 && aCeroIds.has(x.p.id)) || !todos.some((y) => y.falta && !aCeroIds.has(y.p.id))))
         .map((x) => ({ id: x.p.id, nombre: nombreVisible(x.p.nombre), /* 17/11/2026 (ronda 20): la etiqueta dice su base: «0 de 1 · su único registro». */
         /* 27/11/2026 (fútbol y marketing, ronda 9): «Todos: 0 de 3» no se entendía; la etiqueta dice qué cuenta. */
         detalle: x.ultimos.length === 1
           ? `su único registro, sin objetivo ${menor.name.toLowerCase()}`
           : `ninguno de sus ${x.ultimos.length} últimos registros con objetivo ${menor.name.toLowerCase()}` }));
 
+      const repetidos = sinObjetivo.filter((x) => aCeroIds.has(x.id)).length;
       out.push({
         icon: Target,
         tone: "text-sky-400",
+        clave: "objetivo",
         /* 27/11/2026 (marketing, ronda 10): una frase; los jugadores, en su tarjeta. */
         text: `${menor.name} sólo aparece en el ${cm(menor.percentage)} % de los seguimientos, frente al ${cm(mayor.percentage)} % de ${mayor.name.toLowerCase()}: en el próximo registro de cada jugador, anota también un objetivo ${menor.name.toLowerCase()}.`,
         jugadores: sinObjetivo.length ? sinObjetivo : undefined,
@@ -1231,7 +1251,7 @@ export default function DashboardSeguimiento() {
           ? `${sinObjetivo.length} ${sinObjetivo.length === 1 ? "jugador" : "jugadores"} sin objetivo ${menor.name.toLowerCase()} en sus últimos registros`
           : undefined,
         baseJugadores: sinObjetivo.length
-          ? `hasta sus 3 últimos registros${aCero.length > 0 ? ` · sin contar a los ${aCero.length} sin seguimiento del aviso de arriba` : ""}`
+          ? `hasta sus 3 últimos registros${repetidos > 0 ? " · también están en el aviso de arriba" : aCero.length > 0 ? ` · sin contar a los ${aCero.length} sin seguimiento del aviso de arriba` : ""}`
           : undefined,
       });
     }
@@ -1251,7 +1271,11 @@ export default function DashboardSeguimiento() {
     filteredTracking,
   ]);
 
-  const lecturasDelResumen = insights.filter((i, idx) => !(idx === 0 && i.jugadores && i.jugadores.length > 0));
+  /* 14/12/2026 (2.ª vuelta, marketing: «las cuatro lecturas repiten las barras»): fuera
+     la del momento (la dice la tabla estrategia × momento) y la de los objetivos, que
+     pasa al texto de «Foco de los objetivos», con sus jugadores enlazados. */
+  const lecturasDelResumen = insights.filter((i, idx) => !(idx === 0 && i.jugadores && i.jugadores.length > 0) && !i.clave);
+  const lecturaObjetivo = insights.find((i) => i.clave === "objetivo") ?? null;
 
   /* ---------------- filter options ---------------- */
 
@@ -1410,8 +1434,8 @@ export default function DashboardSeguimiento() {
                       weeklyData.length < 3
                         ? "Seguimientos por semana"
                         : `Media de ${cm(weeklyMean)} seguimientos por semana completa (raya), de lunes a domingo · oro, individuales; gris, grupales${
-                            weeklyData[weeklyData.length - 1]?.week === semanaDeHoy && diaDeSemana < 7
-                              ? ` · la última va en curso, día ${diaDeSemana} de 7`
+                            weeklyData[weeklyData.length - 1]?.week === semanaAbierta
+                              ? abiertaEsLaDeHoy ? ` · la de esta semana va aparte, día ${diaDeSemana} de 7` : " · la que acaba de cerrar va aparte: aún se apuntan registros"
                               : ""
                           } · pulsa una barra para filtrar`
                     }
@@ -1423,14 +1447,14 @@ export default function DashboardSeguimiento() {
                       <div className="space-y-3 py-4">
                         {weeklyData.map((w) => {
                           const maximo = Math.max(...weeklyData.map((x) => x.value), 1);
-                          const enCurso = w.week === semanaDeHoy && diaDeSemana < 7;
+                          const enCurso = w.week === semanaAbierta;
 
                           return (
                             <div key={w.week}>
                               <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
                                 <span className="text-white/75">
                                   Semana {w.desde}
-                                  {enCurso ? ` · en curso, día ${diaDeSemana} de 7` : ""}
+                                  {enCurso ? (abiertaEsLaDeHoy ? ` · en curso, día ${diaDeSemana} de 7` : " · recién cerrada, aún se apuntan registros") : ""}
                                 </span>
                                 <span className="tabular-nums font-semibold text-[#C8A96B]">{w.value}</span>
                               </div>
@@ -1456,7 +1480,8 @@ export default function DashboardSeguimiento() {
                       <BarrasSemanales
                         datos={weeklyData}
                         media={weeklyMean}
-                        semanaEnCurso={diaDeSemana < 7 ? semanaDeHoy : ""}
+                        semanaEnCurso={semanaAbierta}
+                        rotuloEnCurso={abiertaEsLaDeHoy ? "Semana en curso" : "Semana recién cerrada (aún se apuntan registros)"}
                         activa={filters.week ? `S${filters.week}` : ""}
                         onSelect={(w) => updateFilter("week", filters.week === w.replace("S", "") ? "" : w.replace("S", ""))}
                       />
@@ -1893,8 +1918,22 @@ export default function DashboardSeguimiento() {
                         </div>
                       ))}
                     </div>
+                    {lecturaObjetivo && (
+                      <div className="mt-2 border-t border-white/10 pt-3 text-sm leading-relaxed text-white/80">
+                        <p>{lecturaObjetivo.text}</p>
+                        {lecturaObjetivo.jugadores && lecturaObjetivo.jugadores.length > 0 && (
+                          <div className="mt-2 min-w-0">
+                            {lecturaObjetivo.tituloJugadores && <p className="text-sm font-semibold text-white/85">{lecturaObjetivo.tituloJugadores}</p>}
+                            {lecturaObjetivo.baseJugadores && <p className="text-xs text-white/55">{lecturaObjetivo.baseJugadores}</p>}
+                            <JugadoresDeLectura jugadores={lecturaObjetivo.jugadores} />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </Panel>
 
+                  {/* 14/12/2026: ancla «#estrategias» (desde «Por tipo» de Calendario). */}
+                  <div id="estrategias" className="min-w-0 scroll-mt-24">
                   <Panel
                     title="Estrategias utilizadas"
                     subtitle={`${conEstrategia}${conEstrategia < totalSessions ? ` de ${totalSessions}` : ""} registros con estrategia anotada · pulsa una barra para filtrar`}
@@ -1928,6 +1967,7 @@ export default function DashboardSeguimiento() {
                       })}
                     </div>
                   </Panel>
+                  </div>
                   </div>
 
                   {/* 16/11/2026 (jueces): el segundo anillo pasa a ser el
@@ -1964,6 +2004,8 @@ export default function DashboardSeguimiento() {
                                 </button>
                               </th>
                             ))}
+                            {/* 14/12/2026 (2.ª vuelta, análisis): el total de cada fila, en su columna. */}
+                            <th className="px-1 pb-1 text-center align-bottom text-[11px] font-semibold uppercase tracking-wide text-white/60">total</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1996,11 +2038,26 @@ export default function DashboardSeguimiento() {
                                   </span>
                                 </td>
                               ))}
+                              <td className="px-2 py-2 text-center font-semibold tabular-nums text-white/85">{f.celdas.reduce((a, c) => a + c.n, 0)}</td>
                             </tr>
                           ))}
+                          {/* 14/12/2026 (2.ª vuelta, análisis): el total de cada columna y el de la tabla. */}
+                          <tr className="border-t border-white/10">
+                            <th scope="row" className="pr-2 text-left text-[11px] font-semibold uppercase tracking-wide text-white/60">total</th>
+                            {momentData.map((m) => (
+                              <td key={m.name} className="px-2 py-2 text-center font-semibold tabular-nums text-white/85">
+                                {estrategiaMomento.filas.reduce((a, fila) => a + (fila.celdas.find((c) => c.momento === m.name)?.n ?? 0), 0)}
+                              </td>
+                            ))}
+                            <td className="px-2 py-2 text-center font-bold tabular-nums text-white">
+                              {estrategiaMomento.filas.reduce((a, fila) => a + fila.celdas.reduce((b, c) => b + c.n, 0), 0)}
+                            </td>
+                          </tr>
                         </tbody>
                       </table>
                     </div>
+                    {/* 14/12/2026 (2.ª vuelta, marketing): qué es un cero. */}
+                    <p className="mt-2 text-xs text-white/60">Cada celda cuenta registros con esa estrategia y ese momento; 0 = no hay registros con ese par. La cifra pequeña junto a cada estrategia y bajo cada momento cuenta también los registros que no anotan el otro dato; los totales, sólo los que llevan los dos.</p>
                   </Panel>
                 </div>
 
@@ -2775,13 +2832,17 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
           Ronda 10 (marketing y análisis): tres iconos sin rótulo eran ilegibles en
           el móvil: el nombre, subrayado, abre su ficha y queda un solo botón con
           su texto, «Registrar seguimiento», con él ya elegido. */}
-      <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 truncate text-xs font-semibold text-white underline decoration-white/30" />
+      {/* 14/12/2026 (2.ª vuelta, marketing: «el nombre debe enlazar a la ficha; hoy sólo iconos»):
+          el nombre, con su subrayado a la vista y «›», es el enlace a la ficha; fuera el icono repetido. */}
+      <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 truncate text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline decoration-[#C8A96B]/60">
+        {j.nombre} ›
+      </NombreJugador>
       {/* 04/12/2026 (S23): el detalle largo («ninguno de sus 3 últimos registros…») ensanchaba la página a 547 px: ahora salta de línea. */}
       <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {!comun && <span className="min-w-0 text-[11px] tabular-nums text-white/60">{j.detalle}</span>}
         {/* 05/12/2026 (análisis y marketing): también su calendario de
             seguimiento, con él ya elegido; el nombre sigue abriendo la ficha. */}
-        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["ficha", "calendario"]} compacto />
+        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["calendario"]} compacto />
         <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["registrar"]} />
       </span>
     </li>
@@ -2858,12 +2919,14 @@ function BarrasSemanales({
   datos,
   media,
   semanaEnCurso,
+  rotuloEnCurso = "Semana en curso",
   activa,
   onSelect,
 }: {
   datos: { week: string; desde: string; value: number; individual: number; grupal: number; jugadores: number }[];
   media: number;
   semanaEnCurso: string;
+  rotuloEnCurso?: string;
   activa: string;
   onSelect: (week: string) => void;
 }) {
@@ -2882,7 +2945,7 @@ function BarrasSemanales({
           className={`mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border px-3 py-1 text-[12px] text-white/75 transition hover:text-white ${activa === enCursoDato.week ? "border-[#C8A96B] bg-[#C8A96B]/10" : "border-white/15"}`}
           title="Pulsa para filtrar esta semana"
         >
-          <span className="font-semibold text-white/85">Semana en curso ({enCursoDato.desde.split(" – ")[0].replace(/^lun /, "")}):</span>
+          <span className="font-semibold text-white/85">{rotuloEnCurso} ({enCursoDato.desde.split(" – ")[0].replace(/^lun /, "")}):</span>
           <span className="tabular-nums">
             {enCursoDato.value} {enCursoDato.value === 1 ? "registro" : "registros"} hasta hoy ({enCursoDato.individual} ind. · {enCursoDato.grupal} grup.), fuera del gráfico y de la media
           </span>

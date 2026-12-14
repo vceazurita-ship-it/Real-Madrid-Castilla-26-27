@@ -2164,7 +2164,8 @@ export default function Page() {
         : "";
 
     /* 14/12/2026 (jueces de marketing): el titular, una frase con verbo; la base («0 de 13 tareas; media…») baja al subtítulo. */
-    return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: sin ${corto}${partidoPorJugar ? " de momento" : ""}${resultado}`;
+    /* 14/12/2026 (2.ª vuelta, marketing): «sin transiciones de momento» no tenía verbo; ahora «esta semana todavía no trabajamos transiciones». */
+    return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: ${partidoPorJugar ? `esta semana todavía no trabajamos ${corto}` : `no trabajamos ${corto}${resultado}`}`;
   })();
 
   const baseConclusion =
@@ -3204,7 +3205,7 @@ export default function Page() {
                         })}
                         {/* 17/11/2026 (r20): el rayado se explica. */}
                         {radarData.some((d) => mediaPerfil[d.metric] && mediaPerfil[d.metric].n < 5) || evalParcial ? (
-                          <p className="flex items-center gap-2 text-xs text-white/65 sm:col-span-3">
+                          <p className="flex items-center gap-2 text-[13px] text-white/65 sm:col-span-3">
                             <span
                               aria-hidden
                               className="inline-block h-2 w-8 rounded-full opacity-60"

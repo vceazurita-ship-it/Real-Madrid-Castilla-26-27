@@ -164,12 +164,13 @@ export function textoValor(clave: string, v: number): string {
   if (clave.startsWith("wy:")) {
     const m = METRICA_WY.get(c);
     if (m?.unidad === "porcentaje" || /%/.test(c)) return formateaWy(v, "porcentaje");
-    if (/\/90|en los 90/.test(c)) return `${coma(v.toFixed(v >= 10 ? 1 : 2))} por 90′`;
+    /* 14/12/2026 (jueces, segunda vuelta): formato común, un decimal desde 1 («1,6 por 90′») y dos sólo por debajo. */
+    if (/\/90|en los 90/.test(c)) return `${coma(v.toFixed(Math.abs(v) >= 1 ? 1 : 2))} por 90′`;
     return formateaWy(v, m?.unidad ?? "decimal");
   }
   const d = METRICAS_OPTA[c];
   if (d?.unidad === "porcentaje") return `${coma((v * 100).toFixed(1))} %`;
-  return `${coma(v.toFixed(v >= 10 ? 1 : 2))} por 90′`;
+  return `${coma(v.toFixed(Math.abs(v) >= 1 ? 1 : 2))} por 90′`;
 }
 
 /** Muestras por puesto y métrica (los dos grupos, 270′ o más), para no recalcularlas. */

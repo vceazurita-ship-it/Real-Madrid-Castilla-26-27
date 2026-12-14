@@ -795,3 +795,102 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
   }
   return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida } };
 }
+
+/* ------------------- acciones por fase y en qué terminan (14/12/2026) ------------------- */
+
+/*
+| Petición del analista (14/12/2026): «un conteo de cantidad de acciones por fase
+| del juego y en qué terminan». ACCIÓN = un tramo seguido de balón en juego en la
+| misma fase, de 4 s o más (3 s las transiciones): la misma regla que las
+| secuencias del Condicional (scripts/condicional/gps-partido.mjs, apartado 9).
+| El final sale del propio documento, sin adivinar:
+|   · remate o gol del equipo que tiene el balón (Opta) dentro del tramo (+1,5 s
+|     si el balón no sigue en el mismo equipo);
+|   · si la fase siguiente es del otro equipo, en juego: cambia de dueño;
+|   · si sigue el mismo equipo en otra fase (p. ej. tras robar → ataque organizado): sigue;
+|   · si se para (fase 0), quién reanuda (la fase de la reanudación) y con qué:
+|     «FreeKick» (falta) o «Corner» de Opta alrededor de la parada; el fuera de
+|     juego, por el «OffsidePass» del que atacaba.
+| El balón parado que no es falta ni córner (banda, puerta…) no se distingue: Opta
+| no lo marca en este documento, así que va como «se para y saca…».
+*/
+export type FinAccion = "gol" | "tiro" | "falta" | "corner" | "saca" | "sigue" | "fuera" | "faltaOtro" | "pierde" | "fin";
+export const FINES_ACCION: FinAccion[] = ["gol", "tiro", "falta", "corner", "saca", "sigue", "fuera", "faltaOtro", "pierde", "fin"];
+/** Desde el equipo que tiene el balón (con balón: nosotros; sin balón: el rival). */
+export const NOMBRE_FIN_CON: Record<FinAccion, string> = {
+  gol: "Gol",
+  tiro: "Remate",
+  falta: "Falta a favor",
+  corner: "Córner a favor",
+  saca: "Se para y sacamos",
+  sigue: "Sigue nuestra, en otra fase",
+  fuera: "Se para y saca el rival",
+  faltaOtro: "Falta en contra o fuera de juego",
+  pierde: "Pérdida en juego",
+  fin: "Final de la parte",
+};
+export const NOMBRE_FIN_SIN: Record<FinAccion, string> = {
+  gol: "Gol en contra",
+  tiro: "Remate en contra",
+  falta: "Falta en contra",
+  corner: "Córner en contra",
+  saca: "Se para y saca el rival",
+  sigue: "Sigue suya, en otra fase",
+  fuera: "Se para y sacamos",
+  faltaOtro: "Falta a favor o fuera de juego suyo",
+  pierde: "Robo en juego",
+  fin: "Final de la parte",
+};
+
+export type Accion = { parte: number; desde: number; hasta: number; fase: number; fin: FinAccion };
+export const durMinAccion = (f: number) => (f === 2 || f === 5 ? 3 : 4);
+
+/** Las acciones del partido, en orden, con su final. */
+export function accionesPorFase(doc: DocReplica): Accion[] {
+  const out: Accion[] = [];
+  const REMATE = new Set(["AttemptSaved", "Miss", "Post", "SavedShot"]);
+  for (const parte of [1, 2]) {
+    const P = doc.partes[String(parte)];
+    if (!P) continue;
+    const fz = doc.fase[String(parte)] ?? "";
+    const evs = doc.balon.filter((e) => e[0] === parte);
+    const N = Math.min(P.pasos, fz.length);
+    let k = 0;
+    while (k < N) {
+      const f = Number(fz[k] ?? 0);
+      let e = k;
+      while (e + 1 < N && Number(fz[e + 1] ?? 0) === f) e++;
+      if (f && (e - k + 1) / doc.hz >= durMinAccion(f)) {
+        const desde = P.ini + k / doc.hz;
+        const hasta = P.ini + (e + 1) / doc.hz;
+        const dueno = f <= 3 ? 1 : 2;
+        const sig = e + 1 < N ? Number(fz[e + 1] ?? 0) : -1;
+        const mismoSig = sig > 0 && (sig <= 3) === (dueno === 1);
+        const tope = hasta + (mismoSig ? 0 : 1.5);
+        const suyos = evs.filter((x) => x[1] >= desde && x[1] <= tope && x[5] === dueno);
+        let fin: FinAccion;
+        if (suyos.some((x) => x[4] === "Goal")) fin = "gol";
+        else if (suyos.some((x) => REMATE.has(x[4]))) fin = "tiro";
+        else if (sig < 0) fin = "fin";
+        else if (sig > 0) fin = mismoSig ? "sigue" : "pierde";
+        else {
+          let n2 = e + 1;
+          while (n2 < N && !Number(fz[n2] ?? 0)) n2++;
+          if (n2 >= N) fin = "fin";
+          else {
+            const s2 = P.ini + n2 / doc.hz;
+            const mismo = (Number(fz[n2]) <= 3) === (dueno === 1);
+            const parada = evs.filter((x) => x[1] >= hasta - 1 && x[1] <= s2 + 2);
+            const falta = parada.some((x) => x[4] === "FreeKick");
+            const corner = parada.some((x) => x[4] === "Corner");
+            const offside = suyos.some((x) => x[4] === "OffsidePass");
+            fin = mismo ? (falta ? "falta" : corner ? "corner" : "saca") : falta || offside ? "faltaOtro" : "fuera";
+          }
+        }
+        out.push({ parte, desde, hasta, fase: f, fin });
+      }
+      k = e + 1;
+    }
+  }
+  return out;
+}

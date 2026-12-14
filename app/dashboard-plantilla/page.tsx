@@ -486,18 +486,19 @@ export default function DashboardPlantilla() {
                   /ratings) y se nombra el último valorado; si hay jugados sin
                   valorar todavía, se dice en la misma línea. */}
               {ultimoValorado
-                ? `Valoraciones: ${valorados.length} ${valorados.length === 1 ? "partido valorado" : "partidos valorados"}${partidos.length > valorados.length ? ` de ${partidos.length} jugados` : ""}, el último ante ${rivalCorto(ultimoValorado.match.opponent)} (${fechaCorta(ultimoValorado.match.date)})`
+                ? /* 14/12/2026 (2.ª vuelta, análisis): la cabecera de bases, en una línea corta; hasta dónde llega cada fuente ya lo dice el sello de arriba. */
+                  `Valoraciones: ${valorados.length}${partidos.length > valorados.length ? ` de ${partidos.length}` : ""} ${valorados.length === 1 ? "partido valorado" : "partidos valorados"}`
                 : ultimo
                   ? `Valoraciones: ${partidos.length} ${partidos.length === 1 ? "partido jugado" : "partidos jugados"}, todavía por valorar`
                   : "Valoraciones: cargando partidos"}
               {" · "}
               {wyEstado === "listo"
-                ? `Wyscout: ${wyscout?.partidos ? partidosWyscout(wyscout.partidos, hoy) : 0} partidos del Castilla en la descarga`
+                ? `Wyscout: ${wyscout?.partidos ? partidosWyscout(wyscout.partidos, hoy) : 0} partidos`
                 : wyEstado === "cargando"
                   ? "Wyscout: cargando"
                   : "Wyscout no ha respondido: los minutos salen de Valoraciones"}
               {/* 27/11/2026 (ronda 10): lo que decía la tarjeta «Partidos de liga». */}
-              {partidosEquipo > 0 ? ` · ${posibles}′ posibles por jugador (${partidosEquipo} partidos a 90′)` : ""}
+              {partidosEquipo > 0 ? ` · ${posibles}′ posibles por jugador` : ""}
             </p>
           </div>
 
@@ -598,9 +599,10 @@ export default function DashboardPlantilla() {
                 {kpis.map((kpi) => {
                   const cuerpo = (
                     <>
-                      <div className="text-xs text-white/50 sm:text-sm">{kpi.title}</div>
-                      <div className="mt-1 text-2xl font-bold tracking-tight text-white sm:mt-2 sm:text-3xl">{kpi.value}</div>
-                      <div className="mt-1 text-xs leading-snug text-white/60">{kpi.base}</div>
+                      {/* 14/12/2026 (2.ª vuelta, marketing: «demasiado pequeño en móvil»): 13 px el rótulo y 12 px la base, más contraste. */}
+                      <div className="text-[13px] font-medium text-white/70 sm:text-sm">{kpi.title}</div>
+                      <div className="mt-1 text-3xl font-bold tracking-tight text-white sm:mt-2">{kpi.value}</div>
+                      <div className="mt-1 text-xs leading-snug text-white/70">{kpi.base}</div>
                     </>
                   );
 
@@ -626,7 +628,7 @@ export default function DashboardPlantilla() {
                         className="min-w-0 rounded-xl border border-[#C8A96B]/30 bg-white/[0.025] p-3 text-left transition hover:border-[#C8A96B] sm:p-4"
                       >
                         {cuerpo}
-                        <div className="mt-1 text-[11px] font-medium text-[#C8A96B]">{destino.texto}</div>
+                        <div className="mt-1 text-xs font-medium text-[#C8A96B]">{destino.texto}</div>
                       </button>
                     );
                   }
@@ -696,7 +698,7 @@ export default function DashboardPlantilla() {
                        sigue en la columna derecha, arriba. */
                     <div className="grid min-w-0 content-start items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
                       <div id="avisos-semana" className="min-w-0 scroll-mt-20 xl:col-start-2 xl:row-start-1">
-                        <BloqueAvisos avisos={avisos} onAbre={abreFicha} partidosEquipo={partidosEquipo} />
+                        <BloqueAvisos avisos={avisos} onAbre={abreFicha} partidosEquipo={partidosEquipo} deLicencia={delCastilla} />
                       </div>
                       <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-span-2 xl:row-start-1">
                         <BloqueMinutos jugadores={filtrados} onAbre={abreFicha} />
@@ -924,7 +926,8 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
     <Bloque
       pregunta={
         deWyscout
-          ? `¿Quién juega y cuánto? ${mitad} de ${conMinutos.length} con la mitad de los minutos o más${poco ? `, ${poco} por debajo del 25 %` : ""}`
+          ? /* 14/12/2026 (2.ª vuelta, análisis: el título mezclaba bases): la población, una, en el título. */
+            `¿Quién juega y cuánto? · de los ${conMinutos.length} con minutos, ${mitad} con la mitad o más${poco ? ` y ${poco} por debajo del 25 %` : ""}`
           : "¿Quién juega y cuánto, puesto a puesto?"
       }
       base={
@@ -936,7 +939,7 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
           {conMinutos.some((j) => !j.ficha.delCastilla)
             ? ` (${conMinutos.filter((j) => j.ficha.delCastilla).length} del Castilla + ${conMinutos.filter((j) => !j.ficha.delCastilla).length} de fuera)`
             : ""}{" "}
-          · {deWyscout ? `% sobre ${deWyscout.posibles}′ de Wyscout` : "minutos de Valoraciones"}
+          · {deWyscout ? `% sobre ${deWyscout.posibles}′ posibles${deValoraciones ? " (Wyscout; con *, Valoraciones)" : " (Wyscout)"}` : "minutos de Valoraciones"}
         </>
       }
       leer={
@@ -948,6 +951,27 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
           <p>Titular: marcado en Valoraciones o con 90′ jugados. «Tendencia»: con un solo partido de titular, el porcentaje no es firme.</p>
           <p>Wyscout cuenta también el añadido y Valoraciones anota 90′ por partido completo: por eso los minutos de una y otra no coinciden.</p>
           <p>Cada fuente se mide sobre sus propios partidos, para que un partido que Wyscout aún no ha publicado no hunda a nadie.</p>
+          {/* 14/12/2026 (2.ª vuelta, marketing: dos líneas de base y una leyenda de 4 líneas
+              antes del gráfico): la nota de las fuentes y la leyenda de colores, aquí. */}
+          <p>
+            Minutos de Wyscout, con el añadido: por eso no coinciden con los de{" "}
+            <Link href="/individual" className="underline decoration-dotted underline-offset-2 hover:text-white">Plantilla</Link> y{" "}
+            <Link href="/ratings" className="underline decoration-dotted underline-offset-2 hover:text-white">Valoraciones</Link>, que anotan 90′ por partido completo.
+          </p>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-5 rounded-sm" style={{ background: ORO }} />
+              25 % o más
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-5 rounded-sm" style={{ background: PEOR }} />
+              menos del 25 % (juega poco)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="h-2.5 w-5 rounded-sm opacity-45" style={{ background: ORO }} />
+              atenuado y «tendencia»: menos de 3 partidos, el % no es firme
+            </span>
+          </p>
         </>
       }
     >
@@ -979,14 +1003,6 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
             {conMinutos.length - mitad - poco > 0 && <span>{conMinutos.length - mitad - poco} entre el 25 y el 50 %</span>}
             {poco > 0 && <span>{poco} por debajo del 25 %</span>}
           </p>
-          {/* 10/12/2026 (fútbol): a la vista, no sólo en «Cómo se lee»: por qué
-              estos minutos no son los de Plantilla y Valoraciones (14/12/2026: una
-              sola vez; salía repetida debajo de la leyenda). */}
-          <p className="mt-1 text-xs leading-snug text-white/55">
-            Minutos de Wyscout, con el añadido: por eso no coinciden con los de{" "}
-            <Link href="/individual" className="underline decoration-dotted underline-offset-2 hover:text-white">Plantilla</Link> y{" "}
-            <Link href="/ratings" className="underline decoration-dotted underline-offset-2 hover:text-white">Valoraciones</Link>, que anotan 90′ por partido completo.
-          </p>
           {poco > 0 && (
             /* 27/11/2026 (marketing, ronda 11): los que juegan menos del 25 %, en
                chips que abren su ficha, sin frase encima. */
@@ -999,9 +1015,13 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
                       jugador={{ id: j.ficha.id, nombre: j.ficha.nombre }}
                       className="inline-flex min-h-[28px] max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-white/85"
                     >
-                      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: PEOR }} />
+                      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${j.titular + j.suplente < 3 ? "opacity-45" : ""}`} style={{ background: PEOR }} />
                       <span className="min-w-0 break-words">{nombreDe(j)}</span>
-                      <span className="tabular-nums text-white/55">{Math.min(100, j.pct ?? 0)} %</span>
+                      <span className="tabular-nums text-white/55">
+                        {Math.min(100, j.pct ?? 0)} %{j.fuenteMinutos === "valoraciones" ? "*" : ""}
+                        {/* 14/12/2026 (2.ª vuelta, análisis): con menos de 3 partidos, «tendencia» en la propia chip. */}
+                        {j.titular + j.suplente < 3 ? ` · ${j.titular + j.suplente} PJ · tendencia` : ""}
+                      </span>
                     </NombreJugador>
                   </li>
                 ))}
@@ -1010,26 +1030,6 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
         </div>
       )}
 
-      {/* 07/11/2026: la leyenda de colores a la vista, junto al título. */}
-      <p className="-mt-1 mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/65">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-5 rounded-sm" style={{ background: ORO }} />
-          25 % o más
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-5 rounded-sm" style={{ background: PEOR }} />
-          menos del 25 % (juega poco)
-        </span>
-        {/* 20/11/2026 (ronda 5, análisis): la leyenda del asterisco y de la
-            tendencia junto al título, no sólo en el pie plegado. */}
-        {deValoraciones && deWyscout && (
-          <span>* minutos de Valoraciones (no tiene fila en Wyscout), sobre {deValoraciones.posibles}′</span>
-        )}
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-5 rounded-sm opacity-45" style={{ background: ORO }} />
-          barra atenuada y «tendencia»: menos de 3 partidos, el % no es firme
-        </span>
-      </p>
       <div className="space-y-5">
         {PUESTOS.map((p) => {
           const suyos = conMinutos.filter((j) => j.puesto === p.key);
@@ -1182,10 +1182,13 @@ function BloqueAvisos({
   avisos,
   onAbre,
   partidosEquipo,
+  deLicencia = 0,
 }: {
   avisos: Aviso<Ficha>[];
   onAbre: (id: string) => void;
   partidosEquipo: number;
+  /** Cuántos con licencia del Castilla: la base del título (la misma de las tarjetas). */
+  deLicencia?: number;
 }) {
   /* 10/11/2026: quien juega poco y además lleva tres sin jugar va en una
      sola fila (la de «Juega poco») con las dos razones. */
@@ -1220,16 +1223,13 @@ function BloqueAvisos({
     <Bloque
       pregunta={
         visibles.length
-          ? `¿De quién hay que hablar esta semana? · ${porJugador.size} ${porJugador.size === 1 ? "jugador" : "jugadores"}`
+          ? /* 14/12/2026 (2.ª vuelta, análisis): la población en el título, la misma de las tarjetas. */
+            `¿De quién hay que hablar esta semana? · ${porJugador.size}${deLicencia ? ` de los ${deLicencia}` : ""} con licencia del Castilla`
           : "¿De quién hay que hablar esta semana?"
       }
-      base="Sólo licencia del Castilla (sin porteros en los de minutos), primero quien más avisos acumula; el botón de al lado, lo que hay que hacer."
-      leer={
-        <>
-          <p>Minutos y amarillas, de Wyscout; partidos y notas, de Valoraciones ({partidosEquipo} partidos).</p>
-          <p>Los minutos se miden sobre los partidos de su fuente para todos, también para quien llegó con la liga empezada.</p>
-        </>
-      }
+      base="Sin porteros en los de minutos; primero quien más avisos acumula. El nombre abre su ficha; el botón, lo que hay que hacer; «Seguimiento ›», el suyo ya filtrado."
+      /* 14/12/2026 (2.ª vuelta, análisis): «Cómo se lee» y «Qué es cada motivo» repetían
+         bloque; lo de las fuentes pasa a «Qué es cada motivo y qué hacer». */
     >
       {visibles.length === 0 ? (
         <p className="text-sm text-white/60">Con estas reglas no sale ningún aviso esta semana.</p>
@@ -1238,8 +1238,6 @@ function BloqueAvisos({
           <ul aria-label="Avisos por jugador" className="space-y-1.5">
             {enLista.map(({ jugador, n, detalle }) => {
               const acciones = [...new Set(detalle.map((d) => ACCION_AVISO[d.tipo].destino))];
-              /* 14/12/2026 (análisis): su seguimiento ya filtrado (Dashboard Seguimiento), en «Más». */
-              const mas = ([...acciones.slice(1), "dashboard", "valoraciones", "comparativa", "videos"] as DestinoJugador[]).filter((d, i, arr) => arr.indexOf(d) === i && d !== acciones[0]);
               return (
                 <li key={jugador.ficha.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-sm">
                   <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: n >= 2 ? PEOR : ORO }} title={n >= 2 ? "Dos avisos o más" : "Un aviso"} />
@@ -1258,12 +1256,21 @@ function BloqueAvisos({
                       <span className="tabular-nums text-white/60 [overflow-wrap:anywhere]">{d.cifra}</span>
                     </button>
                   ))}
-                  <EnlacesJugador
-                    className="ml-auto"
-                    jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }}
-                    destinos={[acciones[0]]}
-                    mas={mas}
-                  />
+                  {/* 14/12/2026 (2.ª vuelta, marketing: una sola acción por fila; análisis: su
+                      seguimiento ya filtrado a la vista): el botón de lo que hay que hacer y,
+                      en texto, «Seguimiento ›». Sin «Más»: el nombre ya abre la ficha. */}
+                  <span className="ml-auto inline-flex items-center gap-1">
+                    <EnlacesJugador jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }} destinos={[acciones[0]]} />
+                    {acciones[0] !== "dashboard" && (
+                      <Link
+                        href={hrefJugador("dashboard", { id: jugador.ficha.id, nombre: jugador.ficha.nombre })}
+                        title={`Su seguimiento, ya filtrado · ${jugador.ficha.nombre}`}
+                        className="inline-flex min-h-[28px] items-center px-1 text-xs font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
+                      >
+                        Seguimiento ›
+                      </Link>
+                    )}
+                  </span>
                 </li>
               );
             })}
@@ -1281,6 +1288,7 @@ function BloqueAvisos({
           {/* La regla y el «qué hacer» de cada motivo, una vez y sin nombres. */}
           <details className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-white/70">
             <summary className="cursor-pointer select-none font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Qué es cada motivo y qué hacer</summary>
+            <p className="mt-1.5">Minutos y amarillas, de Wyscout; partidos y notas, de Valoraciones ({partidosEquipo} partidos). Los minutos se miden sobre los partidos de su fuente para todos, también para quien llegó con la liga empezada.</p>
             <ul className="mt-1.5 space-y-1.5">
               {ORDEN_AVISOS.filter((tipo) => visibles.some((a) => a.tipo === tipo)).map((tipo) => (
                 <li key={tipo}>

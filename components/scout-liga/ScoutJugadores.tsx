@@ -32,7 +32,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { BellRing, ExternalLink, Microscope, Search, Sparkles, Trophy, UserSearch } from "lucide-react";
+import { BellRing, ExternalLink, Microscope, Search, Sparkles, Star, Trophy, UserSearch, Video } from "lucide-react";
 
 import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
@@ -69,6 +69,9 @@ import { colocaEnjambre } from "@/lib/scout-liga/enjambre";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { InterruptorNombres, cabeCaja, type CajaTexto, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
+import { conmutaGuardado, useListaCorta } from "@/lib/buscador/lista";
+import type { Jugador as JugadorBuscador } from "@/lib/buscador/modelo";
+import { aviso as avisa } from "@/lib/avisos";
 
 import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
@@ -152,11 +155,19 @@ const apellido = (n: string) => {
 function rotulosDelMapa(fichas: FichaJugador[]) {
   const cuenta = new Map<string, number>();
   for (const f of fichas) cuenta.set(apellido(f.nombre), (cuenta.get(apellido(f.nombre)) ?? 0) + 1);
+  const conInicial = (f: FichaJugador) => {
+    const partes = f.nombre.trim().split(/\s+/);
+    return partes.length > 1 ? `${partes[0][0]}. ${apellido(f.nombre)}` : f.nombre;
+  };
+  /* 14/12/2026 (segunda vuelta): «A. García» salía dos veces en Delanteros; si la inicial también se repite, va el nombre («Albert García»). */
+  const cuentaIni = new Map<string, number>();
+  for (const f of fichas) if ((cuenta.get(apellido(f.nombre)) ?? 0) > 1) cuentaIni.set(conInicial(f), (cuentaIni.get(conInicial(f)) ?? 0) + 1);
   const rotulo = new Map<string, string>();
   for (const f of fichas) {
     const a = apellido(f.nombre);
-    const partes = f.nombre.trim().split(/\s+/);
-    rotulo.set(f.id, (cuenta.get(a) ?? 0) > 1 && partes.length > 1 ? `${partes[0][0]}. ${a}` : a);
+    if ((cuenta.get(a) ?? 0) <= 1) rotulo.set(f.id, a);
+    else if ((cuentaIni.get(conInicial(f)) ?? 0) > 1) rotulo.set(f.id, f.nombre);
+    else rotulo.set(f.id, conInicial(f));
   }
   return rotulo;
 }
@@ -237,6 +248,9 @@ export function ScoutJugadores() {
   const mostradas = verTodas ? deTipo : deTipo.slice(0, 12);
   const ficha = abierto ? (scout.fichas.find((f) => f.id === abierto) ?? null) : null;
   const ambasFuentes = scout.fichas.filter((f) => f.indiceWy != null && f.indiceOp != null).length;
+  /* La base del índice de cada tarjeta: cuántos hay de su puesto en la vara (los dos grupos, con los minutos de referencia). */
+  const varaPuesto = new Map<string, number>();
+  for (const x of scout.fichas) varaPuesto.set(x.puesto, (varaPuesto.get(x.puesto) ?? 0) + 1);
 
   const opcionesPerfil = [
     { value: "todos", label: "Todos los perfiles" },
@@ -331,7 +345,7 @@ export function ScoutJugadores() {
         {mostradas.length > 0 ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {mostradas.map((a) => (
-              <TarjetaAviso key={a.id} aviso={a} onAbre={() => setAbierto(a.ficha.id)} />
+              <TarjetaAviso key={a.id} aviso={a} vara={varaPuesto.get(a.ficha.puesto) ?? 0} onAbre={() => setAbierto(a.ficha.id)} />
             ))}
           </div>
         ) : (
@@ -397,11 +411,83 @@ function Motivo({ m }: { m: Lectura }) {
   );
 }
 
-function TarjetaAviso({ aviso, onAbre }: { aviso: AvisoJugador; onAbre: () => void }) {
+/** Por qué una tarjeta lleva sólo una fuente, y qué es el número del anillo (14/12/2026, jueces: «aclarar en Otro grupo por qué sólo Opta»). */
+function explicaFuentes(f: FichaJugador, motivos: Lectura[]): string {
+  const deMotivos = new Set(motivos.map((m) => m.fuente));
+  const indice = f.indiceWy != null && f.indiceOp != null ? `Wyscout ${f.indiceWy} y Opta ${f.indiceOp}, media ${f.indice}` : f.indiceWy != null ? `sólo Wyscout (${f.indiceWy})` : f.indiceOp != null ? `sólo Opta (${f.indiceOp})` : "";
+  const sinOtra =
+    f.indiceWy == null && f.indiceOp != null
+      ? " No tiene índice de Wyscout: en su descarga no llega a los minutos de la vara o su ficha no casa con la de Opta."
+      : f.indiceOp == null && f.indiceWy != null
+        ? " No tiene índice de Opta: no llega a los minutos de la vara en Opta o su ficha no casa con la de Wyscout."
+        : deMotivos.size === 1
+          ? ` Las razones son de ${[...deMotivos][0] === "opta" ? "Opta" : "Wyscout"} porque es donde más destaca; tiene las dos fuentes.`
+          : "";
+  return indice ? `El número del anillo es su índice: ${indice}.${sinOtra}` : sinOtra.trim();
+}
+
+/** Un jugador del scout, guardado en «Mi lista» del buscador (la misma lista, en este aparato). */
+function aJugadorBuscador(f: FichaJugador): JugadorBuscador {
+  const liga = f.equipo.grupo === 0 ? "primera-rfef-g2" : "primera-rfef-g1";
+  const nombre = f.wy?.jugador ?? f.nombre;
+  const equipo = f.equipo.nombreWy ?? f.equipo.nombre;
+  return { id: `${liga}|${nombre}|${equipo}`, nombre, equipo, liga, ligaCorto: f.equipo.grupo === 0 ? "1.ª RFEF G2" : "1.ª RFEF G1", nivel: 0, posicion: f.posicion, rol: null, edad: f.edad ?? null, min: f.minutos, pj: null, pie: "", altura: null, v: {} };
+}
+
+function BotonMiLista({ f }: { f: FichaJugador }) {
+  const { ids } = useListaCorta();
+  const j = aJugadorBuscador(f);
+  const guardado = ids.has(j.id);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const { guardado: queda, ok } = conmutaGuardado(j);
+        if (!ok) avisa.error("No se ha podido guardar en este aparato");
+        else avisa.exito(queda ? `${j.nombre}, en Mi lista` : `${j.nombre}, fuera de Mi lista`, queda ? "Se queda en este aparato; la ves en el Buscador, «Mi lista»." : undefined);
+      }}
+      aria-pressed={guardado}
+      title={guardado ? "Quitar de Mi lista (seguimiento del Buscador)" : "Añadir a Mi lista para seguirle (Buscador)"}
+      className={`inline-flex min-h-7 items-center gap-1 text-[11px] font-semibold underline-offset-2 hover:underline ${guardado ? "text-[color:var(--rmcf-gold-ink,#C8A96B)]" : "text-white/70 hover:text-white"}`}
+    >
+      <Star size={11} aria-hidden fill={guardado ? "currentColor" : "none"} /> {guardado ? "En Mi lista" : "A Mi lista"}
+    </button>
+  );
+}
+
+/** A un toque desde cada tarjeta y fila: su ficha, sus clips (si los hay) y Mi lista. */
+function EnlacesJugadorScout({ f, onAbre }: { f: FichaJugador; onAbre: () => void }) {
+  const ficha = enlaceFicha(f);
+  const clips = enlaceClips(f);
+  const cls = "inline-flex min-h-7 items-center gap-1 text-[11px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline";
+  return (
+    <span className="flex flex-wrap items-center gap-x-3">
+      {ficha ? (
+        <Link href={ficha.href} className={cls}>
+          <ExternalLink size={11} aria-hidden /> {ficha.texto}
+        </Link>
+      ) : (
+        <button type="button" onClick={onAbre} className={cls}>
+          <ExternalLink size={11} aria-hidden /> Su ficha
+        </button>
+      )}
+      {clips && (
+        <Link href={clips.href} className={cls}>
+          <Video size={11} aria-hidden /> {clips.texto}
+        </Link>
+      )}
+      <BotonMiLista f={f} />
+    </span>
+  );
+}
+
+function TarjetaAviso({ aviso, vara, onAbre }: { aviso: AvisoJugador; vara: number; onAbre: () => void }) {
   const f = aviso.ficha;
   const alerta = aviso.alertas[0];
   const tipos = [...new Set(aviso.alertas.map((a) => a.tipo))];
   const Icono = ICONO_TIPO[alerta.tipo];
+  const [primera, ...resto] = alerta.motivos;
+  const fuentes = explicaFuentes(f, alerta.motivos);
   return (
     <article className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]" style={f.equipo.esCastilla ? { boxShadow: `inset 3px 0 0 ${ORO}` } : undefined}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
@@ -411,13 +497,6 @@ function TarjetaAviso({ aviso, onAbre }: { aviso: AvisoJugador; onAbre: () => vo
         <span className="ml-auto whitespace-nowrap normal-case tracking-normal">{CORTO_GRUPO[f.equipo.grupo]}</span>
       </div>
       <h3 className="mt-1.5 text-sm font-semibold leading-snug text-white">{alerta.titulo}</h3>
-      {aviso.alertas.length > 1 && (
-        <ul className="mt-0.5 space-y-0.5 text-[11px] leading-snug text-white/55">
-          {aviso.alertas.slice(1).map((a) => (
-            <li key={a.id}>{a.titulo}</li>
-          ))}
-        </ul>
-      )}
       <div className="mt-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <button type="button" onClick={onAbre} className="block max-w-full truncate text-left text-base font-bold text-white underline-offset-2 hover:underline">
@@ -430,19 +509,47 @@ function TarjetaAviso({ aviso, onAbre }: { aviso: AvisoJugador; onAbre: () => vo
             </span>
           </p>
           {f.perfil && <p className="mt-1 truncate text-[11px] font-medium text-[#C8A96B]">{f.perfil.nombre}</p>}
-          {enlaceFicha(f) && (
-            <Link href={enlaceFicha(f)!.href} className="mt-1 inline-flex min-h-7 items-center gap-1 text-[11px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline">
-              <ExternalLink size={11} aria-hidden /> {enlaceFicha(f)!.texto}
-            </Link>
-          )}
         </div>
         <Anillo valor={f.indice ?? 0} rotulo="Índice de su puesto" />
       </div>
-      <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
-        {alerta.motivos.map((m) => (
-          <Motivo key={m.clave} m={m} />
-        ))}
-      </ul>
+      {/* 14/12/2026 (jueces, segunda vuelta): la base del índice en la propia tarjeta. */}
+      {vara > 0 && (
+        <p className="mt-1 text-right text-[11px] text-white/50">
+          Índice {f.indice} contra {vara} {vara === 1 ? PUESTO_SINGULAR[f.puesto].uno : PUESTO_SINGULAR[f.puesto].varios} con {MINUTOS_REFERENCIA}′ o más
+        </p>
+      )}
+      {/* Una métrica a la vista; el resto (otras etiquetas, otras razones y las fuentes), al desplegar. */}
+      {primera && (
+        <ul className="mt-2 border-t border-white/10 pt-2">
+          <Motivo m={primera} />
+        </ul>
+      )}
+      {(resto.length > 0 || aviso.alertas.length > 1 || fuentes) && (
+        <details className="group mt-1.5">
+          <summary className="dedo-44 cursor-pointer list-none text-[11px] font-semibold text-white/55 hover:text-white">
+            <span className="group-open:hidden">Ver {resto.length > 0 ? `${resto.length} razón${resto.length > 1 ? "es" : ""} más` : "más"}{aviso.alertas.length > 1 ? ` y ${aviso.alertas.length - 1} etiqueta${aviso.alertas.length > 2 ? "s" : ""}` : ""} ▾</span>
+            <span className="hidden group-open:inline">Plegar ▴</span>
+          </summary>
+          {aviso.alertas.length > 1 && (
+            <ul className="mt-1 space-y-0.5 text-[11px] leading-snug text-white/60">
+              {aviso.alertas.slice(1).map((a) => (
+                <li key={a.id}>{a.titulo}</li>
+              ))}
+            </ul>
+          )}
+          {resto.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {resto.map((m) => (
+                <Motivo key={m.clave} m={m} />
+              ))}
+            </ul>
+          )}
+          {fuentes && <p className="mt-2 text-[11px] leading-snug text-white/50">{fuentes}</p>}
+        </details>
+      )}
+      <div className="mt-auto border-t border-white/10 pt-2">
+        <EnlacesJugadorScout f={f} onAbre={onAbre} />
+      </div>
     </article>
   );
 }
@@ -499,10 +606,17 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
             const dy = colocaEnjambre(puntos, altoBase - 22);
             /* Rótulos sin pisarse (30/11/2026): primero los del Castilla, luego los dos mejores (y, desde el 04/12, los de los avisos); arriba del punto o, si choca, debajo; si tampoco cabe, sólo al pasar el ratón. Con «Todos», el resto detrás y con más alturas. */
             const porIndice = [...c.de].sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0));
+            /*
+            | 14/12/2026 (jueces, segunda vuelta): con «Destacados», un tope de rótulos
+            | por carril (12 en todo el mapa, más los del Castilla), para que no se
+            | monten Fortea/Corral/Aguado; el resto, al pasar el ratón.
+            */
+            const tope = Math.max(2, Math.floor(12 / Math.max(1, conGente.length)));
+            const otros = [...new Set([...porIndice.slice(0, 2), ...porIndice.filter((f) => destacados.has(f.id))])].filter((f) => !f.equipo.esCastilla);
             const candidatos =
               rotulos === "ninguno"
                 ? []
-                : [...c.de.filter((f) => f.equipo.esCastilla), ...porIndice.slice(0, 2), ...porIndice.filter((f) => destacados.has(f.id)), ...(rotulos === "todos" ? porIndice : [])];
+                : [...c.de.filter((f) => f.equipo.esCastilla), ...(rotulos === "todos" ? porIndice : otros.slice(0, tope))];
             const cajas: CajaTexto[] = [];
             const rotulados = new Map<string, number>();
             const techo = i * alto + (ancho < 520 ? 18 : 4);
@@ -511,7 +625,8 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
               if (rotulados.has(f.id)) continue;
               const cx = x(f.indice ?? 0);
               const cy = y0 + (dy.get(f.id) ?? 0);
-              const w = textoDe(f).length * 6.2 + 6;
+              /* Ancho medido con holgura (11 px seminegrita ≈ 6,8 px por letra) y 8 px de aire entre rótulos. */
+              const w = textoDe(f).length * 6.8 + 8;
               const r = radio(f);
               const alturas = rotulos === "todos" ? [cy - r - 4, cy + r + 12, cy - r - 16, cy + r + 24, cy - r - 28, cy + r + 36] : [cy - r - 4, cy + r + 12];
               for (const ty of alturas) {
@@ -571,7 +686,17 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
 /** Su ficha: la nuestra en Individual; la de un rival de nuestro grupo, en Plantillas rivales. */
 function enlaceFicha(f: FichaJugador): { href: string; texto: string } | null {
   if (f.equipo.esCastilla) return { href: hrefJugador("ficha", { nombre: f.wy?.jugador ?? f.nombre }), texto: "Su ficha" };
-  if (f.equipo.grupo === 0) return { href: `/rivals?${new URLSearchParams({ equipo: f.equipo.nombre, jugador: f.wy?.jugador ?? f.nombre }).toString()}`, texto: "Su ficha" };
+  if (f.equipo.grupo === 0) return { href: `/rivals?${new URLSearchParams({ equipo: f.equipo.nombre, jugador: f.wy?.jugador ?? f.nombre }).toString()}`, texto: "Su ficha y clips" };
+  return null;
+}
+
+/**
+ * Sus vídeos: los del Castilla, en la pestaña Vídeos de su ficha. Los de un
+ * rival de nuestro grupo van dentro de su ficha de Plantillas rivales (clips de
+ * Hudl, si los hay), que ya enlaza «Su ficha»; del otro grupo no hay.
+ */
+function enlaceClips(f: FichaJugador): { href: string; texto: string } | null {
+  if (f.equipo.esCastilla) return { href: hrefJugador("videos", { nombre: f.wy?.jugador ?? f.nombre }), texto: "Sus vídeos" };
   return null;
 }
 
@@ -645,13 +770,9 @@ function Clasificacion({ fichas, minutos, total, onAbre, orden: porOrden }: { fi
                   </button>
                   <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-white/50">
                     <EtiquetaEquipo nombre={f.equipo.nombre} lado={12} />
-                    {/* 14/12/2026 (jueces, visual): a un toque, su ficha con el jugador ya elegido. */}
-                    {enlaceFicha(f) && (
-                      <Link href={enlaceFicha(f)!.href} className="text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline-offset-2 hover:underline">
-                        {enlaceFicha(f)!.texto}
-                      </Link>
-                    )}
                   </span>
+                  {/* 14/12/2026 (jueces, segunda vuelta): a un toque, su ficha, sus clips y Mi lista, con el jugador ya elegido. */}
+                  <EnlacesJugadorScout f={f} onAbre={() => onAbre(f.id)} />
                 </td>
                 <td className="hidden px-2 py-2 text-white/70 sm:table-cell">
                   {PUESTOS.find((p) => p.key === f.puesto)?.corto}

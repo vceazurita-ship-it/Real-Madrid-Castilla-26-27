@@ -385,8 +385,14 @@ export default function GameModelPage() {
      Sin la caja de chips de arriba ni la fila pequeña del pie. */
   const soloTitulo = (p: Principio) =>
     !editing && !filtrando && !tieneDetalle(p) && !tieneCifra(p);
-  const principales = principios.filter((p) => esClave(p.PRINCIPIO) || !soloTitulo(p));
-  const otros = principios.filter((p) => !esClave(p.PRINCIPIO) && soloTitulo(p));
+  /* 14/12/2026 (marketing, 2.ª vuelta): un innegociable sin texto ni cifra ya
+     no sale como tarjeta grande vacía: con las cifras llegadas, va con los
+     demás sin cifra, en tarjetas compactas a la vista. Mientras cargan, arriba
+     (con su esqueleto). */
+  const cifrasListas = typeof cifrasModelo !== "string";
+  const principales = principios.filter((p) => !soloTitulo(p) || (esClave(p.PRINCIPIO) && !cifrasListas));
+  const otros = principios.filter((p) => soloTitulo(p) && (!esClave(p.PRINCIPIO) || cifrasListas));
+  const sostenidosApartado = cuentaSostenidos(principios, cifrasModelo);
 
   /* ------------------------------------------------------------ navegación */
 
@@ -706,11 +712,16 @@ export default function GameModelPage() {
             | Ahora es una rejilla de dos columnas con el nombre entero en
             | varias líneas, y el contador dice qué cuenta («6 principios»).
             */}
-            <nav className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+            {/* 14/12/2026 (marketing, 2.ª vuelta): en el móvil, tira horizontal de una
+                fila (el nombre entero, en dos líneas si hace falta) para que el
+                primer gráfico asome sin bajar; en escritorio, la columna. */}
+            <nav className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 scrollbar-none lg:mx-0 lg:grid lg:grid-cols-1 lg:overflow-visible lg:px-0 lg:pb-0">
               {bloques.map((b) => {
-                const total = visibles.filter(
+                const delBloque = visibles.filter(
                   (r) => r.FASE === fase && r.BLOQUE === b,
-                ).length;
+                );
+                const total = delBloque.length;
+                const sost = cuentaSostenidos(delBloque, cifrasModelo);
 
                 if (!editing && !filtrando && total === 0) return null;
 
@@ -723,7 +734,7 @@ export default function GameModelPage() {
                     onClick={() => seleccionarBloque(b)}
                     aria-current={activo ? "true" : undefined}
                     className={cn(
-                      "flex min-w-0 flex-row items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left transition-all lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-3",
+                      "flex w-[10.5rem] min-w-0 shrink-0 snap-start flex-row items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left transition-all lg:w-auto lg:shrink lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-3",
                       focusRing,
                       activo
                         ? "bg-[#C8A96B] text-black shadow-[0_8px_24px_-12px_rgba(200,169,107,0.9)]"
@@ -744,6 +755,14 @@ export default function GameModelPage() {
                       {total}
                       {/* En el móvil sólo la cifra: la tira queda compacta (30/10/2026). */}
                       <span className="hidden lg:inline"> principio{total === 1 ? "" : "s"}</span>
+                      {sost ? (
+                        <span
+                          className="block text-[11px] font-semibold"
+                          title={`${sost.sostienen} de los ${sost.medidos} principios con cifra se sostienen`}
+                        >
+                          {sost.sostienen}/{sost.medidos} se sostienen
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 );
@@ -854,6 +873,20 @@ export default function GameModelPage() {
                         ? `${principios.length} de ${totalApartado} principios`
                         : `${totalApartado} principio${totalApartado === 1 ? "" : "s"}`}
                     </span>
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): cuántos de los que tienen cifra se sostienen. */}
+                    {!filtrando && sostenidosApartado ? (
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+                          sostenidosApartado.sostienen * 2 >= sostenidosApartado.medidos
+                            ? "border-emerald-400/40 text-emerald-400"
+                            : "border-amber-400/40 text-amber-400",
+                        )}
+                        title="Principios con cifra cuya mayoría de partidos queda del lado bueno de la mediana del grupo (y los 3 últimos aguantan)"
+                      >
+                        {sostenidosApartado.sostienen} de {sostenidosApartado.medidos} con cifra se sostienen
+                      </span>
+                    ) : null}
                     {/* 07/11/2026: era texto dorado que no parecía enlace. */}
                     <Link
                       href="/identidad-campo"
@@ -979,32 +1012,29 @@ export default function GameModelPage() {
                      cifras y se pliegan en una línea que dice cuántos son. Los
                      innegociables ya no bajan aquí (20/11, ronda 6): van arriba. */
                   <section aria-label="Otros principios del bloque" className="mt-5 space-y-2">
-                    {otros.some((p) => !esClave(p.PRINCIPIO)) && (
-                      <details className="group rounded-xl border border-white/10 bg-white/[0.02]">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-gray-200 [&::-webkit-details-marker]:hidden">
-                          <span>
-                            {otros.filter((p) => !esClave(p.PRINCIPIO)).length === 1
-                              ? "Otro principio del bloque"
-                              : `Otros ${otros.filter((p) => !esClave(p.PRINCIPIO)).length} principios del bloque`}
-                          </span>
-                          <ChevronDown className="h-4 w-4 shrink-0 text-[#C8A96B] transition-transform group-open:rotate-180" aria-hidden />
-                        </summary>
-                        <ul className="grid gap-2 border-t border-white/10 p-3 sm:grid-cols-2">
-                          {otros.filter((p) => !esClave(p.PRINCIPIO)).map((p) => (
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): a la vista, sin plegar, en
+                        tarjetas compactas; cada una lleva a verlo dibujado en el campo. */}
+                    <h2 className="text-sm font-semibold text-gray-200">
+                      {otros.length === 1 ? "Otro principio del bloque" : `Otros ${otros.length} principios del bloque`}
+                      <span className="ml-2 text-xs font-normal text-gray-400">se trabajan en el campo y en vídeo</span>
+                    </h2>
+                    <ul className="grid gap-2 sm:grid-cols-2">
+                      {otros.map((p) => (
                         <li
                           key={p.ID}
                           id={`principio-${p.ID}`}
-                          className="flex min-w-0 scroll-mt-24 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5"
+                          className={cn(
+                            "flex min-w-0 scroll-mt-24 items-center gap-3 rounded-xl border bg-white/[0.02] px-3 py-2.5",
+                            esClave(p.PRINCIPIO) ? "border-[#C8A96B]/40" : "border-white/10",
+                          )}
                         >
-                          {/* 17/11/2026 (marketing): sin el número de la hoja, que saltaba (1, 3, 4). */}
                           {esClave(p.PRINCIPIO) ? (
                             <Lock className="h-4 w-4 shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" aria-label="Innegociable" />
                           ) : (
                             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[#C8A96B]/60" />
                           )}
-                          <span className="min-w-0 break-words text-sm text-gray-200">
+                          <span className="min-w-0 flex-1 break-words text-sm text-gray-200">
                             {quitaClave(p.PRINCIPIO).replace(/\.$/, "")}
-                            {/* 20/11/2026 (marketing, ronda 5): se leía «profundidadINNEGOCIABLE»; espacio y pastilla aparte. */}
                             {esClave(p.PRINCIPIO) && (
                               <>
                                 {" "}
@@ -1014,11 +1044,15 @@ export default function GameModelPage() {
                               </>
                             )}
                           </span>
+                          <Link
+                            href={medidaDe(p) ? `/identidad-campo#${medidaDe(p)!.ancla}` : "/identidad-campo"}
+                            className="shrink-0 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                          >
+                            En el campo →
+                          </Link>
                         </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
+                      ))}
+                    </ul>
                   </section>
                 )}
                 </>
@@ -1122,6 +1156,38 @@ const medidaDe = (p: Principio) =>
 | mide; si llega y el principio no tiene dato, la línea no sale.
 */
 type EstadoCifras = "cargando" | "error" | Map<string, CifraDelPrincipio[]>;
+
+/*
+| 14/12/2026 (marketing, 2.ª vuelta): el veredicto de una cifra con la misma
+| regla que su gráfico (mayoría de partidos del lado bueno de la mediana; «a
+| vigilar» si los 3 últimos no aguantan), para contar «N de M se sostienen»
+| en la cabecera y en el menú de bloques.
+*/
+function veredictoDe(c: CifraDelPrincipio): "sostiene" | "vigilar" | "entrenar" {
+  const serie = c.serie?.length ? c.serie : [{ valor: c.ultimo.valor }];
+  const buenos = serie.filter((x) => ladoBueno(c, x.valor)).length;
+  const mayoria = buenos * 2 >= serie.length;
+  const ultimos3 = serie.slice(-3);
+  const vigilar = mayoria && ultimos3.length === 3 && ultimos3.filter((x) => ladoBueno(c, x.valor)).length <= 1;
+
+  return vigilar ? "vigilar" : mayoria ? "sostiene" : "entrenar";
+}
+
+/** De unos principios, cuántos tienen cifra y cuántos se sostienen (por su primera cifra). Null sin cifras. */
+function cuentaSostenidos(ps: Principio[], cifras: EstadoCifras): { medidos: number; sostienen: number } | null {
+  if (typeof cifras === "string") return null;
+  let medidos = 0;
+  let sostienen = 0;
+  for (const p of ps) {
+    const m = medidaDe(p);
+    const c = m ? cifras.get(m.ancla)?.[0] : undefined;
+    if (!c) continue;
+    medidos += 1;
+    if (veredictoDe(c) === "sostiene") sostienen += 1;
+  }
+
+  return medidos ? { medidos, sostienen } : null;
+}
 
 let promesaCifras: Promise<Map<string, CifraDelPrincipio[]>> | null = null;
 
@@ -1497,6 +1563,19 @@ function MedidaPrincipio({ p }: { p: Principio }) {
         >
           Partido a partido →
         </Link>
+        {/* 14/12/2026 (marketing, 2.ª vuelta): de la cifra a los jugadores que más
+            la ejecutan (su puesto ya elegido), fuera del interruptor de entrenar: es un enlace, no una consigna. */}
+        {suyas?.[0] ? (
+          <Link
+            href={`/identidad-posicional?vista=quien${puestoDeLaMetrica(suyas[0]) ? `&puesto=${puestoDeLaMetrica(suyas[0])}` : ""}`}
+            className={cn(
+              "inline-flex items-center rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-gray-200 transition-colors hover:border-[#C8A96B]/40 hover:text-white",
+              focusRing,
+            )}
+          >
+            Quién lo ejecuta mejor →
+          </Link>
+        ) : null}
       </div>
     </div>
   );

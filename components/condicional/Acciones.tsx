@@ -21,14 +21,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, Crosshair, Film, Footprints, Rocket, RotateCcw, Shield, SlidersHorizontal, Target, Undo2, UserRound, Zap } from "lucide-react";
+import { Crosshair, Film, Footprints, Rocket, RotateCcw, Shield, SlidersHorizontal, Target, Undo2, Zap } from "lucide-react";
 
 import { Panel, Segmented } from "@/components/abp/ui";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Cesped, H, W, sx, sy } from "@/components/condicional/Secuencias";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
-import { EnlaceVista, basePerdidas, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
+import { EnlaceVista, EnlacesRival, PistaMas, basePerdidas, hrefPlanRival, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
 import { ACC_OPCIONALES, deCampo, fmt, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
@@ -120,10 +120,11 @@ function quienMas(lista: Accion[], corto: (j: number) => string, fam: Familia) {
     : `${cuantos} empatan a ${top.n}; ${EXITO_ES[fam]}: ${corto(mejor.j)} ${mejor.ok}, ${corto(peor.j)} ${peor.ok}`;
 }
 
+const BUSCADA = "#7FB3F0";
 function desenlaces(a: Accion) {
   const out: { t: string; c: string }[] = [];
   if (a.bits & B.recibe) out.push({ t: "Recibe", c: MEJOR });
-  else if (a.bits & B.buscada) out.push({ t: "Le buscan", c: "#7FB3F0" });
+  else if (a.bits & B.buscada) out.push({ t: "Le buscan", c: BUSCADA });
   if (a.bits & B.fueraDeJuego) out.push({ t: "Fuera de juego", c: PEOR });
   if (a.bits & B.remata) out.push({ t: "Remata", c: ORO });
   if (a.bits & B.area) out.push({ t: "Llega al área", c: MEJOR });
@@ -175,7 +176,8 @@ type Prefs = {
   medida: "n" | "p90" | "vmax" | "exito";
   alcance: "partido" | "temporada";
 };
-const DEF: Prefs = { familia: "rupturas", color: "velocidad", vMin: 19.8, soloSprint: false, parte: "todo", jugador: "", medida: "n", alcance: "partido" };
+/* 14/12/2026 (análisis): el mapa abre coloreado por desenlace (tres estados en la leyenda); la velocidad, como filtro y como color a elegir. */
+const DEF: Prefs = { familia: "rupturas", color: "desenlace", vMin: 19.8, soloSprint: false, parte: "todo", jugador: "", medida: "n", alcance: "partido" };
 const CLAVE = "condicional:acciones:prefs";
 const EVENTO = "condicional-acciones-prefs";
 let enMemoria = "";
@@ -260,7 +262,8 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
   const elegida = todas.find((a) => a.id === (encima ?? selEf)) ?? null;
   const fija = todas.find((a) => a.id === selEf) ?? null;
   /* Las sin éxito: blancas sobre el césped oscuro; en el panel claro de «Cuándo», tinta (si no, en modo día casi desaparecen). */
-  const colorCon = (sinExito: string) => (a: Accion) => (prefs.color === "velocidad" ? colorVel(a.vmax) : prefs.color === "jugador" ? PALETA_JUG[a.j % PALETA_JUG.length] : exito(a) ? MEJOR : prefs.familia === "desmarques" || prefs.familia === "area" ? TIPO[a.tipo].c : sinExito);
+  /* 14/12/2026 (análisis): en rupturas, tres estados por desenlace: recibe, le buscan (sin llegar a recibir) y sin pase. */
+  const colorCon = (sinExito: string) => (a: Accion) => (prefs.color === "velocidad" ? colorVel(a.vmax) : prefs.color === "jugador" ? PALETA_JUG[a.j % PALETA_JUG.length] : prefs.familia === "rupturas" ? (a.bits & B.recibe ? MEJOR : a.bits & B.buscada ? BUSCADA : sinExito) : exito(a) ? MEJOR : prefs.familia === "desmarques" || prefs.familia === "area" ? TIPO[a.tipo].c : sinExito);
   const colorDe = colorCon("rgba(255,255,255,0.8)");
   const colorDeCuando = colorCon(tinta(0.55));
   const tp = p.acciones.presionTrasPerdida;
@@ -386,15 +389,18 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
   | expertos: la fuente y la jornada van UNA vez junto a la cinta TENDENCIA; lo
   | que no tiene media no se nombra).
   */
-  const pie = (f: (typeof FAMILIAS)[number]) => {
-    const m = medias.n >= 2 && f.k !== "presion" ? medias.por[f.k] : undefined;
-    return m ? `media del equipo ${fmt(m.media, 1)} por partido (${m.partidos} con GPS${m.partidos < 5 ? " · tendencia" : ""})` : "";
-  };
+  /* 14/12/2026 (análisis y marketing, 2.ª vuelta): en cada tarjeta, sólo «media X» con su flecha; qué es esa media (por partido,
+     cuántos con GPS, tendencia), UNA vez en el pie de la tira. */
+  const media = (f: (typeof FAMILIAS)[number]) => (medias.n >= 2 && f.k !== "presion" ? medias.por[f.k] : undefined);
+  const partidosMedia = Math.max(0, ...FAMILIAS.map((f) => media(f)?.partidos ?? 0));
   const tp = p.acciones!.presionTrasPerdida;
   const perd = tp.perdidas.length;
   const conDos = tp.perdidas.filter((x) => x[5].length >= 2).length;
   const robadas = tp.perdidas.filter((x) => x[4] != null).length;
   const robDos = tp.perdidas.filter((x) => x[5].length >= 2 && x[4] != null).length;
+  const pctP = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
+  /* 14/12/2026 (marketing): el 64 % de aquí y el 42 % de Equipo no son la misma cifra; se dice en la tarjeta. */
+  const piePresion = conDos ? `Ojo: el ${pctP(conDos, perd)} % es cuántas pérdidas tienen 2 o más encima; el ${pctP(robDos, conDos)} % de Equipo, cuántas de esas ${conDos} robamos en 8 s (${robDos}).` : "";
   const frase = (f: (typeof FAMILIAS)[number]): [string, string] => {
     const l = delaFamilia(f);
     const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
@@ -417,7 +423,11 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
     }
   };
   return (
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6" role="tablist" aria-label="Familia de acciones">
+    <div>
+    {/* 14/12/2026 (marketing, móvil): en el móvil, una tira con desplazamiento (antes, tres filas de tarjetas antes del mapa). */}
+    <div className="relative">
+    <PistaMas />
+    <div className="flex gap-2.5 overflow-x-auto pb-1 pr-8 scrollbar-none sm:grid sm:grid-cols-2 sm:overflow-visible sm:pr-0 md:grid-cols-3 xl:grid-cols-6" role="tablist" aria-label="Familia de acciones">
       {FAMILIAS.map((f) => {
         const [n, sub] = frase(f);
         const activa = f.k === prefs.familia;
@@ -429,7 +439,7 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
             role="tab"
             aria-selected={activa}
             onClick={() => cambia(f.k)}
-            className={`group relative overflow-hidden rounded-2xl border p-3.5 text-left transition ${activa ? "border-white/25 bg-white/[0.07]" : "border-white/10 bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"}`}
+            className={`group relative w-[46%] shrink-0 overflow-hidden rounded-2xl border p-3.5 text-left transition sm:w-auto ${activa ? "border-white/25 bg-white/[0.07]" : "border-white/10 bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"}`}
           >
             <span aria-hidden className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-30 blur-2xl transition group-hover:opacity-50" style={{ background: f.c }} />
             <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: f.c }}>
@@ -438,12 +448,32 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
             </span>
             <span className="mt-1.5 block font-['Barlow_Condensed_Club',sans-serif] text-4xl font-semibold leading-none text-white tabular-nums">{n}</span>
             <span className="mt-1.5 block text-xs leading-snug text-white/60">{sub}</span>
-            {pie(f) && <span className="mt-1.5 block border-t border-white/10 pt-1 text-[11px] leading-snug text-white/45">{pie(f)}</span>}
+            {(() => {
+              const m = media(f);
+              if (f.k === "presion") return piePresion ? <span className="mt-1.5 block border-t border-white/10 pt-1 text-[11px] leading-snug text-white/55">{piePresion}</span> : null;
+              if (!m) return null;
+              const v = Number(n);
+              const flecha = v > m.media * 1.05 ? "▲" : v < m.media * 0.95 ? "▼" : "=";
+              return (
+                <span className="mt-1.5 flex items-center gap-1 border-t border-white/10 pt-1 text-xs tabular-nums text-white/55">
+                  <span aria-hidden className="text-white/70">{flecha}</span>
+                  media {fmt(m.media, 1)}
+                  <span className="sr-only">{flecha === "▲" ? "(por encima)" : flecha === "▼" ? "(por debajo)" : "(en la media)"}</span>
+                </span>
+              );
+            })()}
             {activa && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full" style={{ background: f.c }} />}
           </button>
         );
       })}
       <span className="sr-only">{todas.length} acciones en el partido</span>
+    </div>
+    </div>
+    {partidosMedia >= 2 && (
+      <p className="mt-1.5 text-xs text-white/55">
+        Bajo cada cifra, la media del equipo por partido en los {partidosMedia} partidos con GPS (este incluido){partidosMedia < 5 ? " · tendencia, menos de 5" : ""}; ▲ por encima, ▼ por debajo (más de un 5 %). La presión no tiene media: las pérdidas no se guardan por partido.
+      </p>
+    )}
     </div>
   );
 }
@@ -476,6 +506,8 @@ function Titular({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (typeof
   return (
     <section aria-label="La conclusión" className="rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] px-4 py-3">
       <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-tight text-white sm:text-2xl">{frase}.</p>
+      {/* 14/12/2026 (análisis): junto a la conclusión de presión, el plan y la ficha del rival ya elegido. */}
+      {fam.k === "presion" && p.rival ? <EnlacesRival rival={p.rival} className="mt-2 flex flex-wrap gap-1.5" /> : null}
       <div className="mt-2 space-y-1 text-xs">
         {barras.map((x) => (
           <div key={x.t} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2">
@@ -722,9 +754,17 @@ function Ajustes({ p, prefs, cambia, reinicia, n }: { p: PartidoCondicional; pre
   const presion = prefs.familia === "presion";
   /* Los filtros de menos uso, plegados tras «Más filtros» (jueces: «no caben»; expertos 04/12: también en el ordenador). */
   const [abierto, setAbierto] = useState(false);
+  /* 14/12/2026 (marketing, móvil): en el móvil, «A tu gusto» y los filtros plegados en un botón; en el ordenador, como siempre. */
+  const [verMovil, setVerMovil] = useState(false);
+  const conFiltros = Boolean(prefs.jugador) || prefs.parte !== "todo" || prefs.vMin > 19.8 || prefs.soloSprint;
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm">
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+      <button type="button" onClick={() => setVerMovil((x) => !x)} aria-expanded={verMovil} className="inline-flex min-h-[40px] w-full items-center gap-1.5 text-left text-xs font-semibold uppercase tracking-[0.14em] text-white/60 sm:hidden">
+        <SlidersHorizontal size={14} aria-hidden /> A tu gusto: filtros{conFiltros ? " (con filtros)" : ""}
+        <span className="ml-auto text-white/50">{verMovil ? "▾" : "▸"}</span>
+      </button>
+      <div className={`${verMovil ? "flex" : "hidden"} w-full flex-wrap items-center gap-2.5 sm:contents`}>
+      <span className="hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45 sm:inline-flex">
         <SlidersHorizontal size={13} aria-hidden /> A tu gusto
       </span>
       <select aria-label="Jugador" value={prefs.jugador} onChange={(e) => cambia({ jugador: e.target.value })} className="min-h-[36px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white">
@@ -782,6 +822,7 @@ function Ajustes({ p, prefs, cambia, reinicia, n }: { p: PartidoCondicional; pre
           <RotateCcw size={13} aria-hidden /> Restablecer
         </button>
       </span>
+      </div>
     </div>
   );
 }
@@ -870,7 +911,14 @@ function Leyenda({ prefs, fam, lista, corto, enCampo }: { prefs: Prefs; fam: (ty
           32+ km/h
         </span>
       )}
-      {prefs.color === "desenlace" && (
+      {prefs.color === "desenlace" && fam.k === "rupturas" && (
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span aria-hidden className="h-2 w-5 rounded-full" style={{ background: MEJOR }} /> recibe
+          <span aria-hidden className="ml-2 h-2 w-5 rounded-full" style={{ background: BUSCADA }} /> le buscan, no recibe
+          <span aria-hidden className="ml-2 h-2 w-5 rounded-full" style={{ background: tinta(0.55) }} /> sin pase
+        </span>
+      )}
+      {prefs.color === "desenlace" && fam.k !== "rupturas" && (
         <span className="inline-flex items-center gap-2">
           <span aria-hidden className="h-2 w-5 rounded-full" style={{ background: MEJOR }} /> {EXITO_ES[fam.k]}
           {fam.k !== "desmarques" && fam.k !== "area" && (
@@ -1242,8 +1290,14 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
           .map(({ j, ji, n }) => `${corto(ji)} (${n}, ${Math.round(j.momentos!.total.min)}′)`)
       : [];
 
+  /*
+  | 14/12/2026 (análisis, 2.ª vuelta: «que la lista no ordene ruido»): en el partido y fuera de la presión,
+  | quien tiene menos de 3 acciones no entra en el orden; va en una sola línea debajo.
+  */
+  const agrupa = !tempo && !presion;
+  const pocas = agrupa ? filas.filter((f) => f.n < 3).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, "es")) : [];
   /* 11/12/2026 (jueces): el empate se desempata por el éxito (le buscan o recibe…) y después por la punta. */
-  const orden = [...filas].sort((a, b) => b.valor - a.valor || (b.ok ?? 0) - (a.ok ?? 0) || (b.vmax ?? 0) - (a.vmax ?? 0)).slice(0, 10);
+  const orden = [...filas].filter((f) => !agrupa || f.n >= 3).sort((a, b) => b.valor - a.valor || (b.ok ?? 0) - (a.ok ?? 0) || (b.vmax ?? 0) - (a.vmax ?? 0)).slice(0, 10);
   const empatados = lider0(orden);
   const max = Math.max(1e-9, ...orden.map((x) => x.valor));
   /* La unidad de cada medida; la punta sólo lleva «m» si son metros (cierra3 de la presión). */
@@ -1285,26 +1339,12 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
             <span className={`text-xs tabular-nums ${i === 0 ? "text-[#C8A96B]" : "text-white/40"}`}>{i + 1}</span>
             <span className="min-w-0">
               {/* El nombre, a su ficha individual; la barra y la cifra, a su vista de condicional. */}
-              {/* 04/12/2026 (expertos): «Su ficha» y «Su GPS» en dos iconos pequeños con title, en la misma fila del nombre. */}
+              {/* 14/12/2026 (marketing, 2.ª vuelta): un solo botón con texto, «Ver en campo» (deja elegido al jugador y sube al mapa,
+                  donde cada acción lleva su vídeo); el nombre va a su ficha y la barra o la cifra, a su GPS aquí. */}
               <span className="flex min-w-0 items-center gap-1.5">
                 <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Ficha individual de ${f.largo}`} className="min-w-0 truncate text-sm text-white hover:text-[#C8A96B] hover:underline">
                   {f.nombre}
                 </Link>
-                <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Su ficha individual (${f.largo})`} aria-label={`Ficha individual de ${f.largo}`} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#C8A96B] hover:bg-white/[0.06]">
-                  <UserRound size={13} aria-hidden />
-                </Link>
-                {/* En «Temporada» puede salir quien no jugó esta jornada: entonces no hay vista suya aquí. */}
-                {p.jugadores.some((j) => j.playerId === f.id && j.jugo && j.momentos) && (
-                  <Link
-                    href={`/condicional?${new URLSearchParams({ partido: p.partido, vista: "jugador", jugador: f.id }).toString()}`}
-                    title={`Su GPS ${p.jornada != null ? `en J${p.jornada}` : "en este partido"}`}
-                    aria-label={`GPS de ${f.largo} ${p.jornada != null ? `en J${p.jornada}` : "en este partido"}`}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#C8A96B] hover:bg-white/[0.06]"
-                  >
-                    <Activity size={13} aria-hidden />
-                  </Link>
-                )}
-                {/* 05/12/2026 (expertos): sus acciones con su vídeo, a un toque (deja elegido al jugador y sube al campo). */}
                 {!temporada && p.jugadores.some((j) => j.playerId === f.id && j.jugo && j.momentos) && (
                   <button
                     type="button"
@@ -1312,11 +1352,10 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
                       cambia({ jugador: f.id });
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    title={`Sus ${fam.t.toLowerCase()} en el campo, con su vídeo`}
-                    aria-label={`${fam.t} de ${f.largo} en el campo, con su vídeo`}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#C8A96B] hover:bg-white/[0.06]"
+                    aria-label={`Ver en el campo, con su vídeo, ${fam.t.toLowerCase()} de ${f.largo}`}
+                    className="ml-auto inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md border border-white/15 px-2 text-[11px] text-[#C8A96B] hover:border-white/30"
                   >
-                    <Film size={13} aria-hidden />
+                    <Film size={12} aria-hidden /> Ver en campo
                   </button>
                 )}
               </span>
@@ -1340,15 +1379,20 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
             </button>
           </li>
         ))}
-        {!orden.length && <li className="text-sm text-white/55">{medida ? "Nadie con estos filtros." : "En la temporada aún no hay datos de esta familia: falta reprocesar algún partido."}</li>}
+        {!orden.length && !pocas.length && <li className="text-sm text-white/55">{medida ? "Nadie con estos filtros." : "En la temporada aún no hay datos de esta familia: falta reprocesar algún partido."}</li>}
       </ol>
+      {pocas.length > 0 && (
+        <p className="mt-2 text-xs text-white/55">
+          Con menos de 3 acciones, fuera del orden: {pocas.map((f) => `${f.nombre} (${f.n})`).join(", ")}.
+        </p>
+      )}
       {cortas.length > 0 && <p className="mt-2 text-xs text-white/50">Muestra corta (menos de 3 acciones o de 20′), fuera del orden: {cortas.join(", ")}.</p>}
       <p className="mt-3 text-xs text-white/45">
         {presion
           ? "«Cerca» = a 25 m o menos del balón al perderlo. Presiona = cierra 3 m y llega a 8 m en 5 s (o cierra 5 m a más de 19,8 km/h)."
           : `Éxito = ${EXITO_ES[fam.k]} (Opta). % de éxito y punta con 3 o más acciones y 20′ o más; por 90′ con 20′ o más.`}{" "}
-        Toca un nombre (o el icono de la persona) para su ficha individual; la barra, la cifra o el icono del pulso, para su GPS aquí; el de la película, para ver sus acciones en el campo con su vídeo.{" "}
-        <Link href="/match-preparation" className="text-[#C8A96B] underline-offset-2 hover:underline">
+        Toca un nombre para su ficha individual; la barra o la cifra, para su GPS aquí; «Ver en campo», para sus acciones en el mapa con su vídeo.{" "}
+        <Link href={p.rival ? hrefPlanRival(p.rival) : "/match-preparation"} className="text-[#C8A96B] underline-offset-2 hover:underline">
           Plan de partido de la semana ›
         </Link>
       </p>

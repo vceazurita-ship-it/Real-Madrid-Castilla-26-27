@@ -1578,15 +1578,36 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     }
     /* 28/11/2026 (estilo, análisis y marketing): la cifra en grande («42,9 % en
        medio campo») y una frase corta; la base y el resto, en una línea menor. */
+    /*
+    | 14/12/2026 (jueces, segunda vuelta): la base y la población en la cifra
+    | grande («15 de 32 robos en medio campo · 46,9 %», del partido o de la
+    | temporada), el aviso de muestra con un solo partido y, en pérdidas, el
+    | sentido («menos es mejor» en nuestro campo) con la misma cuenta que
+    | Análisis de datos.
+    */
+    const unPartido = vistos.size === 1 ? partidos.find((p) => vistos.has(p.id)) : null;
+    const poblacion = unPartido ? `${unPartido.jornada} · ${nombreEquipo(unPartido.rival)}, este partido` : `${vistos.size} ${vistos.size === 1 ? "partido" : "partidos"} de la temporada`;
+    const propio = zonas.find((x) => x.z === "campo propio");
     return (
       <>
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{poblacion}</span>
         <span className="block text-2xl font-black leading-tight text-[var(--rmcf-gold-ink)] sm:text-3xl">
-          {pct(top.n, robos.length)} % en {dicho(top.z)}
+          {top.n} de {robos.length} {T.unidad} en {dicho(top.z)} · {pct(top.n, robos.length)} %
         </span>
         <span className="block">{modo === "robos" ? "Es donde más robamos" : "Es donde más balones perdemos"}</span>
         <span className="mt-0.5 block text-[12px] font-normal leading-snug text-white/60">
-          {top.n} de {robos.length}{enOtros ? ` · ${enOtros.trim().replace(/^\(|\)$/g, "")}` : ""}{resto ? ` · ${resto}` : ""}
+          {enOtros ? `${enOtros.trim().replace(/^\(|\)$/g, "")}` : ""}
+          {enOtros && resto ? " · " : ""}
+          {resto}
         </span>
+        {modo === "perdidas" && propio ? (
+          <span className="mt-0.5 block text-[12px] font-normal leading-snug text-white/70">
+            En nuestro campo, las de más riesgo (menos es mejor): {propio.n} de {robos.length} ({pct(propio.n, robos.length)} %), la misma cuenta que Análisis de datos.
+          </span>
+        ) : null}
+        {unPartido && robos.length < 40 ? (
+          <span className="mt-0.5 block text-[11px] font-normal text-white/50">Tendencia: un partido y {robos.length} {T.unidad}; la referencia es la de los otros partidos.</span>
+        ) : null}
       </>
     );
   })();
@@ -1610,7 +1631,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     /* 28/11/2026 (estilo): el plan contra el próximo rival, entre los cuatro a la vista. */
     proximoRivalLab ? { href: `/match-preparation?equipo=${encodeURIComponent(proximoRivalLab)}`, texto: `Plan contra el ${proximoRivalLab}`, icono: FileText } : { texto: "" },
     masDeTodos
-      ? { href: `/individual?nombre=${encodeURIComponent(masDeTodos[0])}`, texto: `${masDeTodos[0]}, el que más ${modo === "robos" ? "roba" : "pierde"} (${masDeTodos[1]} de ${robos.length})`, icono: Users }
+      ? { href: `/individual?nombre=${encodeURIComponent(masDeTodos[0])}`, texto: `Ficha de ${masDeTodos[0]}, el que más ${modo === "robos" ? "roba" : "pierde"} (${masDeTodos[1]} de ${robos.length})`, icono: Users }
       : { texto: "" },
     /* 17/11/2026 (ronda 19, análisis y marketing): y su seguimiento y sus percentiles, con él ya elegido. */
     masDeTodos ? { href: `/individual?nombre=${encodeURIComponent(masDeTodos[0])}&pestana=seguimiento`, texto: "Su seguimiento", icono: ClipboardList } : { texto: "" },
@@ -1968,7 +1989,12 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
               />
             ) : null}
             {/* 17/11/2026 (ronda 19, análisis): en Visual, cada cifra frente a la media en barras, antes de «qué entrenamos». */}
+            {/* 14/12/2026 (jueces, segunda vuelta): plegado; arriba ya va la referencia de los otros partidos. */}
             {enVisual && comparativa ? (
+              <details className="group rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2">
+                <summary className="dedo-44 cursor-pointer list-none text-[13px] font-semibold text-white/80 hover:text-white">
+                  {comparativa.jornada} frente a los {comparativa.anteriores.n} anteriores, cifra a cifra <span className="text-white/45 group-open:hidden">▾ ver</span><span className="hidden text-white/45 group-open:inline">▴ plegar</span>
+                </summary>
               <BarrasFrenteAMedia
                 metricas={comparativa.metricas}
                 anteriores={comparativa.anteriores.n}
@@ -1978,6 +2004,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                 pie={`Aquí, sólo nuestros partidos; «¿Y frente al rival?» de arriba es Opta de toda la temporada de los dos equipos, por eso las cifras no coinciden. Los anteriores: ${comparativa.anteriores.n - comparativa.anteriores.opta} del vídeo etiquetado${comparativa.anteriores.opta ? ` y ${comparativa.anteriores.opta} de Opta` : ""}.${comparativa.deOpta ? " Este partido sale de Opta: fuentes distintas, se lee como tendencia." : ""}`}
                 tendencia={comparativa.deOpta}
               />
+              </details>
             ) : null}
             {/* ---------------- este partido frente a los anteriores ---------------- */}
 

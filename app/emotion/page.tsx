@@ -645,9 +645,8 @@ export default function EmotionPage() {
                       pantalla y por qué difieren, dichas una vez. */}
                   {rows.length > 0 && (
                     <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-white/60">
-                      Dos bases: el campo y su lectura cuentan al once de la pizarra
-                      {titularesValorados > 0 ? ` (${titularesValorados} titulares valorados)` : ""}; el resumen de la plantilla y la raya de
-                      referencia, a los {rows.length} evaluados (once y banquillo).
+                      {/* 14/12/2026 (2.ª vuelta, análisis): una población, desglosada, y por qué no son los 22 con licencia de las otras pantallas. */}
+                      {`Base: los ${rows.length} con valoración emocional${titularesValorados > 0 ? ` = ${titularesValorados} del once + ${Math.max(0, rows.length - titularesValorados)} fuera del once` : ""}. El campo y su lectura cuentan al once; el resumen de la plantilla y la raya de referencia, a los ${rows.length}. No es la plantilla con licencia de Ficha o Dashboard: aquí cuenta quien tiene valoración emocional.`}
                       {rows.length < VALORACIONES_FIRMES ? " Una valoración por jugador: cada línea suma de 2 a 5, así que sus medias son tendencia." : ""}
                     </p>
                   )}
@@ -743,7 +742,7 @@ export default function EmotionPage() {
                 días o más, el sello «caducada» a la vista. */}
             {!loading && rows.length > 0 && (
               <p className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-white/60">
-                Plantilla · los {rows.length} evaluados (once y banquillo)
+                Plantilla · los {rows.length} evaluados{titularesValorados > 0 ? ` (${titularesValorados} del once + ${Math.max(0, rows.length - titularesValorados)} fuera)` : " (once y banquillo)"}
                 {/* 27/11/2026 (ronda 11): caducada, la fecha sólo en el aviso de arriba. */}
                 {fechaCorta && !caducada ? ` · valoración del ${fechaCorta}` : ""}
                 {caducada && fechaCorta ? ` · valoración del ${fechaCorta}, de referencia` : ""}
@@ -809,13 +808,69 @@ export default function EmotionPage() {
               />
             )}
 
+            {/* ------------------------------------- Leyenda de los ejes */}
+            {/* 14/12/2026 (2.ª vuelta, marketing: «Cómo leerlo» y «Perfiles» eran dos barras
+                plegadas que no decían nada): las cuatro dimensiones, con su media, a la
+                vista y antes de lo plegado; plegada queda sólo la explicación. */}
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.16em] text-white/60">
+              Las cuatro dimensiones · media de los {rows.length} evaluados{fechaCorta ? ` · a ${fechaCorta}` : ""}
+            </p>
+            <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {AXES.map((axis) => {
+                const value = teamAverage ? teamAverage[axis.key] : null;
+
+                return (
+                  <div
+                    key={axis.code}
+                    className="rounded-2xl border border-white/10 bg-[#08131F]/85 [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white px-4 py-4 transition hover:border-[#E1C77B]/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[11px] uppercase tracking-[.15em] text-[#E1C77B]">
+                        {axis.label}
+                      </div>
+
+                      <span className="rounded-md border border-[#E1C77B]/30 px-1.5 py-0.5 text-[11px] font-bold text-[#E1C77B]">
+                        {axis.corto}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 text-sm font-medium leading-snug text-white">
+                      {axis.detail}
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between text-xs text-white/55">
+                      <span>{axis.moment}</span>
+
+                      {value !== null && (
+                        <span className="tabular-nums text-white/70">
+                          {coma(value)}
+                        </span>
+                      )}
+                    </div>
+
+                    {value !== null && (
+                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, value * 10)}%`,
+                            background: toneFor(value),
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
             {/* 05/12/2026 (análisis y marketing): los seis radares ya están en el
                 campo; esta segunda lectura (en grande y con el cambio de quién
                 entra en cada radar) va plegada para no alargar la pantalla tres
                 alturas. Se conserva entera: los seis radares son petición del analista. */}
             <details id="perfiles-por-linea" className="group scroll-mt-24">
               <summary className="mb-4 flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/80 transition hover:border-[#C8A96B]/40 [:root[data-theme=light]_&]:border-slate-300 [&::-webkit-details-marker]:hidden" data-export-hide>
-                <span className="min-w-0 [overflow-wrap:anywhere]">Perfiles por línea en grande · cambiar quién entra en cada radar</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">Los seis radares en grande, con cada jugador · y cambiar quién entra en cada uno</span>
                 <span className="text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:hidden">Abrir</span>
                 <span className="hidden text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:inline">Plegar</span>
               </summary>
@@ -876,56 +931,6 @@ export default function EmotionPage() {
             </div>
             </details>
 
-            {/* ------------------------------------- Leyenda de los ejes */}
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {AXES.map((axis) => {
-                const value = teamAverage ? teamAverage[axis.key] : null;
-
-                return (
-                  <div
-                    key={axis.code}
-                    className="rounded-2xl border border-white/10 bg-[#08131F]/85 [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white px-4 py-4 transition hover:border-[#E1C77B]/30"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-[11px] uppercase tracking-[.15em] text-[#E1C77B]">
-                        {axis.label}
-                      </div>
-
-                      <span className="rounded-md border border-[#E1C77B]/30 px-1.5 py-0.5 text-[11px] font-bold text-[#E1C77B]">
-                        {axis.corto}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 text-sm font-medium leading-snug text-white">
-                      {axis.detail}
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between text-xs text-white/55">
-                      <span>{axis.moment}</span>
-
-                      {value !== null && (
-                        <span className="tabular-nums text-white/70">
-                          {coma(value)}
-                        </span>
-                      )}
-                    </div>
-
-                    {value !== null && (
-                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.min(100, value * 10)}%`,
-                            background: toneFor(value),
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
             {/* 06/12/2026 (marketing): fuera la «Dimensión a trabajar» de aquí:
                 repetía la tarjeta «Dimensión a desarrollar» y la lectura del once. */}
 
@@ -933,7 +938,7 @@ export default function EmotionPage() {
             {/* 06/12/2026 (marketing): la explicación visual, plegada al final. */}
             <details ref={videoRef} className="group mt-8" data-export-hide>
               <summary className="mb-4 flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/80 transition hover:border-[#C8A96B]/40 [:root[data-theme=light]_&]:border-slate-300 [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0 [overflow-wrap:anywhere]">Cómo leerlo · las cuatro dimensiones y el vídeo explicativo</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">Explicación de las dimensiones · vídeo y ejemplos</span>
                 <span className="text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:hidden">Abrir</span>
                 <span className="hidden text-xs font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)] group-open:inline">Plegar</span>
               </summary>

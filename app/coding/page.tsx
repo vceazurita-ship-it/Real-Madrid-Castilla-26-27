@@ -4437,9 +4437,10 @@ function Coding() {
             { href: `/rivals?equipo=${encodeURIComponent(nombreRival)}`, texto: "Ficha del rival" },
             postContraElRival ? { href: postContraElRival, texto: "Post de nuestro partido contra él" } : { texto: "" },
             { golesEnVideo: { equipo: nombreRival, lado: "contra" as const }, texto: "Cómo le marcan", icono: Video },
-            contraElRival && etiquetado?.robos(contraElRival) ? { href: enlaceConPartido("/laboratorio/transiciones", contraElRival), texto: "Robos de ese partido" } : { texto: "" },
-            contraElRival && etiquetado?.perdidas(contraElRival) ? { href: enlaceConPartido("/laboratorio/perdidas", contraElRival), texto: "Pérdidas" } : { texto: "" },
-            contraElRival && etiquetado?.faltas(contraElRival) ? { href: enlaceConPartido("/laboratorio/faltas", contraElRival), texto: "Faltas" } : { texto: "" },
+            /* 14/12/2026 (jueces, segunda vuelta): robos, pérdidas y faltas de ese partido siempre (lo no etiquetado sale de Opta en esas pantallas). */
+            contraElRival ? { href: enlaceConPartido("/laboratorio/transiciones", contraElRival), texto: `Robos de ese partido${etiquetado?.robos(contraElRival) ? "" : " (Opta)"}` } : { texto: "" },
+            contraElRival ? { href: enlaceConPartido("/laboratorio/perdidas", contraElRival), texto: `Pérdidas${etiquetado?.perdidas(contraElRival) ? "" : " (Opta)"}` } : { texto: "" },
+            contraElRival ? { href: enlaceConPartido("/laboratorio/faltas", contraElRival), texto: `Faltas${etiquetado?.faltas(contraElRival) ? "" : " (Opta)"}` } : { texto: "" },
             ultimoJugadorRival
               ? { href: `/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}&jugador=${encodeURIComponent(ultimoJugadorRival)}`, texto: `Ficha de ${ultimoJugadorRival} (último corte)` }
               : { texto: "" },
@@ -4447,10 +4448,12 @@ function Coding() {
         : []
       : diaPartido && rivalPartido
         ? [
-            { href: urlPostDelPartido(diaPartido, rivalPartido), texto: "Post del partido" },
-            etiquetado?.robos({ fecha: diaPartido, rival: rivalPartido }) ? { href: enlaceConPartido("/laboratorio/transiciones", { fecha: diaPartido, rival: rivalPartido }), texto: "Robos" } : { texto: "" },
-            etiquetado?.perdidas({ fecha: diaPartido, rival: rivalPartido }) ? { href: enlaceConPartido("/laboratorio/perdidas", { fecha: diaPartido, rival: rivalPartido }), texto: "Pérdidas" } : { texto: "" },
-            etiquetado?.faltas({ fecha: diaPartido, rival: rivalPartido }) ? { href: enlaceConPartido("/laboratorio/faltas", { fecha: diaPartido, rival: rivalPartido }), texto: "Faltas" } : { texto: "" },
+            { href: urlPostDelPartido(diaPartido, rivalPartido), texto: "Análisis del partido (post)" },
+            /* 14/12/2026 (jueces, segunda vuelta): los tres siempre, con el partido ya elegido (lo no etiquetado sale de Opta). */
+            { href: enlaceConPartido("/laboratorio/transiciones", { fecha: diaPartido, rival: rivalPartido }), texto: "Robos" },
+            { href: enlaceConPartido("/laboratorio/perdidas", { fecha: diaPartido, rival: rivalPartido }), texto: "Pérdidas" },
+            { href: enlaceConPartido("/laboratorio/faltas", { fecha: diaPartido, rival: rivalPartido }), texto: "Faltas" },
+            { href: `/rivals?equipo=${encodeURIComponent(rivalPartido)}`, texto: "Ficha del rival" },
           ]
         : [];
 
@@ -4487,7 +4490,7 @@ function Coding() {
                         sesion.sesion.clips.length > 0
                           ? `${sesion.sesion.clips.length} ${sesion.sesion.clips.length === 1 ? "corte guardado" : "cortes guardados"}${
                               recuento.deJugador > 0 && recuento.enPartido > 0
-                                ? `: ${recuento.enPartido} de partido, ${recuento.deJugador} de jugador`
+                                ? `: ${recuento.enPartido} de partido, ${recuento.deJugador} ${recuento.deJugador === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
                                 : recuento.deJugador > 0
                                   ? `, ${recuento.deJugador === 1 ? "de jugador" : "todos de jugador"}`
                                   : ""
@@ -5773,8 +5776,9 @@ function Coding() {
                     const seg = Math.round(ms / 1000);
                     const cuanto = seg < 60 ? `${seg} s` : formateaTotal(ms);
                     const cortes = `${n} ${n === 1 ? "corte" : "cortes"}`;
-                    if (enteros === n) return `${cortes}: ${cuanto} de ${n === 1 ? "vídeo entero" : "vídeos enteros"}`;
-                    return `${cortes}: ${cuanto} de vídeo${enteros ? ` (${enteros} ${enteros === 1 ? "vídeo entero" : "vídeos enteros"})` : ""}`;
+                    /* 14/12/2026 (jueces, segunda vuelta): el mismo reparto que la barra de arriba y el marcador («6 cortes · 1 de partido, 5 vídeos enteros de jugador»). */
+                    if (enteros === n) return `${cortes} · ${n === 1 ? "vídeo entero" : "vídeos enteros"} de jugador · ${cuanto}`;
+                    return `${cortes} · ${n - enteros} de partido${enteros ? `, ${enteros} ${enteros === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : ""} · ${cuanto}`;
                   })()}
                   subtitle={
                     listaGuardada

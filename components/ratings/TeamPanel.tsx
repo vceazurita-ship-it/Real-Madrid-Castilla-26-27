@@ -439,7 +439,8 @@ export function TeamPanel({
     const cajas: Caja[] = [];
     const cruza = (a: Caja, b: Caja) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
     const cajaDe = (p: (typeof puntos)[number], abajo: boolean): Caja => {
-      const w = p.rotulo.length * 6.2 + 4;
+      /* 14/12/2026 (2.ª vuelta, análisis: «Rivas/Roberto/Fortea siguen cerca»): más holgura. */
+      const w = p.rotulo.length * 6.8 + 10;
       const cx = px(p.minutes);
       const cy = py(p.value);
       return abajo ? { x0: cx - w / 2, x1: cx + w / 2, y0: cy + 9, y1: cy + 21 } : { x0: cx - w / 2, x1: cx + w / 2, y0: cy - 20, y1: cy - 8 };
@@ -447,7 +448,7 @@ export function TeamPanel({
     const cabe = (p: (typeof puntos)[number], abajo: boolean) => {
       const c = cajaDe(p, abajo);
       if (cajas.some((q) => cruza(q, c))) return false;
-      return !puntos.some((o) => o !== p && cruza(c, { x0: px(o.minutes) - 6, x1: px(o.minutes) + 6, y0: py(o.value) - 6, y1: py(o.value) + 6 }));
+      return !puntos.some((o) => o !== p && cruza(c, { x0: px(o.minutes) - 9, x1: px(o.minutes) + 9, y0: py(o.value) - 9, y1: py(o.value) + 9 }));
     };
     /* 28/11/2026 (análisis y marketing, estilo): como mucho 8 nombres fijos
        (los de prioridad primero); el resto, al tocar el punto o con «Todos». */
@@ -796,11 +797,12 @@ export function TeamPanel({
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Panel
           /* 07/12/2026 (jueces: «16» aquí y «15 de campo» arriba): la misma población, desglosada. */
-          title={`Nota y minutos · ${topChart.length} de ${ranked.filter((e) => e.summary.played > 0).length} con ${MIN_FIABLE}+ PJ${(() => {
+          /* 14/12/2026 (2.ª vuelta, marketing): la conclusión en el título (arriba y abajo); el desglose, en el subtítulo. */
+          title={`Nota y minutos · ${topChart.length} de ${ranked.filter((e) => e.summary.played > 0).length} con ${MIN_FIABLE}+ PJ${titularTop(elegiblesTop)}`}
+          subtitle={`${(() => {
             const porteros = elegiblesTop.filter((e) => esPortero(e.player.posicion)).length;
-            return porteros && porteros < elegiblesTop.length ? ` (${elegiblesTop.length - porteros} de campo y ${porteros} ${porteros === 1 ? "portero" : "porteros"})` : "";
-          })()}`}
-          subtitle={`cada punto, un jugador con ${MIN_FIABLE} o más partidos con nota · arriba, mejor nota; a la derecha, más minutos${topChart.some((p) => !p.rotulo) ? " · el punto sin nombre, al tocarlo" : ""}`}
+            return porteros && porteros < elegiblesTop.length ? `${elegiblesTop.length - porteros} de campo y ${porteros} ${porteros === 1 ? "portero" : "porteros"} · ` : "";
+          })()}cada punto, un jugador con ${MIN_FIABLE} o más partidos con nota · arriba, mejor nota; a la derecha, más minutos${topChart.some((p) => !p.rotulo) ? " · el punto sin nombre, al tocarlo" : ""}`}
           lectura={<LecturaGrafico nota={lecturaTop(elegiblesTop)} />}
           icon={Trophy}
           bodyClassName="p-3 sm:p-4"
@@ -961,10 +963,8 @@ export function TeamPanel({
 
         <div className="min-w-0 space-y-4">
           <Panel
-            title="Media por línea"
-            lectura={
-              <LecturaGrafico nota={lecturaLineas(byLine)} />
-            }
+            /* 14/12/2026 (2.ª vuelta, marketing): la lectura, en el título; sin párrafo aparte. */
+            title={`Media por línea${lecturaLineas(byLine) ? ` · ${lecturaLineas(byLine)}` : ""}`}
             icon={Award}
             bodyClassName="p-3 sm:p-4"
           >
@@ -1006,8 +1006,8 @@ export function TeamPanel({
                               <>
                                 {/* 05/12/2026 (análisis): «tend.» bajo el eje, con el nº
                                     de jugadores; dentro de la barra pisaba la trama. */}
-                                <tspan x={props.x} dy={13} fontSize={11} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.65)" }}>
-                                  {linea.players} jug.{linea.players < 3 ? " · tend." : ""}
+                                <tspan x={props.x} dy={13} fontSize={11} fontWeight={linea.players < 3 ? 700 : 400} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.75)" }}>
+                                  {linea.players} jug.{linea.players < 3 ? " · tendencia" : ""}
                                 </tspan>
                                 <tspan x={props.x} dy={12} fontSize={11} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.55)" }}>
                                   {linea.notas} notas
@@ -1132,8 +1132,8 @@ export function TeamPanel({
                               )}
                               {/* 06/12/2026 (marketing): qué son las rayas, sobre la propia barra. */}
                               {punto.players < 3 && (
-                                <text x={cx} y={cy - 19} textAnchor="middle" fontSize={11} fontWeight={600} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.7)" }}>
-                                  tendencia · {punto.players} jug.
+                                <text x={cx} y={cy - 20} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.85)" }}>
+                                  tendencia
                                 </text>
                               )}
                             </g>
@@ -1163,7 +1163,7 @@ export function TeamPanel({
                   </p>
                 )}
 
-                <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
+                <p className="mt-1.5 text-xs leading-relaxed text-white/60">
                   Bajo cada barra, los jugadores con nota en esa línea y cuántas notas suman
                   {byLine.some((x) => x.players < 3)
                     ? `: ${byLine
@@ -1176,7 +1176,7 @@ export function TeamPanel({
             )}
           </Panel>
 
-          <Panel title="Podio de la forma · últimos 5" subtitle={`media de sus 5 últimos partidos con nota · entre los de ${MIN_FIABLE}+ PJ · no es la «Tend.» del ranking, que compara sus 3 últimas notas con las 3 anteriores: se puede estar en forma y bajar`} icon={Crown}>
+          <Panel title={`Podio de la forma · últimos 5 · de los ${elegiblesTop.length} con ${MIN_FIABLE}+ PJ`} subtitle={`media de sus 5 últimos partidos con nota · no es la «Tend.» del ranking, que compara sus 3 últimas notas con las 3 anteriores: se puede estar en forma y bajar`} icon={Crown}>
             <ol className="min-w-0 space-y-2">
               {podioForma.map((entry, index) => (
                 <li
@@ -1271,8 +1271,8 @@ export function TeamPanel({
           <ul className="mt-1.5 space-y-0.5 leading-relaxed">
             <li><b>Media (n)</b>: media sobre 0-10, más es mejor, con su número de notas. <b>Pond.</b>: media por minutos.</li>
             <li><b>Forma</b>: sus 5 últimos partidos. <b>Tend.</b>: 3 últimas frente a las 3 anteriores (con menos de 8 notas, «tend.»).</li>
-            <li><b>G+A</b> vacío: ninguno. <b>Min</b>: minutos de Valoraciones (90′ por partido completo, de Opta); por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout.</li>
-            <li><b>Ir a</b>: su ficha a la vista; vídeos, seguimiento y comparativa en «Más», con él ya elegido.</li>
+            <li><b>G+A</b> «–»: ni goles ni asistencias. <b>Min</b>: minutos de Valoraciones (90′ por partido completo, de Opta); por eso no coincide al minuto con el Dashboard de plantilla, que usa Wyscout.</li>
+            <li><b>Ir a</b>: el nombre abre su ficha; a la vista, su seguimiento y sus vídeos; registrar y comparativa en «Más», con él ya elegido.</li>
           </ul>
         </details>
         <div className="relative min-w-0 overflow-x-auto">
@@ -1294,7 +1294,7 @@ export function TeamPanel({
                 {/* 07/12/2026 (marketing, 2.ª ronda): en el móvil, 6 columnas como mucho (G+A, desde sm). */}
                 <th className="hidden px-4 py-3 text-center font-medium sm:table-cell" title="Goles + asistencias en Valoraciones"><span className="cursor-help underline decoration-dotted underline-offset-2">G+A</span></th>
                 {/* 20/11/2026 (ronda 5, marketing): la columna de iconos, rotulada. */}
-                <th className="px-2 py-3 text-left font-medium" title="Ficha; vídeos, seguimiento y comparativa en «Más», con el jugador ya elegido">Ir a</th>
+                <th className="px-2 py-3 text-left font-medium" title="El nombre abre su ficha; aquí, su seguimiento y sus vídeos; registrar y comparativa en «Más», con el jugador ya elegido">Ir a</th>
               </tr>
             </thead>
 
@@ -1411,7 +1411,12 @@ export function TeamPanel({
 
                   {/* 05/12/2026 (marketing): vacía si no hay ni gol ni asistencia, para que destaquen los que aportan. */}
                   <td className="hidden px-4 py-2.5 text-center tabular-nums text-white/80 sm:table-cell">
-                    {entry.summary.goals + entry.summary.assists > 0 ? `${entry.summary.goals}+${entry.summary.assists}` : ""}
+                    {/* 14/12/2026 (2.ª vuelta, marketing): la celda vacía no se explicaba: «–» gris con su porqué. */}
+                    {entry.summary.goals + entry.summary.assists > 0 ? (
+                      `${entry.summary.goals}+${entry.summary.assists}`
+                    ) : (
+                      <span className="text-white/35" title="Sin goles ni asistencias">–</span>
+                    )}
                   </td>
 
                   {/* 17/11/2026 (ronda 19): de cada fila, a un toque, su
@@ -1419,10 +1424,10 @@ export function TeamPanel({
                   <td className="px-2 py-2.5">
                     {/* 07/12/2026 (marketing, 2.ª ronda): en el móvil, sólo el icono de su ficha; «Más», desde sm. */}
                     <Link
-                      href={hrefJugador("ficha", { id: entry.player.id, nombre: entry.player.nombre })}
+                      href={hrefJugador("dashboard", { id: entry.player.id, nombre: entry.player.nombre })}
                       onClick={(e) => e.stopPropagation()}
-                      aria-label={`Ficha de ${nombreVisible(entry.player.nombre)}`}
-                      title={`Ficha de ${nombreVisible(entry.player.nombre)}`}
+                      aria-label={`Seguimiento de ${nombreVisible(entry.player.nombre)}`}
+                      title={`Seguimiento de ${nombreVisible(entry.player.nombre)} (el nombre abre su ficha)`}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] sm:hidden"
                     >
                       <UserRound size={15} aria-hidden />
@@ -1445,8 +1450,10 @@ export function TeamPanel({
                       /* 06/12/2026 (análisis y marketing): sólo la ficha a la vista; el resto, en «Más». */
                       /* 14/12/2026 (análisis): sus vídeos a la vista junto a la ficha; su
                          seguimiento ya filtrado, en «Más». */
-                      destinos={["ficha", "videos"]}
-                      mas={["dashboard", "seguimiento", "comparativa"]}
+                      /* 14/12/2026 (2.ª vuelta, análisis y marketing): el nombre ya abre la
+                         ficha; a la vista, su seguimiento y sus vídeos; el resto, en «Más». */
+                      destinos={["dashboard", "videos"]}
+                      mas={["ficha", "registrar", "comparativa"]}
                     />
                     </span>
                   </td>
@@ -1564,6 +1571,16 @@ function desdeHasta(jugador: RankedPlayer): string {
   return `de ${formatRating(media(anteriores))} a ${formatRating(media(ultimas))}, `;
 }
 
+/** « · arriba Joan Martínez (7,5), abajo Rachad (4,5)»: la conclusión del gráfico, para su título. */
+function titularTop(elegibles: RankedPlayer[]): string {
+  if (elegibles.length < 2) return "";
+  const campo = elegibles.filter((e) => !esPortero(e.player.posicion));
+  const arriba = campo[0] ?? elegibles[0];
+  const abajo = elegibles[elegibles.length - 1];
+  if (arriba === abajo) return "";
+  return `: arriba ${nombreVisible(arriba.player.nombre)} (${formatRating(arriba.summary.avg)}), abajo ${nombreVisible(abajo.player.nombre)} (${formatRating(abajo.summary.avg)})`;
+}
+
 function lecturaTop(elegibles: RankedPlayer[]): ReactNode {
   if (elegibles.length < 2) return null;
 
@@ -1575,16 +1592,15 @@ function lecturaTop(elegibles: RankedPlayer[]): ReactNode {
   const porteroDelante = elegibles[0] !== arriba && esPortero(elegibles[0].player.posicion) ? elegibles[0] : null;
   const abajo = elegibles[elegibles.length - 1];
 
+  /* 14/12/2026 (2.ª vuelta, marketing: «la lectura repite lo que podría ser el
+     título»): quién va arriba y quién abajo ya lo dice el título (titularTop);
+     aquí queda sólo la acción con el de abajo, a un toque. */
   return (
     <>
-      {`Arriba, de campo, «${nombreVisible(arriba.player.nombre)}» con ${formatRating(arriba.summary.avg)} de nota en ${arriba.summary.minutes}′` +
-        (porteroDelante ? ` (el portero «${nombreVisible(porteroDelante.player.nombre)}» va por encima, con ${formatRating(porteroDelante.summary.avg)})` : "") +
-        `; ` +
-        `el último de los ${elegibles.length} con ${MIN_FIABLE}+ partidos, «${nombreVisible(abajo.player.nombre)}», ` +
-        `con ${formatRating(abajo.summary.avg)} en ${abajo.summary.minutes}′ (${resta(arriba.summary.avg, abajo.summary.avg)} menos). ` +
+      {(porteroDelante ? `El portero «${nombreVisible(porteroDelante.player.nombre)}» va por encima de todos, con ${formatRating(porteroDelante.summary.avg)}. ` : "") +
         /* 08/11/2026 (jueces): que la lectura acabe en una acción. 16/11:
            y la acción, a un toque con el jugador ya elegido. 07/12: con su nombre. */
-        `Qué hacemos con ${nombreVisible(abajo.player.nombre)}: ver en vídeo sus 3 últimos partidos, fijar con él una acción que se pueda contar en el próximo partido y anotarla en su seguimiento para revisarla con su nota.`}
+        `Qué hacemos con ${nombreVisible(abajo.player.nombre)} (${formatRating(abajo.summary.avg)} en ${abajo.summary.minutes}′): ver en vídeo sus 3 últimos partidos, fijar con él una acción que se pueda contar en el próximo partido y anotarla en su seguimiento para revisarla con su nota.`}
       <span className="mt-2 flex flex-wrap items-center gap-1.5">
         {/* 07/12/2026 (2.ª ronda): su vídeo y su seguimiento, a un toque. */}
         <EnlacesJugador

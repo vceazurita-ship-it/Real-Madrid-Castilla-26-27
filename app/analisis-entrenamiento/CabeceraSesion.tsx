@@ -166,7 +166,8 @@ export function CabeceraSesion({
               ))}
             </p>
           ) : null}
-          {rival ? <EnlacesDelRival className="pt-1" rival={rival} fecha={fecha} solo={["Plan de partido", "Su balón parado"]} conNombre /> : null}
+          {/* 14/12/2026 (2.ª vuelta, marketing): también sus goles en vídeo. */}
+          {rival ? <EnlacesDelRival className="pt-1" rival={rival} fecha={fecha} solo={["Plan de partido", "Su balón parado", "Sus goles en vídeo"]} conNombre /> : null}
         </div>
 
         {siguiente ? (

@@ -60,7 +60,7 @@ type Atajo = { href: string; texto: string; title: string; icono?: "video" | "ab
 const CLASE_ATAJO =
   "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.08]";
 
-function Atajos({ atajos: todos, color }: { atajos: Atajo[]; color: string }) {
+function Atajos({ atajos: todos, color, aLaVista = 3 }: { atajos: Atajo[]; color: string; aLaVista?: number }) {
   /* Los jugadores, sólo los atajos a pantallas que pueden abrir (18/11/2026): ni pizarra, ni microciclo, ni plan de partido. */
   const esJugador = useEsJugador();
   const atajos = esJugador ? todos.filter((a) => a.goles || pantallaDeJugador(a.href.split("?")[0])) : todos;
@@ -70,7 +70,8 @@ function Atajos({ atajos: todos, color }: { atajos: Atajo[]; color: string }) {
   | plegado en «Más» (con 4 y 5 botones casi iguales en cada tarjeta, no se
   | sabía cuál pulsar).
   */
-  const A_LA_VISTA_ATAJOS = 3;
+  /* 14/12/2026 (jueces, segunda vuelta): en la tarjeta del próximo rival, cuatro (el plan de partido, a la vista). */
+  const A_LA_VISTA_ATAJOS = aLaVista;
   const corte = Math.min(A_LA_VISTA_ATAJOS, atajos.length);
   const plegados = atajos.slice(corte);
   return (
@@ -229,7 +230,8 @@ export function RelacionadoAbp({
             }
           : {
               href: enlaceAbpRival(proximo.rival),
-              texto: compacto ? "Su balón parado" : of ? "Su balón parado: cómo defiende" : "Su balón parado: cómo ataca",
+              /* 14/12/2026 (jueces, segunda vuelta, análisis): «Su balón parado» no decía qué mitad; ahora «Su ABP defensivo» (lo que nos toca atacar) u «ofensivo». */
+              texto: compacto ? (of ? "Su ABP defensivo" : "Su ABP ofensivo") : of ? "Su balón parado: cómo defiende" : "Su balón parado: cómo ataca",
               title: `El balón parado de ${nombreCorto(proximo.rival)}`,
               icono: "abp",
             },
@@ -240,11 +242,22 @@ export function RelacionadoAbp({
           icono: "video",
           goles: { equipo: proximo.rival, lado: of ? "contra" : "favor" },
         },
+        /* 14/12/2026 (jueces, segunda vuelta, análisis): en ABP defensivo, «Quién marca a quién» (la propuesta de la lámina del córner defensivo) junto a «Sus goles en vídeo». */
+        ...(pantalla === "setpieces_def" && filaProximo?.id
+          ? [
+              {
+                href: `/abp-pizarra?rival=${encodeURIComponent(filaProximo.id)}&diapositiva=corner-def`,
+                texto: "Quién marca a quién",
+                title: `La propuesta de marcas en el córner defensivo contra ${nombreCorto(proximo.rival)}`,
+              },
+            ]
+          : []),
+        /* 14/12/2026 (jueces, segunda vuelta, análisis): el plan de partido, a la vista, antes de la pizarra (iba tras «Más»). */
+        { href: conRival("/match-preparation"), texto: "Plan de partido", title: `El plan contra ${nombreCorto(proximo.rival)}`, icono: "plan" },
         { href: conRival("/abp-pizarra"), texto: "Pizarra ABP", title: `Las diapositivas de balón parado contra ${nombreCorto(proximo.rival)}` },
         /* 17/11/2026 (jueces, ronda 20): también desde el próximo rival, la otra mitad (ataque ↔ defensa). */
         { href: HERMANA[pantalla].href, texto: HERMANA[pantalla].rotulo, title: `La otra mitad del balón parado, para preparar a ${nombreCorto(proximo.rival)}` },
         { href: "/abp-microciclo", texto: banda ? "Microciclo · saque de banda" : "Microciclo ABP", title: "Qué se trabaja cada día de la semana a balón parado" },
-        { href: conRival("/match-preparation"), texto: "Plan de partido", title: `El plan contra ${nombreCorto(proximo.rival)}`, icono: "plan" },
       ]
     : [];
 
@@ -290,7 +303,7 @@ export function RelacionadoAbp({
               {proximo.lado === "casa" ? " · en casa" : " · fuera"}
             </p>
             <p className="mt-0.5 truncate text-base font-bold uppercase tracking-[0.03em] text-white/90">{nombreCorto(proximo.rival)}</p>
-            <Atajos atajos={compacto && rival ? delProximo.filter((a) => a.href !== HERMANA[pantalla].href) : delProximo} color={AZUL} />
+            <Atajos atajos={compacto && rival ? delProximo.filter((a) => a.href !== HERMANA[pantalla].href) : delProximo} color={AZUL} aLaVista={4} />
           </section>
         ) : null}
       </div>

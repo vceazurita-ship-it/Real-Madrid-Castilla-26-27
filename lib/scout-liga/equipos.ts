@@ -112,7 +112,8 @@ export function textoColectiva(m: MetricaColectiva, v: number): string {
   }
   const d = METRICAS_OPTA[m.clave];
   if (d?.unidad === "porcentaje") return `${coma((v * 100).toFixed(1))} %`;
-  return coma(v.toFixed(Math.abs(v) >= 10 ? 1 : 2)) + (d?.tasa ? "" : " por partido");
+  /* 14/12/2026 (jueces, segunda vuelta): el formato común, un decimal desde 1 y dos sólo por debajo («7,0», no «7,00»). */
+  return coma(v.toFixed(Math.abs(v) >= 1 ? 1 : 2)) + (d?.tasa ? "" : " por partido");
 }
 
 /* ------------------------------------------------------------------ */

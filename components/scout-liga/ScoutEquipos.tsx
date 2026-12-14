@@ -180,12 +180,36 @@ export function ScoutEquipos() {
 /*  TARJETA                                                            */
 /* ------------------------------------------------------------------ */
 
+/*
+| 14/12/2026 (jueces, segunda vuelta): «Juego largo %» → «% de juego largo»,
+| como en el resto de la app; y la clave para juntar la misma métrica de las
+| dos fuentes («Duelos aéreos ganados» de Opta y «Duelos aéreos ganados %» de
+| Wyscout salían en dos filas).
+*/
+const rotuloMet = (n: string) => (/\s%$/.test(n) ? `% de ${n.replace(/\s%$/, "").replace(/^./, (c) => c.toLowerCase())}` : n);
+const claveMet = (n: string) =>
+  n
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/%/g, "")
+    .replace(/^\s*de\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+/** El rótulo de un grupo de lecturas: si alguna cifra es un porcentaje, «% de …». */
+const rotuloGrupo = (g: LecturaColectiva[]) => {
+  const conPct = g.find((m) => /%$/.test(m.nombre.trim()));
+  if (conPct) return rotuloMet(conPct.nombre);
+  return g.some((m) => /%\s*$/.test(m.texto)) && g.length > 1 ? `% de ${g[0].nombre.replace(/^./, (c) => c.toLowerCase())}` : rotuloMet(g[0].nombre);
+};
+
 function MotivoEq({ m }: { m: LecturaColectiva }) {
   return (
     /* 01/12/2026 (S23): en el móvil, el nombre entero arriba y cifra, P y fuente debajo a la derecha. */
+    /* 14/12/2026 (jueces): el rótulo baja de línea entero, sin cortarse («Ocasiones a balón parado conc…»). */
     <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:flex-nowrap">
-      <span className="min-w-0 basis-full leading-snug text-white/75 sm:line-clamp-2 sm:flex-1 sm:basis-auto" title={m.nombre}>
-        {m.nombre}
+      <span className="min-w-0 basis-full break-words leading-snug text-white/75 sm:flex-1 sm:basis-auto" title={rotuloMet(m.nombre)}>
+        {rotuloMet(m.nombre)}
         {m.metrica.inv && <MenosEsMejor />}
       </span>
       <span className="ml-auto inline-flex shrink-0 items-center gap-2">
@@ -204,7 +228,7 @@ function MotivoEq({ m }: { m: LecturaColectiva }) {
 function MotivosEq({ motivos }: { motivos: LecturaColectiva[] }) {
   const grupos: LecturaColectiva[][] = [];
   for (const m of motivos) {
-    const ya = grupos.find((g) => g[0].nombre.toLowerCase() === m.nombre.toLowerCase());
+    const ya = grupos.find((g) => claveMet(g[0].nombre) === claveMet(m.nombre) && !g.some((x) => x.metrica.fuente === m.metrica.fuente));
     if (ya) ya.push(m);
     else grupos.push([m]);
   }
@@ -216,8 +240,8 @@ function MotivosEq({ motivos }: { motivos: LecturaColectiva[] }) {
         ) : (
           <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:flex-nowrap">
             {/* 01/12/2026 (S23): en el móvil el nombre entero y debajo una fila por fuente (WY / Opta). */}
-            <span className="min-w-0 basis-full leading-snug text-white/75 sm:line-clamp-2 sm:flex-1 sm:basis-auto" title={g[0].nombre}>
-              {g[0].nombre}
+            <span className="min-w-0 basis-full break-words leading-snug text-white/75 sm:flex-1 sm:basis-auto" title={rotuloGrupo(g)}>
+              {rotuloGrupo(g)}
               {g[0].metrica.inv && <MenosEsMejor />}
             </span>
             {g.map((m) => (
@@ -310,10 +334,11 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
       {/* Leyenda junto a la tabla (30/11/2026), no sólo al pie. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-white/10 px-4 py-2 text-[11px] text-white/55 sm:px-5">
         <span className="inline-flex items-center gap-1.5">
-          <span>0</span>
+          {/* 14/12/2026 (jueces, segunda vuelta): la leyenda dice bajo/alto encima de la tabla; la nota larga del pie, a una línea y el resto al pasar el ratón. */}
+          <span>0 · bajo</span>
           <span aria-hidden className="h-2.5 w-24 rounded-sm" style={{ background: `linear-gradient(90deg, ${mezcla(COMPARADO, 6)}, ${mezcla(COMPARADO, 61)})` }} />
-          <span>100</span>
-          <span className="text-white/45">· 50 = la media de su grupo</span>
+          <span>100 · alto</span>
+          <span className="text-white/45">· 50 = la media de su grupo · más intenso, lo hace más</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: ORO }} /> Castilla
@@ -324,8 +349,12 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
           </span>
         )}
       </div>
-      <div className="min-w-0 overflow-x-auto">
-        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[12px]">
+      <p className="px-4 pt-2 text-[11px] text-white/50 lg:hidden sm:px-5" aria-hidden>
+        Desliza la tabla a la derecha para ver los {COMPORTAMIENTOS.length} comportamientos y los enlaces →
+      </p>
+      {/* 14/12/2026 (jueces, móvil): fundido a la derecha mientras haya más columnas. */}
+      <div className="min-w-0 overflow-x-auto max-lg:[mask-image:linear-gradient(to_right,#000_88%,transparent)]">
+        <table className="w-full min-w-[980px] border-separate border-spacing-0 text-[12px]">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 bg-[#0B0F14] px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Equipo</th>
@@ -342,6 +371,7 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
                   </button>
                 </th>
               ))}
+              <th className="px-2 py-2 text-left align-bottom text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">A un toque</th>
             </tr>
           </thead>
           <tbody>
@@ -371,14 +401,57 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
                     </td>
                   );
                 })}
+                <td className="px-2 py-0.5">
+                  <EnlacesFila f={f} />
+                </td>
               </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45">Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. Más intenso, más alto. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); en las tarjetas, «WY» es Wyscout. En el móvil, la tabla se desliza de lado con el equipo fijo.</p>
+      <p
+        className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45"
+        title="Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); en las tarjetas, «WY» es Wyscout."
+      >
+        Nota 0-100 frente a su grupo: 90 = lo hace más que el 90 % de su grupo. En el otro grupo, sólo Opta. <span className="underline decoration-dotted underline-offset-2">Más detalle al pasar el ratón</span>.
+      </p>
     </section>
+  );
+}
+
+/**
+ * A un toque desde cada fila (14/12/2026, jueces): de nuestro grupo, su
+ * ficha en Plantillas rivales, sus goles, su balón parado y el plan de
+ * partido con el equipo ya elegido (las cuatro leen ?equipo=). Del otro grupo
+ * no hay pantallas propias: sus jugadores en el scout.
+ */
+function EnlacesFila({ f }: { f: FichaEquipo }) {
+  const e = f.equipo;
+  const q = encodeURIComponent(e.nombre);
+  const cls = "whitespace-nowrap text-[11px] font-semibold text-white/65 underline-offset-2 hover:text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline";
+  if (e.esCastilla) return null;
+  if (e.grupo !== 0)
+    return (
+      <Link href={`/scout-liga?equipo=${q}`} className={cls} title={`Los jugadores de ${e.nombre} en el scout de la liga`}>
+        Sus jugadores
+      </Link>
+    );
+  return (
+    <span className="flex items-center gap-x-2">
+      <Link href={`/rivals?equipo=${q}`} className={cls} title={`La plantilla de ${e.nombre} en Plantillas rivales`}>
+        Ficha
+      </Link>
+      <Link href={`/analisis-goles?vista=campo&equipo=${q}`} className={cls} title={`Los goles de ${e.nombre}`}>
+        Goles
+      </Link>
+      <Link href={`/scout-rival-abp?equipo=${q}`} className={cls} title={`El balón parado de ${e.nombre}`}>
+        ABP
+      </Link>
+      <Link href={`/match-preparation?equipo=${q}`} className={cls} title={`Plan de partido contra ${e.nombre}`}>
+        Plan
+      </Link>
+    </span>
   );
 }
 
@@ -730,6 +803,8 @@ function MapaEstilos({
 const COLORES_FAMILIA = ["#4F8FE8", "#14B8A6", "#E8743B", "#A26BE0", "#D6487E"];
 const coma1 = (v: number) => v.toFixed(1).replace(".", ",");
 const coma2 = (v: number) => v.toFixed(2).replace(".", ",");
+/** Formato común (14/12/2026, jueces): un decimal desde 1 y dos sólo por debajo. */
+const comaN = (v: number) => v.toFixed(Math.abs(v) >= 1 ? 1 : 2).replace(".", ",");
 
 function TablaFamilias({
   familias,
@@ -759,20 +834,43 @@ function TablaFamilias({
   hayPartidos: boolean;
 }) {
   const ppp = (b: BalanceFamilia) =>
-    b.puntosPorPartido == null ? <span className="text-white/40">no jugado</span> : <b style={{ color: b.puntosPorPartido >= 2 ? MEJOR : b.puntosPorPartido < 1 ? PEOR : undefined }}>{coma2(b.puntosPorPartido)}</b>;
+    b.puntosPorPartido == null ? <span className="text-white/40">no jugado</span> : <b style={{ color: b.puntosPorPartido >= 2 ? MEJOR : b.puntosPorPartido < 1 ? PEOR : undefined }}>{comaN(b.puntosPorPartido)}</b>;
   const dxg = (b: BalanceFamilia) =>
-    b.difXg == null ? null : <span style={{ color: b.difXg > 0.05 ? MEJOR : b.difXg < -0.05 ? PEOR : undefined }}>{`${b.difXg > 0 ? "+" : ""}${coma2(b.difXg)}`}</span>;
+    b.difXg == null ? null : <span style={{ color: b.difXg > 0.05 ? MEJOR : b.difXg < -0.05 ? PEOR : undefined }}>{`${b.difXg > 0 ? "+" : ""}${comaN(b.difXg)}`}</span>;
   if (!familias.length) return null;
   return (
     <div className="min-w-0">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Familias de estilo · cómo nos va</p>
       {(() => {
         /* 14/12/2026 (jueces, visual): la lectura en una frase, con su base. */
-        const nuestra = familias.find((fam) => fam.ids.some((id) => fichaDe.get(id)?.equipo.esCastilla));
+        const k = familias.findIndex((fam) => fam.ids.some((id) => fichaDe.get(id)?.equipo.esCastilla));
+        const nuestra = k >= 0 ? familias[k] : null;
         if (!nuestra) return null;
+        /* 14/12/2026 (jueces, segunda vuelta): sólo los rivales (el Castilla no se cuenta a sí mismo), con nombre y enlace, y cómo nos va contra ellos si se ha jugado. */
+        const rivales = nuestra.ids
+          .map((id) => fichaDe.get(id))
+          .filter((f): f is FichaEquipo => Boolean(f) && !f!.equipo.esCastilla)
+          .sort((a, b) => a.equipo.nombre.localeCompare(b.equipo.nombre, "es"));
+        const b = balances[k];
         return (
           <p className="mt-1 text-[12px] leading-snug text-white/80">
-            El Castilla cae en la familia <b style={{ color: colorFam(nuestra.indice) }}>{nuestra.letra}</b> ({queEs(nuestra.cx, nuestra.cy)}), con {nuestra.ids.length - 1} {nuestra.ids.length - 1 === 1 ? "equipo más" : "equipos más"}.
+            Nos parecemos a la familia <b style={{ color: colorFam(nuestra.indice) }}>{nuestra.letra}</b> ({queEs(nuestra.cx, nuestra.cy)})
+            {rivales.length > 0 ? (
+              <>
+                : {rivales.length} {rivales.length === 1 ? "rival" : "rivales"},{" "}
+                {rivales.map((f, i) => (
+                  <span key={f.equipo.clave}>
+                    {i > 0 ? (i === rivales.length - 1 ? " y " : ", ") : ""}
+                    <button type="button" onClick={() => onAbre(f.equipo.clave)} className="font-semibold text-white underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink,#C8A96B)]">
+                      {corto(f.equipo.nombre)}
+                    </button>
+                  </span>
+                ))}
+                {b && b.partidos > 0 && b.puntosPorPartido != null ? `; contra ellos, ${comaN(b.puntosPorPartido)} puntos por partido en ${b.partidos} ${b.partidos === 1 ? "partido" : "partidos"}` : ""}.
+              </>
+            ) : (
+              <>: el Castilla va solo en ella.</>
+            )}
           </p>
         );
       })()}
@@ -781,10 +879,11 @@ function TablaFamilias({
           <thead className="bg-white/[0.04] text-[10px] uppercase tracking-[0.12em] text-white/50">
             <tr>
               <th className="px-2 py-1.5 font-semibold">Familia</th>
-              <th className="px-2 py-1.5 text-right font-semibold" title="Equipos de la familia en el mapa">Eq.</th>
-              <th className="px-2 py-1.5 text-right font-semibold" title="Partidos del Castilla contra equipos de la familia">PJ</th>
-              <th className="px-2 py-1.5 text-right font-semibold" title="Puntos por partido del Castilla contra la familia">Puntos/partido</th>
-              <th className="px-2 py-1.5 text-right font-semibold" title="xG a favor menos xG en contra del Castilla, por partido">Dif. xG</th>
+              {/* 14/12/2026 (jueces): cabeceras enteras, sin abreviaturas. */}
+              <th className="px-2 py-1.5 text-right font-semibold" title="Rivales de la familia en el mapa (sin contar al Castilla)">Equipos</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="Partidos del Castilla contra equipos de la familia">Partidos</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="Puntos por partido del Castilla contra la familia">Puntos por partido</th>
+              <th className="px-2 py-1.5 text-right font-semibold normal-case tracking-normal" title="Goles esperados a favor menos en contra del Castilla, por partido">Diferencia de goles esperados</th>
             </tr>
           </thead>
           <tbody>
@@ -813,7 +912,10 @@ function TablaFamilias({
                     </span>
                     <span className="block text-[10px] leading-tight text-white/45">{queEs(fam.cx, fam.cy)}</span>
                   </td>
-                  <td className="px-2 py-1.5 text-right text-white/80">{fam.ids.length}</td>
+                  <td className="px-2 py-1.5 text-right text-white/80">
+                    {fam.ids.filter((id) => !fichaDe.get(id)?.equipo.esCastilla).length}
+                    {fam.ids.some((id) => fichaDe.get(id)?.equipo.esCastilla) && <span className="block text-[10px] text-[color:var(--rmcf-gold-ink,#C8A96B)]">+ Castilla</span>}
+                  </td>
                   <td className="px-2 py-1.5 text-right text-white/70">{b.partidos}</td>
                   <td className="px-2 py-1.5 text-right">{ppp(b)}</td>
                   <td className="px-2 py-1.5 text-right">{dxg(b)}</td>
@@ -822,7 +924,7 @@ function TablaFamilias({
             })}
             <tr className="border-t border-white/15 bg-white/[0.03] text-white/70">
               <td className="px-2 py-1.5 font-semibold">Todo el mapa</td>
-              <td className="px-2 py-1.5 text-right">{familias.reduce((s, f) => s + f.ids.length, 0)}</td>
+              <td className="px-2 py-1.5 text-right">{familias.reduce((s, f) => s + f.ids.filter((id) => !fichaDe.get(id)?.equipo.esCastilla).length, 0)}</td>
               <td className="px-2 py-1.5 text-right">{balanceLiga.partidos}</td>
               <td className="px-2 py-1.5 text-right">{ppp(balanceLiga)}</td>
               <td className="px-2 py-1.5 text-right">{dxg(balanceLiga)}</td>
@@ -832,10 +934,10 @@ function TablaFamilias({
       </div>
       <p className="mt-1.5 text-[10px] leading-snug text-white/45">
         {hayPartidos
-          ? "Puntos por partido y Dif. xG: los partidos del Castilla de esta temporada (Team Stats de Wyscout) contra los equipos de cada familia. Pincha una familia para resaltarla."
+          ? "Puntos por partido y diferencia de goles esperados: los partidos del Castilla de esta temporada (Team Stats de Wyscout) contra los equipos de cada familia. Pincha una familia para resaltarla."
           : "Aún no han llegado los Team Stats de Wyscout del Castilla de esta temporada: el recuento de familias sí vale; los puntos y el xG saldrán con ellos."}
         {proximoNombre && delProximo != null && balances[delProximo]?.puntosPorPartido != null
-          ? ` ${proximoNombre} cae en la familia ${familias[delProximo].letra}: ${coma2(balances[delProximo].puntosPorPartido!)} puntos por partido contra ella (${coma2(balanceLiga.puntosPorPartido ?? 0)} en todo el mapa).`
+          ? ` ${proximoNombre} cae en la familia ${familias[delProximo].letra}: ${comaN(balances[delProximo].puntosPorPartido!)} puntos por partido contra ella (${comaN(balanceLiga.puntosPorPartido ?? 0)} en todo el mapa).`
           : ""}
       </p>
       <ul className="mt-3 space-y-2" aria-label="Equipos por familia">

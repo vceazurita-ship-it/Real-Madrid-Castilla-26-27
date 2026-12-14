@@ -20,7 +20,7 @@
 */
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpRight, Pencil, X } from "lucide-react";
 
@@ -237,7 +237,20 @@ export function CampoEmocional({
       cancelado = true;
     };
   }, []);
-  const [vista, setVista] = useState<"radares" | "fichas">("radares");
+  /* 14/12/2026 (2.ª vuelta, marketing: a 390 px los radares del campo eran
+     ilegibles): en el teléfono se abre en «Fichas del once»; los seis radares
+     siguen a un toque y en «Perfiles por línea en grande». */
+  const [vistaElegida, setVista] = useState<"radares" | "fichas" | null>(null);
+  const telefono = useSyncExternalStore(
+    (aviso) => {
+      const mq = window.matchMedia("(max-width: 639px)");
+      mq.addEventListener("change", aviso);
+      return () => mq.removeEventListener("change", aviso);
+    },
+    () => window.matchMedia("(max-width: 639px)").matches,
+    () => false,
+  );
+  const vista = vistaElegida ?? (telefono ? "fichas" : "radares");
 
   /* El once se lee cada vez que se abre la pantalla: lo cambiado en la pizarra sale al recargar.
      27/11/2026 (ronda 9): el de la PRÓXIMA jornada; si la pizarra sigue con
@@ -550,6 +563,7 @@ export function CampoEmocional({
             teamAverage={teamAverage}
             fecha={fechaValoracion}
             caducada={diasValoracion !== null && diasValoracion >= 14}
+            vieja={diasValoracion !== null && diasValoracion > 30}
             onCerrar={() => setElegido(null)}
             onElegir={elige}
             onValorar={onValorar}
@@ -884,7 +898,44 @@ function RadarLinea({
     return () => window.removeEventListener("keydown", alTeclear);
   }, [ampliado]);
   const resaltado = evaluados.find((c) => c.clave === elegido);
-  const barras = mediaEje ? (
+  /* 14/12/2026 (2.ª vuelta, análisis): con 2 jugadores (perfil izquierdo y
+     derecho) no se pinta media de grupo: cada eje, con la barra de cada uno.
+     El radar sigue (seis radares, petición del analista). */
+  const barras = corta ? (
+    <div className="space-y-2" aria-label={`${titulo}: cada jugador por eje`}>
+      {AXES.map((a) => {
+        const ref = teamAverage?.[a.key];
+        return (
+          <div key={a.key} className="min-w-0">
+            <p className="text-[12px] leading-none" style={{ color: "var(--ce-tinta-suave, rgba(236,248,255,.85))" }}>{a.corto}</p>
+            {evaluados.map((c, i) => {
+              const color = SERIES_COLORS[i % SERIES_COLORS.length];
+              const v = c.dato[a.key];
+              return (
+                <div key={c.clave} className="mt-1 grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_2rem] items-center gap-1.5 text-[11px]">
+                  <span className="truncate" style={{ color }}>{c.nombre}</span>
+                  <span className="relative h-1.5 rounded-full" style={{ background: "var(--ce-rejilla, rgba(98,232,255,.22))" }}>
+                    <span className="block h-full rounded-full" style={{ width: `${Math.min(100, v * 10)}%`, background: color }} />
+                    {ref !== undefined && (
+                      <span
+                        className="absolute -top-0.5 h-2.5 w-[2px] rounded-full"
+                        style={{ left: `calc(${Math.min(100, ref * 10)}% - 1px)`, background: "var(--ce-media-plantilla, rgba(228,201,119,.9))" }}
+                        title={`Media de la plantilla en ${a.corto.toLowerCase()}: ${coma(ref)}`}
+                      />
+                    )}
+                  </span>
+                  <span className="text-right font-bold tabular-nums" style={{ color: "var(--ce-tinta, rgba(240,250,255,.95))" }}>{coma(v)}</span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      <p className="text-[11px] leading-tight" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }}>
+        n = {evaluados.length} {evaluados.length === 1 ? "jugador" : "jugadores"}: sin media de grupo, cada uno con su barra · raya: media de la plantilla
+      </p>
+    </div>
+  ) : mediaEje ? (
     <div className="space-y-1.5" aria-label={`Media de ${titulo} por eje`}>
       {AXES.map((a, i) => {
         const tonoEje = corta ? GRIS_TENDENCIA : bandFor(mediaEje[i]).tone;
@@ -935,7 +986,7 @@ function RadarLinea({
       <polygon points={poligono(AXES.map((a) => teamAverage[a.key]))} fill="none" style={{ stroke: "var(--ce-media-plantilla, rgba(228,201,119,.9))" }} strokeWidth={0.9} strokeDasharray="2 1.6" />
     )}
 
-    {mediaEje && evaluados.length > 1 && <polygon points={poligono(mediaEje)} fill={`${tono}26`} stroke="none" />}
+    {mediaEje && evaluados.length > 1 && !corta && <polygon points={poligono(mediaEje)} fill={`${tono}26`} stroke="none" />}
 
     {evaluados.map((c, i) => {
       const color = SERIES_COLORS[i % SERIES_COLORS.length];
@@ -954,7 +1005,7 @@ function RadarLinea({
       );
     })}
 
-    {mediaEje?.map((v, i) => {
+    {!corta && mediaEje?.map((v, i) => {
       const [x, y] = punto(i, v);
       return <circle key={AXES[i].key} cx={x} cy={y} r={1.5} fill={tono} style={{ filter: `var(--ce-sin-brillo, drop-shadow(0 0 2px ${tono}))` }} />;
     })}
@@ -989,7 +1040,7 @@ function RadarLinea({
         >
           {a.corto}
           {/* Ampliado, con su cifra: en los lados, en un segundo renglón para no salirse. */}
-          {grande && mediaEje ? (
+          {grande && mediaEje && !corta ? (
             i === 1 || i === 3 ? (
               <tspan x={x + dx} dy={13}>{coma(mediaEje[i])}</tspan>
             ) : (
@@ -1017,7 +1068,7 @@ function RadarLinea({
           <p className="min-w-0 break-words text-[11px] font-semibold uppercase leading-tight tracking-[.12em]" style={{ color: "var(--ce-titulo, #9FE9FF)" }}>
             {titulo}
           </p>
-          {media !== null && (
+          {media !== null && !corta && (
             /* 17/11/2026 (ronda 19): con menos de 3 jugadores, la cifra
                grande lleva «tendencia» y va atenuada, como su radar. */
             <p
@@ -1094,7 +1145,7 @@ function RadarLinea({
               <div className="min-w-0">
                 <p className="text-sm font-semibold uppercase tracking-[.12em]" style={{ color: "var(--ce-titulo, #9FE9FF)" }}>{titulo}</p>
                 <p className="mt-0.5 text-xs" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }}>
-                  {media !== null ? `Media ${coma(media)} · ` : ""}n = {evaluados.length} {evaluados.length === 1 ? "jugador" : "jugadores"}
+                  {media !== null && !corta ? `Media ${coma(media)} · ` : ""}n = {evaluados.length} {evaluados.length === 1 ? "jugador" : "jugadores"}
                   {corta ? " · tendencia, en gris" : ""} · raya dorada: media de la plantilla
                 </p>
               </div>
@@ -1363,6 +1414,7 @@ function PanelLateral({
   teamAverage,
   fecha,
   caducada = false,
+  vieja = false,
   onCerrar,
   onElegir,
   onValorar,
@@ -1373,12 +1425,13 @@ function PanelLateral({
   teamAverage: Record<MetricKey, number> | null;
   fecha: string | null;
   caducada?: boolean;
+  vieja?: boolean;
   onCerrar: () => void;
   onElegir: (clave: string | null) => void;
 }) {
   if (seleccionado?.dato) return <PerfilJugador c={seleccionado} dato={seleccionado.dato} teamAverage={teamAverage} onCerrar={onCerrar} onValorar={onValorar} />;
 
-  return <LecturaDelOnce titulares={titulares} teamAverage={teamAverage} fecha={fecha} caducada={caducada} onElegir={onElegir} onValorar={onValorar} />;
+  return <LecturaDelOnce titulares={titulares} teamAverage={teamAverage} fecha={fecha} caducada={caducada} vieja={vieja} onElegir={onElegir} onValorar={onValorar} />;
 }
 
 function LecturaDelOnce({
@@ -1386,14 +1439,18 @@ function LecturaDelOnce({
   teamAverage,
   fecha,
   caducada = false,
+  vieja = false,
   onElegir,
-  onValorar,
+  /* 14/12/2026: «Valorar» sale del «A confirmar» (un solo botón); sigue en el perfil y en «Editar valoraciones». */
+  onValorar: _onValorar,
 }: {
   titulares: Colocado[];
   teamAverage: Record<MetricKey, number> | null;
   fecha: string | null;
   /** 27/11/2026 (análisis, ronda 10): valoración de hace 14 días o más. */
   caducada?: boolean;
+  /** 14/12/2026 (2.ª vuelta, análisis): de hace más de 30 días: las cifras, atenuadas. */
+  vieja?: boolean;
   onElegir: (clave: string | null) => void;
   onValorar?: (nombreHoja: string) => void;
 }) {
@@ -1436,9 +1493,11 @@ function LecturaDelOnce({
         Lectura del once{fecha ? ` · valoración del ${diaCorto(fecha.slice(0, 10))}${caducada ? " (a revisar)" : ""}` : ""}
       </p>
 
-      <div className="mt-3 flex items-end gap-3">
+      <div className="mt-3 flex items-end gap-3" style={{ opacity: vieja ? 0.6 : 1 }} title={vieja ? "Valoración de hace más de 30 días: cifra atenuada hasta valorar de nuevo" : undefined}>
         <span className="text-5xl font-semibold tabular-nums leading-none" style={{ color: chipInk(tono) }}>
           {coma(media)}
+          {/* 14/12/2026 (2.ª vuelta, marketing): la fecha pegada a la cifra grande. */}
+          {fecha && <span className="ml-1.5 align-baseline text-sm font-semibold text-white/60">a {diaCorto(fecha.slice(0, 10))}</span>}
         </span>
         <span className="pb-1 text-xs text-white/55">
           {/* 20/11/2026 (ronda 4): la población y la base, en la propia cifra. */}
@@ -1447,7 +1506,7 @@ function LecturaDelOnce({
         </span>
       </div>
 
-      <div className="mt-5 space-y-2.5">
+      <div className="mt-5 space-y-2.5" style={{ opacity: vieja ? 0.6 : 1 }}>
         {AXES.map((axis) => {
           const valor = porEje.find((e) => e.axis.key === axis.key)?.valor ?? 0;
 
@@ -1535,14 +1594,16 @@ function LecturaDelOnce({
           {/* 27/11/2026 (análisis, ronda 11): con una valoración cada uno no
               es una carencia sino algo a confirmar; cada uno con lo que se
               cuenta y su objetivo (la media de la plantilla en ese eje). */}
+          {/* 14/12/2026 (2.ª vuelta, análisis: no ordenar como carencia): por nombre, sin
+              orden de trabajo; (marketing) con la fecha de su valoración y un solo botón. */}
           <p className="text-[11px] uppercase tracking-[.2em] text-white/55">
-            A confirmar · su eje más bajo (una valoración por jugador)
+            A confirmar · su eje más bajo{fecha ? ` el ${diaCorto(fecha.slice(0, 10))}` : ""} · por nombre, sin orden
           </p>
           {/* 14/12/2026 (análisis y marketing): una línea por jugador (nombre, eje
               más bajo con la media de la plantilla al lado y «1 evaluación»); lo
               que se cuenta en cada eje, una sola vez debajo de la lista. */}
           <div className="mt-2 space-y-1.5">
-            {bajos.map((c) => {
+            {[...bajos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).map((c) => {
               const v = notas(c.dato);
               const i = v.indexOf(Math.min(...v));
               const ref = teamAverage ? teamAverage[AXES[i].key] : null;
@@ -1561,16 +1622,15 @@ function LecturaDelOnce({
                     </span>
                   </button>
                   <div className="mt-1 flex flex-wrap items-center gap-1">
-                    {!c.previo && <span className="mr-1 text-[11px] text-white/50">1 evaluación · tendencia</span>}
+                    {!c.previo && (
+                      <span className="mr-1 text-[11px] text-white/50">
+                        {`1 evaluación${fecha ? `, del ${diaCorto(fecha.slice(0, 10))}` : ""} · a confirmar`}
+                      </span>
+                    )}
                     {/* 17/11/2026 (ronda 20, jueces): con texto, no sólo iconos; «Valorar» abre el editor con él elegido. */}
                     {/* 27/11/2026 (marketing, ronda 11): a la vista, Ficha y Registrar;
                         Dashboard Seguimiento, Valoraciones, Comparativa y Valorar, en «Más». */}
-                    <EnlacesJugador
-                      jugador={{ nombre: c.nombre }}
-                      destinos={["ficha", "registrar"]}
-                      mas={["valoraciones", "comparativa", "dashboard"]}
-                      extraMas={onValorar ? <BotonValorar onClick={() => onValorar(c.dato.jugador)} nombre={c.nombre} /> : undefined}
-                    />
+                    <EnlacesJugador jugador={{ nombre: c.nombre }} destinos={["registrar"]} />
                   </div>
                 </div>
               );

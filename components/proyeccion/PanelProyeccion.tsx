@@ -223,14 +223,15 @@ function Consignas({ titulo, icono, items }: { titulo: string; icono: ReactNode;
     <Bloque titulo={titulo} icono={icono}>
       <ol className="space-y-2.5">
         {items.map((v, i) => (
-          <li key={v.clave} className="text-sm leading-snug">
+          <li key={v.clave} className="text-[15px] leading-snug">
             <p className="font-semibold text-white/90">
               {i + 1}. {v.consigna}
               {v.tendencia && <Tendencia />}
             </p>
-            <p className="mt-0.5 text-xs text-white/55">{v.frase}</p>
+            {/* 14/12/2026 (2.ª vuelta, análisis y marketing): a 13 px como mínimo (salía a 8-9 en la captura). */}
+            <p className="mt-0.5 text-[13px] text-white/65">{v.frase}</p>
             {/* La base de cada línea (05/12/2026, jueces de análisis): fuente y partidos de cada lado. */}
-            {v.base && <p className="mt-0.5 text-[11px] text-white/45">{v.base}</p>}
+            {v.base && <p className="mt-0.5 text-[12px] text-white/55">{v.base}</p>}
           </li>
         ))}
       </ol>
@@ -723,7 +724,8 @@ export function PanelJuego({
 
       {/* «Su punto fuerte / débil / El nuestro» se quitaron (16/11/2026, ronda 17): repetían «Cómo le ganamos», arriba del Plan. */}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      {/* 14/12/2026 (2.ª vuelta, análisis): si sólo hay uno de los dos, a todo el ancho. */}
+      <div className={`grid gap-3 ${ventajas.length && riesgos.length ? "md:grid-cols-2" : ""}`}>
         <Consignas titulo="Dónde más ventaja" icono={<Crosshair size={13} className="text-emerald-300" />} items={ventajas} />
         <Consignas titulo="Dónde más riesgo" icono={<TrendingUp size={13} className="text-rose-300" />} items={riesgos} />
       </div>

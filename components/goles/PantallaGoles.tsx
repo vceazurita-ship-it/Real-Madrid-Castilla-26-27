@@ -108,7 +108,16 @@ const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` 
  * dos barras pegadas por franja y había que mirar la leyenda para saber cuál
  * era cuál.
  */
-function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: number; ligaPP: number; ligaContraPP: number; partidos: number }[] }) {
+function GraficaFranjas({
+  filas,
+  alVideo,
+}: {
+  filas: { franja: Franja; gf: number; gc: number; ligaPP: number; ligaContraPP: number; partidos: number }[];
+  /** «Ver en vídeo» los goles de un tramo (a favor o en contra), en el bloque del campo y el vídeo de arriba. */
+  alVideo?: (f: Franja, lado: "favor" | "contra") => void;
+}) {
+  const totalF = filas.reduce((a, f) => a + f.gf, 0);
+  const totalC = filas.reduce((a, f) => a + f.gc, 0);
   const max = Math.max(0.01, ...filas.flatMap((f) => [media(f.gf, f.partidos), media(f.gc, f.partidos), f.ligaPP, f.ligaContraPP]));
   const alto = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
   /*
@@ -116,16 +125,8 @@ function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: nu
   | menos de 5 goles se marca como tendencia en la propia barra, no sólo en el
   | titular.
   */
-  const tope = (clave: "gf" | "gc") => {
-    const m = Math.max(0, ...filas.map((f) => f[clave]));
-    return m > 0 && m < 5 ? m : null;
-  };
-  const topeF = tope("gf");
-  const topeC = tope("gc");
-  const tendencias = [
-    ...filas.filter((f) => topeF !== null && f.gf === topeF).map((f) => `${f.franja.nombre} a favor (${f.gf})`),
-    ...filas.filter((f) => topeC !== null && f.gc === topeC).map((f) => `${f.franja.nombre} en contra (${f.gc})`),
-  ];
+  /* 14/12/2026 (jueces, segunda vuelta): toda franja con goles pero menos de 5 se marca en la barra (borde discontinuo y «*»), no sólo la que más pesa. */
+  const hayTendencia = filas.some((f) => (f.gf > 0 && f.gf < 5) || (f.gc > 0 && f.gc < 5));
   const hayDescuento = filas.some((f) => f.franja.descuento);
 
   const fila = (aFavor: boolean) => (
@@ -136,7 +137,8 @@ function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: nu
         const liga = aFavor ? f.ligaPP : f.ligaContraPP;
         const color = aFavor ? ORO : PEOR;
         const descanso = i > 0 && f.franja.parte === 2 && filas[i - 1].franja.parte === 1;
-        const esTendencia = aFavor ? topeF !== null && f.gf === topeF : topeC !== null && f.gc === topeC;
+        const esTendencia = goles > 0 && goles < 5;
+        const total = aFavor ? totalF : totalC;
 
         return (
           <div key={f.franja.clave} className={`relative flex h-full min-w-0 flex-1 justify-center ${aFavor ? "items-end" : "items-start"} ${descanso ? "border-l border-dashed border-white/20 pl-1 sm:pl-2" : ""}`}>
@@ -153,7 +155,18 @@ function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: nu
               {/* 05/12/2026 (jueces, análisis): sin los «0» repetidos; la franja sin goles se queda en la raya de la liga. */}
               {goles || ""}
               {goles && esTendencia ? "*" : ""}
+              {/* La base, junto a la cifra («4 de 18»), donde cabe. */}
+              {goles ? <span className="hidden font-normal text-white/50 sm:inline"> de {total}</span> : null}
             </span>
+            {alVideo && goles > 0 ? (
+              <button
+                type="button"
+                onClick={() => alVideo(f.franja, aFavor ? "favor" : "contra")}
+                className="absolute inset-0 cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
+                aria-label={`Ver en vídeo los ${goles} goles ${aFavor ? "a favor" : "en contra"} del tramo ${f.franja.nombre}`}
+                title={`Ver en vídeo los goles ${aFavor ? "a favor" : "en contra"} del tramo ${f.franja.nombre}`}
+              />
+            ) : null}
             <div
               className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed"
               style={{ [aFavor ? "bottom" : "top"]: alto(liga), borderColor: tinta(0.5) }}
@@ -190,7 +203,8 @@ function GraficaFranjas({ filas }: { filas: { franja: Franja; gf: number; gc: nu
         <span>La altura es por partido; el número, los goles (sin número: ninguno).</span>
         {/* 20/11/2026 (ronda 4, marketing): qué son las columnas del añadido, en el gráfico. */}
         {hayDescuento ? <span>45+′ y 90+′: los goles en el tiempo añadido de cada parte.</span> : null}
-        {tendencias.length ? <span>* Tendencia, menos de 5 goles: {tendencias.join(" y ")}.</span> : null}
+        {hayTendencia ? <span>* y borde discontinuo: tendencia, menos de 5 goles en ese tramo.</span> : null}
+        {alVideo ? <span>Pulsa una barra para ver esos goles en vídeo, arriba.</span> : null}
         <span className="inline-flex items-center gap-1.5">
           <span className="w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.5) }} /> Lo que marca (o encaja) un equipo medio de la liga
         </span>
@@ -419,6 +433,8 @@ export function PantallaGoles() {
   const [tamano, setTamano] = useState(15);
   const [cortes, setCortes] = useState("");
   const [descuentos, setDescuentos] = useState(true);
+  /* 14/12/2026 (jueces, segunda vuelta): «Ver en vídeo» desde cada tramo de las franjas; vale sólo para el equipo con el que se pidió. */
+  const [tramoVideo, setTramoVideo] = useState<{ equipo: string; clave: string; lado: "favor" | "contra" } | null>(null);
   const [vista, setVista] = usePestanaUrl<Vista>("vista", VISTAS, "resumen");
   const explicativos = useTextosExplicativos();
 
@@ -964,6 +980,17 @@ export function PantallaGoles() {
   ).replace(/.+/, (t) => `${t}${baseMinuto}${yoSinCobertura ? ` · BeSoccer sólo trae ${partidosDelEquipo} de sus partidos (los demás equipos, hasta ${maxPartidosLiga})` : ""}${delEquipo.length < 20 ? ` · tendencia, ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}` : ""}`);
   /* 16/11/2026 (expertos, ronda 18): a un toque, lo que completa a este equipo. */
   const esElProximo = Boolean(proximoRival && !esNuestro && mismoEquipo(equipo, proximoRival));
+  /* «Ver en vídeo» un tramo: se filtra el bloque del campo y el vídeo y se sube a él. */
+  const abreTramo = (f: Franja, lado: "favor" | "contra") => {
+    setTramoVideo({ equipo, clave: f.clave, lado });
+    document.getElementById("goles-en-el-campo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const tramoActivo = (() => {
+    if (!tramoVideo || tramoVideo.equipo !== equipo) return null;
+    const lista = filasFranja.map((x) => x.franja);
+    const franja = lista.find((x) => x.clave === tramoVideo.clave);
+    return franja ? { franja, lista, lado: tramoVideo.lado } : null;
+  })();
   const enlacesEquipo = esNuestro
     ? [
         { href: "/data-analisis?area=post", texto: "Post del último partido", icono: Goal },
@@ -980,9 +1007,11 @@ export function PantallaGoles() {
         /* 17/11/2026 (ronda 19, los tres jueces): con el rival elegido, sus goles y cómo le marcan
            en el campo (esta misma pantalla), su ABP y su plan con el rival puesto. */
         /* 18/11/2026: «Sus goles en vídeo» y «Cómo le marcan» ya no van aquí: son lo primero de esta pantalla. */
+        /* 14/12/2026 (jueces, segunda vuelta): la ficha y su vídeo, delante, a un toque con el equipo elegido. */
+        { href: `/rivals?equipo=${encodeURIComponent(equipo)}`, texto: "Ficha del rival", icono: Crosshair },
+        { href: `/scout-rival-individual?equipo=${encodeURIComponent(equipo)}`, texto: "Sus jugadores en vídeo", icono: Goal },
         { href: `/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`, texto: "Su balón parado", icono: Trophy },
         { href: conRivalEnUrl("/match-preparation", { equipo }), texto: esElProximo ? "Plan de partido" : "Su plan de partido", icono: Lightbulb },
-        { href: `/rivals?equipo=${encodeURIComponent(equipo)}`, texto: "Ficha del rival", icono: Crosshair },
         esElProximo ? { href: "/data-analisis?area=equipo", texto: "De un vistazo", icono: Microscope } : { texto: "" },
       ];
   const visualGoles = () => delEquipo.length ? (
@@ -994,7 +1023,7 @@ export function PantallaGoles() {
             <TituloConclusion pregunta="¿Cuándo marca y cuándo encaja?" fuente={`BeSoccer y Opta · ${poblacion}`}>
               {tituloFranjas}
             </TituloConclusion>
-            <GraficaFranjas filas={filasFranja} />
+            <GraficaFranjas filas={filasFranja} alVideo={abreTramo} />
           </Lamina>
         ) : null}
         {tituloNube || (yoSinCobertura && nubeLiga.length >= 4) ? (
@@ -1212,16 +1241,30 @@ export function PantallaGoles() {
       <div className={`${verFiltros ? "" : "max-sm:hidden"}`}>
       {/* 10/11/2026: a la vista, sólo equipo y condición; jornadas, franjas y
           tramos a medida, en «Más opciones» (ocupaban la primera pantalla). */}
-      <div className="mt-6 grid min-w-0 gap-3 sm:grid-cols-2">
-        <Select
-          label="Equipo"
-          value={equipo}
-          options={(equiposEnOrden.includes(equipo) ? equiposEnOrden : [equipo, ...equiposEnOrden]).map((e) => ({
-            value: e,
-            label: `${nombreEquipo(e)}${proximoRival && !mismoEquipo(e, CASTILLA) && mismoEquipo(e, proximoRival) ? " (próximo rival)" : ""}`,
-          }))}
-          onChange={(v) => setEquipo(v)}
-        />
+      {/* 14/12/2026 (jueces, segunda vuelta): el equipo, en fichas con escudo (EtiquetaEquipo) y nombre corto; el Castilla y el próximo rival, primero. */}
+      <div className="mt-6 min-w-0">
+        <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Equipo</span>
+        <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="Equipo">
+          {(equiposEnOrden.includes(equipo) ? equiposEnOrden : [equipo, ...equiposEnOrden]).map((e, i) => {
+            const activo = e === equipo;
+            const esProx = Boolean(proximoRival && !mismoEquipo(e, CASTILLA) && mismoEquipo(e, proximoRival));
+            return (
+              <button
+                key={e}
+                type="button"
+                onClick={() => setEquipo(e)}
+                aria-pressed={activo}
+                title={`${nombreEquipo(e)}${esProx ? " (próximo rival)" : ""}`}
+                className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] transition ${activo ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/75 hover:bg-white/[0.06] hover:text-white"} ${i === 1 && esProx ? "mr-2" : ""}`}
+              >
+                <EtiquetaEquipo nombre={e} lado={16} corto />
+                {esProx && <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/55">próximo</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
         <div className="min-w-0">
           <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Condición</span>
           <Segmented<Lugar> ariaLabel="Condición" value={lugar} onChange={setLugar} options={OPCIONES_LUGAR} />
@@ -1289,7 +1332,15 @@ export function PantallaGoles() {
       </div>
 
       <div id="goles-en-el-campo" className="mt-6 min-w-0 scroll-mt-24">
-        <GolesCampoVideo key={`${equipo}-${ladoPedido}`} equipo={equipo} esCastilla={esNuestro} nombre={nombreEquipo(equipo)} ladoInicial={ladoPedido} />
+        <GolesCampoVideo
+          key={`${equipo}-${ladoPedido}-${tramoActivo ? `${tramoActivo.franja.clave}-${tramoActivo.lado}` : "todo"}`}
+          equipo={equipo}
+          esCastilla={esNuestro}
+          nombre={nombreEquipo(equipo)}
+          ladoInicial={tramoActivo?.lado ?? ladoPedido}
+          tramo={tramoActivo ? { franja: tramoActivo.franja, lista: tramoActivo.lista } : null}
+          alQuitarTramo={() => setTramoVideo(null)}
+        />
       </div>
 
       {/* 06/12/2026 (expertos, 2.ª vuelta): sin el aviso que nombraba el script; sin datos de BeSoccer el bloque no sale (y mientras carga, su esqueleto). */}
@@ -1407,7 +1458,7 @@ export function PantallaGoles() {
               subtitle={`Franjas de ${cortes.trim() ? "minutos a medida" : `${tamano}′`}${descuentos ? ", descuentos aparte" : ""}. Arriba los ${totalFranjasGf} a favor, abajo los ${totalFranjasGc} en contra; el número de cada barra, los goles del tramo («4» = 4 de ${totalFranjasGf}). La raya, lo que marca (o encaja) un equipo medio de la liga en ese tramo. Misma escala en los dos.`}
               icon={Clock}
             >
-              <GraficaFranjas filas={filasFranja} />
+              <GraficaFranjas filas={filasFranja} alVideo={abreTramo} />
             </Panel>
           ) : null}
 
@@ -1492,7 +1543,7 @@ export function PantallaGoles() {
             icon={Clock}
             analisis={deFranjas.length ? <div className="px-4 pb-4 sm:px-5"><Lectura>{deFranjas.join(" ")}</Lectura></div> : undefined}
           >
-            <GraficaFranjas filas={filasFranja} />
+            <GraficaFranjas filas={filasFranja} alVideo={abreTramo} />
 
             <details className="mt-5">
               <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45 hover:text-white/70">Ver la tabla</summary>

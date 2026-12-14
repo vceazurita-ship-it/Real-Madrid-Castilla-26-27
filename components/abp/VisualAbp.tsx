@@ -59,8 +59,25 @@ const mayuscula = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t
 
 /** La conclusión del campo: dónde se concentra y si ahí nace lo que importa. */
 export function tituloDondeAbp(filas: FilaVisualAbp[], unidad: Unidad, exito: ExitoVisual, ambito?: AmbitoMapa, porPeligro = false): string {
+  return tituloDondeAbpConPie(filas, unidad, exito, ambito, porPeligro, false).titulo;
+}
+
+/**
+ * 14/12/2026 (jueces, segunda vuelta): con `unaBase`, el titular lleva una sola
+ * base —lo que recibe la zona que manda y la orden— y el desglose del peligro
+ * («de las 32 que acaban en gol u ocasión, 17 caen en las zonas y 9 en segundo
+ * palo») baja al pie, bajo el titular. Sin `unaBase`, como siempre.
+ */
+export function tituloDondeAbpConPie(
+  filas: FilaVisualAbp[],
+  unidad: Unidad,
+  exito: ExitoVisual,
+  ambito?: AmbitoMapa,
+  porPeligro = false,
+  unaBase = false,
+): { titulo: string; pie?: string } {
   const conZona = filas.filter((f) => f.zona);
-  if (conZona.length < 2) return "";
+  if (conZona.length < 2) return { titulo: "" };
   const porZona = new Map<string, FilaVisualAbp[]>();
   for (const f of conZona) porZona.set(f.zona!, [...(porZona.get(f.zona!) ?? []), f]);
   const orden = [...porZona.entries()].sort((a, b) => b[1].length - a[1].length);
@@ -113,14 +130,25 @@ export function tituloDondeAbp(filas: FilaVisualAbp[], unidad: Unidad, exito: Ex
       const orden = tendencia ? (exito.mejorAlto ? "vigilar si se confirma" : "vigilarla") : exito.mejorAlto ? "cargarla más" : "reforzar esa zona";
       const dentro = ambito ? `${f ? "las" : "los"} ${conZona.length} que ${ambito.dentro}` : `${conZona.length} ${unidad.varios} con sitio`;
       /* 10/12/2026 (jueces): la suma tiene que cerrar a la vista: de las N con gol u ocasión, cuántas caen en las zonas y cuántas en la que manda. */
-      if (fuera > 0) {
-        return `${tendencia ? "Tendencia · " : ""}De ${f ? "las" : "los"} ${total} que ${exito.varios}, ${exitosZona} caen en las zonas y ${lider.k} de ${f ? "ellas" : "ellos"} en ${lider.nombre.toLowerCase()} (${fuera === 1 ? (f ? "la restante" : "el restante") : `${f ? "las" : "los"} ${fuera} restantes`}, fuera de las zonas); ${lider.nombre.toLowerCase()} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}`;
+      /* 14/12/2026 (jueces, segunda vuelta): una sola base en el titular; el desglose del peligro, al pie. */
+      if (unaBase) {
+        const nombre = lider.nombre.toLowerCase();
+        return {
+          titulo: `${tendencia ? "Tendencia · " : ""}${mayuscula(nombre)} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) y es la zona con más ${/^acaban en /.test(exito.varios) ? exito.varios.replace(/^acaban en /, "") : `acciones que ${exito.varios}`} → ${orden}`,
+          pie:
+            fuera > 0
+              ? `De ${f ? "las" : "los"} ${total} que ${exito.varios}, ${exitosZona} caen en las zonas y ${lider.k} de ${f ? "ellas" : "ellos"} en ${nombre} (${fuera === 1 ? (f ? "la restante" : "el restante") : `${f ? "las" : "los"} ${fuera} restantes`}, fuera de las zonas).`
+              : `${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ${nombre}.`,
+        };
       }
-      return `${tendencia ? "Tendencia · " : ""}${mayuscula(lider.nombre)}: ${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ahí, y recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}`;
+      if (fuera > 0) {
+        return { titulo: `${tendencia ? "Tendencia · " : ""}De ${f ? "las" : "los"} ${total} que ${exito.varios}, ${exitosZona} caen en las zonas y ${lider.k} de ${f ? "ellas" : "ellos"} en ${lider.nombre.toLowerCase()} (${fuera === 1 ? (f ? "la restante" : "el restante") : `${f ? "las" : "los"} ${fuera} restantes`}, fuera de las zonas); ${lider.nombre.toLowerCase()} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}` };
+      }
+      return { titulo: `${tendencia ? "Tendencia · " : ""}${mayuscula(lider.nombre)}: ${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ahí, y recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) → ${orden}` };
     }
   }
-  if (empateVolumen) return "";
-  return `${mayuscula(zona)} concentra ${suyas.length} de ${deCuantas}, el ${pc(suyas.length, conZona.length)} %${nace}`;
+  if (empateVolumen) return { titulo: "" };
+  return { titulo: `${mayuscula(zona)} concentra ${suyas.length} de ${deCuantas}, el ${pc(suyas.length, conZona.length)} %${nace}` };
 }
 
 export type Unidad = { uno: string; varios: string; genero: "f" | "m" };
@@ -669,6 +697,7 @@ export function VisualAbp({
   tipoFrenteAlResto = false,
   tendenciaEnUnaLinea = false,
   tendenciaEnPorcentaje = false,
+  accionesConComparativa = false,
 }: {
   filas: FilaVisualAbp[];
   categorias: CategoriaVisual[];
@@ -678,7 +707,8 @@ export function VisualAbp({
   /** El campograma de la pantalla (si lo hay) con su pregunta. */
   /** `porPeligro` (27/11/2026): el titular del campo lo manda la zona de más peligro, no la de más volumen. */
   /** `titulo` (11/12/2026): un titular ya hecho por la pantalla (p. ej. envíos cruzados con ocupación); manda sobre el calculado. */
-  mapa?: { pregunta: string; nodo: ReactNode; ambito?: AmbitoMapa; porPeligro?: boolean; titulo?: string } | null;
+  /** `unaBase` y `pie` (14/12/2026): una sola base en el titular y el desglose debajo, en letra pequeña. */
+  mapa?: { pregunta: string; nodo: ReactNode; ambito?: AmbitoMapa; porPeligro?: boolean; titulo?: string; pie?: string; unaBase?: boolean } | null;
   /** El bloque de la categoría (Opta). */
   liga?: ReactNode;
   ligaPregunta?: string;
@@ -698,6 +728,8 @@ export function VisualAbp({
   tendenciaEnUnaLinea?: boolean;
   /** 28/11/2026 (jueces de estilo, saque de banda): las columnas de «¿Va a mejor?» en % del partido, con la raya en la media. */
   tendenciaEnPorcentaje?: boolean;
+  /** 14/12/2026 (jueces, segunda vuelta, ABP ofensivo): «El último partido» y «¿Es lo de siempre?» en una sola tarjeta (repetían «2 de 6 con remate»). Opcional. */
+  accionesConComparativa?: boolean;
 }) {
   if (!filas.length) return null;
 
@@ -713,7 +745,9 @@ export function VisualAbp({
   }
   const partidos = [...porJornada.values()].filter((p) => p.jornada.clave).sort((a, b) => comparaCronologico(a.jornada, b.jornada));
   const tituloJornadas = tituloTendencia(partidos, unidad, exito);
-  const tituloMapa = mapa ? mapa.titulo || tituloDondeAbp(filas, unidad, exito, mapa.ambito, mapa.porPeligro) : "";
+  const dondeCalculado = mapa ? tituloDondeAbpConPie(filas, unidad, exito, mapa.ambito, mapa.porPeligro, mapa.unaBase) : null;
+  const tituloMapa = mapa ? mapa.titulo || dondeCalculado?.titulo || "" : "";
+  const pieMapa = mapa ? (mapa.titulo ? mapa.pie : dondeCalculado?.pie) : undefined;
   const tituloTipos = tituloTipo(filas, exito, tipoFrenteAlResto);
 
   const filasComparadas = comparativa
@@ -733,16 +767,34 @@ export function VisualAbp({
           <TituloConclusion pregunta={mapa.pregunta} fuente={fuente}>
             {tituloMapa || `${total} ${total === 1 ? unidad.uno : unidad.varios} en el campo`}
           </TituloConclusion>
+          {pieMapa ? <p className="-mt-2 mb-3 text-[12px] leading-snug text-white/65">{pieMapa}</p> : null}
           {mapa.nodo}
         </Lamina>
       ) : null}
-      {acciones ? (
+      {acciones && accionesConComparativa && comparativa && tituloComparada ? (
+        <Lamina>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{acciones.titulo}</p>
+          {acciones.nodo}
+          <div className="mt-5 border-t border-white/10 pt-4">
+            <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
+              {tituloComparada}
+            </TituloConclusion>
+            <ComparativaBarras
+              filas={filasComparadas}
+              destacada={comparativa.destacada}
+              siempre={[...(comparativa.aLaVista ?? []), filaTendenciaCitada(filasComparadas, comparativa)?.m.clave ?? ""].filter(Boolean)}
+            />
+            <LeyendaComparativa muestraMinima={comparativa.muestraMinima} unidad={comparativa.metricas.find((m) => m.unidad)?.unidad} />
+          </div>
+        </Lamina>
+      ) : null}
+      {acciones && !(accionesConComparativa && comparativa && tituloComparada) ? (
         <Lamina>
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{acciones.titulo}</p>
           {acciones.nodo}
         </Lamina>
       ) : null}
-      {comparativa && tituloComparada ? (
+      {comparativa && tituloComparada && !(accionesConComparativa && acciones) ? (
         <Lamina>
           <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
             {tituloComparada}

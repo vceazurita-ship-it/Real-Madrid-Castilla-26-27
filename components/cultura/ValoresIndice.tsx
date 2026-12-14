@@ -148,25 +148,15 @@ export function ValoresIndice() {
                   <span className="text-2xl font-black leading-none tabular-nums text-red-400" aria-hidden>
                     {String(v.numero).padStart(2, "0")}
                   </span>
-                  <span className="min-w-0 hyphens-auto text-sm font-bold uppercase tracking-wide text-white sm:text-base">{v.titulo}</span>
+                  {/* 14/12/2026 (marketing, 2.ª vuelta): el nombre es el enlace a sus
+                      conductas (subrayado y flecha); fuera los chips «Sus conductas» y
+                      «Seguimiento» repetidos en cada fila: el seguimiento va una vez,
+                      en la barra de arriba. */}
+                  <span className="inline-flex min-w-0 items-center gap-1 hyphens-auto text-sm font-bold uppercase tracking-wide text-white underline decoration-[#C8A96B]/50 underline-offset-4 sm:text-base">
+                    {v.titulo}
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" aria-hidden />
+                  </span>
                 </button>
-                {/* 01/12/2026 (S23): siempre dos chips iguales, uno al lado del otro (antes, uno en línea y otro debajo según el ancho). */}
-                <span className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold md:justify-center">
-                  <button type="button" onClick={() => irA(v.diapositiva)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 transition hover:bg-[#C8A96B]/10 border-[#C8A96B]/40 text-[color:var(--rmcf-gold-ink,#C8A96B)]">
-                    Sus conductas
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                  {/* 20/11/2026 (ronda 5): ya filtrado por el valor, y el rótulo lo dice. */}
-                  <Link
-                    href={hrefSeguimientoDe(v.titulo)}
-                    title={`Seguimiento de los jugadores filtrado por ${v.titulo.toLowerCase()}`}
-                    aria-label={`Seguimiento de ${v.titulo.toLowerCase()}`}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 transition hover:bg-[#C8A96B]/10 border-white/15 text-gray-300 hover:text-white"
-                  >
-                    Seguimiento
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                  </Link>
-                </span>
               </div>
 
               {/* Sus votos, a la derecha. 27/11/2026 (ronda 9): con margen a la
@@ -178,10 +168,11 @@ export function ValoresIndice() {
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-white">
                     {n} de {TOTAL_VOTOS_VALORES}
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): los votos afines, sólo con su
+                        marca aquí; la explicación, una vez bajo el gráfico. */}
+                    {afin ? <sup className="ml-0.5 text-[color:var(--rmcf-gold-ink,#C8A96B)]" title={afin}>*</sup> : null}
                   </span>
                 </span>
-                {/* 20/11/2026 (ronda 5): el «+3 Amistad» se cortaba en el borde y bajo el ⋮; va debajo de la barra. */}
-                {afin ? <span className="mt-0.5 block text-xs text-gray-400">{afin.replace(/^\+(\d+) a (.+)$/, "+$1 votos a «$2» (no suman)")}</span> : null}
               </div>
 
               {/* Lo que lo destruye, a la izquierda y en espejo */}
@@ -228,7 +219,11 @@ export function ValoresIndice() {
         return (
           <p className="mt-3 text-xs leading-relaxed text-gray-400">
             {hayRombo ? "◇ Lo añadió el cuerpo técnico: la plantilla no lo votó (0 votos). " : ""}
-            {hayAfin ? "«No suman»: votos a un valor parecido que la plantilla escribió aparte; se enseñan junto a éste, pero no entran en su recuento." : ""}
+            {hayAfin
+              ? `* No suman: ${VALORES_INDICE.filter((v) => afinDe(v))
+                  .map((v) => `${afinDe(v).replace(/^\+(\d+) a (.+)$/, "$1 votos a «$2»")} (junto a ${v.titulo.toLowerCase()})`)
+                  .join(" y ")}. La plantilla los escribió como un valor aparte, así que no entran en el recuento de ninguno de los cinco.`
+              : ""}
           </p>
         );
       })()}
@@ -286,7 +281,7 @@ export const hrefSeguimientoDe = (titulo: string) => `${HREF_SEGUIMIENTO}?buscar
  * debajo la fila de acciones (seguimiento, conductas, documento) que antes
  * vivía escondida dentro de una tarjeta del método.
  */
-export function VotosValores({ compacto = false }: { compacto?: boolean } = {}) {
+export function VotosValores({ compacto = false, sinTitulo = false }: { compacto?: boolean; sinTitulo?: boolean } = {}) {
   if (!VALORES_INDICE.length) return null;
 
   const orden = [...VALORES_INDICE].sort((a, b) => votosDe(b) - votosDe(a));
@@ -294,7 +289,8 @@ export function VotosValores({ compacto = false }: { compacto?: boolean } = {}) 
 
   return (
     <section aria-labelledby="votos-valores" className="min-w-0">
-      <h2 id="votos-valores" className="text-lg font-semibold leading-snug text-white sm:text-xl">
+      {/* 14/12/2026: con `sinTitulo`, quien lo usa ya pone el titular (no se repite dos veces seguidas). */}
+      <h2 id="votos-valores" className={sinTitulo ? "sr-only" : "text-lg font-semibold leading-snug text-white sm:text-xl"}>
         {primero.titulo} encabeza la votación: {votosDe(primero)} de {TOTAL_VOTOS_VALORES} votos
       </h2>
       <p className="mt-1 text-[13px] text-gray-400">

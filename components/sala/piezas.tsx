@@ -31,6 +31,9 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeftRight, Flame, Zap } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
+import { useCortesOpta } from "@/hooks/useCortesOpta";
+import { corteOpta } from "@/lib/opta-cortes";
 import { EtiquetaEquipo, EtiquetaEquipoSvg, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 
 import { MX, MY, densidad } from "@/lib/opta-directo-mapas";
@@ -258,6 +261,8 @@ export function Marcador({
   };
   const [modoEquipo] = useModoEquipo();
   const escudoDe = useEscudoSala();
+  /* 14/12/2026 (2.ª vuelta, análisis y marketing): si el gol aún no tiene su corte en B2, los goles del partido en el pop-up de siempre. */
+  const cortes = useCortesOpta();
   const [escudoRoto, setEscudoRoto] = useState<Partial<Record<Lado, boolean>>>({});
   const avance = Math.min(1, t / DURACION);
   const R = 34;
@@ -453,9 +458,22 @@ export function Marcador({
               ) : null}
               {/* 28/11/2026 (fútbol): el gol en vídeo, el corte de Opta ya en B2; si no está, no sale. */}
               {conVideo && p.fecha && (
-                <span className="ml-2 inline-block align-middle">
-                  <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: g.parte, segundo: Math.round(g.reloj * 60) }} tipo="shots" etiqueta="▶ Ver gol" soloCorte descripcion={`Gol de ${g.goleador}, ${reloj(g.reloj, g.parte)}`} />
-                </span>
+                corteOpta({ partido: p.id, parte: g.parte, segundo: Math.round(g.reloj * 60) }, cortes) ? (
+                  <span className="ml-2 inline-block align-middle">
+                    <VideoOpta evento={{ partido: p.id, fecha: p.fecha.slice(0, 10), parte: g.parte, segundo: Math.round(g.reloj * 60) }} tipo="shots" etiqueta="▶ Ver el gol" soloCorte descripcion={`Gol de ${g.goleador}, ${reloj(g.reloj, g.parte)}`} />
+                  </span>
+                ) : (
+                  <BotonGolesEnVideo
+                    equipo={(g.lado === "L" ? p.local : p.visitante).nombre}
+                    lado="favor"
+                    partido={p.id}
+                    fecha={p.fecha.slice(0, 10)}
+                    className="ml-2 inline-flex items-center whitespace-nowrap rounded-lg border border-[#C8A96B]/40 px-2 py-0.5 text-[12px] font-semibold hover:bg-[#C8A96B]/10"
+                    title={`Los goles del partido en vídeo, con el de ${g.goleador} (${reloj(g.reloj, g.parte)})`}
+                  >
+                    <span style={{ color: S.oro }}>▶ Ver el gol</span>
+                  </BotonGolesEnVideo>
+                )
               )}
             </li>
           ))}

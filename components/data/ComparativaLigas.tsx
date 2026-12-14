@@ -30,6 +30,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Crosshair, Globe2, Layers3, Map as MapaIcono, ScanSearch, Sigma } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
@@ -164,6 +165,33 @@ function ChipPercentil({ p, estilo = false }: { p: number | null; estilo?: boole
   );
 }
 
+/** A un toque, la ficha de un equipo de Primera RFEF en el Scout de la liga; si es de nuestro grupo, también su plantilla y sus goles. */
+function EnlacesEquipoRfef({ nombre, nuestro }: { nombre: string; nuestro: boolean }) {
+  const q = encodeURIComponent(nombre);
+  const cls = "text-white/70 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]";
+  if (nombre === CASTILLA) return null;
+  return (
+    <>
+      <span aria-hidden>·</span>
+      <Link href={`/scout-liga-equipos?equipo=${q}`} className={cls} title={`${nombre} en Scout de la liga · equipos`}>
+        en la liga
+      </Link>
+      {nuestro && (
+        <>
+          <span aria-hidden>·</span>
+          <Link href={`/rivals?equipo=${q}`} className={cls} title={`La plantilla de ${nombre} en Plantillas rivales`}>
+            su plantilla
+          </Link>
+          <span aria-hidden>·</span>
+          <Link href={`/analisis-goles?vista=campo&equipo=${q}`} className={cls} title={`Los goles de ${nombre}`}>
+            sus goles
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 function Leyenda({ children }: { children: ReactNode }) {
   return <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/55">{children}</div>;
 }
@@ -178,12 +206,39 @@ function Punto({ color, rombo = false, aro = false }: { color: string; rombo?: b
   );
 }
 
+/** Nombre sin tildes, mayúsculas ni signos, para casar el equipo que llega en la dirección. */
+const llano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * 14/12/2026 (jueces, segunda vuelta; pedido dos rondas): la liga y el equipo
+ * que llegan en la dirección (?liga=&equipo=, como enlaza el buscador),
+ * casados con los del fichero. El equipo se busca primero en su liga y, si no
+ * llega la liga, en todas; por nombre exacto y luego sin tildes.
+ */
+function casaPedido(ligas: Liga[], liga: string, equipo: string): { liga: Liga | null; equipo: string } {
+  const l = ligas.find((x) => x.slug === liga) ?? null;
+  if (!equipo) return { liga: l, equipo: "" };
+  const donde = l ? [l] : ligas;
+  const q = llano(equipo);
+  for (const x of donde) {
+    const e = x.equipos.find((t) => t.nombre === equipo) ?? x.equipos.find((t) => llano(t.nombre) === q) ?? x.equipos.find((t) => q.length >= 4 && (llano(t.nombre).includes(q) || q.includes(llano(t.nombre))));
+    if (e) return { liga: x, equipo: e.nombre };
+  }
+  return { liga: l, equipo: "" };
+}
+
 export function ComparativaLigas() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [fallo, setFallo] = useState(false);
   const [intento, setIntento] = useState(0);
-  const [vista, setVista] = usePestanaUrl<Vista>("vista", VISTAS, "castilla");
+  const sp = useSearchParams();
+  const ligaPedida = sp.get("liga") ?? "";
+  const equipoPedido = sp.get("equipo") ?? "";
+  /* Con un equipo en la dirección, se abre «Equipos parecidos» con él ya elegido (salvo que se pida otra vista). */
+  const [vista, setVista] = usePestanaUrl<Vista>("vista", VISTAS, equipoPedido ? "parecidos" : "castilla");
   const [metrica, setMetrica] = useState("posesion");
+  /* El equipo que se abre en «Equipos parecidos» desde un gemelo o un vecino (gana a lo que llegó en la dirección). */
+  const [eleccion, setEleccion] = useState<{ liga: string; equipo: string } | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -217,6 +272,20 @@ export function ComparativaLigas() {
 
   const nuestra = ligas.find(esNuestra);
   const castilla = nuestra?.equipos.find((e) => e.nombre === CASTILLA) ?? null;
+  const pedido = ligaPedida || equipoPedido ? casaPedido(ligas, ligaPedida, equipoPedido) : null;
+  const parecidoPedido = (() => {
+    if (!pedido?.liga || !pedido.equipo || !castilla) return null;
+    const esc = escalaEstilo(ligas);
+    const e = pedido.liga.equipos.find((x) => x.nombre === pedido.equipo);
+    return e ? parecidoZ(vectorZ(e.v, esc), vectorZ(castilla.v, esc)) : null;
+  })();
+
+  const abreEquipo = (liga: string, equipo: string) => {
+    setEleccion({ liga, equipo });
+    setVista("parecidos");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const inicialParecidos = eleccion ?? (pedido?.liga && pedido.equipo ? { liga: pedido.liga.slug, equipo: pedido.equipo } : null);
 
   const abreMetrica = (id: string) => {
     setMetrica(id);
@@ -262,14 +331,50 @@ export function ComparativaLigas() {
         />
       </div>
 
+      {/* 14/12/2026: lo que llega del buscador (o de otro enlace), dicho arriba y a un toque de cada vista. */}
+      {pedido && (pedido.liga || pedido.equipo) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[color:var(--rmcf-gold-ink)]/40 bg-[color:var(--rmcf-gold-ink)]/[0.06] px-4 py-3 text-[13px]">
+          <span className="min-w-0 text-white/85">
+            {pedido.equipo ? (
+              <>
+                <b className="text-white">{pedido.equipo}</b> ({pedido.liga?.corto ?? ""}) frente al Castilla
+                {parecidoPedido !== null && (
+                  <>
+                    : se parecen un <b className="text-[color:var(--rmcf-gold-ink)]">{parecidoPedido} %</b> en estilo
+                  </>
+                )}
+                .
+              </>
+            ) : (
+              <>
+                <b className="text-white">{pedido.liga?.nombre}</b> frente a la {nuestra?.corto ?? "nuestra"}{equipoPedido ? ` (${equipoPedido} no está en sus informes de equipo)` : ""}.
+              </>
+            )}
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {pedido.equipo && (
+              <button type="button" onClick={() => setVista("parecidos")} className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[12px] text-white/80 hover:border-[color:var(--rmcf-gold-ink)] hover:text-white">
+                Sus parecidos
+              </button>
+            )}
+            <button type="button" onClick={() => setVista("mapa")} className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[12px] text-white/80 hover:border-[color:var(--rmcf-gold-ink)] hover:text-white">
+              {pedido.liga ? `${pedido.liga.corto} en el mapa` : "Mapa de estilos"}
+            </button>
+            <button type="button" onClick={() => setVista("castilla")} className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[12px] text-white/80 hover:border-[color:var(--rmcf-gold-ink)] hover:text-white">
+              El Castilla en cada liga
+            </button>
+          </span>
+        </div>
+      )}
+
       <div className="mt-5 min-w-0">
         {!castilla && <Notice tone="warn" title="El Castilla no está en los datos de su grupo">Sale todo lo demás, pero sin su marca en oro.</Notice>}
-        {vista === "castilla" && castilla && <VistaCastilla ligas={ligas} castilla={castilla} onMetrica={abreMetrica} />}
+        {vista === "castilla" && castilla && <VistaCastilla ligas={ligas} castilla={castilla} onMetrica={abreMetrica} onEquipo={abreEquipo} resalta={pedido?.liga?.slug ?? ""} />}
         {/* Revisión 24/11/2026: sin el Castilla en los datos, la vista de apertura no se queda vacía. */}
-        {(vista === "mapa" || (vista === "castilla" && !castilla)) && <VistaMapa ligas={ligas} />}
+        {(vista === "mapa" || (vista === "castilla" && !castilla)) && <VistaMapa ligas={ligas} resaltaInicial={pedido?.liga && !esNuestra(pedido.liga) ? pedido.liga.slug : ""} />}
         {vista === "perfil" && <Perfil ligas={ligas} castilla={castilla} onMetrica={abreMetrica} />}
         {vista === "metrica" && <AFondo ligas={ligas} id={metrica} onCambia={setMetrica} castilla={castilla} />}
-        {vista === "parecidos" && <Parecidos ligas={ligas} />}
+        {vista === "parecidos" && <Parecidos key={inicialParecidos ? `${inicialParecidos.liga}|${inicialParecidos.equipo}` : "castilla"} ligas={ligas} inicial={inicialParecidos} />}
       </div>
 
       <p className="mt-8 flex items-center gap-1.5 text-[11px] text-white/40">
@@ -283,10 +388,34 @@ export function ComparativaLigas() {
 /*  EL CASTILLA EN CADA LIGA                                           */
 /* ------------------------------------------------------------------ */
 
-function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla: EquipoLiga; onMetrica: (id: string) => void }) {
+function VistaCastilla({
+  ligas,
+  castilla,
+  onMetrica,
+  onEquipo,
+  resalta = "",
+}: {
+  ligas: Liga[];
+  castilla: EquipoLiga;
+  onMetrica: (id: string) => void;
+  onEquipo: (liga: string, equipo: string) => void;
+  /** La liga que llega en la dirección (?liga=): su columna, marcada. */
+  resalta?: string;
+}) {
   const encaje = useMemo(() => encajeEnLigas(ligas, NUESTRA_LIGA, CASTILLA), [ligas]);
   /* 14/12/2026 (jueces, visual): las de estilo de cada bloque, plegadas; se abren por bloque. */
   const [conEstilo, setConEstilo] = useState<Set<string>>(() => new Set());
+  /*
+  | 14/12/2026 (jueces, segunda vuelta): la radiografía, plegada por bloques.
+  | Abiertos Ataque y Defensa; el resto enseña su conclusión en la cabecera y
+  | se abre con un toque.
+  */
+  const [abiertos, setAbiertos] = useState<Set<GrupoMetrica>>(() => new Set<GrupoMetrica>(["ataque", "defensa"]));
+  /* Las columnas de la radiografía: primero su grupo (en el móvil era la que quedaba fuera), luego las demás. */
+  const ordenCols = useMemo(() => {
+    const idx = ligas.map((_, k) => k);
+    return [...idx.filter((k) => esNuestra(ligas[k])), ...idx.filter((k) => !esNuestra(ligas[k]))];
+  }, [ligas]);
 
   /* Percentil del Castilla en cada liga y métrica. */
   const matriz = useMemo(
@@ -327,7 +456,8 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
 
   return (
     <div className="grid min-w-0 gap-4">
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+      {/* 14/12/2026 (jueces, segunda vuelta): lado a lado sólo en pantallas anchas; a 1440 px la tabla de niveles se cortaba. */}
+      <div className="grid min-w-0 gap-4 2xl:grid-cols-2">
         <Lamina>
           <TituloConclusion
             pregunta="¿Con qué liga encaja su forma de jugar?"
@@ -351,25 +481,15 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                     <span className="w-10 text-right text-[13px] font-semibold tabular-nums">{e.parecido} %</span>
                   </span>
                   {/* 14/12/2026 (jueces, visual): el gemelo de Primera RFEF, a su ficha de la liga; si es de nuestro grupo, también a sus goles. */}
+                  {/* 14/12/2026 (segunda vuelta): cada gemelo abre su comparación con el Castilla aquí mismo y, si es de Primera RFEF, su ficha de la liga; si es de nuestro grupo, también su plantilla y sus goles. */}
                   {e.gemelo && (
-                    <span className="mt-0.5 block truncate text-[11px] text-white/50">
-                      Su gemelo allí:{" "}
-                      {e.liga.slug.startsWith("primera-rfef") ? (
-                        <Link href={`/scout-liga-equipos?equipo=${encodeURIComponent(e.gemelo.nombre)}`} className="text-white/80 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]">
-                          {e.gemelo.nombre}
-                        </Link>
-                      ) : (
-                        <span className="text-white/75">{e.gemelo.nombre}</span>
-                      )}{" "}
-                      · {e.gemelo.parecido} %
-                      {esNuestra(e.liga) && (
-                        <>
-                          {" · "}
-                          <Link href={`/analisis-goles?vista=campo&equipo=${encodeURIComponent(e.gemelo.nombre)}`} className="text-white/70 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]">
-                            sus goles
-                          </Link>
-                        </>
-                      )}
+                    <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-white/50">
+                      <span>Su gemelo allí:</span>
+                      <button type="button" onClick={() => onEquipo(e.liga.slug, e.gemelo!.nombre)} title={`${e.gemelo.nombre} frente al Castilla, en Equipos parecidos`} className="font-semibold text-white/85 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]">
+                        {e.gemelo.nombre}
+                      </button>
+                      <span>· {e.gemelo.parecido} %</span>
+                      {e.liga.slug.startsWith("primera-rfef") && <EnlacesEquipoRfef nombre={e.gemelo.nombre} nuestro={esNuestra(e.liga)} />}
                     </span>
                   )}
                 </span>
@@ -387,16 +507,37 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
               ? `Sus números serían de P${Math.round(porNivel[0].total as number)} en ${porNivel[0].liga.corto} y de P${Math.round(porNivel.at(-1)!.total as number)} en ${porNivel.at(-1)!.liga.corto}`
               : "Nivel de sus números en cada liga"}
           </TituloConclusion>
+          {/* 14/12/2026 (jueces, segunda vuelta): en el móvil, una tarjeta por liga con las cinco fases en dos filas (la tabla cortaba Ataque y Con balón). */}
+          <ul className="grid gap-2 sm:hidden">
+            {porNivel.map((n) => (
+              <li key={n.liga.slug} className={`rounded-xl border px-3 py-2 ${esNuestra(n.liga) ? "border-[color:var(--rmcf-gold-ink)]/50" : "border-white/10"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`text-[13px] font-semibold ${esNuestra(n.liga) ? "text-[color:var(--rmcf-gold-ink)]" : "text-white/85"}`}>{n.liga.corto}</span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-white/55">
+                    Total <ChipPercentil p={Math.round(n.total as number)} />
+                  </span>
+                </div>
+                <div className="mt-1.5 grid grid-cols-3 gap-x-2 gap-y-1">
+                  {n.grupos.map(({ g, p }) => (
+                    <span key={g} className="flex min-w-0 items-center justify-between gap-1 text-[11px] text-white/60">
+                      <span className="truncate">{CORTO_GRUPO[g]}</span>
+                      <ChipPercentil p={p === null ? null : Math.round(p)} />
+                    </span>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
           {/* 01/12/2026 (S23): la liga fija a la izquierda y un fundido a la derecha que avisa de que hay más columnas. */}
-          {/* 14/12/2026 (jueces, visual): en la tarjeta de media anchura la columna «Transición» se salía; más estrecha y el fundido siempre que no quepa. */}
-          <div className="-mx-1 overflow-x-auto px-1 max-2xl:[mask-image:linear-gradient(to_right,#000_90%,transparent)]">
-            <table className="w-full min-w-[400px] border-separate border-spacing-y-1 text-[12px]">
+          {/* 14/12/2026 (jueces): cabeceras que bajan de línea, para que las cinco fases quepan sin desplazar. */}
+          <div className="-mx-1 hidden overflow-x-auto px-1 sm:block">
+            <table className="w-full border-separate border-spacing-y-1 text-[12px]">
               <thead>
-                <tr className="text-[11px] uppercase tracking-[0.1em] text-white/45">
-                  <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-2 text-left font-semibold">Liga</th>
-                  <th scope="col" className="py-1 text-left font-semibold">Total</th>
+                <tr className="text-[11px] uppercase tracking-[0.06em] text-white/45">
+                  <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-2 text-left align-bottom font-semibold">Liga</th>
+                  <th scope="col" className="py-1 text-left align-bottom font-semibold">Total</th>
                   {GRUPOS.map((g) => (
-                    <th key={g} scope="col" className="whitespace-nowrap px-1 py-1 text-center font-semibold" title={NOMBRE_GRUPO[g]}>
+                    <th key={g} scope="col" className="px-1 py-1 text-center align-bottom font-semibold leading-tight" title={NOMBRE_GRUPO[g]}>
                       {CORTO_GRUPO[g]}
                     </th>
                   ))}
@@ -433,22 +574,45 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
       <Lamina>
         <TituloConclusion
           pregunta="Radiografía: su percentil en cada métrica y en cada liga"
-          fuente="Cada celda, el percentil del Castilla con su cifra de esta temporada entre los equipos de esa liga (en su grupo, sin contarle a él). En color, las métricas con «mejor»: verde P60 o más, oro en la media, naranja P40 o menos. En gris, las de estilo: «P80» = hace más que el 80 % de esa liga. Pulsa una métrica para verla a fondo."
+          fuente="Cada celda, el percentil del Castilla con su cifra de esta temporada entre los equipos de esa liga (en su grupo, sin contarle a él). En color, las métricas con «mejor»: verde P60 o más, oro en la media, naranja P40 o menos. Las de estilo van sin relleno, con una barra: «P80» = hace más que el 80 % de esa liga. Pulsa una métrica para verla a fondo."
         >
           Dónde caería cada número del Castilla en cada liga
         </TituloConclusion>
         {/* 30/11/2026: la leyenda, encima de la tabla (al pie no se veía al leerla), y la base de la columna del Castilla. */}
+        {/* 14/12/2026 (jueces, segunda vuelta): las de estilo, con otra forma (sin relleno, barra debajo) para que no se confundan con las de rendimiento. */}
         <Leyenda>
           <span className="inline-flex items-center gap-1.5"><Punto color={MEJOR} /> P60 o más</span>
           <span className="inline-flex items-center gap-1.5"><Punto color={ORO} /> en la media</span>
           <span className="inline-flex items-center gap-1.5"><Punto color={PEOR} /> P40 o menos</span>
-          <span className="inline-flex items-center gap-1.5"><Punto color={tinta(0.5)} /> estilo: no hay mejor ni peor, sólo más o menos</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="inline-flex h-3.5 w-7 flex-col justify-end rounded-sm border border-white/25 px-0.5 pb-0.5"><span className="block h-0.5 w-3/5 rounded-full" style={{ background: tinta(0.6) }} /></span>
+            estilo: sin mejor ni peor, la barra dice cuánto hace
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="inline-block h-3.5 w-7 rounded-sm border border-dashed border-white/50" /> tendencia: menos de 15 casos
+          </span>
         </Leyenda>
         <p className="mt-2 text-[11px] leading-snug text-white/55">
-          Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos.
+          Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos. Primero, la columna de su grupo.
         </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setAbiertos(new Set(GRUPOS))}
+            className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/65 hover:text-white"
+          >
+            Abrir los {GRUPOS.length} bloques
+          </button>
+          <button
+            type="button"
+            onClick={() => setAbiertos(new Set<GrupoMetrica>(["ataque", "defensa"]))}
+            className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/65 hover:text-white"
+          >
+            Sólo Ataque y Defensa
+          </button>
+        </div>
         <div className="-mx-1 mt-2 overflow-x-auto px-1 max-lg:[mask-image:linear-gradient(to_right,#000_85%,transparent)]">
-          <table className="w-full min-w-[640px] border-separate border-spacing-[3px] text-[12px] sm:min-w-[820px]">
+          <table className="w-full min-w-[600px] border-separate border-spacing-[3px] text-[12px] sm:min-w-[820px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">
                 <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-3 text-left font-semibold">Métrica</th>
@@ -456,11 +620,17 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                   Castilla
                   <span className="block text-[11px] font-normal normal-case tracking-normal text-white/45">{castilla.pj} part. · Wyscout</span>
                 </th>
-                {ligas.map((l) => (
-                  <th key={l.slug} scope="col" className={`px-1 py-1 text-center font-semibold ${esNuestra(l) ? "text-[color:var(--rmcf-gold-ink)]" : ""}`}>
-                    {l.corto}
-                  </th>
-                ))}
+                {ordenCols.map((k) => {
+                  const l = ligas[k];
+                  const marcada = esNuestra(l) || l.slug === resalta;
+                  return (
+                    <th key={l.slug} scope="col" className={`px-1 py-1 text-center font-semibold ${marcada ? "text-[color:var(--rmcf-gold-ink)]" : ""}`}>
+                      {l.corto}
+                      {esNuestra(l) && <span className="block text-[11px] font-normal normal-case tracking-normal text-white/45">su grupo</span>}
+                      {l.slug === resalta && !esNuestra(l) && <span className="block text-[11px] font-normal normal-case tracking-normal text-white/45">la elegida</span>}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -474,14 +644,19 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                 const conclusion = [alto ? `P${alto.p[kNuestra]} en ${alto.met.nombre.toLowerCase()}` : "", bajo ? `P${bajo.p[kNuestra]} en ${bajo.met.nombre.toLowerCase()}` : ""].filter(Boolean).join(", pero ");
                 const estilo = delGrupo.filter((f) => !f.met.mejor);
                 const abierto = conEstilo.has(g);
+                const bloqueAbierto = abiertos.has(g);
+                const nFilas = delGrupo.filter((f) => f.met.mejor).length;
                 return (
                 <FilasGrupo
                   key={g}
                   titulo={NOMBRE_GRUPO[g]}
                   conclusion={conclusion ? `en su grupo, ${conclusion}` : ""}
                   columnas={ligas.length + 2}
+                  abierto={bloqueAbierto}
+                  cuantas={nFilas + estilo.length}
+                  onAlterna={() => setAbiertos((prev) => { const n = new Set(prev); if (n.has(g)) n.delete(g); else n.add(g); return n; })}
                   pie={
-                    estilo.length > 0 ? (
+                    bloqueAbierto && estilo.length > 0 ? (
                       <tr>
                         <td colSpan={ligas.length + 2} className="py-0.5">
                           <button
@@ -497,8 +672,8 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                     ) : null
                   }
                 >
-                  {[...delGrupo.filter((f) => f.met.mejor), ...(abierto ? estilo : [])]
-                    .map(({ met, i, p }) => {
+                  {bloqueAbierto &&
+                    [...delGrupo.filter((f) => f.met.mejor), ...(abierto ? estilo : [])].map(({ met, i, p }) => {
                       const base = baseDe(met.id, i);
                       return (
                       <tr key={met.id}>
@@ -510,24 +685,41 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                           </button>
                         </th>
                         <td className="whitespace-nowrap px-1 text-right font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)]">
-                          {formatea(castilla.v[i], met.dec, met.unidad)}
-                          {base && (
-                            <span className="ml-1 text-[11px] font-normal text-white/50" title={`${base.n} de sus ${base.de} contraataques de la temporada acabaron en remate`}>
-                              ({base.n} de {base.de})
+                          {/* 14/12/2026 (jueces): con base, el recuento entero y de cuántos sale («0 en 15 partidos, de 9 contraataques»), no «0,00». */}
+                          {base ? (
+                            <span title={`${base.n} de sus ${base.de} contraataques de la temporada acabaron en remate (media por partido ${formatea(castilla.v[i], met.dec, met.unidad)})`}>
+                              {base.n}
+                              <span className="block text-[11px] font-normal leading-tight text-white/50">
+                                en {castilla.pj} part.
+                                <br />
+                                de {base.de} contras
+                              </span>
                             </span>
+                          ) : (
+                            formatea(castilla.v[i], met.dec, met.unidad)
                           )}
                         </td>
-                        {ligas.map((l, k) => {
+                        {ordenCols.map((k) => {
+                          const l = ligas[k];
                           const v = p[k];
-                          const color = v === null ? null : met.mejor && !base?.pocos ? colorPercentil(v) : tinta(0.5);
+                          const tendencia = !!base?.pocos;
+                          const conMejor = met.mejor && !tendencia;
+                          const color = v === null ? null : conMejor ? colorPercentil(v) : tinta(0.5);
+                          const marcada = esNuestra(l) || l.slug === resalta;
                           return (
                             <td
                               key={l.slug}
-                              className={`rounded-md px-1 py-1.5 text-center text-[11px] font-semibold tabular-nums ${esNuestra(l) ? "ring-1 ring-[color:var(--rmcf-gold-ink)]/60" : ""}`}
-                              style={color ? { background: fondo(color, met.mejor ? 28 : Math.round(6 + (v as number) * 0.3)) } : undefined}
-                              title={v === null ? undefined : `${l.nombre}: ${met.mejor ? `mejor que el ${v} %` : `más que el ${v} %`} de sus equipos (media de la liga ${formatea(mediaLiga(l, i), met.dec, met.unidad)})`}
+                              className={`rounded-md px-1 py-1.5 text-center text-[11px] font-semibold tabular-nums ${marcada ? "ring-1 ring-[color:var(--rmcf-gold-ink)]/60" : ""} ${tendencia ? "border border-dashed border-white/45" : !met.mejor ? "border border-white/15" : ""}`}
+                              style={color && conMejor ? { background: fondo(color, 28) } : undefined}
+                              title={v === null ? undefined : `${l.nombre}: ${met.mejor ? `mejor que el ${v} %` : `más que el ${v} %`} de sus equipos (media de la liga ${formatea(mediaLiga(l, i), met.dec, met.unidad)})${tendencia ? `. Tendencia: sale de sólo ${base?.de} casos` : ""}`}
                             >
                               {v === null ? "—" : `P${v}`}
+                              {v !== null && !met.mejor && (
+                                <span aria-hidden className="mx-auto mt-0.5 block h-0.5 w-full max-w-[3rem] overflow-hidden rounded-full bg-white/[0.06]">
+                                  <span className="block h-full rounded-full" style={{ width: `${v}%`, background: tinta(0.6) }} />
+                                </span>
+                              )}
+                              {v !== null && tendencia && <span className="block text-[11px] font-normal leading-tight text-white/55">tendencia</span>}
                             </td>
                           );
                         })}
@@ -545,14 +737,37 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
   );
 }
 
-function FilasGrupo({ titulo, conclusion = "", columnas, pie = null, children }: { titulo: string; conclusion?: string; columnas: number; pie?: ReactNode; children: ReactNode }) {
+function FilasGrupo({
+  titulo,
+  conclusion = "",
+  columnas,
+  pie = null,
+  abierto = true,
+  cuantas = 0,
+  onAlterna,
+  children,
+}: {
+  titulo: string;
+  conclusion?: string;
+  columnas: number;
+  pie?: ReactNode;
+  abierto?: boolean;
+  cuantas?: number;
+  onAlterna?: () => void;
+  children: ReactNode;
+}) {
   return (
     <>
       <tr>
         <th scope="colgroup" colSpan={columnas} className="pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
-          {titulo}
-          {/* 14/12/2026 (jueces, visual): cada bloque, con su conclusión encima. */}
-          {conclusion && <span className="ml-2 font-normal normal-case tracking-normal text-[12px] text-white/80">{conclusion}</span>}
+          {/* 14/12/2026 (jueces, segunda vuelta): la cabecera de cada bloque pliega y despliega, con su conclusión siempre a la vista. */}
+          <button type="button" onClick={onAlterna} aria-expanded={abierto} className="dedo-44 inline-flex max-w-full flex-wrap items-baseline gap-x-2 text-left uppercase hover:text-white">
+            <span>
+              {abierto ? "▾" : "▸"} {titulo}
+            </span>
+            {conclusion && <span className="font-normal normal-case tracking-normal text-[12px] text-white/80">{conclusion}</span>}
+            {!abierto && cuantas > 0 && <span className="font-normal normal-case tracking-normal text-[11px] text-white/45">· ver sus {cuantas} métricas</span>}
+          </button>
         </th>
       </tr>
       {children}
@@ -577,11 +792,11 @@ type Preset = (typeof PRESETS)[number]["k"];
 
 type PuntoMapa = { liga: Liga; equipo: EquipoLiga; x: number; y: number };
 
-function VistaMapa({ ligas }: { ligas: Liga[] }) {
+function VistaMapa({ ligas, resaltaInicial = "" }: { ligas: Liga[]; resaltaInicial?: string }) {
   const [preset, setPreset] = useState<Preset>("pca");
   const [libreX, setLibreX] = useState("posesion");
   const [libreY, setLibreY] = useState("recAltas");
-  const [resalta, setResalta] = useState("");
+  const [resalta, setResalta] = useState(resaltaInicial);
   const pca = useMemo(() => mapaDeEstilos(ligas), [ligas]);
 
   const ejes = useMemo(() => {
@@ -1242,9 +1457,9 @@ function AFondo({ ligas, id, onCambia, castilla }: { ligas: Liga[]; id: string; 
 /*  EQUIPOS PARECIDOS                                                  */
 /* ------------------------------------------------------------------ */
 
-function Parecidos({ ligas }: { ligas: Liga[] }) {
-  const [liga, setLiga] = useState(NUESTRA_LIGA);
-  const [equipo, setEquipo] = useState(CASTILLA);
+function Parecidos({ ligas, inicial = null }: { ligas: Liga[]; inicial?: { liga: string; equipo: string } | null }) {
+  const [liga, setLiga] = useState(inicial?.liga ?? NUESTRA_LIGA);
+  const [equipo, setEquipo] = useState(inicial?.equipo ?? CASTILLA);
   const [elegido, setElegido] = useState(0);
   const laLiga = ligas.find((l) => l.slug === liga) ?? ligas[0];
   const elEquipo = laLiga?.equipos.some((e) => e.nombre === equipo) ? equipo : (laLiga?.equipos[0]?.nombre ?? "");
@@ -1343,6 +1558,12 @@ function Parecidos({ ligas }: { ligas: Liga[] }) {
                       </span>
                     </span>
                   </button>
+                  {/* 14/12/2026 (jueces, segunda vuelta): de Primera RFEF, a un toque su ficha de la liga y, si es de nuestro grupo, su plantilla y sus goles. */}
+                  {p.liga.slug.startsWith("primera-rfef") && !esC && (
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 pl-9 text-[11px] text-white/50">
+                      <EnlacesEquipoRfef nombre={p.equipo.nombre} nuestro={esNuestra(p.liga)} />
+                    </span>
+                  )}
                 </li>
               );
             })}

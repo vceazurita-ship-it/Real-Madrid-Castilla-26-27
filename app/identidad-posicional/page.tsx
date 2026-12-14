@@ -557,6 +557,20 @@ export default function IdentidadPosicionalPage() {
 
   const puestoCampo = cifrasPuesto[0]?.cifra.puesto ?? null;
 
+  /* 14/12/2026 (marketing, 2.ª vuelta): por contenido, cuántos tienen cifra firme y cuántos quedan por debajo. */
+  const estadoContenido = useMemo(
+    () =>
+      new Map(
+        cifrasPuesto.map((x) => {
+          const firmes = x.cifra.nuestros.filter((j) => !esTendencia(j));
+          return [x.item.ID, { firmes: firmes.length, debajo: firmes.filter((j) => comparaConMediana(j.valor, x.cifra) < 0).length }] as const;
+        }),
+      ),
+    [cifrasPuesto],
+  );
+  const fallanEnPuesto = [...estadoContenido.values()].filter((e) => e.debajo > 0).length;
+  const [soloFallan, setSoloFallan] = useState(false);
+
   /* 17/11/2026 (fútbol y marketing): quién del puesto sale en alguna cifra; al
      que no llega a los minutos se le dice en su chip, para que no parezca un hueco. */
   const conCifra = useMemo(
@@ -974,12 +988,24 @@ export default function IdentidadPosicionalPage() {
   const renderBloque = (bloque: string) => {
     /* 10/11/2026: fuera de edición, lo que se mide va primero (el orden de la
        hoja se respeta dentro de cada grupo); en edición, el de la hoja. */
-    const delBloque = contenidos.filter((c) => c.BLOQUE === bloque);
+    /* 14/12/2026 (marketing, 2.ª vuelta): primero los que quedan por debajo de la
+       mediana (más jugadores por debajo, antes); los de sólo tendencia, tras los
+       medidos firmes; con «Sólo los que fallan», nada más que los de debajo. */
+    const delBloque = contenidos
+      .filter((c) => c.BLOQUE === bloque)
+      .filter((c) => editing || filtrando || !soloFallan || (estadoContenido.get(c.ID)?.debajo ?? 0) > 0);
+    const rango = (c: PosicionItem) => {
+      if (!medidaDelContenido(c.POSICION ?? "", c.CONTENIDO ?? "")) return 3;
+      const e = estadoContenido.get(c.ID);
+      if (!e) return 1;
+      if (e.firmes === 0) return 2;
+      return e.debajo > 0 ? -e.debajo / e.firmes : 1;
+    };
     const medido = (c: PosicionItem) => (medidaDelContenido(c.POSICION ?? "", c.CONTENIDO ?? "") ? 0 : 1);
-    const items = editing ? delBloque : [...delBloque].sort((a, b) => medido(a) - medido(b));
+    const items = editing ? delBloque : [...delBloque].sort((a, b) => rango(a) - rango(b));
     /* 16/11/2026: lo que no se mide se pliega tras «Ver los otros N» para que
        lo medido sea lo primero (salvo editando o buscando). */
-    const plegar = !editing && !filtrando;
+    const plegar = !editing && !filtrando && !soloFallan;
     /* 17/11/2026 (marketing): a la vista, como mucho 3 medidos por columna; el
        resto (medidos y sin medir) tras «Ver los otros N». */
     const todosMedidos = plegar ? items.filter((c) => medido(c) === 0) : items;
@@ -1239,10 +1265,11 @@ export default function IdentidadPosicionalPage() {
                           leyenda), y con su seguimiento a un toque. */}
                       {/* 01/12/2026 (S23): la nota de minutos, fuera del chip y en pequeño debajo (el chip salía en tres renglones). */}
                       {/* 14/12/2026 (marketing): quien queda fuera de la comparación, al final y atenuado. */}
-                      {[...quienes]
-                        .sort((a, b) => (cifrasPuesto.length > 0 ? Number(!conCifra.has(a.corto)) - Number(!conCifra.has(b.corto)) : 0))
+                      {/* 14/12/2026 (marketing, 2.ª vuelta): los de la comparación, en chips; los que no llegan a los minutos, aparte y al final. */}
+                      {quienes
+                        .filter((uno) => !(cifrasPuesto.length > 0 && !conCifra.has(uno.corto)))
                         .map((uno) => (
-                        <span key={uno.nombre} className={cn("inline-flex max-w-full flex-col items-start gap-0.5", cifrasPuesto.length > 0 && !conCifra.has(uno.corto) && "opacity-60")}>
+                        <span key={uno.nombre} className="inline-flex max-w-full flex-col items-start gap-0.5">
                         <span
                           className="inline-flex items-center overflow-hidden rounded-full border border-[#C8A96B]/40 text-sm font-semibold text-gray-200"
                         >
@@ -1265,15 +1292,27 @@ export default function IdentidadPosicionalPage() {
                             Seguimiento
                           </Link>
                         </span>
-                        {cifrasPuesto.length > 0 && !conCifra.has(uno.corto) && (
-                          <span className="pl-3 text-[11px] leading-snug text-gray-400">
-                            {minutosFuera.has(uno.corto)
-                              ? `${(minutosFuera.get(uno.corto) ?? 0).toLocaleString("es-ES")}′ · fuera de la comparación (menos de ${MINUTOS_CONTENIDO}′)`
-                              : `menos de ${MINUTOS_CONTENIDO}′`}
-                          </span>
-                        )}
                         </span>
                       ))}
+                      {cifrasPuesto.length > 0 && quienes.some((uno) => !conCifra.has(uno.corto)) && (
+                        <span className="basis-full text-[12px] text-gray-500 sm:basis-auto">
+                          Fuera de la comparación (menos de {MINUTOS_CONTENIDO}′):{" "}
+                          {quienes
+                            .filter((uno) => !conCifra.has(uno.corto))
+                            .map((uno, i) => (
+                              <span key={uno.nombre}>
+                                {i > 0 ? ", " : ""}
+                                <Link
+                                  href={`${hrefJugador("ficha", { nombre: uno.nombre ?? "" })}&pestana=mejora`}
+                                  className="hover:text-gray-300 hover:underline"
+                                >
+                                  {uno.corto}
+                                </Link>
+                                {minutosFuera.has(uno.corto) ? ` ${(minutosFuera.get(uno.corto) ?? 0).toLocaleString("es-ES")}′` : ""}
+                              </span>
+                            ))}
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -1404,9 +1443,33 @@ export default function IdentidadPosicionalPage() {
                     }
                   />
                 ) : (
-                  <div className="grid gap-10 lg:grid-cols-2">
-                    {bloques.map(renderBloque)}
-                  </div>
+                  <>
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): ver sólo los contenidos en que alguien queda por debajo de la mediana. */}
+                    {!editing && !filtrando && fallanEnPuesto > 0 && (
+                      <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
+                        <button
+                          type="button"
+                          onClick={() => setSoloFallan((v) => !v)}
+                          aria-pressed={soloFallan}
+                          className={cn(
+                            "inline-flex min-h-9 items-center rounded-full border px-3 text-[13px] font-semibold transition-colors",
+                            focusRing,
+                            soloFallan
+                              ? "border-amber-400 bg-amber-400 text-black"
+                              : "border-amber-400/50 text-amber-400 hover:bg-amber-400/10",
+                          )}
+                        >
+                          {soloFallan ? "Ver todos los contenidos" : `Ver sólo los que fallan · ${fallanEnPuesto}`}
+                        </button>
+                        <span className="text-[13px] text-gray-400">
+                          {fallanEnPuesto === 1 ? "1 contenido" : `${fallanEnPuesto} contenidos`} con algún jugador por debajo de la mediana del puesto; van primero
+                        </span>
+                      </div>
+                    )}
+                    <div className="grid gap-10 lg:grid-cols-2">
+                      {bloques.map(renderBloque)}
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -1596,9 +1659,15 @@ function RadiografiaPuesto({
   quienes: Quien[];
   totalContenidos: number;
 }) {
-  const filas = [...cifras].sort(
+  const ordenadas = [...cifras].sort(
     (a, b) => Number(/SIN/i.test(a.item.BLOQUE ?? "")) - Number(/SIN/i.test(b.item.BLOQUE ?? "")),
   );
+  /* 14/12/2026 (marketing, 2.ª vuelta): el contenido en que todos son
+     «tendencia» (menos de 15 acciones) ya no es una fila de círculos huecos:
+     sale de la radiografía y queda en una sola nota con su base. */
+  const soloTendenciaDe = (f: (typeof ordenadas)[number]) => f.cifra.nuestros.length > 0 && f.cifra.nuestros.every(esTendencia);
+  const filas = ordenadas.filter((f) => !soloTendenciaDe(f));
+  const fuera = ordenadas.filter(soloTendenciaDe);
   const nombres = Array.from(
     new Set(filas.flatMap((f) => f.cifra.nuestros.map((j) => nombrePlantilla(j.nombre, quienes)))),
   );
@@ -1629,10 +1698,9 @@ function RadiografiaPuesto({
       : `Todos en la mediana o por encima en los ${filas.length} contenidos medidos`;
   /* 20/11/2026 (marketing y guionista, ronda 5): la base del bloque: cuántos
      contenidos del puesto se miden en liga y cuántas filas son sólo tendencia. */
-  const soloTendencia = filas.filter((f) => nombres.every((n) => signoDe(f, n) === "t" || signoDe(f, n) === null)).length;
   /* 10/12/2026 (marketing): la base del grupo en el título del bloque, no sólo en el pie. */
   const grupo = filas[0]?.cifra;
-  const base = `${filas.length} de ${totalContenidos} contenidos del puesto se miden en liga${soloTendencia ? ` (${soloTendencia === 1 ? "1, sólo tendencia" : `${soloTendencia}, sólo tendencia`})` : ""}${grupo ? ` · frente a ${grupo.n} ${(PLURAL_PUESTO[grupo.puesto] ?? "jugadores").toLowerCase()} de la categoría con ${MINUTOS_CONTENIDO}′ o más` : ""}`;
+  const base = `${filas.length} de ${totalContenidos} contenidos del puesto con cifra firme en liga${grupo ? ` · frente a ${grupo.n} ${(PLURAL_PUESTO[grupo.puesto] ?? "jugadores").toLowerCase()} de la categoría con ${MINUTOS_CONTENIDO}′ o más` : ""}`;
 
   return (
     <figure className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
@@ -1712,6 +1780,20 @@ function RadiografiaPuesto({
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-sky-400" aria-hidden />sin balón</span>
         <span>▲ / ▼ frente a la mediana del puesto · ○ tendencia</span>
       </p>
+      {fuera.length > 0 && (
+        <p className="mt-1.5 break-words text-[13px] text-gray-400">
+          Fuera de la radiografía, por poca muestra (menos de {MINIMO_INTENTOS} acciones cada uno):{" "}
+          {fuera
+            .map(
+              (f) =>
+                `${f.item.CONTENIDO.replace(/\bvs\.?(?=\s)/gi, "contra").replace(/\.$/, "")} (${f.cifra.nuestros
+                  .map((j) => `${nombrePlantilla(j.nombre, quienes)} ${baseDe(j)}`.trim())
+                  .join(", ")})`,
+            )
+            .join("; ")}
+          .
+        </p>
+      )}
     </figure>
   );
 }

@@ -531,6 +531,12 @@ function conclusionesDe(
   const ofensivo = mode === "offensive";
   /* Con menos de MUESTRA_FIRME saques en el grupo, la línea lo dice al final. */
   const indicio = (n: number) => (n < MUESTRA_BANDA ? ` Tendencia: ${n} ${n === 1 ? "saque" : "saques"}.` : "");
+  /*
+  | 14/12/2026 (jueces, segunda vuelta, análisis): con pocos saques no hay
+  | superlativo («la más productiva», «el más fiable») ni orden: la lectura
+  | abre con «Tendencia (4 de 7) ·» y da el dato, sin más.
+  */
+  const pocaMuestra = (k: number, n: number) => `Tendencia (${k} de ${n}) · `;
   /* 16/11/2026: el sitio de la zona va en palabras y desde nuestra portería («nuestro tercio (zona 1)»). */
   const nombre = (key: string, valor: string) => nombreDe(key, valor, mode);
   const resumen = resumenDe(rows, mode);
@@ -598,7 +604,9 @@ function conclusionesDe(
       const mejor = extremo(productivas, produccionTasa, true);
 
       frases.push(
-        `${mayuscula(nombre(mejor.key, mejor.valor))}, la más productiva: ${mejor.produccion} de ${mejor.n} a último tercio${consigna(mejor.n, "; repetirla")}.${indicio(mejor.n)}`,
+        mejor.n < MUESTRA_BANDA
+          ? `${pocaMuestra(mejor.produccion, mejor.n)}${nombre(mejor.key, mejor.valor)}: ${mejor.produccion} de ${mejor.n} a último tercio.`
+          : `${mayuscula(nombre(mejor.key, mejor.valor))}, la más productiva: ${mejor.produccion} de ${mejor.n} a último tercio${consigna(mejor.n, "; repetirla")}.`,
       );
     }
 
@@ -606,7 +614,9 @@ function conclusionesDe(
       const mejor = extremo(envios, retencionDe, true);
 
       frases.push(
-        `${mayuscula(nombre(mejor.key, mejor.valor))}, el más fiable: conservamos ${mejor.favorables} de ${mejor.n} (${pctTexto(mejor.favorables, mejor.n)})${consigna(mejor.n, "; usarlo para conservar")}.${indicio(mejor.n)}`,
+        mejor.n < MUESTRA_BANDA
+          ? `${pocaMuestra(mejor.favorables, mejor.n)}${nombre(mejor.key, mejor.valor)}: conservamos ${mejor.favorables} de ${mejor.n} (${pctTexto(mejor.favorables, mejor.n)}).`
+          : `${mayuscula(nombre(mejor.key, mejor.valor))}, el más fiable: conservamos ${mejor.favorables} de ${mejor.n} (${pctTexto(mejor.favorables, mejor.n)})${consigna(mejor.n, "; usarlo para conservar")}.`,
       );
     }
   } else {
@@ -717,13 +727,17 @@ function conclusionesDe(
       const mejor = extremo(personas, (g) => produccionTasa(g) * 2 + retencionDe(g), true);
 
       frases.push(
-        `Más eficaz: ${nombre(mejor.key, mejor.valor)} (conservamos ${mejor.favorables} de ${mejor.n}, ${mejor.produccion} a último tercio)${consigna(mejor.n, "; buscarlo más")}.${indicio(mejor.n)}`,
+        mejor.n < MUESTRA_BANDA
+          ? `${pocaMuestra(mejor.favorables, mejor.n)}${nombre(mejor.key, mejor.valor)}: conservamos ${mejor.favorables} de ${mejor.n}, ${mejor.produccion} a último tercio.`
+          : `Más eficaz: ${nombre(mejor.key, mejor.valor)} (conservamos ${mejor.favorables} de ${mejor.n}, ${mejor.produccion} a último tercio)${consigna(mejor.n, "; buscarlo más")}.`,
       );
     } else {
       const comodo = extremo(receptores.length >= 2 ? receptores : personas, retencionDe, false);
 
       frases.push(
-        `Su ${nombre(comodo.key, comodo.valor)}, el más cómodo: recuperamos ${comodo.favorables} de ${comodo.n}${consigna(comodo.n, "; hay que apretarle ahí")}.${indicio(comodo.n)}`,
+        comodo.n < MUESTRA_BANDA
+          ? `${pocaMuestra(comodo.favorables, comodo.n)}su ${nombre(comodo.key, comodo.valor)}: recuperamos ${comodo.favorables} de ${comodo.n}.`
+          : `Su ${nombre(comodo.key, comodo.valor)}, el más cómodo: recuperamos ${comodo.favorables} de ${comodo.n}${consigna(comodo.n, "; hay que apretarle ahí")}.`,
       );
     }
   }
@@ -753,7 +767,7 @@ function conclusionesDe(
   }
 
   /* 16/11/2026 (jueces): lo firme antes que la tendencia (orden estable). */
-  frases.sort((a, b) => Number(/ Tendencia: \d/.test(a)) - Number(/ Tendencia: \d/.test(b)));
+  frases.sort((a, b) => Number(/ Tendencia: \d|^Tendencia \(/.test(a)) - Number(/ Tendencia: \d|^Tendencia \(/.test(b)));
 
   /*
   | 16/11/2026 (jueces): «Qué entrenamos» al final, con la tarea, qué se

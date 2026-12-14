@@ -2,7 +2,9 @@
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
 import { traeCsv } from "@/lib/hojaCsv";
+import Link from "next/link";
 import { nombreCorto } from "@/lib/abp/informe-graficos";
+import { enlaceAbpRival } from "@/lib/abp/jornada";
 import { descargaEnMarcha, encargaDescarga } from "@/lib/trabajos/descargas";
 import { EsqueletoPantalla, EstadoError, EstadoVacio } from "@/components/ui/estados";
 import { chipInk } from "@/lib/theme";
@@ -1174,14 +1176,6 @@ const elegirCompeticion = (v: string) => {
   if (!cabe) setJornada("ALL");
 };
 
-/* 17/11/2026 (jueces, ronda 20): por calendario, como en /setpieces. */
-const equiposVisualizados = [...new Set(filasRival.map((r) => r.rival))]
-  .filter(Boolean)
-  .sort((a, b) => {
-    const ia = rivales.indexOf(a);
-    const ib = rivales.indexOf(b);
-    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b, "es");
-  });
 
   const metrics = {
   total: filtered.length,
@@ -3034,12 +3028,35 @@ const tituloCruceZonas = (() => {
   if (enArea < MUESTRA_FIRME) return undefined;
   const masEnvios = [...zonas].sort((a, b) => b.envios - a.envios)[0];
   const menosGente = [...zonas].sort((a, b) => a.gente - b.gente)[0];
-  if (masEnvios.nombre !== menosGente.nombre || masEnvios.envios === 0) return undefined;
+  /*
+  | 14/12/2026 (jueces, segunda vuelta, fútbol y análisis): si la zona con más
+  | envíos no es la de menos gente, se mira la zona de donde más gol u ocasión
+  | suya nace (la que manda el titular del peligro). Si ésa es la de menos
+  | gente, el titular lo cruza con una sola base y una orden concreta; el
+  | desglose del peligro baja al pie. Si no lo es, esa parte no se añade.
+  */
+  if (masEnvios.nombre !== menosGente.nombre || masEnvios.envios === 0) {
+    const porPeligro = [...zonas].sort((a, b) => b.peligro - a.peligro);
+    const lider = porPeligro[0];
+    const peligroZonas = zonas.reduce((t, z) => t + z.peligro, 0);
+    if (!lider || lider.peligro < 2 || (porPeligro[1] && porPeligro[1].peligro === lider.peligro) || lider.nombre !== menosGente.nombre) return undefined;
+    const peligroTotal = filas.filter(LECTOR.peligro).length;
+    const fuera = peligroTotal - peligroZonas;
+    const nombreL = lider.nombre.charAt(0).toUpperCase() + lider.nombre.slice(1);
+    const tendencia = peligroZonas < MUESTRA_FIRME;
+    return {
+      titulo: `${tendencia ? "Tendencia · " : ""}${nombreL} recibe ${lider.envios} de los ${enArea} envíos que caen en el área (${Math.round((lider.envios / enArea) * 100)} %) y es la zona con menos gente, ${cifra(lider.gente, 1)} jugadores de media → ${tendencia ? "vigilarla: " : ""}meter un hombre más en el ${lider.nombre}`,
+      pie: `De las ${peligroTotal} que acaban en gol u ocasión suya, ${peligroZonas} caen en las zonas y ${lider.peligro} en ${lider.nombre}${fuera > 0 ? ` (${fuera === 1 ? "la restante" : `las ${fuera} restantes`}, fuera de las zonas)` : ""}. Ocupación: media de jugadores nuestros en cada zona en ${conEstructura.length} acciones con la estructura apuntada.`,
+    };
+  }
   const nombre = masEnvios.nombre.charAt(0).toUpperCase() + masEnvios.nombre.slice(1);
   const peligroTotal = filas.filter(LECTOR.peligro).length;
-  return `${nombre}: recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área (${Math.round((masEnvios.envios / enArea) * 100)} %) y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente${
-    masEnvios.peligro && peligroTotal ? `; ahí nacen ${masEnvios.peligro} de las ${peligroTotal} que acaban en gol u ocasión suya` : ""
-  } → un jugador más en ${masEnvios.nombre}`;
+  return {
+    titulo: `${nombre}: recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área (${Math.round((masEnvios.envios / enArea) * 100)} %) y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente${
+      masEnvios.peligro && peligroTotal ? `; ahí nacen ${masEnvios.peligro} de las ${peligroTotal} que acaban en gol u ocasión suya` : ""
+    } → un jugador más en ${masEnvios.nombre}`,
+    pie: undefined as string | undefined,
+  };
 })();
 
 /* Las filas de «Visual» y sus colores: las comparten la conclusión (la barra de cómo acaban) y las láminas. */
@@ -3128,7 +3145,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
 
   {/* Selector + KPIs */}
-  <div className="rounded-[24px] sm:rounded-[32px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-sm">
+  <div className="mt-6 rounded-[24px] sm:rounded-[32px] border border-white/10 bg-white/[0.03] p-5 sm:p-8">{/* 14/12/2026 (jueces, segunda vuelta, marketing): plana, sin sombra ni elevación, como las demás secciones. */}
 
     {/* Las conclusiones antes que las tarjetas, también en el ordenador (10/11/2026, jueces). */}
     {/* 17/11/2026 (jueces, ronda 19): en Visual, primero el gráfico de cómo
@@ -3268,59 +3285,7 @@ const categoriasVisual: CategoriaVisual[] = [
         ]}
       />
     </FilterDrawer>
-{/* 28/11/2026 (jueces, estilo): los chips de rivales, plegados (cerrados de entrada): en el móvil ocupaban una pantalla entera antes de la conclusión. */}
-<details className="group mt-5 min-w-0">
-  <summary className="mb-3 flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-zinc-400">
-    {equiposVisualizados.length === 1
-      ? `Rival${jornada !== "ALL" ? ` · ${jornadas.find((una) => una.clave === jornada)?.etiqueta ?? ""}` : ""}`
-      : `Rivales (${equiposVisualizados.length})`}
-  {rival !== "ALL" ? <span className="font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>· {tituloEquipo(rival)}</span> : null}
-    <span aria-hidden className="text-[12px] font-semibold transition group-open:rotate-90" style={{ color: "var(--rmcf-gold-ink)" }}>›</span>
-  </summary>
-
-  <div className="flex flex-wrap gap-2">
-  {equiposVisualizados.map((equipo) => {
-    const active = rival === equipo;
-
-    return (
-      <button
-        key={equipo}
-        type="button"
-        title={PULSA}
-        onClick={() => pulsa("rival", equipo)}
-        className={`
-          min-h-9
-          px-3
-          py-1.5
-          rounded-full
-          border
-          text-xs
-          transition-all
-          cursor-pointer
-
-          ${
-            active
-              ? `
-                border-[#C8A96B]
-                bg-[#C8A96B]
-                text-black
-                font-semibold
-              `
-              : `
-                border-white/10
-                bg-[#C8A96B]/10
-                text-[#C8A96B]
-                hover:bg-[#C8A96B]/20
-              `
-          }
-        `}
-      >
-        {tituloEquipo(equipo)}
-      </button>
-    );
-  })}
-</div>
-</details>
+{/* 14/12/2026 (jueces, segunda vuelta, marketing): «Rivales (16) ›» iba suelto bajo los filtros y repetía el selector «Rival · por jornada» que ya está dentro de «Filtros» (plegado, con escudo y jornada): queda sólo ése. */}
     </div>
     {/*
     | CUATRO TARJETAS (30/10/2026, expertos). Acciones, remates, goles
@@ -3452,7 +3417,8 @@ const categoriasVisual: CategoriaVisual[] = [
                 fuente="Hoja de ABP defensivo · con los filtros de arriba"
                 mapa={{
                   pregunta: "¿Dónde nos cae?",
-                  titulo: tituloCruceZonas,
+                  titulo: tituloCruceZonas?.titulo,
+                  pie: tituloCruceZonas?.pie,
                   porPeligro: true,
                   ambito: { dentro: "caen en el área", fuera: "fuera de las cuatro zonas" },
                   nodo: (
@@ -3479,7 +3445,11 @@ const categoriasVisual: CategoriaVisual[] = [
                 acciones={
                   accionesLista.length
                     ? {
-                        titulo: `${listaDeLaMarca && etiquetaAnalizada ? `El último partido · ${etiquetaAnalizada}${rivalAnalizado ? ` · ${nombreCorto(rivalAnalizado)}` : ""} · ` : ""}Acción a acción · ${accionesLista.length === 1 ? "la acción" : `las ${accionesLista.length}`} del rival con su vídeo`,
+                        titulo: `${listaDeLaMarca && etiquetaAnalizada ? `El último partido · ${etiquetaAnalizada}${rivalAnalizado ? ` · ${nombreCorto(rivalAnalizado)}` : ""} · ` : ""}Acción a acción · ${accionesLista.length === 1 ? "la acción" : `las ${accionesLista.length}`} del rival${(() => {
+                          /* 14/12/2026 (jueces, segunda vuelta): «con su vídeo» sólo si lo tienen; si no, no se promete. */
+                          const conVideo = accionesLista.filter((a) => a.clave && enlacesVistos.has(a.clave)).length;
+                          return conVideo === 0 ? "" : conVideo === accionesLista.length ? " con su vídeo" : ` · ${conVideo} con su vídeo`;
+                        })()}`,
                         nodo: (
                           <>
                             <AccionesDelPartido
@@ -3489,6 +3459,16 @@ const categoriasVisual: CategoriaVisual[] = [
                               /* 27/11/2026 (jueces, ronda 10): cómo lo defendimos, en la pizarra ABP con el rival ya elegido. */
                               pizarra={rivalAnalizado && new Set(accionesLista.map((a) => a.rival)).size <= 1 ? { rival: rivalAnalizado, texto: "Cómo lo defendimos, en la pizarra" } : undefined}
                             />
+                            {/* 14/12/2026 (jueces, segunda vuelta, marketing): del partido, a su balón parado con el rival ya elegido. */}
+                            {rivalAnalizado && new Set(accionesLista.map((a) => a.rival)).size <= 1 ? (
+                              <Link
+                                href={enlaceAbpRival(rivalAnalizado)}
+                                className="mr-2 mt-3 inline-flex min-h-9 items-center rounded-full border border-white/10 px-3 py-1.5 text-[12px] font-semibold hover:bg-white/[0.05]"
+                                style={{ color: "var(--rmcf-gold-ink)" }}
+                              >
+                                El balón parado de {nombreCorto(rivalAnalizado)} →
+                              </Link>
+                            ) : null}
                             {listaDeLaMarca && jornadaMarca ? (
                               <button
                                 type="button"

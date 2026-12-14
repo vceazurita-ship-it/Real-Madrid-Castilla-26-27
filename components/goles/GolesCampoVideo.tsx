@@ -29,6 +29,36 @@ import { CASTILLA_OPTA } from "@/lib/opta";
 import { nombreEquipo } from "@/lib/equipos";
 import { casaEquipo, minutoTexto, SITUACION, type Remate } from "@/lib/opta-eventos";
 import type { LadoGoles } from "@/lib/rivals/goles-en-video";
+import { franjaDe, type Franja } from "@/lib/goles/analisis";
+import { ORO, tinta } from "@/components/data/graficas";
+
+/** Un tramo pedido desde la gráfica de franjas («Ver en vídeo»): sólo los goles de ese tramo. */
+export type TramoVideo = { franja: Franja; lista: Franja[] };
+const enTramo = (r: Remate, t: TramoVideo) => r.parte === t.franja.parte && franjaDe(t.lista, r.minuto, 0, r.parte === 1 ? 1 : 2)?.clave === t.franja.clave;
+
+/*
+| POR ZONAS (14/12/2026, jueces de la segunda vuelta: «los 15 goles dentro del
+| área son una mancha»): el recuento por zona del remate, en coordenadas de
+| Opta (0-100, atacando hacia x = 100). Área pequeña: x ≥ 94,2 y entre los
+| palos largos (36,8-63,2); área central: el resto del área por dentro de esa
+| franja; área lateral: el área por fuera; fuera del área: lo demás.
+*/
+type Zona = "pequena" | "central" | "lateral" | "fuera";
+const ZONAS: { k: Zona; nombre: string }[] = [
+  { k: "pequena", nombre: "Área pequeña" },
+  { k: "central", nombre: "Área, por el centro" },
+  { k: "lateral", nombre: "Área, por un lado" },
+  { k: "fuera", nombre: "Fuera del área" },
+];
+function zonaDe(r: Remate): Zona {
+  const centro = r.y >= 36.8 && r.y <= 63.2;
+  if (r.x >= 94.2 && centro) return "pequena";
+  if (r.x >= 83 && r.y >= 21.1 && r.y <= 78.9) return centro ? "central" : "lateral";
+  return "fuera";
+}
+/** Juego, balón parado (sin penaltis) y penalti: los tres grupos de la lista de vídeo. */
+const grupoDe = (r: Remate): "juego" | "abp" | "penalti" => (r.situacion === "Penalty" ? "penalti" : EN_JUGADA_GRUPO.has(r.situacion) ? "juego" : "abp");
+const EN_JUGADA_GRUPO = new Set(["Open play", "Fastbreak/Counter"]);
 
 type Tipo = "todos" | "jugada" | "abp";
 type Ultimos = "todos" | "3" | "5";
@@ -41,20 +71,51 @@ const enArea = (r: Remate) => r.x >= 83 && r.y >= 21.1 && r.y <= 78.9;
 
 const Esqueleto = () => <div className="h-72 animate-pulse rounded-2xl bg-white/[0.05]" role="status" aria-label="Cargando los goles de Opta" />;
 
-export function GolesCampoVideo({ equipo, esCastilla, nombre, ladoInicial = "favor" }: { equipo: string; esCastilla: boolean; nombre: string; ladoInicial?: LadoGoles }) {
+export function GolesCampoVideo({
+  equipo,
+  esCastilla,
+  nombre,
+  ladoInicial = "favor",
+  tramo = null,
+  alQuitarTramo,
+}: {
+  equipo: string;
+  esCastilla: boolean;
+  nombre: string;
+  ladoInicial?: LadoGoles;
+  tramo?: TramoVideo | null;
+  alQuitarTramo?: () => void;
+}) {
   const { datos } = useOpta();
 
   if (!datos) return <Esqueleto />;
 
-  return <Cuerpo datos={datos} equipo={equipo} esCastilla={esCastilla} nombre={nombre} ladoInicial={ladoInicial} />;
+  return <Cuerpo datos={datos} equipo={equipo} esCastilla={esCastilla} nombre={nombre} ladoInicial={ladoInicial} tramo={tramo} alQuitarTramo={alQuitarTramo} />;
 }
 
-function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: DatosOpta; equipo: string; esCastilla: boolean; nombre: string; ladoInicial: LadoGoles }) {
+function Cuerpo({
+  datos,
+  equipo,
+  esCastilla,
+  nombre,
+  ladoInicial,
+  tramo,
+  alQuitarTramo,
+}: {
+  datos: DatosOpta;
+  equipo: string;
+  esCastilla: boolean;
+  nombre: string;
+  ladoInicial: LadoGoles;
+  tramo: TramoVideo | null;
+  alQuitarTramo?: () => void;
+}) {
   const { remates, cargando, hay } = useRemates(datos);
   const [lado, setLado] = useState<LadoGoles>(ladoInicial);
   const [tipoPedido, setTipo] = useState<Tipo>("todos");
   const [ultimos, setUltimos] = useState<Ultimos>("todos");
   const [pedido, setPedido] = useState<PedidoGol | null>(null);
+  const [vistaCampo, setVistaCampo] = useState<"campo" | "zonas">("campo");
 
   const teamId = useMemo(() => {
     if (!datos.equipos.length) return "";
@@ -72,7 +133,8 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
   const recientes = useMemo(() => (ultimos === "todos" ? suyos : suyos.filter((r) => partidos.slice(0, Number(ultimos)).includes(r.partido))), [suyos, partidos, ultimos]);
   const golesFavor = recientes.filter((r) => r.gol && r.teamId === teamId).length;
   const golesContra = recientes.filter((r) => r.gol && r.rivalId === teamId).length;
-  const delLado = useMemo(() => recientes.filter((r) => (lado === "favor" ? r.teamId === teamId : r.rivalId === teamId)), [recientes, lado, teamId]);
+  /* Con un tramo pedido desde las franjas, sólo los remates de ese tramo. */
+  const delLado = useMemo(() => recientes.filter((r) => (lado === "favor" ? r.teamId === teamId : r.rivalId === teamId) && (!tramo || enTramo(r, tramo))), [recientes, lado, teamId, tramo]);
   const enJugada = delLado.filter((r) => r.gol && tipoDe(r) === "jugada").length;
   const aBalonParado = delLado.filter((r) => r.gol).length - enJugada;
   /* Un filtro que se quedaría vacío no se aplica: se ven todos. */
@@ -92,7 +154,7 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
   const verbo = lado === "favor" ? "marca" : "encaja";
   /* El titular: cuántos, desde dónde y cómo llegan; la base, en la fuente. */
   /* 14/12/2026 (jueces, partido): la base en el titular («17 goles en 15 partidos»), para que no choque con los 18 de BeSoccer de las franjas. */
-  const enPartidos = ` en ${cuantos === nPartidos ? "" : "sus últimos "}${cuantos} ${cuantos === 1 ? "partido" : "partidos"}`;
+  const enPartidos = ` en ${cuantos === nPartidos ? "" : "sus últimos "}${cuantos} ${cuantos === 1 ? "partido" : "partidos"}${tramo ? ` (tramo ${tramo.franja.nombre})` : ""}`;
   const titular = goles.length
     ? `${quien} ${verbo} ${goles.length} ${goles.length === 1 ? "gol" : "goles"}${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""}${enPartidos}${
         goles.length >= 2 ? `: ${deArea === goles.length ? "todos" : `${deArea} de ${goles.length}`} desde dentro del área${tipo === "todos" ? ` y ${deJugadaVistos === goles.length ? "todos" : deJugadaVistos} en jugada` : ""}` : ""
@@ -104,7 +166,7 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
     <Lamina>
       <TituloConclusion
         pregunta={lado === "favor" ? "¿Desde dónde marca y cómo son sus goles?" : "¿Desde dónde le marcan y cómo?"}
-        fuente={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"}${ultimos === "todos" ? ", esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · los goles en propia puerta no son remates y no salen · más abajo, franjas y liga cuentan todos los partidos jugados (BeSoccer y Opta), por eso pueden salir más goles`}
+        fuente={`Base de este bloque: Opta, ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? ", esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · los goles en propia puerta no son remates y no salen · las franjas y la liga, más abajo, cuentan todos los partidos jugados (BeSoccer y Opta, con su base en cada bloque): por eso allí puede haber un partido y algún gol más`}
       >
         {titular}
       </TituloConclusion>
@@ -147,11 +209,33 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
             ]}
           />
         )}
+        <Botonera
+          etiqueta="El campo o por zonas"
+          valor={vistaCampo}
+          alCambiar={setVistaCampo}
+          opciones={[
+            { clave: "campo", nombre: "En el campo" },
+            { clave: "zonas", nombre: "Por zonas" },
+          ]}
+        />
+        {tramo && (
+          <button
+            type="button"
+            onClick={alQuitarTramo}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-2.5 py-1 text-[12px] font-semibold text-[var(--rmcf-gold-ink)]"
+            title="Volver a todos los goles"
+          >
+            Tramo {tramo.franja.nombre} · quitar ✕
+          </button>
+        )}
       </div>
 
       {/* Campo a la izquierda y vídeo a la derecha; en el móvil, el campo arriba y el vídeo debajo. */}
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
+          {vistaCampo === "zonas" ? (
+            <PorZonas goles={goles} enContra={lado === "contra"} />
+          ) : (
           <MapaRemates
             key={`${teamId}-${lado}-${tipo}-${ultimos}`}
             remates={delTipo}
@@ -162,6 +246,7 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
             maxAlto={420}
             ariaLabel={`Goles ${lado === "favor" ? "de" : "contra"} ${esCastilla ? "el Castilla" : nombre} en el campo`}
           />
+          )}
         </div>
         <div className="min-w-0">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">En vídeo · pincha un gol en el campo o en la lista</p>
@@ -180,6 +265,8 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
           ) : (
             <p className="text-[13px] text-white/60">{titular}.</p>
           )}
+          {/* 14/12/2026 (jueces, segunda vuelta): los goles agrupados por tipo, cada uno con su ▶ y el minuto como botón. */}
+          {goles.length > 1 && <PorTipo goles={goles} alPedir={(g) => setPedido({ gol: g })} />}
           {/* 14/12/2026 (jueces, visual): cada goleador, a su ficha (los nuestros en Individual; los rivales en Scout individual con su equipo ya elegido). */}
           {goles.length > 0 && <Goleadores goles={goles} />}
         </div>
@@ -239,7 +326,7 @@ function ListaGoles({ goles, reintentar }: { goles: Remate[]; reintentar?: () =>
                 {g.tirador}
               </Link>
               <span className="block break-words text-[11.5px] text-white/55">
-                {nombreEquipo(g.equipo)} – {nombreEquipo(g.rival)}
+                {nombreEquipo(g.equipo, "corto")} – {nombreEquipo(g.rival, "corto")}
                 {fecha(g.fecha) ? ` · ${fecha(g.fecha)}` : ""}
                 {SITUACION[g.situacion] ? ` · ${SITUACION[g.situacion]}` : ""}
               </span>
@@ -257,6 +344,89 @@ function ListaGoles({ goles, reintentar }: { goles: Remate[]; reintentar?: () =>
           Volver a pedir los vídeos
         </button>
       )}
+    </div>
+  );
+}
+
+/** Los goles por tipo (juego, balón parado, penalti), cada uno con su ▶: pulsarlo lo pone en el vídeo de al lado. */
+function PorTipo({ goles, alPedir }: { goles: Remate[]; alPedir: (g: Remate) => void }) {
+  const grupos = (["juego", "abp", "penalti"] as const)
+    .map((k) => ({ k, nombre: k === "juego" ? "En juego" : k === "abp" ? "A balón parado" : "De penalti", lista: [...goles].filter((g) => grupoDe(g) === k).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.segundo - a.segundo) }))
+    .filter((g) => g.lista.length);
+  return (
+    <div className="mt-3 grid min-w-0 gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-2.5" aria-label="Los goles por tipo">
+      {grupos.map((g) => (
+        <div key={g.k} className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">
+            {g.nombre} · {g.lista.length} de {goles.length}
+          </p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {g.lista.map((x, i) => (
+              <button
+                key={`${x.partido}-${x.segundo}-${i}`}
+                type="button"
+                onClick={() => alPedir(x)}
+                title={`${x.tirador} · ${minutoTexto(x.minuto, x.parte)} · ${nombreEquipo(x.equipo, "corto")} – ${nombreEquipo(x.rival, "corto")}${SITUACION[x.situacion] ? ` · ${SITUACION[x.situacion]}` : ""}`}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[12px] text-white/85 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/10"
+              >
+                <span aria-hidden className="text-[var(--rmcf-gold-ink)]">▶</span>
+                <span className="font-semibold tabular-nums">{minutoTexto(x.minuto, x.parte)}</span>
+                <span className="max-w-[9rem] truncate text-white/60">{x.tirador.split(" ").slice(-1)[0]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Media área de Opta con el recuento de goles por zona (la alternativa al campo cuando los puntos se amontonan). */
+function PorZonas({ goles, enContra }: { goles: Remate[]; enContra: boolean }) {
+  const cuenta = new Map<Zona, number>(ZONAS.map((z) => [z.k, 0]));
+  for (const g of goles) cuenta.set(zonaDe(g), (cuenta.get(zonaDe(g)) ?? 0) + 1);
+  const total = goles.length || 1;
+  const max = Math.max(1, ...cuenta.values());
+  /* Lienzo: 0-100 de ancho (y de Opta) y la profundidad de x = 66 a 100 hacia arriba. */
+  const W = 340;
+  const H = 230;
+  const X = (y: number) => (y / 100) * W;
+  const Y = (x: number) => ((100 - x) / 34) * H;
+  const relleno = (k: Zona) => `color-mix(in srgb, ${ORO} ${Math.round(10 + ((cuenta.get(k) ?? 0) / max) * 55)}%, transparent)`;
+  const rotulo = (k: Zona) => {
+    const n = cuenta.get(k) ?? 0;
+    return `${n} · ${Math.round((n / total) * 100)} %`;
+  };
+  return (
+    <div className="min-w-0">
+      <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto block h-auto w-full max-w-[460px]" role="img" aria-label={`Goles ${enContra ? "encajados" : "marcados"} por zona: ${ZONAS.map((z) => `${z.nombre} ${cuenta.get(z.k)}`).join(", ")}`}>
+        <rect x={0} y={0} width={W} height={H} rx={6} style={{ fill: tinta(0.03), stroke: tinta(0.25) }} />
+        {/* Fuera del área (todo el fondo) */}
+        <rect x={0} y={0} width={W} height={H} rx={6} style={{ fill: relleno("fuera") }} />
+        {/* Área grande, por los lados */}
+        <rect x={X(21.1)} y={0} width={X(78.9) - X(21.1)} height={Y(83)} style={{ fill: "var(--rmcf-surface, #11161C)", stroke: tinta(0.5) }} />
+        <rect x={X(21.1)} y={0} width={X(36.8) - X(21.1)} height={Y(83)} style={{ fill: relleno("lateral") }} />
+        <rect x={X(63.2)} y={0} width={X(78.9) - X(63.2)} height={Y(83)} style={{ fill: relleno("lateral") }} />
+        {/* Área por el centro */}
+        <rect x={X(36.8)} y={0} width={X(63.2) - X(36.8)} height={Y(83)} style={{ fill: relleno("central"), stroke: tinta(0.3) }} />
+        {/* Área pequeña */}
+        <rect x={X(36.8)} y={0} width={X(63.2) - X(36.8)} height={Y(94.2)} style={{ fill: relleno("pequena"), stroke: tinta(0.5) }} />
+        {/* Portería */}
+        <rect x={X(45.2)} y={0} width={X(54.8) - X(45.2)} height={4} style={{ fill: tinta(0.8) }} />
+        <text x={W / 2} y={Y(97)} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: tinta(0.95) }}>{rotulo("pequena")}</text>
+        <text x={W / 2} y={Y(88)} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: tinta(0.95) }}>{rotulo("central")}</text>
+        <text x={(X(21.1) + X(36.8)) / 2} y={Y(88)} textAnchor="middle" fontSize={11} fontWeight={700} style={{ fill: tinta(0.95) }}>{`${cuenta.get("lateral") ?? 0} lados`}</text>
+        <text x={W / 2} y={Y(73)} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: tinta(0.95) }}>Fuera del área: {rotulo("fuera")}</text>
+      </svg>
+      <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px] text-white/75">
+        {ZONAS.map((z) => (
+          <li key={z.k} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-2 py-1">
+            <span>{z.nombre}</span>
+            <b className="tabular-nums">{rotulo(z.k)}</b>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-[11px] text-white/50">Goles {enContra ? "encajados" : "marcados"} con remate en Opta ({goles.length}); el área lateral suma los dos lados.</p>
     </div>
   );
 }

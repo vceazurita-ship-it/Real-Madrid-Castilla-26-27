@@ -83,6 +83,8 @@ export type DuelosClave = {
     /** A favor o en contra, pero con menos de 450′ de Wyscout en un lado: tendencia, fuera del resumen (10/11/2026, regla 11). */
     tendencia: DueloClave[];
   };
+  /** 14/12/2026 (2.ª vuelta, fútbol): su once probable, el mismo de Duelos (nombre de la hoja y de Wyscout). Opcional. */
+  titularesSuyos?: { nombre: string; wyscout: string | null; puesto: string }[];
 };
 
 type Fila = Record<string, unknown>;
@@ -138,7 +140,7 @@ export function useDuelosClaveConEstado(equipo: string) {
         const dePizarra = huecosDeLaPizarra(tablero, fichas, equipoHoja);
         const reparto = !dePizarra && ratings?.success && ratings.season ? huecosDelUltimoOnce(ratings.season, fichas) : null;
 
-        const { duelos } = duelosDelPartido({
+        const { duelos, suyosDelOnce } = duelosDelPartido({
           jugadores,
           fichas: fichas.map((f) => ({ id: f.id, nombre: f.nombre, apodo: f.apodo, foto: f.foto, posicion: f.posicion })),
           filasHoja: hoja,
@@ -292,7 +294,7 @@ export function useDuelosClaveConEstado(equipo: string) {
         if (vivo) {
           setEstado({
             equipo,
-            datos: ventaja.length || riesgo.length || grupos.tendencia.length ? { ventaja, riesgo, conVentajaNuestra, conVentajaSuya, medidos, enLosDos, grupos } : null,
+            datos: ventaja.length || riesgo.length || grupos.tendencia.length ? { ventaja, riesgo, conVentajaNuestra, conVentajaSuya, medidos, enLosDos, grupos, titularesSuyos: suyosDelOnce } : null,
           });
         }
       } catch (error) {

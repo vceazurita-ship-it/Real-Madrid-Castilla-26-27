@@ -25,7 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEscudos } from "@/hooks/useEscudos";
 import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { InterruptorNombres, useEscudosVisibles, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
-import { nombreCorto } from "@/lib/partido-frases";
+import { nombreEquipo } from "@/lib/equipos";
 
 export type PuntoNube = { equipo: string; x: number; y: number };
 
@@ -117,6 +117,49 @@ export function NubeGoles({
   const ladoGrande = estrecho ? 24 : 30;
   const orden = [...puntos].sort((a, b) => Number(a.equipo === destacado || a.equipo === comparado) - Number(b.equipo === destacado || b.equipo === comparado));
 
+  /*
+  | 14/12/2026 (jueces, segunda vuelta): «Andreu» a secas, Torremolinos sobre
+  | Europa y Real Zaragoza sobre Alcorcón. Ahora todos los rótulos llevan el
+  | nombre corto del diccionario (lib/equipos) y se colocan sin pisarse: el
+  | elegido y el comparado primero, luego los extremos y el resto; cada uno
+  | prueba debajo, encima, a la derecha y a la izquierda de su punto, sin
+  | montarse en otro rótulo ni en otro escudo. El que no cabe, al tocarlo.
+  */
+  type Caja = { x0: number; x1: number; y0: number; y1: number };
+  const choca = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const ocupadas: Caja[] = puntos.map((p) => {
+    const l = p.equipo === destacado || p.equipo === comparado ? ladoGrande : lado;
+    return { x0: px(p.x) - l / 2 - 2, x1: px(p.x) + l / 2 + 2, y0: py(p.y) - l / 2 - 2, y1: py(p.y) + l / 2 + 2 };
+  });
+  const sitioRotulo = new Map<string, { x: number; y: number; ancla: "start" | "middle" | "end" }>();
+  const prioridad = (p: PuntoNube) => (p.equipo === destacado ? 3 : p.equipo === comparado ? 2 : extremos.has(p.equipo) ? 1 : 0);
+  for (const p of [...puntos].sort((a, b) => prioridad(b) - prioridad(a))) {
+    const esYo = p.equipo === destacado;
+    const esOtro = !!comparado && p.equipo === comparado;
+    if (rotulos === "ninguno") break;
+    if (estrecho && esYo) continue; /* el elegido, en estrecho, va fuera con su línea guía */
+    const quiere = esYo || esOtro || rotulos === "todos" || (rotulos === "destacados" && !estrecho && (modo !== "escudo" || prioridad(p) > 0));
+    if (!quiere) continue;
+    const texto = esYo || esOtro ? p.equipo : nombreEquipo(p.equipo, "corto");
+    const fs = esYo || esOtro ? 12 : 11;
+    const w = texto.length * fs * 0.58 + 4;
+    const l = esYo || esOtro ? ladoGrande : lado;
+    const cx = px(p.x);
+    const cy = py(p.y);
+    const sitios = [
+      { x: cx, y: cy + l / 2 + 12, ancla: "middle" as const, c: { x0: cx - w / 2, x1: cx + w / 2, y0: cy + l / 2 + 2, y1: cy + l / 2 + 14 } },
+      { x: cx, y: cy - l / 2 - 5, ancla: "middle" as const, c: { x0: cx - w / 2, x1: cx + w / 2, y0: cy - l / 2 - 16, y1: cy - l / 2 - 3 } },
+      { x: cx + l / 2 + 4, y: cy + 4, ancla: "start" as const, c: { x0: cx + l / 2 + 3, x1: cx + l / 2 + 4 + w, y0: cy - 7, y1: cy + 6 } },
+      { x: cx - l / 2 - 4, y: cy + 4, ancla: "end" as const, c: { x0: cx - l / 2 - 4 - w, x1: cx - l / 2 - 3, y0: cy - 7, y1: cy + 6 } },
+    ];
+    const propia = ocupadas[puntos.indexOf(p)];
+    const bueno = sitios.find((st) => st.c.x0 >= 0 && st.c.x1 <= W && st.c.y0 >= 0 && st.c.y1 <= H && !ocupadas.some((o) => o !== propia && choca(st.c, o)));
+    const elegido = bueno ?? (esYo || esOtro ? sitios[1] : null);
+    if (!elegido) continue;
+    sitioRotulo.set(p.equipo, { x: elegido.x, y: elegido.y, ancla: elegido.ancla });
+    ocupadas.push(elegido.c);
+  }
+
   return (
     <div ref={caja} className="min-w-0">
       <div className="mb-2">
@@ -179,13 +222,11 @@ export function NubeGoles({
           const escudo = modo === "nombre" || !(conEscudos || esYo || esOtro) ? null : escudoDe(p.equipo);
           /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie.
              30/11/2026: en modo «Escudo» los extremos no llevan nombre (lo dice su escudo). */
-          const rotulo = rotulos === "ninguno" ? false : estrecho ? esYo : esYo || esOtro || (extremos.has(p.equipo) && !(modo === "escudo" && escudo));
-          /* 30/11/2026 (jueces): con «Ambos» o «Nombre» y sitio, los 20 llevan su nombre corto debajo; en el móvil, al tocar. */
-          const rotuloCorto = !rotulo && (rotulos === "todos" || (rotulos === "destacados" && !estrecho && modo !== "escudo"));
-          const ancla = cx < M.izquierda + 70 ? "start" : cx > W - M.derecha - 70 ? "end" : "middle";
+          const sitio = sitioRotulo.get(p.equipo);
           const fueraX = estrecho && esYo ? Math.max(M.izquierda + 4, Math.min(W - M.derecha - 4, cx + (cx < W / 2 ? 56 : -56))) : cx;
           const fueraY = estrecho && esYo ? Math.max(M.arriba + 14, cy - l / 2 - 44) : cy - l / 2 - 6;
-          const anclaFuera = estrecho && esYo ? (cx < W / 2 ? "start" : "end") : ancla;
+          const anclaFuera = estrecho && esYo ? (cx < W / 2 ? "start" : "end") : "middle";
+          const rotulo = rotulos !== "ninguno" && ((estrecho && esYo) || Boolean(sitio));
 
           return (
             <g key={p.equipo}>
@@ -215,9 +256,9 @@ export function NubeGoles({
               ) : null}
               {rotulo ? (
                 <text
-                  x={fueraX}
-                  y={fueraY}
-                  textAnchor={anclaFuera}
+                  x={sitio ? sitio.x : fueraX}
+                  y={sitio ? sitio.y : fueraY}
+                  textAnchor={sitio ? sitio.ancla : anclaFuera}
                   fontSize={esYo || esOtro ? 12 : 11}
                   fontWeight={esYo || esOtro ? 700 : 500}
                   style={{ fill: esYo ? "var(--rmcf-gold-ink, #8a6d2f)" : esOtro ? AZUL : "currentColor" }}
@@ -229,24 +270,7 @@ export function NubeGoles({
                   paintOrder="stroke"
                   pointerEvents="none"
                 >
-                  {p.equipo}
-                </text>
-              ) : null}
-              {rotuloCorto ? (
-                <text
-                  x={cx}
-                  y={cy + l / 2 + 12}
-                  textAnchor="middle"
-                  fontSize={11}
-                  fill="currentColor"
-                  fillOpacity={0.6}
-                  stroke="var(--rmcf-surface, #11161C)"
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
-                  pointerEvents="none"
-                >
-                  {nombreCorto(p.equipo)}
+                  {esYo || esOtro ? p.equipo : nombreEquipo(p.equipo, "corto")}
                 </text>
               ) : null}
             </g>

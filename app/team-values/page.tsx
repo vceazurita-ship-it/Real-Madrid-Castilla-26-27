@@ -29,7 +29,7 @@ import {
   useEditShortcuts,
 } from "@/components/ui/knowledge-kit";
 import { cn } from "@/lib/utils";
-import { VALORES_INDICE, VotosValores, hrefSeguimientoDe } from "@/components/cultura/ValoresIndice";
+import { VALORES_INDICE, VotosValores, hrefConductas, hrefSeguimientoDe, valorNombradoEn } from "@/components/cultura/ValoresIndice";
 import { TOTAL_VOTOS_VALORES, votosDe } from "@/components/cultura/ResumenValores";
 import Link from "next/link";
 import { confirmar } from "@/lib/avisos";
@@ -618,7 +618,8 @@ export default function TeamValuesPage() {
         </Link>
       </summary>
       <div className="mt-3">
-        <VotosValores compacto />
+        {/* 14/12/2026 (marketing, 2.ª vuelta): el titular ya va en la línea de arriba; aquí no se repite. */}
+        <VotosValores compacto sinTitulo />
       </div>
     </details>
   ) : null;
@@ -705,6 +706,18 @@ export default function TeamValuesPage() {
                       : secciones.indexOf(seccion) <= secciones.indexOf(hechaPorVotacion)
                         ? "Etapa hecha: la votación de los valores ya cerró."
                         : "Etapa por hacer."}
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): el documento de la charla, a un toque desde «Qué hacer hoy». */}
+                    {seccion === etapaHoy && (
+                      <>
+                        {" "}
+                        <Link
+                          href="/identidad-cultura#diapo-1"
+                          className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                        >
+                          Abrir el documento de los valores →
+                        </Link>
+                      </>
+                    )}
                   </p>
                 )}
               </div>
@@ -789,7 +802,7 @@ export default function TeamValuesPage() {
                         {estadoEtapa && (
                           <span
                             className={cn(
-                              "rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1",
+                              "rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1",
                               estadoEtapa === "En curso" || estadoEtapa === "Toca ahora" ? "bg-sky-500/15 text-sky-300 ring-sky-500/30" : estadoEtapa === "Hecha" ? "text-[color:var(--rmcf-gold-ink,#C8A96B)] ring-[#C8A96B]/30" : "text-gray-400 ring-white/15",
                             )}
                           >
@@ -975,13 +988,28 @@ export default function TeamValuesPage() {
                                     intolerables) sí llevan a su seguimiento, el mismo destino que
                                     el botón «Seguimiento» de los valores en Cultura. */}
                                 {(p.TIPO === "INNEGOCIABLE" || p.TIPO === "INTOLERABLE") && (
-                                  <Link
-                                    href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
-                                    title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
-                                    className="mt-2 inline-flex text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-                                  >
-                                    Seguimiento →
-                                  </Link>
+                                  <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                                    <Link
+                                      href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
+                                      title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
+                                      className="inline-flex text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                                    >
+                                      Seguimiento →
+                                    </Link>
+                                    {/* 14/12/2026 (marketing, 2.ª vuelta): y sus conductas en Cultura (la del valor que nombre, o el índice). */}
+                                    {(() => {
+                                      const v = valorNombradoEn(`${tituloElemento(p.TITULO)} ${p.CONTENIDO ?? ""}`);
+                                      return (
+                                        <Link
+                                          href={v ? hrefConductas(v) : "/identidad-cultura#indice-valores"}
+                                          title={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
+                                          className="inline-flex text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                                        >
+                                          Ver conductas →
+                                        </Link>
+                                      );
+                                    })()}
+                                  </span>
                                 )}
 
                                 {/* Ficha de la dinámica: sólo lo que la hoja traiga. */}

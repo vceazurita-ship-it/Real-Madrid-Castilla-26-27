@@ -277,7 +277,8 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
     const A = fmt(m, aT);
     const Lm = fmt(m, l.liga);
     const Lgrupo = liga(t, m.clave);
-    const mediaCv = Lgrupo ? `media de los ${Lgrupo.porEquipo.size} equipos del grupo en Opta: ${Lm}` : `media del grupo en Opta: ${Lm}`;
+    /* 14/12/2026 (2.ª vuelta, fútbol): la fuente de la métrica, no siempre «Opta» (los contraataques son de Wyscout). */
+    const mediaCv = Lgrupo ? `media de los ${Lgrupo.porEquipo.size} equipos del grupo en ${m.fuente}: ${Lm}` : `media del grupo en ${m.fuente}: ${Lm}`;
     const cv: Record<string, string> = {
       ExpG: `Generar remates de calidad: el ${R} concede ${D} xG por partido (${mediaCv}). Llegar al área con gente en vez de rematar de lejos.`,
       ShtIncBl: `Terminar las jugadas: al ${R} le rematan ${D} veces por partido (${mediaCv}).`,
@@ -331,7 +332,8 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
         clave: m.clave,
         indice: l.contra.valor / l.liga,
         valor: l.contra.valor,
-        frase: `${m.nombre} del ${R}: ${fmt(m, l.contra.valor)} esperados (${frenteA(l.contra.valor, l.liga)} del grupo${dePuesto(pA, "hace")}). ${base(m, l.contra.ataque.n)}`,
+        /* 14/12/2026 (2.ª vuelta, fútbol): la cifra de arriba es la de la temporada; ésta, la esperada contra nosotros, y se dice. */
+        frase: `Contra nosotros se esperan ${fmt(m, l.contra.valor)} (${frenteA(l.contra.valor, l.liga)} del grupo${dePuesto(pA, "hace")}), de la misma fuente. ${base(m, l.contra.ataque.n)}`,
         consigna: cr[m.clave],
         entrena: `Qué entrenamos: ${er[m.clave]}. Objetivo: dejarle en ${fmt(m, mediana)} o menos (la mediana del grupo).`,
       });
@@ -363,7 +365,7 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
       const porque = esperado > propio === nosDejan > L ? `, porque a nosotros nos presionan ${nosDejan > L ? "menos" : "más"} que a la media (${coma(nosDejan)})` : "";
       contraste =
         Math.abs(dif) >= 0.05
-          ? `En la temporada ${suTemporada} (PPDA ${coma(propio)}); contra nosotros se espera ${coma(esperado)}, ${frente} la media del grupo (${coma(L)})${porque}. Menos pases por acción defensiva es más presión.`
+          ? `En la temporada ${suTemporada} (${e.presion ? `PPDA ${coma(e.presion.valor)}, la cifra de arriba` : `PPDA ${coma(propio)}`}); contra nosotros se espera ${coma(esperado)}, ${frente} la media del grupo (${coma(L)})${porque}. Menos pases por acción defensiva es más presión.`
           : null;
     }
   }

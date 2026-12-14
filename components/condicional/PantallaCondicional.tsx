@@ -454,14 +454,15 @@ const ENLACE = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap roun
 
 function EstePartido({ p }: { p: PartidoCondicional }) {
   const rival = encodeURIComponent(p.rival);
+  /* 14/12/2026 (marketing): los dos más usados primero (Robos, pérdidas y faltas; Ficha del rival) y el plan con el rival ya elegido. */
   const enlaces: { href: string; texto: string; icono: ReactNode }[] = [
+    { href: enlaceConPartido("/laboratorio/transiciones", { fecha: String(p.fecha).slice(0, 10), rival: p.rival }), texto: "Robos, pérdidas y faltas", icono: <Swords size={13} className="text-[#C8A96B]" aria-hidden /> },
+    { href: `/rivals?equipo=${rival}`, texto: `Ficha del ${p.rival}`, icono: <Users size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: "/microcycles?informe=post", texto: "Informe post del partido", icono: <ClipboardList size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: "/match-plans", texto: "Vídeo del partido", icono: <Film size={13} className="text-[#C8A96B]" aria-hidden /> },
-    { href: enlaceConPartido("/laboratorio/transiciones", { fecha: String(p.fecha).slice(0, 10), rival: p.rival }), texto: "Robos, pérdidas y faltas", icono: <Swords size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/setpieces_def?vista=clips`, texto: "Nuestro ABP en vídeo", icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: "/microcycles", texto: "Microciclo de la semana", icono: <ClipboardList size={13} className="text-[#C8A96B]" aria-hidden /> },
-    { href: "/match-preparation", texto: "Plan de partido", icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
-    { href: `/rivals?equipo=${rival}`, texto: `Ficha del ${p.rival}`, icono: <Users size={13} className="text-[#C8A96B]" aria-hidden /> },
+    { href: `/match-preparation?equipo=${rival}`, texto: "Plan de partido", icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/scout-rival-abp?equipo=${rival}`, texto: `ABP del ${p.rival}`, icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
     /* 13/12/2026: la réplica en 2D de este partido. */
     { href: `/laboratorio/replica?partido=${p.partido}`, texto: "Réplica en 2D", icono: <Radar size={13} className="text-[#C8A96B]" aria-hidden /> },
@@ -470,7 +471,7 @@ function EstePartido({ p }: { p: PartidoCondicional }) {
     <div className="relative">
     {/* 05/12/2026 (expertos): en el móvil se cortaba por la derecha sin aviso. */}
     <PistaMas />
-    <nav aria-label="Este partido en el resto de la plataforma" className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 pr-8 scrollbar-none sm:flex-wrap sm:overflow-visible sm:pr-1">
+    <nav aria-label="Este partido en el resto de la plataforma" className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 pr-8 scrollbar-none">
       <span className="mr-1 shrink-0 text-[11px] uppercase tracking-[0.16em] text-white/45">Este partido</span>
       {enlaces.map((e) => (
         <Link key={e.href} href={e.href} className={ENLACE}>
@@ -673,6 +674,13 @@ function QueToca({ p, abre, otros }: { p: PartidoCondicional; abre: (id: string)
           </EnlaceVista>
           <Link href={enlaceConPartido("/laboratorio/transiciones", { fecha, rival: p.rival })} className={boton}>
             <Film size={13} className="text-[#C8A96B]" aria-hidden /> Robos en vídeo vs {p.rival}
+          </Link>
+          {/* 14/12/2026 (análisis): junto a la conclusión de presión, el plan y la ficha con el rival ya elegido. */}
+          <Link href={`/match-preparation?equipo=${encodeURIComponent(p.rival)}`} className={boton}>
+            <Target size={13} className="text-[#C8A96B]" aria-hidden /> Plan de partido
+          </Link>
+          <Link href={`/rivals?equipo=${encodeURIComponent(p.rival)}`} className={boton}>
+            <Users size={13} className="text-[#C8A96B]" aria-hidden /> Ficha del {p.rival}
           </Link>
         </>
       ),
@@ -2344,22 +2352,37 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
   const bp = basePerdidas(p);
   return (
     <div className="space-y-5">
-      {/* 05/12/2026 (expertos): lo que usa el entrenador, arriba. 11/12/2026 (jueces): el primero, por encima del veredicto. */}
-      <QueMiroElLunes p={p} />
-      {/* El veredicto, en una línea, con la comprobación que no pasa (03/12/2026, ronda 3 de los jueces). */}
+      {/* 14/12/2026 (análisis, 2.ª vuelta): abre el semáforo grande («Confianza alta: 14 de 14 comprobaciones») y debajo «Qué miro el lunes». */}
       <section
         className="flex items-center gap-3 rounded-2xl border px-4 py-3"
         style={{ borderColor: fiable ? VERDE : ROJO, background: `color-mix(in srgb, ${fiable ? VERDE : ROJO} 10%, transparent)` }}
         aria-label="Veredicto"
       >
-        {fiable ? <CheckCircle2 size={26} style={{ color: VERDE }} aria-hidden /> : <XCircle size={26} style={{ color: ROJO }} aria-hidden />}
+        {fiable ? <CheckCircle2 size={34} className="shrink-0" style={{ color: VERDE }} aria-hidden /> : <XCircle size={34} className="shrink-0" style={{ color: ROJO }} aria-hidden />}
         <p className="text-base font-semibold text-white sm:text-lg">
-          {fiable ? "Confianza alta: las conclusiones de este partido se pueden usar." : "Alguna prueba no pasa: este partido no se debería usar."}
-          <span className="block text-sm font-normal text-white/60">
-            {(sinHudl ? 2 : 3) + pasan.filter(Boolean).length} de {(sinHudl ? 2 : 3) + pasan.length} comprobaciones pasan{sinHudl ? " (las de Hudl, cuando llegue)" : ""}.
-            {fallan.length ? ` No pasa: ${fallan.join("; ")}.` : ""}
-            {fuera.length ? ` Fuera de las cuentas: ${fuera.map((j) => `${j.nombre}${j.motivo ? ` (${coma(j.motivo)})` : ""}`).join(", ")}; no entra en medias, rankings ni mapas, y el resto se calcula sin ${fuera.length === 1 ? "él" : "ellos"}.` : ""}
+          <span className="block font-['Barlow_Condensed_Club',sans-serif] text-2xl leading-tight sm:text-3xl">
+            {fiable ? "Confianza alta" : "Confianza baja"}: {(sinHudl ? 2 : 3) + pasan.filter(Boolean).length} de {(sinHudl ? 2 : 3) + pasan.length} comprobaciones
           </span>
+          <span className="block text-sm font-normal text-white/70">
+            {fiable ? "Las conclusiones de este partido se pueden usar." : "Alguna prueba no pasa: este partido no se debería usar todavía."}
+            {sinHudl ? " Las de Hudl, cuando llegue." : ""}
+          </span>
+          {/* 14/12/2026 (marketing): qué hacer si alguna falla, sin nombrar lo que falta; (análisis) cada fallo en una línea con su motivo. */}
+          <span className="block text-sm font-normal text-white/60">Si alguna falla: pulsa «Rehacer todo» arriba; si sigue fallando, avisa al analista.</span>
+          {fallan.length ? (
+            <span className="mt-1 block text-sm font-normal text-white/75">
+              {fallan.map((x) => (
+                <span key={x} className="block">
+                  ✗ J{p.jornada ?? "?"} · {x}
+                </span>
+              ))}
+            </span>
+          ) : null}
+          {fuera.length ? (
+            <span className="block text-sm font-normal text-white/60">
+              {`Fuera de las cuentas: ${fuera.map((j) => `${j.nombre}${j.motivo ? ` (${coma(j.motivo)})` : ""}`).join(", ")}; no entra en medias, rankings ni mapas, y el resto se calcula sin ${fuera.length === 1 ? "él" : "ellos"}.`}
+            </span>
+          ) : null}
           {/* 05/12/2026 (expertos): el semáforo, una luz por comprobación (las tres que importan primero). */}
           <span className="mt-1.5 flex flex-wrap gap-1" aria-hidden>
             {[relojOk, hudlOk, campoFiable.length > 0, ...pasan].map((ok, i) => (
@@ -2368,16 +2391,23 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
           </span>
         </p>
       </section>
-      {/* La certeza de los relojes (antes en la cabecera de Equipo): es de método. */}
+      <QueMiroElLunes p={p} />
+      {/* La certeza de los relojes (antes en la cabecera de Equipo): es de método. 14/12/2026 (análisis): dicha como consecuencia, sin siglas. */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Cifra titulo="Certeza de los relojes" valor={`±${fmt(Math.max(...p.relojes.gpsOpta.map((r) => r.err)), 1)} m`} acento={VERDE} pie={`GPS frente a Opta en ${p.relojes.gpsOpta.reduce((x, r) => x + r.n, 0)} acciones · reloj fijado al segundo`} sentido="menos es mejor · por debajo de 8 m, el GPS va a la hora del partido" />
+        <Cifra
+          titulo="¿Nos fiamos del GPS al segundo?"
+          valor={relojOk ? "Sí" : "No"}
+          acento={relojOk ? VERDE : ROJO}
+          pie={`donde Opta pone una acción, el GPS pone al jugador a ${fmt(Math.max(...p.relojes.gpsOpta.map((r) => r.err)), 1)} m (${p.relojes.gpsOpta.reduce((x, r) => x + r.n, 0)} acciones)`}
+          sentido={relojOk ? "Podemos fiarnos de dónde estaba cada jugador en cada segundo del partido." : "El GPS no va a la hora del partido: los mapas y las fases no son fiables."}
+        />
         <Cifra titulo="Jugadores de campo en las cuentas" valor={`${campoFiable.length} de ${campoConGps}`} pie={`con GPS fiable · ${fmt(minCampo)} minutos${hayPortero ? " · el portero, aparte" : ""}`} />
       </div>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="¿Nos podemos fiar?">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Las tres que importan</p>
         <ul className="mt-2 grid gap-4 text-sm text-white/75 md:grid-cols-3">
           <Prueba ok={relojOk} titulo="El GPS va a la hora del partido.">
-            Donde Opta pone una acción, el GPS pone al jugador a {fmt(Math.max(r1.err, r2.err), 1)} m.
+            Donde Opta pone una acción, el GPS pone al jugador a {fmt(Math.max(r1.err, r2.err), 1)} m: {relojOk ? "podemos fiarnos del GPS al segundo" : "no basta para fiarse del GPS al segundo"}.
             <Medidor valor={Math.max(r1.err, r2.err)} umbral={8} max={12} unidad="m" mejorAbajo />
           </Prueba>
           {sinHudl ? (
@@ -2386,7 +2416,7 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
             </Prueba>
           ) : (
             <Prueba ok={hudlOk} titulo="El vídeo y los datos van a la misma hora.">
-              Hudl y Opta coinciden (±3 s) en el {Math.min(...hudl.map((x) => x.cuadran))} % de las acciones.
+              Hudl y Opta coinciden (±3 s) en el {Math.min(...hudl.map((x) => x.cuadran))} % de las acciones: {hudlOk ? "cada acción se ve en el vídeo en su segundo" : "el vídeo puede no enseñar la acción en su segundo"}.
               <Medidor valor={Math.min(...hudl.map((x) => x.cuadran))} umbral={70} max={100} unidad="%" />
             </Prueba>
           )}
@@ -2481,8 +2511,9 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
         </details>
       )}
       {/* Las dos listas a todo el ancho y abiertas: nada de columnas vacías. */}
-      <details open className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="Qué es cada momento">
-        <summary className="cursor-pointer text-sm font-semibold text-white">Qué es cada momento</summary>
+      {/* 14/12/2026 (análisis): plegado; lo de arriba es el semáforo y qué mirar. */}
+      <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="Qué es cada momento">
+        <summary className="cursor-pointer text-sm font-semibold text-white">Qué es cada momento (con balón, sin balón, transición, ABP) ▾</summary>
         {sinHudl && <MomentosDeOpta className="mt-3" />}
         <ul className="mt-3 grid gap-x-6 gap-y-2 text-sm text-white/70 md:grid-cols-2">
           <li>
@@ -2509,7 +2540,9 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
         </ul>
       </details>
       <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="Las medidas y sus siglas">
-        <summary className="cursor-pointer text-sm font-semibold text-white">Las medidas y sus siglas, con este partido de ejemplo ▾</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-white">
+          Para el preparador físico: las medidas y sus siglas (HSR, HMLD, sprint…), con este partido de ejemplo ▾
+        </summary>
         <ul className="mt-3 grid gap-x-6 gap-y-2 text-sm text-white/70 md:grid-cols-2">
           <li>
             <b className="text-white">HSR (carrera rápida):</b> metros a más de {fmt(p.reglas.hsr, 1)} km/h. Hoy, {fmt(eq.hsrMin, 1)} m/min por jugador ({base}).<VerEn ir={ir} ancla="firma" texto="la firma" />
@@ -2581,42 +2614,51 @@ function QueMiroElLunes({ p }: { p: PartidoCondicional }) {
   const robMenos = conMenos.filter((x) => x[4] != null).length;
   const bp = basePerdidas(p);
   const br = pct(sinB.mMin, conB.mMin);
-  /* 11/12/2026 (jueces): la misma frase del +9 % que en Equipo, la base de robos y la de pérdidas. */
-  const filas: { vista: string; cifra: string; params: Record<string, string>; extra?: ReactNode }[] = [
-    { vista: "Equipo", cifra: `ritmo ${fmt(tot.mMin)} m/min; sin balón ${br > 0 ? "+" : ""}${br} %${br > 0 ? ": el rival nos hizo correr más sin balón que con él" : ""} (lo ideal, cerca de 0 o por debajo)`, params: { vista: "equipo" } },
+  /*
+  | 14/12/2026 (marketing y análisis, 2.ª vuelta): cuatro tarjetas-botón (Equipo, Jugador, Acciones, Jugadas), cada una con su
+  | cifra clave y una línea; sin repetir la base ni la «tendencia», que ya están en cada vista.
+  */
+  const tarjetas: { vista: string; cifra: string; linea: string; params: Record<string, string>; extra?: ReactNode }[] = [
+    { vista: "Equipo", cifra: `${fmt(tot.mMin)} m/min`, linea: `sin balón ${br > 0 ? "+" : ""}${br} % frente a con balón (lo ideal, cerca de 0 o por debajo)`, params: { vista: "equipo" } },
   ];
   if (cortos.length)
-    filas.push({
+    tarjetas.push({
       vista: "Jugador",
-      cifra: `los ${cortos.length} de menos de 45′ (compensatorio): lo que les falta de HSR frente a su línea; se abre con ${cortos[0].j.nombre}${cortos[0].falta != null ? `, al que más le falta (${fmt(cortos[0].falta)} m)` : ""}`,
+      cifra: `${cortos.length} de menos de 45′`,
+      linea: `el compensatorio: abre con ${cortos[0].j.nombre}${cortos[0].falta != null ? `, al que más carrera rápida le falta (${fmt(cortos[0].falta)} m)` : ""}`,
       params: { vista: "jugador", jugador: cortos[0].j.playerId },
       extra: (
-        <Link href={hrefJugador("seguimiento", { nombre: cortos[0].j.nombre })} className="text-[#C8A96B] underline-offset-2 hover:underline">
-          Su seguimiento →
+        <Link href={hrefJugador("seguimiento", { nombre: cortos[0].j.nombre })} className="text-xs text-[#C8A96B] underline-offset-2 hover:underline">
+          Seguimiento de {cortos[0].j.nombre} →
         </Link>
       ),
     });
   if (perd.length)
-    filas.push({
+    tarjetas.push({
       vista: "Acciones",
-      /* 14/12/2026 (fútbol): la misma frase que la tarjeta «Presión y rupturas» de Equipo, con el grupo con el que se compara. */
-      cifra: `presión tras pérdida: ${conDos.length} de ${perd.length} pérdidas con 2 o más encima en 5 s (más es mejor); con 2 o más encima robamos en 8 s ${robDos} de ${conDos.length} (${Math.round((100 * robDos) / Math.max(1, conDos.length))} %)${conMenos.length ? `; con menos, ${robMenos} de ${conMenos.length} (${Math.round((100 * robMenos) / conMenos.length)} %)` : ""}${conDos.length < 25 || conMenos.length < 25 ? " · tendencia" : ""}${bp.nota ? ` · base: ${bp.nota}` : ""}`,
+      cifra: `${conDos.length} de ${perd.length}`,
+      linea: `pérdidas con 2 o más encima en 5 s; con ellas robamos en 8 s el ${Math.round((100 * robDos) / Math.max(1, conDos.length))} %${conMenos.length ? ` (con menos, el ${Math.round((100 * robMenos) / conMenos.length)} %)` : ""}`,
       params: { vista: "acciones", tipo: "presion" },
     });
-  if (perd.length || p.equipo.perdidasEnJuego) filas.push({ vista: "Jugadas", cifra: "las pérdidas más exigentes, con su vídeo", params: { vista: "secuencias", fase: "TD", orden: "exigente" } });
+  if (perd.length || p.equipo.perdidasEnJuego)
+    tarjetas.push({ vista: "Jugadas", cifra: `${bp.total} pérdidas`, linea: "las más exigentes primero, con su vídeo", params: { vista: "secuencias", fase: "TD", orden: "exigente" } });
   return (
-    <section className="rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] p-4" aria-label="Qué miro el lunes">
+    <section aria-label="Qué miro el lunes">
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Qué miro el lunes</p>
-      <ol className="mt-2 space-y-1.5 text-sm text-white/80">
-        {filas.map((x, i) => (
-          <li key={x.vista} className="flex flex-wrap items-baseline gap-x-2">
-            <span className="tabular-nums text-white/45">{i + 1}.</span>
-            <b className="text-white">{x.vista}:</b>
-            <span>{x.cifra}.</span>
-            <EnlaceVista partido={p.partido} params={x.params}>
-              Ir a {x.vista} →
+      <ol className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {tarjetas.map((x, i) => (
+          <li key={x.vista} className="flex flex-col rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] transition hover:border-[#C8A96B]/70">
+            <EnlaceVista partido={p.partido} params={x.params} className="block flex-1 p-3.5 text-left">
+              <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
+                <span>
+                  {i + 1}. {x.vista}
+                </span>
+                <span className="text-[#C8A96B]">Ir →</span>
+              </span>
+              <span className="mt-1 block font-['Barlow_Condensed_Club',sans-serif] text-3xl font-semibold leading-none text-white tabular-nums">{x.cifra}</span>
+              <span className="mt-1.5 block text-sm leading-snug text-white/75">{x.linea}</span>
             </EnlaceVista>
-            {x.extra}
+            {x.extra ? <span className="border-t border-white/10 px-3.5 py-2">{x.extra}</span> : null}
           </li>
         ))}
       </ol>

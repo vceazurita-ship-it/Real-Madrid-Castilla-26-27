@@ -52,6 +52,7 @@ import type { RivalSquad } from "@/lib/tactics/rivals";
 import type { TacticsDoc } from "@/lib/tactics/types";
 import { cn } from "@/lib/utils";
 import { mismoClub } from "@/lib/rivals/mismoClub";
+import { useEscudos } from "@/components/data/graficas";
 
 interface BoardRef {
   id: string;
@@ -854,14 +855,17 @@ function BoardEditor({
   | la misma cuenta que el Plan (useDuelosClave, useAmenazaDelRival).
   */
   const duelosDelPlan = useDuelosClave(deLaSemana ? (partido?.rival ?? "") : "");
-  const amenazaDelPlan = useAmenazaDelRival(deLaSemana ? (partido?.rival ?? "") : "");
+  /* 14/12/2026 (2.ª vuelta, fútbol): sólo nombra a titulares de su once probable (el mismo de Duelos). */
+  const titularesDelPlan = useMemo(() => (duelosDelPlan?.titularesSuyos ?? []).flatMap((j) => [j.nombre, j.wyscout ?? ""]).filter(Boolean), [duelosDelPlan]);
+  const amenazaDelPlan = useAmenazaDelRival(deLaSemana ? (partido?.rival ?? "") : "", [], titularesDelPlan);
   useEffect(() => {
     /* El orden de lib/duelos.ts (`duelosPorPeso`) y la cifra del momento de la consigna, la de Duelos y el Plan (05/12/2026). */
     const duelos = duelosPorPeso(duelosDelPlan?.grupos);
     const deDuelo = notaDeDuelo;
     notasDelPlan.current = [
       ...duelos.slice(0, 1).map(deDuelo),
-      ...amenazaDelPlan.slice(0, 1).map((a) => `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}: ${a.dato}.`),
+      /* 14/12/2026 (2.ª vuelta, fútbol): frase de vestuario, sin cifras; el dato está en el Plan. */
+      ...amenazaDelPlan.slice(0, 1).map((a) => `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}.`),
       ...duelos.slice(1, 2).map(deDuelo),
     ].map((t) => t.slice(0, 280));
   }, [duelosDelPlan, amenazaDelPlan]);
@@ -994,7 +998,13 @@ function BoardEditor({
       const m = nota.match(/^(.*) \((.+?)(?:, con (?:su|nuestro) balón)?: [+−]?\d+ en Duelos\)\.$/u);
       if (m) {
         const d = todos.find((x) => x.consigna.split(" (")[0] === m[1] && x.titulo === m[2]);
-        if (d) nueva = notaDeDuelo(d).slice(0, 280);
+        /* 14/12/2026: sólo se reescribe si nadie la tocó (igual a la generada con cifra); así queda sin cifras. */
+        if (d && (nota === notaDeDueloConCifra(d) || nota.startsWith(`${m[1]} (`))) nueva = notaDeDuelo(d).slice(0, 280);
+      }
+      /* 14/12/2026 (2.ª vuelta, fútbol): la de «lo suyo que hay que parar» con su dato y fuente, sólo la orden (la de ahora, con el titular). */
+      else if (/^[^:]{8,}: .*\((?:Wyscout|Opta)[^)]*\)\.$/u.test(nota)) {
+        const a = amenazaDelPlan[0];
+        nueva = a ? `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}.` : `${nota.split(": ")[0]}.`;
       }
       const delPlan = escena.id.startsWith("onces-plan-");
       const nombre = delPlan && (escena.nombre ?? "") === nombreViejoDeEscena(nota) ? nombreDeEscena(nueva) : escena.nombre;
@@ -1005,7 +1015,7 @@ function BoardEditor({
     });
 
     if (cambia) setValue({ ...doc, scenes: escenas });
-  }, [deLaSemana, doc, duelosDelPlan, setValue, status]);
+  }, [deLaSemana, doc, duelosDelPlan, amenazaDelPlan, setValue, status]);
 
   useEffect(() => {
     if (!deLaSemana || semanaMirada.current || status === "loading" || localOnly || roster.length === 0) return;
@@ -1109,6 +1119,9 @@ function BoardEditor({
 
   /* El rival del tablero de los onces, para la tira de accesos (16/11/2026, ronda 18). */
   const rivalDelTablero = deLaSemana ? fuentes?.rival || partido?.rival || "" : "";
+  /* 14/12/2026 (2.ª vuelta, marketing): el escudo del rival en la cabecera. */
+  const escudoDe = useEscudos();
+  const escudoRival = rivalDelTablero ? escudoDe(rivalDelTablero) : null;
 
   useEffect(() => {
     const nodo = lienzo.current;
@@ -1135,7 +1148,11 @@ function BoardEditor({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* El partido en la cabecera (11/11/2026, marketing): no sólo «Once 4-2-3-1». */}
-        <h2 className="min-w-0 text-lg font-semibold">
+        <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 text-lg font-semibold">
+          {escudoRival && !enPantallaCompleta && (
+            // eslint-disable-next-line @next/next/no-img-element -- escudo pequeño por el proxy propio
+            <img src={escudoRival} alt="" className="h-7 w-7 shrink-0 object-contain" />
+          )}
           {nombre}
           {deLaSemana && partido?.rival && partido.fecha && (
             <span className="ml-2 text-sm font-normal text-white/55">
@@ -1398,6 +1415,13 @@ function BoardEditor({
 
 
 
+      {/* 14/12/2026 (2.ª vuelta, análisis): la pizarra vacía dice qué hacer, no se queda en un campo en blanco. */}
+      {!enPantallaCompleta && (doc.scenes ?? []).every((s) => !(s.tokens ?? []).length && !(s.shapes ?? []).length) && (
+        <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[13px] leading-snug text-white/70">
+          <b className="text-white/85">Pizarra en blanco.</b> Pon fichas con «Propio», «Rival» y «Balón» en la barra de encima del campo, o abre la pizarra «Once 4-2-3-1» de la lista: se rellena sola cada semana con nuestro último once y el probable del rival.
+        </p>
+      )}
+
       <div ref={lienzo} data-lienzo-pizarra={lienzoALaVista ? "a-la-vista" : undefined}>
         <TacticsBoard
           doc={prueba ?? doc}
@@ -1568,7 +1592,17 @@ function firmaDuelo(v: number | null) {
   return v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`;
 }
 
+/*
+| 14/12/2026 (2.ª vuelta, fútbol): la nota de la escena es una frase de vestuario,
+| sin cifras («Mario Rivas: no esperar parado a Juárez; tomar distancia antes de
+| que arranque»). La cifra y su base siguen en Duelos y en el Plan.
+*/
 function notaDeDuelo(d: DueloClave) {
+  return `${d.consigna.split(" (")[0].replace(/\.$/, "")}.`;
+}
+
+/** La nota de antes, con la cifra entre paréntesis: para reconocer las escenas ya escritas así. */
+function notaDeDueloConCifra(d: DueloClave) {
   const sentido = sentidoDeLaConsigna(d);
   const v = sentido === "sin" ? d.sinBalon : d.conBalon;
 
@@ -1584,7 +1618,9 @@ function notaDeDuelo(d: DueloClave) {
 */
 function nombreDeEscena(nota: string) {
   const delDuelo = /en Duelos\)\.$/.test(nota);
-  const orden = (delDuelo ? nota.split(" (")[0] : nota.split(" (")[0].split(": ")[0]).replace(/\.$/, "").trim();
+  /* Las notas nuevas no llevan cifra: la orden entera (sin el punto final). */
+  const sinCifra = !delDuelo && !/\d/.test(nota);
+  const orden = (delDuelo || sinCifra ? nota.split(" (")[0] : nota.split(" (")[0].split(": ")[0]).replace(/\.$/, "").trim();
   if (orden.length <= 60) return orden;
   const corte = orden.slice(0, 60);
   const espacio = corte.lastIndexOf(" ");

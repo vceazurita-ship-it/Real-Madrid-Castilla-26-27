@@ -26,6 +26,7 @@ import { CifraRueda } from "@/components/ui/CifraRueda";
 import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { EquipoConEscudo, EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
@@ -71,6 +72,8 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
   const { opta, cargando } = useOptaLigero();
   const proximo = useProximoRival();
   const escudoDe = useEscudos();
+  /* 14/12/2026: la orden del cruce (p. ej. «→ salto al receptor»), sólo con «Qué entrenar y microciclo» encendido. */
+  const verEntrenar = useTextosEntrenar();
 
   /* La elección del analista vale para el filtro con el que la hizo: si cambia el filtro de la pantalla, manda el nuevo. */
   const [eleccion, setEleccion] = useState<{ para: string; modo: Modo; elegidos: string[] } | null>(null);
@@ -231,6 +234,34 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
     masSuya ? `donde más nos saca, ${masSuya.m.nombre.toLowerCase()} (${cifraDe(masSuya, "nuestro")} frente a ${cifraDe(masSuya, "rival")})` : "",
   ].filter(Boolean);
 
+  /*
+  | 14/12/2026 (jueces, segunda vuelta, fútbol, análisis y marketing): en lo
+  | defensivo, lo que concede cada uno no dice cómo nos va a atacar el rival.
+  | Con UN rival, se cruza nuestra cifra defensiva con la OFENSIVA suya (la
+  | misma métrica de Opta, de sus propios partidos) y el titular dice las dos,
+  | con su puesto y de qué población sale cada una. La comparación de siempre
+  | (lo que concede cada uno) queda debajo, como segunda línea.
+  */
+  const areaCruce: AreaFrente | null = area === "abp-def" ? "abp-of" : area === "banda-def" ? "banda-of" : null;
+  const cruce =
+    areaCruce && rivales.length === 1
+      ? comparaFrente(areaCruce, base.porEquipo, base.grupo, CASTILLA_OPTA, rivales, periodo)
+          .map((of) => ({ of, def: filas.find((f) => f.m.clave === of.m.clave) }))
+          .filter((x): x is { of: FilaFrente; def: FilaFrente } => Boolean(x.def && x.def.nuestro != null && x.of.rival != null))
+      : [];
+  const cruceJuzgado = cruce.filter((x) => x.of.m.mejorAlto != null);
+  const arma = [...cruceJuzgado].sort((a, b) => (b.of.pRival ?? 0) - (a.of.pRival ?? 0))[0] ?? null;
+  const nGrupo = base.grupo.size;
+  const puesto = (p: number | null) => (p != null ? ` (${p}.º de ${nGrupo})` : "");
+  const tituloCruce = arma
+    ? `${nombreRival} en ataque, ${arma.of.m.nombre.toLowerCase()}: ${cifraDe(arma.of, "rival")}${puesto(arma.of.puestoRival)}; nosotros, ${arma.def.m.nombre.toLowerCase()}: ${cifraDe(arma.def, "nuestro")}${
+        arma.def.puestoNuestro != null ? ` (${arma.def.puestoNuestro}.º de ${nGrupo}; menos es mejor)` : ""
+      }${verEntrenar && area === "banda-def" && arma.of.m.clave === "conserva" ? " → salto al receptor" : ""}`
+    : "";
+  const poblacionCruce = arma
+    ? `La de ${nombreRival} sale de lo que hacen ${area === "banda-def" ? "sus saques de banda" : "sus córners y faltas"} en sus ${nSuyos} partidos; la nuestra, de lo que nos hacen los rivales en nuestros ${nNuestros}.`
+    : "";
+
   const filaEnfocada = filas.find((f) => f.m.clave === enfocada) ?? null;
 
   const chip = (activo: boolean) =>
@@ -245,8 +276,27 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
         pregunta={`¿Y frente al rival? · ${NOMBRE_AREA[area]}`}
         fuente={`Opta · ${periodo === "temporada" ? "toda la temporada" : `últimos ${periodo} partidos de cada uno`} · ${nNuestros} partidos del Castilla y ${nSuyos} ${rivales.length > 1 ? "de esos rivales" : "del rival"} · por partido · puesto entre los ${base.grupo.size} del grupo`}
       >
-        {titulo}
+        {tituloCruce || titulo}
       </TituloConclusion>
+      {tituloCruce ? (
+        <div className="-mt-1.5 mb-3 space-y-1 text-[13px] leading-snug text-white/75">
+          <p className="text-[12px] text-white/60">{poblacionCruce}</p>
+          {cruce.length > 1 ? (
+            <ul className="grid gap-x-6 gap-y-0.5 text-[12px] sm:grid-cols-2">
+              {cruce.map(({ of, def }) => (
+                <li key={of.m.clave} className="min-w-0">
+                  <b className="font-semibold text-white/85">{of.m.nombre}</b>: {nombreRival} {cifraDe(of, "rival")}
+                  {of.puestoRival != null ? ` (${of.puestoRival}.º)` : ""} · nosotros concedemos {cifraDe(def, "nuestro")}
+                  {def.puestoNuestro != null ? ` (${def.puestoNuestro}.º)` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p>
+            <b className="font-semibold text-white/85">Defendiendo, uno frente a otro:</b> {/^Castilla\b/.test(titulo) ? titulo : titulo.charAt(0).toLowerCase() + titulo.slice(1)}.
+          </p>
+        </div>
+      ) : null}
       {matiz.length && juzgadas.length !== 1 ? <p className="-mt-1.5 mb-3 text-[13px] leading-snug text-white/70">{matiz.join("; ")}.</p> : null}
       {notaEmpate ? <p className="-mt-1 mb-3 text-[12px] leading-snug text-white/60">{notaEmpate}</p> : null}
       {notaCuadre ? (
@@ -357,6 +407,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
                   cifra={(lado) => cifraDe(f, lado)}
                   mediaTexto={mediaDe(f)}
                   sentido={enTotales}
+                  conLectura={area === "abp-of" || area === "abp-def" || area === "banda-of" || area === "banda-def"}
                 />
               ))}
               <p className="pt-1 text-[11px] leading-snug text-white/45">
@@ -566,6 +617,7 @@ function FilaMariposa({
   cifra,
   mediaTexto,
   sentido = false,
+  conLectura = false,
 }: {
   f: FilaFrente;
   rivales: string[];
@@ -578,6 +630,8 @@ function FilaMariposa({
   mediaTexto?: string;
   /** 27/11/2026 (ronda 11, ABP): el sentido de la cifra junto al nombre («menos es mejor»). */
   sentido?: boolean;
+  /** 14/12/2026 (jueces, segunda vuelta, marketing, ABP y banda): una frase de lectura bajo cada barra. Opcional. */
+  conLectura?: boolean;
 }) {
   const texto = (lado: "nuestro" | "rival") => (cifra ? cifra(lado) : textoFrente(f.m, lado === "nuestro" ? f.nuestro : f.rival));
   const valores = f.grupo.map((g) => g.valor);
@@ -659,6 +713,25 @@ function FilaMariposa({
       <span className="sr-only">
         Castilla {texto("nuestro")}, {nombreRival} {texto("rival")}, media del grupo {mediaTexto ?? textoFrente(f.m, f.media)}.
       </span>
+      {conLectura && f.nuestro != null && f.rival != null ? (
+        <span aria-hidden className="mt-1 block text-[11.5px] leading-snug text-white/65 [overflow-wrap:anywhere]">
+          {(() => {
+            const mediaT = mediaTexto ?? textoFrente(f.m, f.media);
+            const respectoMedia =
+              f.media == null || f.m.mejorAlto == null
+                ? ""
+                : (f.nuestro > f.media) === (f.m.mejorAlto === true)
+                  ? `; el Castilla, mejor que la media (${mediaT})`
+                  : Math.abs(f.nuestro - f.media) < 1e-9
+                    ? `; el Castilla, en la media (${mediaT})`
+                    : `; el Castilla, peor que la media (${mediaT})`;
+            if (f.m.mejorAlto == null) {
+              return `Estilo: ${f.nuestro === f.rival ? `lo mismo que ${nombreRival}` : f.nuestro > f.rival ? `más que ${nombreRival}` : `menos que ${nombreRival}`}; media del grupo ${mediaT}.`;
+            }
+            return `${f.gana === "nuestro" ? "Sale mejor el Castilla" : f.gana === "rival" ? `Sale mejor ${nombreRival}` : "Igualados"}${respectoMedia}.`;
+          })()}
+        </span>
+      ) : null}
     </button>
   );
 }

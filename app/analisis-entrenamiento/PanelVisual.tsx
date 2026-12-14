@@ -44,6 +44,30 @@ const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 const ddmm = (f: string) => f.split("-").reverse().slice(0, 2).join("/");
 const corto = (t: string, n = 70) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 
+/**
+ * El nombre corto de un objetivo para un titular (14/12/2026): «Defensa de área y
+ * defensa de bloque bajo de la línea defensiva» → «Defensa de área». Corta en la
+ * primera « y », coma, punto o paréntesis si deja al menos 8 letras; si no, por
+ * palabra entera hasta 40 letras. Nunca a media palabra.
+ */
+export function nombreCortoObjetivo(t: string) {
+  const limpio = t.trim();
+
+  if (limpio.length <= 32) return limpio;
+  const corte = limpio.search(/\s+y\s+|[,.;:(]|\s+[-–—]\s+/);
+
+  if (corte >= 8) return limpio.slice(0, corte).trim();
+  const palabras = limpio.split(/\s+/);
+  let salida = "";
+
+  for (const p of palabras) {
+    if ((salida + " " + p).trim().length > 40) break;
+    salida = (salida + " " + p).trim();
+  }
+
+  return salida.replace(/\s+(de|del|la|el|los|las|y|a|en|con)$/i, "") || limpio;
+}
+
 /** El relleno de lo que sigue como propuesta automática: rayado del color de su serie. */
 export const rayado = (color: string) => `repeating-linear-gradient(135deg, ${color} 0 3px, transparent 3px 6px)`;
 
@@ -253,12 +277,13 @@ export function PanelVisual({
           <>
             <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-3xl">
               {revisadoPrincipal ? (
-                <span className="min-w-0 break-words">
-                  {corto(revisadoPrincipal.objetivo.objetivo, 60)}:{" "}
+                /* 14/12/2026 (2.ª vuelta, marketing): el titular con el nombre corto del objetivo («Defensa de área»), sin cortar a media palabra; el entero, en la línea de debajo. */
+                <span className="min-w-0 break-words" title={revisadoPrincipal.objetivo.objetivo}>
+                  {nombreCortoObjetivo(revisadoPrincipal.objetivo.objetivo)}:{" "}
                   <span className="tabular-nums">
-                    {revisadoPrincipal.c.correctas} de {revisadoPrincipal.c.total} {revisadoPrincipal.c.total === 1 ? "acción correcta" : "acciones correctas"}
+                    {revisadoPrincipal.c.correctas} de {revisadoPrincipal.c.total} {revisadoPrincipal.c.total === 1 ? "correcta" : "correctas"}
                   </span>
-                  <span className="ml-2 text-base font-medium text-white/60">tendencia</span>
+                  <span className="ml-2 text-base font-medium text-white/60">· tendencia</span>
                 </span>
               ) : (
                 <span className="min-w-0 tabular-nums [overflow-wrap:anywhere]">
@@ -275,7 +300,7 @@ export function PanelVisual({
             </h2>
             <p className="text-sm text-white/70">
               {total.total > 0
-                ? `Lo revisado: ${total.correctas} de ${total.total} correctas · menos de ${MINIMO_PORCENTAJE}, tendencia sin porcentaje${revisadoPrincipal ? ` · ${sinValidar.length} de ${todas.length} acciones siguen por revisar (rayadas, no cuentan)` : ""}.`
+                ? `${revisadoPrincipal && nombreCortoObjetivo(revisadoPrincipal.objetivo.objetivo) !== revisadoPrincipal.objetivo.objetivo ? `Objetivo: «${revisadoPrincipal.objetivo.objetivo}». ` : ""}Lo revisado: ${total.correctas} de ${total.total} correctas · menos de ${MINIMO_PORCENTAJE}, tendencia sin porcentaje${revisadoPrincipal ? ` · ${sinValidar.length} de ${todas.length} acciones siguen por revisar (rayadas, no cuentan)` : ""}.`
                 : `${principal && filas.length > 1 ? `${principal.f.objetivo.objetivo}: ${principal.bien} de ${principal.n} bien` : `${propuestasBien} de ${todas.length} bien`} en la propuesta del análisis; va rayada y no cuenta hasta que la valides.`}
             </p>
           </>
@@ -320,7 +345,7 @@ export function PanelVisual({
         </h2>
         )}
         {lectura.length ? <p className="text-sm text-white/70">{lectura.join(" · ").replace(/^./, (l) => l.toUpperCase())}.</p> : null}
-        <p className="text-[11px] text-white/45">Pulsa cualquier barra, punto o cifra para ver los clips que la forman.</p>
+        <p className="text-[12px] text-white/45">Pulsa cualquier barra, punto o cifra para ver los clips que la forman.</p>
       </header>
 
       {/* 2. Cifras clave, con su base */}
@@ -361,12 +386,12 @@ export function PanelVisual({
             <div className="pointer-events-none absolute inset-x-0 bottom-6 top-5" aria-hidden>
               {[100, 50, 0].map((p) => (
                 <span key={p} className="absolute inset-x-0 flex items-center gap-1" style={{ bottom: `${p}%` }}>
-                  <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-white/40">{p} %</span>
+                  <span className="w-8 shrink-0 text-right text-[12px] tabular-nums text-white/55">{p} %</span>
                   <span className="h-px flex-1 bg-white/[0.06]" />
                 </span>
               ))}
             </div>
-            <div className="relative flex gap-2 overflow-x-auto pl-8 scrollbar-none" role="group" aria-label="Acierto por sesión">
+            <div className="relative flex gap-2 overflow-x-auto pl-9 scrollbar-none" role="group" aria-label="Acierto por sesión">
               {evolucion.map((x) => {
                 const esHoy = x.dia.fecha === fecha;
                 const pct = x.c.pctBruto ?? 0;
@@ -374,7 +399,7 @@ export function PanelVisual({
 
                 return (
                   <div key={x.dia.fecha} className="flex min-w-[48px] flex-1 flex-col items-center gap-1">
-                    <span className="h-4 text-[11px] font-semibold tabular-nums text-white/85">{acierto(x.c)}</span>
+                    <span className="h-4 text-[12px] font-semibold tabular-nums text-white/85">{acierto(x.c)}</span>
                     <div className="flex h-32 w-full items-end justify-center">
                       <button
                         type="button"
@@ -389,7 +414,7 @@ export function PanelVisual({
                       type="button"
                       onClick={() => !esHoy && onIrAlDia(x.dia.fecha)}
                       disabled={esHoy}
-                      className={`h-5 rounded text-[11px] tabular-nums ${FOCO} ${esHoy ? "font-semibold text-[#C8A96B]" : "text-white/55 hover:text-white hover:underline"}`}
+                      className={`h-5 rounded text-[12px] tabular-nums ${FOCO} ${esHoy ? "font-semibold text-[#C8A96B]" : "text-white/55 hover:text-white hover:underline"}`}
                       title={esHoy ? undefined : "Abrir ese día"}
                     >
                       {ddmm(x.dia.fecha)}
@@ -409,7 +434,8 @@ export function PanelVisual({
             <FilaBarra
               key={f.objetivo.id}
               titulo={`${f.numero}. ${f.objetivo.objetivo}`}
-              detalle={[`${f.acciones.length} ${f.acciones.length === 1 ? "acción" : "acciones"}`, f.objetivo.jugadores.map(nombreVer).join(", "), f.objetivo.tarea ? `Tarea ${f.objetivo.tarea}` : ""].filter(Boolean).join(" · ")}
+              detalle={[`${f.acciones.length} ${f.acciones.length === 1 ? "acción" : "acciones"}`, f.objetivo.tarea ? `Tarea ${f.objetivo.tarea}` : ""].filter(Boolean).join(" · ")}
+              jugadores={f.objetivo.jugadores.filter((j) => j.nombre.trim()).map((j) => ({ nombre: nombreVer(j), href: `/individual?nombre=${encodeURIComponent(nombreDe(j))}` }))}
               acciones={f.acciones}
               val={val}
               c={f.c}
@@ -452,7 +478,7 @@ export function PanelVisual({
                     aria-label={`Del minuto ${mmss(t.i * tramo)} al ${mmss(finTramo(t.i))}: ${t.bien} correctas y ${t.mal} mejorables`}
                     className={`group flex h-full min-w-0 flex-1 flex-col justify-end gap-[2px] rounded-sm ${FOCO}`}
                   >
-                    <span className="text-center text-[11px] tabular-nums leading-none text-white/55 opacity-0 transition-opacity group-hover:opacity-100">{t.piezas.length}</span>
+                    <span className="text-center text-[12px] tabular-nums leading-none text-white/55 opacity-0 transition-opacity group-hover:opacity-100">{t.piezas.length}</span>
                     {t.mal ? <span className="block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80" style={{ height: `${(84 * t.mal) / maxTramo}px`, background: COLOR_MEJORABLE }} /> : null}
                     {t.bien ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.bien) / maxTramo}px`, background: COLOR_BIEN }} /> : null}
                   </button>
@@ -471,7 +497,7 @@ export function PanelVisual({
 
               return (
                 <div key={f.objetivo.id} className="min-w-0">
-                  <p className="truncate text-[11px] text-white/60" title={f.objetivo.objetivo}>
+                  <p className="truncate text-[12px] text-white/60" title={f.objetivo.objetivo}>
                     <span className="font-semibold text-[#C8A96B]">{f.numero}.</span> {f.objetivo.objetivo}
                   </p>
                   <div className="relative h-7">
@@ -507,7 +533,7 @@ export function PanelVisual({
             })}
           </div>
           {sinMirar.length ? (
-            <p className="flex items-center gap-1.5 text-[11px] text-white/55">
+            <p className="flex items-center gap-1.5 text-[12px] text-white/55">
               <span className="block h-3 w-5 rounded-sm" style={{ background: rayado("rgb(var(--rmcf-ink-rgb) / .25)") }} aria-hidden />
               Tramo sombreado = el análisis no pudo mirarlo: ahí no hay acciones porque no se vieron, no porque no las hubiera.
             </p>
@@ -578,7 +604,7 @@ export function PanelVisual({
                         { orden: "minuto" },
                       )
                     }
-                    className={`rounded text-left text-[11px] text-white/55 hover:text-white hover:underline ${FOCO}`}
+                    className={`rounded text-left text-[12px] text-white/55 hover:text-white hover:underline ${FOCO}`}
                   >
                     {deNadie.length} {deNadie.length === 1 ? "acción de un objetivo de grupo no nombra" : "acciones de objetivos de grupo no nombran"} a un jugador reconocible: cuentan en su objetivo, no aquí.
                   </button>
@@ -598,7 +624,7 @@ function Bloque({ titulo, nota, children }: { titulo: string; nota?: string; chi
     <div className="min-w-0 space-y-3 border-t border-white/10 pt-4">
       <div>
         <h3 className="text-sm font-semibold text-white">{titulo}</h3>
-        {nota ? <p className="mt-0.5 text-[11px] leading-relaxed text-white/50">{nota}</p> : null}
+        {nota ? <p className="mt-0.5 text-[12px] leading-relaxed text-white/50">{nota}</p> : null}
       </div>
       {children}
     </div>
@@ -607,7 +633,7 @@ function Bloque({ titulo, nota, children }: { titulo: string; nota?: string; chi
 
 function Leyenda({ conMeta }: { conMeta: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60" aria-hidden>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/60" aria-hidden>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLOR_BIEN }} /> Correcta
       </span>
@@ -630,7 +656,7 @@ function Cifra({ valor, base, rotulo, color, nota, onClick, className = "" }: { 
   return (
     <button type="button" onClick={onClick} className={`group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left transition hover:bg-white/[0.06] sm:px-3.5 sm:py-2.5 ${FOCO} ${className}`} title="Ver los clips">
       {/* 05/12/2026 (jueces): a 390 px «CORRECTAS» y «MEJORABLES» se partían a media palabra; en el móvil van sin versales ni espaciado y sólo saltan entre palabras. */}
-      <p className="flex items-start gap-1.5 text-[11px] font-semibold normal-case leading-tight tracking-normal text-white/55 sm:uppercase sm:tracking-wider">
+      <p className="flex items-start gap-1.5 text-[12px] font-semibold normal-case leading-tight tracking-normal text-white/55 sm:uppercase sm:tracking-wider">
         {color ? <span className="mt-[3px] h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden /> : null}
         <span className="min-w-0 break-normal [overflow-wrap:normal] [hyphens:none]">{rotulo}</span>
       </p>
@@ -638,7 +664,7 @@ function Cifra({ valor, base, rotulo, color, nota, onClick, className = "" }: { 
         <span className="text-xl font-semibold sm:text-2xl">{valor}</span>
         <span className="ml-1 whitespace-nowrap text-xs text-white/55 sm:text-sm">de {base}</span>
       </p>
-      {nota ? <p className="text-[11px] leading-tight text-white/50">{nota}</p> : null}
+      {nota ? <p className="text-[12px] leading-tight text-white/50">{nota}</p> : null}
     </button>
   );
 }
@@ -658,9 +684,12 @@ function FilaBarra({
   cumple = null,
   onAbre,
   enlaces,
+  jugadores,
 }: {
   titulo: string;
   detalle?: string;
+  /** 14/12/2026 (2.ª vuelta, marketing): los jugadores del objetivo, cada uno a su ficha. */
+  jugadores?: { nombre: string; href: string }[];
   /** Enlaces junto al título (16/11/2026: la ficha del jugador; 27/11/2026: y su seguimiento). */
   enlaces?: { href: string; texto: string }[];
   acciones: AccionEntreno[];
@@ -682,13 +711,25 @@ function FilaBarra({
 
   return (
     <div className="grid min-w-0 gap-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-4">
-      <div className="flex min-w-0 items-start gap-2">
+      <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-0.5">
         <button type="button" onClick={() => onAbre(null)} className={`min-w-0 flex-1 rounded text-left ${FOCO}`} title={`${titulo}: ver sus clips`}>
           <p className="truncate text-sm text-white/90 hover:underline">{titulo}</p>
-          {detalle ? <p className="truncate text-[11px] text-white/50">{detalle}</p> : null}
+          {detalle ? <p className="truncate text-[12px] text-white/50">{detalle}</p> : null}
         </button>
+        {jugadores?.length ? (
+          <p className="basis-full text-[12px] leading-snug text-white/60">
+            {jugadores.map((j, i) => (
+              <span key={`${j.href}-${i}`}>
+                <Link href={j.href} className={`rounded underline-offset-2 hover:text-[#C8A96B] hover:underline ${FOCO}`} title={`Ficha de ${j.nombre}`}>
+                  {j.nombre}
+                </Link>
+                {i < jugadores.length - 1 ? ", " : ""}
+              </span>
+            ))}
+          </p>
+        ) : null}
         {enlaces?.map((e) => (
-          <Link key={e.href} href={e.href} className={`shrink-0 rounded px-1 text-[11px] font-semibold text-[#C8A96B] hover:underline ${FOCO}`}>
+          <Link key={e.href} href={e.href} className={`shrink-0 rounded px-1 text-[12px] font-semibold text-[#C8A96B] hover:underline ${FOCO}`}>
             {e.texto}
           </Link>
         ))}
@@ -711,7 +752,7 @@ function FilaBarra({
           </div>
           {meta ? <span className="pointer-events-none absolute -bottom-1 -top-1 w-0.5 rounded-full" style={{ left: `calc(${meta}% - 1px)`, background: "var(--rmcf-gold-ink)" }} aria-hidden title={`Meta ${meta} %`} /> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-white/65">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] tabular-nums text-white/65">
           {/* 05/12/2026 (jueces): con 0 validadas no sale ninguna cifra de la propuesta, sólo «N por revisar». */}
           {c.total ? <span className="font-semibold text-white/90">{c.pct !== null ? `${c.pct} %` : "Tendencia"}</span> : null}
           {!c.total ? null : c.correctas ? (
@@ -745,7 +786,7 @@ function FilaBarra({
 
 function Eje({ marcas, duracion }: { marcas: number[]; duracion: number }) {
   return (
-    <div className="relative h-4 border-t border-white/10 text-[11px] tabular-nums text-white/45" aria-hidden>
+    <div className="relative h-5 border-t border-white/10 text-[12px] tabular-nums text-white/60" aria-hidden>
       {marcas.map((s) => (
         <span key={s} className="absolute top-0.5 -translate-x-1/2 first:translate-x-0" style={{ left: `${(100 * s) / duracion}%` }}>
           {Math.round(s / 60)}′

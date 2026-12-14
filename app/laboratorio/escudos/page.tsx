@@ -48,6 +48,9 @@ import { jornadaDeHoy, partidosDe } from "@/lib/quiniela/modelo";
 
 type Estado = "cargando" | "listo" | "vacio" | "error";
 
+/** La lista de la última visita en este aparato, para decir al entrar qué escudos han cambiado. */
+const CLAVE_ULTIMA_LISTA = "escudos:ultima-lista";
+
 /*
 | 20/11/2026 (jueces, ronda 6): las iniciales del club para la tarjeta sin
 | escudo. «Real Zaragoza» → RZ, «SD Huesca» → SH, «Villarreal B» → VB,
@@ -228,7 +231,7 @@ export default function EscudosPage() {
   | la lista anterior y, al volver, se cuentan los escudos nuevos o cambiados.
   */
   const anterior = useRef<Map<string, string>>(new Map());
-  const [comprobacion, setComprobacion] = useState<{ hora: string; total: number; cambiados: string[] } | null>(null);
+  const [comprobacion, setComprobacion] = useState<{ hora: string; total: number; cambiados: string[]; desde: string | null } | null>(null);
 
   /* 17/11/2026 (marketing): los equipos que juegan la jornada de la quiniela. */
   const ahora = useAhora(10 * 60_000);
@@ -286,17 +289,45 @@ export default function EscudosPage() {
 
         if (cancelado) return;
 
-        if (testigo > 0) {
+        /*
+        | 14/12/2026 (marketing, 2.ª vuelta): el resultado de la comprobación sale
+        | siempre bajo el sello, también al entrar: con el botón se compara con la
+        | lista de antes; al abrir la pantalla, con la de la última visita en este
+        | aparato (localStorage). Sin referencia, no se dice que nada cambió.
+        */
+        let desde: string | null = null;
+        if (testigo === 0 && !anterior.current.size) {
+          try {
+            const guardada = JSON.parse(window.localStorage.getItem(CLAVE_ULTIMA_LISTA) ?? "null") as { cuando?: string; lista?: [string, string][] } | null;
+            if (guardada && Array.isArray(guardada.lista)) {
+              anterior.current = new Map(guardada.lista);
+              desde = typeof guardada.cuando === "string" ? guardada.cuando : null;
+            }
+          } catch {
+            /* Sin copia legible: no hay con qué comparar. */
+          }
+        }
+        {
           const cambiados = lista
             .filter((e: EscudoLiga) => anterior.current.get(e.equipo) !== e.url)
             .map((e: EscudoLiga) => e.equipo);
           const d = new Date();
+          const conReferencia = anterior.current.size > 0;
 
           setComprobacion({
             hora: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
             total: lista.length,
-            cambiados: anterior.current.size ? cambiados : [],
+            cambiados: conReferencia ? cambiados : [],
+            desde: conReferencia ? (testigo > 0 ? null : desde) : "sin-referencia",
           });
+          try {
+            window.localStorage.setItem(
+              CLAVE_ULTIMA_LISTA,
+              JSON.stringify({ cuando: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`, lista: lista.map((e: EscudoLiga) => [e.equipo, e.url]) }),
+            );
+          } catch {
+            /* Sin almacenamiento: la próxima vez no habrá referencia. */
+          }
         }
 
         anterior.current = new Map(lista.map((e: EscudoLiga) => [e.equipo, e.url]));
@@ -551,10 +582,18 @@ export default function EscudosPage() {
             {/* Lo que ha hecho el botón (17/11/2026, marketing). */}
             {comprobacion && estado === "listo" ? (
               <p role="status" className="mt-2 text-[13px] text-white/70">
-                Comprobado a las {comprobacion.hora}: {comprobacion.total} escudos ·{" "}
-                {comprobacion.cambiados.length === 0
-                  ? "ninguno ha cambiado"
-                  : `${comprobacion.cambiados.length} ${comprobacion.cambiados.length === 1 ? "nuevo o cambiado" : "nuevos o cambiados"} (${comprobacion.cambiados.join(", ")})`}
+                Comprobado a las {comprobacion.hora}: {comprobacion.total} escudos
+                {comprobacion.desde === "sin-referencia" ? null : (
+                  <>
+                    {" · "}
+                    <strong className="font-semibold text-white/90">
+                      {comprobacion.cambiados.length === 0
+                        ? "0 cambios"
+                        : `${comprobacion.cambiados.length} ${comprobacion.cambiados.length === 1 ? "nuevo o cambiado" : "nuevos o cambiados"}: ${comprobacion.cambiados.join(", ")}`}
+                    </strong>
+                    {comprobacion.desde ? ` desde tu última visita (${comprobacion.desde})` : ""}
+                  </>
+                )}
               </p>
             ) : null}
 
@@ -847,80 +886,6 @@ export default function EscudosPage() {
                                       : `No juega la J${jornada.numero} de la quiniela`}
                                   </span>
                                 ) : null}
-                                {/* 17/11/2026 (marketing): de su partido a su análisis, a un toque. */}
-                                {/* 20/11/2026 (ronda 4, marketing): a 12 px y en oro claro; y su ABP y, si es nuestro rival, el plan. */}
-                                {/* 20/11/2026 (ronda 5, marketing): el mismo menú en todo equipo de nuestro grupo (también el próximo rival, que no sale en la quiniela); los del otro grupo, sólo su ficha: no tenemos sus goles ni su ABP. */}
-                                {!esNuestro(uno.equipo) && (jornada.partidos.get(uno.equipo) || uno.equipo === proximoRival || planDe(uno.equipo)) ? (
-                                  <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0">
-                                    {/* 27/11/2026 (marketing): «Ficha» también en el menú, como en las apuestas. */}
-                                    <Link
-                                      href={`/rivals?equipo=${encodeURIComponent(uno.equipo)}`}
-                                      title={`Ficha de ${uno.equipo}`}
-                                      style={{ color: "#F7D98B" }}
-                                      className="inline-flex min-h-8 items-center text-[12px] font-bold underline underline-offset-2"
-                                    >
-                                      Ficha
-                                    </Link>
-                                    {/* 27/11/2026 (marketing, ronda 9): el color va en línea como en Ficha, ABP y Plan; con la clase, el modo día lo apagaba y parecía desactivado. */}
-                                    <span className="inline-flex" style={{ color: "#F7D98B" }}>
-                                      <BotonGolesEnVideo
-                                        equipo={uno.equipo}
-                                        title={`Goles de ${uno.equipo} en vídeo, de seguido o uno a uno`}
-                                        className="inline-flex min-h-8 items-center text-center text-[12px] font-bold underline underline-offset-2"
-                                      >
-                                        ▶ Sus goles
-                                      </BotonGolesEnVideo>
-                                    </span>
-                                    {/* 01/12/2026 (S23): ABP, Plan y Quiniela, en el móvil tras «Más»; la tarjeta ya no mide el triple. */}
-                                    <MasEnlaces>
-                                    <Link
-                                      href={`/scout-rival-abp?equipo=${encodeURIComponent(uno.equipo)}`}
-                                      title={`El balón parado de ${uno.equipo}`}
-                                      style={{ color: "#F7D98B" }}
-                                      className="inline-flex min-h-8 items-center text-[12px] font-bold underline underline-offset-2"
-                                    >
-                                      ABP
-                                    </Link>
-                                    {planDe(uno.equipo) ? (
-                                      <Link
-                                        href={planDe(uno.equipo)!}
-                                        title={`El plan de partido contra ${uno.equipo}`}
-                                        style={{ color: "#F7D98B" }}
-                                        className="inline-flex min-h-8 items-center text-[12px] font-bold underline underline-offset-2"
-                                      >
-                                        Plan
-                                      </Link>
-                                    ) : null}
-                                    {/* 27/11/2026 (marketing, ronda 11): y la quiniela de la semana, dicha con su nombre (la píldora azul ya llevaba, pero no se veía). */}
-                                    {jornada.partidos.get(uno.equipo) ? (
-                                      <Link
-                                        href="/quiniela"
-                                        title={`Quiniela de la jornada ${jornada.numero}`}
-                                        style={{ color: "#F7D98B" }}
-                                        className="inline-flex min-h-8 items-center text-[12px] font-bold underline underline-offset-2"
-                                      >
-                                        Quiniela
-                                      </Link>
-                                    ) : null}
-                                    </MasEnlaces>
-                                  </div>
-                                ) : null}
-                                {/* 10/12/2026 (marketing): los del otro grupo (sin partido en la
-                                    quiniela ni plan) llevan también «Ficha», para que todas las
-                                    tarjetas tengan su fila de enlaces. Sus goles y su ABP no los
-                                    tenemos (ronda 5): no se nombran. */}
-                                {!esNuestro(uno.equipo) && !(jornada.partidos.get(uno.equipo) || uno.equipo === proximoRival || planDe(uno.equipo)) ? (
-                                  <div className="flex flex-wrap items-center justify-center">
-                                    <Link
-                                      href={`/rivals?equipo=${encodeURIComponent(uno.equipo)}`}
-                                      title={`Ficha de ${uno.equipo}`}
-                                      style={{ color: "#F7D98B" }}
-                                      className="inline-flex min-h-8 items-center text-[12px] font-bold underline underline-offset-2"
-                                    >
-                                      Ficha
-                                    </Link>
-                                  </div>
-                                ) : null}
                                 {/* 10/12/2026 (marketing): el próximo rival, destacado y rotulado. */}
                                 {uno.equipo === proximoRival && !esNuestro(uno.equipo) ? (
                                   <span style={{ color: "#9CC3E6" }} className="-mt-1 text-[11px] font-semibold uppercase tracking-[0.1em]">
@@ -933,19 +898,59 @@ export default function EscudosPage() {
                                     Nuestro escudo
                                   </span>
                                 ) : null}
-                                {imagenes[uno.url] === "listo" ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => void copia(uno.url, uno.equipo)}
-                                    aria-live="polite"
-                                    title={`Copiar el escudo de ${uno.equipo} en PNG transparente`}
-                                    style={{ color: "#E4CE9B", borderColor: "rgba(228,206,155,0.35)" }}
-                                    className="mt-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition hover:brightness-125"
-                                  >
-                                    {copiado === uno.url ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
-                                    {copiado === uno.url ? "Copiado" : "Copiar PNG"}
-                                  </button>
-                                ) : null}
+                                {/*
+                                  14/12/2026 (marketing, 2.ª vuelta): la misma fila en las 40 tarjetas.
+                                  «Copiar PNG» manda; Ficha, Sus goles, ABP, Plan y Quiniela van en el
+                                  menú «⋮» (un toque también en el móvil). Lo que un equipo no tiene
+                                  (los del otro grupo: sin goles ni ABP; sin fila en RIVALES: sin plan)
+                                  no sale en su menú.
+                                */}
+                                <div className="mt-auto flex items-center justify-center gap-1.5">
+                                  {imagenes[uno.url] === "listo" ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void copia(uno.url, uno.equipo)}
+                                      aria-live="polite"
+                                      title={`Copiar el escudo de ${uno.equipo} en PNG transparente`}
+                                      style={{ color: "#0B0F14", background: "#E4CE9B" }}
+                                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold transition hover:brightness-110"
+                                    >
+                                      {copiado === uno.url ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+                                      {copiado === uno.url ? "Copiado" : "Copiar PNG"}
+                                    </button>
+                                  ) : null}
+                                  {!esNuestro(uno.equipo) ? (
+                                    <MenuAccesos equipo={uno.equipo}>
+                                      <Link href={`/rivals?equipo=${encodeURIComponent(uno.equipo)}`} title={`Ficha de ${uno.equipo}`} className={ITEM_MENU}>
+                                        Ficha
+                                      </Link>
+                                      {jornada.partidos.get(uno.equipo) || uno.equipo === proximoRival || planDe(uno.equipo) ? (
+                                        <>
+                                          <BotonGolesEnVideo
+                                            equipo={uno.equipo}
+                                            title={`Goles de ${uno.equipo} en vídeo, de seguido o uno a uno`}
+                                            className={ITEM_MENU}
+                                          >
+                                            ▶ Sus goles
+                                          </BotonGolesEnVideo>
+                                          <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(uno.equipo)}`} title={`El balón parado de ${uno.equipo}`} className={ITEM_MENU}>
+                                            ABP
+                                          </Link>
+                                        </>
+                                      ) : null}
+                                      {planDe(uno.equipo) ? (
+                                        <Link href={planDe(uno.equipo)!} title={`El plan de partido contra ${uno.equipo}`} className={ITEM_MENU}>
+                                          Plan de partido
+                                        </Link>
+                                      ) : null}
+                                      {jornada.partidos.get(uno.equipo) ? (
+                                        <Link href="/quiniela" title={`Quiniela de la jornada ${jornada.numero}`} className={ITEM_MENU}>
+                                          Quiniela
+                                        </Link>
+                                      ) : null}
+                                    </MenuAccesos>
+                                  ) : null}
+                                </div>
                                 {imagenes[uno.url] !== "fallo" && conFondo[uno.url] ? (
                                   <span style={{ color: "#F5B94A" }} className="text-center text-[11px]">
                                     Trae fondo
@@ -975,24 +980,51 @@ function rivalCorto(equipo: string) {
   return nombreCortoEquipo(equipo);
 }
 
+/** Cada acceso del menú «⋮»: una fila a ancho completo, a 13 px y con su altura de toque. */
+const ITEM_MENU =
+  "flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-[13px] font-semibold text-white/85 transition hover:bg-white/[0.08] hover:text-white";
+
 /**
- * 01/12/2026 (S23): los enlaces de más de cada escudo. En escritorio, en la
- * misma fila; en el móvil, plegados tras «Más».
+ * 14/12/2026 (marketing, 2.ª vuelta): los accesos de cada escudo, en un menú
+ * «⋮». Es un <details>: cerrado, lo de dentro sigue montado, así el pop-up de
+ * «Sus goles» no se cierra al plegarse el menú. Se pliega al tocar fuera y con Esc.
  */
-function MasEnlaces({ children }: { children: ReactNode }) {
+function MenuAccesos({ equipo, children }: { equipo: string; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const fuera = (e: PointerEvent) => {
+      const el = ref.current;
+      if (el?.open && e.target instanceof Node && !el.contains(e.target)) el.open = false;
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && ref.current?.open) ref.current.open = false;
+    };
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", tecla);
+
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", tecla);
+    };
+  }, []);
+
   return (
-    <>
-      <span className="hidden sm:contents">{children}</span>
-      <details className="group basis-full text-center sm:hidden">
-        <summary
-          style={{ color: "#F7D98B" }}
-          className="inline-flex min-h-8 cursor-pointer list-none items-center text-[12px] font-bold underline underline-offset-2 [&::-webkit-details-marker]:hidden"
-        >
-          <span className="group-open:hidden">Más</span>
-          <span className="hidden group-open:inline">Menos</span>
-        </summary>
-        <span className="flex flex-wrap items-center justify-center gap-x-2.5">{children}</span>
-      </details>
-    </>
+    <details ref={ref} className="relative">
+      <summary
+        aria-label={`Accesos de ${equipo}: ficha, goles, ABP y plan`}
+        title={`Ficha, goles, ABP y plan de ${equipo}`}
+        style={{ color: "#E4CE9B", borderColor: "rgba(228,206,155,0.35)" }}
+        className="inline-flex min-h-9 min-w-9 cursor-pointer list-none items-center justify-center rounded-lg border text-[16px] font-bold leading-none transition hover:brightness-125 [&::-webkit-details-marker]:hidden"
+      >
+        ⋮
+      </summary>
+      <div
+        role="menu"
+        className="absolute bottom-full right-0 z-30 mb-1 flex w-44 flex-col gap-0.5 rounded-xl border border-white/15 bg-[#11161D] p-1 shadow-[0_12px_32px_rgba(0,0,0,.5)]"
+      >
+        {children}
+      </div>
+    </details>
   );
 }

@@ -402,7 +402,10 @@ export function VistazoRival({
   fuenteDibujo = "BeSoccer",
   dibujoEsperado = "",
   rivalId = "",
+  titularesSuyos = [],
 }: {
+  /** 14/12/2026 (2.ª vuelta, fútbol): su once probable (nombres de la hoja y de Wyscout), para que «Dónde nos hacen daño» nombre a un titular. */
+  titularesSuyos?: string[];
   /** El dibujo que espera el analista tras un cambio de entrenador, dicho como el campograma (27/11/2026, ronda 11): va en «Dibujo que más repite». */
   dibujoEsperado?: string;
   /** El `ID` de la fila RIVALES, para los enlaces de cada tarjeta (`?rival=`). */
@@ -441,7 +444,7 @@ export function VistazoRival({
   | amenaza con balón (quién suma su xG, por dónde centra), la misma cuenta que
   | «Cómo nos hacen daño» del Scout colectivo y el Plan de partido.
   */
-  const amenaza = useAmenazaDelRival(equipo);
+  const amenaza = useAmenazaDelRival(equipo, [], titularesSuyos);
   const aspectos = useMemo(
     () => ordenaAspectos(aspectosConCifraPrincipal(aspectosWyscout, equipo, tablas, equipos), equipos),
     [aspectosWyscout, equipo, tablas, equipos],
@@ -534,7 +537,7 @@ export function VistazoRival({
             /* Con la referencia del grupo (30/10/2026, análisis). */
             pie={`${balanceDe(tabla)} · ${tabla.favor}-${tabla.contra} en goles${
               tabla.medianaFavor != null && tabla.medianaContra != null
-                ? ` (mediana por equipo: ${tabla.medianaFavor}-${tabla.medianaContra}; en contra, menos es mejor)`
+                ? /* 14/12/2026 (2.ª vuelta, análisis): más corto. */ ` (mediana ${tabla.medianaFavor}-${tabla.medianaContra})`
                 : ""
             }`}
           >
@@ -553,7 +556,8 @@ export function VistazoRival({
         {enEseCampo && (
           <Casilla
             titulo={enEseCampo.donde === "fuera" ? "Lejos de casa" : "En su campo"}
-            tendencia={enEseCampo.fila.jugados < Math.max(MUESTRA_TENDENCIA, 8)}
+            /* 14/12/2026 (2.ª vuelta, análisis): 8 partidos o menos, tendencia. */
+            tendencia={enEseCampo.fila.jugados <= Math.max(MUESTRA_TENDENCIA, 8)}
             pie={`${enEseCampo.fila.favor}-${enEseCampo.fila.contra} en goles · ${enEseCampo.fila.jugados} ${enEseCampo.fila.jugados === 1 ? "partido" : "partidos"}${
               /* 16/11/2026 (jueces de análisis): con menos de 8 partidos, tendencia. */
               ""
