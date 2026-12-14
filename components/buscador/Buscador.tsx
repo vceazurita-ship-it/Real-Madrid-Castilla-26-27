@@ -134,7 +134,8 @@ export function Buscador() {
         <Sidebar />
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
-          <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-5 sm:px-6 lg:px-10 xl:pr-16">
+          {/* 14/12/2026 (fútbol): a 390 px el ⋮ pisaba la cabecera de «Los 25 primeros»: margen derecho en el móvil. */}
+          <div className="mx-auto w-full max-w-[1600px] space-y-5 py-5 pl-4 pr-12 sm:px-6 lg:px-10 xl:pr-16">
             <AbpHeader area="Datos y liga" title="Buscador" lead="Pide lo que buscas con tus palabras o con filtros: jugadores y equipos de todas las ligas que hay en la app, medidos contra los de su puesto en su liga." />
             {fallo ? (
               <p className="text-sm text-white/60">{fallo}</p>
@@ -418,7 +419,9 @@ function Motor({ crudo, ligasEq }: { crudo: DatosBuscador; ligasEq: DatosLigas }
         </div>
       </div>
       <p className="text-xs text-white/45">
-        Jugadores: Wyscout de {crudo.ligas.map((l) => `${l.corto} (${l.jugadores.length})`).join(", ")}, al {new Date(crudo.generado).toLocaleDateString("es-ES")}. Equipos: los «Team Stats» de Wyscout de {ligasEq.ligas.map((l) => l.corto).join(", ")}. Cada uno se mide contra los de su puesto (o su liga) con 450′ o más; «ajustar por liga» multiplica por el nivel de la liga (élite 1; Primera RFEF 0,72).
+        Jugadores: Wyscout de {crudo.ligas.map((l) => `${l.corto} (${l.jugadores.length})`).join(", ")}, al {new Date(crudo.generado).toLocaleDateString("es-ES")}. Equipos: los «Team Stats» de Wyscout de {ligasEq.ligas.map((l) => l.corto).join(", ")}.
+        {ligasEq.ligas.some((l) => l.slug === "primera-rfef-g1") && !crudo.ligas.some((l) => l.slug === "primera-rfef-g1") ? " De Primera RFEF, los equipos de los dos grupos y los jugadores sólo del nuestro (G2): del G1 no se descargan jugadores." : ""}{" "}
+        Cada uno se mide contra los de su puesto (o su liga) con 450′ o más; «ajustar por liga» multiplica por el nivel de la liga (élite 1; Primera RFEF 0,72).
       </p>
 
       <Hoja titulo={`Mi lista (${guardados.length})`} abierta={listaAbierta} cierra={cierraLista} ancho="max-w-2xl">
@@ -805,7 +808,7 @@ function enlacesDe(j: Jugador): Enlace[] {
   /* 11/12/2026 (jueces, tercera ronda): con el jugador ya elegido (/scout-liga lee ?jugador= y ?equipo= y abre su ficha). */
   if (j.liga.startsWith("primera-rfef")) out.push({ href: `/scout-liga?${new URLSearchParams({ jugador: j.nombre, equipo: j.equipo }).toString()}`, texto: "Su ficha en Scout de la liga", titulo: `${j.nombre} en el Scout de la liga (Primera RFEF)`, icono: <ExternalLink size={12} aria-hidden /> });
   /* Fuera de Primera RFEF, su liga frente a la nuestra (la ficha nunca acaba sin salida). */
-  else if (!nuestro) out.push({ href: "/comparativa-ligas", texto: `${j.ligaCorto} frente a la nuestra`, titulo: `Comparativa de ligas: ${j.ligaCorto} y Primera RFEF`, icono: <BarChart3 size={12} aria-hidden /> });
+  else if (!nuestro) out.push({ href: `/comparativa-ligas?${new URLSearchParams({ liga: j.liga, equipo: j.equipo }).toString()}`, texto: `${j.ligaCorto} frente a la nuestra`, titulo: `Comparativa de ligas: ${j.ligaCorto} y Primera RFEF`, icono: <BarChart3 size={12} aria-hidden /> });
   /* Su equipo en el Scout de equipos de la liga, ya elegido (/scout-liga-equipos lee ?equipo=). */
   if (j.liga.startsWith("primera-rfef") && !esCastilla(j.equipo)) out.push({ href: `/scout-liga-equipos?${new URLSearchParams({ equipo: j.equipo }).toString()}`, texto: `${j.equipo} en la liga`, titulo: `${j.equipo} en Scout de la liga · equipos`, icono: <BarChart3 size={12} aria-hidden /> });
   return out;
@@ -828,6 +831,9 @@ function enlacesEquipo(r: ResultadoEquipo): Enlace[] {
   if (r.liga.startsWith("primera-rfef")) out.push({ href: `/scout-liga-equipos?${q}`, texto: "Scout de la liga", titulo: `${r.nombre} en Scout de la liga · equipos`, icono: <BarChart3 size={12} aria-hidden /> });
   return out;
 }
+
+/** El porcentaje y el por 90 del que sale (para «13 de 17»). */
+const BASE_DEL_PCT: Record<string, string> = { aereosPct: "aereos", duelosDefPct: "duelosDef", pasesPct: "pases", progresivosPct: "progresivos", largosPct: "largos", centrosPct: "centros", regatesPct: "regates", remPuerta: "remates" };
 
 /** Con menos de estos comparables en su puesto y liga, el percentil se lee como tendencia. */
 const BASE_CORTA = 25;
@@ -1008,7 +1014,7 @@ function Jugadores({ res, porIndice, pedido, sel, setSel, cuantos, verMas, taman
             {/* 05/12/2026 (expertos): las marcas van en la fila de cada uno; aquí sólo qué significan, y la cifra de la derecha es el índice (antes, «índice» repetido en cada fila). */}
             <p className="[overflow-wrap:anywhere]">
               A la derecha, el índice (0-100){orden.k !== "indice" ? " y, debajo, lo que ordena" : ""}. En la fila: <b className="font-semibold text-white/70">tendencia</b>, menos de la mitad de los minutos del que más lleva en su liga;{" "}
-              <b className="font-semibold text-white/70">«N en su liga»</b>, menos de {BASE_CORTA} comparables (percentil orientativo)
+              <b className="font-semibold text-white/70">«n» y una cifra</b> (borde a rayas), cuántos comparables tiene en su puesto y su liga cuando son menos de {BASE_CORTA}: percentil orientativo
               {pedido.ajusteLiga ? <>; <b className="font-semibold text-white/70">×N</b>, el peso de su liga en el índice</> : null}.
             </p>
             {basesCortas(lista, tamano).map((t) => (
@@ -1112,8 +1118,8 @@ function MarcasFila({ r, corta, base, factor }: { r: Resultado; corta: boolean; 
     <>
       <Tendencia min={r.j.min} corta={corta} />
       {base > 0 && base < BASE_CORTA && (
-        <span className={chip} title={`Percentil sobre ${base} comparables de su puesto en su liga (menos de ${BASE_CORTA}): orientativo`}>
-          {base} en su liga
+        <span className={`${chip} border-dashed`} title={`Percentil sobre ${base} comparables de su puesto en su liga (menos de ${BASE_CORTA}): orientativo`}>
+          n {base}
         </span>
       )}
       {/* 11/12/2026 (marketing): el «×0,98» del ajuste por liga sale en la ficha y en la cabecera, no en cada fila. */}
@@ -1136,17 +1142,14 @@ function FilaJugador({ r, i, on, onClick, corta, comparar, dato, acciones, base 
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-1.5 leading-5">
             {/* El nombre manda (revisión 04/12: en el móvil salía «Ro…»): el equipo baja a su propia línea en estrecho. */}
-            <span className="min-w-0 max-w-[75%] shrink-0 truncate text-sm font-semibold text-white sm:max-w-[55%]">{r.j.nombre}</span>
-            <span className="shrink-0 rounded-full px-1.5 text-[10px] font-medium leading-4" style={{ background: `color-mix(in srgb, ${colorLiga(r.j.liga)} 20%, transparent)`, color: colorLiga(r.j.liga) }}>
+            <span className="min-w-0 max-w-[80%] shrink-0 truncate text-sm font-semibold text-white">{r.j.nombre}</span>
+            <span className="shrink-0 rounded-full px-1.5 text-[11px] font-medium leading-4" style={{ background: `color-mix(in srgb, ${colorLiga(r.j.liga)} 20%, transparent)`, color: colorLiga(r.j.liga) }}>
               {r.j.ligaCorto}
             </span>
-            <span className="hidden min-w-0 truncate text-[11px] text-white/50 sm:inline">
-              {r.j.equipo} · {r.j.edad ?? "?"} a · {r.j.min}′
-            </span>
-            <span className="hidden shrink-0 items-center gap-1 sm:inline-flex">{marcasFila}</span>
           </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] leading-4 text-white/50 sm:hidden">
-            <span className="min-w-0 truncate">
+          {/* 14/12/2026 (marketing: «Real Ma…», «Sevilla · 24 a · 62…»): club, edad y minutos en su propia línea también en escritorio. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] leading-4 text-white/55">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {r.j.equipo} · {r.j.edad ?? "?"} a · {r.j.min}′
             </span>
             {marcasFila}
@@ -1157,7 +1160,7 @@ function FilaJugador({ r, i, on, onClick, corta, comparar, dato, acciones, base 
               {r.bloques.map((b, k) => (
                 <span key={b.k} className="flex min-w-0 items-center gap-1" style={{ flex: `${perfil[k]?.peso ?? 0.3} 1 0` }} title={`${b.nombre}: ${b.p == null ? "sin dato" : `percentil ${Math.round(b.p)}`}`}>
                   <span aria-hidden className="h-1 min-w-[10px] flex-1 rounded-full" style={{ background: b.p == null ? "rgb(var(--rmcf-ink-rgb) / .08)" : `linear-gradient(90deg, ${COLOR_BLOQUE[k]} ${b.p}%, rgb(var(--rmcf-ink-rgb) / .08) ${b.p}%)` }} />
-                  <span className="shrink-0 text-[10px] font-semibold tabular-nums text-white/70">
+                  <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/70">
                     <span className="sr-only">{b.nombre} </span>
                     {cifra(b.p)}
                   </span>
@@ -1256,7 +1259,23 @@ function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuest
   const cunas: CunaPercentil[] = claves.map((k) => {
     const m = META.get(k)!;
     const v = r.j.v[k];
-    return { nombre: m.corto, valor: v == null ? "—" : `${num(v, m.dec)}${m.pct ? " %" : ""}`, percentil: Math.round(r.pcts[k] ?? 0), lado: m.lado, ayuda: m.nombre, clave: k };
+    /* 14/12/2026 (marketing: «Acc. def.», «Intercep.»): el nombre entero, sin abreviaturas. */
+    return { nombre: m.nombre, valor: v == null ? "—" : `${num(v, m.dec)}${m.pct ? " %" : ""}`, percentil: Math.round(r.pcts[k] ?? 0), lado: m.lado, ayuda: m.nombre, clave: k };
+  });
+  /*
+  | 14/12/2026 (fútbol, tercera vez que se pide): cada porcentaje con los intentos
+  | de los que sale. Wyscout da el por 90 y el %, así que los intentos son el por 90
+  | por sus minutos / 90 y los buenos, ese total por el %. Sin el por 90, sólo la cifra.
+  */
+  const basesPct = claves.flatMap((k) => {
+    const de = BASE_DEL_PCT[k];
+    const m = META.get(k);
+    const pct = r.j.v[k];
+    const p90 = de ? r.j.v[de] : null;
+    if (!de || !m || pct == null || p90 == null || !r.j.min) return [];
+    const total = Math.round((p90 * r.j.min) / 90);
+    if (total <= 0) return [];
+    return [{ k, nombre: m.nombre, pct, buenos: Math.round((total * pct) / 100), total, p: Math.round(r.pcts[k] ?? 0) }];
   });
   const otro = compara && primero.j.id !== r.j.id ? primero : null;
   const delCastilla = conCastilla && nuestro && nuestro.j.id !== r.j.id ? nuestro : null;
@@ -1386,7 +1405,7 @@ function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuest
           {r.j.nombre}
         </b>{" "}
         {/* 11/12/2026 (análisis y fútbol: «sale pegado y roto»): dos frases y la base una sola vez. */}
-        · cuñas y cifras: su dato y su percentil. Base: {r.j.min}′{base > 0 ? ` · ${base} comparables en ${r.j.ligaCorto}` : ""}{base > 0 && base < BASE_CORTA ? " (tendencia)" : ""}
+        · radiografía: su dato y su percentil (P98 = mejor que el 98 % de los de su puesto en su liga). Base: {r.j.min}′{base > 0 ? ` · ${base} comparables en ${r.j.ligaCorto}` : ""}{base > 0 && base < BASE_CORTA ? " (tendencia)" : ""}
         {superpuestos.map((s) => (
           <span key={s.nombre}>
             {" · "}
@@ -1399,6 +1418,15 @@ function FichaJugador({ r, todos, primero, setSel, pedido, tamano, puesto, nuest
         .
       </p>
       <RadiografiaPercentiles cunas={cunas} acento={color} centro={r.j.nombre.split(" ").slice(-1)[0]} compacta superpuestos={superpuestos.length ? superpuestos : undefined} />
+      {basesPct.length > 0 && (
+        <ul className="mt-1 grid gap-x-4 gap-y-0.5 text-[12px] text-white/70 sm:grid-cols-2" aria-label="Los porcentajes, con los intentos de los que salen">
+          {basesPct.map((b) => (
+            <li key={b.k} className="tabular-nums">
+              <span className="text-white/85">{b.nombre}</span> · {num(b.pct, 1)} % · <b className="font-semibold text-white">{b.buenos} de {b.total}</b> · P{b.p}
+            </li>
+          ))}
+        </ul>
+      )}
       {delCastilla && <p className="mt-1 text-[11px] text-white/45">Cada uno, en percentil contra su propia liga: compara perfiles, no niveles.</p>}
       <Glosario claves={claves} />
       {gemelos.length > 0 && (

@@ -51,6 +51,7 @@ import { Copy, Monitor, Plus, Trash2 } from "lucide-react";
 import { chipInk } from "@/lib/theme";
 import { useTextosExplicativos } from "@/components/ui/textos-analisis";
 import { porqueDe } from "@/lib/abp/semana-revision";
+import { criterioDe } from "@/lib/abp/criterios";
 import { corrigeErratas } from "@/lib/textos/erratas";
 
 import {
@@ -343,6 +344,7 @@ function TrabajoCard({
   onClick,
   onDuplicar,
   onBorrar,
+  onAceptaCriterio,
 }: {
   dia: DiaKey;
   trabajo: Trabajo;
@@ -351,6 +353,8 @@ function TrabajoCard({
   onClick: () => void;
   onDuplicar: () => void;
   onBorrar: () => void;
+  /** 14/12/2026 (marketing): poner el criterio propuesto sin abrir la tarea. Opcional. */
+  onAceptaCriterio?: (criterio: string) => void;
 }) {
   const franja = franjaDeLados(ladosDe(trabajo));
   /*
@@ -430,6 +434,26 @@ function TrabajoCard({
           </button>
         )}
 
+        {/*
+          14/12/2026 (marketing): el criterio propuesto (el mismo que sugiere el
+          editor de la tarea), aceptado con un toque; el texto entero, en el title.
+        */}
+        {detalle && onAceptaCriterio && !trabajo.objetivo?.trim() && (() => {
+          const sugerido = criterioDe(trabajo.aspectos, ladosDe(trabajo), trabajo.medio);
+
+          return sugerido ? (
+            <button
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => onAceptaCriterio(sugerido)}
+              title={`Criterio de éxito propuesto: «${sugerido}»`}
+              className="mt-1 ml-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20 max-sm:min-h-9"
+            >
+              Aceptar criterio propuesto
+            </button>
+          ) : null;
+        })()}
+
 {/*
         | Duplicar y quitar. Van en su propia fila y no encima de la ficha:
         | flotando abajo a la derecha tapaban el final de la nota, que es donde
@@ -485,6 +509,7 @@ function DiaColumna({
   onAnadir,
   onDuplicar,
   onBorrar,
+  onAceptaCriterio,
 }: {
   dia: DiaKey;
   plan: PlanDia;
@@ -501,6 +526,7 @@ function DiaColumna({
   onAnadir: () => void;
   onDuplicar: (trabajo: Trabajo) => void;
   onBorrar: (trabajo: Trabajo) => void;
+  onAceptaCriterio?: (trabajo: Trabajo, criterio: string) => void;
 }) {
   const info = DIAS.find((item) => item.key === dia);
 
@@ -641,6 +667,7 @@ function DiaColumna({
             onClick={() => onAbrir(trabajo)}
             onDuplicar={() => onDuplicar(trabajo)}
             onBorrar={() => onBorrar(trabajo)}
+            onAceptaCriterio={onAceptaCriterio ? (criterio) => onAceptaCriterio(trabajo, criterio) : undefined}
           />
         ))}
 
@@ -723,6 +750,7 @@ export function SemanaGrid({
   onMover,
   onDuplicar,
   onBorrar,
+  onAceptaCriterio,
   plegarVaciosMovil = false,
 }: {
   /**
@@ -766,6 +794,8 @@ export function SemanaGrid({
   ) => void;
   onDuplicar: (dia: DiaKey, trabajo: Trabajo) => void;
   onBorrar: (dia: DiaKey, trabajo: Trabajo) => void;
+  /** 14/12/2026 (marketing): «Aceptar criterio propuesto» en la ficha. Opcional: sin él no sale. */
+  onAceptaCriterio?: (dia: DiaKey, trabajo: Trabajo, criterio: string) => void;
 }) {
   /* Lo que se está arrastrando, sólo para pintar el fantasma. */
   const [arrastrando, setArrastrando] = useState<Trabajo | null>(null);
@@ -902,6 +932,7 @@ export function SemanaGrid({
               onAnadir={() => onAnadir(clave)}
               onDuplicar={(trabajo) => onDuplicar(clave, trabajo)}
               onBorrar={(trabajo) => onBorrar(clave, trabajo)}
+              onAceptaCriterio={onAceptaCriterio ? (trabajo, criterio) => onAceptaCriterio(clave, trabajo, criterio) : undefined}
             />
             </div>
             </Fragment>

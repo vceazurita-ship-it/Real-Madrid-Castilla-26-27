@@ -14,7 +14,7 @@
 import { useEffect, useState } from "react";
 import { Hourglass } from "lucide-react";
 
-import { textoPendiente, type FuenteDatos, type FuentesAlDia } from "@/lib/fuentes-al-dia";
+import { NOMBRE_FUENTE_DATOS, nombrePartido, textoPendiente, type FuenteDatos, type FuentesAlDia } from "@/lib/fuentes-al-dia";
 
 let enVuelo: Promise<FuentesAlDia | null> | null = null;
 let leido: { en: number; valor: FuentesAlDia | null } | null = null;
@@ -52,10 +52,55 @@ export function useFuentesAlDia() {
  * La línea. `fuente`: sólo lo que falta de esa fuente (en un bloque de
  * Wyscout, «wyscout»); sin ella, cualquiera de las dos.
  */
-export function PendienteFuente({ fuente, className = "" }: { fuente?: FuenteDatos; className?: string }) {
+export function PendienteFuente({
+  fuente,
+  className = "",
+  comoSello = false,
+  enPositivo = false,
+}: {
+  fuente?: FuenteDatos;
+  className?: string;
+  comoSello?: boolean;
+  /**
+   * 14/12/2026 (jueces de Plantilla): una línea gris que dice hasta dónde
+   * llega la fuente que se está viendo, en positivo y sin nombrar la otra:
+   * «Datos de Wyscout hasta J16 · Real Zaragoza (12/12)» o, si esa fuente aún
+   * no tiene el último partido, «Datos de Opta hasta el 7/12». Necesita `fuente`.
+   */
+  enPositivo?: boolean;
+}) {
   const f = useFuentesAlDia();
+  if (enPositivo && fuente) {
+    if (!f?.ultimo) return null;
+    const alDia = !f.pendientes.includes(fuente);
+    const hasta = alDia ? nombrePartido(f.ultimo) : f.hasta[fuente] ? `el ${fechaDia(f.hasta[fuente])}` : "";
+    if (!hasta) return null;
+    return (
+      <p className={`min-w-0 text-[12px] leading-snug text-white/55 ${className}`} role="note" data-export-hide>
+        Datos de {NOMBRE_FUENTE_DATOS[fuente]} hasta {hasta}
+      </p>
+    );
+  }
   const texto = textoPendiente(f, fuente);
   if (!texto) return null;
+  /*
+  | 14/12/2026 (jueces, visual): en las áreas de Opta de Análisis de datos la
+  | franja ámbar era lo primero que se leía. `comoSello`: una línea gris que
+  | dice hasta dónde llega cada fuente («Opta, hasta el 7/12 · la J16 · Real
+  | Zaragoza (12/12), ya con Wyscout»), sin la palabra «pendiente».
+  */
+  if (comoSello && f?.ultimo) {
+    const tienen = (["opta", "wyscout"] as FuenteDatos[]).filter((x) => !f.pendientes.includes(x));
+    const partes = f.pendientes
+      .filter((x) => !fuente || x === fuente)
+      .map((x) => `${NOMBRE_FUENTE_DATOS[x]}, ${f.hasta[x] ? `hasta el ${fechaDia(f.hasta[x])}` : "sin este partido"}`);
+    return (
+      <p className={`min-w-0 text-[11px] leading-snug text-white/50 ${className}`} role="note" data-export-hide>
+        {partes.join(" · ")}
+        {tienen.length ? ` · ${nombrePartido(f.ultimo)}, ya con ${tienen.map((x) => NOMBRE_FUENTE_DATOS[x]).join(" y ")}` : ""}
+      </p>
+    );
+  }
   return (
     <p
       className={`flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-2.5 py-1.5 text-[12px] leading-snug text-amber-200/90 ${className}`}
@@ -66,4 +111,11 @@ export function PendienteFuente({ fuente, className = "" }: { fuente?: FuenteDat
       <span className="min-w-0">{texto}</span>
     </p>
   );
+}
+
+/** «7/12». */
+function fechaDia(f: string | null) {
+  if (!f) return "";
+  const [, m, d] = f.slice(0, 10).split("-");
+  return d && m ? `${Number(d)}/${Number(m)}` : f;
 }

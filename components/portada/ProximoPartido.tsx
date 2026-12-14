@@ -753,6 +753,8 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
                 .filter((atajo) => !yaHoy.has(modulo(atajo.href)) && !enBotones.has(modulo(atajo.href)))
                 /* 20/11/2026 (ronda 4, fútbol): con el ABP del día ya arriba, el microciclo de ABP no compite con él. */
                 .filter((atajo) => !(yaHoy.has("/abp-pizarra") && modulo(atajo.href) === "/abp-microciclo"))
+                /* 14/12/2026 (fútbol): con los vídeos del rival en su tarjeta, «Su balón parado» ya está allí (dos botones con el mismo nombre). */
+                .filter((atajo) => !(videosEnPanel && modulo(atajo.href) === "/scout-rival-abp"))
                 /* Y en el orden de la semana (MD-4 → MD): lo que se prepara antes, antes. */
                 .sort((a, b) => (ORDEN_MD[modulo(a.href)] ?? 9) - (ORDEN_MD[modulo(b.href)] ?? 9))
             : [];
@@ -803,9 +805,16 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
               {deHoy.length + delRival.length > 0 &&
                 fila(
                   hoyToca && deHoy.length > 0 ? (
-                    <>
-                      Preparar el partido · <span style={{ color: "var(--rmcf-gold-ink)" }}>lo de hoy ({hoyToca.rotulo}), primero</span>
-                    </>
+                    /* 14/12/2026 (fútbol): en MD+1 y MD+2 lo de hoy es corregir la semana con el post, no preparar. */
+                    hoyToca.rotulo.startsWith("MD+") && anterior ? (
+                      <>
+                        Corregir la semana · <span style={{ color: "var(--rmcf-gold-ink)" }}>post del {anterior.rival} ({hoyToca.rotulo})</span>
+                      </>
+                    ) : (
+                      <>
+                        Preparar el partido · <span style={{ color: "var(--rmcf-gold-ink)" }}>lo de hoy ({hoyToca.rotulo}), primero</span>
+                      </>
+                    )
                   ) : (
                     "Preparar el partido"
                   ),
@@ -962,7 +971,8 @@ function Racha({ ultimos, cargando, ultimo }: { ultimos: PartidoNuestro[]; carga
         <span className="text-[12px] font-semibold uppercase tracking-[0.18em] text-white/60">
           Castilla · últimos {ultimos.length || 5}
           {/* 27/11/2026 (jueces): la misma leyenda que la ficha del rival. */}
-          <span className="ml-1.5 font-medium normal-case tracking-normal text-white/60">· el más reciente, a la derecha · C en casa, F fuera · toca uno para su análisis</span>
+          {/* 14/12/2026 (análisis y marketing): leyenda corta; «toca uno», al pasar el ratón. */}
+          <span className="ml-1.5 font-medium normal-case tracking-normal text-white/60" title="C en casa, F fuera · toca uno para su análisis">· ← antiguo · reciente →</span>
         </span>
         <Link
           href="/collective_history"

@@ -72,7 +72,7 @@ const m = (id: string, nombre: string, col: string, grupo: GrupoMetrica, mejor: 
 /** Por partido salvo que diga otra cosa. El orden es el de la pantalla. */
 export const METRICAS: readonly Metrica[] = [
   m("goles", "Goles", "Goles", "ataque", "alto", 2, "Goles marcados por partido"),
-  m("xg", "xG", "xG", "ataque", "alto", 2, "Goles esperados a favor por partido"),
+  m("xg", "Goles esperados (xG)", "xG", "ataque", "alto", 2, "Goles esperados a favor por partido"),
   m("tiros", "Tiros", "Tiros", "ataque", "alto", 1, "Remates por partido"),
   m("tirosPct", "% de tiros a puerta", "Tiros %", "ataque", "alto", 1, "Porcentaje de remates entre los tres palos", { unidad: "%" }),
   m("xgTiro", "xG por tiro", "xG", "ataque", "alto", 3, "Calidad media de cada remate (xG ÷ tiros)", { divisor: "Tiros" }),
@@ -91,7 +91,7 @@ export const METRICAS: readonly Metrica[] = [
   m("longitudPase", "Longitud del pase", "Longitud media pases", "balon", null, 1, "Metros medios de cada pase", { unidad: "m" }),
   m("centros", "Centros", "Centros", "balon", null, 1, "Centros por partido"),
 
-  m("intensidad", "Intensidad de paso", "Intensidad de paso", "presion", null, 2, "Pases por minuto de posesión: ritmo de circulación"),
+  m("intensidad", "Ritmo de pase (pases/min)", "Intensidad de paso", "presion", null, 1, "Pases por minuto de posesión: ritmo de circulación (Wyscout lo llama «intensidad de paso»)"),
   m("ppda", "PPDA", "PPDA", "presion", "bajo", 2, "Pases que se le dejan dar al rival por acción defensiva: cuanto más bajo, más presión"),
   m("recAltas", "Recuperaciones altas", "Balones recuperados · altos", "presion", "alto", 1, "Balones recuperados en campo rival"),
   /* 30/11/2026: estilo y no rendimiento. Quien tiene el balón recupera menos: el Castilla sale P0-P5 en todas las ligas (también en la suya) por eso, no porque Wyscout cuente distinto. */
@@ -223,9 +223,15 @@ export function puestoEn(liga: Liga, i: number, valor: number, mejor: Metrica["m
   return { puesto: delante + 1, de: otros.length + 1 };
 }
 
+/*
+| 14/12/2026 (jueces, visual): un decimal, como en el resto de la app («1,1»,
+| «11,6»), y dos sólo por debajo de 1 («0,10»). Antes «1,07 · 11,55».
+*/
+const decimalesDe = (x: number, dec: number) => (dec <= 1 ? dec : Math.abs(x) < 1 ? 2 : 1);
+
 export const formatea = (x: number | null | undefined, dec: number, unidad?: string) =>
   typeof x === "number" && Number.isFinite(x)
-    ? `${x.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec })}${unidad === "%" ? " %" : unidad ? ` ${unidad}` : ""}`
+    ? `${x.toLocaleString("es-ES", { minimumFractionDigits: decimalesDe(x, dec), maximumFractionDigits: decimalesDe(x, dec) })}${unidad === "%" ? " %" : unidad ? ` ${unidad}` : ""}`
     : "—";
 
 export type EquipoEn = { equipo: EquipoLiga; liga: Liga };

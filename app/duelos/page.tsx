@@ -847,7 +847,20 @@ export default function DuelosPage() {
                   /* QUÉ HACEMOS (16/11/2026, jueces): los tres duelos con más diferencia (sin los de pocos minutos), con su consigna. */
                   const fuerza = (d: ResultadoDuelo) => Math.max(Math.abs(d.conBalon ?? 0), Math.abs(d.sinBalon ?? 0));
                   /* Uno que buscamos y dos que vigilamos (16/11/2026, ronda 17): si no, la charla sólo habla de defender. */
-                  const validos = duelos.filter((d) => clavesPintadas.has(d.def.clave) && !tendencias.has(d.def.clave) && fuerza(d) >= UMBRAL_DUELO);
+                  /*
+                  | 14/12/2026 (jueces de fútbol): con «fuerza ≥ 10» entraba un duelo que se
+                  | pierde CON balón (−27) y con 225′, que no es ni «buscar» ni «vigilar» y
+                  | que el Plan no cuenta: salía «el que decide, como en el Plan» siendo
+                  | otro. Ahora, la misma regla que useDuelosClave: 450′ o más en los dos
+                  | lados y a favor con nuestro balón o en contra con el suyo.
+                  */
+                  const validos = duelos.filter(
+                    (d) =>
+                      clavesPintadas.has(d.def.clave) &&
+                      !tendencias.has(d.def.clave) &&
+                      fiable(d) &&
+                      ((d.conBalon ?? 0) >= UMBRAL_DUELO || (d.sinBalon ?? 0) <= -UMBRAL_DUELO),
+                  );
                   const buscamos = validos.filter((d) => (d.conBalon ?? 0) >= UMBRAL_DUELO).sort((a, b) => (b.conBalon ?? 0) - (a.conBalon ?? 0))[0];
                   const vigilamos = validos
                     .filter((d) => d !== buscamos && (d.sinBalon ?? 0) <= -UMBRAL_DUELO)

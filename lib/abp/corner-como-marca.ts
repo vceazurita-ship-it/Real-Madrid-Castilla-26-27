@@ -127,7 +127,26 @@ export function pesaSegunda(eq: ComoMarca, liga: ComoMarca | null): boolean {
   const r = reparto(eq);
   if (eq.grupos.segunda.remates < 3 || r.segunda == null) return false;
   const ligaSeg = liga ? reparto(liga).segunda : null;
-  return eq.grupos.segunda.remates >= eq.grupos.primer.remates || (ligaSeg != null && r.segunda > ligaSeg);
+  /* 14/12/2026 (jueces de fútbol): con la liga a mano manda la liga. Con 45 % frente a 49 % decía «pesa» porque remataba más en la segunda que al primer toque. */
+  if (ligaSeg != null) return r.segunda > ligaSeg;
+  return eq.grupos.segunda.remates >= eq.grupos.primer.remates;
+}
+
+/**
+ * El tipo de saque que más le separa de la liga (14/12/2026, jueces de fútbol):
+ * el grupo con más parte de sus remates por encima de la de la liga (5 puntos o
+ * más y al menos 3 remates). `null` si ninguno se despega.
+ */
+export function suArma(eq: ComoMarca, liga: ComoMarca | null): { grupo: GrupoCorner; parte: number; ligaParte: number } | null {
+  if (!liga) return null;
+  const r = reparto(eq);
+  const l = reparto(liga);
+  const candidatos = (["primer", "segunda", "corto"] as GrupoCorner[])
+    .map((g) => ({ grupo: g, parte: r[g], ligaParte: l[g] }))
+    .filter((c): c is { grupo: GrupoCorner; parte: number; ligaParte: number } => c.parte != null && c.ligaParte != null)
+    .filter((c) => eq.grupos[c.grupo].remates >= 3 && c.parte - c.ligaParte >= 0.05)
+    .sort((a, b) => b.parte - b.ligaParte - (a.parte - a.ligaParte));
+  return candidatos[0] ?? null;
 }
 
 /** Quién remata los rechaces, de más a menos. */

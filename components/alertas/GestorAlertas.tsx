@@ -952,7 +952,61 @@ function SemanaDeAlertas({
         )}
       </p>
       {/* 06/12/2026 (marketing y fútbol, segunda vuelta): los días sin avisos, juntos en UNA línea, no columnas vacías; el ancho, para los que tienen. */}
-      {vaciosTexto ? <p className="mb-2 text-[12.5px] leading-snug text-white/60">{`Sin avisos: ${vaciosTexto}`}</p> : null}
+      {/*
+      | 14/12/2026 (análisis y marketing): la semana de un vistazo, MD-6 … MD,
+      | con un punto por correo (relleno si sale, hueco si está silenciado).
+      | Sustituye a la frase «Sin avisos: …», que queda para el lector de pantalla.
+      */}
+      <ol className="mb-3 grid grid-cols-7 gap-1" aria-label={vaciosTexto ? `Sin avisos: ${vaciosTexto}` : "La semana del partido"}>
+        {semana.map((d) => {
+          const del = delPartido.filter((a) => diasDe(a) === d);
+          const f = fechaDe(d);
+          const esPartido = d === 0;
+          const esHoy = f && hoyClave ? clave(f) === hoyClave : false;
+          return (
+            <li key={d} className="min-w-0">
+              <button
+                type="button"
+                disabled={!del.length}
+                onClick={() => del[0] && abrir(del[0])}
+                title={`${esPartido ? "MD" : `MD-${d}`}${f ? ` · ${dia(f)}` : ""} · ${del.length ? del.map((a) => `${nombre(a)}${a.activa ? "" : " (silenciada)"}`).join(", ") : "sin avisos"}`}
+                className={`flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-1.5 text-center transition ${
+                  esPartido ? "border-[#C8A96B]/60 bg-[#C8A96B]/10" : del.length ? "border-white/20 bg-white/[0.04] hover:border-white/40" : "border-white/[0.08]"
+                } ${esHoy ? "ring-2 ring-white/60" : ""}`}
+              >
+                <span className={`text-[11px] font-bold uppercase leading-none tracking-[0.04em] ${esPartido ? "text-[#C8A96B]" : "text-white/70"}`}>{esPartido ? "MD" : `MD-${d}`}</span>
+                <span className="text-[11px] leading-none text-white/60">{f ? f.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "") : ""}</span>
+                <span className="flex min-h-2.5 flex-wrap items-center justify-center gap-0.5" aria-hidden>
+                  {del.map((a) => (
+                    <span key={a.id} className={`inline-block h-2.5 w-2.5 rounded-full ${a.activa ? "bg-[#C8A96B]" : "border border-[#C8A96B]"}`} />
+                  ))}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="-mt-1.5 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-[#C8A96B]" aria-hidden /> sale</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full border border-[#C8A96B]" aria-hidden /> silenciada</span>
+        <span>· toca un día para ir a su tarjeta</span>
+      </p>
+      {/* 14/12/2026 (los tres jueces): lo que completan estos correos, con el rival ya elegido. */}
+      {nuestro ? (
+        <nav aria-label="Preparar este partido" className="mb-3 flex flex-wrap items-center gap-1.5">
+          {[
+            { href: `/rivals?equipo=${encodeURIComponent(nuestro.rival)}`, texto: `Ficha del ${nuestro.rival}` },
+            { href: "/match-preparation", texto: nuestro.jornada ? `Plan de partido J${nuestro.jornada}` : "Plan de partido" },
+            { href: "/microcycles?informe=previa", texto: "Informe previa" },
+            { href: "/", texto: "Mis tareas" },
+          ].map((e) => (
+            <Link key={e.href} href={e.href} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 text-[12.5px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white">
+              {e.texto}
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {/* 20/11/2026 (ronda 7, análisis y marketing): los días con avisos, el doble de anchos (las horas se partían, «06:1 / 5»). */}
       <ol
         className="grid grid-cols-1 items-start gap-1.5 @3xl:[grid-template-columns:var(--columnas)]"

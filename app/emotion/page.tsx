@@ -434,8 +434,10 @@ export default function EmotionPage() {
        media» parecía contradecir el 7,1 del once. */
     const mediaOnce = todos.reduce((acc, p) => acc + average(p), 0) / todos.length;
 
-    return `Más bajos del once: ${lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista.at(-1)}` : lista[0]} · a trabajar: ${flojo.axis.corto.toLowerCase()} (${coma(flojo.v)} de media en ${flojo.axis.corto.toLowerCase()}; la media del once, ${coma(mediaOnce)}, con los ${todos.length} titulares valorados).`;
-  }, [groups, getPlayer, plantilla]);
+    /* 14/12/2026 (análisis): con la valoración caducada, la frase va en pasado
+       y con su fecha; no se presenta como una orden de hoy. */
+    return `${caducada && fechaCorta ? `El ${fechaCorta}, más bajos del once` : "Más bajos del once"}: ${lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista.at(-1)}` : lista[0]} · ${caducada ? "eje más bajo" : "a trabajar"}: ${flojo.axis.corto.toLowerCase()} (${coma(flojo.v)} de media en ${flojo.axis.corto.toLowerCase()}; la media del once, ${coma(mediaOnce)}, con los ${todos.length} titulares valorados).`;
+  }, [groups, getPlayer, plantilla, caducada, fechaCorta]);
 
   const setGroup = useCallback((key: GroupKey, value: string[]) => {
     setGroups((prev) => ({ ...prev, [key]: value }));
@@ -767,7 +769,7 @@ export default function EmotionPage() {
                 caption={
                   loading
                     ? "Cargando datos"
-                    : `${labelFor(teamScore)} · de los ${rows.length} de la plantilla evaluados${rows.length < VALORACIONES_FIRMES ? " · una valoración cada uno, tendencia" : ""}`
+                    : `${labelFor(teamScore)} · de los ${rows.length} de la plantilla evaluados${rows.length < VALORACIONES_FIRMES ? " · una valoración cada uno, tendencia" : ""}${fechaCorta ? ` · valoración del ${fechaCorta}${diasDesdeValoracion !== null && diasDesdeValoracion >= 14 ? `, hace ${diasDesdeValoracion} días` : ""}` : ""}`
                 }
                 tone={loading ? undefined : toneFor(teamScore)}
                 icon={Gauge}

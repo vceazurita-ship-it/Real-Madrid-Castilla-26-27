@@ -178,7 +178,8 @@ export function basePerdidas(p: PartidoCondicional) {
     medidas == null
       ? null
       : sinMedir
-        ? `${medidas} de ${total} pérdidas en juego con dato de presión: ${sinMedir === 1 ? "en la otra" : `en las otras ${sinMedir}`} Opta no da la posición del balón al perder`
+        ? /* 14/12/2026 (fútbol): una frase limpia. */
+          `${medidas} de las ${total} pérdidas en juego tienen dato de presión; en ${sinMedir === 1 ? "la otra" : `las otras ${sinMedir}`}, Opta no da dónde estaba el balón`
         : `las ${total} pérdidas en juego, todas con dato de presión`;
   return { total, medidas, sinMedir, nota };
 }

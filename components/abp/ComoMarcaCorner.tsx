@@ -30,6 +30,7 @@ import {
   GRUPOS_CORNER,
   comoMarca,
   pesaSegunda,
+  suArma,
   rematadoresRechace,
   reparto,
   zonaRechace,
@@ -119,21 +120,34 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
   for (const r of rechaces) zonas[zonaRechace(r)] += 1;
   const nombreLiga = enGrupo ? `su grupo (${nEquipos} equipos)` : `la categoría (${nEquipos} equipos)`;
 
+  /*
+  | EL TITULAR, CON EL TIPO QUE MÁS LE SEPARA DE LA LIGA (14/12/2026, jueces de
+  | fútbol): decía «Pesa la segunda jugada» con un 45 % frente al 49 % de la
+  | liga y 0 goles. Ahora elige el tipo de saque con más parte de sus remates
+  | por encima de la liga y lo dice con su cifra, sus goles y la orden.
+  */
+  const arma = suArma(eq, liga);
+  const golesDe = (g: GrupoCorner) => eq.grupos[g].goles;
+  const conGoles = (g: GrupoCorner) => (golesDe(g) > 0 ? `, con ${golesDe(g)} ${golesDe(g) === 1 ? "gol" : "goles"}` : "");
+  const ORDEN: Record<GrupoCorner, string> = {
+    primer: "ganar el primer balón: marca fuerte en la zona de caída y el portero mandando",
+    segunda: "dejar gente en el rechace: frontal y segundo palo ocupados tras el primer despeje",
+    corto: "salir a la jugada corta con dos y no dejar el centro tras la pared",
+  };
+  const NOMBRE: Record<GrupoCorner, string> = { primer: "el remate al primer toque", segunda: "la segunda jugada", corto: "el córner en corto" };
   const consigna =
     totalRem === 0
       ? "Sus córners casi no acaban en remate: el peligro no está aquí."
-      : pesa
-        ? "Pesa la segunda jugada: además de ganar el primer balón, hay que dejar gente en el rechace."
-        : eq.grupos.primer.remates >= eq.grupos.corto.remates
-          ? "Remata al primer toque: la clave es ganar el primer balón."
-          : "Su peligro llega en corto: salir rápido a la jugada corta.";
+      : arma
+        ? `Su arma es ${NOMBRE[arma.grupo]}: ${pct(arma.parte)} de sus remates (liga ${pct(arma.ligaParte)})${conGoles(arma.grupo)} → ${ORDEN[arma.grupo]}.`
+        : "Remata como la media de la liga en los tres tipos de saque: defenderlo bien es suficiente.";
 
   const colorGrupo = (g: GrupoCorner) => (g === "segunda" && pesa ? "var(--rmcf-rate-mid)" : "rgb(var(--rmcf-ink-rgb) / 0.55)");
   const colorPunto = (g: GrupoCorner) => (g === "segunda" ? (pesa ? AMBAR_CESPED : "rgba(255,255,255,0.85)") : g === "primer" ? SOBRE_CESPED.puerta : SOBRE_CESPED.tenue);
 
   return (
     <div className="min-w-0 space-y-4">
-      <p className={`text-[13px] font-semibold ${pesa ? "text-amber-300" : "text-white/85"}`}>{consigna}</p>
+      <p className={`text-[13px] font-semibold ${arma ? "text-amber-300" : "text-white/85"}`}>{consigna}</p>
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {GRUPOS_CORNER.map(({ clave, rotulo, detalle }) => {
@@ -173,15 +187,23 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
           <p className="mt-1.5 text-[11px] tabular-nums text-white/60">
             {eq.goles} {eq.goles === 1 ? "gol" : "goles"} en {eq.corners} córners · {eq.partidos} {eq.partidos === 1 ? "partido" : "partidos"}
           </p>
-          {mediaLiga != null && (
-            <p className="text-[11px] tabular-nums text-white/60">
-              Media de {nombreLiga}: {coma(mediaLiga * 10, 1)}
-              {pocos ? " · pocos córners: tendencia" : ""}
+          {pocos && <p className="text-[11px] text-white/60">Pocos córners: tendencia.</p>}
+          {/*
+            14/12/2026 (jueces de fútbol): dos medias de conversión en la misma página
+            (3,4 en el plano y 2,7 aquí). Al cuerpo técnico le llega una, la del plano
+            «volumen o acierto»; ésta, con su porqué, va en «Cómo se cuenta».
+          */}
+          <details className="mt-1 text-[11px] leading-snug text-white/55">
+            <summary className="cursor-pointer select-none font-semibold text-white/65">Cómo se cuenta</summary>
+            {mediaLiga != null && (
+              <p className="mt-1 tabular-nums">
+                Contando remate a remate, la media de {nombreLiga} sale {coma(mediaLiga * 10, 1)}.
+              </p>
+            )}
+            <p className="mt-1">
+              Aquí se cuentan sus remates de córner uno a uno, con los partidos ya cargados evento a evento; el plano «volumen o acierto» usa el total de Opta por equipo. Por eso las dos cifras pueden no coincidir.
             </p>
-          )}
-          <p className="mt-1 text-[11px] leading-snug text-white/55">
-            Aquí se cuentan sus remates de córner uno a uno, con los partidos ya cargados evento a evento; el plano «volumen o acierto» usa el total de Opta por equipo. Por eso las dos cifras pueden no coincidir.
-          </p>
+          </details>
         </div>
       </div>
 

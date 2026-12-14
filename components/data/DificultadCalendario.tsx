@@ -20,6 +20,7 @@
  * - La fuerza es la de hoy (toda la temporada), también para lo ya jugado.
  */
 
+import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 
 import { EtiquetaEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
@@ -255,8 +256,16 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           const [, j, rival] = celdaVista.split("|");
           const c = filas.flatMap((f) => [...f.pasados, ...f.proximos]).find((x) => String(x.jornada) === j && x.rival === rival);
           return c ? (
-            <p className="mb-2 text-[13px] font-semibold text-white" aria-live="polite">
-              J{c.jornada} · {nombreDe(c.rival)} ({c.enCasa ? "en casa" : "fuera"}) · dificultad {c.dificultad} de 100
+            <p className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] font-semibold text-white" aria-live="polite">
+              <span>J{c.jornada} · {nombreDe(c.rival)} ({c.enCasa ? "en casa" : "fuera"}) · dificultad {c.dificultad} de 100</span>
+              {/* 14/12/2026 (jueces, partido): el rival de la celda, a un toque, con su nombre ya puesto. */}
+              {!/castilla|real madrid/i.test(c.rival) && (
+                <span className="flex flex-wrap gap-x-3 text-[12px] font-semibold">
+                  <Link href={`/rivals?equipo=${encodeURIComponent(c.rival)}`} className="text-[color:var(--rmcf-gold-ink)] underline-offset-2 hover:underline">Su ficha</Link>
+                  <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(c.rival)}`} className="text-[color:var(--rmcf-gold-ink)] underline-offset-2 hover:underline">Su balón parado</Link>
+                  <Link href={`/match-preparation?equipo=${encodeURIComponent(c.rival)}`} className="text-[color:var(--rmcf-gold-ink)] underline-offset-2 hover:underline">Plan de partido</Link>
+                </span>
+              )}
             </p>
           ) : null;
         })()

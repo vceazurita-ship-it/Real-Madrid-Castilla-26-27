@@ -30,6 +30,7 @@ import { AvisoLento } from "@/components/rivals/AvisoLento";
 import { useEscudos } from "@/hooks/useEscudos";
 import { useLento } from "@/hooks/useLento";
 import { useOrdenRivales } from "@/hooks/useOrdenRivales";
+import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { traeJson } from "@/lib/hojaCsv";
 import { ChevronDown } from "lucide-react";
 
@@ -107,7 +108,15 @@ export default function AreaRivalPage() {
      por alfabeto (Alcorcón) y luego saltaba al rival de la semana (24/10/2026). */
   /* El de la dirección puede venir escrito de otra manera («Real Murcia» / «REAL MURCIA CF»): se casa con `mismoClub`. */
   const delElegido = elegido ? (equipos.includes(elegido) ? elegido : equipos.find((e) => mismoClub(e, elegido)) ?? "") : "";
-  const equipo = delElegido ? delElegido : listo ? proximoDe(equipos) || (equipos[0] ?? "") : "";
+  /*
+  | 14/12/2026 (jueces, ronda del área rival): en escritorio se abría la lista
+  | de 19 equipos sin ninguno elegido mientras el orden del calendario (la hoja
+  | RIVALES) no llegaba. Ahora, sin esperarla, el próximo rival del calendario
+  | de BeSoccer (o el de `?equipo=`): con él salen ya sus centros de Wyscout.
+  */
+  const rapido = useRivalRapido();
+  const delRapido = rapido.equipo ? (equipos.find((e) => mismoClub(e, rapido.equipo)) ?? (equipos.length ? "" : rapido.equipo)) : "";
+  const equipo = delElegido ? delElegido : listo ? proximoDe(equipos) || delRapido || (equipos[0] ?? "") : delRapido;
 
   const plantillaDelEquipo = useMemo(
     () => (Array.isArray(plantilla) ? (plantilla as Record<string, unknown>[]) : []).filter((fila) => String(fila.NOMBRE_EQUIPO ?? "").trim() === equipo),
@@ -143,16 +152,20 @@ export default function AreaRivalPage() {
           {/* La tira de accesos del rival (16/11/2026, ronda 18): sus goles en vídeo, Plan, ABP, Individual… con este rival puesto. */}
           {equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-area" className="mt-4" />}
 
-          {cargando ? (
+          {/*
+            14/12/2026: con el rival ya sabido, lo de Wyscout se pinta aunque la
+            plantilla de la hoja no haya llegado; el aviso es una línea que no tapa.
+          */}
+          {cargando && !equipo ? (
             <div className="mt-8 space-y-4">
               {lento && <AvisoLento onReintentar={reintenta} />}
               <EsqueletoPantalla titulo="los rivales" cifras={0} />
             </div>
-          ) : error ? (
+          ) : error && !equipo ? (
             <div className="mt-8">
               <EstadoError titulo="No se han podido cargar los rivales" error={error} onReintentar={reintenta} />
             </div>
-          ) : equipos.length === 0 ? (
+          ) : !equipo && equipos.length === 0 ? (
             <div className="mt-8">
               <EmptyState
                 title="No hay rivales cargados"
@@ -161,9 +174,11 @@ export default function AreaRivalPage() {
             </div>
           ) : (
             <div className="mt-6 space-y-5">
+              {cargando && lento && <AvisoLento texto="La plantilla del rival está llegando; sus centros de Wyscout ya se ven debajo." onReintentar={reintenta} />}
               {equipo && !cambiando ? (
                 <button
                   type="button"
+                  disabled={equipos.length === 0}
                   onClick={() => setCambiando(true)}
                   className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3.5 py-2.5 text-left sm:max-w-md"
                 >

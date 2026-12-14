@@ -17,6 +17,7 @@
 */
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 import { Botonera } from "@/app/opta/_piezas/comun";
 import { equiposDe, useRemates } from "@/app/opta/_piezas/eventos";
@@ -25,6 +26,7 @@ import { MapaRemates } from "@/app/opta/_piezas/Remates";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
 import { CASTILLA_OPTA } from "@/lib/opta";
+import { nombreEquipo } from "@/lib/equipos";
 import { casaEquipo, minutoTexto, SITUACION, type Remate } from "@/lib/opta-eventos";
 import type { LadoGoles } from "@/lib/rivals/goles-en-video";
 
@@ -89,8 +91,10 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
   const quien = esCastilla ? "El Castilla" : nombre;
   const verbo = lado === "favor" ? "marca" : "encaja";
   /* El titular: cuántos, desde dónde y cómo llegan; la base, en la fuente. */
+  /* 14/12/2026 (jueces, partido): la base en el titular («17 goles en 15 partidos»), para que no choque con los 18 de BeSoccer de las franjas. */
+  const enPartidos = ` en ${cuantos === nPartidos ? "" : "sus últimos "}${cuantos} ${cuantos === 1 ? "partido" : "partidos"}`;
   const titular = goles.length
-    ? `${quien} ${verbo} ${goles.length} ${goles.length === 1 ? "gol" : "goles"}${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""}${
+    ? `${quien} ${verbo} ${goles.length} ${goles.length === 1 ? "gol" : "goles"}${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""}${enPartidos}${
         goles.length >= 2 ? `: ${deArea === goles.length ? "todos" : `${deArea} de ${goles.length}`} desde dentro del área${tipo === "todos" ? ` y ${deJugadaVistos === goles.length ? "todos" : deJugadaVistos} en jugada` : ""}` : ""
       }`
     : `${quien} no ${verbo} goles${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""} en ${cuantos === nPartidos ? "estos partidos" : `sus últimos ${cuantos}`}`;
@@ -176,6 +180,8 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
           ) : (
             <p className="text-[13px] text-white/60">{titular}.</p>
           )}
+          {/* 14/12/2026 (jueces, visual): cada goleador, a su ficha (los nuestros en Individual; los rivales en Scout individual con su equipo ya elegido). */}
+          {goles.length > 0 && <Goleadores goles={goles} />}
         </div>
       </div>
     </Lamina>
@@ -188,6 +194,36 @@ function Cuerpo({ datos, equipo, esCastilla, nombre, ladoInicial }: { datos: Dat
 | más reciente al más antiguo. Pinchar un gol en el campo sigue abriéndolo en
 | cuanto el vídeo está.
 */
+/** La ficha de quien marcó: la nuestra en Individual; la de un rival en Scout individual con su equipo. */
+function hrefGoleador(g: Remate) {
+  return g.teamId === CASTILLA_OPTA
+    ? `/individual?nombre=${encodeURIComponent(g.tirador)}`
+    : `/scout-rival-individual?${new URLSearchParams({ equipo: nombreEquipo(g.equipo), jugador: g.tirador }).toString()}`;
+}
+
+function Goleadores({ goles }: { goles: Remate[] }) {
+  const cuenta = new Map<string, { g: Remate; n: number }>();
+  for (const g of goles) {
+    if (!g.tirador) continue;
+    const ya = cuenta.get(g.tirador);
+    if (ya) ya.n += 1;
+    else cuenta.set(g.tirador, { g, n: 1 });
+  }
+  const lista = [...cuenta.values()].sort((a, b) => b.n - a.n || a.g.tirador.localeCompare(b.g.tirador, "es")).slice(0, 8);
+  if (!lista.length) return null;
+  return (
+    <p className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] text-white/60">
+      <span className="font-semibold uppercase tracking-[0.12em] text-[11px] text-white/50">Quién marca</span>
+      {lista.map(({ g, n }) => (
+        <Link key={g.tirador} href={hrefGoleador(g)} className="text-white/85 underline decoration-dotted underline-offset-2 hover:text-[var(--rmcf-gold-ink)]">
+          {g.tirador}
+          {n > 1 ? ` (${n})` : ""}
+        </Link>
+      ))}
+    </p>
+  );
+}
+
 function ListaGoles({ goles, reintentar }: { goles: Remate[]; reintentar?: () => void }) {
   const orden = [...goles].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.segundo - a.segundo).slice(0, 12);
   const fecha = (f: string) => (/^\d{4}-\d{2}-\d{2}/.test(f) ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : "");
@@ -199,9 +235,11 @@ function ListaGoles({ goles, reintentar }: { goles: Remate[]; reintentar?: () =>
           <li key={`${g.partido}-${g.segundo}-${k}`} className="flex min-w-0 items-baseline gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
             <span className="shrink-0 text-[13px] font-bold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoTexto(g.minuto, g.parte)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-semibold text-white/85">{g.tirador}</span>
+              <Link href={hrefGoleador(g)} className="block truncate text-[13px] font-semibold text-white/85 underline-offset-2 hover:underline">
+                {g.tirador}
+              </Link>
               <span className="block break-words text-[11.5px] text-white/55">
-                {g.equipo} – {g.rival}
+                {nombreEquipo(g.equipo)} – {nombreEquipo(g.rival)}
                 {fecha(g.fecha) ? ` · ${fecha(g.fecha)}` : ""}
                 {SITUACION[g.situacion] ? ` · ${SITUACION[g.situacion]}` : ""}
               </span>

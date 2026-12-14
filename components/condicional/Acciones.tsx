@@ -1326,7 +1326,8 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
                 </span>
                 <span className="mt-0.5 block truncate text-[11px] text-white/45">
                   {f.sub}
-                  {!presion && !temporada && f.n <= 3 ? <span className="text-[#D95F02]"> · tendencia</span> : null}
+                  {/* 14/12/2026 (fútbol: «Cestero, 99′, 1 ruptura, tendencia» confundía): el motivo es el número de acciones, no los minutos. */}
+                  {!presion && !temporada && f.n <= 3 ? <span className="text-[#D95F02]"> · pocas acciones ({f.n})</span> : null}
                 </span>
               </button>
             </span>
@@ -1614,7 +1615,8 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
   const minYo = yo.momentos?.total.min ?? 0;
   const p90 = (n: number, min: number) => (min > 0 ? (n / min) * 90 : 0);
   const deLinea = (f: (x: Fila9) => boolean, n: number) => {
-    const suyo = minYo >= 20 ? ` · ${fmt(p90(n, minYo), 1)} por 90′ (${n} en ${Math.round(minYo)}′)` : ` · en ${Math.round(minYo)}′`;
+    /* 14/12/2026 (fútbol: «0 · ninguno · 0,0 por 90′ (0 en 99′)»): con cero, sólo «0 en 99′». */
+    const suyo = n === 0 ? ` · 0 en ${Math.round(minYo)}′` : minYo >= 20 ? ` · ${fmt(p90(n, minYo), 1)} por 90′ (${n} en ${Math.round(minYo)}′)` : ` · en ${Math.round(minYo)}′`;
     const cuentas = linea.map(({ x, i }) => ({ n: p.acciones!.lista.filter((y) => y[1] === i && f(y)).length, min: x.momentos?.total.min ?? 0 }));
     if (cuentas.length < 2) return suyo;
     const total = cuentas.reduce((s, c) => s + c.n, 0);
@@ -1629,7 +1631,7 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
     { f: "rupturas", t: "Rupturas", n: String(rup.length), sub: rup.length ? `punta ${fmt(Math.max(...rup.map((x) => x[8])), 1)} km/h · ${rup.filter((x) => x[12] & (B.recibe | B.buscada)).length} con pase` : "ninguna", c: TIPO.R.c },
     { f: "desmarques", t: "Desmarques", n: String(lista.filter((x) => ["R", "A", "L", "S"].includes(x[0])).length), sub: `${de("R").length} rupturas · ${de("A").length} apoyos · ${de("L").length} laterales · ${de("S").length} incorporaciones`, c: TIPO.A.c },
     { f: "presion", t: "Presión tras pérdida", n: tp ? String(tp.presiona) : "—", sub: tp ? `de ${tp.cerca} pérdidas cerca de él (${Math.round((tp.presiona / Math.max(1, tp.cerca)) * 100)} %)${tp.cierra3 != null ? ` · cierra ${fmt(tp.cierra3, 1)} m en 3 s` : ""}${tp.recupera ? ` · ${tp.recupera} robos en 8 s` : ""}` : "nunca cerca al perder", c: TIPO.Q.c },
-    { f: "repliegues", t: "Repliegues", n: String(rep.length), sub: `${rep.length ? `${rep.filter((x) => x[12] & B.porDetras).length} acaban por detrás del balón` : "ninguno"}${deLinea((x) => x[0] === "P", rep.length)}`, c: TIPO.P.c },
+    { f: "repliegues", t: "Repliegues", n: String(rep.length), sub: `${rep.length ? `${rep.filter((x) => x[12] & B.porDetras).length} acaban por detrás del balón` : ""}${deLinea((x) => x[0] === "P", rep.length)}`.replace(/^ · /, ""), c: TIPO.P.c },
     { f: "area", t: "Llegadas al área", n: String(area.length), sub: `carreras que acaban en el área rival${deLinea(enArea, area.length)}`, c: MEJOR },
     /* 05/12/2026 (expertos): las conducciones, en su propia tarjeta (antes, mezcladas con las llegadas). */
     { f: "conducciones", t: "Conducciones", n: String(cond.length), sub: cond.length ? `${cond.filter((x) => x[12] & (B.area | B.remata)).length} de ${cond.length} llegan al área o rematan` : "ninguna a alta intensidad", c: TIPO.C.c },

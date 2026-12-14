@@ -981,6 +981,8 @@ function MetricsPanel({
               {Math.abs(d) < 0.5
                 ? "Vamos como un equipo medio de la liga"
                 : `Vamos ${coma1(Math.abs(d))} ${Math.abs(d) === 1 ? "punto" : "puntos"} ${d > 0 ? "por encima" : "por debajo"} de un equipo medio`}
+              {/* 14/12/2026 (jueces, partido): el balance de la temporada junto al titular, con su base. */}
+              {` · ${metrics.todos.filter((m) => m.outcome === "W").length}V ${metrics.todos.filter((m) => m.outcome === "D").length}E ${metrics.todos.filter((m) => m.outcome === "L").length}D en ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}`}
             </TituloConclusion>
           );
         })()}

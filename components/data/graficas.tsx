@@ -205,6 +205,15 @@ export function BarraPercentil({
 
   const pct = fila.percentil;
 
+  /*
+  | 14/12/2026 (jueces, visual): una media por partido que cae en entero salía
+  | «Goles encajados por partido 1» o «Penaltis parados 0» junto a «liga 0,27».
+  | Si la fila es por partido, siempre con su decimal («1,0», «0,0»).
+  */
+  const porPartido = /por partido/i.test(fila.nombre) && fila.unidad === "entero";
+  const cifra = (v: number | null) =>
+    porPartido && v !== null && Number.isFinite(v) && Math.abs(v - Math.round(v)) < 1e-9 ? `${Math.round(v)},0` : formatea(v, fila.unidad);
+
   const esEstilo = fila.mejorAlto === null;
 
   /* Con muy pocos casos («0 de 5 contraataques») el percentil engaña: tendencia, sin color ni raya. */
@@ -265,21 +274,21 @@ export function BarraPercentil({
         </button>
 
         <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">
-          {formatea(fila.valor, fila.unidad)}
+          {cifra(fila.valor)}
           {fila.base ? (
             <span className="ml-1.5 text-[11px] font-normal text-white/45">({fila.base})</span>
           ) : null}
         </span>
 
         <span
-          className="w-20 shrink-0 text-right text-[11px] tabular-nums text-white/35"
+          className="w-20 shrink-0 text-right text-[12px] tabular-nums text-white/55"
           title={`Mediana de los ${fila.deCuantos} equipos de la liga: la mitad tiene más y la mitad menos`}
         >
-          liga {formatea(fila.mediana, fila.unidad)}
+          liga {cifra(fila.mediana)}
         </span>
 
         <span
-          className="w-16 shrink-0 text-right text-[11px] font-semibold tabular-nums"
+          className="w-16 shrink-0 text-right text-[12px] font-semibold tabular-nums"
           style={{ color: esEstilo ? tinta(0.45) : color }}
           title={
             fila.puesto
@@ -330,8 +339,8 @@ export function BarraPercentil({
         </div>
 
         <span
-          className={`shrink-0 text-right text-[11px] tabular-nums ${pocos ? "whitespace-nowrap" : "w-9"}`}
-          style={{ color: tinta(0.4) }}
+          className={`shrink-0 text-right text-[12px] font-semibold tabular-nums ${pocos ? "whitespace-nowrap font-normal" : "w-10"}`}
+          style={{ color: pocos ? tinta(0.5) : tinta(0.65) }}
           title={pocos ? `Con ${fila.casos} casos el percentil no se sostiene: es una tendencia` : quePercentil(pct, "el Castilla")}
         >
           {/* 30/10/2026: la base («0 de 5») ya va junto a la cifra; aquí, sólo el aviso. */}

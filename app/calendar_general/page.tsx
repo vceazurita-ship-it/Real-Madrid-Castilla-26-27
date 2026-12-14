@@ -140,11 +140,47 @@ const FASES_COLOR: { re: RegExp; clave: string; label: string; dot: string }[] =
   { re: /DEFENS/, clave: "DF", label: "Defensiva", dot: "bg-red-400" },
 ];
 
+/** La fase con más minutos (sin Global), por su nombre: «Ofensiva». */
+const faseQueManda = (porFase?: Record<string, number>) => {
+  const [clave] = Object.entries(porFase ?? {}).sort((a, b) => b[1] - a[1])[0] ?? [];
+
+  return clave ? (FASES_COLOR.find((f) => f.clave === clave)?.label ?? "") : "";
+};
+
 const faseDe = (fase: string) => {
   const v = fase.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 
   return FASES_COLOR.find((f) => f.re.test(v)) ?? null;
 };
+
+/*
+| EL TÍTULO DE UN DOCUMENTO (14/12/2026, jueces). El día 14 se leía
+| «Convocatoria CS A07 20260820 mt0rnj9zfd68» y «RMCF HOJA FIRMAS 53245
+| mt7hg9gtany3», cortados en la casilla. Se quitan el sufijo aleatorio de la
+| subida, las fechas AAAAMMDD, los códigos («CS A07», «53245») y el «RMCF»; la
+| convocatoria y la hoja de firmas se llaman por su nombre. El nombre del
+| fichero entero se queda en el title.
+*/
+function tituloDocumento(nombre: string, rival?: string): string {
+  const base = nombre
+    .replace(/\.pdf$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{10,14}$/, "")
+    .replace(/\b(19|20)\d{6}\b/g, "")
+    .replace(/\b[A-Z]{1,3}\s?[A-Z]\d{2}\b/g, "")
+    .replace(/\b\d{3,}\b/g, "")
+    .replace(/\bRMCF\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sin = base.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const conRival = (t: string) => (rival ? `${t} · ${rival}` : t);
+
+  if (/convocatori/.test(sin)) return conRival("Convocatoria");
+  if (/hoja\s+(de\s+)?firmas?/.test(sin)) return "Hoja de firmas";
+  if (!base) return nombre.replace(/\.pdf$/i, "");
+
+  return base === base.toUpperCase() && /[A-Z]{4}/.test(base) ? base.charAt(0) + base.slice(1).toLowerCase() : base;
+}
 
 /** «2-0» (el Castilla primero) → «ganado 2-0», «empate 2-2», «perdido 0-1». */
 const resultadoConSentido = (marcador: string) => {
@@ -949,6 +985,21 @@ export default function CalendarGeneralPage() {
     monthStats.imagenes === 0 &&
     monthStats.pdfs === 0;
 
+  /* 14/12/2026 (jueces): el rival del partido de esa semana (ese día o los 6 siguientes), para titular la convocatoria. */
+  const rivalDeSemana = (key: string) => {
+    const base = Date.parse(`${key}T12:00:00Z`);
+
+    if (!Number.isFinite(base)) return undefined;
+    for (let d = 0; d <= 6; d += 1) {
+      const k = new Date(base + d * 86_400_000).toISOString().slice(0, 10);
+      const p = autoByDay.get(k)?.find((a) => a.clase === "PARTIDO" && a.rival);
+
+      if (p?.rival) return nombreCorto(p.rival);
+    }
+
+    return undefined;
+  };
+
   const mesDelProximo = proximo
     ? months.findIndex((m) => {
         const d = parseDateKey(proximo.fecha);
@@ -1167,7 +1218,12 @@ export default function CalendarGeneralPage() {
               </span>
             ) : null}
           </Link>
-        ) : autoCargando ? (
+        ) : null}
+        {/* 14/12/2026 (jueces de marketing): el próximo partido, a un toque de su plan, su ABP y sus goles, con el rival ya elegido. */}
+        {proximo ? (
+          <EnlacesDelRival rival={proximo.rival} fecha={proximo.fecha} solo={["Plan de partido", "Su balón parado", "Sus goles en vídeo"]} golesComoChip />
+        ) : null}
+        {proximo ? null : autoCargando ? (
           /* El hueco de la franja mientras llegan los partidos: la misma forma, sin texto suelto. */
           <div
             aria-label="Leyendo el próximo partido"
@@ -1381,10 +1437,11 @@ export default function CalendarGeneralPage() {
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     title={`Abrir ${f.name}`}
-                    className="flex min-w-0 max-w-[9rem] items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 hover:border-amber-400/60"
+                    className="flex min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 hover:border-amber-400/60"
                   >
                     <FileText className="h-3 w-3 shrink-0 text-amber-300" aria-hidden />
-                    <span className="truncate text-[10px] font-medium text-amber-200">{f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ")}</span>
+                    {/* 14/12/2026 (jueces): título limpio y con elipsis dentro de la casilla. */}
+                    <span className="min-w-0 truncate text-[11px] font-medium text-amber-200">{tituloDocumento(f.name, rivalDeSemana(key))}</span>
                   </a>
                 ))}
               {pdfCount > 2 ? (
@@ -1411,8 +1468,9 @@ export default function CalendarGeneralPage() {
                       {/* 20/11/2026 (fútbol, ronda 5): sin minutos, cuántas tareas, para que la fila mida lo mismo. */}
                       {/* 30/11/2026 (jueces): el mismo formato en todas («Sesión · …»); antes unas decían «Sesión hecha» y otras no. */}
                       {/* 11/12/2026 (jueces de fútbol): siempre «n tareas · m'»; sin minutos, sólo «n tareas». */}
+                      {/* 14/12/2026 (jueces de marketing): «Planificada» no decía qué había: sus tareas y la fase que más pesa. */}
                       {sesionDia.planificado
-                        ? "Planificada"
+                        ? ["Planificada", sesionDia.tareas ? `${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}` : "", faseQueManda(sesionDia.porFase)].filter(Boolean).join(" · ")
                         : [sesionDia.tareas ? `${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}` : "", sesionDia.minutos > 0 ? formatMinutes(sesionDia.minutos) : ""].filter(Boolean).join(" · ") || "Sesión"}
                     </p>
                     {sesionDia.noHechas?.length ? (
@@ -1978,7 +2036,7 @@ function FilesSection({
                   <FileText className="shrink-0 text-[#C8A96B]" />
 
                   <span className="min-w-0">
-                    <span className="block truncate">{pdf.name}</span>
+                    <span className="block truncate" title={pdf.name}>{tituloDocumento(pdf.name)}</span>
                     <FileOrigin file={pdf} />
                   </span>
                 </div>

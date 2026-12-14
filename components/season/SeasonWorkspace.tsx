@@ -261,6 +261,8 @@ export default function SeasonWorkspace({ area }: Props) {
         .map((e) => ({ href: e.href, texto: e.texto === "Su balón parado" ? `Balón parado de ${e.equipo}` : `Ficha de ${e.equipo}` })),
       /* 27/11/2026 (marketing, ronda 11): la convocatoria y el horario del viaje se preparan en Desplazamiento. */
       ...(area === "general" && partidoActual && !partidoActual.jugado ? [{ href: "/desplazamiento", texto: "Desplazamiento" }] : []),
+      /* 14/12/2026 (marketing): el informe previo del partido de la semana. */
+      ...(area === "general" && partidoActual && !partidoActual.jugado ? [{ href: "/microcycles?informe=previa", texto: `Informe previa J${partidoActual.jornada}` }] : []),
     ],
     [enlacesActual, area, partidoActual]
   );
@@ -435,7 +437,8 @@ export default function SeasonWorkspace({ area }: Props) {
 
           {/* Margen a la derecha para el botón flotante de herramientas (30/10/2026):
               tapaba la esquina de «PDFs de la temporada» y de «Lo último subido». */}
-          <div className="py-8 px-4 sm:pl-6 sm:pr-[76px] lg:pl-10">
+          {/* 14/12/2026 (fútbol): en el móvil el ⋮ tapaba «Plan de partido»: margen derecho también ahí. */}
+          <div className="py-8 pl-4 pr-12 sm:pl-6 sm:pr-[76px] lg:pl-10">
 
             {loading ? (
               <LoadingState />

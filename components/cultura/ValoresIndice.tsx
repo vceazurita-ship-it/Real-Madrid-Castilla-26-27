@@ -201,11 +201,13 @@ export function ValoresIndice() {
                 {/* 10/12/2026 (guionista y marketing): sin el texto «sin votos»;
                     el nombre con su rombo y la barra vacía, como una fila más del
                     gráfico. El porqué va en el title. */}
+                {/* 14/12/2026 (fútbol, marketing y guionista): con su 0 a la vista,
+                    como las demás filas, y el rombo explicado bajo el gráfico. */}
                 {anti.tambien.map((nombre) => (
-                  <span key={nombre} title="Antivalor del documento" className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
+                  <span key={nombre} title="Lo añadió el cuerpo técnico; la plantilla no lo votó" className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
                     <span className="shrink-0 whitespace-nowrap text-gray-200">
                       <span aria-hidden className="mr-1 text-red-400">◇</span>
-                      {nombre}
+                      {nombre} <span className="tabular-nums text-gray-400">0</span>
                     </span>
                     <span aria-hidden className="block h-2 min-w-0 flex-1 rounded-full bg-white/[0.08]" />
                   </span>
@@ -217,7 +219,19 @@ export function ValoresIndice() {
       </ol>
 
       {/* 27/11/2026 (guionista y fútbol, ronda 9): los votos afines y el antivalor
-          que añade el documento se rotulan en su propia fila; sin notas al pie. */}
+          que añade el documento se rotulan en su propia fila. 14/12/2026 (los tres
+          jueces): una sola nota debajo con lo que significan el rombo y «no suman». */}
+      {(() => {
+        const hayRombo = VALORES_INDICE.some((v) => antivaloresDelValor(v).tambien.length > 0);
+        const hayAfin = VALORES_INDICE.some((v) => Boolean(afinDe(v)));
+        if (!hayRombo && !hayAfin) return null;
+        return (
+          <p className="mt-3 text-xs leading-relaxed text-gray-400">
+            {hayRombo ? "◇ Lo añadió el cuerpo técnico: la plantilla no lo votó (0 votos). " : ""}
+            {hayAfin ? "«No suman»: votos a un valor parecido que la plantilla escribió aparte; se enseñan junto a éste, pero no entran en su recuento." : ""}
+          </p>
+        );
+      })()}
     </section>
   );
 }

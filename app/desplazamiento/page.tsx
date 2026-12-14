@@ -33,6 +33,7 @@
 
 import { useEsJugador } from "@/hooks/useRolPlataforma";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useSemanaDeHoy } from "@/hooks/useSemanaDeHoy";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
@@ -46,6 +47,7 @@ import {
   ChevronRight,
   Circle,
   ClipboardList,
+  CalendarRange,
   Clock,
   Copy,
   Download,
@@ -392,7 +394,8 @@ type AccionesAviso = {
 | marca discontinua «Salida desde Valdebebas · falta el tiempo de viaje»: sólo
 | aquí, nunca en el dossier ni en el PDF.
 */
-function LineaDelDia({ viaje, propuesta = false, faltaSalida = "" }: { viaje: Desplazamiento; propuesta?: boolean; faltaSalida?: string }) {
+/* 14/12/2026 (jueces de marketing): la marca «falta el tiempo de viaje» lleva a su campo (`onFalta`). */
+function LineaDelDia({ viaje, propuesta = false, faltaSalida = "", onFalta }: { viaje: Desplazamiento; propuesta?: boolean; faltaSalida?: string; onFalta?: () => void }) {
   const dia = viaje.dias.find((d) => d.fecha === viaje.fecha);
   const reales: Array<CitaHorario & { falta?: boolean }> = (dia?.citas ?? []).filter(tieneHora).sort((a, b) => a.minuto - b.minuto);
   const llegada = reales.find((c) => /^llegada estadio/i.test(c.texto.trim()));
@@ -419,7 +422,17 @@ function LineaDelDia({ viaje, propuesta = false, faltaSalida = "" }: { viaje: De
               <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title="Falta el tiempo de viaje al estadio: con él, la salida es la llegada menos el trayecto">
                 <span className="relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 border-dashed border-amber-300/80 bg-[#0B0F14] sm:self-auto" />
                 <span className="w-11 shrink-0 text-[14px] font-semibold tabular-nums text-amber-200 sm:mt-1.5 sm:w-auto sm:text-[13px]">¿?</span>
-                <span className="min-w-0 rounded border border-dashed border-amber-300/60 px-1 text-[14px] italic leading-snug text-amber-100 sm:mt-0.5 sm:text-[12px] sm:leading-tight">{c.texto}</span>
+                {onFalta ? (
+                  <button
+                    type="button"
+                    onClick={onFalta}
+                    className="min-w-0 rounded border border-dashed border-amber-300/60 px-1 text-left text-[14px] italic leading-snug text-amber-100 hover:bg-amber-300/10 sm:mt-0.5 sm:text-center sm:text-[12px] sm:leading-tight"
+                  >
+                    {c.texto} · <span className="not-italic font-semibold underline underline-offset-2">ponerlo</span>
+                  </button>
+                ) : (
+                  <span className="min-w-0 rounded border border-dashed border-amber-300/60 px-1 text-[14px] italic leading-snug text-amber-100 sm:mt-0.5 sm:text-[12px] sm:leading-tight">{c.texto}</span>
+                )}
               </li>
             );
 
@@ -2337,6 +2350,8 @@ export default function DesplazamientoPage() {
   | avisos del horario. Lo que no tiene dato no se nombra.
   */
   const { admin } = useAdmin();
+  /* 14/12/2026 (jueces de marketing): el microciclo de la semana del partido, si es la semana en curso. */
+  const { semana: semanaHoy } = useSemanaDeHoy();
   const conEstado = admin === true || Boolean(recuento && (recuento.errores > 0 || recuento.avisos > 0));
   /* 20/11/2026 (ronda 5): lo por completar ya no abre la lista ni al administrador: es una pastilla «N datos por poner». */
   const estadoAbierto = estadoElegido ?? Boolean(recuento && recuento.errores > 0);
@@ -2797,6 +2812,11 @@ export default function DesplazamientoPage() {
                         <Button icon={ClipboardList}>Plan de partido</Button>
                       </Link>
                     )}
+                    {!esJugador && semanaHoy && semanaHoy.dias.some((d) => d.fecha === partido.date) ? (
+                      <Link href={`/microcycles?micro=${semanaHoy.micro}`}>
+                        <Button icon={CalendarRange}>{`Micro ${semanaHoy.etiqueta} · la semana`}</Button>
+                      </Link>
+                    ) : null}
 
                     <Link href={jornada ? enlaceAnalisisRival(jornada) : `/rivals?equipo=${encodeURIComponent(partido.opponent)}`}>
                       <Button icon={Binoculars}>Informe del rival</Button>
@@ -2980,6 +3000,7 @@ export default function DesplazamientoPage() {
                           propuesta={!guardado}
                           /* 11/12/2026 (jueces de fútbol): la cita sin hora es un dato por poner; sólo la ve el administrador, junto a «N datos por poner». */
                           faltaSalida={admin === true && !enCasa && !salidaDelViaje(viaje) ? `Salida desde ${(viaje.origen || "Valdebebas").split(",")[0].trim()} · falta el tiempo de viaje` : ""}
+                          onFalta={() => irACampo({ clave: "tiempo", rotulo: "Tiempo de viaje", nombre: "tiempo de viaje al estadio", etiqueta: "Tiempo de viaje", hecho: false, seccion: "viaje-estadio" })}
                         />
                       </div>
                     );
@@ -3071,7 +3092,7 @@ export default function DesplazamientoPage() {
                   </div>
 
                   {/* 16/11/2026 (jueces): la vista previa, la columna ancha; a 1440 px no se leía. */}
-                  <div className="mt-5 flex min-w-0 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] xl:items-start xl:gap-6">
+                  <div className="mt-5 flex min-w-0 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:items-start xl:gap-6">
                   <div className="mt-5 min-w-0 xl:mt-0">
                   <div className="viaje-form">
 

@@ -426,6 +426,7 @@ async function main() {
     const JUECES = {
       portada: ["experto-marketing", "experto-futbol", "experto-analisis"],
       planificacion: ["experto-futbol", "experto-marketing"],
+      replica: ["experto-futbol", "experto-analisis", "experto-marketing"],
       rival: ["experto-futbol", "experto-analisis", "experto-marketing"],
       abp: ["experto-futbol", "experto-analisis", "experto-marketing"],
       partido: ["experto-analisis", "experto-futbol", "experto-marketing"],

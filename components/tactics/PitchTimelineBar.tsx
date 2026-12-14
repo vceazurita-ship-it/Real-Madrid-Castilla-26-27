@@ -247,12 +247,18 @@ export default function PitchTimelineBar({
                 timeline.stopAt(index);
                 onSelectKeyframe(index);
               }}
+              title={`${index + 1}. ${nombre}`}
+              aria-label={`Escena ${index + 1}: ${nombre}`}
               className={cn(
-                "px-2 py-1.5 text-[10px] font-semibold",
+                "px-2.5 py-1.5 text-[11px] font-semibold sm:px-2",
                 index === activeIndex ? "text-[#C8A96B]" : "text-white/55"
               )}
             >
-              {index + 1}. {nombre}
+              {/* 14/12/2026 (jueces): a 390 px el nombre se cortaba; en el móvil, sólo el número y el título entero debajo. */}
+              <span className="sm:hidden">{index + 1}</span>
+              <span className="hidden sm:inline">
+                {index + 1}. {nombre}
+              </span>
             </button>
 
             {onRemoveKeyframe && keyframes.length > 1 && (
@@ -268,6 +274,11 @@ export default function PitchTimelineBar({
           </span>
         ))}
       </div>
+      {keyframes[activeIndex] && (
+        <p className="w-full text-[12px] font-semibold leading-snug text-[#C8A96B] sm:hidden">
+          {activeIndex + 1}. {keyframes[activeIndex]}
+        </p>
+      )}
     </div>
   );
 }

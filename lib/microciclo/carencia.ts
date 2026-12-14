@@ -10,6 +10,8 @@
 |  - Con menos de 3 micros anteriores no hay media: no se nombra.
 */
 
+import { esFilaDePartido, separaSemanas } from "./cuenta";
+
 export const FASES_CANON = [
   { nombre: "organización ofensiva", re: /^(fase\s+)?(organizaci[oó]n\s+)?ofens|^ataque/i },
   { nombre: "organización defensiva", re: /^(fase\s+)?(organizaci[oó]n\s+)?defens|^defensa/i },
@@ -86,4 +88,39 @@ export function nombreCarencia(faltan: string[]): string {
   if (sinAtaque.length === 3 && faltan.length === 3) return "defensa y transiciones";
 
   return faltan.join(" y ");
+}
+
+/*
+| LAS FILAS DE LA CARENCIA (14/12/2026, jueces de fútbol). Con la misma
+| función de arriba, /microcycles decía «media 1,1 en los 25 anteriores» y el
+| editor «1,2 en los 24»: cada pantalla le pasaba filas distintas (una
+| separaba el «2B» del 2 y la otra no; una quitaba las filas sin tarea o sin
+| MD y la otra sólo las sin tarea). Las dos pasan ahora por aquí:
+|  - Fuera las filas sin micro, sin MD o sin nombre de tarea.
+|  - El micro con dos rivales son dos semanas (el 2 y el «2B», 2,1), con la
+|    regla de lib/microciclo/cuenta.ts. Aplicarla dos veces no cambia nada.
+|  - La fila del partido se marca; un micro que sólo tiene partido (el 8) no
+|    tiene tareas de entreno y queda fuera de la base.
+*/
+export type FilaCrudaCarencia = {
+  micro: number;
+  md?: string | null;
+  fecha?: string | null;
+  rival?: string | null;
+  tarea?: string | null;
+  fase?: string | null;
+  tipo?: string | null;
+  contenidoPrincipal?: string | null;
+};
+
+export function filasDeCarencia(filas: FilaCrudaCarencia[]): FilaCarencia[] {
+  const validas = filas
+    .filter((f) => Number.isFinite(f.micro) && f.micro > 0 && String(f.md ?? "").trim() !== "" && String(f.tarea ?? "").trim() !== "")
+    .map((f) => ({ ...f, micro: f.micro, rival: String(f.rival ?? ""), fecha: String(f.fecha ?? "") }));
+
+  return separaSemanas(validas).map((f) => ({
+    micro: f.micro,
+    fase: f.fase ?? null,
+    partido: esFilaDePartido({ md: f.md ?? "", fase: f.fase ?? "", tipo: f.tipo ?? "", contenidoPrincipal: f.contenidoPrincipal ?? "" }),
+  }));
 }

@@ -639,7 +639,8 @@ export default function FaltasPage() {
       const tend = tendenciaDe(justa);
       return {
         alarma: false,
-        rotulo: `Sin alarma esta semana${tend ? " · tendencia" : ""}`,
+        /* 14/12/2026 (jueces, partido): las mismas palabras que Robos y Pérdidas si la más justa queda del lado malo. */
+        rotulo: `${justa.justo > 0 ? "Algo peor, dentro de lo normal" : "Sin alarma esta semana"}${tend ? " · tendencia" : ""}`,
         titular: `Lo más justo: ${justa.m.nombre.toLowerCase()}, ${f(justa.actual, justa.m)} frente a ${f(justa.media, justa.m)}${franja(justa)}`,
         lineas: [`Ninguna cifra de la ${jornada} se sale de lo normal en los anteriores (${deDonde}). Sin tarea nueva; se vigila en el próximo partido.`],
         ver: null as null | { lado: LadoFalta; pinchado: [string, string][]; texto: string },

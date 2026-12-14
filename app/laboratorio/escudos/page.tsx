@@ -842,7 +842,8 @@ export default function EscudosPage() {
                                     className="-mt-1 block max-w-full text-center text-[11.5px] leading-tight opacity-80"
                                   >
                                     {uno.equipo === proximoRival
-                                      ? `J${jornada.numero} · vs Castilla: fuera de la quiniela`
+                                      ? /* 14/12/2026 (marketing): sin «fuera de la quiniela», que sobraba; «Próximo rival» ya va debajo. */
+                                        `J${jornada.numero} · vs Castilla`
                                       : `No juega la J${jornada.numero} de la quiniela`}
                                   </span>
                                 ) : null}

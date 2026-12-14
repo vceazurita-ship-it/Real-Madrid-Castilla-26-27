@@ -349,9 +349,21 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
     if (propio != null && nosDejan != null) {
       const dif = ppda.contra.valor / propio - 1;
       /* Una frase y sin otra cifra de temporada (16/11/2026, jueces): la principal es la de arriba (Opta, presion). */
+      /*
+      | 14/12/2026 (jueces de fútbol): se leía al revés. 11,3 esperado frente a
+      | 12,1 de media es MÁS presión, no menos. Ahora la frase compara la cifra
+      | esperada con la media del grupo (menos pases = más presión) y sólo dice
+      | el porqué (lo que a nosotros nos dejan) si va en el mismo sentido.
+      */
+      const L = ppda.liga;
+      const esperado = ppda.contra.valor;
+      const suTemporada = propio < L * 0.95 ? "aprieta más que la media" : propio > L * 1.05 ? "aprieta menos que la media" : "aprieta como la media";
+      const frente = esperado < L * 0.97 ? "algo más de presión que" : esperado > L * 1.03 ? "algo menos de presión que" : "una presión como";
+      /* Más alto que su temporada porque a nosotros nos presionan menos (o al revés): sólo si cuadra. */
+      const porque = esperado > propio === nosDejan > L ? `, porque a nosotros nos presionan ${nosDejan > L ? "menos" : "más"} que a la media (${coma(nosDejan)})` : "";
       contraste =
         Math.abs(dif) >= 0.05
-          ? `Contra nosotros se espera un PPDA de ${coma(ppda.contra.valor)} en este partido: al Castilla sus rivales le presionan ${nosDejan > ppda.liga ? "menos" : "más"} que a la media del grupo.`
+          ? `En la temporada ${suTemporada} (PPDA ${coma(propio)}); contra nosotros se espera ${coma(esperado)}, ${frente} la media del grupo (${coma(L)})${porque}. Menos pases por acción defensiva es más presión.`
           : null;
     }
   }

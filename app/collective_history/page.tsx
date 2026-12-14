@@ -248,7 +248,7 @@ function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: Tab
               <th className="w-12 px-2 py-2 text-right font-semibold">Pts</th>
               <th className="w-10 px-2 py-2 text-right font-medium">GF</th>
               <th className="w-10 px-2 py-2 text-right font-medium">GC</th>
-              <th className="hidden w-12 px-2 py-2 text-right font-medium sm:table-cell sm:pr-4">DG</th>
+              <th className="hidden w-12 px-2 py-2 text-right font-medium sm:table-cell sm:pr-14">DG</th>
             </tr>
           </thead>
           <tbody>
@@ -268,16 +268,25 @@ function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: Tab
                     {f.nuestro ? (
                       <EtiquetaEquipo nombre="RM Castilla" escudo={escudoDe(NOMBRE_CASTILLA)} lado={14} color="var(--rmcf-gold-ink)" />
                     ) : (
-                      <Link href={`/rivals?equipo=${encodeURIComponent(f.nombre)}`} title={`Ficha del rival: ${f.nombre}`} className="inline-flex max-w-full align-middle hover:underline">
-                        <EtiquetaEquipo nombre={f.nombre} lado={14} color={rival ? AZUL_RIVAL : undefined} />
-                      </Link>
+                      <span className="inline-flex max-w-full items-center gap-2 align-middle">
+                        <Link href={`/rivals?equipo=${encodeURIComponent(f.nombre)}`} title={`Ficha del rival: ${f.nombre}`} className="inline-flex min-w-0 max-w-full align-middle hover:underline">
+                          <EtiquetaEquipo nombre={f.nombre} lado={14} color={rival ? AZUL_RIVAL : undefined} />
+                        </Link>
+                        {/* 14/12/2026 (jueces, partido): el próximo rival, a un toque de su plan y su balón parado. */}
+                        {rival && (
+                          <>
+                            <Link href={`/match-preparation?equipo=${encodeURIComponent(f.nombre)}`} className="shrink-0 text-[11px] font-semibold text-[color:var(--rmcf-gold-ink)] hover:underline">Plan</Link>
+                            <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(f.nombre)}`} className="shrink-0 text-[11px] font-semibold text-[color:var(--rmcf-gold-ink)] hover:underline">ABP</Link>
+                          </>
+                        )}
+                      </span>
                     )}
                   </td>
                   <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell">{f.pj}</td>
                   <td className="px-2 py-1.5 text-right font-semibold text-white">{f.puntos}</td>
                   <td className="px-2 py-1.5 text-right text-white/80">{f.gf}</td>
                   <td className="px-2 py-1.5 text-right text-white/80">{f.gc}</td>
-                  <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell sm:pr-4">{dg > 0 ? `+${dg}` : dg < 0 ? `−${Math.abs(dg)}` : "0"}</td>
+                  <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell sm:pr-14">{dg > 0 ? `+${dg}` : dg < 0 ? `−${Math.abs(dg)}` : "0"}</td>
                 </tr>
               );
             })}

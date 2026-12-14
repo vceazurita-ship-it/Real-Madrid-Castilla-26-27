@@ -441,6 +441,16 @@ export function Marcador({
               </b>
               {g.asistente ? <span> (pase de {g.asistente})</span> : null} · {g.origen}{g.zona ? <> · {g.pases} {g.pases === 1 ? "pase" : "pases"} · {g.segundos} s · {g.zona}</> : null}
               {g.xG != null ? <span style={{ color: S.tenue }}> · xG {fmt(g.xG, 2)}</span> : null}
+              {/* 14/12/2026 (marketing): el gol a balón parado del rival lleva a su ABP, con el equipo ya elegido. */}
+              {p.nuestro && g.lado !== p.nuestro && /córner|falta|saque de banda|penalti/.test(g.origen) ? (
+                <Link
+                  href={`/scout-rival-abp?equipo=${encodeURIComponent((g.lado === "L" ? p.local : p.visitante).nombre)}`}
+                  className="ml-2 whitespace-nowrap text-[12px] font-semibold underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                  style={{ color: S.oro }}
+                >
+                  Su ABP ›
+                </Link>
+              ) : null}
               {/* 28/11/2026 (fútbol): el gol en vídeo, el corte de Opta ya en B2; si no está, no sale. */}
               {conVideo && p.fecha && (
                 <span className="ml-2 inline-block align-middle">

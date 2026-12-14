@@ -561,15 +561,40 @@ export function revisaSemana({
     });
   }
 
+  /*
+  | 14/12/2026 (fútbol): «carencia» sólo lo que de verdad da peligro (15 % o
+  | más, ajustado por muestra). Lo que se repite mucho y casi nunca hace daño
+  | («saque de banda en el medio en contra, 7 de 208») no cuenta como carencia:
+  | va en su propia línea, «Sin tarea, sin urgencia».
+  */
+  const sinUrgencia = olvidadas.filter((fila) => fila.stats.acciones >= 3 && fila.peligroAjustado < 15);
+  const reales = olvidadas.filter((fila) => !sinUrgencia.includes(fila));
+
+  if (sinUrgencia.length) {
+    puntos.push({
+      id: "sin-urgencia",
+      tono: "bien",
+      titulo: `Sin tarea, sin urgencia: ${enLista(
+        sinUrgencia.map(
+          (fila) =>
+            `${aspectoLabelLado(fila.aspecto, fila.lado).toLowerCase()} ${fila.lado === "ofensivo" ? "a favor" : "en contra"} (${fila.stats.peligro} de ${fila.stats.acciones}, ${Math.round(fila.stats.peligroPct)} %)`,
+        ),
+      )}`,
+      detalle: "Se repite en competición pero casi nunca acaba en peligro: un repaso corto basta, no pide tarea propia.",
+      enlaces: [...new Map(sinUrgencia.map((fila) => pantallaDe(fila.aspecto.key, fila.lado)).map((e) => [e.href, e])).values()],
+    });
+  }
+
   const carencias: PuntoRevision[] = [];
   /* La cifra de cada carencia, para el título conjunto: «(3 de 11 con peligro)». */
   const cifraCarencia = new Map<string, string>();
 
-  for (const fila of olvidadas) {
+  for (const fila of reales) {
     if (fila.stats.acciones > 0) {
       cifraCarencia.set(
         `urgente-${fila.aspecto.key}-${fila.lado}`,
-        `${fila.stats.peligro} de ${fila.stats.acciones} con peligro${fila.lado === "defensivo" ? " suyo" : ""}`,
+        /* 14/12/2026 (fútbol): con menos de 25 acciones, «tendencia» también en el título. */
+        `${fila.stats.peligro} de ${fila.stats.acciones} con peligro${fila.lado === "defensivo" ? " suyo" : ""}${fila.stats.acciones < 25 ? ", tendencia" : ""}`,
       );
     }
     carencias.push({
@@ -624,7 +649,12 @@ export function revisaSemana({
       enlaces: [...new Map([...(a.enlaces ?? []), ...(b.enlaces ?? [])].map((e) => [e.href, e])).values()],
     });
   } else {
-    puntos.push(...carencias);
+    /* 14/12/2026 (fútbol): una sola carencia, también con su cifra en el título. */
+    puntos.push(
+      ...carencias.map((p) =>
+        cifraCarencia.get(p.id) ? { ...p, titulo: p.titulo.replace(/: no entran en la semana$/, ` (${cifraCarencia.get(p.id)}): no entran en la semana`) } : p,
+      ),
+    );
   }
 
   /*
@@ -633,7 +663,7 @@ export function revisaSemana({
   | un lado y ese lado se lleva menos del 40 % de los minutos, se avisa.
   */
   if (carencias.length && minutos > 0) {
-    const lados = new Set(olvidadas.map((fila) => fila.lado));
+    const lados = new Set(reales.map((fila) => fila.lado));
     if (lados.size === 1) {
       const lado = [...lados][0];
       const porLado = { ofensivo: 0, defensivo: 0 };
@@ -649,7 +679,7 @@ export function revisaSemana({
           id: "reparto-carencias",
           tono: "aviso",
           titulo: `El reparto va contra lo que falta: ${pct(porLado[lado])} % ${lado === "ofensivo" ? "atacando" : "defendiendo"}`,
-          detalle: `Atacando ${Math.round(porLado.ofensivo)}′ (${pct(porLado.ofensivo)} %) y defendiendo ${Math.round(porLado.defensivo)}′ (${pct(porLado.defensivo)} %), y ${olvidadas.length === 1 ? "lo que pide trabajo y no entra es" : "las dos carencias que no entran son"} ${lado === "ofensivo" ? "atacando" : "defendiendo"}.`,
+          detalle: `Atacando ${Math.round(porLado.ofensivo)}′ (${pct(porLado.ofensivo)} %) y defendiendo ${Math.round(porLado.defensivo)}′ (${pct(porLado.defensivo)} %), y ${reales.length === 1 ? "lo que pide trabajo y no entra es" : "las dos carencias que no entran son"} ${lado === "ofensivo" ? "atacando" : "defendiendo"}.`,
           ...(conFalta?.falta ? { falta: conFalta.falta } : {}),
         });
       }

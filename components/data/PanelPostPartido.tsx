@@ -47,14 +47,14 @@ import { MapaRemates, type RefRemates } from "@/app/opta/_piezas/Remates";
 import { Botonera, Elegir } from "@/app/opta/_piezas/comun";
 import { dec, nombreDe, useAcciones, useRemates } from "@/app/opta/_piezas/eventos";
 import { enArea, esProgresivo, SITUACION, type Remate } from "@/lib/opta-eventos";
-import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
+import { recargaOpta, useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
 import { PanelCampograma } from "@/components/data/PanelCampograma";
 import { CampoOpta } from "@/components/data/CampoOpta";
 import { RelievePartido } from "@/components/data/RelievePartido";
 import { useAdmin } from "@/hooks/useAdmin";
 import { aObjetos } from "@/lib/opta";
 import { useCalendarioCastilla } from "@/components/data/SelloJornada";
-import { Hueso } from "@/components/ui/estados";
+import { EstadoError, Hueso } from "@/components/ui/estados";
 import { SelloFuente } from "@/components/ui/SelloFuente";
 import { alcanceDeFechas, partidoDeFecha } from "@/lib/data-analisis/alcance";
 import type { FilaPartido } from "@/lib/data-analisis/leer";
@@ -274,6 +274,9 @@ function Bloque({ titulo, pregunta, sello, icono: Icono, children }: { titulo: s
   );
 }
 
+/** Cuándo empezó a esperar el post a Opta (para toda la pestaña del navegador). */
+let esperaDesde: number | null = null;
+
 /**
  * `wyscoutCaido`: el informe de Wyscout no se ha podido leer. Entonces sólo se
  * quita lo de Wyscout, con un aviso corto, y lo de Opta sigue entero.
@@ -298,10 +301,17 @@ export function PanelPostPartido({
   | el tope se pinta con lo que haya (Wyscout, el laboratorio) y lo de Opta
   | entra solo cuando llega.
   */
+  /* 14/12/2026: el tope cuenta desde la primera vez que se abre (la página vuelve a montar el panel al llegar
+     la carpeta de Wyscout y antes el reloj volvía a empezar), y baja a 6 s. */
   const [esperaAgotada, setEsperaAgotada] = useState(false);
   useEffect(() => {
-    if (!cargando) return;
-    const reloj = window.setTimeout(() => setEsperaAgotada(true), 8_000);
+    if (!cargando) {
+      esperaDesde = null;
+      return;
+    }
+    if (esperaDesde == null) esperaDesde = Date.now();
+    const falta = Math.max(0, 6_000 - (Date.now() - esperaDesde));
+    const reloj = window.setTimeout(() => setEsperaAgotada(true), falta);
     return () => window.clearTimeout(reloj);
   }, [cargando]);
 
@@ -390,11 +400,51 @@ export function PanelPostPartido({
     return `Datos hasta la ${j ? `J${j}` : fechaCorta(ultima.fecha)}: la ${alc.pendientes[alc.pendientes.length - 1]} ya se jugó y entra en cuanto Opta o Wyscout la publiquen (lo que llegue antes sale ya).`;
   })();
 
+  /*
+  | 14/12/2026 (jueces, visual: 5,3): la captura se quedaba en dos bloques
+  | grises sin nada que leer. Mientras llega Opta, el partido ya se nombra
+  | (jornada, rival y marcador del calendario de BeSoccer, que llega antes) y
+  | el esqueleto dice qué se está cargando; pasado el tope, si no hay partido
+  | que pintar, un estado con «Reintentar» y la salida a «Partidos ya jugados».
+  */
+  const ultimoCalendario = (() => {
+    if (!calendario) return null;
+    const hechos = calendario.partidos
+      .filter((p) => typeof p.jornada === "number" && p.jornada > 0 && p.golesLocal != null && p.golesVisitante != null)
+      .sort((a, b) => b.cuando.localeCompare(a.cuando));
+    return hechos[0] ?? null;
+  })();
+  const corto = (n: string) => (/castilla|real madrid/i.test(n) ? "Castilla" : cortoRival(n));
+
   if (cargando && !esperaAgotada) {
     return (
-      <div className="mt-5 space-y-4" role="status" aria-label="Cargando el partido">
-        <Hueso className="h-24" />
-        <Hueso className="h-96" />
+      <div className="mt-4 space-y-3" role="status" aria-live="polite" aria-busy="true">
+        {ultimoCalendario ? (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2 sm:px-4">
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-white/55">
+                {`Jornada ${ultimoCalendario.jornada} · ${fechaCorta(ultimoCalendario.cuando.slice(0, 10))}`}
+              </p>
+              <p className="break-words text-base font-semibold leading-snug text-white sm:text-lg">
+                {corto(ultimoCalendario.local)}{" "}
+                <span className="tabular-nums text-[#C8A96B]">
+                  {ultimoCalendario.golesLocal}-{ultimoCalendario.golesVisitante}
+                </span>{" "}
+                {corto(ultimoCalendario.visitante)}
+              </p>
+            </div>
+            <p className="flex items-center gap-1.5 text-[12px] text-white/60">
+              <Loader2 size={13} className="animate-spin" aria-hidden />
+              Abriendo el post de la J{ultimoCalendario.jornada}…
+            </p>
+          </div>
+        ) : (
+          <p className="flex items-center gap-1.5 text-[12px] text-white/60">
+            <Loader2 size={13} className="animate-spin" aria-hidden />
+            Abriendo el post del último partido…
+          </p>
+        )}
+        <Hueso className="h-40" />
       </div>
     );
   }
@@ -403,7 +453,16 @@ export function PanelPostPartido({
      tiene dato no se nombra, y el reintento (solo, en segundo plano) y su estado van en la cabecera de la página. */
   void wyscoutCaido;
 
-  if (!visto) return null;
+  if (!visto) {
+    /* Agotado el tope y sin ningún partido que pintar: nunca un hueco en blanco. */
+    return (
+      <EstadoError
+        className="mt-4"
+        titulo={ultimoCalendario ? `El post de la J${ultimoCalendario.jornada} tarda más de lo normal en abrir` : "El post del partido tarda más de lo normal en abrir"}
+        onReintentar={() => recargaOpta()}
+      />
+    );
+  }
 
   const enCasa = enCasaDe(visto);
   const jornada = jornadaDe(visto);
@@ -915,21 +974,19 @@ function BloqueOpta({
   */
   const { datosTramo: datosAlMinuto, tramoDiferido } = useDatosDelTramo(datos, id, minutaje, tramo);
   const marcadorCampo = marcadorDelCampo(minutaje, tramo, partido.gf, partido.gc);
+  /* El partido sólo está con las cifras del directo (aún sin la descarga de la temporada). */
+  const deDirecto = datos.partidos.some((f) => String(f.partido ?? "") === id && (f as { deDirecto?: boolean }).deDirecto);
 
   return (
     <Bloque
       titulo="El partido, cara a cara"
       pregunta="¿Quién hizo más, cuándo mandó cada uno y desde dónde se remató?"
       icono={Swords}
-      sello={<SelloFuente fuente="opta" poblacion="cifras del partido" hasta={hasta} partidos={1} className="shrink-0" />}
+      sello={<SelloFuente fuente="opta" poblacion={deDirecto ? "directo del partido" : "cifras del partido"} hasta={hasta} partidos={1} className="shrink-0" />}
     >
       <LecturaCara datos={datos} partido={id} rival={lados[1].n} sello={tramo ? <SelloPartidoEntero /> : null} />
-      {datos.partidos.some((f) => String(f.partido ?? "") === id && (f as { deDirecto?: boolean }).deDirecto) && (
-        <p className="mt-2 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-1.5 text-[12px] leading-snug text-amber-200/90" role="note">
-          <Hourglass size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
-          <span className="min-w-0">Cifras del directo de Opta, las de este partido ya están. Pendiente de la descarga de Opta de la temporada: los remates uno a uno, los tramos y el acción a acción (se pide sola la mañana siguiente al partido).</span>
-        </p>
-      )}
+      {/* 14/12/2026 (jueces, partido): fuera la nota ámbar «Pendiente de la descarga de Opta…»: lo que no tiene
+          dato no se nombra. Con el directo, el sello lo dice y los tramos y la lista de remates no salen. */}
       {/* 16/11/2026 (expertos, ronda 17): 24 filas sin jerarquía; las 8 clave
           a la vista y el resto bajo «Ver todas las cifras». */}
       {/*
@@ -972,6 +1029,7 @@ function BloqueOpta({
       | A la vista, las claves, el cara a cara y los goles en vídeo; los tramos
       | y la lista de remates, tras «Ver más» (el 3D ya iba plegado).
       */}
+      {!(deDirecto && !delPartido.length) && (
       <details className="group mt-5 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
         <summary className="cursor-pointer list-none text-[12px] font-semibold uppercase tracking-[0.14em] text-white/70 [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">Ver más: quién mandó en cada tramo y todos los remates ▾</span>
@@ -985,6 +1043,7 @@ function BloqueOpta({
           delPartido.length > 0 && <RematesDelPartido delPartido={delPartido} remates={remates} lados={lados} partido={id} rivalApp={partido.rival} />
         )}
       </details>
+      )}
     </Bloque>
   );
 }

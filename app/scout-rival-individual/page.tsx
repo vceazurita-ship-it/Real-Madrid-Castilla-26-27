@@ -43,6 +43,7 @@ import { AvisoLento } from "@/components/rivals/AvisoLento";
 import { ClipsHudlDelRival } from "@/components/rivals/ClipsDeHudl";
 import { useEscudos } from "@/hooks/useEscudos";
 import { useLento } from "@/hooks/useLento";
+import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { useRivalSquads } from "@/hooks/useRivalSquads";
 import { useRivalStats } from "@/hooks/useRivalStats";
 import { traeJson } from "@/lib/hojaCsv";
@@ -249,7 +250,17 @@ export default function ScoutRivalIndividual() {
     ? (equipos.find((e) => e === equipoEnlazado) ?? equipos.find((e) => mismoClub(e, equipoEnlazado)) ?? "")
     : "";
 
-  const equipo = equipoPedido || delEnlace || (ordenListo ? equipos[0] : "") || "";
+  /*
+  | 14/12/2026 (jueces, ronda del área rival): en escritorio se quedaba en
+  | «Cargando las plantillas rivales…» porque, sin enlace, el rival esperaba al
+  | orden del calendario de la hoja RIVALES (30-70 s con el servidor frío).
+  | Ahora, mientras tanto, el próximo rival del calendario de BeSoccer (o el de
+  | `?equipo=`): sus vídeos del canal no necesitan la hoja.
+  */
+  const rapido = useRivalRapido();
+  const delRapido = rapido.equipo ? (equipos.find((e) => mismoClub(e, rapido.equipo)) ?? (equipos.length ? "" : rapido.equipo)) : "";
+
+  const equipo = equipoPedido || delEnlace || (ordenListo ? equipos[0] : "") || delRapido || "";
 
   /* `?jugador=<nombre>` (16/11/2026, desde Duelos): se abre con sus cortes filtrados, si es de este rival. */
   const jugadorEnlazado = useSyncExternalStore(seSabraAlLlegar, leeJugadorEnlazado, sinEquipoEnlazado);
@@ -412,11 +423,14 @@ export default function ScoutRivalIndividual() {
 
       if (!dorsal) continue;
 
+      /* 14/12/2026 (jueces de fútbol): el que ya no está no cuenta para repetir; quitaba el 16 a Salva Ruiz y el 15 a Guillem Molina. */
+      if (String(filasDe[`${equipo}|${jugador.nombre}`]?.ESTADO ?? "").trim().toUpperCase() === "NO EN PLANTILLA") continue;
+
       cuenta.set(dorsal, [...(cuenta.get(dorsal) ?? []), jugador.nombre]);
     }
 
     return new Map([...cuenta].filter(([, nombres]) => nombres.length > 1));
-  }, [squads, equipo]);
+  }, [squads, equipo, filasDe]);
 
   useEffect(() => {
     for (const [dorsal, nombres] of dorsalesRepetidos) {
@@ -620,7 +634,11 @@ export default function ScoutRivalIndividual() {
 
           {/* Si la hoja tarda más de 8 s, o falla, se dice y se deja reintentar. */}
           {(lento || (error && !loading)) && (
-            <AvisoLento className="mt-6" onReintentar={reintenta} />
+            <AvisoLento
+              className="mt-6"
+              texto={equipo ? "La plantilla del rival está llegando; sus vídeos del canal ya se ven debajo." : undefined}
+              onReintentar={reintenta}
+            />
           )}
 
           {/* ---------------------- A QUIÉN SE MIRA ------------------------ */}
@@ -633,7 +651,7 @@ export default function ScoutRivalIndividual() {
           | canal va plegada debajo, en los vídeos.
           */}
           <section className="mt-6 min-w-0 rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
-            {equipos.length === 0 && loading && !ordenListo ? (
+            {equipos.length === 0 && loading && !ordenListo && !equipo ? (
               <div className="h-10 w-full max-w-md animate-pulse rounded-xl bg-white/[0.05]" />
             ) : (
               <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -648,6 +666,12 @@ export default function ScoutRivalIndividual() {
                     className="w-full min-w-0 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-2 text-sm font-semibold text-white outline-none transition focus:border-[#C8A96B]"
                   >
                     {!equipo && <option value="" className="bg-[#11161C]">Elige rival…</option>}
+                    {/* Mientras llega la lista, el rival del calendario como única opción. */}
+                    {equipo && !equipos.includes(equipo) && (
+                      <option value={equipo} className="bg-[#11161C]">
+                        {equipo}
+                      </option>
+                    )}
                     {equipos.map((nombre) => {
                       const suJornada = jornadaDeEquipo(orden, nombre);
 

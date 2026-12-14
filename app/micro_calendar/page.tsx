@@ -728,6 +728,12 @@ export default function MicroCalendar() {
     return { month, completo, hasta, stats: statsDelMes(month, year, hasta) };
   }, [statsDelMes, active, monthStats.ultimoDia]);
 
+  /* Los partidos de este mes en la misma ventana que el previo (del 1 al `hasta`). */
+  const partidosVentana = useMemo(
+    () => statsDelMes(active.month, active.year, mesPrevio.hasta).partidos,
+    [statsDelMes, active, mesPrevio.hasta],
+  );
+
   /** «octubre» o «el 1 al 8 de octubre»: contra qué días se compara. */
   const nombrePrevio = mesPrevio.completo
     ? MONTHS[mesPrevio.month].toLowerCase()
@@ -846,14 +852,22 @@ export default function MicroCalendar() {
       ? ""
       : ` La semana que viene, ${mueve.pct < 0 ? "subir" : "bajar"} el ${mueve.md} si no se busca ese cambio: ${cifras}.`;
 
-    if (pct < 0 && monthStats.partidos > previo.partidos) {
-      return `La carga media baja un ${Math.abs(pct)} % (${base}) con más partidos (${monthStats.partidos} frente a ${previo.partidos}): es la descarga de las semanas de competición.${orden}`;
+    /*
+    | 14/12/2026 (jueces de fútbol): los partidos se cuentan en los MISMOS días
+    | que la carga. Antes iban los 3 de todo diciembre frente a los 0 del 1 al
+    | 5 de noviembre y salía «es la descarga de las semanas de competición»
+    | sin un solo partido en la ventana comparada.
+    */
+    const partidosAhora = mesPrevio.completo ? monthStats.partidos : partidosVentana;
+    const mismos = partidosAhora === previo.partidos;
+    if (pct < 0 && partidosAhora > previo.partidos) {
+      return `La carga media baja un ${Math.abs(pct)} % (${base}) con más partidos (${partidosAhora} frente a ${previo.partidos} en esos días): es la descarga de las semanas de competición.${orden}`;
     }
-    if (pct > 0 && monthStats.partidos < previo.partidos) {
-      return `La carga media sube un ${pct} % (${base}) con menos partidos (${monthStats.partidos} frente a ${previo.partidos}): hay más días de carga entre partidos.${orden}`;
+    if (pct > 0 && partidosAhora < previo.partidos) {
+      return `La carga media sube un ${pct} % (${base}) con menos partidos (${partidosAhora} frente a ${previo.partidos} en esos días): hay más días de carga entre partidos.${orden}`;
     }
     return pct < 0
-      ? `La carga media baja un ${Math.abs(pct)} % (${base}) con los mismos partidos.${orden || " Si no es una descarga buscada, subir la carga del día más cargado de la semana que viene."}`
+      ? `La carga media baja un ${Math.abs(pct)} % (${base})${mismos && partidosAhora > 0 ? " con los mismos partidos" : ""}.${orden || " Si no es una descarga buscada, subir la carga del día más cargado de la semana que viene."}`
       : `La carga media sube un ${pct} % (${base}).${orden || (diasAVigilar ? ` Vigilar la recuperación ${diasAVigilar}.` : "")}`;
   })();
 
@@ -1347,7 +1361,7 @@ export default function MicroCalendar() {
                 <div key={name} title={tituloConSiglas(name)}>
                   <div className="flex items-baseline justify-between gap-2">
                     {/* 10/11/2026: dos líneas antes de cortar; el nombre entero va en el title. */}
-                    <span className="min-w-0 break-words text-[11px] leading-tight md:text-xs">{name}</span>
+                    <span className="min-w-0 break-words text-xs leading-tight">{name}</span>
 
                     {minutes > 0 && (
                       <span className="shrink-0 text-[11px] text-white/55">
@@ -1368,6 +1382,17 @@ export default function MicroCalendar() {
                 </div>
               ))}
               </div>
+              {/*
+              | 14/12/2026 (jueces de marketing): el día planificado dice qué carga
+              | cabe esperar, con la misma base que el gráfico de carga de arriba
+              | (la media de la temporada en ese MD, con 3 días o más). La hoja no
+              | guarda minutos previstos: no se inventan.
+              */}
+              {soloPlan && !partido && md && cargaDias.media.get(md.toUpperCase().replace(/\s+/g, "")) ? (
+                <p className="text-[11px] leading-tight text-white/60" title={`Media de la temporada en los ${md.toUpperCase()} hechos (carga ponderada, sin el partido)`}>
+                  {hechasDelDia.length} {hechasDelDia.length === 1 ? "tarea" : "tareas"} · ≈ {cargaDias.media.get(md.toUpperCase().replace(/\s+/g, ""))} UA, la media de un {md.toUpperCase()}
+                </p>
+              ) : null}
               {noHechas.length ? (
                 <p className="text-[11px] leading-tight text-white/50" title="Estaba en el plan y no se hizo (según los equipos de Jugadores sesión)">
                   <span className="line-through decoration-white/40">{noHechas.map((t) => String(t["Contenido Principal"] || t["Tipo Tarea"] || t.Tarea || "").trim()).filter(Boolean).join(", ")}</span> · no se hizo

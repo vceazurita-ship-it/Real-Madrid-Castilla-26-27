@@ -427,21 +427,37 @@ export function TeamPanel({
     });
 
     /* Cada rótulo ocupa un hueco arriba o debajo de su punto; si los dos
-       chocan con uno ya puesto, ese punto se queda sin rótulo. */
-    const puestos: { minutes: number; y: number }[] = [];
-    const cabe = (minutes: number, y: number) =>
-      !puestos.some((q) => Math.abs(q.minutes - minutes) / maxMin < 0.13 && Math.abs(q.y - y) < 0.4);
+       chocan con uno ya puesto, ese punto se queda sin rótulo.
+       14/12/2026 (análisis y marketing: «Rivas» y «Ciria» caían sobre los
+       puntos de otros): se mide en píxeles aproximados del gráfico, con el
+       ancho de cada nombre, y los puntos de los demás también estorban. */
+    const anchoPx = estrecho ? 260 : 380;
+    const altoPx = 190;
+    const px = (m: number) => (m / (maxMin * 1.05)) * anchoPx;
+    const py = (v: number) => -(v / 5.5) * altoPx;
+    type Caja = { x0: number; x1: number; y0: number; y1: number };
+    const cajas: Caja[] = [];
+    const cruza = (a: Caja, b: Caja) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+    const cajaDe = (p: (typeof puntos)[number], abajo: boolean): Caja => {
+      const w = p.rotulo.length * 6.2 + 4;
+      const cx = px(p.minutes);
+      const cy = py(p.value);
+      return abajo ? { x0: cx - w / 2, x1: cx + w / 2, y0: cy + 9, y1: cy + 21 } : { x0: cx - w / 2, x1: cx + w / 2, y0: cy - 20, y1: cy - 8 };
+    };
+    const cabe = (p: (typeof puntos)[number], abajo: boolean) => {
+      const c = cajaDe(p, abajo);
+      if (cajas.some((q) => cruza(q, c))) return false;
+      return !puntos.some((o) => o !== p && cruza(c, { x0: px(o.minutes) - 6, x1: px(o.minutes) + 6, y0: py(o.value) - 6, y1: py(o.value) + 6 }));
+    };
     /* 28/11/2026 (análisis y marketing, estilo): como mucho 8 nombres fijos
        (los de prioridad primero); el resto, al tocar el punto o con «Todos». */
     const TOPE_ROTULOS = estrecho ? 3 : 8;
     for (const p of [...puntos].sort((a, b) => a.prioridad - b.prioridad)) {
-      const arriba = p.value + 0.25;
-      const debajo = p.value - 0.3;
-      if (!todosNombres && puestos.length >= TOPE_ROTULOS) p.rotulo = "";
-      else if (cabe(p.minutes, arriba)) puestos.push({ minutes: p.minutes, y: arriba });
-      else if (cabe(p.minutes, debajo)) {
+      if (!todosNombres && cajas.length >= TOPE_ROTULOS) p.rotulo = "";
+      else if (cabe(p, false)) cajas.push(cajaDe(p, false));
+      else if (cabe(p, true)) {
         p.abajo = true;
-        puestos.push({ minutes: p.minutes, y: debajo });
+        cajas.push(cajaDe(p, true));
       } else if (!todosNombres) p.rotulo = "";
     }
 
@@ -1427,8 +1443,10 @@ export function TeamPanel({
                       /* 05/12/2026 (análisis y marketing): a la vista, su ficha y
                          sus vídeos; seguimiento y comparativa, en «Más». */
                       /* 06/12/2026 (análisis y marketing): sólo la ficha a la vista; el resto, en «Más». */
-                      destinos={["ficha"]}
-                      mas={["videos", "seguimiento", "comparativa"]}
+                      /* 14/12/2026 (análisis): sus vídeos a la vista junto a la ficha; su
+                         seguimiento ya filtrado, en «Más». */
+                      destinos={["ficha", "videos"]}
+                      mas={["dashboard", "seguimiento", "comparativa"]}
                     />
                     </span>
                   </td>

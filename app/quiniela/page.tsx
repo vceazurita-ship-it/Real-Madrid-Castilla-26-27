@@ -28,7 +28,7 @@
 
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
+import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
 import { filaDelEquipo } from "@/components/rivals/AccesosDelRival";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { hoyMadrid } from "@/lib/apuestas/modelo";
@@ -128,7 +128,8 @@ function distanciaEntre(lider: FilaDistancia | null, fila: FilaDistancia) {
   if (!lider) return { d: 0, enPuntos: false, corto: "", largo: "" };
   if (fila.jugados !== lider.jugados) {
     const d = Math.round(lider.porcentaje) - Math.round(fila.porcentaje);
-    return { d, enPuntos: true, corto: `${d} ${d === 1 ? "punto" : "puntos"}`, largo: `a ${d} ${d === 1 ? "punto" : "puntos"} de porcentaje del líder (${fila.jugados} partidos frente a sus ${lider.jugados})` };
+    /* 14/12/2026 (guionista): «−7 puntos» se confundía con los puntos de la liga. */
+    return { d, enPuntos: true, corto: `${d} ${d === 1 ? "pt" : "pts"} de acierto`, largo: `a ${d} ${d === 1 ? "punto" : "puntos"} de porcentaje del líder (${fila.jugados} partidos frente a sus ${lider.jugados})` };
   }
   const d = lider.aciertos - fila.aciertos;
   return { d, enPuntos: false, corto: `${d} ${d === 1 ? "acierto" : "aciertos"}`, largo: `a ${d} ${d === 1 ? "acierto" : "aciertos"} del líder` };
@@ -2144,7 +2145,8 @@ function Quiniela() {
                 return (
               <Panel
                 title="La comida · los dos primeros comen invitados"
-                subtitle={`Jornadas ${bloque.desde} a ${bloque.hasta}${base ? ` · sobre ${base} ${base === 1 ? "partido jugado" : "partidos jugados"}` : ""}${cerrado ? " · bloque cerrado" : ""}`}
+                /* 14/12/2026 (marketing): la base del bloque, en la cabecera y no sólo al pie. */
+                subtitle={`Sólo este bloque, no la temporada: jornadas ${bloque.desde} a ${bloque.hasta}${base ? ` · sobre ${base} ${base === 1 ? "partido jugado" : "partidos jugados"}` : ""}${cerrado ? " · bloque cerrado" : ""}`}
                 icon={UtensilsCrossed}
                 action={
                   <button
@@ -2810,6 +2812,16 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
           {/* 10/12/2026 (marketing): que diga a qué lleva. */}
           Ficha, goles y ABP ›
         </Link>
+        {/* 14/12/2026 (marketing): su plan de partido, como en Escudos y Apuestas; sólo
+            los de nuestro grupo (con fila en RIVALES y su ?rival=ID). */}
+        {(() => {
+          const plan = enlacesDelRival(jornadasRivales, nombre, hoy).find((e) => e.texto === "Plan de partido")?.href ?? "";
+          return plan.includes("?rival=") ? (
+            <Link href={plan} title={`Plan de partido contra ${nombre}`} className={CHIP_EQUIPO}>
+              Plan ›
+            </Link>
+          ) : null;
+        })()}
       </div>
     </div>
   );

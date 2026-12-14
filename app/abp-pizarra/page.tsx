@@ -58,6 +58,7 @@ import {
   PinOff,
   Plus,
   Repeat,
+  RefreshCw,
   RotateCcw,
   Save,
   Shield,
@@ -816,6 +817,24 @@ export default function PizarraAbpPage() {
   /* Mientras el documento no ha llegado, «sin empezar» no es verdad: puede
      haber trabajo guardado. Ni el aviso ni «Copiar de…» salen hasta entonces. */
   const leyendo = status === "loading";
+
+  /*
+  | 14/12/2026 (fútbol): en un aparato sin copia, la lectura del servidor puede
+  | tardar (Supabase en frío). A los 8 s el aviso deja de ser un «Cargando…»
+  | sin fin y ofrece reintentar.
+  */
+  const [lento, setLento] = useState(false);
+
+  useEffect(() => {
+    if (!leyendo) return;
+
+    const t = window.setTimeout(() => setLento(true), 8000);
+
+    return () => {
+      window.clearTimeout(t);
+      setLento(false);
+    };
+  }, [leyendo]);
 
   /* --------------------------- JORNADA ----------------------------- */
 
@@ -3139,6 +3158,8 @@ export default function PizarraAbpPage() {
                 /* 27/11/2026 (jueces, ronda 11): también el microciclo de ABP y, si hay córner defensivo, «Quién marca a quién» (la propuesta de marcas de esa lámina). */
                 incluye={["abp", "goles", "encaja", "plan", "microciclo"]}
                 golesComoChip
+                /* 14/12/2026 (marketing): tres a la vista (su ABP, sus goles y cómo le marcan); el resto, en «Más». */
+                principales={["abp", "goles", "encaja"]}
                 rotulo={`${rivalCorto(tablero?.rival || partido.opponent)} ·`}
                 className="mt-3"
                 extra={
@@ -3405,8 +3426,25 @@ export default function PizarraAbpPage() {
               <>
                 {!guardado && leyendo && (
                   <div className="mt-4">
-                    <Notice tone="info" title={`Cargando la pizarra de ${matchLabel(partido)}…`}>
-                      Se está leyendo lo que ya hay guardado de este partido.
+                    {/* 14/12/2026 (fútbol): el rótulo del selector («J17 · Huesca (fuera)»), sin la «@» de matchLabel. */}
+                    <Notice
+                      tone={lento ? "warn" : "info"}
+                      title={`${lento ? "Tarda en llegar" : "Cargando"} la pizarra de ${(() => {
+                        const n = partido.competition.match(/^Jornada\s+(\d+)/i);
+
+                        return `${n ? `J${n[1].padStart(2, "0")} · ` : ""}${rivalCorto(partido.opponent)} (${partido.isHome ? "casa" : "fuera"})`;
+                      })()}${lento ? "" : "…"}`}
+                    >
+                      {lento ? (
+                        <span className="flex flex-wrap items-center gap-2">
+                          Lo guardado de este partido aún no ha contestado.
+                          <Button icon={RefreshCw} onClick={() => reload()}>
+                            Reintentar
+                          </Button>
+                        </span>
+                      ) : (
+                        "Se está leyendo lo que ya hay guardado de este partido."
+                      )}
                     </Notice>
                   </div>
                 )}
@@ -3424,46 +3462,58 @@ export default function PizarraAbpPage() {
                   <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-4 py-2.5 sm:flex-row sm:items-center">
                     {/* 16/11/2026 (jueces): el rótulo en tinta del tema (en blanco no se
                         leía en modo día), sin la «@» y con lo que se copia contado. */}
-                    <p className="min-w-0 flex-1 text-sm text-white/80">
+                    <div className="min-w-0 flex-1 text-sm text-white/80">
                       <b className="font-semibold" style={{ color: "rgb(var(--rmcf-ink-rgb))" }}>
                         Pizarra sin empezar.
                       </b>{" "}
+                      {/*
+                        14/12/2026 (fútbol y marketing): una frase de vestuario y el
+                        botón; lo que antes iba en el párrafo (de dónde sale la
+                        diferencia con la lista, las consignas guardadas y el
+                        histórico) sigue, plegado en «Qué trae».
+                      */}
                       {anterior
                         ? (() => {
                             const origen = store.tableros?.[anterior.id];
                             const conFichas = (origen?.slides ?? []).filter((s) => s.fichas.length > 0);
                             const jugadores = new Set(conFichas.flatMap((s) => s.fichas.map((f) => f.playerId).filter(Boolean))).size;
                             const n = anterior.competition.match(/^Jornada\s+(\d+)/i);
+                            const corta = n ? `la J${n[1].padStart(2, "0")}` : `${rivalCorto(anterior.opponent)} (${anterior.isHome ? "casa" : "fuera"})`;
                             const de = `${n ? `la J${n[1].padStart(2, "0")} · ` : ""}${anterior.opponent} (${anterior.isHome ? "casa" : "fuera"})`;
-                            const cuanto = conFichas.length
-                              ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con ${jugadores} ${jugadores === 1 ? "jugador" : "jugadores"}, sus flechas y sus consignas`
-                              : "jugadores, flechas y consignas";
-
-                            /* 11/12/2026 (jueces): «Trae 10 diapositivas» y debajo se listaban 9: se dice de dónde sale la diferencia. */
                             const enBlanco = tablero?.slides.length ?? 0;
-                            const diferencia =
-                              conFichas.length && enBlanco && conFichas.length !== enBlanco
-                                ? ` (la lista de abajo es la plantilla en blanco, con ${enBlanco}; al copiar quedan las ${conFichas.length} de ${n ? `la J${n[1].padStart(2, "0")}` : "esa jornada"})`
-                                : "";
 
-                            return `Trae ${cuanto} de ${de}${delOnce.length > 0 ? ", con el once de la pizarra táctica ya puesto" : ""}${diferencia}.`;
+                            return (
+                              <>
+                                {conFichas.length
+                                  ? `Copia las ${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} de ${corta}`
+                                  : `Copia las diapositivas de ${corta}`}
+                                {delOnce.length > 0 ? " con el once de la pizarra táctica ya puesto" : ""}. Se puede deshacer.
+                                <details className="group mt-0.5 text-[12px] text-white/60">
+                                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-semibold hover:text-[#C8A96B] [&::-webkit-details-marker]:hidden">
+                                    Qué trae
+                                    <ChevronRight size={12} className="transition group-open:rotate-90" aria-hidden />
+                                  </summary>
+                                  <span className="mt-0.5 block">
+                                    {conFichas.length
+                                      ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con ${jugadores} ${jugadores === 1 ? "jugador" : "jugadores"}, sus flechas y sus consignas, de ${de}.`
+                                      : `Jugadores, flechas y consignas de ${de}.`}
+                                    {/* 11/12/2026 (jueces): «Trae 10 diapositivas» y debajo se listaban 9: se dice de dónde sale la diferencia. */}
+                                    {conFichas.length && enBlanco && conFichas.length !== enBlanco
+                                      ? ` La lista de abajo es la plantilla en blanco, con ${enBlanco}; al copiar quedan las ${conFichas.length} de ${corta}.`
+                                      : ""}
+                                  </span>
+                                  {/* 16/11/2026 (jueces, ronda 18): las consignas que se ven ahora son las guardadas «para las siguientes». */}
+                                  {tablero?.slides.some((s) => s.notas.some((n) => n.trim())) && (
+                                    <span className="mt-0.5 block">Las consignas que se ven son las de la plantilla guardada; al copiar llegan las de esa jornada con el once cambiado.</span>
+                                  )}
+                                  {/* 17/11/2026 (jueces, ronda 20): que se puede volver atrás. */}
+                                  <span className="mt-0.5 block">La copia queda como versión en «Histórico de la jornada»: se puede deshacer con ↶ o volver a otra versión.</span>
+                                </details>
+                              </>
+                            );
                           })()
                         : "Coloca con lo aprendido o pincha un hueco del campo."}
-                      {/* 16/11/2026 (jueces, ronda 18): las consignas que se ven ahora
-                          son las guardadas «para las siguientes» y pueden nombrar a
-                          jugadores de otra jornada; se dice, y se cambian al copiar. */}
-                      {anterior && tablero?.slides.some((s) => s.notas.some((n) => n.trim())) && (
-                        <span className="mt-0.5 block text-[12px] text-white/60">
-                          Las consignas que se ven son las de la plantilla guardada; al copiar llegan las de esa jornada con el once cambiado.
-                        </span>
-                      )}
-                      {/* 17/11/2026 (jueces, ronda 20): que se puede volver atrás. */}
-                      {anterior && (
-                        <span className="mt-0.5 block text-[12px] text-white/60">
-                          La copia queda como versión en «Histórico de la jornada»: se puede deshacer con ↶ o volver a otra versión.
-                        </span>
-                      )}
-                    </p>
+                    </div>
                     {anterior ? (
                       <Button
                         icon={Copy}

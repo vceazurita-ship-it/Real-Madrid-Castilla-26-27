@@ -212,8 +212,8 @@ function FichaRival({
           {/* 17/11/2026 (ronda 21, análisis): más grande y más claro sobre la foto en el móvil. */}
           {/* 20/11/2026 (ronda 7, análisis y marketing): a 14 px, que en proyector no se leía. */}
           <p className="text-[14px] font-medium leading-snug" style={{ color: "rgba(255,255,255,.94)" }}>
-            Sus últimos {ficha.ultimos.length} · el más reciente, a la derecha · C en casa, F fuera
-            {partidos.some(Boolean) ? " · toca uno para su análisis" : ""}
+            {/* 14/12/2026 (análisis y marketing): leyenda corta; C/F y «toca uno», al pasar el ratón. */}
+            <span title={`C en casa, F fuera${partidos.some(Boolean) ? " · toca uno para su análisis" : ""}`}>Sus últimos {ficha.ultimos.length} · ← antiguo · reciente →</span>
           </p>
           {/* En una fila también en móvil (expertos: se partían 4 + 1). */}
           <ol className="mt-1.5 flex flex-nowrap gap-1">
@@ -1075,6 +1075,10 @@ export default function Home() {
                 {`${arriba ? "+" : "−"}${coma(Math.abs(nuestroXg.diferencia), Math.abs(nuestroXg.diferencia) < 0.05 ? 2 : 1)}`}
               </span>
               <span className="text-[14px] font-semibold text-white/85">goles por partido</span>
+              {/* 14/12/2026 (análisis): la fuente y qué es el xG, junto a la cifra grande. */}
+              <span className="text-[12.5px] text-white/65">
+                · {nuestroXg.fuente === "opta" ? "Opta" : "Wyscout"} · xG = goles esperados por la calidad de cada ocasión
+              </span>
             </p>
 
             <p className="mt-2 text-[13px] leading-snug tabular-nums text-white/75">
@@ -1083,7 +1087,7 @@ export default function Home() {
                 {`${total >= 0 ? "+" : "−"}${coma(Math.abs(total), 1)}`}
               </span>{" "}
               en {nuestroXg.partidos} partidos
-              {nuestroXg.partidos < 15 ? " · pocos partidos: léase como tendencia" : ""}
+              {nuestroXg.partidos < 20 ? " · con tan pocos partidos, léase como tendencia" : ""}
             </p>
 
             {nuestroXg.fuente === "opta" ? (
@@ -1127,7 +1131,7 @@ export default function Home() {
               17/11/2026 (ronda 21, fútbol): en el móvil el ⋮ (36 px a 8 px del
               borde) montaba sobre el canto derecho de las tarjetas: pr-12
               deja su carril libre; desde sm vuelve el margen de siempre. */}
-          <section className="space-y-6 px-4 py-4 pb-24 sm:space-y-8 sm:px-6 sm:py-6 sm:pb-24 xl:space-y-10 xl:py-10 xl:pb-24 xl:pl-10 xl:pr-[76px]">
+          <section className="space-y-6 py-4 pb-24 pl-4 pr-12 sm:space-y-8 sm:px-6 sm:py-6 sm:pb-24 xl:space-y-10 xl:py-10 xl:pb-24 xl:pl-10 xl:pr-[76px]">
             {admin && (
               /* Control segmentado: una sola pieza con dos opciones. */
               <div role="tablist" className="portada-celda inline-flex gap-1 p-1">
@@ -1181,7 +1185,8 @@ export default function Home() {
                 <div
                   /* 18/11/2026 (tarde, el analista: «se ve fea»): todo al pie, también en la semana del rival; arriba, la foto del estadio a la vista (centrado dejaba un hueco negro arriba y abajo). */
                   /* 05/12/2026 (fútbol): en escritorio, a la altura de su contenido (xl:self-start); estirada dejaba ~300 px de fondo vacío bajo «Sus cifras». */
-                  className={`siempre-oscuro portada-viva group relative flex min-h-[240px] flex-col justify-start overflow-hidden xl:self-start [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
+                  /* 14/12/2026 (los tres jueces: «hueco bajo la tarjeta del rival»): en escritorio, pegada arriba al bajar (sticky). */
+                  className={`siempre-oscuro portada-viva group relative flex min-h-[240px] flex-col justify-start overflow-hidden xl:sticky xl:top-20 xl:self-start [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
                   style={{
                     borderRadius: 20,
                     background:
@@ -1257,7 +1262,7 @@ export default function Home() {
                       {/* Hijo directo de la tarjeta: `[&>div]` le quita el puntero; los vídeos lo recuperan dentro. */}
                       <div className="relative px-5 pt-5 sm:px-6">
                         <div className="pointer-events-auto">
-                          <VideosDelRival key={nombrePanel} rival={nombrePanel} apilado />
+                          <VideosDelRival key={nombrePanel} rival={nombrePanel} apilado ultimoJugado={fichaRival?.ultimos.length ? fichaRival.ultimos[fichaRival.ultimos.length - 1] : null} />
                         </div>
                         {prepararContra.length ? (
                           <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2">

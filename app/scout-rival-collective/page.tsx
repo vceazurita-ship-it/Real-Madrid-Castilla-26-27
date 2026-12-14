@@ -113,6 +113,7 @@ import { RepartoXg } from "@/components/rivals/RepartoXg";
 import { EmbudoAtaque } from "@/components/rivals/EmbudoAtaque";
 import { SegunMarcador } from "@/components/rivals/SegunMarcador";
 import { AvisoLento } from "@/components/rivals/AvisoLento";
+import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { TiraJornadas } from "@/components/rivals/TiraJornadas";
 import { useRivalInforme } from "@/hooks/useRivalInforme";
 import { findInforme } from "@/lib/rivals/informe";
@@ -521,7 +522,8 @@ export default function ScoutRivalCollective() {
       }),
       /* Hasta qué jornada se ha jugado, según BeSoccer: la hoja fecha los
          partidos como estaban previstos y un adelanto la deja atrás. */
-      jornadaJugada(),
+      /* 14/12/2026: el calendario no puede retener el informe; a los 4 s se sigue sin él. */
+      Promise.race([jornadaJugada(), new Promise<number>((listo) => setTimeout(() => listo(0), 4_000))]),
     ])
       .then(([data, jugada]: [Rival[], number]) => {
         if (cancelled) return;
@@ -616,7 +618,23 @@ export default function ScoutRivalCollective() {
     };
   }, []);
 
-  const equipoActivo = String(rivalActivo?.EQUIPO ?? "");
+  /*
+  | EL RIVAL ANTES QUE LA HOJA (14/12/2026, jueces de la ronda del área rival):
+  | con el servidor recién levantado la hoja RIVALES tarda 30-70 s y la pantalla
+  | era un esqueleto con el aviso de la hoja. Mientras no llega, el rival sale
+  | del enlace (`?equipo=`) o del próximo partido del calendario de BeSoccer, y
+  | con él se pintan ya su escudo, su nombre, la tira de accesos y todo lo que
+  | sale de Wyscout y Opta. El informe del analista se completa al llegar.
+  */
+  const rapido = useRivalRapido();
+  const equipoActivo = String(rivalActivo?.EQUIPO ?? "") || (cargando || error ? rapido.equipo : "");
+  /* La línea del partido sin la hoja, del calendario: «Nuestra J17 · sáb 20 dic · en casa». */
+  const lineaProvisional =
+    !rivalActivo && rapido.equipo
+      ? [rapido.jornada ? `Nuestra J${rapido.jornada}` : "", fechaConDia(rapido.cuando ? rapido.cuando.slice(0, 10) : ""), rapido.lado === "casa" ? "en casa" : rapido.lado === "fuera" ? "fuera" : ""]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
   /* El mismo documento de BeSoccer que la tira de jornadas (se baja una vez por pestaña). */
   const informeRival = useRivalInforme({ alEntrar: true });
   /* Su sistema en Wyscout y la amenaza en datos, la misma cuenta que /rivals y el Plan de partido (20/11/2026). */
@@ -1564,25 +1582,32 @@ export default function ScoutRivalCollective() {
 
               {/* <div>, no <p>: dentro van el escudo y el hueso de carga, que son <div> (un <div> en un <p> rompía la hidratación, error 418). */}
               <div className="mt-2 flex min-w-0 items-center gap-2.5 text-xl font-bold leading-tight text-white sm:text-2xl">
-                {rivalActivo?.EQUIPO && (
+                {equipoActivo && (
                   <EscudoEquipo
-                    nombre={rivalActivo.EQUIPO}
-                    escudo={escudoDe(rivalActivo.EQUIPO)}
+                    nombre={equipoActivo}
+                    escudo={escudoDe(equipoActivo)}
                     lado={36}
                     segunModo
                   />
                 )}
 
-                {cargando ? (
+                {cargando && !equipoActivo ? (
                   <Hueso className="h-7 w-52" />
                 ) : (
                   /* En el móvil el nombre salta de línea en vez de cortarse («Gimnàstic de T…», 10/11/2026). */
-                  <span className="min-w-0 break-words sm:truncate">{rivalActivo?.EQUIPO || "Sin rival"}</span>
+                  <span className="min-w-0 break-words sm:truncate">{equipoActivo || "Sin rival"}</span>
                 )}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/45">
                 <span>Informe del rival</span>
+
+                {lineaProvisional && !modoEdicion && (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 font-semibold text-white/80">
+                    <CalendarDays size={14} className="shrink-0 text-white/45" />
+                    {lineaProvisional}
+                  </span>
+                )}
 
                 {rivalActivo && modoEdicion && (
                   <span className="tabular-nums" data-export-hide>
@@ -1658,17 +1683,17 @@ export default function ScoutRivalCollective() {
           </header>
 
           {/* La tira de accesos del rival (16/11/2026, ronda 18): sus goles en vídeo, Individual, ABP, Área, Duelos… con este rival puesto. */}
-          {rivalActivo?.EQUIPO && !modoEdicion && (
+          {equipoActivo && !modoEdicion && (
             <AccesosDelRival
-              equipo={rivalActivo.EQUIPO}
-              rivalId={String(rivalActivo.ID ?? "")}
+              equipo={equipoActivo}
+              rivalId={String(rivalActivo?.ID ?? "")}
               aqui="/scout-rival-collective"
               className="-mt-2 mb-4"
             />
           )}
 
           {/* 29/10/2026: J1…Jn con el resultado de cada jornada del rival. */}
-          {rivalActivo?.EQUIPO && <TiraJornadas equipo={rivalActivo.EQUIPO} />}
+          {equipoActivo && <TiraJornadas equipo={equipoActivo} />}
 
           {/* --------------------------------------- Navegación interna */}
           {/*
@@ -1699,9 +1724,19 @@ export default function ScoutRivalCollective() {
           </nav>
           )}
 
-          {lento && !error && <AvisoLento className="mb-6" onReintentar={reintenta} />}
+          {lento && !error && (
+            <AvisoLento
+              className="mb-6"
+              texto={equipoActivo ? "El informe del analista está llegando; lo que sale de Wyscout y Opta ya se ve debajo." : undefined}
+              onReintentar={reintenta}
+            />
+          )}
 
-          {error && (
+          {error && equipoActivo && (
+            <AvisoLento className="mb-6" texto="El informe del analista no ha llegado; lo que sale de Wyscout y Opta se ve debajo." onReintentar={reintenta} />
+          )}
+
+          {error && !equipoActivo && (
             <EstadoError
               className="mb-6"
               titulo="No se ha podido cargar la lista de rivales"
@@ -1715,7 +1750,7 @@ export default function ScoutRivalCollective() {
 
           {/* El rival por tercios (23/11/2026, idea de X): protección, control y amenaza frente a su liga, con la altura defensiva (Opta). */}
           {/* Lo primero que se ve (05/12/2026, jueces de análisis y marketing): es el gráfico que mejor se lee. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <TerciosRival equipo={rivalActivo.EQUIPO} />}
+          {!modoEdicion && equipoActivo && <TerciosRival equipo={equipoActivo} />}
 
           {/* Lo esencial antes de recorrer las secciones: la primera línea de tres conclusiones (23/10/2026). */}
           {!modoEdicion && rivalActivo && esencial.length > 0 && (
@@ -1867,7 +1902,7 @@ export default function ScoutRivalCollective() {
             del dato. Ahora primero el dato (Opta y Wyscout) y luego el vídeo,
             cada frase con su fuente.
           */}
-          {!modoEdicion && rivalActivo && (peligro.length > 0 || amenaza.length > 0 || amenazaAbp) && (
+          {!modoEdicion && equipoActivo && (peligro.length > 0 || amenaza.length > 0 || amenazaAbp) && (
             <section aria-label="Cómo nos hacen daño" className="mb-6 rounded-2xl border border-rose-400/25 bg-rose-400/[0.05] px-5 py-4">
               <p className="text-base font-bold text-rose-300">Cómo nos hacen daño</p>
               <ul className={`mt-2 grid gap-3 ${peligro.length + amenaza.length + (amenazaAbp ? 1 : 0) >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
@@ -1879,7 +1914,7 @@ export default function ScoutRivalCollective() {
                     <p className="mt-0.5 text-sm leading-6 text-white/85">
                       <b className="font-semibold text-rose-300">Qué hacemos:</b> {p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.
                     </p>
-                    <EnlacesAmenaza punto={p} equipo={equipoActivo} rivalId={String(rivalActivo.ID ?? "")} />
+                    <EnlacesAmenaza punto={p} equipo={equipoActivo} rivalId={String(rivalActivo?.ID ?? "")} />
                   </li>
                 ))}
                 {amenazaAbp && (
@@ -1891,7 +1926,7 @@ export default function ScoutRivalCollective() {
                       <b className="font-semibold text-rose-300">Qué hacemos:</b> {amenazaAbp.orden.charAt(0).toUpperCase() + amenazaAbp.orden.slice(1)}.
                     </p>
                     <Link
-                      href={conRivalEnUrl("/scout-rival-abp", { equipo: equipoActivo, id: String(rivalActivo.ID ?? "") })}
+                      href={conRivalEnUrl("/scout-rival-abp", { equipo: equipoActivo, id: String(rivalActivo?.ID ?? "") })}
                       className="mt-1 inline-block text-[13px] font-semibold hover:underline"
                       style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}
                     >
@@ -1915,7 +1950,7 @@ export default function ScoutRivalCollective() {
                           <b className="font-semibold text-rose-300">Qué hacemos (se deduce del campo):</b> {d.queHacemos}
                         </p>
                       )}
-                      <FichasCitadas texto={texto} fichas={fichasRival} equipo={equipoActivo} rivalId={String(rivalActivo.ID ?? "")} />
+                      <FichasCitadas texto={texto} fichas={fichasRival} equipo={equipoActivo} rivalId={String(rivalActivo?.ID ?? "")} />
                     </li>
                   );
                 })}
@@ -1972,7 +2007,7 @@ export default function ScoutRivalCollective() {
             idéntico en las dos pantallas. Sus goles en vídeo, igual: están en
             la tira de arriba («▶ Sus goles en vídeo»), en una ventana.
           */}
-          {!modoEdicion && rivalActivo && <PorDondeAtaca equipo={equipoActivo} plantilla={plantillaDelRival} compacto rivalId={String(rivalActivo.ID ?? "")} />}
+          {!modoEdicion && equipoActivo && <PorDondeAtaca equipo={equipoActivo} plantilla={plantillaDelRival} compacto rivalId={String(rivalActivo?.ID ?? "")} />}
 
           {modoEdicion && (
             <div
@@ -1990,7 +2025,7 @@ export default function ScoutRivalCollective() {
             {/* En el móvil, flechas y desplegable en una sola fila (29/10/2026).
                 30/10/2026: sólo al editar; en lectura la jornada se cambia en la
                 línea del partido de la cabecera. Sin rival elegido también sale. */}
-            <div className={`mb-6 flex-nowrap items-center gap-2 sm:gap-3 ${modoEdicion || !rivalActivo || !lineaPartido ? "flex" : "hidden"}`} data-export-hide>
+            <div className={`mb-6 flex-nowrap items-center gap-2 sm:gap-3 ${modoEdicion || ((!rivalActivo || !lineaPartido) && !(cargando && rivales.length === 0)) ? "flex" : "hidden"}`} data-export-hide>
               <button
                 aria-label="Rival anterior"
                 disabled={indice <= 0}

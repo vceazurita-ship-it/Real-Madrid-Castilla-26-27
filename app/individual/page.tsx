@@ -42,7 +42,6 @@ import {
   FileDown,
   FileText,
   Gauge,
-  Hourglass,
   LayoutDashboard,
   Loader2,
   Pencil,
@@ -1761,6 +1760,17 @@ function MapaAtender({
      sólo de los 5 mejor valorados de la franja; todos, con su nota y sus
      días, en la lista de debajo, que abre la ficha. */
   const conRotulo = [...grupos].sort((a, b) => b.f.jugador.score - a.f.jugador.score).slice(0, 5);
+  /* 14/12/2026 (análisis y marketing: «Roberto» pisaba «41 d»): las cifras de
+     días de los puntos tras el corte también ocupan sitio. */
+  const cajasDias = cortado
+    ? puntos
+        .filter((f) => f.dias !== null && f.dias > CORTE)
+        .map((f) => {
+          const tx = x(f.dias) - 6;
+          const ty = y(f.jugador.score) + 15;
+          return { x0: tx - `${f.dias} d`.length * 6, x1: tx, y0: ty - 10, y1: ty + 2 };
+        })
+    : [];
   const rotulos = grupos.filter((g) => conRotulo.includes(g)).reduce<{ f: (typeof atender)[number]; texto: string; px: number; py: number; xx: number; yy: number; izquierda: boolean }[]>(
     (acc, { f, nombres }) => {
       const previo = acc.length ? acc[acc.length - 1].yy : -Infinity;
@@ -1776,13 +1786,23 @@ function MapaAtender({
       const ancho = texto.length * 6.1;
       const x0 = izquierda ? xx - ancho : xx;
       const x1 = izquierda ? xx : xx + ancho;
-      for (let intento = 0; intento < 4; intento += 1) {
-        const pisa = puntos.some((o) => {
-          if (o.jugador.idJugador === f.jugador.idJugador) return false;
-          const ox = x(o.dias);
-          const oy = y(o.jugador.score);
-          return ox >= x0 - 4 && ox <= x1 + 4 && oy >= yy - 14 && oy <= yy + 5;
-        });
+      /* 14/12/2026: además de los puntos, ni las cifras de días ni otro rótulo ya
+         puesto (en cualquier columna): hasta seis renglones abajo. */
+      const cruza = (c: { x0: number; x1: number; y0: number; y1: number }, y0: number, y1: number) =>
+        c.x0 < x1 + 2 && c.x1 > x0 - 2 && c.y0 < y1 && c.y1 > y0;
+      for (let intento = 0; intento < 6; intento += 1) {
+        const pisa =
+          puntos.some((o) => {
+            if (o.jugador.idJugador === f.jugador.idJugador) return false;
+            const ox = x(o.dias);
+            const oy = y(o.jugador.score);
+            return ox >= x0 - 4 && ox <= x1 + 4 && oy >= yy - 14 && oy <= yy + 5;
+          }) ||
+          cajasDias.some((c) => cruza(c, yy - 11, yy + 2)) ||
+          acc.some((r) => {
+            const a = r.texto.length * 6.1;
+            return cruza({ x0: r.izquierda ? r.xx - a : r.xx, x1: r.izquierda ? r.xx : r.xx + a, y0: r.yy - 11, y1: r.yy + 2 }, yy - 11, yy + 2);
+          });
         if (!pisa) break;
         yy += 13;
       }
@@ -1804,7 +1824,7 @@ function MapaAtender({
             alto: H - M.b + 2,
             letra: 10.5,
             /* Los rótulos de «a atender» ya ocupan su sitio. */
-            ocupado: rotulos.map((r) => ({ x0: r.izquierda ? r.xx - r.texto.length * 6.1 : r.xx, x1: r.izquierda ? r.xx : r.xx + r.texto.length * 6.1, y0: r.yy - 11, y1: r.yy + 2 })),
+            ocupado: [...rotulos.map((r) => ({ x0: r.izquierda ? r.xx - r.texto.length * 6.1 : r.xx, x1: r.izquierda ? r.xx : r.xx + r.texto.length * 6.1, y0: r.yy - 11, y1: r.yy + 2 })), ...cajasDias],
           },
         )
       : new Map<string, SitioRotulo>();
@@ -1956,6 +1976,8 @@ function LineaNotas({ player, rinde, sinScout = false }: { player: MergedPlayer;
           {/* 28/11/2026 (análisis y marketing, estilo): dos rótulos que no se confunden. */}
           <span>nota del scout</span>
           <span className="font-semibold text-white">{coma(player.score)}</span>
+          {/* 14/12/2026 (marketing): la base junto a la cifra, no sólo en la cabecera. */}
+          <span className="text-white/50">({valoradas.length}/{METRICS.length})</span>
           {pocas && <span>· tend.</span>}
           {valoradas.length < METRICS.length && <span className="sr-only">, {valoradas.length} de {METRICS.length} competencias</span>}
         </span>
@@ -1996,16 +2018,9 @@ function LineaMinutos({ rinde }: { rinde?: Rinde }) {
       >
         <span className="font-semibold text-white/85">{rinde.minutos}′</span> de {rinde.posibles}′
       </span>
-      {/* 07/12/2026 (los tres jueces): el aviso de la fuente pendiente, ya en la lista, antes de abrir la ficha. */}
-      {rinde.pendiente && (
-        <span
-          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/[0.08] px-1.5 text-[11px] font-semibold text-amber-200/90"
-          title={`Jugó el último partido (${rinde.pendiente.partido}) y a ${rinde.pendiente.fuentes} aún le falta: su ficha saldrá sin ese partido en lo de ${rinde.pendiente.fuentes}`}
-        >
-          <Hourglass size={11} aria-hidden className="shrink-0 text-amber-300" />
-          {rinde.pendiente.fuentes} pendiente
-        </span>
-      )}
+      {/* 07/12/2026 (los tres jueces): el aviso de la fuente pendiente, ya en la lista.
+          14/12/2026 (análisis y marketing): se repetía en casi cada tarjeta; lo dice
+          una vez la línea de arriba de la lista (<PendienteFuente>). */}
     </span>
   );
 }

@@ -123,7 +123,7 @@ import { CamposCognitivos } from "@/components/registro/CamposCognitivos";
 import { propuestaCognitiva } from "@/lib/registro/propuesta";
 import type { RegistroTarea } from "@/lib/abp/registro";
 import { comaDecimal, cuentaMicros, esFilaDePartido, rivalDelMicro, type CuentaMicro, type FilaCuenta } from "@/lib/microciclo/cuenta";
-import { carenciaDelMicro, nombreCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
+import { carenciaDelMicro, filasDeCarencia, nombreCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
 import { mediasDeCargaPorMd, type DiaConCarga } from "@/lib/microciclo/carga-md";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -345,7 +345,8 @@ function BarrasSemana({
             <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400/70" aria-hidden /> por debajo
           </span>
           <span>
-            Base: {diasBase} días entrenados de la temporada con carga apuntada.
+            {/* 14/12/2026 (jueces de marketing): qué es la base, dicho entero. */}
+            Base: la media de cada MD sale de los {diasBase} días ya entrenados esta temporada con carga apuntada (minutos × intensidad).
             {onCambia ? " Pulsa una barra para pasar el día a entreno o libre." : ""}
           </span>
         </p>
@@ -495,6 +496,18 @@ function TiraDias({
 }) {
   const [abiertas, setAbiertas] = useState(false);
   const plegadas = plegableEnMovil && !abiertas;
+  /*
+  | 14/12/2026 (jueces de marketing): con dos semanas a la vista, los días
+  | lejanos (más de 6 antes del partido) que van libres eran una fila de «0 de
+  | 23 semanas de liga». Se pliegan tras un botón; si alguno pasa a entreno
+  | (aquí o en el gráfico de encima), vuelve a salir.
+  */
+  const [verLejanos, setVerLejanos] = useState(false);
+  const fechaPartido = dias.find((d) => d.esPartido)?.fecha ?? "";
+  const esLejano = (uno: { fecha: string; esPartido: boolean }) =>
+    Boolean(fechaPartido) && !uno.esPartido && libres.has(uno.fecha) && Date.parse(`${fechaPartido}T12:00:00Z`) - Date.parse(`${uno.fecha}T12:00:00Z`) > 6 * 86_400_000;
+  const lejanos = dias.filter(esLejano);
+  const diasVistos = verLejanos || lejanos.length < 2 ? dias : dias.filter((d) => !esLejano(d));
 
   return (
     /* Tantas casillas como días haya: nueve de viernes a domingo, siete de
@@ -516,8 +529,19 @@ function TiraDias({
         {abiertas ? "Plegar los días" : `Día a día (${dias.length})`}
       </button>
     ) : null}
+    {lejanos.length >= 2 ? (
+      <button
+        type="button"
+        onClick={() => setVerLejanos((v) => !v)}
+        aria-expanded={verLejanos}
+        className={`${plegadas ? "hidden sm:inline-flex" : "inline-flex"} min-h-9 items-center gap-1.5 rounded-lg border border-white/12 px-3 py-1 text-[12px] font-semibold text-white/70 hover:text-white`}
+      >
+        {verLejanos ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+        {verLejanos ? "Plegar los días lejanos" : `${lejanos.length} días libres antes de la semana del partido (${etiquetaDia(lejanos[0].fecha)} a ${etiquetaDia(lejanos[lejanos.length - 1].fecha)})`}
+      </button>
+    ) : null}
     <div className={`${plegadas ? "hidden sm:grid" : "grid"} w-full grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}>
-      {dias.map((uno) => {
+      {diasVistos.map((uno) => {
         const libre = libres.has(uno.fecha);
         /* 05/12/2026 (jueces): el día después del partido lleva la media de los MD+1, no la del MD que tenga en la hoja («≈ 295 UA · 4 MD-5» en un MD+1). */
         const mdCarga = uno.fecha === fechaPost ? "MD+1" : uno.md;
@@ -1229,9 +1253,7 @@ function ResumenOrigen({
   const faltaDefensa = useMemo(() => {
     if (!micro) return [] as string[];
     const c = carenciaDelMicro(
-      todas
-        .filter((t) => t.tarea.trim())
-        .map((t) => ({ micro: t.micro, fase: t.fase, partido: esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal }) })),
+      filasDeCarencia(todas.map((t) => ({ ...t, tipo: t.tipoTarea }))),
       micro,
     );
 
@@ -1757,13 +1779,8 @@ export default function EditorMicrocicloPage() {
   const carenciaAnterior = useMemo(() => {
     if (!registro || !ultimoMicro) return null;
 
-    const filas = registro.tareas
-      .filter((t) => t.tarea.trim())
-      .map((t) => ({
-        micro: t.micro,
-        fase: t.fase,
-        partido: esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal }),
-      }));
+    /* 14/12/2026 (jueces): las mismas filas que /microcycles (2B aparte, sin filas vacías). */
+    const filas = filasDeCarencia(registro.tareas.map((t) => ({ ...t, tipo: t.tipoTarea })));
     const c = carenciaDelMicro(filas, ultimoMicro);
     const faltan = (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
 
@@ -3203,6 +3220,13 @@ export default function EditorMicrocicloPage() {
                   )}
                   <span className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2 py-0.5 text-[#E9D5A8]">Partido</span>
                 </p>
+                {/*
+                | 14/12/2026 (jueces de marketing): el paso 1 mezclaba enlaces,
+                | aviso, gráfico, días y copia sin jerarquía. Ahora va en tres
+                | bloques con su rótulo: el rival, los días y de qué semana parte;
+                | el único botón principal sigue al pie («Crear el microciclo»).
+                */}
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">El rival y lo que corrige la semana</h3>
                 {/* 16/11/2026 (jueces, segunda vuelta): el rival del micro, con su plan, su ABP, sus goles y su plantilla. */}
                 <EnlacesDelRival rival={proximo.rival} fecha={proximo.cuando.slice(0, 10)} className="mb-2" conNombre />
                 {/* 17/11/2026 (jueces): lo que corrige la semana —el post del micro anterior— y el calendario, ya elegidos. */}
@@ -3226,6 +3250,7 @@ export default function EditorMicrocicloPage() {
                     Calendario operativo →
                   </Link>
                 </nav>
+                <h3 className="mb-1.5 mt-4 border-t border-white/[0.08] pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Qué días se entrena</h3>
                 {/* 16/11/2026 (jueces): de dónde sale la propuesta, en una línea y junto a los días. */}
                 <p className="mb-2 text-[13px] text-white/55">
                   {propuestaDias ?? "Libre el MD+1 (el día después del partido); el resto, entreno."}
@@ -3253,7 +3278,8 @@ export default function EditorMicrocicloPage() {
                   plegableEnMovil={Boolean(cargaMd && cargaMd.size > 0)}
                 />
 
-                <div className="mt-4 max-w-3xl">
+                <h3 className="mb-1.5 mt-4 border-t border-white/[0.08] pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">De qué semana parte</h3>
+                <div className="max-w-3xl">
                   <Select
                     label="Partir de lo que ya está en la hoja"
                     value={partirDe}
@@ -3306,14 +3332,17 @@ export default function EditorMicrocicloPage() {
 
                   {/* 11/11/2026: si el micro de origen no tiene minutos, no hay tiempo que copiar: la casilla no sale. */}
                   {(microOrigen === null || origenConMinutos) && (
-                  <label className="mt-2 flex items-center gap-2 text-[11px] text-white/55">
+                  <label className="mt-2 flex items-start gap-2 text-[12px] text-white/65">
                     <input
                       type="checkbox"
                       checked={conTiempos}
                       onChange={(event) => setConTiempos(event.target.checked)}
-                      className="h-3.5 w-3.5 accent-[#C8A96B]"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#C8A96B]"
                     />
+                    <span className="min-w-0">
                     Copiar también el tiempo y la intensidad de cada tarea
+                    <span className="block text-[11px] leading-snug text-white/45">Sin marcar, cada tarea entra con su tipo y contenidos, sin minutos ni intensidad (la carga se pone después); marcada, trae también los de la semana de origen y con ellos su carga.</span>
+                  </span>
                   </label>
                   )}
                 </div>
@@ -3445,14 +3474,17 @@ export default function EditorMicrocicloPage() {
                   </Button>
                 </div>
 
-                <label className="mt-2 flex items-center gap-2 text-[11px] text-white/55">
+                <label className="mt-2 flex items-start gap-2 text-[12px] text-white/65">
                   <input
                     type="checkbox"
                     checked={conTiempos}
                     onChange={(event) => setConTiempos(event.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#C8A96B]"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#C8A96B]"
                   />
-                  Copiar también el tiempo y la intensidad de cada tarea
+                  <span className="min-w-0">
+                    Copiar también el tiempo y la intensidad de cada tarea
+                    <span className="block text-[11px] leading-snug text-white/45">Sin marcar, cada tarea entra con su tipo y contenidos, sin minutos ni intensidad (la carga se pone después); marcada, trae también los de la semana de origen y con ellos su carga.</span>
+                  </span>
                 </label>
 
                 <p className="mt-2 text-[11px] leading-relaxed text-white/35">
@@ -3626,14 +3658,17 @@ export default function EditorMicrocicloPage() {
                         días libres siguen libres.
                       </p>
 
-                      <label className="mt-2 flex items-center gap-2 text-[11px] text-white/55">
+                      <label className="mt-2 flex items-start gap-2 text-[12px] text-white/65">
                         <input
                           type="checkbox"
                           checked={conTiempos}
                           onChange={(event) => setConTiempos(event.target.checked)}
-                          className="h-3.5 w-3.5 accent-[#C8A96B]"
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#C8A96B]"
                         />
-                        Copiar también el tiempo y la intensidad de cada tarea
+                        <span className="min-w-0">
+                    Copiar también el tiempo y la intensidad de cada tarea
+                    <span className="block text-[11px] leading-snug text-white/45">Sin marcar, cada tarea entra con su tipo y contenidos, sin minutos ni intensidad (la carga se pone después); marcada, trae también los de la semana de origen y con ellos su carga.</span>
+                  </span>
                       </label>
                     </div>
                   </div>

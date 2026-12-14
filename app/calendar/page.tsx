@@ -615,6 +615,20 @@ export default function Calendar() {
                 {playerFilter && playersMap[playerFilter] ? `Sólo ${nombreVisible(playersMap[playerFilter].nombre)}` : "Todos los registros (sin porteros)"} · el mes entero, plegado debajo
               </span>
             </div>
+            <details className="group mt-1 text-xs leading-relaxed text-white/60">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
+                <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#C8A96B]/50 text-[10px] font-bold">?</span>
+                Cómo leer el calendario
+              </summary>
+              <p className="mt-1.5">
+                Esta agenda: los 7 días pasados y los 7 que vienen (sólo los días con registros o partido; pulsa la fecha para abrir el día): la franja izquierda tiene el color del tipo que más pesa ese día (morada si sólo hay partido), hoy va recuadrado en oro y lo que está por venir, con borde a trazos. El mes entero va plegado debajo, tras «Ver el mes entero».
+                La franja de color de cada tarjeta y su segundo renglón dicen el tipo (la leyenda, sobre el calendario, con los registros de la temporada de cada tipo);
+                a su derecha, las iniciales de quién lo hizo (el nombre, al pasar el ratón o al abrir el día), y «×2» si el mismo jugador tiene dos
+                registros del mismo tipo ese día. Con 5 registros o más, el día enseña cuántos hay de cada tipo. En azul, el día de partido con su
+                rival y su resultado (jugado, abre su análisis; por jugar, el rival) y el MD de hoy, que abre la semana en Microciclos. Pulsar un día
+                abre todos sus registros; pulsar una tarjeta, la ficha del jugador.
+              </p>
+            </details>
             {agenda.length === 0 ? (
               <p className="mt-2 text-sm text-white/65">
                 Ni registros ni partidos en estas dos semanas.{" "}
@@ -838,31 +852,30 @@ export default function Calendar() {
             className={!playerFilter && semanas.lista.some((s) => s.n > 0) ? "max-lg:col-span-2" : ""}
             hint={!playerFilter && castillaTotal > 0 ? `registros del mes de los ${castillaTotal} de campo del Castilla (sin porteros)` : undefined}
             value={
-              /* 10/12/2026 (marketing): con un solo tipo en el mes, una frase con su base («5 de 5 en vídeo») en vez de una lista de una fila. */
-              TIPOS.filter((tipo) => monthStats.porTipo[tipo] > 0).length === 1 ? (
-                (() => {
-                  const unico = TIPOS.find((tipo) => monthStats.porTipo[tipo] > 0)!;
-                  const n = monthStats.porTipo[unico];
-                  return (
-                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
-                      <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STRATEGY_STYLES[unico].dot)} />
-                      <span className="min-w-0 text-white/80">
-                        Todos en {STRATEGY_STYLES[unico].label.toLowerCase()}: {n} de {n}
-                      </span>
+              /* 10/12/2026 (marketing): con un solo tipo en el mes, una frase con su base.
+                 14/12/2026 (análisis y fútbol): «Todos en vídeo: 6 de 6» no aportaba; ahora
+                 el reparto de los tres tipos siempre (el que no tiene, a 0 y en gris) y,
+                 con menos de 10 registros en el mes, «tendencia». */
+              (() => {
+                const total = TIPOS.reduce((a, tipo) => a + monthStats.porTipo[tipo], 0);
+                return (
+                  <span className="mt-1 block min-w-0">
+                    <span className="grid grid-cols-1 gap-x-3 gap-y-0.5 text-[13px] font-medium min-[400px]:grid-cols-3">
+                      {TIPOS.filter((tipo) => tipo === "CAMPO" || tipo === "VIDEO" || tipo === "CHARLA" || monthStats.porTipo[tipo] > 0).map((tipo) => {
+                        const n = monthStats.porTipo[tipo];
+                        return (
+                          <span key={tipo} className={cn("flex min-w-0 items-center gap-1.5", n === 0 && "opacity-50")}>
+                            <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STRATEGY_STYLES[tipo].dot)} />
+                            <span className="min-w-0 truncate text-white/70">{STRATEGY_STYLES[tipo].label}</span>
+                            <span className="ml-auto tabular-nums">{n}</span>
+                          </span>
+                        );
+                      })}
                     </span>
-                  );
-                })()
-              ) : (
-              <span className="mt-1 grid grid-cols-1 gap-x-3 gap-y-0.5 text-[13px] font-medium min-[400px]:grid-cols-2">
-                {TIPOS.filter((tipo) => monthStats.porTipo[tipo] > 0).map((tipo) => (
-                  <span key={tipo} className="flex min-w-0 items-center gap-1.5">
-                    <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STRATEGY_STYLES[tipo].dot)} />
-                    <span className="min-w-0 truncate text-white/70">{STRATEGY_STYLES[tipo].label}</span>
-                    <span className="ml-auto tabular-nums">{monthStats.porTipo[tipo]}</span>
+                    {total < 10 && <span className="mt-0.5 block text-[11px] text-white/55">{total} en el mes: tendencia</span>}
                   </span>
-                ))}
-              </span>
-              )
+                );
+              })()
             }
           />
           )}
@@ -1144,25 +1157,7 @@ export default function Calendar() {
         };
       }}
     >
-      {!loading && !error && trackingData.length > 0 && (
-        <div className="px-4 pb-4 md:px-8">
-          {/* 27/11/2026 (marketing, ronda 10): el pie largo, plegado tras un «?». */}
-          <details className="group text-xs leading-relaxed text-white/60">
-            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
-              <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#C8A96B]/50 text-[10px] font-bold">?</span>
-              Cómo leer el calendario
-            </summary>
-            <p className="mt-1.5">
-              Arriba, la agenda de los 7 días pasados y los 7 que vienen (sólo los días con registros o partido; pulsa la fecha para abrir el día): la franja izquierda tiene el color del tipo que más pesa ese día (morada si sólo hay partido), hoy va recuadrado en oro y lo que está por venir, con borde a trazos. El mes entero va plegado debajo, tras «Ver el mes entero».
-              La franja de color de cada tarjeta y su segundo renglón dicen el tipo (la leyenda, sobre el calendario, con los registros de la temporada de cada tipo);
-              a su derecha, las iniciales de quién lo hizo (el nombre, al pasar el ratón o al abrir el día), y «×2» si el mismo jugador tiene dos
-              registros del mismo tipo ese día. Con 5 registros o más, el día enseña cuántos hay de cada tipo. En azul, el día de partido con su
-              rival y su resultado (jugado, abre su análisis; por jugar, el rival) y el MD de hoy, que abre la semana en Microciclos. Pulsar un día
-              abre todos sus registros; pulsar una tarjeta, la ficha del jugador.
-            </p>
-          </details>
-        </div>
-      )}
+      {/* 14/12/2026 (fútbol): «Cómo leer el calendario» sube junto al título de la agenda. */}
 
       {error && !loading && (
         <div className="px-4 pb-6 md:px-8">

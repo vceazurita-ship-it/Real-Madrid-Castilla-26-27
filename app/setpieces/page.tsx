@@ -3110,12 +3110,26 @@ const categoriasVisual: CategoriaVisual[] = [
               <BarraReparto filas={filasVisual} categorias={categoriasVisual} rotulosFuera compacta />
               {/* 17/11/2026 (jueces, ronda 20): la barra separa gol y ocasión; aquí, la suma que daba la tarjeta (que en Visual ya no sale). */}
               <p className="mt-2 text-[12px] leading-snug text-white/75">
-                <b className="font-semibold text-white/90">Gol u ocasión: {accionesPeligrosas} de {metrics.total}</b> ({cifra(tasaPeligro, 1)} %)
-                {metrics.shots > 0 ? <> · con remate, {metrics.shots} ({cifra((metrics.shots / Math.max(1, metrics.total)) * 100, 1)} %)</> : null}
+                {/* 14/12/2026 (fútbol y análisis): dos cifras limpias con la misma base y sin decimales («26 %» y «27 %», no «26» junto a «26,8»); la suma de 42 frente a 33, en el ⓘ. */}
+                <b className="font-semibold text-white/90">Gol u ocasión: {accionesPeligrosas} de {metrics.total}</b> ({cifra(tasaPeligro, 0)} %)
+                {metrics.shots > 0 ? <> · con remate: {metrics.shots} de {metrics.total} ({cifra((metrics.shots / Math.max(1, metrics.total)) * 100, 0)} %)</> : null}
                 {/* 11/12/2026 (jueces, semana3): Gol + Ocasión + Remate sin ocasión no suman «con remate»: en la hoja una ocasión puede quedarse sin remate (el balón muerto en el área que nadie toca). Se dice cuántas. */}
                 {(() => {
                   const sinRemate = filtered.filter((r) => LECTOR.peligro(r) && !LECTOR.remate(r)).length;
-                  return sinRemate > 0 ? <> · {sinRemate === 1 ? "1 ocasión no llega" : `${sinRemate} ocasiones no llegan`} a remate: por eso gol, ocasión y remate sin ocasión suman {accionesPeligrosas + (metrics.shots - filtered.filter((r) => LECTOR.peligro(r) && LECTOR.remate(r)).length)} y «con remate», {metrics.shots}</> : null;
+                  const suma = accionesPeligrosas + (metrics.shots - filtered.filter((r) => LECTOR.peligro(r) && LECTOR.remate(r)).length);
+                  return sinRemate > 0 ? (
+                    <>
+                      . {sinRemate === 1 ? "1 ocasión acaba" : `${sinRemate} ocasiones acaban`} sin remate.{" "}
+                      <span
+                        className="cursor-help rounded-full border border-white/20 px-1 text-[10.5px] font-semibold text-white/60"
+                        title={`Por eso gol, ocasión y remate sin ocasión suman ${suma} y «con remate», ${metrics.shots}: en la hoja una ocasión puede quedarse sin remate (el balón muerto en el área que nadie toca).`}
+                        aria-label={`Por eso gol, ocasión y remate sin ocasión suman ${suma} y «con remate», ${metrics.shots}`}
+                        tabIndex={0}
+                      >
+                        ⓘ
+                      </span>
+                    </>
+                  ) : null;
                 })()}
               </p>
             </>
@@ -3497,7 +3511,7 @@ const categoriasVisual: CategoriaVisual[] = [
             {soloVisual && (
               <VisualAbp
                 /* 27/11/2026 (jueces, ronda 11): «remates tras córner» es ya la misma cifra aquí y en «¿Y frente a la categoría?» (CrnrOnTgt + CrnrOffTgt, lib/opta-abp-dia.ts): fuera la nota que explicaba por qué no coincidían. */
-                frente={<FrenteAlRival area="abp-of" rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} />}
+                frente={<FrenteAlRival area="abp-of" golesHoja={golesHoja} rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} />}
                 filas={filasVisual}
                 categorias={categoriasVisual}
                 marca={jornada === "ALL" ? jornadaMarca : null}

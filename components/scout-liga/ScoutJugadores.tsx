@@ -144,6 +144,26 @@ const apellido = (n: string) => {
   return p.length > 1 ? p.slice(1).join(" ") : n;
 };
 
+/*
+| 14/12/2026 (jueces, visual): en el mapa salían «Cestero» dos veces y
+| «Martínez» tres en Medios. Si el apellido se repite entre los que se pintan,
+| va con la inicial del nombre («J. Cestero»).
+*/
+function rotulosDelMapa(fichas: FichaJugador[]) {
+  const cuenta = new Map<string, number>();
+  for (const f of fichas) cuenta.set(apellido(f.nombre), (cuenta.get(apellido(f.nombre)) ?? 0) + 1);
+  const rotulo = new Map<string, string>();
+  for (const f of fichas) {
+    const a = apellido(f.nombre);
+    const partes = f.nombre.trim().split(/\s+/);
+    rotulo.set(f.id, (cuenta.get(a) ?? 0) > 1 && partes.length > 1 ? `${partes[0][0]}. ${a}` : a);
+  }
+  return rotulo;
+}
+
+/* 14/12/2026 (jueces, visual): «Acierto en largo %» → «% de acierto en largo», como en la Comparativa de ligas. */
+const rotuloMetrica = (n: string) => (/\s%$/.test(n) ? `% de ${n.replace(/\s%$/, "").replace(/^./, (c) => c.toLowerCase())}` : n);
+
 export function ScoutJugadores() {
   const { scout, fallo, reintenta } = useScout();
   const [filtros, setFiltros] = useState<FiltrosJugadores>(FILTROS_POR_DEFECTO);
@@ -364,8 +384,8 @@ function Motivo({ m }: { m: Lectura }) {
   return (
     /* 01/12/2026 (S23): en el móvil, dos renglones (el nombre entero arriba; cifra, P y fuente a la derecha debajo). */
     <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:flex-nowrap">
-      <span className="min-w-0 basis-full text-white/75 sm:flex-1 sm:basis-auto sm:truncate" title={m.inverso ? `${m.nombre} (menos es mejor)` : m.nombre}>
-        {m.nombre}
+      <span className="min-w-0 basis-full text-white/75 sm:flex-1 sm:basis-auto sm:truncate" title={m.inverso ? `${rotuloMetrica(m.nombre)} (menos es mejor)` : rotuloMetrica(m.nombre)}>
+        {rotuloMetrica(m.nombre)}
         {m.inverso && <MenosEsMejor />}
       </span>
       <span className="ml-auto inline-flex shrink-0 items-center gap-2">
@@ -410,6 +430,11 @@ function TarjetaAviso({ aviso, onAbre }: { aviso: AvisoJugador; onAbre: () => vo
             </span>
           </p>
           {f.perfil && <p className="mt-1 truncate text-[11px] font-medium text-[#C8A96B]">{f.perfil.nombre}</p>}
+          {enlaceFicha(f) && (
+            <Link href={enlaceFicha(f)!.href} className="mt-1 inline-flex min-h-7 items-center gap-1 text-[11px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline">
+              <ExternalLink size={11} aria-hidden /> {enlaceFicha(f)!.texto}
+            </Link>
+          )}
         </div>
         <Anillo valor={f.indice ?? 0} rotulo="Índice de su puesto" />
       </div>
@@ -450,6 +475,8 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
   const radio = (f: FichaJugador) => 3 + 4 * Math.sqrt(f.minutos / maxMin);
   const marcas: number[] = [];
   for (let v = lo; v <= hi; v += 10) marcas.push(v);
+  const rotuloDe = rotulosDelMapa(fichas);
+  const textoDe = (f: FichaJugador) => rotuloDe.get(f.id) ?? apellido(f.nombre);
   const altoTotal = conGente.length * alto + 26;
 
   return (
@@ -484,7 +511,7 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
               if (rotulados.has(f.id)) continue;
               const cx = x(f.indice ?? 0);
               const cy = y0 + (dy.get(f.id) ?? 0);
-              const w = apellido(f.nombre).length * 6.2 + 6;
+              const w = textoDe(f).length * 6.2 + 6;
               const r = radio(f);
               const alturas = rotulos === "todos" ? [cy - r - 4, cy + r + 12, cy - r - 16, cy + r + 24, cy - r - 28, cy + r + 36] : [cy - r - 4, cy + r + 12];
               for (const ty of alturas) {
@@ -527,7 +554,7 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
                         </circle>
                         {rotulados.has(f.id) && (
                           <text x={cx} y={rotulados.get(f.id)} textAnchor="middle" fontSize={11} fontWeight={f.equipo.esCastilla ? 700 : 600} style={{ fill: f.equipo.esCastilla ? "var(--rmcf-gold-ink, #C8A96B)" : tinta(0.8), pointerEvents: "none" }}>
-                            {apellido(f.nombre)}
+                            {textoDe(f)}
                           </text>
                         )}
                       </g>
@@ -539,6 +566,13 @@ function Enjambre({ fichas, puesto, destacados, onAbre }: { fichas: FichaJugador
         </svg>
     </div>
   );
+}
+
+/** Su ficha: la nuestra en Individual; la de un rival de nuestro grupo, en Plantillas rivales. */
+function enlaceFicha(f: FichaJugador): { href: string; texto: string } | null {
+  if (f.equipo.esCastilla) return { href: hrefJugador("ficha", { nombre: f.wy?.jugador ?? f.nombre }), texto: "Su ficha" };
+  if (f.equipo.grupo === 0) return { href: `/rivals?${new URLSearchParams({ equipo: f.equipo.nombre, jugador: f.wy?.jugador ?? f.nombre }).toString()}`, texto: "Su ficha" };
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -609,8 +643,14 @@ function Clasificacion({ fichas, minutos, total, onAbre, orden: porOrden }: { fi
                   <button type="button" onClick={() => onAbre(f.id)} className="text-left font-semibold text-white underline-offset-2 hover:underline">
                     {f.nombre}
                   </button>
-                  <span className="flex text-[11px] text-white/50">
+                  <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-white/50">
                     <EtiquetaEquipo nombre={f.equipo.nombre} lado={12} />
+                    {/* 14/12/2026 (jueces, visual): a un toque, su ficha con el jugador ya elegido. */}
+                    {enlaceFicha(f) && (
+                      <Link href={enlaceFicha(f)!.href} className="text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline-offset-2 hover:underline">
+                        {enlaceFicha(f)!.texto}
+                      </Link>
+                    )}
                   </span>
                 </td>
                 <td className="hidden px-2 py-2 text-white/70 sm:table-cell">

@@ -25,7 +25,8 @@ export default function AlertasPage() {
 
         {/* Margen a la derecha para el botón flotante de herramientas (30/10/2026):
             en el móvil tapaba el borde de la segunda tarjeta. */}
-        <div className="py-6 px-4 sm:px-6 md:py-10 md:pl-10 md:pr-[76px]">
+        {/* 14/12/2026 (fútbol): a 390 px el ⋮ seguía sobre «Caritas»: margen también en el móvil. */}
+        <div className="py-6 pl-4 pr-12 sm:pl-6 sm:pr-14 md:py-10 md:pl-10 md:pr-[76px]">
           <div className="mb-8">
             <p className="text-xs uppercase tracking-[0.3em] text-[#C8A96B]">
               <Antetitulo />

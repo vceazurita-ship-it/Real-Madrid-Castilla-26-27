@@ -2943,8 +2943,8 @@ const titularConclusiones = filtered.length
         g >= 2 && nGol >= 2 ? `${tipoGol}: ${nGol} de los ${g} goles` : "",
         lider ? `${String(lider.nombre).toLowerCase()}, ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}` : "",
       ].filter(Boolean);
-      const recuento = `${p} de ${filtered.length} acaban en gol u ocasión del rival${g ? ` (${g === 1 ? "1 gol" : `${g} goles`})` : ""}`;
-      if (partes.length) return `${mayusculaInicial(partes.join("; "))} · ${recuento}`;
+      /* 14/12/2026 (fútbol): una sola idea; el recuento ya está en la barra y no se repite en la cola. */
+      if (partes.length) return mayusculaInicial(partes.join("; "));
 
       return `${base}: ${p} ${p === 1 ? "acaba" : "acaban"} en gol u ocasión del rival${g ? ` (${g === 1 ? "1 gol" : `${g} goles`})` : ""}`;
     })()
@@ -3358,7 +3358,13 @@ const categoriasVisual: CategoriaVisual[] = [
   <Card
     title="Goles esperados concedidos"
     value={unDecimal(metrics.xg)}
-  hint="La calidad de sus remates, sumada · menos es mejor"
+  /* 14/12/2026 (fútbol): con la misma base que la de ABP ofensivo («Acumulados · 0,16 por partido en 16»). */
+  hint={(() => {
+    const vistos = new Set(filtered.map((r) => r.contexto.jornada.clave).filter(Boolean)).size;
+    return vistos > 1
+      ? `Acumulados · ${(metrics.xg / vistos).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} por partido en ${vistos} · menos es mejor`
+      : "La calidad de sus remates, sumada · menos es mejor";
+  })()}
   /* 16/11/2026 (jueces): la misma base que las otras dos tarjetas. */
   muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
   referencia={mediaAnterior("xg", unDecimal)}
@@ -3427,7 +3433,7 @@ const categoriasVisual: CategoriaVisual[] = [
               <VisualAbp
                 frente={
                   <>
-                    <FrenteAlRival area="abp-def" rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} />
+                    <FrenteAlRival area="abp-def" golesHoja={golesHoja} rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} />
                     {/* 27/11/2026 (jueces, ronda 11): la nota de la ronda 10 decía que no coincidían, pero las dos salen de las mismas columnas (CrnrOnTgt + CrnrOffTgt del rival): es la misma cifra. */}
                     <p className="-mt-2 px-1 text-[12px] leading-snug text-white/60">
                       «Remates que concede tras córner» es la misma cifra que «remates de córner en contra» de «¿Y frente a la categoría?»: los remates del rival tras córner, a puerta y fuera, por partido.

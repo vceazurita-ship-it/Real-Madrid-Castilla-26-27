@@ -1990,8 +1990,9 @@ export default function DashboardSeguimiento() {
                                     background: c.n ? `rgba(200,169,107,${0.1 + 0.75 * (c.n / estrategiaMomento.max)})` : undefined,
                                   }}
                                 >
-                                  <span className={c.n / estrategiaMomento.max > 0.55 ? "font-semibold text-black" : "text-white/80"}>
-                                    {c.n || ""}
+                                  {/* 14/12/2026 (marketing): el cero, escrito y tenue (la celda vacía no se distinguía). */}
+                                  <span className={c.n === 0 ? "text-white/30" : c.n / estrategiaMomento.max > 0.55 ? "font-semibold text-black" : "text-white/80"}>
+                                    {c.n}
                                   </span>
                                 </td>
                               ))}
@@ -2780,7 +2781,7 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
         {!comun && <span className="min-w-0 text-[11px] tabular-nums text-white/60">{j.detalle}</span>}
         {/* 05/12/2026 (análisis y marketing): también su calendario de
             seguimiento, con él ya elegido; el nombre sigue abriendo la ficha. */}
-        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["calendario"]} compacto />
+        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["ficha", "calendario"]} compacto />
         <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["registrar"]} />
       </span>
     </li>
@@ -2866,6 +2867,43 @@ function BarrasSemanales({
   activa: string;
   onSelect: (week: string) => void;
 }) {
+  /* 14/12/2026 (análisis): la semana en curso (parcial) no va en el gráfico
+     junto a las completas: sale aparte, debajo, como «semana en curso». */
+  const enCursoDato = datos.find((d) => d.week === semanaEnCurso) ?? null;
+  const completas = datos.filter((d) => d.week !== semanaEnCurso);
+  return (
+    <>
+      <BarrasSemanalesCompletas datos={completas} media={media} activa={activa} onSelect={onSelect} />
+      {enCursoDato && (
+        <button
+          type="button"
+          onClick={() => onSelect(enCursoDato.week)}
+          aria-pressed={activa === enCursoDato.week}
+          className={`mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border px-3 py-1 text-[12px] text-white/75 transition hover:text-white ${activa === enCursoDato.week ? "border-[#C8A96B] bg-[#C8A96B]/10" : "border-white/15"}`}
+          title="Pulsa para filtrar esta semana"
+        >
+          <span className="font-semibold text-white/85">Semana en curso ({enCursoDato.desde.split(" – ")[0].replace(/^lun /, "")}):</span>
+          <span className="tabular-nums">
+            {enCursoDato.value} {enCursoDato.value === 1 ? "registro" : "registros"} hasta hoy ({enCursoDato.individual} ind. · {enCursoDato.grupal} grup.), fuera del gráfico y de la media
+          </span>
+        </button>
+      )}
+    </>
+  );
+}
+
+function BarrasSemanalesCompletas({
+  datos,
+  media,
+  activa,
+  onSelect,
+}: {
+  datos: { week: string; desde: string; value: number; individual: number; grupal: number; jugadores: number }[];
+  media: number;
+  activa: string;
+  onSelect: (week: string) => void;
+}) {
+  const semanaEnCurso = "";
   const maximo = Math.max(...datos.map((d) => d.value), media, 1);
   /* 27/11/2026 (análisis, ronda 10): una semana atípica (el pico grupal de 69)
      aplastaba al resto. Si pasa de 1,6 veces la segunda, el eje se corta: la

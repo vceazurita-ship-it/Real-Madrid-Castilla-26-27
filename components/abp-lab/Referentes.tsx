@@ -243,8 +243,13 @@ const coma = (v: number) => v.toFixed(1).replace(".", ",");
 */
 type Rematador = { nombre: string; base: string; id: string };
 
-function useNuestroRematador(rival: string): Rematador | null {
-  const { players } = usePlayers();
+/*
+| 14/12/2026 (fútbol y marketing): devuelve también si ya se sabe. Antes, mientras
+| se consultaba Wyscout, «Esta semana» se pintaba con «nuestro mejor rematador»
+| y luego cambiaba a «Joan»: ahora el bloque espera con un esqueleto.
+*/
+function useNuestroRematador(rival: string): { quien: Rematador | null; listo: boolean } {
+  const { players, loading } = usePlayers();
 
   const [hallado, setHallado] = useState<{ rival: string; quien: Rematador | null } | null>(null);
 
@@ -278,7 +283,10 @@ function useNuestroRematador(rival: string): Rematador | null {
     };
   }, [rival, players]);
 
-  return hallado && hallado.rival === rival ? hallado.quien : null;
+  if (hallado && hallado.rival === rival) return { quien: hallado.quien, listo: true };
+
+  /* Sin rival o sin plantilla (ya cargada y vacía), no hay nada que esperar. */
+  return { quien: null, listo: !rival || (!loading && !players.length) };
 }
 
 /* El `ID` de su fila RIVALES (calendario), para abrir su pizarra de ABP ya elegida (30/11/2026). */
@@ -333,24 +341,28 @@ function BarrasCorner({ titulo, filas, base }: { titulo: string; filas: FilaBarr
               <div className={`h-full rounded-full ${f.color}`} style={{ width: `${(f.valor / tope) * 100}%` }} />
               {/* 11/12/2026 (marketing): en la barra de Castilla, la mediana es el objetivo de la semana y se marca así. */}
               <span
-                className={`absolute -top-1 bottom-[-4px] rounded ${f.objetivo ? "w-1 bg-emerald-300" : "w-0.5 bg-white/80"}`}
+                className={`absolute -top-1 bottom-[-4px] w-1 -translate-x-1/2 rounded ring-1 ring-black/40 ${f.objetivo ? "bg-emerald-300" : "bg-white"}`}
                 style={{ left: `${(f.mediana / tope) * 100}%` }}
                 aria-hidden
               />
               {f.objetivo ? (
-                <span className="absolute top-full mt-0.5 -translate-x-1/2 whitespace-nowrap text-[10.5px] font-semibold text-emerald-300" style={{ left: `${(f.mediana / tope) * 100}%` }} aria-hidden>
+                <span className="absolute top-full mt-1 -translate-x-1/2 whitespace-nowrap text-[10.5px] font-semibold leading-none text-emerald-300" style={{ left: `${(f.mediana / tope) * 100}%` }} aria-hidden>
                   objetivo {coma(f.mediana / 10)}
                 </span>
               ) : null}
             </div>
-            {f.objetivo ? <div className="h-3" aria-hidden /> : null}
+            {/* 14/12/2026 (marketing): hueco suficiente para que «objetivo» no pise el pie a 390 px. */}
+            {f.objetivo ? <div className="h-4" aria-hidden /> : null}
             <p className="mt-0.5 text-[11.5px] text-white/50">{f.detalle}</p>
           </div>
         ))}
       </div>
       <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-white/50">
         <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-0.5 rounded bg-white/80" aria-hidden /> mediana del grupo
+          {/* 14/12/2026 (fútbol y marketing): la muestra es la misma raya que va en cada barra, y con su cifra. */}
+          <span className="inline-block h-3.5 w-1 rounded bg-white ring-1 ring-black/40" aria-hidden /> mediana del grupo
+          {new Set(filas.map((f) => coma(f.mediana / 10))).size === 1 && filas.length ? ` (${coma(filas[0].mediana / 10)})` : ""}
+          {filas.length > 1 ? ", la misma raya en cada barra" : ""}
         </span>
       </p>
       {/* 10/12/2026 (marketing): la base, en su pie aparte; junto a la leyenda se leía como un párrafo roto. */}
@@ -368,7 +380,7 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
 
   const nombre = rival?.equipo || proximo || "";
 
-  const rematador = useNuestroRematador(nombre);
+  const { quien: rematador, listo: rematadorListo } = useNuestroRematador(nombre);
 
   const rivalId = useIdDelRival(nombre);
 
@@ -381,6 +393,25 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   const equipo = liga ? (liga.equipos.find((e) => mismoClub(e, nombre)) ?? "") : "";
 
   if (!nombre) return null;
+
+  /* 14/12/2026 (fútbol): nunca la versión sin nombre para cambiarla después; mientras, un esqueleto. */
+  if (!rematadorListo) {
+    return (
+      <section aria-label={`Esta semana, contra ${nombre}`} aria-busy="true" className="rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] p-4 sm:p-5">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
+          <CalendarClock size={13} />
+          Esta semana, contra {nombre}
+        </p>
+        <div className="mt-3 space-y-2.5 motion-safe:animate-pulse" aria-hidden>
+          <div className="h-5 w-4/5 rounded bg-white/10" />
+          <div className="h-3.5 w-full rounded-full bg-white/[0.06]" />
+          <div className="h-3.5 w-full rounded-full bg-white/[0.06]" />
+          <div className="h-12 w-full rounded-xl bg-white/[0.04]" />
+        </div>
+        <p className="sr-only">Buscando nuestro mejor rematador en el once (Wyscout)…</p>
+      </section>
+    );
+  }
 
   const concede = equipo ? posicionEn(tabla, equipo, METRICA.corPctC) : null;
 
@@ -476,12 +507,17 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   | 11/12/2026 (fútbol): la orden sube al titular cuando no hay rutina por su
   | dato y nosotros rematamos por debajo de la mediana: «Bloqueo para liberar a
   | Joan: …». El detalle se queda en «Qué hacemos».
+  | 14/12/2026 (fútbol y marketing): la conclusión primero («Nos falta
+  | rematar…»), la orden después y el rival al final; sin la reserva «nuestro
+  | mejor rematador» (sin nombre, no hay orden en el titular) y sin tocar la
+  | mayúscula del nombre del rival («huesca está…»).
   */
-  const ordenTitular =
-    !encaje && nosotros && nuestro?.valor != null && nuestro.mediana != null && nuestro.valor < nuestro.mediana
-      ? `Bloqueo para liberar a ${rematador ? rematador.nombre : "nuestro mejor rematador"}`
-      : "";
-  const tituloCompleto = ordenTitular ? `${ordenTitular}: ${tituloBarra.charAt(0).toLowerCase()}${tituloBarra.slice(1)}` : tituloBarra;
+  const nosFalta = !encaje && nosotros && nuestro?.valor != null && nuestro.mediana != null && nuestro.valor < nuestro.mediana;
+  const conclusionNuestra = nosFalta
+    ? `Nos falta rematar de córner: ${coma(nuestro.valor! / 10)} de cada 10, frente a ${coma(nuestro.mediana! / 10)} de mediana (${nuestro.puesto}.º de ${nuestro.de})${rematador ? ` → bloqueo para liberar a ${rematador.nombre}` : ""}`
+    : "";
+  const parteRival = rivalConcede ? tituloBarra.split("; ")[0] : "";
+  const tituloCompleto = conclusionNuestra ? [conclusionNuestra, parteRival].filter(Boolean).join(". ") : tituloBarra;
   const baseBarra = [liga?.nombre ? `Wyscout · ${liga.nombre}${liga.temporada ? ` · ${liga.temporada}` : ""}` : "Wyscout", rivalConcede || nosotros ? `${(rivalConcede ? concede?.de : nuestro?.de) ?? 0} equipos` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -602,6 +638,8 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
         <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/[0.06] p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">Qué hacemos</p>
           {/* 11/12/2026 (marketing): la cifra ya está en la barra; aquí, la orden y el objetivo en una línea. */}
+          {/* 14/12/2026 (fútbol): sin rematador con nombre, sólo el objetivo; nada de «nuestro mejor rematador». */}
+          {nuestro.valor < nuestro.mediana && !rematador ? null : (
           <p className="mt-1 text-[14px] leading-snug text-white/85">
             {nuestro.valor < nuestro.mediana ? (
               rematador ? (
@@ -612,13 +650,12 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
                   </Link>{" "}
                   ({rematador.base}; Wyscout).
                 </>
-              ) : (
-                "Rutina de bloqueo para liberar a nuestro mejor rematador."
-              )
+              ) : null
             ) : (
               "Mantener la rutina que ya funciona."
             )}
           </p>
+          )}
           <p className="mt-1 text-[13px] leading-snug text-white/70">
             Objetivo: {coma(Math.max(nuestro.valor, nuestro.mediana) / 10)} de cada 10 córners nuestros en remate
             {nuestro.valor < nuestro.mediana ? " (la mediana del grupo, marcada en la barra)" : " (lo que llevamos)"}.
@@ -626,7 +663,15 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
         </div>
       )}
       {/* A UN TOQUE (30/11/2026, jueces de análisis): su ABP, su pizarra y el microciclo, con el rival ya elegido. */}
-      <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} className="-mx-1 mt-3 px-1 pb-1 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[&>*]:shrink-0 max-sm:[&>*]:whitespace-nowrap" />
+      {/*
+        14/12/2026 (fútbol y marketing): un solo enlace a sus goles (sin el «Sus goles ›»
+        suelto, que llevaba a lo mismo) y, en el móvil, un degradado en el borde
+        derecho que avisa de que la fila sigue.
+      */}
+      <div className="relative mt-3">
+        <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} sinAnalisisDeGoles className="-mx-1 px-1 pb-1 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pr-8 max-sm:[&>*]:shrink-0 max-sm:[&>*]:whitespace-nowrap" />
+        <span className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#0B0F14] to-transparent sm:hidden" aria-hidden />
+      </div>
     </section>
   );
 }
@@ -795,7 +840,20 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
 
   const carrusel = useRef<HTMLDivElement>(null);
 
-  const biblioteca = REFERENTES.flatMap((r) => r.rutinas.map((x) => ({ r, x }))).filter(({ r }) => !soloDe || r.id === soloDe);
+  /*
+  | 14/12/2026 (marketing): la biblioteca, conectada con «Esta semana». Si su
+  | scouting dice cómo defiende el córner el rival, las rutinas pensadas contra
+  | esa defensa van primero con «Encaja con …». Sin ese dato, el orden de
+  | siempre y sin etiqueta.
+  */
+  const { rival: rivalLab } = useContextoLab();
+  const proximoLab = useProximoRival();
+  const nombreRival = rivalLab?.equipo || proximoLab || "";
+  const defensaRival = rivalLab?.corner ? (rivalLab.corner.tipo === "zonal" ? "zona" : rivalLab.corner.tipo) : null;
+  const encajaCon = (x: RutinaReferente) => Boolean(defensaRival && nombreRival && x.tipo === "corner" && x.defensa === defensaRival);
+  const biblioteca = REFERENTES.flatMap((r) => r.rutinas.map((x) => ({ r, x })))
+    .filter(({ r }) => !soloDe || r.id === soloDe)
+    .sort((a, b) => Number(encajaCon(b.x)) - Number(encajaCon(a.x)));
 
   const alScroll = () => {
     const c = carrusel.current;
@@ -903,6 +961,11 @@ export function Referentes({ onAlTaller }: { onAlTaller: (rutina: RutinaReferent
               <article key={x.id} className="lab-aparece flex w-[85%] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] sm:w-auto sm:min-w-0 sm:shrink">
                 {esquema && <MiniPizarra rutina={{ nombre: x.nombre, senal: "", tipo: x.tipo, lado: "ofensivo", contra: "cualquiera", roles: esquema.roles, balon: esquema.balon }} porId={SIN_JUGADORES} />}
                 <div className="flex flex-1 flex-col p-3.5">
+                  {encajaCon(x) && (
+                    <p className="mb-1.5 inline-flex w-fit items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+                      <Check size={11} aria-hidden /> Encaja con {nombreRival}: defiende {DEFENSA_TEXTO[x.defensa!]}
+                    </p>
+                  )}
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
                     {firma(r)}
                   </p>

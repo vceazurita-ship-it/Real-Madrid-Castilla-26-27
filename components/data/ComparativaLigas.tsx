@@ -29,6 +29,7 @@
 */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Crosshair, Globe2, Layers3, Map as MapaIcono, ScanSearch, Sigma } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
@@ -284,6 +285,8 @@ export function ComparativaLigas() {
 
 function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla: EquipoLiga; onMetrica: (id: string) => void }) {
   const encaje = useMemo(() => encajeEnLigas(ligas, NUESTRA_LIGA, CASTILLA), [ligas]);
+  /* 14/12/2026 (jueces, visual): las de estilo de cada bloque, plegadas; se abren por bloque. */
+  const [conEstilo, setConEstilo] = useState<Set<string>>(() => new Set());
 
   /* Percentil del Castilla en cada liga y métrica. */
   const matriz = useMemo(
@@ -347,9 +350,26 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                     </span>
                     <span className="w-10 text-right text-[13px] font-semibold tabular-nums">{e.parecido} %</span>
                   </span>
+                  {/* 14/12/2026 (jueces, visual): el gemelo de Primera RFEF, a su ficha de la liga; si es de nuestro grupo, también a sus goles. */}
                   {e.gemelo && (
                     <span className="mt-0.5 block truncate text-[11px] text-white/50">
-                      Su gemelo allí: <span className="text-white/75">{e.gemelo.nombre}</span> · {e.gemelo.parecido} %
+                      Su gemelo allí:{" "}
+                      {e.liga.slug.startsWith("primera-rfef") ? (
+                        <Link href={`/scout-liga-equipos?equipo=${encodeURIComponent(e.gemelo.nombre)}`} className="text-white/80 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]">
+                          {e.gemelo.nombre}
+                        </Link>
+                      ) : (
+                        <span className="text-white/75">{e.gemelo.nombre}</span>
+                      )}{" "}
+                      · {e.gemelo.parecido} %
+                      {esNuestra(e.liga) && (
+                        <>
+                          {" · "}
+                          <Link href={`/analisis-goles?vista=campo&equipo=${encodeURIComponent(e.gemelo.nombre)}`} className="text-white/70 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]">
+                            sus goles
+                          </Link>
+                        </>
+                      )}
                     </span>
                   )}
                 </span>
@@ -368,8 +388,9 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
               : "Nivel de sus números en cada liga"}
           </TituloConclusion>
           {/* 01/12/2026 (S23): la liga fija a la izquierda y un fundido a la derecha que avisa de que hay más columnas. */}
-          <div className="-mx-1 overflow-x-auto px-1 max-md:[mask-image:linear-gradient(to_right,#000_82%,transparent)]">
-            <table className="w-full min-w-[520px] border-separate border-spacing-y-1 text-[12px]">
+          {/* 14/12/2026 (jueces, visual): en la tarjeta de media anchura la columna «Transición» se salía; más estrecha y el fundido siempre que no quepa. */}
+          <div className="-mx-1 overflow-x-auto px-1 max-2xl:[mask-image:linear-gradient(to_right,#000_90%,transparent)]">
+            <table className="w-full min-w-[400px] border-separate border-spacing-y-1 text-[12px]">
               <thead>
                 <tr className="text-[11px] uppercase tracking-[0.1em] text-white/45">
                   <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-2 text-left font-semibold">Liga</th>
@@ -389,7 +410,7 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                     </th>
                     <td className="py-1 pr-2">
                       <span className="flex items-center gap-2">
-                        <span className="relative h-2.5 w-24 overflow-hidden rounded-full bg-white/[0.06]">
+                        <span className="relative h-2.5 w-14 overflow-hidden rounded-full bg-white/[0.06] sm:w-20">
                           <span className="absolute inset-y-0 left-1/2 w-px bg-white/30" aria-hidden />
                           <span className="block h-full rounded-full" style={{ width: `${n.total}%`, background: colorPercentil(Math.round(n.total as number)) }} />
                         </span>
@@ -427,7 +448,7 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
           Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos.
         </p>
         <div className="-mx-1 mt-2 overflow-x-auto px-1 max-lg:[mask-image:linear-gradient(to_right,#000_85%,transparent)]">
-          <table className="w-full min-w-[820px] border-separate border-spacing-[3px] text-[12px]">
+          <table className="w-full min-w-[640px] border-separate border-spacing-[3px] text-[12px] sm:min-w-[820px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">
                 <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-3 text-left font-semibold">Métrica</th>
@@ -443,16 +464,46 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
               </tr>
             </thead>
             <tbody>
-              {GRUPOS.map((g) => (
-                <FilasGrupo key={g} titulo={NOMBRE_GRUPO[g]} columnas={ligas.length + 2}>
-                  {matriz
-                    .filter((f) => f.met.grupo === g)
+              {GRUPOS.map((g) => {
+                const kNuestra = ligas.findIndex(esNuestra);
+                const delGrupo = matriz.filter((f) => f.met.grupo === g);
+                const rend = delGrupo.filter((f) => f.met.mejor && kNuestra >= 0 && f.p[kNuestra] !== null && !baseDe(f.met.id, f.i)?.pocos);
+                const orden = [...rend].sort((a, b) => (b.p[kNuestra] as number) - (a.p[kNuestra] as number));
+                const alto = orden[0] && (orden[0].p[kNuestra] as number) >= 60 ? orden[0] : null;
+                const bajo = orden.length > 1 && (orden[orden.length - 1].p[kNuestra] as number) <= 40 ? orden[orden.length - 1] : null;
+                const conclusion = [alto ? `P${alto.p[kNuestra]} en ${alto.met.nombre.toLowerCase()}` : "", bajo ? `P${bajo.p[kNuestra]} en ${bajo.met.nombre.toLowerCase()}` : ""].filter(Boolean).join(", pero ");
+                const estilo = delGrupo.filter((f) => !f.met.mejor);
+                const abierto = conEstilo.has(g);
+                return (
+                <FilasGrupo
+                  key={g}
+                  titulo={NOMBRE_GRUPO[g]}
+                  conclusion={conclusion ? `en su grupo, ${conclusion}` : ""}
+                  columnas={ligas.length + 2}
+                  pie={
+                    estilo.length > 0 ? (
+                      <tr>
+                        <td colSpan={ligas.length + 2} className="py-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setConEstilo((prev) => { const n = new Set(prev); if (n.has(g)) n.delete(g); else n.add(g); return n; })}
+                            className="dedo-44 text-left text-[11px] font-semibold text-white/55 hover:text-white"
+                            aria-expanded={abierto}
+                          >
+                            {abierto ? "Plegar las de estilo ▴" : `Ver ${estilo.length} de estilo (${estilo.map((f) => f.met.nombre.toLowerCase()).slice(0, 3).join(", ")}${estilo.length > 3 ? "…" : ""}) ▾`}
+                          </button>
+                        </td>
+                      </tr>
+                    ) : null
+                  }
+                >
+                  {[...delGrupo.filter((f) => f.met.mejor), ...(abierto ? estilo : [])]
                     .map(({ met, i, p }) => {
                       const base = baseDe(met.id, i);
                       return (
                       <tr key={met.id}>
-                        <th scope="row" className="sticky left-0 z-10 bg-[#0B0F14] py-0.5 pr-3 text-left font-normal">
-                          <button type="button" onClick={() => onMetrica(met.id)} title={met.que} className="dedo-44 text-left text-white/85 hover:text-[color:var(--rmcf-gold-ink)] hover:underline">
+                        <th scope="row" className="sticky left-0 z-10 w-[9rem] max-w-[9rem] bg-[#0B0F14] py-0.5 pr-2 text-left font-normal sm:w-auto sm:max-w-none sm:pr-3">
+                          <button type="button" onClick={() => onMetrica(met.id)} title={met.que} className="dedo-44 text-left leading-tight text-white/85 hover:text-[color:var(--rmcf-gold-ink)] hover:underline">
                             {met.nombre}
                             {!met.mejor && <span className="ml-1 text-[11px] text-white/45">estilo</span>}
                             {base?.pocos && <span className="ml-1 text-[11px] text-white/45">tendencia</span>}
@@ -484,7 +535,8 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
                       );
                     })}
                 </FilasGrupo>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -493,15 +545,18 @@ function VistaCastilla({ ligas, castilla, onMetrica }: { ligas: Liga[]; castilla
   );
 }
 
-function FilasGrupo({ titulo, columnas, children }: { titulo: string; columnas: number; children: ReactNode }) {
+function FilasGrupo({ titulo, conclusion = "", columnas, pie = null, children }: { titulo: string; conclusion?: string; columnas: number; pie?: ReactNode; children: ReactNode }) {
   return (
     <>
       <tr>
-        <th scope="colgroup" colSpan={columnas} className="pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+        <th scope="colgroup" colSpan={columnas} className="pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
           {titulo}
+          {/* 14/12/2026 (jueces, visual): cada bloque, con su conclusión encima. */}
+          {conclusion && <span className="ml-2 font-normal normal-case tracking-normal text-[12px] text-white/80">{conclusion}</span>}
         </th>
       </tr>
       {children}
+      {pie}
     </>
   );
 }

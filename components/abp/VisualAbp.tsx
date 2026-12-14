@@ -472,6 +472,8 @@ export type ComparativaVisualDatos = {
   destacada?: string;
   /** 20/11/2026 (jueces, ronda 4): filas que van siempre a la vista, aunque no se juzguen mejor o peor. */
   aLaVista?: string[];
+  /** 14/12/2026 (análisis): en qué se cuenta la muestra mínima («saques»); sin ella, la unidad de la fila citada. */
+  unidadMuestra?: string;
 };
 
 type FilaComparada = { m: MetricaComparada; d: number; juicio: "mejor" | "peor" | "igual" | "tendencia" | null };
@@ -492,6 +494,22 @@ function juzgaFila(m: MetricaComparada, muestraMinima: number): FilaComparada | 
 
 const lista = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 
+/*
+| 14/12/2026 (fútbol): el titular no puede citar una fila escondida en «N cifras
+| más». Entre las tendencias, primero las que van a la vista (la destacada y
+| las de `aLaVista`); si no hay ninguna, la que cita se saca a la vista
+| (ver `ComparativaBarras`, prop `siempre`).
+*/
+function filaTendenciaCitada(filas: FilaComparada[], datos: ComparativaVisualDatos): FilaComparada | null {
+  if (filas.some((f) => f.juicio === "mejor" || f.juicio === "peor")) return null;
+  const tendencias = filas.filter((f) => f.juicio === "tendencia");
+  if (!tendencias.length) return null;
+  const peso = (f: FilaComparada) => Math.abs(f.d) / Math.max(0.5, Math.abs(f.m.media ?? 0));
+  const visibles = new Set([datos.destacada, ...(datos.aLaVista ?? [])].filter(Boolean));
+  const vistas = tendencias.filter((f) => visibles.has(f.m.clave));
+  return [...(vistas.length ? vistas : tendencias)].sort((a, b) => peso(b) - peso(a))[0];
+}
+
 function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos): string {
   const nombre = (f: FilaComparada) => f.m.nombre.charAt(0).toLowerCase() + f.m.nombre.slice(1);
   const mejores = filas.filter((f) => f.juicio === "mejor").map(nombre);
@@ -501,13 +519,16 @@ function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos
       .filter(Boolean)
       .join("; ");
   }
-  const tendencias = filas.filter((f) => f.juicio === "tendencia");
-  if (tendencias.length) {
-    const peso = (f: FilaComparada) => Math.abs(f.d) / Math.max(0.5, Math.abs(f.m.media ?? 0));
-    const mayor = [...tendencias].sort((a, b) => peso(b) - peso(a))[0];
+  const mayor = filaTendenciaCitada(filas, datos);
+  if (mayor) {
     const fmt = mayor.m.formato ?? numeroCorto;
+    const pct = fmt === formatoPorcentaje;
     /* 11/12/2026 (jueces, semana3): el umbral, dicho: «tendencia» con 21 saques se leía como un error frente al 15 de ABP. */
-    return `Con menos de ${datos.muestraMinima} ${mayor.m.unidad ?? "acciones"}, sólo tendencia: ${nombre(mayor)}, ${fmt(mayor.m.actual ?? 0)}${mayor.m.n !== undefined && mayor.m.de !== undefined ? ` (${mayor.m.n} de ${mayor.m.de})` : ""} frente a ${fmt(mayor.m.media ?? 0)} de media`;
+    /* 14/12/2026 (fútbol y análisis): con la unidad de su base. Un recuento no es «3 (3 de 6)»: «3 de 6 robos, frente a 1,1 de media por partido». */
+    const cifra = pct
+      ? `${fmt(mayor.m.actual ?? 0)}${mayor.m.n !== undefined && mayor.m.de !== undefined ? ` (${mayor.m.n} de ${mayor.m.de})` : ""} frente a ${fmt(mayor.m.media ?? 0)} de media`
+      : `${mayor.m.n !== undefined && mayor.m.de !== undefined ? `${mayor.m.n} de ${mayor.m.de}${mayor.m.unidad ? ` ${mayor.m.unidad}` : ""}` : fmt(mayor.m.actual ?? 0)}, frente a ${fmt(mayor.m.media ?? 0)} de media por partido`;
+    return `Con menos de ${datos.muestraMinima} ${datos.unidadMuestra ?? mayor.m.unidad ?? "acciones"}, sólo tendencia: ${nombre(mayor)}, ${cifra}`;
   }
   return filas.some((f) => f.juicio === "igual") ? `En la línea de ${datos.rotuloMedia}` : "";
 }
@@ -726,7 +747,11 @@ export function VisualAbp({
           <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
             {tituloComparada}
           </TituloConclusion>
-          <ComparativaBarras filas={filasComparadas} destacada={comparativa.destacada} siempre={comparativa.aLaVista} />
+          <ComparativaBarras
+            filas={filasComparadas}
+            destacada={comparativa.destacada}
+            siempre={[...(comparativa.aLaVista ?? []), filaTendenciaCitada(filasComparadas, comparativa)?.m.clave ?? ""].filter(Boolean)}
+          />
           <LeyendaComparativa muestraMinima={comparativa.muestraMinima} unidad={comparativa.metricas.find((m) => m.unidad)?.unidad} />
         </Lamina>
       ) : null}

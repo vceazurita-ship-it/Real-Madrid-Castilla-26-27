@@ -56,8 +56,14 @@ export function VideosDelRival({
   etiqueta = "Próximo rival · vídeo",
   tipo = "todos",
   apilado = false,
+  ultimoJugado = null,
 }: {
   rival: string;
+  /**
+   * 14/12/2026 (fútbol): su último partido jugado (BeSoccer). Si el último con
+   * resumen de la RFEF no es ése, el botón no dice «Su último partido».
+   */
+  ultimoJugado?: { rival: string; marcador?: string | null } | null;
   /** En la tarjeta estrecha del rival (portada): un vídeo por fila en todos los tamaños. */
   apilado?: boolean;
   /** Fuera de la portada (tira de accesos del área rival, 16/11/2026) el rival no tiene por qué ser el próximo. */
@@ -93,6 +99,11 @@ export function VideosDelRival({
 
     return suyos.sort((a, b) => b.temporada - a.temporada || b.jornada - a.jornada)[0] ?? null;
   }, [resumenes, rival]);
+
+  /* El contrario en ese resumen y si es de verdad su último partido jugado. */
+  const contrario = ultimo ? (mismoEquipo(ultimo.local, rival) ? ultimo.visitante : ultimo.local) : "";
+  const noEsElUltimo = Boolean(ultimo && ultimoJugado?.rival && !mismoEquipo(contrario, ultimoJugado.rival));
+  const rotuloUltimo = noEsElUltimo ? "Último con vídeo" : "Su último partido";
 
   const cierra = useCallback(() => setAbierto(null), []);
   const alVacio = useCallback(() => {
@@ -151,13 +162,13 @@ export function VideosDelRival({
                 target="_blank"
                 rel="noreferrer"
                 className={CHIP}
-                title={`Resumen de la RFEF · J${ultimo.jornada}: ${ultimo.local} ${ultimo.golesLocal}-${ultimo.golesVisitante} ${ultimo.visitante}`}
+                title={`Resumen de la RFEF · J${ultimo.jornada}: ${ultimo.local} ${ultimo.golesLocal}-${ultimo.golesVisitante} ${ultimo.visitante}${noEsElUltimo ? ` · su último jugado, con ${ultimoJugado?.rival}, aún no tiene resumen` : ""}`}
               >
                 <Icono />
                 <span className={TEXTO_CHIP}>
-                  <span className="block">Su último partido</span>
+                  <span className="block">{rotuloUltimo}</span>
                   <span className={`${SUB_CHIP} tabular-nums`}>
-                    J{ultimo.jornada} · {ultimo.golesLocal}-{ultimo.golesVisitante}
+                    J{ultimo.jornada} · {ultimo.golesLocal}-{ultimo.golesVisitante} con {contrario}
                   </span>
                 </span>
               </a>
@@ -203,7 +214,7 @@ export function VideosDelRival({
           className={CHIP_TIRA}
           title={`Resumen de la RFEF · J${ultimo.jornada}: ${ultimo.local} ${ultimo.golesLocal}-${ultimo.golesVisitante} ${ultimo.visitante}`}
         >
-          ▶ Su último partido
+          ▶ {rotuloUltimo}
         </a>
       )}
       {/* 18/11/2026: la ida a Análisis de goles, aparte y secundaria (los vídeos se ven en el pop-up). */}

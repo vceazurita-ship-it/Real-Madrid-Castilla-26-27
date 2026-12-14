@@ -1056,6 +1056,7 @@ export default function AnalisisEntrenamientoPage() {
                 ...(plan?.micro ? [{ href: `/microcycles?micro=${plan.micro}`, texto: `Ver micro ${plan.micro}` }] : []),
                 ...(planDelDia.length ? [{ href: `/jugadores-sesion?fecha=${fecha}`, texto: "Jugadores sesión" }] : []),
               ]}
+              rival={plan?.rival && !/^\s*(no|sin)\s+competici/i.test(plan.rival) ? plan.rival : undefined}
               secundario={<Button icon={RefreshCw} onClick={relee} title="Releer el análisis y el estado del ordenador del club" aria-label="Releer el análisis" />}
             >
               {enCurso && ordenador?.progreso ? (

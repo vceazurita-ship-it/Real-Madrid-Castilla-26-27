@@ -727,7 +727,7 @@ export default function ApuestasPage() {
 
                 </div>
 
-                <Leyenda juegan={quienesJuegan.length} />
+                <Leyenda />
 
                 {loVivo.length === 0 && !parada && (
                   <p className="mt-3 text-[13px] text-white/65">Ninguna se decide en los próximos {VIVO_DIAS} días.</p>
@@ -961,7 +961,7 @@ export default function ApuestasPage() {
 }
 
 /** La leyenda de las barras, una vez para todas, con su base. */
-function Leyenda({ juegan }: { juegan: number }) {
+function Leyenda() {
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/70">
       <span className="inline-flex items-center gap-1.5">
@@ -971,7 +971,8 @@ function Leyenda({ juegan }: { juegan: number }) {
         <span aria-hidden className="h-3 w-5 rounded-sm bg-rose-400" /> rojo, en contra
       </span>
       <span>
-        Quien la lanza cuenta a favor{juegan > 0 ? `; la base son los ${juegan} de la quiniela` : ""}
+        {/* 14/12/2026 (guionista): la base ya la dice la entradilla. */}
+        quien la lanza cuenta a favor
       </span>
     </p>
   );

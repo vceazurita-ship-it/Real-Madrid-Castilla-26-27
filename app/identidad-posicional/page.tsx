@@ -1238,8 +1238,11 @@ export default function IdentidadPosicionalPage() {
                           en las cifras» (el umbral se dice una vez en la
                           leyenda), y con su seguimiento a un toque. */}
                       {/* 01/12/2026 (S23): la nota de minutos, fuera del chip y en pequeño debajo (el chip salía en tres renglones). */}
-                      {quienes.map((uno) => (
-                        <span key={uno.nombre} className="inline-flex max-w-full flex-col items-start gap-0.5">
+                      {/* 14/12/2026 (marketing): quien queda fuera de la comparación, al final y atenuado. */}
+                      {[...quienes]
+                        .sort((a, b) => (cifrasPuesto.length > 0 ? Number(!conCifra.has(a.corto)) - Number(!conCifra.has(b.corto)) : 0))
+                        .map((uno) => (
+                        <span key={uno.nombre} className={cn("inline-flex max-w-full flex-col items-start gap-0.5", cifrasPuesto.length > 0 && !conCifra.has(uno.corto) && "opacity-60")}>
                         <span
                           className="inline-flex items-center overflow-hidden rounded-full border border-[#C8A96B]/40 text-sm font-semibold text-gray-200"
                         >
@@ -1807,17 +1810,14 @@ function FichaContenido({
         {EXPLICA[columna] && <span className="text-gray-400"> ({EXPLICA[columna]})</span>}
       </p>
       {/* 05/12/2026 (marketing): si todo es tendencia, plegado por defecto; la línea dice por qué. */}
+      {/* 14/12/2026 (marketing): sin la caja plegada «Sólo tendencia por ahora»;
+          una línea con el punto hueco (tendencia) y la base de cada uno. */}
       {cifra && firmes.length === 0 && (
-        <details className="group mt-1 min-w-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-gray-300 [&::-webkit-details-marker]:hidden">
-            Sólo tendencia por ahora (menos de {MINIMO_INTENTOS} acciones o intentos)
-            <ChevronDown className="h-4 w-4 shrink-0 text-[#C8A96B] transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <p className="mt-1 text-[13px] text-gray-400">
-            {cifra.nuestros.map((j) => `${nombre(j)} ${cifraTexto(j.valor, cifra.porcentaje)}${baseDe(j) ? ` (${baseDe(j)})` : ""}`).join(" · ")}
-            {" · "}mediana de {cifra.n} {(PLURAL_PUESTO[cifra.puesto] ?? "jugadores").toLowerCase()}: {cifraTexto(cifra.mediana, cifra.porcentaje)}
-          </p>
-        </details>
+        <p className="mt-1 text-[13px] text-gray-400" title={`Tendencia: menos de ${MINIMO_INTENTOS} acciones o intentos cada uno`}>
+          <span aria-hidden className="mr-1 inline-block h-2.5 w-2.5 rounded-full border-2 border-current align-middle" />
+          {cifra.nuestros.map((j) => `${nombre(j)} ${cifraTexto(j.valor, cifra.porcentaje)}${baseDe(j) ? ` (${baseDe(j)})` : ""}`).join(" · ")}
+          {" · "}mediana de {cifra.n} {(PLURAL_PUESTO[cifra.puesto] ?? "jugadores").toLowerCase()}: {cifraTexto(cifra.mediana, cifra.porcentaje)}
+        </p>
       )}
       {cifra && firmes.length > 0 && (
         <figure className="mt-1 min-w-0">

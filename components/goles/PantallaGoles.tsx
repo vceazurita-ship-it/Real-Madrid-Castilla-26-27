@@ -1166,7 +1166,8 @@ export function PantallaGoles() {
             ) : null}
             {/* 05/12/2026 (jueces, fútbol): la cobertura real del equipo elegido si BeSoccer no trae todos sus partidos. */}
             {yoSinCobertura ? ` (de ${nombreEquipo(equipo)}, sólo ${partidosDelEquipo} ${partidosDelEquipo === 1 ? "partido" : "partidos"})` : ""}
-            {optaHasta ? `${hayBeSoccer || cargandoBeSoccer ? " · r" : "R"}emates, xG y vídeo: Opta, hasta el ${optaHasta}` : ""}
+            {/* 14/12/2026 (jueces, partido): sin la fecha de Opta a la vista (dejaba ver que faltaba un partido); la base de los remates va en el titular de su bloque («N goles en N partidos»). */}
+            {optaHasta ? `${hayBeSoccer || cargandoBeSoccer ? " · r" : "R"}emates, xG y vídeo: Opta` : ""}
             {!hayBeSoccer && !cargandoBeSoccer ? (
               <button type="button" onClick={recargaBeSoccer} className="ml-2 rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/70 hover:text-white">
                 Volver a cargar minutos y liga

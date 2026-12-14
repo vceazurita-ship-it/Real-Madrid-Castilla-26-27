@@ -974,7 +974,7 @@ function GraficoComoLlega({ tabla }: { tabla: NonNullable<Vistazo["tabla"]> }) {
   if (!total) return null;
   const tope = Math.max(1, tabla.favor, tabla.contra, tabla.medianaFavor ?? 0, tabla.medianaContra ?? 0) * 1.1;
   const filaGoles = (rotulo: string, valor: number, mediana: number | null, color: string) => (
-    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-white/60">
+    <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-white/60">
       <span className="w-14 shrink-0">{rotulo}</span>
       <span className="relative block h-2.5 min-w-0 flex-1 rounded-full bg-white/[0.08]">
         <span className={`absolute inset-y-0 left-0 rounded-full ${color}`} style={{ width: `${(100 * valor) / tope}%` }} />
@@ -990,10 +990,10 @@ function GraficoComoLlega({ tabla }: { tabla: NonNullable<Vistazo["tabla"]> }) {
         <span className="h-full bg-slate-400" style={{ width: `${(100 * tabla.empatados) / total}%` }} />
         <span className="h-full bg-rose-400" style={{ width: `${(100 * tabla.perdidos) / total}%` }} />
       </span>
-      <p className="text-[11px] tabular-nums text-white/60">{tabla.ganados}V · {tabla.empatados}E · {tabla.perdidos}D</p>
+      <p className="text-[12px] tabular-nums text-white/60">{tabla.ganados}V · {tabla.empatados}E · {tabla.perdidos}D</p>
       {filaGoles("A favor", tabla.favor, tabla.medianaFavor, "bg-emerald-400/80")}
       {filaGoles("En contra", tabla.contra, tabla.medianaContra, "bg-rose-400/80")}
-      {(tabla.medianaFavor != null || tabla.medianaContra != null) && <p className="text-[11px] text-white/50">la raya fina: la mediana del grupo · en contra, menos es mejor</p>}
+      {(tabla.medianaFavor != null || tabla.medianaContra != null) && <p className="text-[12px] text-white/50">la raya fina: la mediana del grupo · en contra, menos es mejor</p>}
     </div>
   );
 }

@@ -2475,6 +2475,8 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                               destacada: "produccion",
                               /* 20/11/2026 (jueces, ronda 4): conservados (o recuperados) y ocasiones, siempre a la vista. */
                               aLaVista: ["conserva", "ocasiones"],
+                              /* 14/12/2026 (análisis): el umbral es de saques, también cuando la fila citada cuenta robos. */
+                              unidadMuestra: "saques",
                             }
                           : null
                       }

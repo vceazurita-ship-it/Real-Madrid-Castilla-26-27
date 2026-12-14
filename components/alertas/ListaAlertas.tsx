@@ -149,6 +149,20 @@ function nombreDelStaff(usuario: string) {
       return persona.nombre;
   }
 
+  /*
+  | 14/12/2026 (fútbol y marketing: «mikelatszp → nombre»): el nombre de pila
+  | entero (5 letras o más) seguido de la inicial del apellido, si sólo hay una
+  | persona del staff que cuadre.
+  */
+  const candidatos = STAFF.filter((persona) => {
+    const [nombre, apellido] = persona.nombre
+      .split(/\s+/)
+      .map(plano)
+      .filter((p) => p && !["de", "del", "la", "las", "los"].includes(p));
+    return Boolean(nombre && apellido && nombre.length >= 5 && alias.startsWith(nombre) && alias.slice(nombre.length).startsWith(apellido[0]));
+  });
+  if (candidatos.length === 1) return candidatos[0].nombre;
+
   return null;
 }
 
@@ -822,10 +836,11 @@ export default function ListaAlertas({
         <details className="group pt-1 @3xl:col-span-2 @6xl:col-span-3">
           {/* 06/12/2026 (fútbol, segunda vuelta): con su triángulo, para que se vea que se despliega (el `flex` quitaba el del navegador). */}
           {/* 11/12/2026 (jueces: «repite las tarjetas de la semana»): ya no se anuncia como otra lista, sino como lo que añade —editar texto y destinatarios, y los enlaces del partido—; botón con su contador. */}
-          <summary className="inline-flex min-h-10 cursor-pointer select-none list-none items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3.5 py-2 text-[13px] font-semibold text-white/75 transition hover:text-white [&::-webkit-details-marker]:hidden">
+          {/* 14/12/2026 (fútbol): en 390 px se partía en dos columnas; el texto secundario fluye debajo. */}
+          <summary className="inline-flex min-h-10 max-w-full cursor-pointer select-none list-none flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-2xl border border-white/12 bg-white/[0.03] px-3.5 py-2 text-[13px] font-semibold text-white/75 transition hover:text-white [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
             {`Editar las silenciadas (${silenciadas.length})`}
-            <span className="font-medium text-white/55">· texto, a quién va y enlaces del partido</span>
+            <span className="basis-full pl-[22px] font-medium text-white/60 sm:basis-auto sm:pl-0">texto, a quién va y enlaces del partido</span>
           </summary>
 
           {/* Agrupadas por partido (10/11/2026, análisis), ya en orden de salida. */}
@@ -890,6 +905,7 @@ export default function ListaAlertas({
               abrirlo, «Caducadas (1)» parecía un error. */}
           {/* 10/11/2026: «Caducadas (1)» y, en cada tarjeta, su fecha y «Editar y ponerle fecha»; la explicación larga sobraba. */}
           {/* 11/12/2026 (jueces): el mismo icono que «Silenciadas» y el contador en un botón; la acción, dicha. */}
+          {/* 14/12/2026 (análisis y marketing): «Darle fecha nueva» en la misma línea, sin abrir el cajón. */}
           <summary className="flex cursor-pointer select-none list-none flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl px-2 py-2 text-[13px] leading-relaxed text-white/60 transition hover:text-white [&::-webkit-details-marker]:hidden">
             <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3.5 font-semibold text-white/80">
               <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
@@ -906,6 +922,18 @@ export default function ListaAlertas({
               : caducadas.length === 1
                 ? "su fecha ya pasó: necesita una nueva"
                 : "sus fechas ya pasaron: necesitan una nueva"}
+            {caducadas.length === 1 ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onEditar(caducadas[0]);
+                }}
+                className="ml-1 inline-flex min-h-10 items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-[13px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10"
+              >
+                Darle fecha nueva
+              </button>
+            ) : null}
           </summary>
 
           <div className="mt-2 space-y-2.5 @3xl:grid @3xl:grid-cols-2 @6xl:grid-cols-3 @3xl:items-stretch @3xl:gap-2.5 @3xl:space-y-0">

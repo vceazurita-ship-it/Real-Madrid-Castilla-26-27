@@ -1394,9 +1394,13 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         alarma: false,
         lineas: [
           `Lo más justo: ${m.nombre.toLowerCase()}, ${cifra} frente a ${formato(m.media!)} de media${rangoCorto}. Sin tarea nueva; se vigila en el próximo partido.`,
+          /* 14/12/2026 (jueces, partido): el criterio de la alarma, en una línea. */
+          "Hay alarma cuando la cifra se sale de lo que hicimos en los partidos anteriores (de la más baja a la más alta); dentro de ese margen, se vigila.",
         ],
         titular: `${m.nombre}: ${cifra} frente a ${formato(m.media!)}${baseTitular}`,
-        rotulo: `Sin alarma esta semana${tendencia ? " · tendencia" : ""}`,
+        /* 14/12/2026 (jueces, partido): «Sin alarma» junto a «▲ algo peor» en la fila se contradecía. Si la más justa
+           queda por debajo de la media (dentro de lo normal), el rótulo lo dice con las mismas palabras que la fila. */
+        rotulo: `${porDebajo ? "Algo peor, dentro de lo normal" : "Sin alarma esta semana"}${tendencia ? " · tendencia" : ""}`,
         filtro,
       };
     }

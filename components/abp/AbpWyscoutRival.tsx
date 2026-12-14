@@ -32,6 +32,7 @@ import { casaEquipo } from "@/lib/opta-eventos";
 import { golesAbpOpta, gruposDePartidos } from "@/lib/opta-abp";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
+import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 /* Un color por origen del gol (24/11/2026); la jugada, neutra. */
 const ORIGEN_GOL = [
   { clave: "penalti", nombre: "Penalti", color: "#C8A96B" },
@@ -649,6 +650,27 @@ function queHacemosConCentros(
     bloques: [nosCentran, ...(lesCentramos ? [lesCentramos] : [])],
     poco: !muchos,
   };
+}
+
+/*
+| QUIÉN CENTRA Y POR DÓNDE (14/12/2026, jueces de fútbol): «Su ataque · cuando
+| nos centran» se quedaba en una consigna genérica («cerrar el carril exterior»).
+| Ahora nombra la banda y a quien pone los centros, con su base, desde el mismo
+| punto de «Cómo nos hacen daño» que leen el Plan y Cómo juega
+| (`useAmenazaDelRival`). Si la banda no concentra la mitad de sus centros, no sale.
+*/
+function QuienCentra({ equipo }: { equipo: string }) {
+  const punto = useAmenazaDelRival(equipo).find((p) => p.clave === "centros");
+
+  if (!punto) return null;
+
+  return (
+    <p className="mt-1 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-1.5 text-[13px] leading-6 text-white/80">
+      <b className="text-white">Quién y por dónde: </b>
+      {punto.dato} → {punto.orden}.
+      {punto.base && <span className="ml-1 text-[12px] tabular-nums text-white/55">Base: {punto.base}.</span>}
+    </p>
+  );
 }
 
 export function AbpWyscoutRival({
@@ -1400,6 +1422,8 @@ export function AbpWyscoutRival({
                     )}
                   </p>
                   </Entrenar>
+                  {/* 14/12/2026 (jueces de fútbol): quién centra y por qué lado, con su base: el mismo punto del Plan y de Cómo juega. */}
+                  {ambito === "area" && b.rotulo.startsWith("Su ataque") && <QuienCentra equipo={equipo} />}
                   {b.rotulo.startsWith("Su ataque") && colectivo && contraste && (
                     <div className="mt-1 space-y-0.5 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-1.5 text-[13px] text-white/75">
                       {/* 27/11/2026 (ronda 9): dos líneas cortas y un veredicto; las citas, plegadas. */}

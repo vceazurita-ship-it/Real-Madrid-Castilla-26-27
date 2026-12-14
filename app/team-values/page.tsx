@@ -29,7 +29,7 @@ import {
   useEditShortcuts,
 } from "@/components/ui/knowledge-kit";
 import { cn } from "@/lib/utils";
-import { VALORES_INDICE, VotosValores } from "@/components/cultura/ValoresIndice";
+import { VALORES_INDICE, VotosValores, hrefSeguimientoDe } from "@/components/cultura/ValoresIndice";
 import { TOTAL_VOTOS_VALORES, votosDe } from "@/components/cultura/ResumenValores";
 import Link from "next/link";
 import { confirmar } from "@/lib/avisos";
@@ -132,6 +132,17 @@ const TILDES: Record<string, string> = {
   reflexion: "reflexión",
 };
 
+/**
+ * 14/12/2026 (guionista y fútbol: «¿qué es el castilla?»): la mayúscula de
+ * inicio también tras «¿» o «¡» y en los nombres propios del club.
+ */
+function conMayusculas(frase: string): string {
+  return frase
+    .replace(/^(\P{L}*)(\p{L})/u, (_, antes: string, letra: string) => antes + letra.toUpperCase())
+    .replace(/([¿¡])(\p{Ll})/gu, (_, signo: string, letra: string) => signo + letra.toUpperCase())
+    .replace(/\b(castilla|madrid|valdebebas)\b/giu, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+}
+
 /** «PLANIFICACION» → «Planificación»; «ENFOQUE ELITE» → «Enfoque élite». Sólo para pintar. */
 function rotuloSeccion(s: string): string {
   const palabras = s
@@ -142,7 +153,7 @@ function rotuloSeccion(s: string): string {
 
   const frase = palabras.join(" ");
 
-  return frase.charAt(0).toUpperCase() + frase.slice(1);
+  return conMayusculas(frase);
 }
 
 /** Títulos de la hoja que van mejor dichos de otra forma. */
@@ -170,7 +181,7 @@ function tituloElemento(t: string): string {
     .map((w) => (w === "staff" ? "cuerpo técnico" : (TILDES[w] ?? w)))
     .join(" ");
 
-  return frase.charAt(0).toUpperCase() + frase.slice(1);
+  return conMayusculas(frase);
 }
 
 
@@ -589,7 +600,8 @@ export default function TeamValuesPage() {
   */
   const masVotado = [...VALORES_INDICE].sort((a, b) => votosDe(b) - votosDe(a))[0];
   const votacion = !editing && masVotado ? (
-    <details className="group mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] px-4 py-3 sm:px-5">
+    /* 14/12/2026 (marketing): las barras abiertas de entrada; la votación es el dato de la pantalla. */
+    <details open className="group mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] px-4 py-3 sm:px-5">
       <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
         <span className="text-[15px] font-semibold text-white">
           {masVotado.titulo} encabeza la votación: {votosDe(masVotado)} de {TOTAL_VOTOS_VALORES} votos
@@ -762,7 +774,12 @@ export default function TeamValuesPage() {
                         {primero ? (
                           <span className="max-w-full break-words text-[12px] leading-snug text-gray-400">
                             {primero}
-                            {n > 1 && <span className="tabular-nums text-gray-500"> · +{n - 1}</span>}
+                            {/* 14/12/2026 (los tres jueces): «+5» no tenía unidad. */}
+                            {n > 1 && (
+                              <span className="tabular-nums text-gray-500" title={`${n - 1} contenido${n - 1 === 1 ? "" : "s"} más en esta etapa`}>
+                                {" "}y {n - 1} más
+                              </span>
+                            )}
                           </span>
                         ) : (
                           <span className={cn("text-[12px] tabular-nums", filtrando ? "text-gray-500" : "text-gray-400")}>
@@ -954,6 +971,18 @@ export default function TeamValuesPage() {
                                 {/* 27/11/2026 (guionista, ronda 9): sin los enlaces al
                                     seguimiento y a las conductas en la tarjeta
                                     «Conductas reales»: ya están bajo la votación. */}
+                                {/* 14/12/2026 (fútbol y marketing): los estándares (innegociables e
+                                    intolerables) sí llevan a su seguimiento, el mismo destino que
+                                    el botón «Seguimiento» de los valores en Cultura. */}
+                                {(p.TIPO === "INNEGOCIABLE" || p.TIPO === "INTOLERABLE") && (
+                                  <Link
+                                    href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
+                                    title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
+                                    className="mt-2 inline-flex text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                                  >
+                                    Seguimiento →
+                                  </Link>
+                                )}
 
                                 {/* Ficha de la dinámica: sólo lo que la hoja traiga. */}
                                 {(limpio(p.DURACION) || limpio(p.MATERIAL) || limpio(p.ENTREGA)) && (

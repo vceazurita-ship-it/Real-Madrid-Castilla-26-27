@@ -95,7 +95,21 @@ export const nombreColectiva = (m: MetricaColectiva) =>
 const coma = (s: string) => s.replace(".", ",");
 
 export function textoColectiva(m: MetricaColectiva, v: number): string {
-  if (m.fuente === "wyscout") return formateaWy(v, METRICA_POR_KEY.get(m.clave)?.unidad ?? "decimal");
+  if (m.fuente === "wyscout") {
+    /*
+    | 14/12/2026 (jueces, visual): «Centros laterales 19,8» o «Distancia media de
+    | pase 23,0» iban sin unidad. Metros en distancias y longitudes; «por
+    | partido» en los recuentos (no en medias, razones ni PPDA).
+    */
+    const met = METRICA_POR_KEY.get(m.clave);
+    const unidad = met?.unidad ?? "decimal";
+    const base = formateaWy(v, unidad);
+    if (unidad === "porcentaje" || unidad === "minutos") return base;
+    const nombre = met?.nombre ?? m.clave;
+    if (/distancia|longitud/i.test(nombre)) return `${base} m`;
+    if (/ppda|media|promedio|por |intensidad|ritmo|%|índice|edad|altura/i.test(nombre)) return base;
+    return `${base} por partido`;
+  }
   const d = METRICAS_OPTA[m.clave];
   if (d?.unidad === "porcentaje") return `${coma((v * 100).toFixed(1))} %`;
   return coma(v.toFixed(Math.abs(v) >= 10 ? 1 : 2)) + (d?.tasa ? "" : " por partido");

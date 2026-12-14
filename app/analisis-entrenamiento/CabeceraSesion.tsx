@@ -17,6 +17,8 @@ import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 
+import { EnlacesDelRival } from "@/components/rivals/EnlacesDelRival";
+
 const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C8A96B]";
 const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
 
@@ -115,9 +117,12 @@ export function CabeceraSesion({
   siguiente,
   secundario,
   enlaces,
+  rival,
   children,
 }: {
   fecha: string;
+  /** 14/12/2026 (jueces de marketing): el rival de la semana, para su plan y su ABP con él ya elegido. */
+  rival?: string;
   /** «Micro 12 · MD-3 · Rival», si el registro tiene el día. */
   sesion?: string;
   /** «Cámara táctica · 82 min · analizado el 28/10 18:40». */
@@ -161,6 +166,7 @@ export function CabeceraSesion({
               ))}
             </p>
           ) : null}
+          {rival ? <EnlacesDelRival className="pt-1" rival={rival} fecha={fecha} solo={["Plan de partido", "Su balón parado"]} conNombre /> : null}
         </div>
 
         {siguiente ? (

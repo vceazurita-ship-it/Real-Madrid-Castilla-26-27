@@ -36,7 +36,22 @@ const BIEN = S.favor, MAL = S.aviso;
  * 07/12/2026 (jueces): `texto` es la frase corta con su cifra (la única en el
  * móvil); `detalle`, la base, que en escritorio va detrás en pequeño.
  */
-export type Conclusion = { de: "Plan" | "Duelo" | "Tendencia"; texto: string; detalle?: string; tono: "bien" | "mal"; ancla: string; /** 11/12/2026 (fútbol): la orden que sale de la conclusión («→ ayuda del interior al lateral»). */ orden?: string };
+export type Conclusion = {
+  de: "Plan" | "Duelo" | "Tendencia";
+  texto: string;
+  detalle?: string;
+  tono: "bien" | "mal";
+  ancla: string;
+  /** 11/12/2026 (fútbol): la orden que sale de la conclusión («→ ayuda del interior al lateral»). */
+  orden?: string;
+  /** 14/12/2026 (análisis): con menos de 15 acciones, tendencia: en gris, sin color de alarma. */
+  poca?: boolean;
+  /** 14/12/2026 (marketing): la base («media de sus 5 últimos partidos de Opta»), que se dice una vez en el panel. */
+  base?: string;
+};
+
+/** Menos acciones que esto en un duelo de zona: tendencia. */
+const POCAS_ACCIONES = 15;
 
 /*
 | LA ORDEN DE CADA DUELO (11/12/2026, juez de fútbol: «cada línea empieza por la
@@ -418,6 +433,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
     /* 07/12/2026 (juez de fútbol): una sola etiqueta y su cifra, «Nos hacen daño: 33 frente a 24,7 esperados». */
     /* 11/12/2026 (fútbol): conclusión → orden delante; la cifra, con su base, detrás en gris. */
     const o = ORDEN_DUELO[d.def.clave]?.[d.cruzado.tono];
+    /* En las zonas, «hoy» es un recuento (en el medio, un %): con menos de 15 acciones, tendencia. */
+    const poca = Number.isInteger(d.v.hoy) && d.v.hoy < POCAS_ACCIONES;
     salida.push({
       de: "Duelo",
       ancla: "sala-duelos",
@@ -425,7 +442,9 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
       peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0),
       texto: o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`,
       orden: o?.[1],
-      detalle: [o ? d.def.titulo : "", d.v.texto, base].filter(Boolean).join(" · "),
+      detalle: [o ? d.def.titulo : "", d.v.texto, poca ? `tendencia: ${d.v.hoy} acciones` : ""].filter(Boolean).join(" · "),
+      poca,
+      base,
     });
   }
   if (tend) {
@@ -449,7 +468,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
           /* 07/12/2026 (jueces): la cifra y el sentido en la frase; la fórmula del «esperado», una vez en la leyenda del bloque. */
           /* 11/12/2026 (fútbol): primero la conclusión en lenguaje de vestuario; la cifra y su base, detrás. */
           texto: `${esNuestro ? nuestroN : rivalN}: ${d > 0 ? "más" : "menos"} ${f.que.toLowerCase()} de lo esperado, ${bueno ? "bien" : "mal"} para nosotros`,
-          detalle: [`${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : "", base].filter(Boolean).join(" · "),
+          detalle: [`${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : ""].filter(Boolean).join(" · "),
+          base,
         });
       }
     }
@@ -471,6 +491,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
 
 export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string }) {
   if (!lista.length && !cargando) return null;
+  /* 14/12/2026 (marketing): la base, una sola vez bajo el título (antes, repetida en cada tarjeta). */
+  const bases = [...new Set(lista.map((c) => c.base).filter((b): b is string => Boolean(b)))];
   return (
     <Panel
       id="sala-mirada"
@@ -478,7 +500,7 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
       detalle={
         /* 11/12/2026 (fútbol: «el método ocupa cinco líneas en el móvil antes del primer dato»): una línea; la fórmula, al tocar «esperado» y en la ayuda. */
         <>
-          Naranja, a corregir; verde, a mantener. Cada línea lleva a su bloque.{" "}
+          Naranja, a corregir; verde, a mantener; gris, tendencia (menos de {POCAS_ACCIONES} acciones). Cada línea lleva a su bloque.{bases.length ? ` «Suele» y «esperado»: ${bases.join("; ")}.` : ""}{" "}
           <abbr title="Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques." className="cursor-help underline decoration-dotted underline-offset-2">
             ¿Qué es «esperado»?
           </abbr>
@@ -490,11 +512,11 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
       ) : (
         <ul className="grid gap-1.5 md:grid-cols-2">
           {lista.map((c, i) => (
-            <li key={i} className="min-w-0 rounded-xl" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.tono === "bien" ? BIEN : MAL}` }}>
+            <li key={i} className="min-w-0 rounded-xl" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.poca ? S.tenue : c.tono === "bien" ? BIEN : MAL}` }}>
               <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
                 <span className="mr-1.5 text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: S.oro }}>{c.de}</span>
                 <b className="font-semibold">{c.texto}</b>
-                {c.orden && <span style={{ color: c.tono === "bien" ? BIEN : MAL }}>{` → ${c.orden}`}</span>}
+                {c.orden && <span style={{ color: c.poca ? S.suave : c.tono === "bien" ? BIEN : MAL }}>{` → ${c.orden}`}</span>}
                 {/* 11/12/2026 (análisis): la cifra y su base en cada línea, también en el móvil. */}
                 {c.detalle && <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>{c.detalle}</span>}
               </a>
@@ -502,6 +524,12 @@ export function EnUnaMirada({ lista, cargando, planHref = "" }: { lista: Conclus
                 {c.de === "Duelo" && planHref ? (
                   <a href={planHref} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
                     Plan de partido ›
+                  </a>
+                ) : null}
+                {/* 14/12/2026 (marketing): la tendencia también dice adónde lleva. */}
+                {c.de === "Tendencia" ? (
+                  <a href={`#${c.ancla}`} className="text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: S.oro }}>
+                    Ver la tendencia del partido ›
                   </a>
                 ) : null}
               </span>

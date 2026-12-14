@@ -320,8 +320,9 @@ export function DatosEstado() {
       <span className="hidden sm:inline">
         {/* En cuanto hay copia se dice de cuándo es (el icono que gira ya
             avisa de que se renueva); «Actualizando…» solo si no hay fecha. */}
+        {/* 14/12/2026 (jueces de ABP, Pizarra ABP): «Datos de hace 8 d» no decía de qué ni qué hacer: es la copia guardada en el aparato, y el botón la actualiza. */}
         {estado.masVieja !== null && ahora > 0
-          ? `Datos ${haceCuanto(estado.masVieja, ahora)}`
+          ? `Copia guardada ${haceCuanto(estado.masVieja, ahora)} · Actualizar`
           : hayBajada && !cansado
             ? "Actualizando…"
             : acabadoEn !== null && ahora > 0

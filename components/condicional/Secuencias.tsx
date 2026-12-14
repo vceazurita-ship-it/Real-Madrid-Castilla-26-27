@@ -638,15 +638,25 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
         ? `${lista.length + nDudosas} jugadas, ${lista.length} a la vista y ${nDudosas} ${nDudosas === 1 ? "dudosa" : "dudosas"} fuera (Opta y Hudl no coinciden en quién tenía el balón)`
         : "";
 
+  /* La carga alta media de las jugadas a la vista: la referencia del caso más caro (14/12/2026). */
+  const cargas = lista.map((x) => x.equipo.hmldMin).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const mediaCarga = cargas.length ? cargas.reduce((a, b) => a + b, 0) / cargas.length : null;
+
   return (
     <div className="space-y-4">
       {/* Gancho y fases. 04/12/2026 (expertos): dos líneas (conclusión / qué entrenamos con su objetivo y su base) y una sola barra de filtros. */}
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Jugadas · {todas.length} tramos de balón en juego con el GPS de los nuestros</p>
         <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
-          {faseTxt}: {malas ? `${malas} de ${lista.length} acabaron mal (${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : `ninguna de las ${lista.length} acabó mal`}
-          {top ? `; la más cara, la del ${enMinuto(top)} (${fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador)` : ""}.
+          {/* 14/12/2026 (análisis y marketing): la conclusión con su proporción; el caso más caro, en el detalle, con la media de todas como referencia. */}
+          {faseTxt}: {malas ? `${malas} de ${lista.length} acabaron mal (${Math.round((100 * malas) / Math.max(1, lista.length))} %: ${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : `ninguna de las ${lista.length} acabó mal`}.
         </p>
+        {top ? (
+          <p className="mt-0.5 text-sm text-white/70">
+            La más cara, la del {enMinuto(top)}: {fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador
+            {mediaCarga != null ? `, frente a ${fmt(mediaCarga, 1)} de media en las ${lista.length}` : ""}.
+          </p>
+        ) : null}
         {notaBase ? <p className="mt-0.5 text-xs text-white/50">{notaBase}.</p> : null}
         {/* 11/12/2026 (jueces): en el móvil, plegado tras el titular para que el campo suba. */}
         {unaFase && entrenar && (

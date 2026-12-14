@@ -7,8 +7,10 @@
  */
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
-import { BarraPercentil, Evolucion, LeyendaPercentil, MEJOR, PEOR, type FilaPercentil } from "@/components/data/graficas";
+import { BarraPercentil, colorPercentil, Evolucion, LeyendaPercentil, MEJOR, PEOR, type FilaPercentil } from "@/components/data/graficas";
 import { CASTILLA_OPTA, num } from "@/lib/opta";
 import {
   clasificacion,
@@ -29,6 +31,14 @@ import { RematesEquipo } from "./Remates";
 import type { DatosOpta } from "./useOpta";
 
 const NO_METRICA = new Set(["partido", "fecha", "teamId", "equipo"]);
+
+/* 14/12/2026 (jueces, visual): cada fase, a un toque de la pantalla que la completa. */
+const ENLACE_FASE: Record<string, { href: string; texto: string }> = {
+  ataque: { href: "/analisis-goles?vista=campo&equipo=Real%20Madrid%20Castilla", texto: "Nuestros goles, en el campo" },
+  construccion: { href: "/laboratorio/perdidas", texto: "Pérdidas y transiciones" },
+  defensa: { href: "/laboratorio/transiciones", texto: "Robos y transiciones" },
+  abp: { href: "/abp-informe", texto: "Informe de balón parado" },
+};
 
 /*
 | EL SELECTOR DE «PARTIDO A PARTIDO», POR FASES (30/11/2026)
@@ -119,6 +129,15 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
   const xg = valorEquipo(castilla, "ExpG", "partido");
   const xgc = valorEquipo(castilla, "ExpGAg", "partido");
   const quienAmbito = ambito === "grupo" ? "su grupo" : ambito === "otro" ? "el otro grupo" : "toda la categoría";
+  const resumenFases = FASES_EQUIPO.map((fase) => {
+    const conP = fase.metricas.map(filaDe).filter((f): f is FilaPercentil => f !== null && f.percentil != null && f.mejorAlto !== null);
+    return { clave: fase.clave, titulo: fase.titulo, media: conP.length ? Math.round(conP.reduce((s, f) => s + (f.percentil ?? 0), 0) / conP.length) : null };
+  }).filter((r): r is { clave: string; titulo: string; media: number } => r.media != null);
+  const ordenFases = [...resumenFases].sort((a, b) => b.media - a.media);
+  const tituloResumen =
+    ordenFases.length > 1
+      ? `Lo mejor, ${ordenFases[0].titulo.toLowerCase()} (P${ordenFases[0].media}); lo que más cojea, ${ordenFases[ordenFases.length - 1].titulo.toLowerCase()} (P${ordenFases[ordenFases.length - 1].media})`
+      : "Por fase";
 
   return (
     <div className="mt-6 space-y-6">
@@ -169,29 +188,100 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
         Todas las cifras de esta área son de Opta{gm ? `, ${gm} partidos de liga` : ""}. La Comparativa de ligas usa Wyscout (otra cuenta de posesión y de PPDA y sus propios partidos): por eso sus cifras del Castilla no coinciden al decimal con éstas.
       </p>
 
+      {/*
+      | 14/12/2026 (jueces, visual: «40 barras sin resumen»): arriba, la
+      | radiografía por fase (media de percentiles de rendimiento) con su
+      | titular; en cada fase, una línea con lo que destaca y lo que cojea, las
+      | cinco métricas más extremas a la vista y el resto plegado, y el enlace a
+      | la pantalla que la completa.
+      */}
+      {resumenFases.length > 1 && (
+        <Panel
+          titulo={tituloResumen}
+          subtitulo={`Media de los percentiles de rendimiento de cada fase frente a ${quienAmbito} (P50 = en la media; las de estilo no cuentan) · Opta${gm ? `, ${gm} partidos` : ""}.`}
+        >
+          <ul className="space-y-2">
+            {resumenFases.map((r) => (
+              <li key={r.clave}>
+                <a href={`#fase-${r.clave}`} className="grid min-w-0 grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_3rem] items-center gap-2 text-[13px] hover:opacity-90">
+                  <span className="truncate text-white/80">{r.titulo}</span>
+                  <span className="relative h-3 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .08)" }} aria-hidden>
+                    <span className="absolute inset-y-[-3px] left-1/2 w-px" style={{ background: "rgb(var(--rmcf-ink-rgb) / .3)" }} />
+                    <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${r.media}%`, background: colorPercentil(r.media) }} />
+                  </span>
+                  <span className="text-right font-semibold tabular-nums text-white">P{r.media}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {FASES_EQUIPO.map((fase) => {
           const filas = fase.metricas.map(filaDe).filter((f): f is FilaPercentil => f !== null);
           if (!filas.length) return null;
           const conP = filas.filter((f) => f.percentil != null && f.mejorAlto !== null);
           const mediaP = conP.length ? Math.round(conP.reduce((s, f) => s + (f.percentil ?? 0), 0) / conP.length) : null;
+          const orden = [...conP].sort((a, b) => (b.percentil ?? 0) - (a.percentil ?? 0));
+          const mejor = orden[0] && (orden[0].percentil ?? 0) >= 60 ? orden[0] : null;
+          const peor = orden.length && (orden[orden.length - 1].percentil ?? 100) <= 40 ? orden[orden.length - 1] : null;
+          /* Las cinco más alejadas de la media, a la vista; las de estilo y el resto, plegadas. */
+          const extremas = new Set(
+            [...conP].sort((a, b) => Math.abs((b.percentil ?? 50) - 50) - Math.abs((a.percentil ?? 50) - 50)).slice(0, 5).map((f) => f.key),
+          );
+          const aLaVista = filas.length <= 6 ? filas : filas.filter((f) => extremas.has(f.key));
+          const plegadas = filas.length <= 6 ? [] : filas.filter((f) => !extremas.has(f.key));
+          const enlace = ENLACE_FASE[fase.clave];
           return (
+            <div key={fase.clave} id={`fase-${fase.clave}`} className="min-w-0 scroll-mt-24">
             <Panel
-              key={fase.clave}
               titulo={fase.titulo}
               subtitulo={fase.pregunta}
               derecha={
                 mediaP != null ? (
-                  <span className="text-xs text-white/55" title="Media de los percentiles de las métricas de rendimiento de esta fase">
+                  <span className="text-xs font-semibold tabular-nums text-white/70" title="Media de los percentiles de las métricas de rendimiento de esta fase">
                     Media P{mediaP}
                   </span>
                 ) : undefined
               }
             >
-              {filas.map((f) => (
+              {(mejor || peor) && (
+                <p className="mb-2 text-[13px] leading-snug text-white/85">
+                  {mejor && (
+                    <>
+                      Destaca: <b className="font-semibold">{mejor.nombre.replace(/ por partido$/, "")}</b> (P{Math.round(mejor.percentil ?? 0)})
+                    </>
+                  )}
+                  {mejor && peor && " · "}
+                  {peor && (
+                    <>
+                      Cojea: <b className="font-semibold" style={{ color: PEOR }}>{peor.nombre.replace(/ por partido$/, "")}</b> (P{Math.round(peor.percentil ?? 0)})
+                    </>
+                  )}
+                </p>
+              )}
+              {aLaVista.map((f) => (
                 <BarraPercentil key={f.key} fila={f} />
               ))}
+              {plegadas.length > 0 && (
+                <details className="group mt-1">
+                  <summary className="cursor-pointer list-none py-1.5 text-[12px] font-semibold text-white/65 hover:text-white [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">Ver las otras {plegadas.length} métricas ▾</span>
+                    <span className="hidden group-open:inline">Plegar ▴</span>
+                  </summary>
+                  {plegadas.map((f) => (
+                    <BarraPercentil key={f.key} fila={f} />
+                  ))}
+                </details>
+              )}
+              {enlace && (
+                <Link href={enlace.href} className="mt-2 inline-flex min-h-9 items-center gap-1 text-[12px] font-semibold text-[#C8A96B] hover:underline">
+                  {enlace.texto} <ArrowRight size={13} aria-hidden />
+                </Link>
+              )}
             </Panel>
+            </div>
           );
         })}
       </div>

@@ -20,6 +20,8 @@ const BASE = "http://127.0.0.1:3124";
 
 const GRUPOS = {
   portada: ["/", "/alertas", "/general"],
+  /* 14/12/2026: la Réplica del partido (Partido jugado), en la vuelta de toda la app. */
+  replica: ["/laboratorio/replica"],
   /* Ronda dirigida (03/12/2026): la portada sola, a +0,5. */
   portadaSola: ["/"],
   /* 04/12/2026: el buscador nuevo. */

@@ -55,7 +55,10 @@ const NARANJA = "#D95F02";
 | puntos como vista principal y el radar, que dice lo mismo, en un plegable
 | debajo. Sin la prop, como siempre (ABP y banda no cambian).
 */
-export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; className?: string; radarPlegado?: boolean }) {
+/** 14/12/2026 (fútbol, ABP): los goles de la temporada según la hoja de ABP, para cuadrarlos con los de Opta en el mismo bloque. */
+type GolesDeLaHoja = { goles: number; acciones: number; jornadas: number };
+
+export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; className?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>(1500);
   return (
     <div ref={caja} className={`min-w-0 ${props.className ?? ""}`}>
@@ -64,7 +67,7 @@ export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; r
   );
 }
 
-function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = false }: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; radarPlegado?: boolean }) {
+function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = false, golesHoja = null }: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null }) {
   const { opta, cargando } = useOptaLigero();
   const proximo = useProximoRival();
   const escudoDe = useEscudos();
@@ -194,6 +197,19 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
     ? `${empatadas.length === 1 ? "La cifra igual" : "Las cifras iguales"} (${empatadas.map((f) => f.m.nombre.toLowerCase()).join(", ")}) no ${empatadas.length === 1 ? "es una copia" : "son una copia"}: cada equipo sale de sus propios partidos y, redondeado, ${empatadas.length === 1 ? "coincide" : "coinciden"}.`
     : "";
 
+  /*
+  | 14/12/2026 (fútbol): «Goles a balón parado: 0 en 15» (Opta) salía encima de
+  | la tarjeta de la hoja con 1 gol, y el porqué estaba tres bloques más abajo.
+  | Con la temporada entera y sin cuadrar, se dice aquí mismo.
+  */
+  const filaGoles = enTotales && periodo === "temporada" ? filas.find((f) => f.m.clave === "golAbp") : undefined;
+  const golesOpta = filaGoles?.nuestro != null && nNuestros > 0 ? Math.round(filaGoles.nuestro * nNuestros) : null;
+  const nG = (n: number) => `${n} ${n === 1 ? "gol" : "goles"}`;
+  const notaCuadre =
+    golesHoja && golesOpta != null && golesOpta !== golesHoja.goles
+      ? `${area === "abp-def" ? "Goles encajados a balón parado" : "Goles a balón parado"}: la hoja de ABP cuenta ${nG(golesHoja.goles)} en ${golesHoja.jornadas} ${golesHoja.jornadas === 1 ? "jornada etiquetada" : "jornadas etiquetadas"} y Opta ${golesOpta} en ${nNuestros} partidos. Opta aplica su propia regla de jugada a balón parado (y no cuenta los penaltis); para la charla, la hoja: es la que se ve en el vídeo.`
+      : "";
+
   /* La diferencia más grande, medida en percentil para comparar cifras distintas. */
   const brecha = (f: FilaFrente) => (f.pNuestro ?? 50) - (f.pRival ?? 50);
   const masNuestra = [...ganamos].sort((a, b) => brecha(b) - brecha(a))[0];
@@ -233,6 +249,9 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
       </TituloConclusion>
       {matiz.length && juzgadas.length !== 1 ? <p className="-mt-1.5 mb-3 text-[13px] leading-snug text-white/70">{matiz.join("; ")}.</p> : null}
       {notaEmpate ? <p className="-mt-1 mb-3 text-[12px] leading-snug text-white/60">{notaEmpate}</p> : null}
+      {notaCuadre ? (
+        <p className="-mt-1 mb-3 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-[12px] leading-snug text-white/75">{notaCuadre}</p>
+      ) : null}
 
       {/* ---------------- con quién y cuándo ---------------- */}
       <div className="flex flex-wrap items-center gap-1.5">

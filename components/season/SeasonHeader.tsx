@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  ArrowRight,
   XCircle,
   FileText,
   ImageIcon,
@@ -316,13 +317,67 @@ export default function SeasonHeader({
               const base = jugados > cumplimiento.total ? ` (${jugados} partidos: alguna semana tuvo dos)` : "";
               const nada = total > 0 && filas.every((f) => f.n === 0);
 
+              /*
+              | 14/12/2026 (los tres jueces): la conclusión, con una sola base, y
+              | debajo la cuadrícula partido × (convocatoria, horario, plan): cada
+              | casilla abre su semana. Antes, un aviso negativo sin gráfico.
+              */
+              const cuadricula = total ? (
+                <div className="mt-2 overflow-x-auto pb-1">
+                  <table className="border-separate border-spacing-[3px] text-[12px]" aria-label="Cada partido jugado y sus tres documentos">
+                    <thead>
+                      <tr>
+                        <th className="sr-only">Documento</th>
+                        {partidos.map((p) => (
+                          <th key={p.id} scope="col" className="px-0.5 text-center font-semibold tabular-nums text-white/65" title={p.partido ?? p.nombre}>
+                            {p.partido ? p.partido.split(" ")[0] : p.nombre.replace(/^semana\s*/i, "S")}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filas.map((f) => (
+                        <tr key={f.clave}>
+                          <th scope="row" className="whitespace-nowrap pr-2 text-left font-medium text-white/80">
+                            {f.rotulo} <span className="font-normal tabular-nums text-white/60">{`${f.n}/${total}`}</span>
+                          </th>
+                          {partidos.map((p) => {
+                            const tiene = !p.faltan.includes(f.clave);
+                            return (
+                              <td key={p.id} className="p-0">
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectWeek?.(p.id)}
+                                  title={`${p.partido ?? p.nombre} · ${f.rotulo}: ${tiene ? "subido" : "falta"} · abre su semana`}
+                                  aria-label={`${p.partido ?? p.nombre}, ${f.rotulo}: ${tiene ? "subido" : "falta"}`}
+                                  className={`flex h-7 w-7 items-center justify-center rounded-[6px] text-[12px] font-bold transition hover:scale-110 ${
+                                    tiene ? "bg-[#C8A96B] text-[#0B0F14]" : "border border-white/25 text-white/45"
+                                  }`}
+                                >
+                                  {tiene ? <Check size={13} strokeWidth={3} aria-hidden /> : "·"}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null;
+              const titularBase = (
+                <span className="font-semibold text-white/90">
+                  {`${cumplimiento.total} semanas con partido ya jugado`}
+                  <span className="font-normal text-white/65">{base}</span>
+                  {` · ${cumplimiento.completas ? `${cumplimiento.completas} con sus tres documentos` : "ninguna tiene sus tres documentos"}`}
+                </span>
+              );
+
               if (nada) {
                 return (
+                  <>
                   <p className="text-[13.5px] leading-snug text-white/80">
-                    <span className="font-semibold text-white/90">
-                      {`0 de ${cumplimiento.total} semanas con partido jugado tienen convocatoria, horario y plan`}
-                    </span>
-                    <span className="text-white/65">{base}</span>{" "}
+                    {titularBase}{" "}
                     {/* 11/12/2026 (análisis): la regla del nombre, al tocar; antes era un párrafo fijo arriba. */}
                     <abbr
                       title="Se reconocen por el nombre del archivo: tiene que llevar «convocatoria», «horario» o «plan». Lo subido con otro nombre cuenta como otro material."
@@ -331,19 +386,18 @@ export default function SeasonHeader({
                       ¿Cómo se reconocen?
                     </abbr>
                   </p>
+                  {cuadricula}
+                  </>
                 );
               }
 
               return (
                 <>
                   <p className="text-[13.5px] text-white/80">
-                    <span className="font-semibold tabular-nums text-white/90">
-                      {cumplimiento.completas} de {cumplimiento.total}
-                    </span>{" "}
-                    semanas con partido ya jugado tienen sus tres documentos
-                    {base ? <span className="text-white/65">{base}</span> : null}
+                    {titularBase}
                     {cumplimiento.ultima ? <span className="text-white/65">{` · la última completa, la ${cumplimiento.ultima.toLowerCase()}`}</span> : null}
                   </p>
+                  {cuadricula}
                   {total ? (
                     <ul className="mt-2 grid gap-1.5" aria-label="Cada documento, en cuántas semanas con partido está">
                       {filas.map((f) => (
@@ -596,14 +650,16 @@ export default function SeasonHeader({
                     {enlacesRival.length ? (
                       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:ml-auto">
                         <span className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/60">Preparar el partido</span>
+                        {/* 14/12/2026 (marketing): de texto suelto a botones con icono. */}
                         {enlacesRival.map((e) => (
                           <Link
                             key={e.href}
                             href={e.href}
-                            className="inline-flex min-h-10 items-center text-[13px] font-semibold underline-offset-2 hover:underline"
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#C8A96B]/35 px-2.5 text-[13px] font-semibold transition hover:bg-[#C8A96B]/10"
                             style={{ color: "var(--rmcf-gold-ink)" }}
                           >
-                            {e.texto} →
+                            {e.texto}
+                            <ArrowRight size={14} aria-hidden />
                           </Link>
                         ))}
                       </span>
@@ -665,8 +721,9 @@ export default function SeasonHeader({
             {/* 27/11/2026 (análisis y marketing, ronda 11): la conclusión de la tira, en palabras, antes de las casillas. */}
             {general ? (
               <p className="mt-5 text-[13.5px] font-medium text-white/85">
-                {/* 05/12/2026 (análisis y marketing): «16 de 23 semanas sin material» repetía la línea de arriba; ahora la base de la tira, las semanas con partido. */}
-                {`${tiraSemanas.filter((s) => s.conPartido).length} de ${tiraSemanas.length} semanas con partido`}
+                {/* 05/12/2026 (análisis y marketing): «16 de 23 semanas sin material» repetía la línea de arriba.
+                    14/12/2026 (los tres jueces): «15 de 25 semanas con partido» era una tercera base; la tira es navegación y sólo dice la última subida. */}
+                {`Las ${tiraSemanas.length} semanas: toca una para abrirla`}
                 {ultimaCon >= 0 && sinSubir >= 2 ? (
                   <span className="font-normal text-white/65">
                     ; sin subidas desde la{" "}
@@ -720,7 +777,7 @@ export default function SeasonHeader({
                   <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-white/30" /> sin partido
                 </span>
               ) : null}
-              {general ? <span className="text-white/60">· debajo del número, cuántos archivos</span> : null}
+
               {quedanAntes > 0 ? (
                 <button
                   type="button"

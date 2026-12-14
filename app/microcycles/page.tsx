@@ -27,7 +27,7 @@ import { enlaza, nombreVisible, planDeRegistro, propuestasDeLaSesion, sesionDeFe
 import type { LucideIcon } from "lucide-react";
 import { nombreCorto as nombreCortoEquipo } from "@/lib/abp/informe-graficos";
 import { esFilaDePartido, etiquetaMicro, fechaIsoDeHoja, rivalDelMicro, separaSemanas, tipoDeTareaUnificado } from "@/lib/microciclo/cuenta";
-import { carenciaDelMicro, FASES_CANON, textoBaseCarencia } from "@/lib/microciclo/carencia";
+import { carenciaDelMicro, FASES_CANON, filasDeCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
 import { fechasDePartido, mdDelCalendario, microDeHoy as microDeHoyComun } from "@/lib/microciclo/semana-de-hoy";
 import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, horaDelCalendarioLocal } from "@/lib/castilla/calendario";
@@ -1522,7 +1522,8 @@ export default function Page() {
     const carencia =
       micro !== "ALL" && faltan.length
         ? carenciaDelMicro(
-            rows.map((r) => ({ micro: Number(r.micro), fase: r.fase, partido: esFilaDePartido(r) })),
+            /* 14/12/2026 (jueces): las mismas filas que el editor (lib/microciclo/carencia). */
+            filasDeCarencia(rows),
             Number(micro),
             faltan,
           )
@@ -2156,15 +2157,20 @@ export default function Page() {
     const corto = faltanCorto(repartoFases.faltan);
 
     if (!corto) return "";
-    const base = `0 de ${repartoFases.total} tareas${repartoFases.baseFaltan ? `; ${textoBaseCarencia(repartoFases.baseFaltan)}` : ""}`;
     const nuestro = partidoDelMicro ? comoNuestro(partidoDelMicro.p) : null;
     const resultado =
       nuestro?.jugado && nuestro.golesFavor !== null && nuestro.golesContra !== null
         ? `, antes de ${nuestro.golesFavor > nuestro.golesContra ? "ganar" : nuestro.golesFavor < nuestro.golesContra ? "perder" : "empatar"} ${nuestro.golesFavor}-${nuestro.golesContra} ${nuestro.lado === "casa" ? "con el" : "en el campo del"} ${nombreEquipo(nuestro.rival)}`
         : "";
 
-    return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: sin ${corto}${partidoPorJugar ? " de momento" : ""} (${base})${resultado}`;
+    /* 14/12/2026 (jueces de marketing): el titular, una frase con verbo; la base («0 de 13 tareas; media…») baja al subtítulo. */
+    return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: sin ${corto}${partidoPorJugar ? " de momento" : ""}${resultado}`;
   })();
+
+  const baseConclusion =
+    titularConclusion && repartoFases.faltan.length
+      ? `0 de ${repartoFases.total} tareas en ${faltanCorto(repartoFases.faltan)}${repartoFases.baseFaltan ? ` (${textoBaseCarencia(repartoFases.baseFaltan)})` : ""}`
+      : "";
 
   const yAxisWidth = isMobile ? 120 : isNarrow ? 160 : 220;
 
@@ -2243,6 +2249,7 @@ export default function Page() {
                   </h1>
                   {(titularSemana || titularConclusion) && titular ? (
                     <p className="mt-1 text-sm text-white/60">
+                      {baseConclusion ? <span className="font-medium text-white/80">{baseConclusion} · </span> : null}
                       {titularConclusion && titularSemana ? `${titularSemana.replace(/^Micro [^·]+· /, "")} · ` : ""}
                       {titular.replace(/^Micro [^:]+: /, "")}
                       {noHechasDelMicro > 0 ? ` · ${noHechasDelMicro} ${noHechasDelMicro === 1 ? "no se hizo" : "no se hicieron"}` : ""}
@@ -3156,19 +3163,20 @@ export default function Page() {
 
                           return (
                           <div key={d.metric} className="min-w-0">
-                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-                              <span className="text-white/60">{d.metric}</span>
-                              <span className="font-semibold text-[#C8A96B]">
+                            {/* 14/12/2026 (jueces de marketing): a 12 px no se leía; la cifra en grande y la base a 13 px. */}
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+                              <span className="font-medium text-white/75">{d.metric}</span>
+                              <span className="text-base font-semibold text-[#C8A96B]">
                                 {/* Notas con un decimal siempre (19/11/2026): «7,0», no «7». */}
                                 {fmtDec(d.value)}
                                 {ref ? (
-                                  <span className="ml-1.5 font-normal text-white/55">
+                                  <span className="ml-1.5 text-[13px] font-normal text-white/65">
                                     {provisional ? `· provisional · ${metrics.evaluadas} de ${metrics.tareasEntreno} valoradas` : firme ? `· media ${fmtDec(ref.media)} en ${ref.n} micros` : `· tendencia · ${ref.n} de ${ref.de} micros con dato`}
                                   </span>
                                 ) : null}
                               </span>
                             </div>
-                            <div className="relative mt-1 h-2 rounded-full bg-white/10">
+                            <div className="relative mt-1.5 h-3 rounded-full bg-white/10">
                               {/* 17/11/2026 (jueces): sin base firme, atenuada y rayada: no se lee como fortaleza. */}
                               <div
                                 className={`h-full rounded-full ${ref && !firme ? "opacity-40" : ""}`}
@@ -3196,7 +3204,7 @@ export default function Page() {
                         })}
                         {/* 17/11/2026 (r20): el rayado se explica. */}
                         {radarData.some((d) => mediaPerfil[d.metric] && mediaPerfil[d.metric].n < 5) || evalParcial ? (
-                          <p className="flex items-center gap-2 text-[11px] text-white/55 sm:col-span-3">
+                          <p className="flex items-center gap-2 text-xs text-white/65 sm:col-span-3">
                             <span
                               aria-hidden
                               className="inline-block h-2 w-8 rounded-full opacity-60"

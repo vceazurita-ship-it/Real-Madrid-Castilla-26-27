@@ -1027,6 +1027,9 @@ export default function AbpMicrocicloPage() {
         description:
           (sinAspecto ? `${sinAspecto} no dicen qué aspecto trabajan: están en «Importar del registro». ` : "") +
           "Edítalo encima como quieras: lo que quites no vuelve.",
+        /* 14/12/2026 (marketing): arriba tapaba las pestañas del ABP y del microciclo; abajo y se va solo. */
+        position: "bottom-center",
+        duration: 3500,
       });
     }
   }, [pedidoIncrustado, status, registro, microActivo, claveActiva, plan.deRegistro, yaImportadas, tareasAbpDelMicro, importa, mutaPlan]);
@@ -1950,7 +1953,11 @@ export default function AbpMicrocicloPage() {
                   : null
               }
               rival={plan.rival}
-              escudo={escudoDe(ventana.partido?.rival || plan.rival)}
+              /* 14/12/2026 (fútbol): el escudo, como en la Pizarra ABP; si el nombre del calendario no cruza, por la fila de RIVALES (ID_EQUIPO y su nombre). */
+              escudo={
+                escudoDe(ventana.partido?.rival || plan.rival) ??
+                (jornadaRival ? (escudoDe({ ID_EQUIPO: jornadaRival.fila.ID_EQUIPO, NOMBRE_EQUIPO: jornadaRival.equipo }) ?? escudoDe(jornadaRival.equipo)) : undefined)
+              }
               hoy={hoy}
               minutos={totales.minutos - minutosFueraDeSesion}
               minutosFueraDeSesion={minutosFueraDeSesion}
@@ -2102,6 +2109,19 @@ export default function AbpMicrocicloPage() {
                     onMover={mueveTrabajo}
                     onDuplicar={duplicaEnDia}
                     onBorrar={quitaDesdeLaSemana}
+                    /* 14/12/2026 (marketing): el criterio propuesto, con un toque y sin abrir la tarea. */
+                    onAceptaCriterio={(dia, trabajo, criterio) =>
+                      mutaPlan((actual) => ({
+                        ...actual,
+                        dias: {
+                          ...actual.dias,
+                          [dia]: {
+                            ...actual.dias[dia],
+                            trabajos: actual.dias[dia].trabajos.map((item) => (item.id === trabajo.id ? { ...item, objetivo: criterio } : item)),
+                          },
+                        },
+                      }))
+                    }
                   />
                 </Panel>
               </div>

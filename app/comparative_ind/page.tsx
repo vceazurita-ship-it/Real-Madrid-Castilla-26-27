@@ -166,7 +166,8 @@ function EscalaIndices({
   onAbre: (id: string) => void;
 }) {
   if (!filas.length) return null;
-  const orden = [...filas].sort((a, b) => b.indice - a.indice);
+  /* 14/12/2026 (análisis): los empatados en índice, de más a menos minutos. */
+  const orden = [...filas].sort((a, b) => b.indice - a.indice || b.minutos - a.minutos);
   const firmes = orden.filter((f) => !f.corta);
   /* 27/11/2026 (fútbol, ronda 10): «por encima» es más de 50; quien está en 50 justo, en la media. */
   const arriba = firmes.filter((f) => f.indice > 50).length;
@@ -248,15 +249,16 @@ function EscalaIndices({
                       <span className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" style={{ left: `${f.antes}%`, borderColor: tinta(0.45) }} />
                     </>
                   )}
-                  {/* 16/11/2026 (jueces): la tendencia (menos de 300′), con punto hueco y discontinuo. */}
+                  {/* 16/11/2026 (jueces): la tendencia (menos de 300′), con punto hueco y discontinuo.
+                      14/12/2026 (análisis y marketing): un solo código, hueco = menos de 300′
+                      (anillo discontinuo del color de su índice, sobre fondo), relleno = base
+                      suficiente. El puesto con pocos comparables ya lo marca el «*» de la fila. */}
                   <span
                     className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
                     style={
                       f.corta
-                        ? { left: `${f.indice}%`, border: `2px dashed ${color}`, background: "transparent" }
-                        : f.comparables !== undefined && f.comparables > 0 && f.comparables < COMPARABLES_FIRMES
-                          ? { left: `${f.indice}%`, background: color, outline: `2px dashed ${color}`, outlineOffset: "2px" }
-                          : { left: `${f.indice}%`, background: color }
+                        ? { left: `${f.indice}%`, border: `2px dashed ${colorIndice(f.indice)}`, background: "var(--background, #0B0F14)", opacity: 0.85 }
+                        : { left: `${f.indice}%`, background: color }
                     }
                   />
                 </span>
@@ -290,17 +292,17 @@ function EscalaIndices({
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ background: ORO }} />45 a 59</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ background: PEOR }} />menos de 45</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: tinta(0.45) }} />su índice en 25/26</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ border: `2px dashed ${tinta(0.4)}` }} />menos de {MUESTRA_CORTA}′ (tendencia)</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full" style={{ border: `2px dashed ${ORO}` }} />hueco: menos de {MUESTRA_CORTA}′ (tendencia); relleno: base suficiente</span>
         {pocosComparables && (
           <span className="inline-flex items-center gap-1.5">
-            <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: ORO, outline: `2px dashed ${ORO}`, outlineOffset: "2px" }} />
-            * tendencia: su puesto tiene menos de {COMPARABLES_FIRMES} comparables (jugadores de su posición y edad en la categoría contra los que se mide):{" "}
+            <span className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">*</span>
+            tendencia: su puesto tiene menos de {COMPARABLES_FIRMES} comparables (jugadores de su posición y edad en la categoría contra los que se mide):{" "}
             {[...new Map(filas.filter((f) => f.comparables !== undefined && f.comparables > 0 && f.comparables < COMPARABLES_FIRMES).map((f) => [f.puesto, f.comparables!])).entries()]
               .map(([p, n]) => `${p} ${n}`)
               .join(" · ")}
           </span>
         )}
-        <span>Raya: 50, la media de su puesto; más es mejor · «=» delante del índice: empatado con otro · al lado de cada uno, su ficha (seguimiento, vídeos y notas, en «Más») · la tabla entera, en «Detalle»</span>
+        <span>Raya: 50, la media de su puesto; más es mejor · «=» delante del índice: empate con otro jugador de la lista (van de más a menos minutos) · al lado de cada uno, su ficha (seguimiento, vídeos y notas, en «Más») · la tabla entera, en «Detalle»</span>
       </p>
       {/* 17/11/2026 (ronda 19): por qué no coinciden las cifras de arriba. */}
       <p className="mt-2 text-[12px] text-white/65">
@@ -915,8 +917,9 @@ export default function ComparativaCategoria() {
               <BarChart3 className="h-7 w-7 text-[#C8A96B]" />
               <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{nombreEnMenu("/comparative_ind", "Frente a la categoría")}</h1>
             </div>
-            {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice. */}
-            <PendienteFuente className="mt-3 max-w-3xl" />
+            {/* 07/12/2026 (el analista): hasta dónde llega cada fuente. 14/12/2026
+                (jueces): en positivo y sólo la fuente elegida en FUENTE, una vez. */}
+            <PendienteFuente fuente={fuente} className="mt-3 max-w-3xl" />
             {/* 10/12/2026 (marketing): dos líneas en el móvil; el detalle, plegado. */}
             <p className="mt-3 max-w-3xl text-sm text-white/55">
               Cada jugador del Castilla frente a los de su puesto en la categoría: dónde queda y en qué destaca.
@@ -1178,6 +1181,9 @@ export default function ComparativaCategoria() {
                               <p className={`text-sm font-semibold ${l.tono === "tendencia" ? "text-white/70" : "text-white"}`}>{l.titulo}</p>
                               {/* 17/11/2026 (ronda 19): a la vista, el titular y qué hacemos; las cifras y el porqué, plegados. */}
                               {/* 20/11/2026 (ronda 5, marketing): el objetivo en negrita y la primera tarjeta, abierta. */}
+                              {/* 14/12/2026 (análisis y marketing): la tarjeta lleva siempre su cifra
+                                  con la base; sin «qué hacemos» a la vista (interruptor apagado) quedaba vacía. */}
+                              {l.dato && <p className="mt-1 text-[12px] leading-snug tabular-nums text-white/65">{l.dato}</p>}
                               {l.accion && (verEntrenar || !esFraseEntrenar(l.accion)) && <p className="mt-1.5 text-[13px] font-semibold leading-snug text-white">{l.accion}</p>}
                               {suyos.length > 0 && (
                                 <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 text-xs">
@@ -1190,8 +1196,8 @@ export default function ComparativaCategoria() {
                                         <EnlacesJugador
                                           compacto
                                           jugador={{ id: x.ficha.id, nombre: x.ficha.nombre }}
-                                          destinos={["ficha"]}
-                                          mas={l.tono === "bien" ? ["valoraciones"] : ["videos", "registrar"]}
+                                          destinos={l.tono === "bien" ? ["ficha"] : ["ficha", "videos"]}
+                                          mas={l.tono === "bien" ? ["valoraciones"] : ["registrar"]}
                                         />
                                       )}
                                     </span>
@@ -1202,14 +1208,13 @@ export default function ComparativaCategoria() {
                           );
                         })}
                       </div>
-                      {lectura.some((l) => l.mas || l.dato) && (
+                      {lectura.some((l) => l.mas) && (
                         <details className="mt-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-white/70">
-                          <summary className="cursor-pointer text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Por qué · las cifras de cada lectura</summary>
+                          <summary className="cursor-pointer text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Por qué · qué métricas mueven cada lectura</summary>
                           <dl className="mt-1.5 space-y-2">
-                            {lectura.filter((l) => l.mas || l.dato).map((l) => (
+                            {lectura.filter((l) => l.mas).map((l) => (
                               <div key={l.titulo}>
                                 <dt className="font-semibold text-white/85">{l.titulo}</dt>
-                                {l.dato && <dd className="tabular-nums leading-snug">{l.dato}</dd>}
                                 {l.mas && <dd className="leading-relaxed text-white/60">{l.mas}</dd>}
                               </div>
                             ))}

@@ -962,7 +962,11 @@ export default function GameModelPage() {
                                   Innegociable
                                 </p>
                               )}
-                              <FichaPrincipio p={p} query={query} />
+                              <FichaPrincipio
+                                p={p}
+                                query={query}
+                                enlaceCampo={esClave(p.PRINCIPIO) && !tieneDetalle(p) && typeof cifrasModelo !== "string" && !tieneCifra(p)}
+                              />
                             </>
                           )}
                         </div>
@@ -1232,6 +1236,9 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
      veredicto, para que «0 de 12» no choque con «a 0,9 puntos de la mediana». */
   const ultimos3 = serie.slice(-3);
   const buenos3 = ultimos3.filter((s) => ladoBueno(c, s.valor)).length;
+  /* 14/12/2026 (fútbol): la serie entera aguanta pero los 3 últimos no (0 o 1
+     de 3): no se lee «se sostiene» sino «a vigilar», en ámbar. */
+  const vigilar = mayoria && ultimos3.length === 3 && buenos3 <= 1;
   /* La mediana se rotula en el lado contrario a la barra elegida: tapaba su cifra. */
   const rotuloIzq = elegida >= serie.length * (2 / 3);
 
@@ -1239,15 +1246,19 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
     <figure className="min-w-0">
       <figcaption className="text-sm font-semibold leading-snug text-white lg:text-base">
         {nombreCorto(c)}: {buenos} de {serie.length} partidos del lado bueno de la mediana
-        <span className={cn("font-semibold", mayoria ? "text-emerald-400" : "text-amber-400")}>
+        <span className={cn("font-semibold", mayoria && !vigilar ? "text-emerald-400" : "text-amber-400")}>
           {" "}
-          → {mayoria ? "se sostiene" : "toca entrenarlo"}
+          → {vigilar ? `a vigilar (${buenos3} de los últimos 3)` : mayoria ? "se sostiene" : "toca entrenarlo"}
         </span>
-        {/* 27/11/2026 (guionista, ronda 9): «últimos 3», etiqueta aparte, no en la frase. */}
-        {ultimos3.length === 3 && (
-          <span className="ml-2 inline-flex rounded-full border border-white/15 px-2 py-0.5 align-middle text-[11px] font-normal text-gray-300">
-            últimos 3: {buenos3} de 3
-          </span>
+        {/* 27/11/2026 (guionista, ronda 9): «últimos 3», etiqueta aparte, no en la frase.
+            14/12/2026 (guionista): con separador para el lector de pantalla. */}
+        {ultimos3.length === 3 && !vigilar && (
+          <>
+            <span className="sr-only"> · </span>
+            <span className="ml-2 inline-flex rounded-full border border-white/15 px-2 py-0.5 align-middle text-[11px] font-normal text-gray-300">
+              últimos 3: {buenos3} de 3
+            </span>
+          </>
         )}
       </figcaption>
       {/* 27/11/2026 (guionista, ronda 9): el pie en dos líneas cortas y sin «eje desde 0». */}
@@ -1391,7 +1402,7 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
       </div>
 
       {/* 17/11/2026 (fútbol y marketing): si toca entrenarlo, qué tarea, qué se cuenta y el objetivo. */}
-      {!mayoria && verEntrenar && (
+      {(!mayoria || vigilar) && verEntrenar && (
         <div className="mt-3 rounded-lg border-l-2 border-amber-500/70 bg-amber-500/[0.06] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
           <span className="font-semibold text-white">Qué entrenamos:</span> tarea de «{principio}»; contar{" "}
           {c.ultimo.base ? `${nombreCorto(c).replace(/^% de /, "")} sobre el total (como ${c.ultimo.base.de} de ${c.ultimo.base.total} ante ${c.ultimo.rival})` : nombreCorto(c).toLowerCase()}; objetivo de partido{" "}
@@ -1408,7 +1419,7 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
         </div>
       )}
       {/* 20/11/2026 (fútbol, ronda 5): lo que se sostiene también acaba en el plan, como refuerzo. */}
-      {mayoria && verEntrenar && (
+      {mayoria && !vigilar && verEntrenar && (
         <p className="mt-3 rounded-lg border-l-2 border-emerald-500/60 bg-emerald-500/[0.05] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
           <span className="font-semibold text-white">Refuerzo:</span> mantener «{principio}» en las tareas de la semana; listón,{" "}
           {c.mejorAlto ? "no bajar de" : "no pasar de"} <b className="text-white">{formatea(c.mediana, c.unidad)}</b>.{" "}
@@ -1491,7 +1502,7 @@ function MedidaPrincipio({ p }: { p: Principio }) {
   );
 }
 
-function FichaPrincipio({ p, query }: { p: Principio; query: string }) {
+function FichaPrincipio({ p, query, enlaceCampo = false }: { p: Principio; query: string; enlaceCampo?: boolean }) {
   const titulo = (
     <Highlight text={quitaClave(p.PRINCIPIO).replace(/\.$/, "")} query={query} />
   );
@@ -1503,6 +1514,17 @@ function FichaPrincipio({ p, query }: { p: Principio; query: string }) {
         <p className="whitespace-pre-wrap break-words text-base font-semibold leading-snug text-white lg:text-lg">
           {titulo}
         </p>
+        {/* 14/12/2026 (fútbol y marketing): el innegociable sin texto ni cifra
+            («Amenazar la profundidad») quedaba como una tarjeta vacía; lleva a
+            verlo en el campo, que es donde está dibujado. */}
+        {enlaceCampo && (
+          <Link
+            href="/identidad-campo"
+            className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[#C8A96B]/40 px-2.5 py-1 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition-colors hover:bg-[#C8A96B]/10"
+          >
+            Ver en el campo →
+          </Link>
+        )}
         <MedidaPrincipio p={p} />
       </>
     );

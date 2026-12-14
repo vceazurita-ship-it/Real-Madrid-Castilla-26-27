@@ -74,7 +74,7 @@ import { useSemanaDeHoy } from "@/hooks/useSemanaDeHoy";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { fechaIsoDeHoja } from "@/lib/microciclo/cuenta";
 import { lineaDeDetalle, type ContextoSesion } from "@/lib/sesion-equipos/registro";
-import { apuntaQuitada, cambiosDelPlan, detalleDePlan, enlaza, firmaTarea, hayCambiosDelPlan, nombreEnSesion, parecido, planDeRegistro, resultadosPorTarea, sesionDeFecha, traeDelPlan } from "@/lib/sesion-dia/conexion";
+import { apuntaQuitada, cambiosDelPlan, detalleDePlan, enlaza, equiposDeTarea, firmaTarea, hayCambiosDelPlan, nombreEnSesion, parecido, planDeRegistro, resultadosPorTarea, sesionDeFecha, traeDelPlan } from "@/lib/sesion-dia/conexion";
 import { useDiasConectados } from "@/hooks/useDiasConectados";
 import { EnlacesDia } from "@/components/sesion-dia/EnlacesDia";
 import { LineaResultado } from "@/components/sesion-dia/DiaConectado";
@@ -178,17 +178,21 @@ function textoDeHoja(texto: string): string {
   return bajo.charAt(0).toLocaleUpperCase("es-ES") + bajo.slice(1);
 }
 
-const EJEMPLO = `CASTILLA - SÁBADO 26/09/26
+/*
+| 14/12/2026 (jueces de marketing): el ejemplo del recuadro era una lista real
+| del 26/09 con nombres de la plantilla y parecía un dato vigente. Ahora es
+| la FORMA de la lista, sin nombres ni fecha.
+*/
+const EJEMPLO = `CASTILLA - DÍA DD/MM/AA
 ==========================
 
-LISTADO DE JUGADORES (20):
-  - OSCAR NAASEI
-  - ÁLVARO LEIVA
-  - MELVIN UKPEIGBE (RMC)
+LISTADO DE JUGADORES (n):
+  - NOMBRE APELLIDO
+  - NOMBRE APELLIDO (RMC)
   …
 
 LESIONADOS:
-  - IZAN REGUEIRA`;
+  - NOMBRE APELLIDO`;
 
 /** El ancho de un elemento, al día. */
 function useAncho<T extends HTMLElement>() {
@@ -4029,6 +4033,9 @@ export default function JugadoresSesionPage() {
                   const md =
                     (deHoy?.fecha === fechaPedida ? deHoy.md : "") ||
                     String(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && String(t.md ?? "").trim())?.md ?? "").trim().toUpperCase();
+                  /* 14/12/2026 (jueces de marketing): cada tarea planificada abre su día en Microciclos. */
+                  const microDelDia = Number(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && Number(t.micro) > 0)?.micro ?? 0);
+                  const hrefMicro = microDelDia > 0 ? `/microcycles?micro=${microDelDia}${md ? `&md=${encodeURIComponent(md.replace(/\s+/g, ""))}` : ""}` : "";
                   const titulo = [
                     fechaCortaTitular(fechaPedida),
                     md,
@@ -4051,7 +4058,13 @@ export default function JugadoresSesionPage() {
                         <ol className="mb-2 list-decimal space-y-1 pl-5 text-[13px] text-white/80">
                           {plan.map((p, i) => (
                             <li key={`${p.codigo}-${i}`}>
-                              <span className="font-semibold">{p.tipo || p.contenidoPrincipal || p.codigo}</span>
+                              {hrefMicro ? (
+                                <a href={hrefMicro} className="font-semibold underline-offset-2 hover:text-[var(--rmcf-gold-ink)] hover:underline" title={`${p.codigo} en Microciclos`}>
+                                  {p.tipo || p.contenidoPrincipal || p.codigo}
+                                </a>
+                              ) : (
+                                <span className="font-semibold">{p.tipo || p.contenidoPrincipal || p.codigo}</span>
+                              )}
                               {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).length ? (
                                 <span className="block text-[12px] leading-snug text-white/55">{[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ")}</span>
                               ) : null}
@@ -4162,8 +4175,14 @@ export default function JugadoresSesionPage() {
 
             {/* ---------------- SIN SESIÓN: PEGAR ---------------- */}
 
+            {/*
+            | 14/12/2026 (jueces de marketing): sin sesión, la pantalla se quedaba
+            | en un recuadro en medio del vacío. Al lado, los tres pasos y la
+            | última sesión guardada a la vista (quién estuvo, quién de baja y
+            | los equipos de cada tarea), con cada jugador a su ficha.
+            */}
             {!sesion && status !== "loading" && (
-              <div className="mx-auto mt-8 max-w-2xl">
+              <div className="mx-auto mt-8 grid max-w-5xl min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
                 <Panel title="Pega la lista del día" subtitle="Tal cual la manda el delegado: título, listado y lesionados" icon={ClipboardPaste}>
                   <textarea
                     value={texto}
@@ -4184,6 +4203,24 @@ export default function JugadoresSesionPage() {
                     </Button>
                   </div>
                 </Panel>
+                <div className="min-w-0 space-y-4">
+                  <ol className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-[13px] text-white/75" aria-label="Cómo se hace">
+                    {[
+                      ["Pega la lista", "La que manda el delegado al grupo: los disponibles y los de baja salen solos."],
+                      ["Haz los equipos", "Cada tarea del microciclo de ese día, con sus equipos propuestos por puesto; se cambian arrastrando."],
+                      ["Proyecta o manda", "Una diapositiva por tarea, en pantalla, PDF o imagen."],
+                    ].map(([t, d], i) => (
+                      <li key={t} className="flex gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 text-[12px] font-bold text-[var(--rmcf-gold-ink)]">{i + 1}</span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-white/90">{t}</span>
+                          <span className="block text-[12px] leading-snug text-white/60">{d}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  {ultimaGuardada ? <UltimaSesionVista sesion={ultimaGuardada} onAbrir={() => setSesionId(ultimaGuardada.id)} /> : null}
+                </div>
               </div>
             )}
 
@@ -6066,5 +6103,68 @@ function Presentacion({
         </button>
       </div>
     </div>
+  );
+}
+
+/*
+| LA ÚLTIMA SESIÓN, A LA VISTA (14/12/2026, jueces de marketing). Sin sesión
+| del día, al lado del recuadro de pegar: cuántos estuvieron, quién estaba de
+| baja (cada uno a su ficha y su seguimiento) y los equipos de cada tarea con
+| su color. Sólo lectura: «Abrirla» la trae para trabajar.
+*/
+function UltimaSesionVista({ sesion, onAbrir }: { sesion: SesionEquipos; onAbrir: () => void }) {
+  const bajas = sesion.jugadores.filter((j) => j.baja);
+  const disponibles = sesion.jugadores.length - bajas.length;
+  const tareas = sesion.tareas
+    .map((t) => equiposDeTarea(sesion, t))
+    .filter((t) => t.equipos.some((e) => e.jugadores.length));
+
+  return (
+    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="La última sesión guardada">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">La última guardada</p>
+      <p className="mt-0.5 text-[15px] font-semibold text-white">{sesion.fecha ? fechaCortaTitular(sesion.fecha) : sesion.titulo}</p>
+      <p className="text-[12px] text-white/60">
+        {disponibles} {disponibles === 1 ? "disponible" : "disponibles"}
+        {bajas.length ? ` · ${bajas.length} de baja` : ""}
+        {tareas.length ? ` · ${tareas.length} ${tareas.length === 1 ? "tarea con equipos" : "tareas con equipos"}` : ""}
+      </p>
+      {bajas.length ? (
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="text-white/55">De baja:</span>
+          {bajas.map((j) => (
+            <a key={j.id} href={hrefJugador("seguimiento", { nombre: j.nombre })} className="rounded-md border border-white/12 px-1.5 py-0.5 font-medium text-white/80 hover:border-[#C8A96B]/50" title={`${j.nombre} · ${j.baja} · su seguimiento`}>
+              {j.nombre}
+            </a>
+          ))}
+        </p>
+      ) : null}
+      {tareas.length ? (
+        <ul className="mt-3 space-y-1.5">
+          {tareas.slice(0, 5).map((t, i) => (
+            <li key={`${t.nombre}-${i}`} className="min-w-0 rounded-lg border border-white/[0.06] px-2.5 py-1.5 text-[12px]">
+              <p className="truncate font-semibold text-white/85">{t.nombre || `Tarea ${i + 1}`}</p>
+              <p className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-white/60">
+                {t.equipos
+                  .filter((e) => e.jugadores.length)
+                  .map((e) => (
+                    <span key={e.nombre + e.color} className="inline-flex items-center gap-1" title={e.jugadores.join(", ")}>
+                      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20" style={{ background: e.color }} />
+                      {e.nombre} {e.jugadores.length}
+                    </span>
+                  ))}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <button
+        type="button"
+        onClick={onAbrir}
+        className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-3 text-[12px] font-semibold text-[var(--rmcf-gold-ink)] hover:bg-[#C8A96B]/10"
+      >
+        <History size={13} aria-hidden />
+        Abrirla
+      </button>
+    </section>
   );
 }

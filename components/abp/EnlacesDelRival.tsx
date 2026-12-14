@@ -13,7 +13,7 @@
 */
 
 import Link from "next/link";
-import { CalendarDays, ClipboardList, Film, Presentation, Shield, ShieldAlert } from "lucide-react";
+import { CalendarDays, ClipboardList, Film, MoreHorizontal, Presentation, Shield, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
@@ -36,6 +36,8 @@ export function EnlacesDelRival({
   rotulo,
   extra,
   golesComoChip = false,
+  sinAnalisisDeGoles = false,
+  principales,
 }: {
   equipo: string;
   /** El ID de la hoja RIVALES (`RIV-NN`), sin el prefijo `riv-`. */
@@ -48,6 +50,13 @@ export function EnlacesDelRival({
   extra?: ReactNode;
   /** 28/11/2026 (jueces de estilo, Pizarra ABP): «Cómo son sus goles» como un chip más de la fila, no como texto suelto. Opcional. */
   golesComoChip?: boolean;
+  /** 14/12/2026 (Laboratorio ABP): sin el «Sus goles ›» aparte, cuando la fila ya lleva «Sus goles en vídeo». Opcional. */
+  sinAnalisisDeGoles?: boolean;
+  /**
+   * 14/12/2026 (marketing, Pizarra ABP): los que van a la vista; el resto (y
+   * `extra` y «Sus goles») se pliegan en «Más». Sin la prop, todos a la vista.
+   */
+  principales?: EnlaceDelRival[];
 }) {
   const nombre = equipo.trim();
   if (!nombre) return null;
@@ -68,26 +77,53 @@ export function EnlacesDelRival({
 
   if (!enlaces.length) return null;
 
+  const pinta = (uno: (typeof enlaces)[number]) =>
+    /* 18/11/2026: los goles se ven en el pop-up, sin salir de la pantalla. */
+    uno.lado ? (
+      <BotonGolesEnVideo key={uno.clave} equipo={nombre} lado={uno.lado} className={CLASE}>
+        {uno.icono}
+        {uno.texto.replace(/^▶ /, "")}
+      </BotonGolesEnVideo>
+    ) : (
+      <Link key={uno.clave} href={uno.href} className={CLASE}>
+        {uno.icono}
+        {uno.texto.replace(/^▶ /, "")}
+      </Link>
+    );
+
+  const susGoles =
+    !sinAnalisisDeGoles &&
+    enlaces.some((uno) => uno.lado) &&
+    (golesComoChip ? <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={CLASE} /> : <EnlaceComoSonSusGoles equipo={nombre} />);
+
+  const aLaVista = principales ? enlaces.filter((uno) => principales.includes(uno.clave)) : enlaces;
+  const plegados = principales ? enlaces.filter((uno) => !principales.includes(uno.clave)) : [];
+  const cuantosMas = plegados.length + (extra ? 1 : 0) + (susGoles ? 1 : 0);
+
   return (
     <nav aria-label={`Lo que completa esta pantalla: ${nombre}`} className={`flex min-w-0 flex-wrap items-center gap-1.5 ${className}`}>
       {rotulo ? <span className="mr-1 min-w-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">{rotulo}</span> : null}
-      {enlaces.map((uno) =>
-        /* 18/11/2026: los goles se ven en el pop-up, sin salir de la pantalla. */
-        uno.lado ? (
-          <BotonGolesEnVideo key={uno.clave} equipo={nombre} lado={uno.lado} className={CLASE}>
-            {uno.icono}
-            {uno.texto.replace(/^▶ /, "")}
-          </BotonGolesEnVideo>
-        ) : (
-          <Link key={uno.clave} href={uno.href} className={CLASE}>
-            {uno.icono}
-            {uno.texto.replace(/^▶ /, "")}
-          </Link>
-        ),
+      {aLaVista.map(pinta)}
+      {principales ? (
+        cuantosMas > 0 ? (
+          <details className="group relative">
+            <summary className={`${CLASE} cursor-pointer list-none border-white/15 bg-white/[0.04] text-white/70 [&::-webkit-details-marker]:hidden`}>
+              <MoreHorizontal size={13} aria-hidden />
+              Más ({cuantosMas})
+            </summary>
+            <div className="absolute right-0 z-30 mt-1.5 flex w-max max-w-[min(20rem,90vw)] flex-col items-stretch gap-1.5 rounded-2xl border border-white/10 bg-[#0B0F14] p-2 shadow-xl max-sm:left-0 max-sm:right-auto">
+              {plegados.map(pinta)}
+              {extra}
+              {susGoles}
+            </div>
+          </details>
+        ) : null
+      ) : (
+        <>
+          {extra}
+          {susGoles}
+        </>
       )}
-      {extra}
-      {enlaces.some((uno) => uno.lado) &&
-        (golesComoChip ? <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={CLASE} /> : <EnlaceComoSonSusGoles equipo={nombre} />)}
     </nav>
   );
 }

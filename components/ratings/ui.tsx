@@ -205,7 +205,8 @@ export function RatingBar({ value }: { value: number }) {
 
 export function TrendPill({ value }: { value: number }) {
   if (!value) {
-    return <span className="text-[11px] tabular-nums text-white/40" title="Sin cambio">=</span>;
+    /* 14/12/2026 (análisis): «=» solo, tan pequeño, se leía como dato ausente. */
+    return <span className="text-[11px] tabular-nums text-white/55" title="Sin cambio">= 0,0</span>;
   }
 
   const positive = value > 0;

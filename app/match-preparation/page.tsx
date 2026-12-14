@@ -2647,8 +2647,9 @@ export default function MatchPreparation() {
               Plan de partido
             </h1>
 
-            {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice. */}
-            <PendienteFuente className="mt-2 max-w-3xl" />
+            {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice.
+                14/12/2026 (jueces de fútbol, análisis y marketing): sólo al analista; el cuerpo técnico no ve lo que falta. */}
+            {admin === true && <PendienteFuente className="mt-2 max-w-3xl" />}
 
             <p className="mt-2 text-sm text-white/50">
               Estrategia operativa de la jornada: contexto, plan de juego,

@@ -13,7 +13,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { Presentation } from "lucide-react";
+import { LineChart, Presentation } from "lucide-react";
 
 import { VerAccion } from "@/components/video/VerAccion";
 import { ReproductorSeguido } from "@/components/video/ReproductorSeguido";
@@ -47,7 +47,7 @@ function quienes(f: FilaAbpCorte, fichaDe?: (nombre: string) => string | null, v
         className={
           visibles
             ? "font-semibold underline decoration-[#C8A96B]/60 underline-offset-2 hover:decoration-[#C8A96B]"
-            : "font-medium text-white/80 underline decoration-white/25 underline-offset-2 hover:decoration-[#C8A96B]"
+            : "font-semibold text-white/85 underline decoration-[#C8A96B]/55 underline-offset-2 hover:decoration-[#C8A96B]"
         }
         style={visibles ? { color: "var(--rmcf-gold-ink)" } : undefined}
         title={`La ficha de ${n}`}
@@ -55,8 +55,9 @@ function quienes(f: FilaAbpCorte, fichaDe?: (nombre: string) => string | null, v
         {n}
       </Link>
       {seguimiento ? (
-        <Link href={seguimiento} title={`El seguimiento de ${n}`} className="ml-1 text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline">
-          (seguimiento)
+        /* 14/12/2026 (marketing): «(seguimiento)» en letra se leía como texto suelto; ahora un icono con su nombre (y el nombre, que va a la ficha, se ve como enlace). */
+        <Link href={seguimiento} title={`El seguimiento de ${n}`} aria-label={`El seguimiento de ${n}`} className="ml-0.5 inline-flex align-middle text-white/45 hover:text-[#C8A96B]">
+          <LineChart size={12} aria-hidden />
         </Link>
       ) : null}
       </>

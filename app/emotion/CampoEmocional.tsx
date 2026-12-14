@@ -1456,8 +1456,11 @@ function LecturaDelOnce({
       </div>
 
       <p className="mt-5 text-sm leading-relaxed text-white/70">
-        <span className="font-semibold text-white">A trabajar: {nombreLargo(flojo.axis).toLowerCase()}</span> ({coma(flojo.valor)}), que se entrena en{" "}
-        {flojo.axis.moment.toLowerCase()}.
+        {/* 14/12/2026 (análisis): caducada, no se presenta como actual. */}
+        <span className="font-semibold text-white">
+          {caducada ? `Eje más bajo el ${fecha ? diaCorto(fecha.slice(0, 10)) : "día de la valoración"}, a confirmar` : "A trabajar"}: {nombreLargo(flojo.axis).toLowerCase()}
+        </span>{" "}
+        ({coma(flojo.valor)}), que se entrena en {flojo.axis.moment.toLowerCase()}.
       </p>
 
       {/* 07/11/2026: que «A trabajar» acabe en una tarea, con qué se cuenta
@@ -1535,17 +1538,17 @@ function LecturaDelOnce({
           <p className="text-[11px] uppercase tracking-[.2em] text-white/55">
             A confirmar · su eje más bajo (una valoración por jugador)
           </p>
+          {/* 14/12/2026 (análisis y marketing): una línea por jugador (nombre, eje
+              más bajo con la media de la plantilla al lado y «1 evaluación»); lo
+              que se cuenta en cada eje, una sola vez debajo de la lista. */}
           <div className="mt-2 space-y-1.5">
             {bajos.map((c) => {
               const v = notas(c.dato);
               const i = v.indexOf(Math.min(...v));
+              const ref = teamAverage ? teamAverage[AXES[i].key] : null;
 
               return (
-                /* 20/11/2026 (ronda 5, dos jueces): en la columna estrecha el
-                   nombre y el eje salían cortados («Controlar», «Ejecutar»).
-                   Dos renglones: nombre y eje con su nota arriba, a todo el
-                   ancho; los accesos debajo. */
-                <div key={c.clave} className="rounded-xl border border-white/10 px-3 py-2">
+                <div key={c.clave} className="rounded-xl border border-white/10 px-3 py-1.5">
                   <button
                     type="button"
                     onClick={() => onElegir(c.clave)}
@@ -1554,13 +1557,11 @@ function LecturaDelOnce({
                     <span className="min-w-0 font-semibold">{c.nombre}</span>
                     <span className="shrink-0 whitespace-nowrap tabular-nums" style={{ color: chipInk(bandFor(v[i]).tone) }}>
                       {AXES[i].corto} {coma(v[i])}
+                      {ref !== null && ref > v[i] ? <span className="text-white/50"> · plantilla {coma(ref)}</span> : null}
                     </span>
                   </button>
-                  <p className="mt-1 text-[11px] leading-snug text-white/60">
-                    Se cuenta: {TAREA_POR_EJE[AXES[i].key].seCuenta}
-                    {teamAverage && teamAverage[AXES[i].key] > v[i] ? ` · objetivo: ${coma(teamAverage[AXES[i].key])}, la media de la plantilla en ${AXES[i].corto.toLowerCase()}` : ""}.
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {!c.previo && <span className="mr-1 text-[11px] text-white/50">1 evaluación · tendencia</span>}
                     {/* 17/11/2026 (ronda 20, jueces): con texto, no sólo iconos; «Valorar» abre el editor con él elegido. */}
                     {/* 27/11/2026 (marketing, ronda 11): a la vista, Ficha y Registrar;
                         Dashboard Seguimiento, Valoraciones, Comparativa y Valorar, en «Más». */}
@@ -1575,6 +1576,13 @@ function LecturaDelOnce({
               );
             })}
           </div>
+          <ul className="mt-2 space-y-0.5 text-[11px] leading-snug text-white/55">
+            {[...new Set(bajos.map((c) => { const v = notas(c.dato); return v.indexOf(Math.min(...v)); }))].map((i) => (
+              <li key={AXES[i].key}>
+                <span className="font-semibold text-white/70">{AXES[i].corto}, se cuenta:</span> {TAREA_POR_EJE[AXES[i].key].seCuenta}.
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </aside>
