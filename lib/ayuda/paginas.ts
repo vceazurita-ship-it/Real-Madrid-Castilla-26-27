@@ -5937,11 +5937,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los nueve partidos de la jornada —la liga sin el Castilla—, el 1-X-2 de cada uno y el ranking de acierto del cuerpo técnico.",
     origen:
       "El calendario de Primera RFEF grupo 2 viaja con la aplicación —38 jornadas que no cambian—. Los pronósticos los escribe cada uno aquí y viven en el documento «quiniela» de Supabase. Los resultados salen de Opta (los partidos que el directo o el repaso de la mañana ya guardaron); BeSoccer sólo de reserva para los que Opta no tenga; o los pone alguien a mano. No salen de ninguna hoja.",
-    revisada: "2026-12-11",
+    revisada: "2026-12-14",
     bloques: [
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
+          { que: "La comida, entera (14/12/2026)", es: "La tabla del bloque sale desplegada con todos los participantes; la raya dorada discontinua marca dónde se corta entre los que comen invitados y los que pagan. Ya no hay «Ver los otros»" },
           { que: "Una sola línea", es: "Sin sesión y con la jornada abierta, «El 1-X-2 de cada uno se verá al cerrar la jornada» sale una vez encima de los partidos, no en cada uno de los nueve; la columna vacía de la tabla desaparece" },
           { que: "Líder sin repetir", es: "La frase de arriba sólo cuenta la carrera («M. Chena manda con el 53 %; A. Galisteo y V. Cea, a un acierto»); los aciertos y la media del grupo van una vez, en la tarjeta «Líder» del ranking" },
           { que: "Local y visitante", es: "En pantalla ancha, los dos equipos de cada partido en una sola línea" },

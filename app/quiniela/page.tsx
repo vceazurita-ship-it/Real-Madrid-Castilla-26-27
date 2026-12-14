@@ -2217,13 +2217,11 @@ function Quiniela() {
                 ) : null}
 
                 {/*
-                  20/11/2026 (ronda 4, marketing): a la vista sólo los que comen y
-                  los dos que les persiguen; el resto, plegado (eran once filas
-                  casi iguales).
+                  14/12/2026 (petición del analista): el bloque entero, desplegado.
+                  Antes (20/11, marketing) sólo los que comen y los dos siguientes y
+                  el resto en «Ver los otros». La raya dorada sigue marcando el corte.
                 */}
                 {arranca ? null : (() => {
-                  const ultimoInvitado = tablaBloque.reduce((m, f, i) => (f.invitado ? i : m), -1);
-                  const aLaVista = Math.max(2, ultimoInvitado + 1) + 2;
                   const pintaFila = (filaB: (typeof tablaBloque)[number], indice: number) => {
                       const fila = filaB;
                       const persona = PERSONA_POR_SLUG.get(fila.slug);
@@ -2258,21 +2256,7 @@ function Quiniela() {
                       );
                   };
 
-                  return (
-                    <>
-                      <ol className="space-y-1.5">{tablaBloque.slice(0, aLaVista).map((f, i) => pintaFila(f, i))}</ol>
-                      {tablaBloque.length > aLaVista ? (
-                        <details className="mt-1.5">
-                          <summary className="cursor-pointer select-none text-[13px] font-semibold text-[#C8A96B]">
-                            Ver los otros {tablaBloque.length - aLaVista}
-                          </summary>
-                          <ol start={aLaVista + 1} className="mt-1.5 space-y-1.5">
-                            {tablaBloque.slice(aLaVista).map((f, i) => pintaFila(f, i + aLaVista))}
-                          </ol>
-                        </details>
-                      ) : null}
-                    </>
-                  );
+                  return <ol className="space-y-1.5">{tablaBloque.map((f, i) => pintaFila(f, i))}</ol>;
                 })()}
 
                 {base > 0 ? (
