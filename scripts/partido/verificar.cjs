@@ -198,9 +198,27 @@ function git(...args) {
       */
       const decision = path.join(CARPETA, "hoja", "decision-faltas.tsv");
 
-      const decididas = fs.existsSync(decision)
-        ? fs.readFileSync(decision, "utf8").trim().split(/\r?\n/).slice(1).filter(Boolean).length
-        : 0;
+      const filasDecision = fs.existsSync(decision) ? fs.readFileSync(decision, "utf8").trim().split(/\r?\n/).slice(1).filter(Boolean) : [];
+
+      const decididas = filasDecision.length;
+
+      /*
+      | (14/12/2026, J16) Hudl cuenta como «Free kicks» de equipo faltas que no
+      | son ABP (una falta en el medio campo jugada en largo como cambio de
+      | orientación). Si la candidata que Hudl cuenta así está decidida «no» y
+      | con motivo, rebaja el mínimo: lo contrario obligaba a meter en la hoja
+      | una acción que no es balón parado.
+      */
+      const descartadaConMotivo = (lado) =>
+        filasDecision.filter((l) => {
+          const [id, va, motivo] = l.split("\t");
+          if (!id?.startsWith(`abp-${lado}-`) || !/^no$/i.test((va ?? "").trim()) || !(motivo ?? "").trim()) return false;
+          const ficha = path.join(CARPETA, "jugadas", id, "ficha.txt");
+          return fs.existsSync(ficha) && /Hudl la cuenta también como «Free kicks» de equipo/.test(fs.readFileSync(ficha, "utf8"));
+        }).length;
+
+      const minOf = Math.max(0, conteo.freeKicksEquipo.nuestro - descartadaConMotivo("of"));
+      const minDef = Math.max(0, conteo.freeKicksEquipo.rival - descartadaConMotivo("def"));
 
       const candidatas = conteo.candidatasAbp.nuestro + conteo.candidatasAbp.rival;
 
@@ -209,8 +227,8 @@ function git(...args) {
 
       apunta(
         "ABP · faltas a balón parado",
-        decididas >= candidatas && fOf >= conteo.freeKicksEquipo.nuestro && fDef >= conteo.freeKicksEquipo.rival,
-        `${fOf} a favor y ${fDef} en contra en la hoja · ${decididas} de ${candidatas} candidatas decididas (mínimo por Hudl: ${conteo.freeKicksEquipo.nuestro} + ${conteo.freeKicksEquipo.rival})`,
+        decididas >= candidatas && fOf >= minOf && fDef >= minDef,
+        `${fOf} a favor y ${fDef} en contra en la hoja · ${decididas} de ${candidatas} candidatas decididas (mínimo por Hudl: ${minOf} + ${minDef}${minOf + minDef < conteo.freeKicksEquipo.nuestro + conteo.freeKicksEquipo.rival ? `; Hudl contaba ${conteo.freeKicksEquipo.nuestro} + ${conteo.freeKicksEquipo.rival}, descartadas con motivo ${conteo.freeKicksEquipo.nuestro - minOf} + ${conteo.freeKicksEquipo.rival - minDef}` : ""})`,
       );
 
       /* Que no se haya quedado a medias: las columnas de criterio rellenas. */
