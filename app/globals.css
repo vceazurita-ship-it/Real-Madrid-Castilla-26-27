@@ -582,6 +582,49 @@ scrollbar-width:none;
   animation: jqr-hito 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Ruptura: el destello del borde en cada hito y la portada que se funde. */
+@keyframes jqr-destello {
+  0% {
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.jqr-destello {
+  animation: jqr-destello 0.9s ease-out both;
+}
+
+@keyframes jqr-portada {
+  0% {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+
+  12% {
+    opacity: 1;
+    transform: none;
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.jqr-portada {
+  animation: jqr-portada 2.6s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   .portada-entra,

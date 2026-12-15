@@ -5,10 +5,15 @@ import { PuertaJugadoresRival } from "@/components/laboratorio/PuertaJugadoresRi
 import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
 
 /** SÓLO EL ADMINISTRADOR (15/12/2026), como «Gol explicado»: sin su sesión el contenido ni se manda. */
-export default async function JugadaQueRompeLayout({ children }: { children: ReactNode }) {
+export default async function RupturaLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const almacen = await cookies();
 
-  if (!esAdmin(almacen.get(COOKIE_ADMIN)?.value)) return <PuertaJugadoresRival titulo="La jugada que rompe" />;
+  if (!esAdmin(almacen.get(COOKIE_ADMIN)?.value))
+    return <PuertaJugadoresRival titulo="Ruptura" />;
 
   return children;
 }

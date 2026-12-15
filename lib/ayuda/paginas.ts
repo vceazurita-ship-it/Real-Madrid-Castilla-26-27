@@ -8896,11 +8896,26 @@ export const AYUDAS: AyudaDePagina[] = [
 
   /* ==================== LA JUGADA QUE ROMPE (15/12/2026, sólo admin) ==================== */
   {
-    ruta: "/laboratorio/jugada-que-rompe",
-    titulo: "La jugada que rompe",
-    resumen: "Las jugadas en juego abierto en las que un jugador lleva el balón hacia delante, en una sala como la tele: el vídeo de Opta de la jugada dentro de la página con rótulos «Astra» encima que van poniendo los datos a la vez que la jugada (metros ganados, segundos desde medio campo, líneas superadas, rivales dejados atrás, el aviso de cada hito y un campo pequeño con la estela), la línea de tiempo con los hitos y la tarjeta, que se enciende cifra a cifra. Del próximo rival o de los nuestros en la última jornada.",
-    origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y, desde el 15/12/2026, los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
+    ruta: "/laboratorio/ruptura",
+    titulo: "Ruptura",
+    resumen: "Antes «La jugada que rompe» (nombre nuevo el 15/12/2026, a propuesta de los expertos). Quién rompe líneas hacia el área: arriba, la huella del jugador (todas sus jugadas en un campo, por dónde arranca, dónde la deja, cómo le llega y con quién conecta); debajo, la sala con el vídeo de Opta y rótulos de tele (portada de entrada, contadores, aviso y destello en cada hito, campo pequeño con la estela), la curva de amenaza que va sumando con el vídeo y la tarjeta con el percentil de cada cifra. Del próximo rival o de los nuestros en la última jornada. La dirección vieja /laboratorio/jugada-que-rompe lleva aquí.",
+    origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
     bloques: [
+      {
+        titulo: "Lo nuevo (15/12/2026): Ruptura",
+        filas: [
+          { que: "Su huella", es: "Encima de la sala: hasta 16 de sus jugadas que entran, cada una como flecha de donde recibe (punto) a donde deja el balón (aro), más gruesa cuanto más xT suyo; verde si acaba en el área, amarilla la que se ve. Se pincha una flecha para verla", cuenta: "Al lado: el carril donde más arranca y dónde más la deja (en 5 carriles de Opta, o el área), con «N de M»; con menos de 8 jugadas, aviso de muestra corta" },
+          { que: "Cómo le llega", es: "Tras un robo de su equipo (recuperación, intercepción o entrada ganada que abre la posesión ≤ 10 s antes de que la toque él), de un pase (y de quién, el que más) o la gana él" },
+          { que: "Su socio", es: "El compañero con el que más conecta: el que remata la jugada si no es él o, si no hay remate de otro, el que recibe su último pase acertado" },
+          { que: "Portada", es: "Los 2,5 primeros segundos del corte, encima del vídeo: dorsal grande, nombre y las tres cifras finales (metros, ritmo, percentil de amenaza); luego se funde" },
+          { que: "Destello", es: "Un borde amarillo de un instante en cada hito (pasa el medio, cruza una línea, regate, pisa el área, remate)" },
+          { que: "Amenaza que va sumando", es: "Debajo del vídeo, la curva del xT suyo acumulado con el cursor del vídeo y los hitos en raya; se pincha para saltar. Sustituye a las pastillas de hitos", cuenta: "En cada tramo suyo, su xT × la parte del tramo ya recorrida" },
+          { que: "Ritmo hacia portería (≈ km/h)", es: "El avance del balón hacia la portería mientras lo lleva él, no la velocidad del jugador", cuenta: "Metros ganados ÷ segundos desde que recibe hasta su última acción × 3,6; con menos de 1 s, «—»" },
+          { que: "Percentil (P)", es: "En la tarjeta, junto a metros, ritmo y xT suyo: dónde queda la jugada entre todas las que entran de los dos equipos en esos mismos partidos", cuenta: "(menores + ½ iguales) ÷ total × 100; la base y el número de partidos salen al pasar el ratón y en «Cómo se cuenta»" },
+          { que: "Tarjeta", es: "Las cifras finales, fijas (ya no corren: lo que corre son los rótulos del vídeo), con cómo le llega y con quién conecta, y si la rompe y remata él o la rompe y asiste" },
+          { que: "Cambios de rigor", es: "Se ordena y se enseña el xT SUYO en la lista y en la tarjeta (antes la lista mezclaba el de la jugada entera); regates y duelos aéreos van por separado; «líneas cruzadas por el balón (est.)»; los segundos sin décimas; la lista lleva fecha y cómo acaba (⚽ gol, ◎ remate, ▸ pisa el área)" },
+        ],
+      },
       {
         titulo: "Qué jugadas entran",
         filas: [
@@ -8909,17 +8924,17 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Juego abierto", es: "Se quitan las posesiones que empiezan en un córner, una falta (o penalti) o un saque de banda, y las que acaban en un remate que Opta marca de balón parado" },
           { que: "Posesión", es: "Eventos seguidos del mismo equipo en la misma parte", cuenta: "La corta una acción del rival que gana o toca el balón, una falta, un hueco de más de 20 s o un remate; no la cortan la entrada fallida, el duelo aéreo perdido ni el pase bloqueado del rival" },
           { que: "Entra", es: "El jugador tiene 3 o más acciones propias o una conducción en la posesión, y gana 20 m o más o entra en el área" },
-          { que: "La mejor", es: "La de más xT de la jugada; si dos están a ±0,02, la de más metros" },
+          { que: "La mejor", es: "La de más xT suyo; si dos están a ±0,02, la de más metros. Entre jugadores, por el xT suyo de su mejor jugada" },
         ],
       },
       {
         titulo: "La tarjeta",
         filas: [
           { que: "Metros ganados", es: "Del punto donde recibe al punto donde deja el balón (fin de su último pase acertado, su remate o su última acción)", cuenta: "Δx hacia la portería × 1,05 m" },
-          { que: "Líneas superadas (est.)", es: "Cuántas de las dos líneas del rival (defensa y medio) deja atrás: empieza detrás y termina delante", cuenta: "Altura de cada línea en ese partido = mediana de la x de las acciones defensivas (entradas, intercepciones, recuperaciones, despejes, duelos aéreos, pases bloqueados) de sus defensas o de sus medios según el puesto de Opta; con menos de 5 acciones, esa línea no cuenta" },
+          { que: "Líneas cruzadas por el balón (est.)", es: "Cuántas de las dos líneas del rival (defensa y medio) deja atrás: empieza detrás y termina delante", cuenta: "Altura de cada línea en ese partido = mediana de la x de las acciones defensivas (entradas, intercepciones, recuperaciones, despejes, duelos aéreos, pases bloqueados) de sus defensas o de sus medios según el puesto de Opta; con menos de 5 acciones, esa línea no cuenta" },
           { que: "Desde medio campo (≈ s)", es: "Segundos del momento en que el balón pasa la mitad al remate o a la entrada en el área. Si la jugada ya empieza en campo rival, «En campo rival hasta…», desde su primer evento", cuenta: "El paso por la mitad se interpola entre dos eventos; el reloj de Opta va en segundos enteros" },
-          { que: "Rivales dejados atrás", es: "Regates ganados + duelos aéreos ganados en su jugada; sólo sale si hay alguno. No se dice «rivales superados»: sin tracking no se sabe dónde estaban los demás" },
-          { que: "xT de la jugada", es: "Lo que cambia la amenaza esperada con cada pase acertado en juego y cada conducción desde que recibe hasta que acaba la posesión (de él y de los compañeros); debajo, la parte suya", cuenta: "Rejilla pública de Karun Singh, la misma de «Quién crea la amenaza» (lib/rivals/amenaza-xt.ts). Conducción: de dónde le llega el balón a su siguiente acción, 10 s como mucho y 5 m o más" },
+          { que: "Regates ganados · Duelos aéreos ganados", es: "Cada uno por su lado (un duelo aéreo ganado no deja atrás a nadie); sólo salen si hay alguno. Sin tracking no se sabe dónde estaban los demás" },
+          { que: "xT suyo", es: "Lo que cambia la amenaza esperada con sus pases acertados en juego y sus conducciones desde que recibe; los pases fallados cuentan 0. Es el mismo de la lista, de la curva y del percentil", cuenta: "Rejilla pública de Karun Singh, la misma de «Quién crea la amenaza» (lib/rivals/amenaza-xt.ts). Conducción: de dónde le llega el balón a su siguiente acción, 10 s como mucho y 5 m o más" },
           { que: "Final", es: "Si acaba en remate: «Remate de primeras» o «Remate», quién remata si no es él, parte del cuerpo, xG y resultado (gol, parado, bloqueado, fuera, al palo). Si no: cómo se pierde y si pisa el área", cuenta: "«De primeras»: el directo no trae el cualificador de Opta, así que es remate justo tras el pase acertado al rematador (≤ 2 s y a menos de 4 m del final del pase), sin toque propio entre medias" },
         ],
       },

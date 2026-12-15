@@ -226,19 +226,19 @@ export default function LaboratorioPage() {
             {/* 15/12/2026: las pruebas que sólo ve el administrador (la puerta de verdad está en su layout). */}
             {admin === true && (
               <Link
-                href="/laboratorio/jugada-que-rompe"
+                href="/laboratorio/ruptura"
                 className="mt-5 flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 hover:bg-white/[0.06]"
               >
                 <Route size={18} className="shrink-0 text-[#C8A96B]" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">
-                    La jugada que rompe
+                    Ruptura
                     <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
                       Sólo administrador
                     </span>
                   </span>
                   <span className="block text-xs text-white/60">
-                    Estela de la conducción y tarjeta estilo Astra (metros, líneas, desde medio campo, xT) con el evento a evento de Opta.
+                    Quién rompe líneas hacia el área: su huella, cómo le llega el balón y cada jugada en vídeo con rótulos de tele.
                   </span>
                 </span>
               </Link>

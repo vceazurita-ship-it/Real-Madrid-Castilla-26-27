@@ -188,7 +188,21 @@ export type Jugada = {
   /** El balón, punto a punto con su segundo (interpolado entre eventos). */
   trayecto: { t: number; x: number; y: number }[];
   hitos: HitoJQR[];
+  /** Cómo le llega (15/12/2026, experto de fútbol): tras un robo de su equipo (≤ 10 s), de un pase o la gana él. */
+  gatillo: { tipo: "robo" | "pase" | "propia"; texto: string; deId?: string; de?: string };
+  /** Con quién conecta: el que remata si no es él, o el que recibe su último pase acertado. */
+  socio: { id: string; nombre: string; como: "remata" | "recibe" } | null;
+  /** Carril donde arranca y zona donde deja el balón (5 carriles de Opta). */
+  carrilInicio: Carril;
+  carrilFin: Carril;
+  finEnArea: boolean;
+  /** ≈ km/h del avance hacia portería mientras la lleva él (metros / segundos × 3,6); null con menos de 1 s. */
+  ritmo: number | null;
 };
+
+/** Los cinco carriles (y de Opta, desde el que ataca: 0 = su derecha). */
+export type Carril = "banda derecha" | "carril interior derecho" | "carril central" | "carril interior izquierdo" | "banda izquierda";
+export const carrilDe = (y: number): Carril => (y < 21.1 ? "banda derecha" : y < 36.8 ? "carril interior derecho" : y <= 63.2 ? "carril central" : y <= 78.9 ? "carril interior izquierdo" : "banda izquierda");
 
 type Cadena = { teamId: string; abp: boolean; evs: EventoJQR[] };
 
@@ -406,6 +420,25 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
       }
       const desde = tMedio != null && tFin != null && tFin >= tMedio ? { s: Math.round(tFin - tMedio), desdeMedio, hasta } : null;
 
+      /* Cómo le llega: un robo de su equipo que abre la secuencia (≤ 10 s antes), el pase de un compañero o la gana él. */
+      const ROBO = new Set(["BallRecovery", "Interception", "Tackle"]);
+      const abre = evs[0];
+      let gatillo: Jugada["gatillo"];
+      if (ROBO.has(abre.tipo) && abre.ok !== false && evs[primero].segundo - abre.segundo <= 10)
+        gatillo = { tipo: "robo", texto: abre.jugadorId === pid ? "Roba él y arranca" : `Tras robo de ${nombre(abre.jugadorId)}`, deId: abre.jugadorId, de: nombre(abre.jugadorId) };
+      else if (recibe) gatillo = { tipo: "pase", texto: `Le llega de ${nombre(prePase.jugadorId)}`, deId: prePase.jugadorId, de: nombre(prePase.jugadorId) };
+      else gatillo = { tipo: "propia", texto: "La gana él" };
+
+      /* Con quién conecta. */
+      let socio: Jugada["socio"] = null;
+      if (TIROS.has(ultimo.tipo) && ultimo.jugadorId !== pid) socio = { id: ultimo.jugadorId, nombre: nombre(ultimo.jugadorId), como: "remata" };
+      else {
+        const suPase = [...evs.slice(primero)].reverse().find((e) => e.jugadorId === pid && e.tipo === "Pass" && e.ok && e.receptorId && e.receptorId !== pid);
+        if (suPase?.receptorId) socio = { id: suPase.receptorId, nombre: nombre(suPase.receptorId), como: "recibe" };
+      }
+      const dt = evs[ultimoSuyo].segundo - tInicio;
+      const ritmo = dt >= 1 && metros > 0 ? (metros / dt) * 3.6 : null;
+
       /* Los hitos, en orden: lo que el vídeo y el campo van poniendo. */
       const hitos: HitoJQR[] = [{ t: tInicio, tipo: "arranca", texto: recibe ? "Le llega el balón" : "Arranca la jugada" }];
       if (desde && desde.desdeMedio && tMedio != null) hitos.push({ t: tMedio, tipo: "medio", texto: "Pasa el medio campo · corre el reloj" });
@@ -423,13 +456,13 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
       ] as [number | null, string][]) {
         if (h == null || !(inicio.x < h && fin.x > h)) continue;
         const t = cruce(h);
-        if (t != null) hitos.push({ t, tipo: "linea", texto: `Supera ${nombreLinea} (est.)` });
+        if (t != null) hitos.push({ t, tipo: "linea", texto: `El balón cruza ${nombreLinea} (est.)` });
       }
       for (let k = primero; k < evs.length; k++) {
         const e = evs[k];
         if (e.jugadorId !== pid || !e.ok) continue;
         if (e.tipo === "TakeOn") hitos.push({ t: e.segundo, tipo: "regate", texto: "Regate ganado · deja atrás a su par" });
-        if (e.tipo === "Aerial") hitos.push({ t: e.segundo, tipo: "duelo", texto: "Duelo ganado" });
+        if (e.tipo === "Aerial") hitos.push({ t: e.segundo, tipo: "duelo", texto: "Duelo aéreo ganado" });
       }
       const caja = reloj.find((r) => enArea(r.x, r.y));
       if (caja) hitos.push({ t: caja.t, tipo: "area", texto: "Pisa el área" });
@@ -471,16 +504,36 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
         tFin: ultimo.segundo,
         trayecto: reloj,
         hitos,
+        gatillo,
+        socio,
+        carrilInicio: carrilDe(inicio.y),
+        carrilFin: carrilDe(fin.y),
+        finEnArea: enArea(fin.x, fin.y),
+        ritmo,
       });
     }
   }
   return salida;
 }
 
-/** Mejor primero: más xT; a ±0,02, más metros. */
-export const ordenJugadas = (a: Jugada, b: Jugada) => (Math.abs(a.xt - b.xt) > EMPATE_XT ? b.xt - a.xt : b.metros - a.metros);
+/**
+ * Mejor primero: más xT SUYO (15/12/2026, jueces: el de la jugada entera
+ * sumaba lo de los compañeros y no casaba con la lista); a ±0,02, más metros.
+ */
+export const ordenJugadas = (a: Jugada, b: Jugada) => (Math.abs(a.xtSuyo - b.xtSuyo) > EMPATE_XT ? b.xtSuyo - a.xtSuyo : b.metros - a.metros);
 
-export type JugadorJQR = { jugadorId: string; jugador: string; dorsal: string; equipo: string; total: number; jugadas: Jugada[]; xtPartidos: number | null; partidos: number };
+export type JugadorJQR = {
+  jugadorId: string;
+  jugador: string;
+  dorsal: string;
+  equipo: string;
+  total: number;
+  jugadas: Jugada[];
+  /** Todas las suyas que entran, de mejor a peor: para su huella. */
+  todas: Jugada[];
+  xtPartidos: number | null;
+  partidos: number;
+};
 
 /**
  * Próximo rival: sus `JUGADORES_RIVAL` con más xT (pases y conducciones) en
@@ -502,6 +555,7 @@ export function seleccionRival(partidos: PartidoJQR[]): JugadorJQR[] {
       equipo: partidos[0]?.equipo ?? "",
       total: suyas.length,
       jugadas: suyas.slice(0, JUGADAS_POR_JUGADOR),
+      todas: suyas,
       xtPartidos: v,
       partidos: partidos.length,
     };
@@ -519,8 +573,83 @@ export function seleccionNuestra(p: PartidoJQR): JugadorJQR[] {
   return [...porJugador.entries()]
     .map(([id, l]) => {
       l.sort(ordenJugadas);
-      return { jugadorId: id, jugador: l[0].jugador, dorsal: l[0].dorsal, equipo: p.equipo, total: l.length, jugadas: [l[0]], xtPartidos: null, partidos: 1 };
+      return { jugadorId: id, jugador: l[0].jugador, dorsal: l[0].dorsal, equipo: p.equipo, total: l.length, jugadas: [l[0]], todas: l, xtPartidos: null, partidos: 1 };
     })
-    /* Entre jugadores, por xT a secas (el desempate por metros es para elegir la de cada uno). */
-    .sort((a, b) => b.jugadas[0].xt - a.jugadas[0].xt);
+    /* Entre jugadores, por su xT (el desempate por metros es para elegir la de cada uno). */
+    .sort((a, b) => b.jugadas[0].xtSuyo - a.jugadas[0].xtSuyo);
+}
+
+/* ---------------- LA BASE Y LA HUELLA (15/12/2026) ---------------- */
+
+/**
+ * Todas las jugadas que entran de LOS DOS equipos en los partidos leídos: la
+ * base del percentil (experto de análisis: «43 m no significa nada sin
+ * referencia»). Se dice siempre cuántas son y de cuántos partidos.
+ */
+export function baseDeJugadas(partidos: PartidoJQR[]): Jugada[] {
+  const salida: Jugada[] = [];
+  for (const p of partidos) {
+    salida.push(...jugadasDelPartido(p));
+    salida.push(...jugadasDelPartido({ ...p, teamId: p.rivalId, equipo: p.rival, rivalId: p.teamId, rival: p.equipo }));
+  }
+  return salida;
+}
+
+/** Percentil (0-100) de `v` en `base`: (menores + ½ iguales) / n. */
+export function percentil(v: number, base: number[]): number | null {
+  if (!base.length) return null;
+  let menores = 0;
+  let iguales = 0;
+  for (const b of base) {
+    if (b < v - 1e-9) menores++;
+    else if (Math.abs(b - v) <= 1e-9) iguales++;
+  }
+  return Math.round((100 * (menores + 0.5 * iguales)) / base.length);
+}
+
+export type HuellaJQR = {
+  n: number;
+  /** El carril donde más arranca y en cuántas. */
+  arranque: { carril: Carril; veces: number } | null;
+  /** Dónde deja el balón: en el área o el carril donde más. */
+  llegada: { donde: string; veces: number } | null;
+  gatillo: { robo: number; pase: number; propia: number };
+  /** El que más le da el balón y el socio con el que más conecta. */
+  leDa: { nombre: string; veces: number } | null;
+  socio: { nombre: string; veces: number } | null;
+  metrosMediana: number | null;
+  ritmoMediana: number | null;
+};
+
+const masVeces = <K extends string>(l: K[]) => {
+  const c = new Map<K, number>();
+  for (const k of l) c.set(k, (c.get(k) ?? 0) + 1);
+  const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0];
+  return top ? { clave: top[0], veces: top[1] } : null;
+};
+
+/** La huella de un jugador: por dónde arranca, dónde la deja, cómo le llega y con quién (experto de fútbol). */
+export function huellaDe(jugadas: Jugada[]): HuellaJQR {
+  const n = jugadas.length;
+  const arr = masVeces(jugadas.map((j) => j.carrilInicio));
+  const enArea = jugadas.filter((j) => j.finEnArea).length;
+  const fuera = masVeces(jugadas.filter((j) => !j.finEnArea).map((j) => j.carrilFin));
+  const llegada = enArea && (!fuera || enArea >= fuera.veces) ? { donde: "el área", veces: enArea } : fuera ? { donde: `el ${fuera.clave}`.replace("el banda", "la banda"), veces: fuera.veces } : null;
+  const leDa = masVeces(jugadas.filter((j) => j.gatillo.de && j.gatillo.tipo === "pase").map((j) => j.gatillo.de!));
+  const socio = masVeces(jugadas.filter((j) => j.socio).map((j) => j.socio!.nombre));
+  const ritmos = jugadas.map((j) => j.ritmo).filter((r): r is number => r != null);
+  return {
+    n,
+    arranque: arr ? { carril: arr.clave, veces: arr.veces } : null,
+    llegada,
+    gatillo: {
+      robo: jugadas.filter((j) => j.gatillo.tipo === "robo").length,
+      pase: jugadas.filter((j) => j.gatillo.tipo === "pase").length,
+      propia: jugadas.filter((j) => j.gatillo.tipo === "propia").length,
+    },
+    leDa: leDa ? { nombre: leDa.clave, veces: leDa.veces } : null,
+    socio: socio ? { nombre: socio.clave, veces: socio.veces } : null,
+    metrosMediana: mediana(jugadas.map((j) => j.metros)),
+    ritmoMediana: mediana(ritmos),
+  };
 }
