@@ -204,8 +204,9 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
     if (pase) {
       const n = porDetras(pase);
       if (n != null) {
-        cifras.push({ etiqueta: "Por detrás del balón", valor: `${n} de ${deCampo.length}`, nota: "en el pase clave" });
-        momentos.push({ t: pase[0], dur: 3.5, cifra: `${n} de ${deCampo.length}`, nombre: "Pase clave", nota: "por detrás del balón" });
+        /* Objetivo del analista (15/12/2026): 8 como mínimo por detrás del balón. */
+        cifras.push({ etiqueta: "Por detrás del balón", valor: `${n} de ${deCampo.length}`, nota: `en el pase clave · mínimo 8${n < 8 ? `, faltan ${8 - n}` : ""}` });
+        momentos.push({ t: pase[0], dur: 3.5, cifra: `${n} de ${deCampo.length}`, nombre: "Pase clave", nota: `por detrás del balón · mínimo 8`, acento: n >= 8 ? "#2FBF71" : "#E5484D" });
       }
       /* La línea en el pase clave: el hueco mayor entre defensores vecinos. */
       const defs = deCampo

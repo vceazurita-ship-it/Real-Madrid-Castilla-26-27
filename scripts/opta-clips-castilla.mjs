@@ -509,7 +509,7 @@ for (const j of elegidos) {
     await fin(8, `la sesión de Opta ha caducado tras ${hechos} jugadores: entra en ProVision en el Chrome de Opta del club`);
   }
   /* Con Hudl el tramo ya empieza donde toca (segundo exacto): sólo se quita lo pedido de más por redondear. */
-  const salta = HUDL_DIR ? Object.assign(brutos.map((b) => Math.round((Math.ceil(b.c.antes) - b.c.antes) * 100) / 100), { leidos: brutos.length }) : await saltos({ dir: TMP, brutos });
+  const salta = HUDL_DIR ? Object.assign(brutos.map((b) => Math.round((Math.max(0, Math.ceil(b.c.antes)) - b.c.antes) * 100) / 100), { leidos: brutos.length }) : await saltos({ dir: TMP, brutos });
   /*
   | CERTEZA ABSOLUTA (02/12/2026, el analista: «hay muchas acciones que no son
   | del jugador»). El Majadahonda vino de una cámara Veo, sin marcador: no se

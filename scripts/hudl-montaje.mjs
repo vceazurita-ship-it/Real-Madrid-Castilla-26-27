@@ -166,6 +166,8 @@ async function monta(id, lista, cortes, firma) {
     const hasta = Math.min(total, momento + c.despues);
     if (hasta - desde < 1) continue;
     const cE = { ...c, antes: Math.round((momento - desde) * 100) / 100, despues: Math.round((hasta - momento) * 100) / 100 };
+    /* La marca, dentro de lo que de verdad hay (recortes más allá del instante, 15/12/2026). */
+    if (cE.punto) cE.punto = { ...cE.punto, t: Math.min(cE.despues - 0.2, Math.max(-cE.antes + 0.2, cE.punto.t ?? 0)) };
     const clave = `${c.partido}|${c.parte}|${c.segundo}`;
 
     /* El fotograma de la mitad del clip: donde el analista toca al jugador. */

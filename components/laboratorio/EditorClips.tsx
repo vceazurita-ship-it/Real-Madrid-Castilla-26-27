@@ -38,6 +38,7 @@ import { estadoEncargo, type Mantenimiento } from "@/lib/mantenimiento";
 import {
   anadeCandidatos,
   cambiaCorte,
+  DURA_MINIMA,
   candidatosLibres,
   duracionPrevista,
   faltaMarcar,
@@ -495,7 +496,7 @@ export function EditorClips({
                     {(["antes", "despues"] as const).map((lado) => (
                       <div key={lado} className="flex items-center gap-0.5 text-[11.5px]" title={lado === "antes" ? "Segundos antes de la acción" : "Segundos después de la acción"}>
                         <span className="w-11 text-right text-white/45">{lado === "antes" ? "antes" : "después"}</span>
-                        <button type="button" aria-label={`Menos ${lado}`} disabled={c.fuera || c[lado] <= lim[lado][0]} onClick={() => cambia(cambiaCorte(lista, c.clave, { [lado]: c[lado] - 0.5 }, seccion))} className="grid h-8 w-7 place-items-center rounded-md border border-white/10 text-white/70 hover:text-white disabled:opacity-30">
+                        <button type="button" aria-label={`Menos ${lado}`} disabled={c.fuera || c[lado] <= lim[lado][0] || c.antes + c.despues - 0.5 < DURA_MINIMA} onClick={() => cambia(cambiaCorte(lista, c.clave, { [lado]: c[lado] - 0.5 }, seccion))} className="grid h-8 w-7 place-items-center rounded-md border border-white/10 text-white/70 hover:text-white disabled:opacity-30">
                           <Minus className="h-3 w-3" />
                         </button>
                         <span className="w-12 text-center tabular-nums text-white/85">{seg(c[lado])}</span>
@@ -586,7 +587,6 @@ export function EditorClips({
           key={corteRecortando.clave}
           corte={corteRecortando}
           clip={clipDe(corteRecortando)!}
-          minimo={{ antes: lim.antes[0], despues: lim.despues[0] }}
           onCerrar={() => setRecortando(null)}
           onGuarda={(antes, despues) => {
             const marca = corteRecortando.punto;
@@ -682,7 +682,7 @@ function MarcaJugador({
     const d = clip.dura ?? Math.max(0, v.duration - clip.inicio);
     setDura(d);
     const m = { antes: clip.antes, despues: clip.despues, dura: d, marcado: clip.marcado, tMarca: clip.tMarca };
-    const s = vistoDesdeT(corte.punto?.t ?? 0, m);
+    const s = Math.max(0, Math.min(d - 0.05, vistoDesdeT(corte.punto?.t ?? 0, m)));
     v.currentTime = clip.inicio + s;
     setVisto(s);
   };
@@ -706,7 +706,8 @@ function MarcaJugador({
       return;
     }
     /* La foto es el fotograma del instante de la acción: t = 0 (no el t que se marcó antes en el vídeo). */
-    setPunto({ x, y, t: 0 });
+    /* El instante de la foto puede quedar fuera del clip recortado: la marca, dentro. */
+    setPunto({ x, y, t: Math.min(tMax, Math.max(tMin, 0)) });
   };
 
   const efectos = ESTILOS_MARCA.find((e) => e.clave === estilo)?.efectos;
@@ -875,13 +876,11 @@ function MarcaJugador({
 function RecortaClip({
   corte,
   clip,
-  minimo,
   onCerrar,
   onGuarda,
 }: {
   corte: CorteEditado;
   clip: ClipParaMarcar;
-  minimo: { antes: number; despues: number };
   onCerrar: () => void;
   onGuarda: (antes: number, despues: number) => void;
 }) {
@@ -898,10 +897,8 @@ function RecortaClip({
   const soloLoQueQueda = useRef(false);
 
   const medida: MedidaMontada = { antes: clip.antes, despues: clip.despues, dura: dura || clip.antes + clip.despues, marcado: clip.marcado, tMarca: clip.tMarca };
-  /* El instante de la acción en lo visto: el inicio no puede pasar de ahí menos el mínimo, ni el fin bajar de ahí más el mínimo. */
+  /* El instante de la acción en lo visto (sólo de referencia: desde el 15/12/2026 se puede recortar más allá; lo único fijo es que quede DURA_MINIMA). */
   const accion = vistoDesdeT(0, medida);
-  const iniMax = Math.max(0, vistoDesdeT(-minimo.antes, medida));
-  const finMin = Math.min(dura, vistoDesdeT(minimo.despues, medida));
   const nuevoAntes = Math.round(-tDesdeVisto(ini, medida) * 10) / 10;
   const nuevoDespues = Math.round(tDesdeVisto(fin, medida) * 10) / 10;
   const quitaIni = ini;
@@ -942,8 +939,42 @@ function RecortaClip({
     else v.pause();
   };
 
-  const ponIni = (s: number) => setIni(Math.min(Math.max(0, s), Math.min(iniMax, fin - 0.5)));
-  const ponFin = (s: number) => setFin(Math.max(Math.min(dura, s), Math.max(finMin, ini + 0.5)));
+  /* Lo que queda se mide en segundos de verdad (sin la cámara lenta ni la pausa de la marca): al menos DURA_MINIMA. */
+  const ponIni = (s: number) => {
+    let x = Math.min(Math.max(0, s), dura);
+    while (x > 0 && tDesdeVisto(fin, medida) - tDesdeVisto(x, medida) < DURA_MINIMA) x = Math.max(0, x - 0.1);
+    setIni(Math.round(x * 10) / 10);
+  };
+  const ponFin = (s: number) => {
+    let x = Math.max(Math.min(dura, s), 0);
+    while (x < dura && tDesdeVisto(x, medida) - tDesdeVisto(ini, medida) < DURA_MINIMA) x = Math.min(dura, x + 0.1);
+    setFin(Math.round(x * 10) / 10);
+  };
+
+  /*
+  | El fin exacto (15/12/2026): timeupdate llega cada ~250 ms y el vídeo se
+  | pasaba del final (o se veía el principio del clip siguiente en el vídeo
+  | completo). Mientras se reproduce, se mira en cada fotograma.
+  */
+  useEffect(() => {
+    if (!enMarcha) return;
+    let id = 0;
+    const mira = () => {
+      const v = video.current;
+      if (v && !v.paused) {
+        const s = v.currentTime - clip.inicio;
+        const tope = soloLoQueQueda.current ? fin : dura;
+        if (tope && s >= tope - 0.04) {
+          v.pause();
+          ve(tope - 0.04);
+          return;
+        }
+      }
+      id = requestAnimationFrame(mira);
+    };
+    id = requestAnimationFrame(mira);
+    return () => cancelAnimationFrame(id);
+  });
 
   const segDeEvento = (clientX: number) => {
     const r = barra.current?.getBoundingClientRect();
@@ -1106,13 +1137,13 @@ function RecortaClip({
           ) : (
             <>
               Se quitan <b className="text-white">{seg(quitaIni)}</b> del inicio y <b className="text-white">{seg(quitaFin)}</b> del final: queda en{" "}
-              <b className="text-[#E2CB94]">{seg(Math.max(0, nuevoAntes) + Math.max(0, nuevoDespues))}</b> ({seg(nuevoAntes)} antes de la acción y {seg(nuevoDespues)} después).
+              <b className="text-[#E2CB94]">{seg(nuevoAntes + nuevoDespues)}</b> ({nuevoAntes >= 0 ? `${seg(nuevoAntes)} antes de la acción` : `empieza ${seg(-nuevoAntes)} después de la acción`} y {nuevoDespues >= 0 ? `${seg(nuevoDespues)} después` : `acaba ${seg(-nuevoDespues)} antes de ella`}).
             </>
           )}
           {clip.marcado ? " La cámara lenta y la pausa de la marca no cuentan en los segundos." : ""}
         </p>
         <p className="mt-1 text-[11px] text-white/40">
-          Como mínimo quedan {seg(minimo.antes)} antes y {seg(minimo.despues)} después de la acción. Para alargar más de lo que se ve, usa «antes» y «después» en la lista.
+          Se puede quitar todo lo que quieras por delante o por detrás, aunque pase del instante de la acción (línea azul); queda como poco {seg(DURA_MINIMA)}. Para alargar más de lo que se ve, usa «antes» y «después» en la lista.
         </p>
 
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
@@ -1122,7 +1153,7 @@ function RecortaClip({
           <button
             type="button"
             disabled={!dura}
-            onClick={() => onGuarda(Math.max(minimo.antes, nuevoAntes), Math.max(minimo.despues, nuevoDespues))}
+            onClick={() => onGuarda(nuevoAntes, nuevoDespues)}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-40"
           >
             <Scissors className="h-4 w-4" /> Guardar el recorte

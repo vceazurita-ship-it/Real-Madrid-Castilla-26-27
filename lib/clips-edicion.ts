@@ -122,12 +122,22 @@ export function vistoDesdeT(t: number, m: MedidaMontada) {
 /** Topes razonables para acortar o alargar cada clip (segundos de verdad). */
 export const LIMITES: Record<SeccionClips, { antes: [number, number]; despues: [number, number] }> = {
   /* 10/12/2026: los clips del rival llevan 4 s más antes y 6 s más después (scripts/opta-clips-jugador.mjs, MAS_ANTES/MAS_DESPUES): cabe hasta 20. */
-  rival: { antes: [1, 20], despues: [1, 20] },
+  /*
+  | 15/12/2026 (el analista: «el corte para reducir por delante o por detrás no
+  | funciona perfecto»): el recorte no podía pasar de 1 s antes o después del
+  | instante del clip, y en Hudl ese instante es la MITAD del clip: no se podía
+  | quitar más de medio clip por ningún lado. Ahora `antes` o `despues` pueden
+  | ser negativos (el clip empieza después del instante, o acaba antes); lo
+  | único fijo es que quede al menos DURA_MINIMA (cambiaCorte).
+  */
+  rival: { antes: [-20, 20], despues: [-20, 20] },
   /* Los nuestros juntan acciones seguidas en un clip: el «después» llega más lejos. */
-  castilla: { antes: [1, 12], despues: [1, 20] },
+  castilla: { antes: [-20, 12], despues: [-12, 20] },
   /* Los de Hudl: desde la mitad del clip; más de lo que dio Hudl no hay (el montaje lo recorta). */
-  hudl: { antes: [0.5, 30], despues: [0.5, 30] },
+  hudl: { antes: [-30, 30], despues: [-30, 30] },
 };
+/** Lo menos que puede durar un clip recortado (segundos de verdad). */
+export const DURA_MINIMA = 1;
 
 /** El jugador señalado por el analista en la imagen del clip. */
 export type PuntoJugador = { x: number; y: number; t: number };
@@ -220,6 +230,27 @@ function limpiaPunto(p: unknown): PuntoJugador | null {
 }
 
 /** Un corte tal como venga (del navegador o de un documento viejo), en la forma buena. */
+/**
+ * Que el clip dure al menos DURA_MINIMA sin salirse de los topes: cede el lado
+ * que no se ha tocado y, si no le llega, el tocado. Y la marca del jugador,
+ * dentro de lo que queda (si no, el montaje la pondría fuera del clip).
+ */
+function sujeta(c: CorteEditado, seccion: SeccionClips, tocado: "antes" | "despues") {
+  const lim = LIMITES[seccion];
+  c.antes = ajusta(c.antes, lim.antes);
+  c.despues = ajusta(c.despues, lim.despues);
+  if (c.antes + c.despues < DURA_MINIMA) {
+    const otro = tocado === "antes" ? "despues" : "antes";
+    c[otro] = ajusta(Math.ceil((DURA_MINIMA - c[tocado]) * 10) / 10, lim[otro]);
+    if (c.antes + c.despues < DURA_MINIMA) c[tocado] = ajusta(Math.ceil((DURA_MINIMA - c[otro]) * 10) / 10, lim[tocado]);
+  }
+  if (c.punto) {
+    const t = Math.min(c.despues - 0.2, Math.max(-c.antes + 0.2, c.punto.t));
+    if (t !== c.punto.t) c.punto = { ...c.punto, t: Math.round(t * 100) / 100 };
+  }
+  return c;
+}
+
 export function limpiaCorte(crudo: unknown, seccion: SeccionClips): CorteEditado | null {
   if (!crudo || typeof crudo !== "object") return null;
   const c = crudo as Record<string, unknown>;
@@ -227,11 +258,10 @@ export function limpiaCorte(crudo: unknown, seccion: SeccionClips): CorteEditado
   const parte = Number(c.parte);
   const segundo = Number(c.segundo);
   if (!partido || !Number.isFinite(parte) || !Number.isFinite(segundo)) return null;
-  const lim = LIMITES[seccion];
   const punto = limpiaPunto(c.punto);
   const ef = (c.efectos && typeof c.efectos === "object" ? c.efectos : {}) as Record<string, unknown>;
   const efectos: EfectosCorte = { ...(ef.pausa === false ? { pausa: false as const } : {}), ...(ef.haz === false ? { haz: false as const } : {}) };
-  return {
+  return sujeta({
     clave: claveCorte({ partido, parte, segundo }),
     partido,
     parte,
@@ -240,8 +270,8 @@ export function limpiaCorte(crudo: unknown, seccion: SeccionClips): CorteEditado
     ...(c.fortaleza ? { fortaleza: String(c.fortaleza) } : {}),
     ...(c.titulo ? { titulo: String(c.titulo).slice(0, 80) } : {}),
     que: String(c.que ?? "").slice(0, 120),
-    antes: ajusta(num(c.antes, 4), lim.antes),
-    despues: ajusta(num(c.despues, 3), lim.despues),
+    antes: num(c.antes, 4),
+    despues: num(c.despues, 3),
     ...(/^\d{4}-\d{2}-\d{2}$/.test(String(c.fecha ?? "")) ? { fecha: String(c.fecha) } : {}),
     ...(c.rival ? { rival: String(c.rival).slice(0, 60) } : {}),
     ...(c.fuera ? { fuera: true } : {}),
@@ -249,7 +279,7 @@ export function limpiaCorte(crudo: unknown, seccion: SeccionClips): CorteEditado
     ...(punto ? { punto } : {}),
     ...(c.sinJugador && !punto ? { sinJugador: true } : {}),
     ...(Object.keys(efectos).length ? { efectos } : {}),
-  };
+  }, seccion, "antes");
 }
 
 export function normalizaEdicion(crudo: unknown, seccion: SeccionClips): EdicionClips | null {
@@ -309,12 +339,11 @@ export function sobraDelTope(lista: CorteEditado[], seccion: SeccionClips) {
 /** Ya no bloquea nada: el editor sólo lo enseña como dato (01/12/2026). */
 
 export function cambiaCorte(lista: CorteEditado[], clave: string, cambio: Partial<CorteEditado>, seccion: SeccionClips): CorteEditado[] {
-  const lim = LIMITES[seccion];
   return lista.map((c) => {
     if (c.clave !== clave) return c;
     const nuevo: CorteEditado = { ...c, ...cambio };
-    nuevo.antes = ajusta(nuevo.antes, lim.antes);
-    nuevo.despues = ajusta(nuevo.despues, lim.despues);
+    /* Lo tocado manda: con los dos (el recorte del modal), el inicio. */
+    sujeta(nuevo, seccion, cambio.despues != null && cambio.antes == null ? "despues" : "antes");
     if (!nuevo.fuera) delete nuevo.fuera;
     if (nuevo.punto) delete nuevo.sinJugador;
     if (!nuevo.punto) delete nuevo.punto;

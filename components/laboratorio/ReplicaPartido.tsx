@@ -1154,7 +1154,7 @@ function Pizarra({
     const detras = campo.filter((j) => j.p[0] < balon[0]).length;
     let ini2 = paso;
     while (ini2 > 0 && Number(fases[ini2 - 1] ?? 0) === 5) ini2--;
-    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Tras perder", cifra: `${detras} de ${campo.length}`, nota: `por detrás del balón · ${Math.max(0, (paso - ini2) / doc.hz).toFixed(0)} s`, acento: detras >= 8 ? "#2FBF71" : "#F2A93B" };
+    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Tras perder", cifra: `${detras} de ${campo.length}`, nota: `por detrás del balón (mínimo 8) · ${Math.max(0, (paso - ini2) / doc.hz).toFixed(0)} s`, acento: detras >= 8 ? "#2FBF71" : "#F2A93B" };
   } else if (fase === 4 && xDef != null && xMed != null) {
     const m = Math.abs(xMed - xDef) * (doc.campo.largo / 100);
     let ini2 = paso;

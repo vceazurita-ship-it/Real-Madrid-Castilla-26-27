@@ -14,7 +14,7 @@
 | Umbrales del experto de fútbol (UEFA Pro, 13/12/2026):
 |   · forma rota: distancia entre líneas > 15 m, longitud del bloque sin portero
 |     > 40 m en defensa, basculación (centro del bloque frente al balón, a lo
-|     ancho) > 15 m; tras perder, menos de 6 por detrás del balón a los 5 s.
+|     ancho) > 15 m; tras perder, menos de 8 por detrás del balón a los 5 s (objetivo del analista, 15/12/2026).
 |     Una rotura cuenta si dura 3 s o más con el balón en juego.
 |   · nota del gol: se parte de 6 y se acota de 0 a 10; sólo los que estuvieron
 |     a menos de 25 m del balón en los 15 s previos. Es interna: al jugador se le
@@ -120,7 +120,8 @@ export type Forma = {
   n: number;
 };
 
-export const UMBRAL = { lineas: 15, longitud: 40, basculacion: 15, detras: 6 };
+/* detras: 15/12/2026, el analista: «deberían estar en 8 mínimo» (antes 6). */
+export const UMBRAL = { lineas: 15, longitud: 40, basculacion: 15, detras: 8 };
 export const OBJETIVO = { lineas: 12, longitud: 35, basculacion: 10 };
 
 const media = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -758,7 +759,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     if (perdida && perdida[4] === 1 && perdida[5]) {
       const b = bEn(perdida[0] + 5);
       const detras = b ? Object.keys(pos).filter((k) => puesto(k) !== "Goalkeeper" && (en(k, perdida[0] + 5)?.[0] ?? 999) < b[0]).length : null;
-      frases.push({ t: perdida[0], texto: `Empieza con una pérdida nuestra: ${tipoEs(perdida[3])} de ${corto(perdida[5])} ${zona(perdida[1]!, perdida[2]!)}.${detras != null ? ` A los cinco segundos, ${detras} de los nuestros estaban por detrás del balón.` : ""}` });
+      frases.push({ t: perdida[0], texto: `Empieza con una pérdida nuestra: ${tipoEs(perdida[3])} de ${corto(perdida[5])} ${zona(perdida[1]!, perdida[2]!)}.${detras != null ? ` A los cinco segundos, ${detras} de los nuestros estaban por detrás del balón${detras < 8 ? " (el mínimo son 8)" : ""}.` : ""}` });
     } else if (primero) {
       frases.push({ t: primero[0], texto: `Empieza con un ${tipoEs(primero[3])} de ${primero[9] || "ellos"} ${zona(primero[1]!, primero[2]!)}.` });
     }

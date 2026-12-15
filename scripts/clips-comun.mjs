@@ -79,8 +79,9 @@ export const rutaFoto = (carpeta, clave) => `${carpeta}/f-${crypto.createHash("s
 export async function pideBrutos({ dir, cortes, pide, log = console.log }) {
   const brutos = [];
   for (const [n, c] of cortes.entries()) {
-    const pideAntes = Math.ceil(c.antes);
-    const pideDespues = Math.ceil(c.despues) + SOBRA;
+    /* `antes`/`despues` pueden ser negativos (recortado más allá del instante, 15/12/2026): se pide desde el instante como poco. */
+    const pideAntes = Math.max(0, Math.ceil(c.antes));
+    const pideDespues = Math.max(0, Math.ceil(c.despues)) + SOBRA;
     const v = await pide(c, pideAntes, pideDespues);
     if (v?.sesion) throw Object.assign(new Error("sesión de Opta caducada"), { sesion: true });
     if (!v?.url) {
