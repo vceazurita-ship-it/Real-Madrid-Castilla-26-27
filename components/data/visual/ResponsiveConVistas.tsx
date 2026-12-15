@@ -23,6 +23,7 @@ import { LayoutGrid } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useTipoGrafico } from "./MarcoGrafico";
+import { declara } from "@/lib/export/vista-sencilla";
 
 type Fila = Record<string, unknown>;
 
@@ -81,8 +82,18 @@ export function ResponsiveConVistas({ children, width = "100%", height = "100%",
   const vista = puedeCambiar && disponibles.some((t) => t.clave === tipo) ? tipo : "original";
   const nombreDe = (f: Fila, i: number) => (etiqueta ? fmt(f[etiqueta]) : String(i + 1));
 
+  /* 15/12/2026: las filas, a la vista sencilla de HerramientasGrafico. */
+  const declarados = useMemo(
+    () =>
+      puedeCambiar
+        ? declara({ columnas: numericas.map((k) => rotulo(k) || "Valor"), filas: (datos ?? []).map((f, i) => ({ nombre: nombreDe(f, i), valores: numericas.map((k) => (typeof f[k] === "number" && Number.isFinite(f[k]) ? (f[k] as number) : Number.NaN)) })) })
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [datos, numericas, etiqueta, puedeCambiar],
+  );
+
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" data-grafico-datos={declarados}>
       {puedeCambiar && (
         <div className="absolute right-1 top-1 z-10">
           <button

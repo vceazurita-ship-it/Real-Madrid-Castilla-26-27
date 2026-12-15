@@ -29,13 +29,15 @@ import {
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import {
-  AJUSTE_DE_SALIDA,
   AMARILLO,
-  CLAVE_AJUSTE,
+  ChuletaTeclas,
   CurvaTV,
   Destello,
   PortadaTV,
   di,
+  useRelojSala,
+  useSincronia,
+  useTeclasSala,
   useVideoDeLaParte,
 } from "@/components/laboratorio/sala-tv";
 import {
@@ -45,6 +47,7 @@ import {
 } from "@/lib/laboratorio/replica";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
+import { aviso } from "@/lib/avisos";
 import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, type TablaOpta } from "@/lib/opta";
 import { CUERPO, casaEquipo, minutoTexto, rematesDe } from "@/lib/opta-eventos";
 import { leeJugadores } from "@/lib/opta-directo-mapas";
@@ -92,6 +95,7 @@ const dec = (v: number, d = 2) =>
   });
 const conSigno = (v: number, d = 2) =>
   `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}`;
+const CLAVE_CHARLA = "ruptura:charla";
 const corto = (n: string) => n.split(/\s+/).slice(-1)[0] || n;
 
 export function JugadaQueRompe() {
@@ -279,6 +283,56 @@ function Calculo({
       salaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const jugada = lista.find((j) => j.id === elegida) ?? lista[0] ?? null;
+  /* 15/12/2026 (expertos): J/K y la cuenta atrás pasan de jugada; «para la charla» se guarda en este aparato. */
+  const navega = (d: number) => {
+    if (!jugada || !lista.length) return;
+    const k = lista.findIndex((x) => x.id === jugada.id);
+    const sig = lista[(k + d + lista.length) % lista.length];
+    if (sig) setElegida(sig.id);
+  };
+  const [auto, setAuto] = useState(true);
+  const [charla, setCharla] = useState<string[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      try {
+        const g = JSON.parse(window.localStorage.getItem(CLAVE_CHARLA) ?? "[]");
+        if (vivo && Array.isArray(g))
+          setCharla(g.filter((x) => typeof x === "string"));
+      } catch {
+        /* nada guardado */
+      }
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const alternaMarca = (id: string) => {
+    setCharla((c) => {
+      const n = c.includes(id) ? c.filter((x) => x !== id) : [...c, id];
+      try {
+        window.localStorage.setItem(CLAVE_CHARLA, JSON.stringify(n));
+      } catch {
+        /* sin almacenamiento */
+      }
+      return n;
+    });
+  };
+  const marcadas = lista.filter((j) => charla.includes(j.id));
+  const copiaCharla = async () => {
+    const texto = marcadas
+      .map(
+        (j) =>
+          `${j.jugador} · ${minutoTexto(j.minuto, j.parte)} vs ${j.rival} (${j.fecha.split("-").reverse().join("/")}) · ${Math.round(j.metros)} m · ${j.final.remate ? j.final.resultado.toLowerCase() : j.final.texto}`,
+      )
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(texto);
+      aviso.exito("Jugadas para la charla copiadas");
+    } catch {
+      aviso.error("No se ha podido copiar");
+    }
+  };
 
   if (grupos == null)
     return (
@@ -414,7 +468,41 @@ function Calculo({
                     base={calculo!.base}
                     partidosBase={calculo!.partidos}
                     modo={modo}
+                    navega={lista.length > 1 ? navega : undefined}
+                    marcada={charla.includes(jugada.id)}
+                    alternaMarca={() => alternaMarca(jugada.id)}
+                    autoSiguiente={auto}
                   />
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => alternaMarca(jugada.id)}
+                      className={`rounded-full border px-3 py-1 ${charla.includes(jugada.id) ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/15 text-white/70"}`}
+                      title="Tecla M"
+                    >
+                      {charla.includes(jugada.id)
+                        ? "★ Para la charla"
+                        : "☆ Marcar para la charla"}
+                    </button>
+                    {marcadas.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={copiaCharla}
+                        className="rounded-full border border-white/15 px-3 py-1 text-white/70 hover:bg-white/10"
+                      >
+                        Copiar las {marcadas.length} marcadas
+                      </button>
+                    )}
+                    <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60">
+                      <input
+                        type="checkbox"
+                        checked={auto}
+                        onChange={(e) => setAuto(e.target.checked)}
+                        className="accent-[#C8A96B]"
+                      />
+                      Al acabar, la siguiente
+                    </label>
+                  </div>
                 </div>
               </>
             );
@@ -516,12 +604,21 @@ function Detalle({
   base,
   partidosBase,
   modo,
+  navega,
+  marcada = false,
+  alternaMarca,
+  autoSiguiente = false,
 }: {
   jugada: Jugada;
   grupo: JugadorJQR | null;
   base: Jugada[];
   partidosBase: number;
   modo: Modo;
+  /** Jugada anterior (-1) o siguiente (+1) de la lista (teclas J/K y la cuenta atrás). */
+  navega?: (d: number) => void;
+  marcada?: boolean;
+  alternaMarca?: () => void;
+  autoSiguiente?: boolean;
 }) {
   /*
   | 15/12/2026 (lo de «Gol explicado» traído aquí): en las nuestras, el GPS
@@ -576,159 +673,68 @@ function Detalle({
   const desdeClip = jugada.t0 - ANTES_S;
   const hastaClip = jugada.tFin + DESPUES_S;
 
-  const video = useRef<HTMLVideoElement>(null);
   const sala = useRef<HTMLDivElement>(null);
-  const [t, setT] = useState(desdeClip);
-  const [enMarcha, setEnMarcha] = useState(true);
   const [lento, setLento] = useState(false);
   const [sonido, setSonido] = useState(false);
-  const [fallo, setFallo] = useState(false);
-  const [ajuste, setAjuste] = useState(AJUSTE_DE_SALIDA);
-  const [vuelta, setVuelta] = useState(0);
-  /* El salto pendiente (en segundos de partido): lo aplica el bucle del reloj. */
-  const salto = useRef<number | null>(null);
-
-  const conVideo = fuente.listo && Boolean(fuente.url) && !fallo;
-
-  useEffect(() => {
-    let vivo = true;
-    void Promise.resolve().then(() => {
-      const guardado = window.localStorage.getItem(CLAVE_AJUSTE);
-      const g = guardado == null ? NaN : Number(guardado);
-      if (vivo && Number.isFinite(g)) setAjuste(clamp(g, -8, 8));
-    });
-    return () => {
-      vivo = false;
-    };
-  }, []);
-
-  /* El vídeo: hls.js (Safari, nativo), al cargar salta al principio del corte. */
-  useEffect(() => {
-    const v = video.current;
-    if (!conVideo || !v || !fuente.url) return;
-    let vivo = true;
-    let hls: { destroy: () => void } | null = null;
-    const enVideo = (s: number) => s - fuente.desde + ajuste;
-    const alListo = () => {
-      v.currentTime = Math.max(0, enVideo(salto.current ?? desdeClip));
-      salto.current = null;
-      v.muted = true;
-      void v.play().catch(() => {});
-    };
-    (async () => {
-      /* 15/12/2026: hls.js si el navegador puede (el HLS nativo de Chrome falló con
-         una parte); el nativo, sólo donde no hay MSE (Safari del iPhone). */
-      const { default: Hls } = await import("hls.js");
-      if (!vivo) return;
-      if (!Hls.isSupported()) {
-        if (v.canPlayType("application/vnd.apple.mpegurl")) {
-          v.src = fuente.url!;
-          v.addEventListener("loadedmetadata", alListo, { once: true });
-        } else setFallo(true);
-        return;
-      }
-      const h = new Hls({ startPosition: Math.max(0, enVideo(desdeClip)) });
-      hls = h;
-      h.on(Hls.Events.ERROR, (_e, d) => {
-        if (d.fatal && vivo) setFallo(true);
-      });
-      h.loadSource(fuente.url!);
-      h.attachMedia(v);
-      h.on(Hls.Events.MANIFEST_PARSED, alListo);
-    })();
-    return () => {
-      vivo = false;
-      hls?.destroy();
-    };
-    /* El ajuste se aplica al vuelo en el bucle; recargar el vídeo por él no hace falta. */
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conVideo, fuente.url, fuente.desde, desdeClip]);
-
-  /* El reloj: con vídeo, el del vídeo; sin él, uno propio. Corta al final del corte. */
-  useEffect(() => {
-    let id = 0;
-    let previo: number | null = null;
-    let propio = desdeClip;
-    const paso = (ahora: number) => {
-      const dt = previo == null ? 0 : (ahora - previo) / 1000;
-      previo = ahora;
-      const v = video.current;
-      if (!fuente.listo) {
-        setT(desdeClip);
-      } else if (conVideo && v) {
-        if (salto.current != null && v.readyState >= 1) {
-          v.currentTime = Math.max(0, salto.current - fuente.desde + ajuste);
-          salto.current = null;
-        }
-        v.playbackRate = lento ? 0.5 : 1;
-        if (enMarcha && v.paused && v.readyState >= 2)
-          void v.play().catch(() => {});
-        if (!enMarcha && !v.paused) v.pause();
-        /* Antes de que el vídeo salte a su sitio (currentTime 0), el reloj se queda al principio del corte. */
-        const crudo = v.currentTime + fuente.desde - ajuste;
-        const s = crudo < desdeClip - 2 ? desdeClip : crudo;
-        if (s >= hastaClip && enMarcha) {
-          v.pause();
-          setEnMarcha(false);
-        }
-        setT(s);
-      } else {
-        if (salto.current != null) {
-          propio = salto.current;
-          salto.current = null;
-        }
-        if (enMarcha) propio += dt * (lento ? 0.5 : 1);
-        if (propio >= hastaClip) {
-          propio = hastaClip;
-          if (enMarcha) setEnMarcha(false);
-        }
-        setT(propio);
-      }
-      id = requestAnimationFrame(paso);
-    };
-    id = requestAnimationFrame(paso);
-    return () => cancelAnimationFrame(id);
-    // `vuelta` reinicia el reloj propio desde el principio.
-  }, [
-    conVideo,
-    fuente.listo,
-    enMarcha,
-    lento,
+  const [ajuste, cambiaAjusteGuardado] = useSincronia();
+  /*
+  | 15/12/2026 (2.ª vuelta, «a trompicones»): el reloj compartido de la sala
+  | (useRelojSala): manda el vídeo, se publica a ~30 por segundo y pausar o
+  | cambiar la sincronía no hace saltar el vídeo.
+  */
+  const rel = useRelojSala({
+    fuente,
+    desde: desdeClip,
+    hasta: hastaClip,
     ajuste,
-    fuente.desde,
-    desdeClip,
-    hastaClip,
-    vuelta,
-  ]);
-
-  useEffect(() => {
-    if (video.current) video.current.muted = !sonido;
-  }, [sonido]);
-
+    ritmo: lento ? 0.5 : 1,
+    sonido,
+  });
+  const { enganchaVideo } = rel;
+  const t = rel.t;
+  const enMarcha = rel.enMarcha;
+  const conVideo = rel.conVideo;
+  const vuelta = rel.vuelta;
   const salta = (s: number) => {
-    salto.current = clamp(s, desdeClip, hastaClip);
-    setEnMarcha(true);
+    setCancelada(false);
+    rel.salta(clamp(s, desdeClip, hastaClip), true);
   };
   const alternar = () => {
-    /* Acabada, «Ver» la pone otra vez desde el principio. */
-    if (!enMarcha && t >= hastaClip - 0.25) salto.current = desdeClip;
-    setEnMarcha((m) => !m);
+    setCancelada(false);
+    rel.setEnMarcha((m) => !m);
   };
   const repite = () => {
-    salto.current = desdeClip;
-    setVuelta((n) => n + 1);
-    setEnMarcha(true);
+    setCancelada(false);
+    rel.otraVez();
   };
-  const cambiaAjuste = (d: number) => {
-    const n = clamp(ajuste + d, -8, 8);
-    setAjuste(n);
-    try {
-      window.localStorage.setItem(CLAVE_AJUSTE, String(n));
-    } catch {
-      /* sin almacenamiento: se queda en esta visita */
-    }
-    salto.current = t;
-  };
+  const cambiaAjuste = (d: number) => cambiaAjusteGuardado(d);
+
+  /* Al acabar, la siguiente jugada sola en 3 s (se puede cancelar). */
+  const [cancelada, setCancelada] = useState(false);
+  const cuentaAtras =
+    rel.acabada && !enMarcha && Boolean(navega) && autoSiguiente && !cancelada;
+  useEffect(() => {
+    if (!cuentaAtras) return;
+    const id = window.setTimeout(() => navega?.(1), 3000);
+    return () => window.clearTimeout(id);
+  }, [cuentaAtras, navega]);
+
+  useTeclasSala({
+    Espacio: alternar,
+    ArrowRight: () => {
+      const h = jugada.hitos.find((x) => x.t > t + 0.3);
+      if (h) salta(h.t - 1.5);
+    },
+    ArrowLeft: () => {
+      const hs = jugada.hitos.filter((x) => x.t < t - 2);
+      salta(hs.length ? hs[hs.length - 1].t - 1.5 : desdeClip);
+    },
+    j: () => navega?.(-1),
+    k: () => navega?.(1),
+    r: repite,
+    l: () => setLento((v) => !v),
+    m: () => alternaMarca?.(),
+  });
   const pantallaCompleta = () => {
     const el = sala.current;
     if (!el) return;
@@ -767,13 +773,12 @@ function Detalle({
         >
           {conVideo ? (
             <video
-              ref={video}
+              ref={enganchaVideo}
               playsInline
               muted
               preload="auto"
               className="absolute inset-0 h-full w-full object-contain"
               onClick={alternar}
-              onError={() => setFallo(true)}
             />
           ) : (
             <div
@@ -803,6 +808,47 @@ function Detalle({
             hito={hito}
             conVideo={conVideo}
           />
+          {cuentaAtras && (
+            <div
+              className="absolute inset-0 grid place-items-center"
+              style={{ background: "rgba(5,8,11,.55)" }}
+            >
+              <div
+                className="jqr-hito flex flex-col items-center gap-2 rounded-xl px-5 py-3"
+                style={{ background: "rgba(5,8,11,.9)", color: "#FFFFFF" }}
+              >
+                <span className="fuente-club text-lg font-bold uppercase sm:text-2xl">
+                  Siguiente jugada en 3 s
+                </span>
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navega?.(1)}
+                    className="rounded-full px-3 py-1 text-sm font-bold"
+                    style={{ background: AMARILLO, color: "#0B0F14" }}
+                  >
+                    Ya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCancelada(true)}
+                    className="rounded-full border px-3 py-1 text-sm"
+                    style={{ borderColor: "rgba(255,255,255,.3)" }}
+                  >
+                    Quedarme
+                  </button>
+                </span>
+              </div>
+            </div>
+          )}
+          {marcada && (
+            <span
+              className="pointer-events-none absolute right-3 top-3 rounded-full px-2 py-0.5 text-xs font-bold"
+              style={{ background: AMARILLO, color: "#0B0F14" }}
+            >
+              ★ Para la charla
+            </span>
+          )}
           {/* La portada: los 2,5 primeros segundos, la cifra clave antes de que arranque la jugada. */}
           {t < desdeClip + 2.6 && fuente.listo && (
             <Portada key={vuelta} jugada={jugada} notas={notas} />
@@ -840,10 +886,20 @@ function Detalle({
           hasta={hastaClip}
           salta={salta}
         />
+        <ChuletaTeclas
+          teclas={[
+            ["Espacio", "ver / pausa"],
+            ["← →", "hito anterior / siguiente"],
+            ["J K", "jugada anterior / siguiente"],
+            ["M", "para la charla"],
+            ["R", "otra vez"],
+            ["L", "cámara lenta"],
+          ]}
+        />
       </div>
       <p className="text-xs text-white/55">
         {conVideo
-          ? "Vídeo de Opta de esa parte, cortado 4 s antes de que le llegue el balón y 3 s después del final. Los rótulos van con el reloj de Opta; si van adelantados o atrasados, ajusta la sincronía."
+          ? ""
           : fuente.listo
             ? "Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): la jugada se reproduce sobre el campo con el reloj de Opta."
             : ""}
@@ -1561,6 +1617,40 @@ function Huella({
   ].filter(Boolean);
   const visibles = grupo.todas.slice(0, 16);
   const maxXt = Math.max(0.02, ...visibles.map((j) => Math.abs(j.xtSuyo)));
+  /* 15/12/2026 (expertos): en una línea, para que el vídeo quede en el primer pantallazo; el mapa, al abrirla. */
+  const [abierta, setAbierta] = useState(false);
+  if (!abierta)
+    return (
+      <button
+        type="button"
+        onClick={() => setAbierta(true)}
+        className="siempre-oscuro flex w-full min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl px-4 py-2.5 text-left text-sm"
+        style={{
+          background: "#0B0F14",
+          border: "1px solid rgba(255,255,255,.1)",
+          color: "#FFFFFF",
+        }}
+        title="Ver su huella en el campo"
+      >
+        <span
+          className="fuente-club shrink-0 text-lg font-bold uppercase"
+          style={{ color: AMARILLO }}
+        >
+          {grupo.dorsal ? `${grupo.dorsal} · ` : ""}
+          {grupo.jugador}
+        </span>
+        <span className="min-w-0" style={{ color: "rgba(255,255,255,.85)" }}>
+          {frases.join("; ")}
+          {gat.length ? ` · ${gat.join(" · ")}` : ""}
+          {h.socio
+            ? ` · socio: ${corto(h.socio.nombre)} (${h.socio.veces} de ${n})`
+            : ""}
+        </span>
+        <span className="ml-auto shrink-0 text-xs" style={{ color: AMARILLO }}>
+          Ver su huella ({n}) ▾
+        </span>
+      </button>
+    );
   return (
     <div
       className="siempre-oscuro overflow-hidden rounded-2xl"
@@ -1639,6 +1729,14 @@ function Huella({
             className="text-[10px] font-bold uppercase tracking-[0.22em]"
             style={{ color: AMARILLO }}
           >
+            <button
+              type="button"
+              onClick={() => setAbierta(false)}
+              className="float-right text-[11px] normal-case tracking-normal"
+              style={{ color: "rgba(255,255,255,.6)" }}
+            >
+              Plegar ▴
+            </button>
             Su huella · {n} jugadas
             {modo === "rival"
               ? ` en ${grupo.partidos} partidos`

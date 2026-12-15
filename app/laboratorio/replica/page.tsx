@@ -25,7 +25,7 @@ export default function ReplicaPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
-            <AbpHeader area="Réplica del partido" title="El partido entero en 2D, con la forma del equipo en vivo" lead="Los nuestros por GPS y el balón por Opta, segundo a segundo y con su vídeo. Arriba, la conclusión del partido; luego, el 2D, lo que se repite y los momentos en que el rival castigó la forma rota." />
+            <AbpHeader area="Réplica del partido" title="Réplica del partido" lead="El partido en 2D (GPS y Opta) junto al vídeo, con la forma del equipo en vivo y los momentos que el rival castigó." />
             <div className="mt-6">{cargando && !partidos.length ? <p className="text-white/60">Leyendo los partidos con GPS…</p> : <ReplicaPartido partidos={partidos} />}</div>
           </div>
         </section>

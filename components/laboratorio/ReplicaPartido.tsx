@@ -9,7 +9,7 @@
 | Condicional (condicional:replica:<partido>) y aquí sólo se lee al abrir.
 */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Clapperboard, ClipboardList, Film, Gauge, Pause, Play, SkipBack, SkipForward, Swords, Target, Users } from "lucide-react";
 
@@ -18,13 +18,14 @@ import { AccionesPorFase } from "@/components/laboratorio/AccionesPorFase";
 
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { VideoOpta } from "@/components/opta/VideoOpta";
-import { AvisoTV, Destello, VideoEsclavo, useSincronia, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
+import { AvisoTV, ChuletaTeclas, Destello, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
 import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { enlaceConPartido } from "@/lib/post-partido";
 import {
   FASES,
+  balonEn,
   NOMBRE_FASE,
   OBJETIVO,
   UMBRAL,
@@ -132,8 +133,12 @@ function EstePartido({ p }: { p: PartidoIndice }) {
     { href: codingDelPartido(p.fecha), texto: `Coding${j}`, icono: <Clapperboard size={13} className="text-[#C8A96B]" aria-hidden /> },
   ];
   return (
-    <nav aria-label="Este partido en el resto de la plataforma" className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="mr-1 shrink-0 text-[11px] uppercase tracking-[0.16em] text-white/45">Este partido</span>
+    /* 15/12/2026 (expertos): los enlaces empujaban el 2D fuera de pantalla; plegados en «Ir a…». */
+    <details className="min-w-0">
+      <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 hover:bg-white/[0.06]">
+        Ir a… este partido en el resto de la plataforma
+      </summary>
+    <nav aria-label="Este partido en el resto de la plataforma" className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
       {enlaces.map((e) => (
         <Link key={e.href} href={e.href} className={ENLACE}>
           {e.icono}
@@ -146,6 +151,7 @@ function EstePartido({ p }: { p: PartidoIndice }) {
         Goles del {p.rival} en vídeo
       </BotonGolesEnVideo>
     </nav>
+    </details>
   );
 }
 
@@ -546,58 +552,19 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
   const [todas, setTodas] = useState(false);
   const [verSin, setVerSin] = useState(false);
   const P = doc.partes[String(parte)];
-  const fases = doc.fase[String(parte)] ?? "";
   /* 15/12/2026: el rival desde Opta y el vídeo siguiendo al 2D (lo de «Ruptura» y «Gol explicado»). */
   const [verRival, setVerRival] = useState(true);
   const { docs: dOpta } = useDocsOpta<[{ eventos?: TablaOpta; jugadores?: TablaOpta }]>(...(verRival ? [`opta:directo:${doc.partido}`] : []));
   const rivales = useMemo(() => rivalesDeOpta(dOpta[0] ?? null), [dOpta]);
   const [verVideo, setVerVideo] = useState(false);
   const fuente = useVideoDeLaParte(doc.partido, parte);
-  const [falloVideo, setFalloVideo] = useState(false);
-  const conVideo = fuente.listo && Boolean(fuente.url) && !falloVideo;
+  /* El fallo es de una parte: la otra puede tener vídeo vigente. */
+  const [falloVideo, setFalloVideo] = useState<number | null>(null);
+  const conVideo = fuente.listo && Boolean(fuente.url) && falloVideo !== parte;
   const [ajuste, cambiaAjuste] = useSincronia();
 
-  /* Avanza; con filtro, salta a la siguiente décima de esa fase. */
-  useEffect(() => {
-    if (!juega) return;
-    const id = window.setInterval(() => {
-      setN((v) => {
-        let k = v + 1;
-        if (filtro) while (k < P.pasos && Number(fases[k]) !== filtro) k++;
-        if (k >= P.pasos) {
-          setJuega(false);
-          return v;
-        }
-        return k;
-      });
-    }, 1000 / (doc.hz * vel));
-    return () => window.clearInterval(id);
-  }, [juega, vel, filtro, P.pasos, fases, doc.hz]);
-
   const it = prep.instante(parte, Math.min(n, P.pasos - 1));
-  const rotaAhora = rots.find((r) => r.parte === parte && it.s >= r.desde && it.s <= r.hasta) ?? null;
-  const rivalesAhora = verRival ? rivalesEn(rivales.porParte.get(parte), it.s) : [];
   const F = it.forma;
-  const puesto = (k: string) => doc.jugadores[k]?.puesto ?? null;
-  const campo = it.jugadores.filter((j) => puesto(j.k) !== "Goalkeeper");
-  const casco = envolvente(campo.map((j) => j.p));
-  const xMedia = (pu: string) => {
-    const xs = campo.filter((j) => puesto(j.k) === pu).map((j) => j.p[0]);
-    return xs.length >= 2 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
-  };
-  const xDef = xMedia("Defender");
-  const xMed = xMedia("Midfielder");
-  /* Estela: los últimos 4 s de cada uno. */
-  const estelas = useMemo(() => {
-    const out: { k: string; pts: Punto[] }[] = [];
-    for (const k of Object.keys(doc.pos)) {
-      const arr = prep.pos[k]?.[String(parte)] ?? [];
-      const pts: Punto[] = [];
-      for (let i = Math.max(0, n - 4 * doc.hz); i <= n; i++) if (arr[i]) pts.push(arr[i]!);
-      if (pts.length > 1) out.push({ k, pts });
-    }
-    return out;
-  }, [doc, prep, parte, n]);
   const enEsta = rots.filter((r) => r.parte === parte);
   /*
   | 13/12/2026 (experto de fútbol): por defecto, las que el rival castigó (más
@@ -753,7 +720,7 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
       )}
 
       {/* 14/12/2026 (2.ª vuelta, móvil a 390 px): una columna y min-w-0, para que el 2D y las tarjetas no se salgan. */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className={`grid grid-cols-1 gap-5 ${verVideo && conVideo ? "" : "xl:grid-cols-[minmax(0,1fr)_380px]"}`}>
         <div className="min-w-0 space-y-3">
           {/* 14/12/2026 (móvil): parte y fase en una sola fila con desplazamiento. */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -796,98 +763,40 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
                 </button>
               </span>
             )}
-            {verRival && <span className="basis-full text-[11px] text-white/45">Rival: cada uno en el sitio donde tocó el balón (Opta) y, entre dos toques suyos a menos de 8 s, por la recta que los une; se apaga 6 s después. No es su posición: los que no tocan el balón no salen.</span>}
+            {verRival && (
+              <span className="cursor-help text-[11px] text-white/45 underline decoration-dotted" title="Cada rival que toca el balón sale en el sitio de su toque (Opta) y, entre dos toques suyos a menos de 8 s, por la recta que los une; se apaga 6 s después. No es su posición: los que no tocan el balón no salen.">
+                ¿Cómo se pinta el rival?
+              </span>
+            )}
           </div>
-          {verVideo && conVideo && (
-            <div className="siempre-oscuro relative aspect-video w-full overflow-hidden rounded-2xl" style={{ background: "#05080B" }}>
-              <VideoEsclavo fuente={fuente} s={it.s} enMarcha={juega} ritmo={vel} ajuste={ajuste} onFallo={() => setFalloVideo(true)} />
-              {rotaAhora && <AvisoTV key={`v-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
-              {vel > 4 && juega && <p className="absolute inset-x-0 bottom-3 text-center text-xs text-white/70">A ×{vel} el vídeo espera: se coloca al pausar.</p>}
-            </div>
-          )}
-          <div id="replica-2d" className="relative overflow-hidden rounded-2xl">
-            <Cesped etiqueta={`Réplica, minuto ${minuto + 1}`}>
-              {casco.length >= 3 && <polygon points={casco.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill={COLOR_FASE[it.fase] ?? "#ffffff"} fillOpacity={0.12} stroke={COLOR_FASE[it.fase] ?? "#ffffff"} strokeOpacity={0.6} strokeWidth={2} strokeDasharray="8 6" />}
-              {xDef != null && <line x1={sx(xDef)} x2={sx(xDef)} y1={0} y2={680} stroke="#E8A33D" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
-              {xMed != null && <line x1={sx(xMed)} x2={sx(xMed)} y1={0} y2={680} stroke="#4F8FE8" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
-              {xDef != null && xMed != null && F?.lineas != null && (
-                <text x={(sx(xDef) + sx(xMed)) / 2} y={22} textAnchor="middle" fontSize={20} fontWeight={800} fill={F.lineas > UMBRAL.lineas ? "#FF8A8A" : "rgba(255,255,255,0.8)"}>
-                  {Math.round(F.lineas)} m entre líneas
-                </text>
-              )}
-              {estelas.map((e) => (
-                <polyline key={`e${e.k}`} points={e.pts.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke="#ffffff" strokeOpacity={0.18} strokeWidth={3} strokeLinecap="round" />
-              ))}
-              {it.jugadores.map((j) => {
-                const J = doc.jugadores[j.k];
-                const portero = J?.puesto === "Goalkeeper";
-                const marcado = sel === j.k;
-                return (
-                  <g key={j.k} onClick={() => setSel((v) => (v === j.k ? null : j.k))} style={{ cursor: "pointer" }}>
-                    <circle cx={sx(j.p[0])} cy={sy(j.p[1])} r={15} fill={portero ? "#2FBF71" : "#F4F1EA"} stroke={marcado ? "#C8A96B" : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
-                    <text x={sx(j.p[0])} y={sy(j.p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
-                      {J?.dorsal ?? ""}
-                    </text>
-                    {/* 14/12/2026: al tocar la ficha, su nombre (el ratón ya lo daba con title). */}
-                    {marcado && J && (
-                      <text x={sx(j.p[0])} y={sy(j.p[1]) - 22} textAnchor="middle" fontSize={17} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
-                        {J.nombre.split(" ").slice(-1)[0]}
-                      </text>
-                    )}
-                    <title>{J?.nombre}</title>
-                  </g>
-                );
-              })}
-              {/* El rival, desde sus toques de Opta (estimado: en rojo y con borde discontinuo). */}
-              {rivalesAhora.map((r) => (
-                <g key={`r${r.id}`} opacity={r.vida}>
-                  <circle cx={sx(r.x)} cy={sy(r.y)} r={14} fill="#E5484D" stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5 4" />
-                  <text x={sx(r.x)} y={sy(r.y) + 5} textAnchor="middle" fontSize={13} fontWeight={800} fill="#FFFFFF">
-                    {rivales.dorsal.get(r.id) ?? ""}
-                  </text>
-                  <title>{`${rivales.nombre.get(r.id) ?? "Rival"} · dónde tocó el balón (Opta), estimado`}</title>
-                </g>
-              ))}
-              {it.balon && <circle cx={sx(it.balon[0])} cy={sy(it.balon[1])} r={8} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
-            </Cesped>
-            {rotaAhora && !verVideo && <AvisoTV key={`a-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
-            {rotaAhora && it.s - rotaAhora.desde < 0.9 && <Destello key={`d-${rotaAhora.desde}`} />}
-          </div>
-          {/* Controles y línea del partido (cada segundo, del color de su fase; en rojo, las roturas). */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" aria-label="Atrás 10 s" onClick={() => { setN((v) => Math.max(0, v - 10 * doc.hz)); setVivo(true); }} className="rounded-full border border-white/15 p-2 text-white/80 hover:bg-white/10">
-              <SkipBack size={16} />
-            </button>
-            <button type="button" aria-label={juega ? "Pausa" : "Reproducir"} onClick={() => { setJuega((v) => !v); setVivo(true); }} className="rounded-full bg-[#C8A96B] p-2.5 text-[#0B0F14]">
-              {juega ? <Pause size={18} /> : <Play size={18} />}
-            </button>
-            <button type="button" aria-label="Adelante 10 s" onClick={() => { setN((v) => Math.min(P.pasos - 1, v + 10 * doc.hz)); setVivo(true); }} className="rounded-full border border-white/15 p-2 text-white/80 hover:bg-white/10">
-              <SkipForward size={16} />
-            </button>
-            <span className="ml-2 font-mono text-lg font-bold tabular-nums">{reloj(it.s)}</span>
-            <span className="text-sm text-white/55">{it.fase ? NOMBRE_FASE[FASES[it.fase]] : "balón parado"}</span>
-            <span className="ml-auto flex gap-1">
-              {[1, 4, 8, 16].map((v) => (
-                <button key={v} type="button" onClick={() => setVel(v)} className={`rounded-md border px-2 py-0.5 text-xs ${vel === v ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/55"}`}>
-                  ×{v}
-                </button>
-              ))}
-            </span>
-          </div>
-          <svg viewBox={`0 0 ${P.pasos} 34`} preserveAspectRatio="none" className="block h-9 w-full cursor-pointer rounded-lg bg-white/[0.04]" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setN(Math.round(((e.clientX - r.left) / r.width) * (P.pasos - 1))); setVivo(true); }}>
-            {Array.from({ length: Math.ceil(P.pasos / doc.hz) }, (_, s) => {
-              const f = Number(fases[s * doc.hz] ?? 0);
-              return f ? <rect key={s} x={s * doc.hz} y={10} width={doc.hz} height={14} fill={COLOR_FASE[f]} opacity={filtro && filtro !== f ? 0.15 : 0.7} /> : null;
-            })}
-            {enEsta.map((r, i) => (
-              <rect key={`r${i}`} x={(r.desde - P.ini) * doc.hz} y={0} width={Math.max(doc.hz * 2, (r.hasta - r.desde) * doc.hz)} height={7} fill="#FF5A5A" />
-            ))}
-            <rect x={n - 1} y={0} width={Math.max(3, P.pasos / 400)} height={34} fill="#ffffff" />
-          </svg>
-          <div className="flex flex-wrap items-center gap-3">
-            <VideoOpta evento={{ partido: doc.partido, fecha, parte, segundo: Math.round(it.s) }} etiqueta="▶ Vídeo de Opta en este momento" descripcion={`Réplica, ${reloj(it.s)}`} />
-            <span className="min-w-0 flex-1 basis-56 text-xs text-white/50">Barra roja: la forma se rompió (3 s o más con el balón en juego). Pincha la línea para saltar; toca una ficha para ver su nombre.</span>
-          </div>
+          <Pizarra
+            key={`${doc.partido}-${parte}`}
+            doc={doc}
+            prep={prep}
+            parte={parte}
+            n={n}
+            onN={(k) => {
+              setN(k);
+              setVivo(true);
+            }}
+            juega={juega}
+            setJuega={setJuega}
+            vel={vel}
+            setVel={setVel}
+            filtro={filtro}
+            verVideo={verVideo && conVideo}
+            fuente={fuente}
+            ajuste={ajuste}
+            rivales={verRival ? rivales : null}
+            roturas={enEsta}
+            castigadas={enEsta.filter(esCastigada).map((r) => r.desde)}
+            lineasTexto={F?.lineas ?? null}
+            sel={sel}
+            setSel={setSel}
+            fecha={fecha}
+            horaDe={reloj}
+            onFallo={() => setFalloVideo(parte)}
+          />
         </div>
 
         {/* xl:pr-14: el botón flotante de herramientas no tapa la columna de cifras (2.ª vuelta, fútbol y marketing). */}
@@ -1078,6 +987,285 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
 
       {/* «¿Cuesta caro romperla?» y el tiempo roto, al final (14/12/2026, experto de fútbol): con pocas jugadas, tendencia. */}
       <FrenteAnteriores actual={an} prev={prev} nombres={nombres} hayPrevios={previos.length > 0} ver={verAnt} pide={() => setVerAnt(true)} cargando={cargandoAnt} />
+    </div>
+  );
+}
+
+/*
+| EL REPRODUCTOR DE LA RÉPLICA (15/12/2026, 2.ª vuelta: «a trompicones»).
+| Antes, un setInterval movía la décima (2 por segundo a ×1) y el vídeo la
+| perseguía saltando. Ahora un reloj continuo (useRelojSala): con vídeo manda
+| el vídeo; el 2D se interpola entre muestras y va a 60 fps; el resto de la
+| pantalla (tarjetas, listas) sólo se entera cada medio segundo de partido.
+*/
+type Rivales = ReturnType<typeof rivalesDeOpta>;
+function Pizarra({
+  doc,
+  prep,
+  parte,
+  n,
+  onN,
+  juega,
+  setJuega,
+  vel,
+  setVel,
+  filtro,
+  verVideo,
+  fuente,
+  ajuste,
+  rivales,
+  roturas,
+  castigadas,
+  lineasTexto,
+  sel,
+  setSel,
+  fecha,
+  horaDe,
+  onFallo,
+}: {
+  doc: DocReplica;
+  prep: ReturnType<typeof analizaPartido>["prep"];
+  parte: number;
+  n: number;
+  onN: (n: number) => void;
+  juega: boolean;
+  setJuega: (v: boolean | ((x: boolean) => boolean)) => void;
+  vel: number;
+  setVel: (v: number) => void;
+  filtro: number;
+  verVideo: boolean;
+  fuente: FuenteVideo;
+  ajuste: number;
+  rivales: Rivales | null;
+  roturas: Rotura[];
+  castigadas: number[];
+  lineasTexto: number | null;
+  sel: string | null;
+  setSel: (f: (v: string | null) => string | null) => void;
+  fecha: string;
+  horaDe: (s: number) => string;
+  onFallo: () => void;
+}) {
+  const P = doc.partes[String(parte)];
+  const fases = doc.fase[String(parte)] ?? "";
+  const ini = P.ini;
+  const fin = P.ini + (P.pasos - 1) / doc.hz;
+  const rel = useRelojSala({ fuente, usarVideo: verVideo, desde: ini, hasta: fin, inicio: ini + n / doc.hz, ajuste, ritmo: vel, marcha: juega, onFin: () => setJuega(false), arrancaSolo: false });
+  useEffect(() => {
+    if (rel.fallo) onFallo();
+  }, [rel.fallo, onFallo]);
+  const { enganchaVideo } = rel;
+  const t = rel.t;
+  const f = Math.max(0, Math.min(P.pasos - 1, (t - ini) * doc.hz));
+  const paso = Math.round(f);
+
+  /* El padre pide un salto (momentos clave, ±10 s, la línea): se sigue. Y se le cuenta por dónde va cada medio segundo. */
+  const contado = useRef(n);
+  useEffect(() => {
+    if (n !== contado.current) {
+      contado.current = n;
+      rel.salta(ini + n / doc.hz);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  useEffect(() => {
+    if (Math.abs(paso - contado.current) >= (juega ? Math.max(1, doc.hz / 2) : 1)) {
+      contado.current = paso;
+      onN(paso);
+    }
+    /* Con filtro de fase, al salir de la fase se salta a la siguiente jugada de esa fase. */
+    if (juega && filtro && Number(fases[paso] ?? 0) !== filtro) {
+      let k = paso + 1;
+      while (k < P.pasos && Number(fases[k]) !== filtro) k++;
+      if (k >= P.pasos) setJuega(false);
+      else rel.salta(ini + k / doc.hz);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso]);
+  const pide = (k: number) => onN(Math.max(0, Math.min(P.pasos - 1, Math.round(k))));
+  /* Acabada la parte, «Ver» vuelve a empezar (la marcha la lleva el padre). */
+  const alterna = () => {
+    if (!juega && rel.acabada) pide(0);
+    setJuega((v) => !v);
+  };
+
+  useTeclasSala({
+    Espacio: alterna,
+    ArrowRight: () => pide(f + 5 * doc.hz),
+    ArrowLeft: () => pide(f - 5 * doc.hz),
+    n: () => {
+      const sig = castigadas.filter((s) => s - 2 > t + 0.5).sort((a, b) => a - b)[0];
+      if (sig != null) {
+        pide((sig - 2 - ini) * doc.hz);
+        setJuega(true);
+      }
+    },
+  });
+
+  /* Los nuestros, interpolados entre muestras (y su estela de 4 s). */
+  const puesto = (k: string) => doc.jugadores[k]?.puesto ?? null;
+  const once: { k: string; p: Punto }[] = [];
+  const estelas: { k: string; pts: Punto[] }[] = [];
+  for (const k of Object.keys(prep.pos)) {
+    const arr = prep.pos[k]?.[String(parte)] ?? [];
+    const p = enMedio(arr, f);
+    if (!p) continue;
+    once.push({ k, p });
+    const pts: Punto[] = [];
+    for (let i = Math.max(0, Math.floor(f) - 4 * doc.hz); i <= Math.floor(f); i++) if (arr[i]) pts.push(arr[i]!);
+    pts.push(p);
+    if (pts.length > 1) estelas.push({ k, pts });
+  }
+  const campo = once.filter((j) => puesto(j.k) !== "Goalkeeper");
+  const casco = envolvente(campo.map((j) => j.p));
+  const xMedia = (pu: string) => {
+    const xs = campo.filter((j) => puesto(j.k) === pu).map((j) => j.p[0]);
+    return xs.length >= 2 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  };
+  const xDef = xMedia("Defender");
+  const xMed = xMedia("Midfielder");
+  const balon = balonEn(prep.balon[String(parte)] ?? [], t);
+  const fase = Number(fases[paso] ?? 0);
+  const rivalesAhora = rivales ? rivalesEn(rivales.porParte.get(parte), t) : [];
+  const rotaAhora = roturas.find((r) => t >= r.desde && t <= r.hasta) ?? null;
+
+  const pizarra = (
+    <div id="replica-2d" className="relative overflow-hidden rounded-2xl">
+      <Cesped etiqueta={`Réplica, minuto ${Math.floor(t / 60) + 1}`}>
+        {casco.length >= 3 && <polygon points={casco.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill={COLOR_FASE[fase] ?? "#ffffff"} fillOpacity={0.12} stroke={COLOR_FASE[fase] ?? "#ffffff"} strokeOpacity={0.6} strokeWidth={2} strokeDasharray="8 6" />}
+        {xDef != null && <line x1={sx(xDef)} x2={sx(xDef)} y1={0} y2={680} stroke="#E8A33D" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
+        {xMed != null && <line x1={sx(xMed)} x2={sx(xMed)} y1={0} y2={680} stroke="#4F8FE8" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
+        {xDef != null && xMed != null && lineasTexto != null && (
+          <text x={(sx(xDef) + sx(xMed)) / 2} y={22} textAnchor="middle" fontSize={20} fontWeight={800} fill={lineasTexto > UMBRAL.lineas ? "#FF8A8A" : "rgba(255,255,255,0.8)"}>
+            {Math.round(lineasTexto)} m entre líneas
+          </text>
+        )}
+        {estelas.map((e) => (
+          <polyline key={`e${e.k}`} points={e.pts.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke="#ffffff" strokeOpacity={0.18} strokeWidth={3} strokeLinecap="round" />
+        ))}
+        {once.map((j) => {
+          const J = doc.jugadores[j.k];
+          const portero = J?.puesto === "Goalkeeper";
+          const marcado = sel === j.k;
+          return (
+            <g key={j.k} onClick={() => setSel((v) => (v === j.k ? null : j.k))} style={{ cursor: "pointer" }}>
+              <circle cx={sx(j.p[0])} cy={sy(j.p[1])} r={15} fill={portero ? "#2FBF71" : "#F4F1EA"} stroke={marcado ? "#C8A96B" : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={sx(j.p[0])} y={sy(j.p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
+                {J?.dorsal ?? ""}
+              </text>
+              {marcado && J && (
+                <text x={sx(j.p[0])} y={sy(j.p[1]) - 22} textAnchor="middle" fontSize={17} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                  {J.nombre.split(" ").slice(-1)[0]}
+                </text>
+              )}
+              <title>{J?.nombre}</title>
+            </g>
+          );
+        })}
+        {rivales &&
+          rivalesAhora.map((r) => (
+            <g key={`r${r.id}`} opacity={r.vida}>
+              <circle cx={sx(r.x)} cy={sy(r.y)} r={14} fill="#E5484D" stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5 4" />
+              <text x={sx(r.x)} y={sy(r.y) + 5} textAnchor="middle" fontSize={13} fontWeight={800} fill="#FFFFFF">
+                {rivales.dorsal.get(r.id) ?? ""}
+              </text>
+              <title>{`${rivales.nombre.get(r.id) ?? "Rival"} · dónde tocó el balón (Opta), estimado`}</title>
+            </g>
+          ))}
+        {balon && <circle cx={sx(balon[0])} cy={sy(balon[1])} r={8} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
+      </Cesped>
+      {rotaAhora && !verVideo && <AvisoTV key={`a-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
+      {rotaAhora && t - rotaAhora.desde < 0.9 && <Destello key={`d-${rotaAhora.desde}`} />}
+    </div>
+  );
+
+  return (
+    <div className="min-w-0 space-y-2">
+      {/* Con vídeo: vídeo y 2D lado a lado (expertos); en el móvil, uno debajo del otro. */}
+      <div className={verVideo ? "grid gap-3 lg:grid-cols-2 lg:items-center" : ""}>
+        {verVideo && (
+          <div className="siempre-oscuro relative aspect-video w-full overflow-hidden rounded-2xl" style={{ background: "#05080B" }}>
+            <video ref={enganchaVideo} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-contain" onClick={alterna} />
+            {rotaAhora && <AvisoTV key={`v-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
+            {vel > 4 && juega && <p className="absolute inset-x-0 bottom-3 text-center text-xs text-white/70">A ×{vel} el vídeo espera: se coloca al pausar.</p>}
+          </div>
+        )}
+        {pizarra}
+      </div>
+      {/* Mandos en una sola fila. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-label="Atrás 10 s" onClick={() => pide(f - 10 * doc.hz)} className="rounded-full border border-white/15 p-2 text-white/80 hover:bg-white/10">
+          <SkipBack size={16} />
+        </button>
+        <button type="button" aria-label={juega ? "Pausa" : "Reproducir"} onClick={alterna} className="rounded-full bg-[#C8A96B] p-2.5 text-[#0B0F14]">
+          {juega ? <Pause size={18} /> : <Play size={18} />}
+        </button>
+        <button type="button" aria-label="Adelante 10 s" onClick={() => pide(f + 10 * doc.hz)} className="rounded-full border border-white/15 p-2 text-white/80 hover:bg-white/10">
+          <SkipForward size={16} />
+        </button>
+        <span className="ml-2 font-mono text-lg font-bold tabular-nums">{horaDe(t)}</span>
+        <span className="text-sm text-white/55">{fase ? NOMBRE_FASE[FASES[fase]] : "balón parado"}</span>
+        {castigadas.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const sig = castigadas.filter((s) => s - 2 > t + 0.5).sort((a, b) => a - b)[0];
+              if (sig != null) {
+                pide((sig - 2 - ini) * doc.hz);
+                setJuega(true);
+              }
+            }}
+            className="rounded-full border border-red-400/40 px-2.5 py-1 text-xs text-red-200 hover:bg-red-500/10"
+            title="La siguiente rotura que el rival castigó en esta parte (tecla N)"
+          >
+            Siguiente castigada ›
+          </button>
+        )}
+        <span className="ml-auto flex gap-1">
+          {[1, 2, 4, 8, 16].map((v) => (
+            <button key={v} type="button" onClick={() => setVel(v)} className={`rounded-md border px-2 py-0.5 text-xs ${vel === v ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/55"}`}>
+              ×{v}
+            </button>
+          ))}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${P.pasos} 34`}
+        preserveAspectRatio="none"
+        className="block h-9 w-full cursor-pointer rounded-lg bg-white/[0.04]"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          pide(((e.clientX - r.left) / r.width) * (P.pasos - 1));
+        }}
+        role="slider"
+        aria-label="Momento del partido"
+        aria-valuemin={0}
+        aria-valuemax={P.pasos - 1}
+        aria-valuenow={paso}
+      >
+        {Array.from({ length: Math.ceil(P.pasos / doc.hz) }, (_, s2) => {
+          const fz = Number(fases[s2 * doc.hz] ?? 0);
+          return fz ? <rect key={s2} x={s2 * doc.hz} y={10} width={doc.hz} height={14} fill={COLOR_FASE[fz]} opacity={filtro && filtro !== fz ? 0.15 : 0.7} /> : null;
+        })}
+        {roturas.map((r, i) => (
+          <rect key={`r${i}`} x={(r.desde - P.ini) * doc.hz} y={0} width={Math.max(doc.hz * 2, (r.hasta - r.desde) * doc.hz)} height={7} fill="#FF5A5A" />
+        ))}
+        {castigadas.map((s2, i) => (
+          <rect key={`c${i}`} x={(s2 - P.ini) * doc.hz - P.pasos / 600} y={26} width={Math.max(4, P.pasos / 300)} height={8} fill="#FFD84D" />
+        ))}
+        <rect x={f - 1} y={0} width={Math.max(3, P.pasos / 400)} height={34} fill="#ffffff" />
+      </svg>
+      <div className="flex flex-wrap items-center gap-3">
+        <VideoOpta evento={{ partido: doc.partido, fecha, parte, segundo: Math.round(t) }} etiqueta="Abrir en Opta" descripcion={`Réplica, ${horaDe(t)}`} />
+        <span className="min-w-0 flex-1 basis-56 text-xs text-white/50">Rojo arriba: la forma se rompió; amarillo abajo: el rival la castigó. Pincha la línea para saltar; toca una ficha para ver su nombre.</span>
+      </div>
+      <ChuletaTeclas
+        teclas={[
+          ["Espacio", "ver / pausa"],
+          ["← →", "5 s atrás / adelante"],
+          ["N", "siguiente castigada"],
+        ]}
+      />
     </div>
   );
 }

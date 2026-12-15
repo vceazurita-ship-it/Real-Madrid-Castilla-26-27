@@ -13,6 +13,9 @@
 | - Pantalla completa · la tarjeta sola, con el gráfico a todo el alto.
 | - Vídeo por jornadas · sólo si la tarjeta lleva un selector de jornada
 |   (lib/export/video-jornadas.ts).
+| - Sencillo (15/12/2026) · el mismo dato en barras o dispersión muy
+|   sencillas, en lámina blanca para los jugadores, con su PNG HD
+|   (components/ui/VistaSencilla.tsx, datos de lib/export/vista-sencilla.ts).
 |
 | En el móvil no hay ratón: salen al tocar la tarjeta y se van a los 6 s.
 |
@@ -21,7 +24,10 @@
 */
 
 import { useEffect, useRef, useState } from "react";
-import { Download, Expand, Film, X } from "lucide-react";
+import { BarChart3, Download, Expand, Film, X } from "lucide-react";
+
+import { VistaSencilla } from "@/components/ui/VistaSencilla";
+import { datosSencillos, type DatosSencillos } from "@/lib/export/vista-sencilla";
 
 import { descargaZona, esCaja, fondoDe } from "@/lib/export/elige-zona";
 import { selectorDeJornadas, videoJornadas, type SelectorJornadas } from "@/lib/export/video-jornadas";
@@ -69,9 +75,12 @@ type Vista = { zona: HTMLElement; jornadas: SelectorJornadas | null; x: number; 
 export function HerramientasGrafico() {
   const [vista, setVista] = useState<Vista | null>(null);
   const [enPantalla, setEnPantalla] = useState<HTMLElement | null>(null);
+  const [sencilla, setSencilla] = useState<{ zona: HTMLElement; datos: DatosSencillos | null } | null>(null);
   const barra = useRef<HTMLDivElement | null>(null);
   const actual = useRef<HTMLElement | null>(null);
   const salida = useRef<number>(0);
+  /* Dónde estaba el ratón o el dedo: de una tarjeta con varios gráficos, «Sencillo» coge el de debajo. */
+  const puntero = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     let pendiente = 0;
@@ -106,6 +115,7 @@ export function HerramientasGrafico() {
         return;
       }
       const zona = tarjetaDe(document.elementFromPoint(ultimo.x, ultimo.y));
+      if (zona) puntero.current = { x: ultimo.x, y: ultimo.y };
       if (zona === actual.current && zona) {
         coloca(zona);
         return;
@@ -200,6 +210,7 @@ export function HerramientasGrafico() {
     setEnPantalla(zona);
   };
 
+  if (sencilla) return <VistaSencilla datos={sencilla.datos} zona={sencilla.zona} cierra={() => setSencilla(null)} />;
   if (!vista || enPantalla) return null;
 
   const boton = "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold text-white/85 transition hover:bg-white/15 hover:text-white";
@@ -216,6 +227,20 @@ export function HerramientasGrafico() {
         <Download className="h-3.5 w-3.5 text-[#C8A96B]" aria-hidden />
         <span className="hidden sm:inline">PNG HD</span>
         <span className="sr-only sm:hidden">Descargar en PNG HD</span>
+      </button>
+      <button
+        type="button"
+        className={boton}
+        title="Verlo como barras o dispersión muy sencillas (para los jugadores), con su PNG HD"
+        onClick={() => {
+          const zona = vista.zona;
+          setVista(null);
+          setSencilla({ zona, datos: datosSencillos(zona, puntero.current) });
+        }}
+      >
+        <BarChart3 className="h-3.5 w-3.5 text-[#C8A96B]" aria-hidden />
+        <span className="hidden sm:inline">Sencillo</span>
+        <span className="sr-only sm:hidden">Vista sencilla</span>
       </button>
       <button type="button" className={boton} title="Ver en pantalla completa" onClick={() => void pantallaCompleta(vista.zona)}>
         <Expand className="h-3.5 w-3.5 text-[#C8A96B]" aria-hidden />

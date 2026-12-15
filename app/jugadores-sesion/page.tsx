@@ -84,11 +84,9 @@ import {
   colocaEnEstructura,
   colocaEnPunto,
   conPortero,
-  estructuraPara,
   guardaHuecos,
   gruposDeEstructuras,
   intercambia,
-  jugadoresDe,
   lineasDe,
   normalizaEstructura,
   parejasDe,
@@ -98,6 +96,7 @@ import {
   type Hueco,
   type Punto,
 } from "@/lib/sesion-equipos/estructura";
+import { conEstructurasPreferidas, masUsadas, usoDeEstructuras, type UsoEstructura } from "@/lib/sesion-equipos/estructuras-usadas";
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
 import { cambiosDe, creaCambio, guardaVistaCambio, quitaCambio, vistaCambio, type Fase } from "@/lib/sesion-equipos/cambio";
 import { apodo, capturaLienzos, pdfDeLienzos } from "@/lib/export/lienzos";
@@ -896,6 +895,7 @@ function EstructuraEquipo({
   sobre,
   grande,
   mias,
+  usadas = [],
   onToca,
   onArrastra,
   onEstructura,
@@ -924,6 +924,8 @@ function EstructuraEquipo({
   grande: boolean;
   /** Las estructuras creadas por el cuerpo técnico. */
   mias: string[];
+  /** Las más usadas con los jugadores que tiene este equipo (15/12/2026), de más a menos. */
+  usadas?: UsoEstructura[];
   onToca: (hueco: number, huecos: Hueco[]) => void;
   onArrastra: (jugador: JugadorSesion, e: ReactPointerEvent) => void;
   onEstructura: (estructura: string) => void;
@@ -950,11 +952,15 @@ function EstructuraEquipo({
   | todos los dibujos…»; «Crear la mía…» sigue al final.
   */
   const [verTodos, setVerTodos] = useState(false);
-  const cuadran = ESTRUCTURAS.filter((e) => e.jugadores === jugadores.length);
+  /* 15/12/2026: cuadran por sus huecos DE CAMPO (los porteros van aparte): con 10, los de diez huecos. */
+  const cuadran = ESTRUCTURAS.filter((e) => huecosDeCampo(e.valor) === todosDeCampo);
   const soloLosQueCuadran = !verTodos && cuadran.length > 0;
-  const grupos = soloLosQueCuadran ? [{ rotulo: `Para ${jugadores.length} (los que tiene)`, opciones: cuadran }] : gruposDeEstructuras(jugadores.length);
-  const miasVisibles = soloLosQueCuadran ? mias.filter((m) => m === actual || jugadoresDe(m) === jugadores.length) : mias;
-  const enLista = grupos.some((g) => g.opciones.some((e) => e.valor === actual)) || mias.includes(actual);
+  const grupos = soloLosQueCuadran ? [{ rotulo: `Para ${todosDeCampo} (los que tiene)`, opciones: cuadran }] : gruposDeEstructuras(todosDeCampo);
+  const miasVisibles = soloLosQueCuadran ? mias.filter((m) => m === actual || huecosDeCampo(m) === todosDeCampo) : mias;
+  /* Las que más usáis con este número de jugadores (lo guardado), arriba del todo. */
+  const usadasAqui = usadas.filter((u) => !mias.includes(u.estructura)).slice(0, 4);
+  const enUsadas = new Set(usadasAqui.map((u) => u.estructura));
+  const enLista = grupos.some((g) => g.opciones.some((e) => e.valor === actual)) || mias.includes(actual) || enUsadas.has(actual);
   const conocida = ESTRUCTURAS.some((e) => e.valor === actual);
   const tocado = Boolean(equipo.orden?.length || equipo.posiciones?.some(Boolean));
   const esMia = mias.includes(actual);
@@ -1003,11 +1009,20 @@ function EstructuraEquipo({
             </option>
           )}
           {/* 27/11/2026 (jueces): «★ 1-2-3-1 (7)» salía para un equipo de 10. Con la lista corta, sólo las mías que cuadran (y la de ahora); el número dice para cuántos es. */}
+          {usadasAqui.length > 0 && (
+            <optgroup label={`Las que más usáis con ${todosDeCampo}`} className="bg-[#11161C]">
+              {usadasAqui.map((u) => (
+                <option key={`uso-${u.estructura}`} value={u.estructura} className="bg-[#11161C]">
+                  {u.estructura} · {u.veces} {u.veces === 1 ? "vez" : "veces"}
+                </option>
+              ))}
+            </optgroup>
+          )}
           {miasVisibles.length > 0 && (
             <optgroup label="Mis estructuras" className="bg-[#11161C]">
               {miasVisibles.map((m) => (
                 <option key={`mia-${m}`} value={m} className="bg-[#11161C]">
-                  ★ {m} · para {jugadoresDe(m)}
+                  ★ {m} · para {huecosDeCampo(m)}
                 </option>
               ))}
             </optgroup>
@@ -1015,7 +1030,7 @@ function EstructuraEquipo({
           {grupos.map((g) => (
             <optgroup key={g.rotulo} label={g.rotulo} className="bg-[#11161C]">
               {g.opciones
-                .filter((e) => !mias.includes(e.valor))
+                .filter((e) => !mias.includes(e.valor) && !enUsadas.has(e.valor))
                 .map((e) => (
                   <option key={e.valor} value={e.valor} className="bg-[#11161C]">
                     {e.rotulo}
@@ -1845,8 +1860,27 @@ export default function JugadoresSesionPage() {
   /* «Campo grande»: menos campos por fila y cada uno más grande, para colocar con calma. */
   const [campoGrande, setCampoGrande] = useState(false);
 
+  /*
+  | 15/12/2026 (el analista: «que se puedan usar las opciones de propuesta o
+  | de número de equipos a la vez que se ven los campogramas y los
+  | jugadores»): cuando los ajustes de la tarea se van por arriba al bajar a
+  | los equipos, una barra fija con lo de siempre se queda encima de ellos.
+  */
+  const [ajustesEl, setAjustesEl] = useState<HTMLDivElement | null>(null);
+  const [ajustesFuera, setAjustesFuera] = useState(false);
+  useEffect(() => {
+    if (!ajustesEl || typeof IntersectionObserver === "undefined") return;
+    /* La cabecera (con la navegación de la sección) mide lo que diga NavSeccion en --alto-cabecera. */
+    const alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--alto-cabecera")) || 100;
+    const io = new IntersectionObserver(([e]) => setAjustesFuera(!e.isIntersecting && e.boundingClientRect.top < alto + 20), { rootMargin: `-${Math.round(alto)}px 0px 0px 0px` });
+    io.observe(ajustesEl);
+    return () => io.disconnect();
+  }, [ajustesEl]);
+
   /* Las estructuras creadas por el cuerpo técnico: viajan en el documento, las ve todo el mundo. */
   const misEstructuras = useMemo(() => almacen.estructuras ?? [], [almacen.estructuras]);
+  /* 15/12/2026: cuántas veces se ha usado cada dibujo con cada número de jugadores (todo lo guardado). */
+  const usoEstructuras = useMemo(() => usoDeEstructuras(almacen), [almacen]);
 
   const arrastrado = useRef<string | null>(null);
 
@@ -3304,7 +3338,7 @@ export default function JugadoresSesionPage() {
     if (!sesion) return { tarea: t, lineas: [] as LineaExplicada[], aviso: undefined as string | undefined };
 
     const esperaWyscout = necesitaWyscout && !datosWyscout;
-    const propuesta = proponeConCriterio(t, sesion.jugadores, {
+    const cruda = proponeConCriterio(t, sesion.jugadores, {
       criterio: esperaWyscout ? "lineas" : criterio,
       puestoDe,
       vecesComodin,
@@ -3314,6 +3348,9 @@ export default function JugadoresSesionPage() {
       parejas: datosWyscout?.parejas,
       rasgos: datosWyscout?.rasgos,
     });
+
+    /* 15/12/2026: con estructura, cada equipo recibe el dibujo que más usáis con los jugadores que le tocan (el que ya cuadra, o el del mismo equipo de antes, se queda). */
+    const propuesta = { ...cruda, tarea: conEstructurasPreferidas(cruda.tarea, usoEstructuras, t) };
 
     return esperaWyscout
       ? { ...propuesta, aviso: filasWyscout ? "Wyscout no tiene filas del Castilla para esta sesión: reparto por líneas." : "Los datos de Wyscout aún están llegando: reparto por líneas. Pulsa otra vez en unos segundos." }
@@ -4470,6 +4507,7 @@ export default function JugadoresSesionPage() {
 
                     {/* --- configuración de la tarea --- */}
                     <div
+                      ref={setAjustesEl}
                       className={`flex min-w-0 flex-wrap items-end gap-x-5 gap-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 max-md:p-3 ${
                         ajustesMovil ? "" : "max-md:[&>*:not(.js-acciones)]:hidden"
                       }`}
@@ -4561,7 +4599,7 @@ export default function JugadoresSesionPage() {
                           ariaLabel="Número de equipos"
                           value={String(tarea.equipos.length)}
                           options={["1", "2", "3", "4", "5", "6"].map((n) => ({ key: n, label: n }))}
-                          onChange={(n) => cambiaTarea((t) => conEquipos(t, Number(n)))}
+                          onChange={(n) => cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, Number(n)), usoEstructuras, t))}
                         />
                       </div>
 
@@ -4577,18 +4615,10 @@ export default function JugadoresSesionPage() {
                             { key: "estructura", label: "Con estructura" },
                           ]}
                           onChange={(v) =>
-                            cambiaTarea((t) => ({
-                              ...t,
-                              conEstructura: v === "estructura",
-                              /* Al encenderla, cada equipo sin dibujo recibe el que pega con los que tiene. */
-                              equipos:
-                                v === "estructura"
-                                  ? t.equipos.map((e) => ({
-                                      ...e,
-                                      estructura: e.estructura || estructuraPara(Object.values(t.sitio).filter((d) => d === e.id).length || 7),
-                                    }))
-                                  : t.equipos,
-                            }))
+                            cambiaTarea((t) =>
+                              /* Al encenderla, cada equipo sin dibujo recibe el que más usáis con los que tiene (15/12/2026). */
+                              conEstructurasPreferidas({ ...t, conEstructura: v === "estructura" }, usoEstructuras, t),
+                            )
                           }
                         />
                       </div>
@@ -5210,6 +5240,70 @@ export default function JugadoresSesionPage() {
                       </div>
                     )}
 
+                    {/* --- la barra fija (15/12/2026): con los ajustes fuera de la vista, lo de siempre encima de los equipos.
+                        Alto cero y la barra por encima: al salir no empuja los campos (nada de saltos al bajar). --- */}
+                    <div style={{ top: "var(--alto-cabecera, 97px)" }} className="sticky z-20 -mb-4 h-0">
+                      {ajustesFuera && (
+                        <div
+                          className="js-barra-fija absolute inset-x-0 top-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/12 bg-[#11161C] px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
+                          role="toolbar"
+                          aria-label="Ajustes rápidos de la tarea"
+                        >
+                          <span className="min-w-0 max-w-[16rem] truncate text-[13px] font-semibold text-white" title={tarea.nombre}>
+                            {tarea.nombre || `Tarea ${activa + 1}`}
+                          </span>
+                          <span className="text-[11px] tabular-nums text-white/55">
+                            {enTarea} en la tarea
+                            {reparto.sinSitio.length ? <span className="text-amber-300/90"> · {reparto.sinSitio.length} sin colocar</span> : null}
+                          </span>
+                          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5" role="group" aria-label="Número de equipos">
+                              <span className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">Equipos</span>
+                              {[1, 2, 3, 4, 5, 6].map((n) => (
+                                <button
+                                  key={n}
+                                  type="button"
+                                  aria-pressed={tarea.equipos.length === n}
+                                  onClick={() => cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, n), usoEstructuras, t))}
+                                  className={`h-8 min-w-8 rounded-lg px-1.5 text-[13px] font-bold tabular-nums transition max-md:h-10 max-md:min-w-10 ${tarea.equipos.length === n ? "bg-[#C8A96B] text-[#0B0F14]" : "text-white/70 hover:bg-white/[0.08]"}`}
+                                >
+                                  {n}
+                                </button>
+                              ))}
+                            </span>
+                            <button
+                              type="button"
+                              aria-pressed={Boolean(tarea.conEstructura)}
+                              onClick={() => cambiaTarea((t) => conEstructurasPreferidas({ ...t, conEstructura: !t.conEstructura }, usoEstructuras, t))}
+                              title="Cada equipo con su dibujo (el que más usáis con los jugadores que tiene) o sólo los equipos"
+                              className={`h-9 rounded-xl border px-2.5 text-[12px] font-semibold transition max-md:h-10 ${tarea.conEstructura ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/12 text-white/70 hover:border-white/25"}`}
+                            >
+                              Con estructura
+                            </button>
+                            {tarea.conEstructura && (
+                              <button
+                                type="button"
+                                aria-pressed={campoGrande}
+                                onClick={() => setCampoGrande((v) => !v)}
+                                className={`h-9 rounded-xl border px-2.5 text-[12px] font-semibold transition max-md:hidden ${campoGrande ? "border-white/40 bg-white/10 text-white" : "border-white/12 text-white/70 hover:border-white/25"}`}
+                              >
+                                Campo grande
+                              </button>
+                            )}
+                            <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer" />
+                            {enTarea > 0 && reparto.sinSitio.length > 0 && (
+                              <Button icon={Wand2} onClick={() => cambiaTarea((t) => completaReparto(t, sesion.jugadores, opcionesReparto))} title="Coloca a los que faltan en el equipo más corto, sin mover a los demás">
+                                Completar
+                              </Button>
+                            )}
+                            <Button tone="primary" icon={Shuffle} onClick={propon} title={`${rotuloCriterio(criterio)}: una propuesta distinta cada vez (P)`}>
+                              {enTarea > 0 ? "Otra propuesta" : "Proponer equipos"}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     {/* --- equipos --- */}
                     {/* 16/11/2026 (jueces): el criterio del reparto, en la cabecera de los equipos y no sólo en el validador plegado. */}
                     {enTarea > 0 && (
@@ -5299,6 +5393,7 @@ export default function JugadoresSesionPage() {
                               sobre={sobre}
                               grande={campoGrande}
                               mias={misEstructuras}
+                              usadas={masUsadas(usoEstructuras, (reparto.porEquipo[equipo.id] ?? []).filter((j) => puestoDe(j) !== "POR").length)}
                               onGuardaMia={guardaMia}
                               onBorraMia={borraMia}
                               otrosEquipos={tarea.equipos.filter((x) => x.id !== equipo.id).map((x) => ({ id: x.id, nombre: x.nombre, color: x.color }))}

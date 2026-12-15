@@ -12,11 +12,11 @@
 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Film, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Copy, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { SelectorPartido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
-import { AMARILLO, CurvaTV, Destello, PortadaTV, VideoEsclavo, useSincronia, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
+import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
@@ -71,31 +71,41 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
   const doc = docs[0] ?? null;
   const [i, setI] = useState(0);
   if (!conGoles.length) return <p className="text-white/60">Ningún partido con GPS procesado tiene goles todavía.</p>;
+  const goles = doc?.goles ?? [];
   return (
-    <div className="space-y-5">
-      <SelectorPartido partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival} (${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0})`} />
+    <div className="space-y-4">
+      {/* 15/12/2026 (expertos): partido y gol en una sola franja, para que el reproductor suba. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <SelectorPartido partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival} (${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0})`} />
+        {goles.length > 0 && <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />}
+        {goles.map((g, k) => (
+          <button key={k} type="button" onClick={() => setI(k)} className={`rounded-full border px-3 py-1 text-left text-sm ${i === k ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
+            <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${g.aFavor ? "bg-emerald-400" : "bg-red-400"}`} />
+            <b className="tabular-nums">{g.minuto + 1}′</b> {g.autor || "—"}
+          </button>
+        ))}
+      </div>
       {cargando && !doc ? (
         <p className="text-white/60">Leyendo los goles…</p>
       ) : !doc?.goles?.length ? (
         <p className="text-white/60">Este partido aún no tiene los goles preparados: se crean la próxima vez que se procese en el Condicional.</p>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {doc.goles.map((g, k) => (
-              <button key={k} type="button" onClick={() => setI(k)} className={`rounded-xl border px-3 py-2 text-left text-sm ${i === k ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
-                <span className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${g.aFavor ? "bg-emerald-400" : "bg-red-400"}`} />
-                <b className="tabular-nums">{g.minuto + 1}′</b> · {g.aFavor ? "a favor" : "en contra"} · {g.autor || "—"}
-              </button>
-            ))}
-          </div>
-          <Explicador key={`${partido}-${i}`} doc={doc} g={doc.goles[Math.min(i, doc.goles.length - 1)]} fecha={meta?.fecha ?? doc.fecha} />
-        </>
+        <Explicador key={`${partido}-${i}`} doc={doc} g={doc.goles[Math.min(i, doc.goles.length - 1)]} fecha={meta?.fecha ?? doc.fecha} otroGol={(d) => setI((k) => Math.max(0, Math.min(doc.goles.length - 1, k + d)))} />
       )}
     </div>
   );
 }
 
-function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string }) {
+function enMedio(ps: (Punto | null)[], f: number): Punto | null {
+  const a = ps[Math.floor(f)];
+  const b = ps[Math.ceil(f)];
+  if (!a) return b ?? null;
+  if (!b) return a;
+  const k = f - Math.floor(f);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: string; otroGol: (d: number) => void }) {
   /* 13/12/2026: «Para entrenar», sólo con «Qué entrenar» encendido en Ajustes. */
   const verEntrenar = useTextosEntrenar();
   const ex = useMemo(() => {
@@ -105,54 +115,43 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
   const pos = useMemo(() => Object.fromEntries(Object.entries(g.pos).map(([k, t]) => [k, decodifica(t)])), [g]);
   const balonEvs = useMemo(() => g.balon.filter((e) => e[1] != null && e[2] != null).map((e) => ({ s: e[0], x: e[1]!, y: e[2]! })), [g]);
   const dur = (g.pasos - 1) / doc.hz;
-  const [t, setT] = useState(Math.max(0, g.segundo - g.ini - 15));
+  const tInicio = Math.max(0, g.segundo - g.ini - 15);
   const [juega, setJuega] = useState(false);
   const [lento, setLento] = useState(false);
   const [voz, setVoz] = useState(true);
   const [vistaJugador, setVistaJugador] = useState(false);
   const [hablando, setHablando] = useState(false);
+  const [sel, setSel] = useState<string | null>(null);
   const dicha = useRef(new Set<number>());
   /* La frase que suena ahora: el onend de una cancelada no reanuda el reloj. */
   const sonando = useRef<SpeechSynthesisUtterance | null>(null);
   const notaDe = useMemo(() => new Map(ex.notas.map((n) => [n.k, n])), [ex]);
-  /* 15/12/2026: el vídeo de Opta, siguiendo al relato (se para mientras habla la voz). */
+
+  /*
+  | 15/12/2026 (2.ª vuelta, «a trompicones»): un solo reloj (useRelojSala).
+  | Con vídeo manda el vídeo; sin él, un reloj continuo. La voz PARA el reloj
+  | y el vídeo sin saltar, y al acabar la frase sigue desde el mismo sitio.
+  */
   const fuente = useVideoDeLaParte(doc.partido, g.parte);
-  const [fallo, setFallo] = useState(false);
-  const conVideo = fuente.listo && Boolean(fuente.url) && !fallo;
   const [vista, setVista] = useState<"ambos" | "video" | "2d">("ambos");
   const [ajuste, cambiaAjuste] = useSincronia();
   const [sonido, setSonido] = useState(false);
-  const jg = useMemo(() => jugadaDelGol(g), [g]);
-  const gx = g.aFavor ? 100 : 0;
-  /* Metros del balón a la portería que se ataca, a lo largo de la ventana. */
-  const aPorteria = useMemo(() => {
-    const ps: [number, number][] = [];
-    for (let k = 0; k <= 160; k++) {
-      const s = (dur * k) / 160;
-      const b = balonEn(balonEvs, s);
-      if (b) ps.push([s, Math.hypot((gx - b[0]) * 1.05, (50 - b[1]) * 0.68)]);
-    }
-    return ps;
-  }, [balonEvs, dur, gx]);
-  const autorDoc = Object.values(doc.jugadores).find((j) => g.autor && j.nombre && (j.nombre === g.autor || j.nombre.endsWith(g.autor.split(" ").slice(-1)[0])));
+  const reloj = useRelojSala({
+    fuente,
+    usarVideo: vista !== "2d",
+    desde: g.ini,
+    hasta: g.ini + dur,
+    inicio: g.ini + tInicio,
+    ajuste,
+    ritmo: lento ? 0.4 : 1,
+    sonido,
+    marcha: juega && !hablando,
+    onFin: () => setJuega(false),
+  });
+  const { enganchaVideo } = reloj;
+  const t = reloj.t - g.ini;
   const frase = [...ex.frases].reverse().find((f) => f.t <= t + 0.01) ?? null;
-
-  /* Reproduce; con voz, se para en cada frase hasta que la acaba (modo explicación). */
-  useEffect(() => {
-    if (!juega || hablando) return;
-    const paso = 1 / doc.hz;
-    const id = window.setInterval(() => {
-      setT((v) => {
-        const nv = v + paso;
-        if (nv >= dur) {
-          setJuega(false);
-          return dur;
-        }
-        return nv;
-      });
-    }, (1000 / doc.hz) * (lento ? 2.5 : 1));
-    return () => window.clearInterval(id);
-  }, [juega, hablando, lento, dur, doc.hz]);
+  const ifrase = frase ? ex.frases.indexOf(frase) : -1;
 
   useEffect(() => {
     if (!juega || !voz || !frase || dicha.current.has(frase.t) || typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -172,7 +171,7 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
     const id = window.setTimeout(() => setHablando(true), 0);
-    /* 15/12/2026: si el navegador no avisa del final (sin voz en español), se sigue igual. */
+    /* Si el navegador no avisa del final (sin voz en español), se sigue igual. */
     const tope = window.setTimeout(() => {
       if (sonando.current === u) setHablando(false);
     }, 1500 + frase.texto.length * 85);
@@ -184,26 +183,47 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
-  /* Al volver atrás con la barra, las frases de después se pueden volver a decir. */
+  /* Al volver atrás, las frases de después se pueden volver a decir. */
   useEffect(() => {
     for (const k of [...dicha.current]) if (k > t + 0.01) dicha.current.delete(k);
   }, [t]);
 
-  const reinicia = () => {
+  const callaYVe = (s: number, arranca = false) => {
     window.speechSynthesis?.cancel();
-    dicha.current.clear();
+    sonando.current = null;
     setHablando(false);
-    setT(Math.max(0, g.segundo - g.ini - 15));
-    setJuega(true);
+    reloj.salta(g.ini + Math.max(0, Math.min(dur, s)));
+    setJuega(arranca);
   };
-  const n = Math.round(t * doc.hz);
-  /* La punta de velocidad de los nuestros (GPS) hasta este momento. */
-  let punta: { k: string; v: number } | null = null;
-  for (const [k, vs] of Object.entries(g.vel)) for (let j = 0; j <= n && j < vs.length; j++) if (vs[j] != null && (!punta || vs[j]! > punta.v)) punta = { k, v: vs[j]! };
-  const enMarcha = juega && !hablando;
-  const claveDestello = [ex.claves.pase, ex.claves.remate, ex.claves.perdida].filter((e): e is NonNullable<typeof e> => e != null).find((e) => t >= e[0] && t - e[0] < 0.9);
-  const verVideo = conVideo && vista !== "2d";
-  const ver2d = !conVideo || vista !== "video";
+  const reinicia = () => {
+    dicha.current.clear();
+    callaYVe(tInicio, true);
+  };
+  const alterna = () => {
+    if (juega) {
+      window.speechSynthesis?.cancel();
+      sonando.current = null;
+      setHablando(false);
+      setJuega(false);
+    } else if (t >= dur - 0.05) reinicia();
+    else setJuega(true);
+  };
+  useTeclasSala({
+    Espacio: alterna,
+    ArrowRight: () => ex.frases[ifrase + 1] && callaYVe(ex.frases[ifrase + 1].t, juega),
+    ArrowLeft: () => {
+      const atras = frase && t - frase.t > 1.2 ? frase : ex.frases[Math.max(0, ifrase - 1)];
+      if (atras) callaYVe(atras.t, juega);
+    },
+    r: reinicia,
+    l: () => setLento((v) => !v),
+    v: () => setVoz((v) => !v),
+    j: () => otroGol(-1),
+    k: () => otroGol(1),
+  });
+
+  const n = Math.max(0, Math.min(g.pasos - 1, t * doc.hz));
+  const ni = Math.round(n);
   const b = balonEn(balonEvs, t);
   const hechos = g.balon.filter((e) => e[0] <= t && e[1] != null && e[2] != null);
   const relato = ex.frases.map((f) => f.texto).join(" ");
@@ -216,123 +236,211 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
     }
   };
 
+  const jg = useMemo(() => jugadaDelGol(g), [g]);
+  const gx = g.aFavor ? 100 : 0;
+  const aPorteria = useMemo(() => {
+    const ps: [number, number][] = [];
+    for (let k = 0; k <= 160; k++) {
+      const s2 = (dur * k) / 160;
+      const bb = balonEn(balonEvs, s2);
+      if (bb) ps.push([g.ini + s2, Math.hypot((gx - bb[0]) * 1.05, (50 - bb[1]) * 0.68)]);
+    }
+    return ps;
+  }, [balonEvs, dur, gx, g.ini]);
+  const autorDoc = Object.values(doc.jugadores).find((j) => g.autor && j.nombre && (j.nombre === g.autor || j.nombre.endsWith(g.autor.split(" ").slice(-1)[0])));
+  let punta: { k: string; v: number } | null = null;
+  for (const [k, vs] of Object.entries(g.vel)) for (let j = 0; j <= ni && j < vs.length; j++) if (vs[j] != null && (!punta || vs[j]! > punta.v)) punta = { k, v: vs[j]! };
+  const claveDestello = [ex.claves.pase, ex.claves.remate, ex.claves.perdida].filter((e): e is NonNullable<typeof e> => e != null).find((e) => t >= e[0] && t - e[0] < 0.9);
+  const verVideo = reloj.conVideo && vista !== "2d";
+  const ver2d = !reloj.conVideo || vista !== "video";
+  const enCurso = juega && !hablando;
+
+  const campo2d = (
+    <div className="relative overflow-hidden">
+      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`}>
+        {/* Lo que ya pasó con el balón: pases con flecha, remates hacia la portería. */}
+        {hechos.map((e, k) => {
+          const nos = e[4] === 1;
+          const col = nos ? "#7FB3F0" : "#FF8A8A";
+          const x1 = sx(e[1]!);
+          const y1 = sy(e[2]!);
+          const tiro = /Goal|AttemptSaved|Miss|Post/.test(e[3]);
+          const fx = tiro ? (g.aFavor ? 100 : 0) : e[6];
+          const fy = tiro ? 50 : e[7];
+          const reciente = t - e[0] < 3;
+          return (
+            <g key={k} opacity={reciente ? 1 : 0.45}>
+              {fx != null && fy != null && (e[3] === "Pass" || tiro) && (
+                <>
+                  <line x1={x1} y1={y1} x2={sx(fx)} y2={sy(fy)} stroke={col} strokeWidth={tiro ? 5 : 3} strokeDasharray={tiro ? undefined : "10 6"} />
+                  <path d={flecha(x1, y1, sx(fx), sy(fy), tiro ? 5 : 3)} fill={col} />
+                </>
+              )}
+              <circle cx={x1} cy={y1} r={6} fill={col} />
+              {reciente && (
+                <text x={x1 + 10} y={y1 - 10} fontSize={18} fontWeight={800} fill={col}>
+                  {tipoEs(e[3])}
+                  {e[4] === 2 && e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : ""}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {/* Los nuestros: estela de 2 s, color de su nota; el elegido, con aro y nombre. */}
+        {Object.entries(pos).map(([k, ps]) => {
+          const p = enMedio(ps, n);
+          if (!p) return null;
+          const estela: Punto[] = [];
+          for (let j = Math.max(0, ni - 2 * doc.hz); j <= ni; j++) if (ps[j]) estela.push(ps[j]!);
+          estela.push(p);
+          const nt = notaDe.get(k);
+          const col = nt ? COLOR_ETQ[nt.etiqueta] : "rgba(244,241,234,0.55)";
+          const J = doc.jugadores[k];
+          const v = g.vel[k]?.[ni];
+          const marcado = sel === k;
+          return (
+            <g key={k} opacity={sel && !marcado ? 0.45 : 1} onClick={() => setSel((x) => (x === k ? null : k))} style={{ cursor: "pointer" }}>
+              {estela.length > 1 && <polyline points={estela.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke={col} strokeOpacity={marcado ? 0.8 : 0.35} strokeWidth={marcado ? 6 : 4} strokeLinecap="round" />}
+              <circle cx={sx(p[0])} cy={sy(p[1])} r={marcado ? 20 : 16} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={sx(p[0])} y={sy(p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
+                {J?.dorsal ?? ""}
+              </text>
+              {(nt || marcado) && (
+                <text x={sx(p[0])} y={sy(p[1]) - 24} textAnchor="middle" fontSize={15} fontWeight={700} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={marcado ? 4 : 0} paintOrder="stroke">
+                  {J?.nombre.split(" ").slice(-1)[0]}
+                  {v != null && v > 19.8 ? ` · ${Math.round(v)} km/h` : ""}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {b && <circle cx={sx(b[0])} cy={sy(b[1])} r={9} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
+      </Cesped>
+      {frase && !verVideo && (
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-xl bg-black/70 px-4 py-2.5 text-center text-[15px] font-semibold leading-snug text-white backdrop-blur sm:text-lg">{frase.texto}</div>
+      )}
+      {!verVideo && claveDestello && <Destello key={`d2-${claveDestello[0]}`} />}
+    </div>
+  );
+
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="space-y-3">
+    <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-3">
         <div className="siempre-oscuro overflow-hidden rounded-2xl" style={{ background: "#05080B", color: "#FFFFFF" }}>
-          {verVideo && (
-            <div className="relative aspect-video w-full">
-              <VideoEsclavo fuente={fuente} s={g.ini + t} enMarcha={enMarcha} ritmo={lento ? 0.4 : 1} sonido={sonido} ajuste={ajuste} onFallo={() => setFallo(true)} />
-              {/* El rótulo de abajo: minuto, gol y autor. */}
-              <div className="pointer-events-none absolute left-[3%] top-[78%] flex max-w-[94%] items-stretch overflow-hidden rounded-md" style={{ background: "rgba(5,8,11,.85)" }}>
-                <span className="fuente-club grid place-items-center px-2.5 text-lg font-black sm:text-3xl" style={{ background: g.aFavor ? AMARILLO : "#FF5A5A", color: "#0B0F14" }}>
-                  {g.minuto + 1}′
-                </span>
-                <span className="min-w-0 px-3 py-1">
-                  <span className="block text-[9px] font-bold uppercase tracking-[0.25em] sm:text-[11px]" style={{ color: AMARILLO }}>
-                    Gol explicado · {g.aFavor ? "a favor" : "en contra"} · vs {doc.rival}
+          {/* Vídeo y 2D lado a lado (experto de fútbol: «nunca se ven a la vez»); en el móvil, uno debajo del otro. */}
+          <div className={verVideo && ver2d ? "grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center" : ""}>
+            {verVideo && (
+              <div className="relative aspect-video w-full">
+                <video ref={enganchaVideo} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-contain" onClick={alterna} />
+                <div className="pointer-events-none absolute left-[3%] top-[76%] flex max-w-[94%] items-stretch overflow-hidden rounded-md" style={{ background: "rgba(5,8,11,.85)" }}>
+                  <span className="fuente-club grid place-items-center px-2.5 text-lg font-black sm:text-2xl" style={{ background: g.aFavor ? AMARILLO : "#FF5A5A", color: "#0B0F14" }}>
+                    {g.minuto + 1}′
                   </span>
-                  <span className="fuente-club block truncate text-sm font-bold uppercase sm:text-2xl">{g.autor || "—"}</span>
-                </span>
+                  <span className="min-w-0 px-3 py-1">
+                    <span className="block text-[9px] font-bold uppercase tracking-[0.25em] sm:text-[10px]" style={{ color: AMARILLO }}>
+                      Gol explicado · {g.aFavor ? "a favor" : "en contra"} · vs {doc.rival}
+                    </span>
+                    <span className="fuente-club block truncate text-sm font-bold uppercase sm:text-xl">{g.autor || "—"}</span>
+                  </span>
+                </div>
+                {frase && (
+                  <div className="pointer-events-none absolute inset-x-3 top-3 rounded-xl bg-black/70 px-3 py-1.5 text-center text-xs font-semibold leading-snug text-white sm:text-base">{frase.texto}</div>
+                )}
+                {jg && t < tInicio + 2.6 && enCurso && (
+                  <PortadaTV
+                    key={reloj.vuelta}
+                    antetitulo={`Gol explicado · ${g.aFavor ? "a favor" : "en contra"} · ${g.minuto + 1}′ · vs ${doc.rival}`}
+                    dorsal={autorDoc?.dorsal != null ? String(autorDoc.dorsal) : "⚽"}
+                    nombre={g.autor || "Gol"}
+                    cifras={[
+                      ["xG", g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—"],
+                      ["segundos", jg ? `${Math.round(jg.segundos)} s` : "—"],
+                      ["pases", jg ? String(jg.pases) : "—"],
+                    ]}
+                  />
+                )}
+                {claveDestello && <Destello key={`d-${claveDestello[0]}`} />}
+                {!fuente.listo && <div className="absolute inset-0 grid place-items-center text-sm text-white/60">Buscando el vídeo de Opta…</div>}
               </div>
-              {frase && vista === "video" && (
-                <div className="pointer-events-none absolute inset-x-4 top-4 rounded-xl bg-black/70 px-4 py-2 text-center text-sm font-semibold leading-snug text-white sm:text-lg">{frase.texto}</div>
-              )}
-              {jg && t < Math.max(0, g.segundo - g.ini - 15) + 2.6 && enMarcha && (
-                <PortadaTV
-                  antetitulo={`Gol explicado · ${g.aFavor ? "a favor" : "en contra"} · ${g.minuto + 1}′ · vs ${doc.rival}`}
-                  dorsal={autorDoc?.dorsal != null ? String(autorDoc.dorsal) : "⚽"}
-                  nombre={g.autor || "Gol"}
-                  cifras={[
-                    ["xG", g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—"],
-                    ["segundos", `${Math.round(jg.segundos)} s`],
-                    ["pases", String(jg.pases)],
-                  ]}
-                />
-              )}
-              {claveDestello && <Destello key={`d-${claveDestello[0]}`} />}
-            </div>
-          )}
-          {ver2d && (
-        <div className="relative overflow-hidden">
-          <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`}>
-            {/* Lo que ya pasó con el balón: pases con flecha, remates hacia la portería. */}
-            {hechos.map((e, k) => {
-              const nos = e[4] === 1;
-              const col = nos ? "#7FB3F0" : "#FF8A8A";
-              const x1 = sx(e[1]!);
-              const y1 = sy(e[2]!);
-              const tiro = /Goal|AttemptSaved|Miss|Post/.test(e[3]);
-              const fx = tiro ? (g.aFavor ? 100 : 0) : e[6];
-              const fy = tiro ? 50 : e[7];
-              const reciente = t - e[0] < 3;
-              return (
-                <g key={k} opacity={reciente ? 1 : 0.45}>
-                  {fx != null && fy != null && (e[3] === "Pass" || tiro) && (
-                    <>
-                      <line x1={x1} y1={y1} x2={sx(fx)} y2={sy(fy)} stroke={col} strokeWidth={tiro ? 5 : 3} strokeDasharray={tiro ? undefined : "10 6"} />
-                      <path d={flecha(x1, y1, sx(fx), sy(fy), tiro ? 5 : 3)} fill={col} />
-                    </>
-                  )}
-                  <circle cx={x1} cy={y1} r={6} fill={col} />
-                  {reciente && (
-                    <text x={x1 + 10} y={y1 - 10} fontSize={18} fontWeight={800} fill={col}>
-                      {tipoEs(e[3])}{e[4] === 2 && e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : ""}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-            {/* Los nuestros: estela de 2 s y color de su nota. */}
-            {Object.entries(pos).map(([k, ps]) => {
-              const p = ps[n];
-              if (!p) return null;
-              const estela: Punto[] = [];
-              for (let j = Math.max(0, n - 2 * doc.hz); j <= n; j++) if (ps[j]) estela.push(ps[j]!);
-              const nt = notaDe.get(k);
-              const col = nt ? COLOR_ETQ[nt.etiqueta] : "rgba(244,241,234,0.55)";
-              const J = doc.jugadores[k];
-              const v = g.vel[k]?.[n];
-              return (
-                <g key={k}>
-                  {estela.length > 1 && <polyline points={estela.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke={col} strokeOpacity={0.35} strokeWidth={4} strokeLinecap="round" />}
-                  <circle cx={sx(p[0])} cy={sy(p[1])} r={16} fill={col} stroke="#0B0F14" strokeWidth={2.5} />
-                  <text x={sx(p[0])} y={sy(p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
-                    {J?.dorsal ?? ""}
-                  </text>
-                  {nt && (
-                    <text x={sx(p[0])} y={sy(p[1]) - 22} textAnchor="middle" fontSize={15} fontWeight={700} fill={col}>
-                      {J?.nombre.split(" ").slice(-1)[0]}{v != null && v > 19.8 ? ` · ${Math.round(v)} km/h` : ""}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-            {b && <circle cx={sx(b[0])} cy={sy(b[1])} r={9} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
-          </Cesped>
-          {frase && (
-            <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-xl bg-black/70 px-4 py-2.5 text-center text-[15px] font-semibold leading-snug text-white backdrop-blur sm:text-lg">
-              {frase.texto}
-            </div>
-          )}
-          {!verVideo && claveDestello && <Destello key={`d2-${claveDestello[0]}`} />}
-        </div>
-          )}
+            )}
+            {ver2d && campo2d}
+          </div>
+          {/* Una sola barra de mandos. */}
+          <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+            <button type="button" aria-label={juega ? "Pausa" : "Reproducir"} onClick={alterna} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold" style={{ background: AMARILLO, color: "#0B0F14" }}>
+              {juega ? <Pause size={16} /> : <Play size={16} />} {juega ? (hablando ? "Hablando…" : "Pausa") : "Ver"}
+            </button>
+            <button type="button" onClick={reinicia} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/85 hover:bg-white/10">
+              <RotateCcw size={14} /> Desde el principio
+            </button>
+            <button type="button" onClick={() => setLento((v) => !v)} className={`rounded-full border px-3 py-1.5 text-sm ${lento ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/75"}`}>
+              Cámara lenta
+            </button>
+            <button type="button" onClick={() => setVoz((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/80 hover:bg-white/10" title="La voz del relato: para el vídeo en cada frase">
+              {voz ? <Volume2 size={14} /> : <VolumeX size={14} />} {voz ? "Con voz" : "Sin voz"}
+            </button>
+            {reloj.conVideo && (
+              <span className="inline-flex overflow-hidden rounded-full border border-white/15 text-xs">
+                {(
+                  [
+                    ["ambos", "Vídeo + 2D"],
+                    ["video", "Vídeo"],
+                    ["2d", "2D"],
+                  ] as const
+                ).map(([v, tx]) => (
+                  <button key={v} type="button" onClick={() => setVista(v)} className={`px-2.5 py-1.5 ${vista === v ? "bg-white/15 text-white" : "text-white/60"}`}>
+                    {tx}
+                  </button>
+                ))}
+              </span>
+            )}
+            <span className="ml-auto font-mono text-sm tabular-nums text-white/70">
+              {Math.floor(reloj.t / 60)}:{String(Math.floor(reloj.t % 60)).padStart(2, "0")}
+            </span>
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-full border border-white/15 px-2.5 py-1.5 text-sm text-white/75" aria-label="Más opciones">
+                ⋯
+              </summary>
+              <div className="absolute right-0 z-20 mt-2 w-72 space-y-2 rounded-xl border border-white/15 p-3 text-xs text-white/75" style={{ background: "#0B0F14" }}>
+                {reloj.conVideo && (
+                  <>
+                    <button type="button" onClick={() => setSonido((v) => !v)} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1">
+                      {sonido ? <Volume2 size={13} /> : <VolumeX size={13} />} Sonido del vídeo
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      Sincronía
+                      <button type="button" aria-label="Rótulos antes" onClick={() => cambiaAjuste(-0.5)} className="rounded-full border border-white/15 px-2">
+                        −
+                      </button>
+                      <span className="tabular-nums">
+                        {ajuste > 0 ? "+" : ""}
+                        {ajuste.toFixed(1).replace(".", ",")} s
+                      </span>
+                      <button type="button" aria-label="Rótulos después" onClick={() => cambiaAjuste(0.5)} className="rounded-full border border-white/15 px-2">
+                        +
+                      </button>
+                    </div>
+                    <p>Si el 2D y el vídeo no van a la par, ajusta la sincronía (se recuerda en este aparato).</p>
+                  </>
+                )}
+                {!reloj.conVideo && fuente.listo && <p>Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h).</p>}
+                <VideoOpta evento={{ partido: doc.partido, fecha, parte: g.parte, segundo: g.segundo }} etiqueta="Abrir en Opta" descripcion={`Gol del ${g.minuto + 1}′`} />
+              </div>
+            </details>
+          </div>
+          {/* La curva hace de barra: se pincha para saltar; los rayas son las frases. */}
           <CurvaTV
             titulo={`Metros del balón a la portería ${g.aFavor ? "rival" : "nuestra"}`}
             valor={(() => {
-              const a = aPorteria.reduce((x, p) => (p[0] <= t ? p : x), aPorteria[0]);
+              const a = aPorteria.reduce((x, q) => (q[0] <= reloj.t ? q : x), aPorteria[0]);
               return a ? `${Math.round(a[1])} m` : "—";
             })()}
             puntos={aPorteria}
-            t={t}
-            desde={0}
-            hasta={dur}
-            marcas={ex.frases.map((f) => ({ t: f.t, color: "rgba(255,255,255,.6)" }))}
-            salta={(s) => {
-              setT(Math.max(0, Math.min(dur, s)));
-              setJuega(false);
-            }}
+            t={reloj.t}
+            desde={g.ini}
+            hasta={g.ini + dur}
+            marcas={ex.frases.map((f) => ({ t: g.ini + f.t, color: "rgba(255,255,255,.6)" }))}
+            salta={(s2) => callaYVe(s2 - g.ini, false)}
             etiqueta="Distancia del balón a la portería en los 20 s del gol"
             invertida
           />
@@ -353,100 +461,69 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
               </div>
             ))}
           </div>
+          <ChuletaTeclas
+            teclas={[
+              ["Espacio", "ver / pausa"],
+              ["← →", "frase anterior / siguiente"],
+              ["J K", "gol anterior / siguiente"],
+              ["R", "desde el principio"],
+              ["L", "cámara lenta"],
+              ["V", "voz"],
+            ]}
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-label={juega ? "Pausa" : "Reproducir"} onClick={() => { if (juega) window.speechSynthesis?.cancel(); setHablando(false); setJuega((v) => !v); }} className="rounded-full bg-[#C8A96B] p-2.5 text-[#0B0F14]">
-            {juega ? <Pause size={18} /> : <Play size={18} />}
-          </button>
-          <button type="button" onClick={reinicia} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/80 hover:bg-white/10">
-            <RotateCcw size={14} /> Desde el principio
-          </button>
-          <button type="button" onClick={() => setVoz((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/80 hover:bg-white/10">
-            {voz ? <Volume2 size={14} /> : <VolumeX size={14} />} {voz ? "Con voz" : "Sin voz"}
-          </button>
-          <button type="button" onClick={() => setLento((v) => !v)} className={`rounded-full border px-3 py-1.5 text-sm ${lento ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/70"}`}>
-            Cámara lenta
-          </button>
-          <span className="ml-2 font-mono text-sm tabular-nums text-white/70">
-            {Math.floor((g.ini + t) / 60)}:{String(Math.floor((g.ini + t) % 60)).padStart(2, "0")}
-          </span>
-          <VideoOpta evento={{ partido: doc.partido, fecha, parte: g.parte, segundo: g.segundo }} etiqueta="Abrir en Opta" descripcion={`Gol del ${g.minuto + 1}′`} />
-        </div>
-        {conVideo ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Film size={15} className="text-white/55" aria-hidden />
-            {(
-              [
-                ["ambos", "Vídeo y 2D"],
-                ["video", "Sólo vídeo"],
-                ["2d", "Sólo 2D"],
-              ] as const
-            ).map(([v, tx]) => (
-              <button key={v} type="button" onClick={() => setVista(v)} className={`rounded-full border px-3 py-1 ${vista === v ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/65"}`}>
-                {tx}
-              </button>
-            ))}
-            <button type="button" onClick={() => setSonido((v) => !v)} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-white/75">
-              {sonido ? <Volume2 size={14} /> : <VolumeX size={14} />} Sonido del vídeo
-            </button>
-            <span className="ml-auto inline-flex items-center gap-1 text-xs text-white/60">
-              Sincronía
-              <button type="button" aria-label="Rótulos antes" onClick={() => cambiaAjuste(-0.5)} className="rounded-full border border-white/15 px-2">
-                −
-              </button>
-              <span className="tabular-nums">{ajuste > 0 ? "+" : ""}{ajuste.toFixed(1).replace(".", ",")} s</span>
-              <button type="button" aria-label="Rótulos después" onClick={() => cambiaAjuste(0.5)} className="rounded-full border border-white/15 px-2">
-                +
-              </button>
-            </span>
-          </div>
-        ) : (
-          fuente.listo && <p className="text-xs text-white/50">Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): sólo el 2D.</p>
-        )}
-        <input type="range" min={0} max={dur} step={1 / doc.hz} value={t} onChange={(e) => { setT(Number(e.target.value)); setJuega(false); }} className="w-full accent-[#C8A96B]" aria-label="Momento de la jugada" />
-        <div className="flex flex-wrap gap-1.5">
+        {/* Las frases: la que suena, encendida; se pincha para ir. */}
+        <ol className="flex flex-wrap gap-1.5">
           {ex.frases.map((f, k) => (
-            <button key={k} type="button" onClick={() => { setT(f.t); setJuega(false); }} className={`rounded-full border px-2.5 py-0.5 text-xs ${frase === f ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/60"}`}>
-              {k + 1}. {f.texto.split(/[.:,]/)[0].slice(0, 38)}
-            </button>
+            <li key={k}>
+              <button type="button" onClick={() => callaYVe(f.t, juega)} className={`rounded-full border px-2.5 py-0.5 text-xs ${frase === f ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/60"}`}>
+                {k + 1}. {f.texto.split(/[.:,]/)[0].slice(0, 38)}
+              </button>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
 
-      <aside className="space-y-3">
+      <aside className="min-w-0 space-y-3">
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-white/60">{g.aFavor ? "Protagonistas" : "Responsabilidades"}</h3>
-            <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60">
+            <label className="ml-auto flex items-center gap-1.5 rounded-full border border-white/15 px-2 py-0.5 text-xs text-white/70">
               <input type="checkbox" checked={vistaJugador} onChange={(e) => setVistaJugador(e.target.checked)} className="accent-[#C8A96B]" />
               Vista jugador
             </label>
           </div>
           {!ex.notas.length && <p className="mt-2 text-sm text-white/55">Ninguno de los nuestros con GPS pasó a menos de 25 m del balón en los 15 s previos.</p>}
-          <ul className="mt-3 space-y-2.5">
-            {ex.notas.map((x) => (
-              <li key={x.k} className="rounded-xl border border-white/10 p-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold">{x.nombre}</span>
-                  <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${x.etiqueta === "correcto" ? "bg-white/10 text-white/80" : ""}`} style={x.etiqueta === "correcto" ? undefined : { background: `${COLOR_ETQ[x.etiqueta]}22`, color: x.etiqueta === "clave" ? "#A88540" : "#E5484D" }}>
-                    {vistaJugador ? TEXTO_ETQ[x.etiqueta] : `${x.nota} · ${TEXTO_ETQ[x.etiqueta]}`}
-                  </span>
-                </div>
-                {x.motivos.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-xs text-white/65">
-                    {x.motivos.map((m, k) => (
-                      <li key={k}>
-                        <span className={m.d > 0 ? "text-emerald-300" : m.d < 0 ? "text-red-300" : "text-white/50"}>{vistaJugador ? (m.d > 0 ? "+" : m.d < 0 ? "−" : "·") : m.d > 0 ? `+${m.d}` : m.d < 0 ? `${m.d}` : "0"}</span> {m.t}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
+          <ul className="mt-3 space-y-2">
+            {/* Los mejorables primero (experto de comunicación); al tocar uno, se resalta en el 2D. */}
+            {[...ex.notas]
+              .sort((a, b2) => (a.etiqueta === "mejorable" ? 0 : a.etiqueta === "clave" ? 1 : 2) - (b2.etiqueta === "mejorable" ? 0 : b2.etiqueta === "clave" ? 1 : 2) || a.nota - b2.nota)
+              .map((x) => (
+                <li key={x.k}>
+                  <button type="button" onClick={() => setSel((v) => (v === x.k ? null : x.k))} className={`w-full rounded-xl border p-2.5 text-left ${sel === x.k ? "border-[#C8A96B]/70 bg-[#C8A96B]/10" : "border-white/10 hover:border-white/25"}`}>
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold">{x.nombre}</span>
+                      <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${x.etiqueta === "correcto" ? "bg-white/10 text-white/80" : ""}`} style={x.etiqueta === "correcto" ? undefined : { background: `${COLOR_ETQ[x.etiqueta]}22`, color: x.etiqueta === "clave" ? "#A88540" : "#E5484D" }}>
+                        {vistaJugador ? TEXTO_ETQ[x.etiqueta] : `${x.nota} · ${TEXTO_ETQ[x.etiqueta]}`}
+                      </span>
+                    </span>
+                    {x.motivos.length > 0 && (
+                      <span className="mt-1 block space-y-0.5 text-xs text-white/65">
+                        {x.motivos.map((m, k) => (
+                          <span key={k} className="block">
+                            <span className={m.d > 0 ? "text-emerald-300" : m.d < 0 ? "text-red-300" : "text-white/50"}>{vistaJugador ? (m.d > 0 ? "+" : m.d < 0 ? "−" : "·") : m.d > 0 ? `+${m.d}` : m.d < 0 ? `${m.d}` : "0"}</span> {m.t}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
           </ul>
-          <p className="mt-3 text-[11px] leading-snug text-white/45">
-            {g.aFavor ? "A favor: quién intervino con balón y cuántos vigilaban atrás." : "Se parte de 6 (de 0 a 10). Sólo cuentan los que pasaron a menos de 25 m del balón en los 15 s previos. Reglas del experto de fútbol; el GPS se equivoca unos 4 m, así que las distancias cortas son orientativas. La nota es interna: en «vista jugador», sólo clave, correcto o mejorable."}
-          </p>
+          <details className="mt-3 text-[11px] leading-snug text-white/45">
+            <summary className="cursor-pointer">Cómo se puntúa</summary>
+            <p className="mt-1">{g.aFavor ? "A favor: quién intervino con balón y cuántos vigilaban atrás." : "Se parte de 6 (de 0 a 10). Sólo cuentan los que pasaron a menos de 25 m del balón en los 15 s previos. Reglas del experto de fútbol; el GPS se equivoca unos 4 m, así que las distancias cortas son orientativas. La nota es interna: en «vista jugador», sólo clave, correcto o mejorable."}</p>
+          </details>
         </div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-2">
@@ -455,7 +532,14 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
               <Copy size={12} /> Copiar
             </button>
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-white/80">{relato}</p>
+          {/* La frase que suena, encendida. */}
+          <p className="mt-2 text-sm leading-relaxed text-white/60">
+            {ex.frases.map((f, k) => (
+              <span key={k} className={frase === f ? "rounded bg-[#C8A96B]/20 text-white" : ""}>
+                {f.texto}{" "}
+              </span>
+            ))}
+          </p>
           <p className="mt-2 text-[11px] text-white/45">La voz es la del navegador, de borrador; para el vestuario, mejor la del entrenador.</p>
         </div>
       </aside>

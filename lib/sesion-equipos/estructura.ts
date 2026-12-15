@@ -64,23 +64,30 @@ export const ESTRUCTURAS: { valor: string; rotulo: string; jugadores: number; po
  * Los dibujos agrupados para el desplegable: primero los que encajan con los
  * jugadores que tiene el equipo, luego por tamaño (de once a los reducidos) y
  * al final los que van sin portero.
+ *
+ * 15/12/2026: por sus huecos DE CAMPO. Los porteros van aparte desde el
+ * 16/11/2026, así que un equipo de 10 son 10 de campo: «Para 10» da los de
+ * diez huecos (1-4-2-3-1, 1-4-3-3…), no los de 10 con el portero (1-4-3-2,
+ * nueve huecos, que dejaban el contador en rojo). Lo guardado lo confirma:
+ * con 10, el 1-4-2-3-1 42 veces.
  */
 export function gruposDeEstructuras(jugadores: number) {
+  const campo = (e: (typeof ESTRUCTURAS)[number]) => e.jugadores - (e.portero ? 1 : 0);
   const conPor = ESTRUCTURAS.filter((e) => e.portero);
   const sinPor = ESTRUCTURAS.filter((e) => !e.portero);
-  const tamanos = [...new Set(conPor.map((e) => e.jugadores))].sort((a, b) => b - a);
+  const tamanos = [...new Set(conPor.map(campo))].sort((a, b) => b - a);
 
   const grupos: { rotulo: string; opciones: typeof ESTRUCTURAS }[] = [];
 
-  const encajan = ESTRUCTURAS.filter((e) => e.jugadores === jugadores);
+  const encajan = ESTRUCTURAS.filter((e) => campo(e) === jugadores);
   if (jugadores > 0 && encajan.length) grupos.push({ rotulo: `Para ${jugadores} (los que tiene)`, opciones: encajan });
 
   for (const n of tamanos) {
     if (n === jugadores) continue;
-    grupos.push({ rotulo: `${n} jugadores`, opciones: conPor.filter((e) => e.jugadores === n) });
+    grupos.push({ rotulo: `Para ${n} de campo`, opciones: conPor.filter((e) => campo(e) === n) });
   }
 
-  grupos.push({ rotulo: "Sin portero", opciones: sinPor.filter((e) => e.jugadores !== jugadores) });
+  grupos.push({ rotulo: "Sin portero", opciones: sinPor.filter((e) => campo(e) !== jugadores) });
 
   return grupos.filter((g) => g.opciones.length);
 }

@@ -22,6 +22,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { chipInk } from "@/lib/theme";
+import { declara } from "@/lib/export/vista-sencilla";
 import { EscudoPunto, ladoEscudo, useEscudos } from "@/components/data/graficas";
 import { InterruptorNombres, useEscudosVisibles } from "@/components/data/visual/InterruptorNombres";
 import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
@@ -201,7 +202,7 @@ export function MapaDosEjes({
   const propios = puntos.filter((p) => p.propio);
 
   return (
-    <div ref={caja} className="space-y-2">
+    <div ref={caja} className="space-y-2" data-grafico-datos={declara({ columnas: [ejeX, ejeY], filas: puntos.map((p) => ({ nombre: p.nombre, valores: [Math.round(p.x), Math.round(p.y)] })) })}>
       <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} equipos={sonEquipos && mandoEquipos} {...(sonEquipos && modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
       <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe-alto mx-auto h-auto w-full max-w-[860px]" role="img" aria-label={`${ejeY} frente a ${ejeX}`} onMouseLeave={() => setEncima(null)}>
         <polygon points={`${px(umbral - 100)},${py(100)} ${px(100)},${py(100)} ${px(100)},${py(umbral - 100)}`} fill={acento} fillOpacity={0.14} />

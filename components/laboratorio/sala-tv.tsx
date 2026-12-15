@@ -15,7 +15,7 @@
 |   en un hito y la curva que va sumando con el cursor del vídeo.
 */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { traeOpta } from "@/lib/opta";
 
@@ -41,8 +41,12 @@ export type Partes = {
 export type FuenteVideo = { listo: boolean; url: string | null; desde: number };
 
 /** El HLS de esa parte, leído una vez con la forma de useRemoteDoc (efecto con bandera). */
+const SIN_FUENTE: FuenteVideo = { listo: false, url: null, desde: 0 };
 export function useVideoDeLaParte(partido: string, parte: number): FuenteVideo {
-  const [estado, setEstado] = useState<FuenteVideo>({
+  /* Con su clave: al cambiar de parte no se sirve un instante el vídeo de la anterior. */
+  const clave = `${partido}-${parte}`;
+  const [estado, setEstado] = useState<FuenteVideo & { clave: string }>({
+    clave: "",
     listo: false,
     url: null,
     desde: 0,
@@ -57,19 +61,28 @@ export function useVideoDeLaParte(partido: string, parte: number): FuenteVideo {
           Boolean(v?.url) && (!v?.caduca || v.caduca > Date.now() + 60_000);
         if (vivo)
           setEstado({
+            clave: `${partido}-${parte}`,
             listo: true,
             url: vigente ? v!.url : null,
             desde: v?.desde ?? (parte === 2 ? 45 * 60 : 0),
           });
       })
       .catch(() => {
-        if (vivo) setEstado({ listo: true, url: null, desde: 0 });
+        if (vivo)
+          setEstado({
+            clave: `${partido}-${parte}`,
+            listo: true,
+            url: null,
+            desde: 0,
+          });
       });
     return () => {
       vivo = false;
     };
   }, [partido, parte]);
-  return estado;
+  return estado.clave === clave
+    ? { listo: estado.listo, url: estado.url, desde: estado.desde }
+    : SIN_FUENTE;
 }
 
 /** El desfase Opta ↔ vídeo, recordado en el aparato (el mismo en las tres pantallas). */
@@ -100,115 +113,339 @@ export function useSincronia(): [number, (d: number) => void] {
   return [ajuste, cambia];
 }
 
-/**
- * El vídeo de Opta siguiendo un reloj de fuera. `s` = segundo de partido que
- * toca; `enMarcha` lo reproduce a `ritmo` (×0,4 a ×4; más rápido, se queda
- * parado y salta al soltar). Devuelve null si no hay vídeo vigente.
- */
-export function VideoEsclavo({
+/*
+| EL RELOJ DE LA SALA (15/12/2026, 2.ª vuelta: «se ve a trompicones»).
+| El experto de vídeo: un solo reloj maestro. Con vídeo manda el vídeo (su
+| currentTime, leído en cada fotograma); sin él, un reloj continuo con el
+| tiempo real del navegador (nunca un setInterval a 5 Hz). Pausar (la voz
+| de Gol explicado, la tecla espacio) para el vídeo SIN saltar; sólo se salta
+| cuando lo pide el usuario (barra, hito, «otra vez»). A más de ×4 el vídeo
+| no da abasto: el reloj corre solo y el vídeo se coloca al parar.
+*/
+export type RelojSala = {
+  /** Segundo de partido ahora mismo (se publica a ~30 por segundo). */
+  t: number;
+  enMarcha: boolean;
+  setEnMarcha: (v: boolean | ((x: boolean) => boolean)) => void;
+  /** Salta a un segundo de partido (y sigue como estaba, o arranca si `arranca`). */
+  salta: (s: number, arranca?: boolean) => void;
+  /** El <video> se engancha con esta función (ref de callback). */
+  enganchaVideo: (el: HTMLVideoElement | null) => void;
+  /** Hay vídeo vigente y no ha fallado. */
+  conVideo: boolean;
+  fallo: boolean;
+  /** Cuántas veces se ha vuelto al principio (para reanimar la portada). */
+  vuelta: number;
+  otraVez: () => void;
+  acabada: boolean;
+};
+
+export function useRelojSala({
   fuente,
-  s,
-  enMarcha,
+  usarVideo = true,
+  desde,
+  hasta,
+  ajuste,
   ritmo = 1,
   sonido = false,
-  ajuste,
-  className = "absolute inset-0 h-full w-full object-contain",
-  onFallo,
+  arrancaSolo = true,
+  inicio,
+  marcha,
+  onFin,
 }: {
   fuente: FuenteVideo;
-  s: number;
-  enMarcha: boolean;
+  /** false: el vídeo no se pinta (vista sólo 2D) y manda el reloj propio. */
+  usarVideo?: boolean;
+  desde: number;
+  hasta: number;
+  ajuste: number;
   ritmo?: number;
   sonido?: boolean;
-  ajuste: number;
-  className?: string;
-  onFallo?: () => void;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const sRef = useRef(s);
-  const ajusteRef = useRef(ajuste);
-  const falloRef = useRef(onFallo);
-  /* Lo último que pidió el reloj, para cuando el vídeo acabe de cargar. */
+  arrancaSolo?: boolean;
+  /** Dónde empieza (por defecto, `desde`). */
+  inicio?: number;
+  /** Si se da, la marcha la manda quien llama (p. ej. parada mientras habla la voz). */
+  marcha?: boolean;
+  /** Al llegar al final con la marcha de fuera. */
+  onFin?: () => void;
+}): RelojSala {
+  /* El <video>, en una ref; `montado` cuenta cuándo cambia para volver a cargar. */
+  const elRef = useRef<HTMLVideoElement | null>(null);
+  const [montado, setMontado] = useState(0);
+  const enganchaVideo = useCallback((v: HTMLVideoElement | null) => {
+    if (elRef.current === v) return;
+    elRef.current = v;
+    setMontado((x) => x + 1);
+  }, []);
+  const [t, setT] = useState(inicio ?? desde);
+  const [enMarchaPropia, setEnMarcha] = useState(arrancaSolo);
+  const enMarcha = marcha ?? enMarchaPropia;
+  const [fallo, setFallo] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
+  const tRef = useRef(inicio ?? desde);
+  const salto = useRef<number | null>(null);
+  const listo = useRef(false);
+  const conVideo = usarVideo && fuente.listo && Boolean(fuente.url) && !fallo;
+  /* Lo que el bucle necesita sin reiniciarse. */
+  /* Esperando al vídeo (aún se busca o aún carga): el reloj no corre, para que los rótulos no se adelanten. */
+  const esperaVideo =
+    usarVideo && !fallo && (!fuente.listo || Boolean(fuente.url));
+  const vivoRef = useRef({
+    enMarcha,
+    ritmo,
+    ajuste,
+    desde,
+    hasta,
+    conVideo,
+    esperaVideo,
+    fuenteDesde: fuente.desde,
+    onFin,
+  });
   useEffect(() => {
-    sRef.current = s;
-    ajusteRef.current = ajuste;
-    falloRef.current = onFallo;
+    vivoRef.current = {
+      enMarcha,
+      ritmo,
+      ajuste,
+      desde,
+      hasta,
+      conVideo,
+      esperaVideo,
+      fuenteDesde: fuente.desde,
+      onFin,
+    };
   });
 
+  /* Cargar el HLS cuando el <video> está montado. */
   useEffect(() => {
-    const v = ref.current;
-    if (!v || !fuente.url) return;
+    const el = elRef.current;
+    if (!el || !conVideo || !fuente.url) return;
     let vivo = true;
+    listo.current = false;
     let hls: { destroy: () => void } | null = null;
+    let nativo: (() => void) | null = null;
+    const inicio = () =>
+      Math.max(0, tRef.current - fuente.desde + vivoRef.current.ajuste);
     const alListo = () => {
-      v.currentTime = Math.max(
-        0,
-        sRef.current - fuente.desde + ajusteRef.current,
-      );
-      v.muted = true;
+      el.currentTime = inicio();
+      el.muted = true;
+      listo.current = true;
     };
     (async () => {
-      /* 15/12/2026: hls.js si el navegador puede (el HLS nativo de Chrome falló con
-         una parte); el nativo, sólo donde no hay MSE (Safari del iPhone). */
+      /* hls.js si el navegador puede (el HLS nativo de Chrome falló con una parte); el nativo, sólo sin MSE (iPhone). */
       const { default: Hls } = await import("hls.js");
       if (!vivo) return;
       if (!Hls.isSupported()) {
-        if (v.canPlayType("application/vnd.apple.mpegurl")) {
-          v.src = fuente.url!;
-          v.addEventListener("loadedmetadata", alListo, { once: true });
-        } else falloRef.current?.();
+        if (el.canPlayType("application/vnd.apple.mpegurl")) {
+          el.src = fuente.url!;
+          nativo = alListo;
+          el.addEventListener("loadedmetadata", alListo, { once: true });
+        } else setFallo(true);
         return;
       }
-      const h = new Hls({
-        startPosition: Math.max(
-          0,
-          sRef.current - fuente.desde + ajusteRef.current,
-        ),
-      });
+      const h = new Hls({ startPosition: inicio(), maxBufferLength: 20 });
       hls = h;
       h.on(Hls.Events.ERROR, (_e, d) => {
-        if (d.fatal && vivo) falloRef.current?.();
+        if (d.fatal && vivo) setFallo(true);
       });
       h.loadSource(fuente.url!);
-      h.attachMedia(v);
+      h.attachMedia(el);
       h.on(Hls.Events.MANIFEST_PARSED, alListo);
     })();
+    const error = () => {
+      if (vivo) setFallo(true);
+    };
+    el.addEventListener("error", error);
     return () => {
       vivo = false;
+      listo.current = false;
+      el.removeEventListener("error", error);
+      if (nativo) el.removeEventListener("loadedmetadata", nativo);
       hls?.destroy();
     };
-  }, [fuente.url, fuente.desde]);
-
-  /* Sigue al reloj: con margen al reproducir (no saltar a cada paso), exacto parado. */
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || v.readyState < 1) return;
-    const rapido = ritmo > 4;
-    const corre = enMarcha && !rapido;
-    const objetivo = Math.max(0, s - fuente.desde + ajuste);
-    const margen = corre ? 0.8 : 0.12;
-    if (!(enMarcha && rapido) && Math.abs(v.currentTime - objetivo) > margen)
-      v.currentTime = objetivo;
-    v.playbackRate = clamp(ritmo, 0.25, 4);
-    if (corre && v.paused) void v.play().catch(() => {});
-    if (!corre && !v.paused) v.pause();
-  }, [s, enMarcha, ritmo, ajuste, fuente.desde]);
+  }, [montado, conVideo, fuente.url, fuente.desde]);
 
   useEffect(() => {
-    if (ref.current) ref.current.muted = !sonido;
-  }, [sonido]);
+    const el = elRef.current;
+    if (el) el.muted = !sonido;
+  }, [montado, sonido]);
 
-  if (!fuente.url) return null;
+  /* El bucle: un único requestAnimationFrame para toda la vida de la sala. */
+  useEffect(() => {
+    let id = 0;
+    let previo: number | null = null;
+    let publicado = 0;
+    let ultimoT = NaN;
+    let ritmoPuesto = NaN;
+    let eraLento = false;
+    let finAvisado = false;
+    const paso = (ahora: number) => {
+      const V = vivoRef.current;
+      const dt = previo == null ? 0 : Math.min(0.25, (ahora - previo) / 1000);
+      previo = ahora;
+      const lento = V.ritmo > 4;
+      const v = V.conVideo && listo.current ? elRef.current : null;
+      if (salto.current != null) {
+        tRef.current = Math.min(V.hasta, Math.max(V.desde, salto.current));
+        salto.current = null;
+        if (v)
+          v.currentTime = Math.max(0, tRef.current - V.fuenteDesde + V.ajuste);
+      }
+      /* De más de ×4 a ritmo normal: el vídeo se había quedado atrás; se le pone donde va el reloj y ese fotograma no se lee. */
+      let recienColocado = false;
+      if (v && !lento && eraLento) {
+        v.currentTime = Math.max(0, tRef.current - V.fuenteDesde + V.ajuste);
+        recienColocado = true;
+      }
+      eraLento = lento;
+      if (v && !lento) {
+        if (ritmoPuesto !== V.ritmo) {
+          v.playbackRate = Math.min(4, Math.max(0.25, V.ritmo));
+          ritmoPuesto = V.ritmo;
+        }
+        if (V.enMarcha && v.paused && v.readyState >= 2)
+          void v.play().catch(() => {});
+        if (!V.enMarcha && !v.paused) v.pause();
+        /* El vídeo manda; mientras busca, el reloj se queda donde estaba. */
+        if (!recienColocado && !v.seeking && v.readyState >= 2) {
+          const s = v.currentTime + V.fuenteDesde - V.ajuste;
+          if (s >= V.desde - 2) tRef.current = s;
+        }
+      } else if (V.esperaVideo && !listo.current && !lento) {
+        /* El vídeo aún no está: quieto. */
+      } else {
+        if (v && !v.paused) v.pause();
+        if (V.enMarcha) tRef.current += dt * V.ritmo;
+        /* A más de ×4, el vídeo espera y se coloca al parar. */
+        if (
+          v &&
+          !V.enMarcha &&
+          Math.abs(v.currentTime - (tRef.current - V.fuenteDesde + V.ajuste)) >
+            0.3
+        )
+          v.currentTime = Math.max(0, tRef.current - V.fuenteDesde + V.ajuste);
+      }
+      if (tRef.current >= V.hasta) {
+        tRef.current = V.hasta;
+        /* Una sola vez por llegada al final (con la marcha de fuera, el padre tarda un render en pararla). */
+        if (V.enMarcha && !finAvisado) {
+          finAvisado = true;
+          setEnMarcha(false);
+          V.onFin?.();
+        }
+      } else finAvisado = false;
+      /* Publicar a ~30 por segundo (y siempre que cambie estando parado). */
+      if (ahora - publicado > 33 && tRef.current !== ultimoT) {
+        publicado = ahora;
+        ultimoT = tRef.current;
+        setT(tRef.current);
+      }
+      id = requestAnimationFrame(paso);
+    };
+    id = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const salta = (s: number, arranca?: boolean) => {
+    salto.current = s;
+    if (arranca) setEnMarcha(true);
+  };
+  const otraVez = () => {
+    salto.current = desde;
+    setVuelta((n) => n + 1);
+    setEnMarcha(true);
+  };
+  const acabada = t >= hasta - 0.05;
+  return {
+    t,
+    enMarcha,
+    setEnMarcha: (x) => {
+      /* Acabada, «ver» vuelve a empezar. */
+      const nuevo = typeof x === "function" ? x(enMarcha) : x;
+      if (nuevo && tRef.current >= hasta - 0.05) {
+        salto.current = desde;
+        setVuelta((n) => n + 1);
+      }
+      setEnMarcha(nuevo);
+    },
+    salta,
+    enganchaVideo,
+    conVideo,
+    fallo,
+    vuelta,
+    otraVez,
+    acabada,
+  };
+}
+
+/** Atajos de teclado de la sala (fuera de los campos de texto). */
+export function useTeclasSala(
+  mapa: Record<string, (e: KeyboardEvent) => void>,
+) {
+  const ref = useRef(mapa);
+  useEffect(() => {
+    ref.current = mapa;
+  });
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const d = e.target as HTMLElement | null;
+      if (
+        d &&
+        (d.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(d.tagName))
+      )
+        return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      /* Espacio sobre un botón con foco ya lo pulsa el navegador: no hacer las dos cosas. */
+      if (e.key === " " && d && d !== document.body && d.closest("button, a, [role=button], summary")) return;
+      const k =
+        e.key === " "
+          ? "Espacio"
+          : e.key.length === 1
+            ? e.key.toLowerCase()
+            : e.key;
+      const h = ref.current[k];
+      if (h) {
+        e.preventDefault();
+        h(e);
+      }
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, []);
+}
+
+/** La chuleta de teclas, pequeña, debajo del reproductor. */
+export function ChuletaTeclas({ teclas }: { teclas: [string, string][] }) {
   return (
-    <video
-      ref={ref}
-      playsInline
-      muted
-      preload="auto"
-      className={className}
-      onError={() => falloRef.current?.()}
-    />
+    <p
+      className="hidden flex-wrap gap-x-3 gap-y-1 px-3 pb-2 text-[11px] sm:flex"
+      style={{ color: "rgba(255,255,255,.45)" }}
+    >
+      {teclas.map(([k, q]) => (
+        <span key={k}>
+          <kbd
+            className="rounded border px-1 font-mono text-[10px]"
+            style={{ borderColor: "rgba(255,255,255,.25)" }}
+          >
+            {k}
+          </kbd>{" "}
+          {q}
+        </span>
+      ))}
+    </p>
   );
+}
+
+/** La posición a mitad de dos muestras (2D fluido aunque las posiciones vayan a 2 o 5 por segundo). */
+export function enMedio(
+  ps: ([number, number] | null)[],
+  f: number,
+): [number, number] | null {
+  const a = ps[Math.floor(f)];
+  const b = ps[Math.ceil(f)];
+  if (!a) return b ?? null;
+  if (!b) return a;
+  const k = f - Math.floor(f);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
 
 /** El borde que brilla un instante (se monta con una `key` nueva en cada hito). */
