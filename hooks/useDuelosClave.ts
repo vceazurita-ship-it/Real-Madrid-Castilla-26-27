@@ -18,6 +18,12 @@ import type { FilaJugador } from "@/lib/data-analisis/leer";
 import type { RatingsSeason } from "@/lib/ratings/types";
 import { puestoEnPalabras } from "@/lib/posiciones";
 
+/* El mismo apellido que /duelos (app/duelos/page.tsx). */
+const apellido = (nombre: string) => {
+  const t = nombre.trim().split(/\s+/);
+  return t.length > 1 ? t.slice(1).join(" ") : nombre;
+};
+
 /*
 |--------------------------------------------------------------------------
 | LOS DUELOS CLAVE DEL PARTIDO (23/10/2026)
@@ -58,6 +64,9 @@ export type DueloClave = {
   consigna: string;
   /** Los nuestros del hueco sin minutos en Wyscout (no entran en la media), con su nombre corto. */
   sinMinutosNuestros: string[];
+  /** 15/12/2026 (jueces): los nuestros como los nombra /duelos («Joan y Mario Rivas») y su minutaje («Joan 1085′ y Mario Rivas 1027′ frente a Collado 574′ (Wyscout)»). */
+  quienes?: string;
+  minutaje?: string;
 };
 
 export type DuelosClave = {
@@ -211,6 +220,8 @@ export function useDuelosClaveConEstado(equipo: string) {
             conBalon: d.conBalon ?? null,
             sinBalon: d.sinBalon ?? null,
             consigna: consignaDelDuelo(d, sentidoDeLaConsigna(d)),
+            quienes: d.nuestros.map((j) => j.corto ?? apellido(j.nombre)).join(" y "),
+            minutaje: `${d.nuestros.map((j) => `${j.corto ?? apellido(j.nombre)} ${j.minutos}′`).join(" y ")} frente a ${d.suyos.map((j) => `${j.corto ?? apellido(j.nombre)} ${j.minutos}′`).join(" y ")} (Wyscout)`,
             /* Los nuestros llevan ficha de la plantilla; los suyos, no. */
             sinMinutosNuestros: (d.sinMinutos ?? []).filter((j) => j.fichaId).map((j) => j.corto ?? j.nombre),
             titulo: d.def.titulo,

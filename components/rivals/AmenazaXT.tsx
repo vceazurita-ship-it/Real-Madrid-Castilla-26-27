@@ -25,6 +25,7 @@ import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { nombreDeRival, type FichaNombre } from "@/lib/rivals/nombre-jugador";
 import { nombrePropio } from "@/lib/rivals/dano";
 import { conTildes } from "@/lib/rivals/tildes";
+import { minutosEnPartidos, MINUTOS_TENDENCIA, partidosDelEquipo, ULTIMOS_PARTIDOS_OPTA, type MinutosBase } from "@/lib/rivals/ultimos-partidos-opta";
 import {
   CONDUCCION_MAX_S,
   CONDUCCION_MIN_M,
@@ -43,7 +44,7 @@ const coma = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
 const A_LA_VISTA = 8;
 /* Plazos del evento a evento (28/11/2026, jueces de estilo): a los 8 s se vuelve a pedir lo que falta; a los 20 s, la sección se aparta (sigue escuchando y sale si llega). */
 const PLAZO_REINTENTO_MS = 8_000;
-const PLAZO_RENDIRSE_MS = 20_000;
+const PLAZO_RENDIRSE_MS = 45_000;
 /* Las claves de Opta no llevan saltos de línea (como en useDocsOpta). */
 const SEPARA = "\n";
 
@@ -64,13 +65,8 @@ function Indice({ equipo, nombres }: { equipo: string; nombres: FichaNombre[] })
     return { id, nombre: equipos.find((e) => e.teamId === id)?.equipo || equipo };
   }, [tEquipos, equipo]);
 
-  /* Sus partidos en Opta (cifras de equipo), del más reciente al más antiguo. */
-  const suyos = useMemo(() => {
-    if (!rival) return [];
-    const vistos = new Map<string, string>();
-    for (const f of aObjetos(tPartidos)) if (String(f.teamId ?? "") === rival.id && f.partido) vistos.set(String(f.partido), String(f.fecha ?? ""));
-    return [...vistos].sort((a, b) => b[1].localeCompare(a[1])).map(([p]) => p);
-  }, [rival, tPartidos]);
+  /* Sus partidos en Opta (cifras de equipo), del más reciente al más antiguo: la misma lista que la base de «Caras nuevas» (15/12/2026). */
+  const suyos = useMemo(() => (rival ? partidosDelEquipo(rival.id, aObjetos(tPartidos)).map((p) => p.partido) : []), [rival, tPartidos]);
 
   const conEventos = useMemo(() => {
     if (!rival || !Array.isArray(archivo?.partidos)) return [];
@@ -82,19 +78,32 @@ function Indice({ equipo, nombres }: { equipo: string; nombres: FichaNombre[] })
 
   if (!rival || !conEventos.length) return null;
   const total = Math.max(suyos.length, conEventos.length);
-  return <Bloque teamId={rival.id} nombre={rival.nombre} ids={conEventos.slice(0, MAX_PARTIDOS_XT)} conEventos={conEventos.length} total={total} suyos={suyos} nombres={nombres} equipoUrl={equipo} />;
+  /*
+  | 15/12/2026 (jueces de fútbol): la base son sus 12 últimos partidos de Opta
+  | (`ultimosPartidosOpta`, la de «Caras nuevas»), y de ellos se leen los que
+  | tienen evento a evento. Antes se cogían los 12 últimos con evento a evento,
+  | que podían ser otros, y los minutos no casaban entre las dos secciones.
+  */
+  const base = suyos.slice(0, ULTIMOS_PARTIDOS_OPTA);
+  const conDatos = new Set(conEventos);
+  const ids = base.length ? base.filter((p) => conDatos.has(p)) : conEventos.slice(0, MAX_PARTIDOS_XT);
+  if (!ids.length) return null;
+  return <Bloque teamId={rival.id} nombre={rival.nombre} ids={ids} base={base} conEventos={conEventos.length} total={total} suyos={suyos} nombres={nombres} equipoUrl={equipo} />;
 }
 
 function Bloque({
   teamId,
   nombre,
   ids,
+  base,
   conEventos,
   total,
   suyos,
   nombres,
   equipoUrl,
 }: {
+  /** Sus 12 últimos partidos de Opta: la base común con «Caras nuevas» (15/12/2026). */
+  base: string[];
   /** El nombre del equipo en la plantilla, para el enlace a su ficha. */
   equipoUrl: string;
   teamId: string;
@@ -112,6 +121,13 @@ function Bloque({
   /* 0 = esperando · 1 = ya se volvió a pedir · 2 = plazo agotado (la sección no sale). */
   const [espera, setEspera] = useState<{ firma: string; fase: 0 | 1 | 2 }>({ firma: "", fase: 0 });
   const fase = espera.firma === firma ? espera.fase : 0;
+  /* 15/12/2026 (jueces de fútbol): minutos y partidos de la base común (sus 12 últimos de Opta), los mismos que en «Caras nuevas». */
+  const tablaMinutos = docs[0] as TablaOpta | null;
+  const baseFirma = base.join(",");
+  const deBase = useMemo(
+    () => (tablaMinutos ? minutosEnPartidos(teamId, baseFirma ? baseFirma.split(",") : [], aObjetos(tablaMinutos)) : new Map<string, MinutosBase>()),
+    [tablaMinutos, teamId, baseFirma],
+  );
 
   /*
   | PLAZO MÁXIMO CON REINTENTO (28/11/2026, jueces de estilo): «Quién crea la
@@ -168,7 +184,9 @@ function Bloque({
   const nombreDe = (j: AmenazaJugador) => (j.jugador ? conTildes(nombrePropio(nombreDeRival(j.jugador, nombres) || j.jugador)) : j.jugador);
   const visibles = verTodos ? lista : lista.slice(0, A_LA_VISTA);
   const tope = Math.max(...lista.map((j) => Math.max(0, j.xt90)), 0.001);
-  const primero = lista[0];
+  /* 15/12/2026 (jueces, fútbol): el titular, el primero con muestra suficiente; el de muestra corta no encabeza. */
+  const corta = (j: AmenazaJugador) => (deBase.get(j.playerId)?.minutos ?? Math.round(j.minutos)) < MINUTOS_TENDENCIA;
+  const primero = lista.find((j) => !corta(j)) ?? lista[0];
   const primeroFuera = primero?.ausente;
   const sello = `${conEventos} de ${total}`;
   const conPenalti = lista.filter((j) => j.penaltis > 0);
@@ -176,7 +194,8 @@ function Bloque({
   | 27/11/2026 (ronda 11, fútbol): con dos en la misma cifra a dos decimales
   | («0,20» y «0,20»), el titular nombraba a uno solo. Ahora, los dos.
   */
-  const empatado = primero && lista[1] && coma(lista[1].xt90) === coma(primero.xt90) ? lista[1] : null;
+  const segundo = lista.find((j) => j !== primero && !corta(j));
+  const empatado = primero && segundo && coma(segundo.xt90) === coma(primero.xt90) ? segundo : null;
   const frase = primero
     ? (empatado
         ? `${nombreDe(primero)} y ${nombreDe(empatado)} son quienes más amenaza mueven en ${nombre}: ${coma(primero.xt90)} xT por 90′ cada uno`
@@ -185,6 +204,26 @@ function Bloque({
     : "";
   /* La barra de arriba: los 5 primeros (27/11/2026, ronda 11, fútbol: la conclusión y la barra antes que la tabla). */
   const enBarra = lista.slice(0, 5);
+  /*
+  | MUESTRA CORTA = TENDENCIA (15/12/2026, jueces de análisis): con pocos
+  | minutos en la base (menos de 540′, seis partidos enteros), su xT/90 se lee
+  | como tendencia y no como fortaleza: la fila lo dice con la etiqueta.
+  */
+  const deLaBase = base.length || leidos;
+  const muestraDe = (j: AmenazaJugador) => {
+    const m = deBase.get(j.playerId);
+    return { minutos: m ? m.minutos : Math.round(j.minutos), jugados: m ? m.jugados : j.partidos };
+  };
+  const esTendencia = (j: AmenazaJugador) => muestraDe(j).minutos < MINUTOS_TENDENCIA;
+  const tendencia = (j: AmenazaJugador) =>
+    esTendencia(j) ? (
+      <span
+        className="ml-1.5 inline-block rounded-full border border-amber-400/60 px-1.5 py-px align-middle text-[11px] font-semibold normal-case tracking-normal text-amber-300"
+        title={`Muestra corta: ${muestraDe(j).minutos}′ en sus ${deLaBase} últimos partidos (menos de ${MINUTOS_TENDENCIA}′). Su xT/90 es tendencia, no una fortaleza.`}
+      >
+        tendencia
+      </span>
+    ) : null;
 
   return (
     <section id="x-idea-2125576947971637586-1" aria-label="Quién crea la amenaza" className="portada-tarjeta portada-entra mt-6 min-w-0 px-4 py-4 sm:px-5">
@@ -195,10 +234,18 @@ function Bloque({
           title={`Opta tiene evento a evento de ${conEventos} de sus ${total} partidos${leidos < conEventos ? `; se leen los ${leidos} más recientes` : ""}`}
         >
           {/* 14/12/2026 (3.ª vuelta, fútbol): una base, la que se lee: «Opta, sus últimos 12 partidos». */}
-          dato · Opta, {leidos < total ? `sus últimos ${leidos} partidos` : `sus ${leidos} partidos`}
+          {/* 15/12/2026 (jueces): la base común con «Caras nuevas»; si alguno no tiene evento a evento, se dice. */}
+          dato · Opta, {deLaBase < total ? `sus últimos ${deLaBase} partidos` : `sus ${deLaBase} partidos`}
+          {leidos < deLaBase ? ` (xT de ${leidos} con evento a evento)` : ""}
         </span>
       </p>
-      {frase && <h3 className="fuente-club mt-1.5 text-[20px] font-bold leading-[1.15] text-white sm:text-[24px]">{frase}</h3>}
+      {frase && (
+        <h3 className="fuente-club mt-1.5 text-[20px] font-bold leading-[1.15] text-white sm:text-[24px]">
+          {frase}
+          {/* 15/12/2026 (jueces): si el primero tiene muestra corta, el titular lo dice. */}
+          {primero && esTendencia(primero) && <span className="ml-2 align-middle text-[13px] font-semibold text-amber-300">Tendencia: {muestraDe(primero).minutos}′ en {muestraDe(primero).jugados} partidos</span>}
+        </h3>
+      )}
 
       {/*
         LA BARRA, ANTES QUE LA TABLA (27/11/2026, ronda 11, fútbol): los cinco
@@ -209,7 +256,10 @@ function Bloque({
         <ol aria-label={`xT por 90′ de los ${enBarra.length} primeros`} className="mt-3 grid min-w-0 gap-1.5">
           {enBarra.map((j, i) => (
             <li key={j.playerId} className="grid min-w-0 grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3rem] items-center gap-2 text-[13px] tabular-nums sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_3rem]">
-              <span className={`min-w-0 break-words ${i === 0 || j === empatado ? "font-semibold text-white" : "text-white/80"}`}>{nombreDe(j)}</span>
+              <span className={`min-w-0 break-words ${i === 0 || j === empatado ? "font-semibold text-white" : "text-white/80"}`}>
+                {nombreDe(j)}
+                {tendencia(j)}
+              </span>
               <span className="h-3 min-w-0 rounded-full" style={{ background: tinta(0.08) }}>
                 <span className="block h-3 rounded-full" style={{ width: `${Math.max(2, (Math.max(0, j.xt90) / tope) * 100)}%`, background: i === 0 || j === empatado ? ORO : tinta(0.45) }} />
               </span>
@@ -255,6 +305,8 @@ function Bloque({
                 <td className="py-1.5 pr-2 text-white/50">{i + 1}</td>
                 <td className="max-w-[14rem] py-1.5 pr-2 font-semibold text-white">
                   <span className="block truncate">{nombreDe(j)}</span>
+                  {/* 15/12/2026 (jueces): muestra corta, «tendencia», para que no se lea como fortaleza. */}
+                  {tendencia(j)}
                   {/* Su ficha y sus cortes, con el rival ya elegido (27/11/2026, ronda 10, marketing). */}
                   <Link
                     href={`/scout-rival-individual?${new URLSearchParams({ equipo: equipoUrl, jugador: nombreDe(j) }).toString()}`}
@@ -291,8 +343,11 @@ function Bloque({
                 <td className="px-2 py-1.5 text-right text-white/80">{coma(j.npxg90)}</td>
                 <td className="px-2 py-1.5 text-right text-white/80">{coma(j.xa90)}</td>
                 <td className="py-1.5 pl-2 text-right">
-                  <span className="whitespace-nowrap rounded-full border border-white/15 px-1.5 py-px text-[12px] font-semibold text-white/60" title={`Jugó ${j.partidos} de los ${leidos} partidos leídos; Opta tiene evento a evento de ${sello} partidos de ${nombre}`}>
-                    {j.partidos} de {leidos} · {Math.round(j.minutos)}′
+                  <span
+                    className={`whitespace-nowrap rounded-full border px-1.5 py-px text-[12px] font-semibold ${esTendencia(j) ? "border-amber-400/60 text-amber-300" : "border-white/15 text-white/60"}`}
+                    title={`Jugó ${muestraDe(j).jugados} de sus ${deLaBase} últimos partidos de Opta (la misma base que «Caras nuevas»); Opta tiene evento a evento de ${sello} partidos de ${nombre}`}
+                  >
+                    {muestraDe(j).jugados} de {deLaBase} · {muestraDe(j).minutos}′
                   </span>
                 </td>
               </tr>
@@ -307,10 +362,14 @@ function Bloque({
         </button>
       )}
 
-      <p className="mt-3 text-[12px] leading-5 text-white/55">
+      {/* 15/12/2026 (jueces, marketing): el método, plegado en «Cómo se cuenta»; a la vista sólo lo que se lee. */}
+      <details className="mt-3 text-[12px] leading-5 text-white/60">
+        <summary className="cursor-pointer select-none font-semibold text-white/70 hover:text-white">Cómo se cuenta</summary>
+        <p className="mt-1.5">
         xT = cuánto sube la amenaza esperada (rejilla pública de 12 × 8 de K. Singh) entre el origen y el destino de cada pase acertado en juego y de cada conducción; neto, así que el pase atrás resta. Conducción: de dónde le llega el balón a dónde hace su siguiente acción, en {CONDUCCION_MAX_S} s como mucho y con {CONDUCCION_MIN_M} m o más. npxG sin los remates de penalti
-        {conPenalti.length ? ` (${conPenalti.length === 1 ? "a uno se le quitan" : `a ${conPenalti.length} se les quitan`})` : ""}; todo por 90′ con los mismos partidos y minutos. Entran con {MIN_MINUTOS_XT}′ o más. El aviso ⚠ marca a quien no ha tenido minutos en ninguna de las últimas {JORNADAS_AVISO} jornadas que Opta tiene de {nombre}.
-      </p>
+        {conPenalti.length ? ` (${conPenalti.length === 1 ? "a uno se le quitan" : `a ${conPenalti.length} se les quitan`})` : ""}; todo por 90′ con los mismos partidos y minutos. Entran con {MIN_MINUTOS_XT}′ o más. El aviso ⚠ marca a quien no ha tenido minutos en ninguna de las últimas {JORNADAS_AVISO} jornadas que Opta tiene de {nombre}. Minutos y partidos, los de sus {deLaBase} últimos partidos de Opta (los mismos que «Caras nuevas»); con menos de {MINUTOS_TENDENCIA}′, «tendencia».
+        </p>
+      </details>
     </section>
   );
 }

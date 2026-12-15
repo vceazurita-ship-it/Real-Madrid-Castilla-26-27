@@ -309,6 +309,28 @@ export function DatosEstado() {
     );
   }
 
+  /*
+  | 15/12/2026 (jueces): una copia de más de 24 h no puede pasar por un dato
+  | al día. Va en ámbar (los mismos colores que «Reintentar») y «Actualizar»
+  | se destaca como botón, también en el móvil.
+  */
+  const copiaVieja = estado.masVieja !== null && ahora > 0 && ahora - estado.masVieja > 24 * 60 * 60_000;
+
+  if (copiaVieja && estado.masVieja !== null) {
+    return (
+      <button
+        type="button"
+        onClick={todoFresco}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 text-[11px] text-amber-200 transition hover:bg-amber-400/20"
+        title="La copia guardada en este aparato tiene más de 24 horas. Pulsa para tirarla y bajarlo todo de nuevo."
+      >
+        <RefreshCw size={12} className={hayBajada && !cansado ? "animate-spin" : ""} aria-hidden />
+        <span className="hidden sm:inline">Copia guardada {haceCuanto(estado.masVieja, ahora)} ·</span>
+        <span className="rounded-md bg-amber-400/25 px-1.5 py-0.5 font-semibold text-amber-100">Actualizar</span>
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"

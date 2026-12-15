@@ -144,9 +144,17 @@ export function rankingAmenaza(
     return a;
   };
 
+  /*
+  | 15/12/2026 (jueces de fútbol): los minutos, primero los de
+  | opta:jugadores-partidos (la base de «Caras nuevas», `ultimosPartidosOpta`),
+  | y los del directo sólo si ese partido no está en la tabla. Antes era al
+  | revés y el mismo jugador salía con 877′ aquí y 967′ allí.
+  */
+  const conMinutosTabla = new Set(filas.filter((f) => leidos.has(f.partido) && f.minutos > 0).map((f) => f.partido));
   for (const p of partidos) {
-    /* Minutos: los del directo de ese partido (los de opta:jugadores-partidos si faltan). */
+    /* Minutos: los de opta:jugadores-partidos de ese partido (los del directo si faltan). */
     for (const j of p.jugadores) {
+      if (conMinutosTabla.has(p.partido)) break;
       if (j.teamId !== teamId || !j.id || j.minutos <= 0) continue;
       const a = de(j.id, j.nombre);
       a.minutos += j.minutos;
@@ -158,12 +166,11 @@ export function rankingAmenaza(
       a.cond += x.conducciones;
     }
   }
-  const conMinutosDirecto = new Set(partidos.filter((p) => p.jugadores.some((j) => j.teamId === teamId && j.minutos > 0)).map((p) => p.partido));
   for (const f of filas) {
     if (!leidos.has(f.partido)) continue;
     const a = de(f.playerId, f.jugador);
     a.xa += f.xA;
-    if (!conMinutosDirecto.has(f.partido) && f.minutos > 0) {
+    if (f.minutos > 0) {
       a.minutos += f.minutos;
       a.partidos++;
     }

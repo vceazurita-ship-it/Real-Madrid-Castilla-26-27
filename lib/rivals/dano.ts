@@ -172,9 +172,10 @@ const deCadaDiezDuelo = (p: number) =>
     ? `mejor que ${Math.min(9, Math.max(1, Math.round(p / 10)))} de cada 10`
     : `peor que ${Math.min(9, Math.max(1, Math.round((100 - p) / 10)))} de cada 10`;
 
-export function percentilesEnPalabras(texto: string): string {
+/* 15/12/2026 (jueces, fútbol): con nombres, «Joan y Mario Rivas, peor que 8 de cada 10 de su puesto; Collado, mejor que 8 de cada 10». */
+export function percentilesEnPalabras(texto: string, nuestros = "", suyo = ""): string {
   return texto
-    .replace(/:\s*P(\d{1,3}) frente a P(\d{1,3})\)/g, (_, n: string, s: string) => `: el nuestro, ${deCadaDiezDuelo(Number(n))} de su puesto; el suyo, ${deCadaDiezDuelo(Number(s))})`)
+    .replace(/:\s*P(\d{1,3}) frente a P(\d{1,3})\)/g, (_, n: string, s: string) => `: ${nuestros || "el nuestro"}, ${deCadaDiezDuelo(Number(n))} de su puesto; ${suyo || "el suyo"}, ${deCadaDiezDuelo(Number(s))})`)
     .replace(/\s*\(P50\)/g, "")
     .replace(/hoy está en P(\d{1,3})/g, (_, p: string) => `hoy es ${deCadaDiezDuelo(Number(p))}`)
     .replace(/por encima de P(\d{1,3})/g, (_, p: string) => `al menos como hoy (${deCadaDiezDuelo(Number(p))} de su puesto)`);
@@ -194,6 +195,8 @@ type DueloParaOrden = {
   sinBalon: number | null;
   consigna: string;
   base: string;
+  quienes?: string;
+  minutaje?: string;
 };
 
 export function ordenDelDuelo(
@@ -204,6 +207,8 @@ export function ordenDelDuelo(
   accion: string;
   cifra: string;
   enContra: boolean;
+  /** «Joan 1085′ y Mario Rivas 1027′ frente a Collado 574′ (Wyscout)», o vacío. */
+  minutaje: string;
   /** Las piezas por separado (17/11/2026): el chip, la tarea, el objetivo y la base, para plegarlas tras «Ver el duelo». */
   duelo: { titulo: string; conBalon: number | null; sinBalon: number | null; tarea: string; objetivo: string; base: string };
 } | null {
@@ -245,8 +250,21 @@ export function ordenDelDuelo(
   const enContra = (duelo.sinBalon ?? 0) <= -10;
   const pieza = (rotulo: string) => resto.find((r) => r.startsWith(rotulo))?.slice(rotulo.length).trim().replace(/\.\s*$/, "") ?? "";
 
+  /*
+  | 15/12/2026 (jueces, fútbol): la orden nombra a los nuestros como /duelos
+  | («Joan y Mario Rivas: no ir al choque…», no sólo «Mario Rivas») y la base
+  | es el minutaje del duelo, el mismo de /duelos.
+  */
+  const conQuienes = duelo.quienes && /^[^:]{1,60}: /.test(orden) ? `${duelo.quienes}: ${orden.slice(orden.indexOf(": ") + 2)}` : orden;
+
   return {
-    accion: percentilesEnPalabras(orden.replace(/\.\s*$/, "")),
+    accion: percentilesEnPalabras(conQuienes.replace(/\.\s*$/, ""), duelo.quienes ?? "", (() => {
+      /* El suyo como lo nombra la orden («con Collado»): su último apellido. */
+      const suyo = limpio(duelo.suyos[0] ?? "").trim();
+      const apellido = suyo.split(/\s+/).pop() ?? "";
+      return apellido && conQuienes.includes(apellido) ? apellido : suyo;
+    })()),
+    minutaje: duelo.minutaje ?? "",
     cifra: `Duelo «${duelo.titulo}» (${cifras.join(" · ")}), el mismo de Duelos y del Plan de partido.${resto.length ? ` ${resto.join(" ")}` : ""}${duelo.base ? ` ${duelo.base}.` : ""}`,
     enContra,
     duelo: { titulo: duelo.titulo, conBalon: duelo.conBalon, sinBalon: duelo.sinBalon, tarea: pieza("Tarea:"), objetivo: percentilesEnPalabras(pieza("Objetivo:")), base: duelo.base },

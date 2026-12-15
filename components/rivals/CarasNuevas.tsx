@@ -134,7 +134,7 @@ export function CarasNuevas({
   const lineaFuera =
     fuera.length > 0 ? (
       <p className="mt-2 text-[13px] leading-snug text-white/75">
-        <b className="text-white">Fuera de tu once probable:</b>{" "}
+        <b className="text-white">Fuera de su once probable:</b>{" "}
         {fuera.map((f, i) => (
           <span key={f.clave}>
             {i > 0 ? "; " : ""}

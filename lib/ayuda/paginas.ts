@@ -4632,16 +4632,43 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-15",
     bloques: [
+      {
+        titulo: "Lo nuevo (15/12/2026, los jueces)",
+        filas: [
+          { que: "Chapa «Copia guardada de hace N d» de la cabecera", es: "Si la copia guardada en el aparato tiene más de 24 horas, la chapa va en ámbar y «Actualizar» se destaca como botón (también en el móvil). Pulsarla tira la copia y lo baja todo de nuevo", cuenta: "components/ui/DatosEstado.tsx: ahora − la fecha de la copia más vieja > 24 h (el reloj del componente, no Date.now() al pintar); vale para todas las pantallas" },
+          { que: "Barra de acciones de la ficha", es: "A la vista sólo «Informe» (el informe de rival, el mismo que el del campograma) y «Plan de partido Jnn». «Sus goles en vídeo», «Cómo le marcan», «Su último partido», Duelos, Su balón parado, los clips de Hudl y el resto, en «Más»", cuenta: "AccesosDelRival con principales=[/match-preparation], todoEnMas y accion=Informe" },
+          { que: "Campograma: qué dibujo y por qué", es: "Una sola línea junto al selector de dibujo: «Se dibuja el 3-4-3: marcado a mano, manda hasta que se cambie. Su sistema más usado es el 4-2-3-1 (7 de 16 · BeSoccer, tendencia)». Si no hay nada marcado, «su sistema más usado (n de m · Wyscout)»; con cambio de entrenador, lo que espera el analista. Ya no salen dos avisos (el dorado del contraste y el del entrenador)", cuenta: "porQueElDibujo (app/rivals/page.tsx): manda el dibujo del once guardado; si no, el sistema más usado de Wyscout y, sin Wyscout, el que más repite en las alineaciones de BeSoccer" },
+          { que: "Campograma: línea de estado", es: "«Once probable en 4-2-3-1 · 11 titulares · 2 en duda · sus últimos 5 onces»: el contador de titulares y el de dudas van en esa línea y dejan de ser pastillas en la barra (que se queda con el dibujo, su porqué, «Informe» y «Más»)" },
+          { que: "Quién crea la amenaza y Caras nuevas", es: "El once y el campograma arriba del todo; después «Cómo llega»; luego el gráfico de «Quién crea la amenaza» y debajo «Caras nuevas en su once»" },
+          { que: "La orden del duelo, como en Duelos", es: "En «Dónde nos hacen daño», la tarjeta del duelo nombra a todos los nuestros del duelo («Joan y Mario Rivas: no ir al choque con Collado…») y su base es la de Duelos: «Joan 1085′ y Mario Rivas 1027′ frente a Collado 574′ (Wyscout)»", cuenta: "quienes y minutaje en useDuelosClave; ordenDelDuelo (lib/rivals/dano.ts)" },
+          { que: "Enlaces de «Dónde nos hacen daño»", es: "En cada tarjeta, sólo lo de ese jugador («Su duelo», o «Ver el duelo» si la tarjeta trae su tarea); «Sus goles en vídeo» (o «Cómo le marcan») y «Su balón parado», una vez al pie de cada bloque" },
+          { que: "Duelo igual con balón y sin él", es: "Si las dos lecturas coinciden, una sola frase: «duelo claramente suyo, con balón y sin él»" },
+          { que: "Centros: cuánto y con qué acierto", es: "«Centra mucho» sólo en el cuarto de arriba; entre la mediana y ese cuarto, «centra por encima de la mediana». El acierto: bueno o poco si se separa más de 2 puntos de la mediana; si no, «acierta algo menos (o más) que la mediana», con los precisos y su puesto («31,1 % · 75 de 241 · 14.º de 20»)", cuenta: "veredictoCentros (lib/rivals/veredicto-centros.ts), la misma regla en Área, ABP y el Plan" },
+          { que: "El dibujo, una vez", es: "«Once probable en 3-4-3 · marcado a mano» va sólo en la línea de estado del campograma; junto al selector, sólo su sistema más usado con su base" },
+          { que: "Minigráfico de centros", es: "En la tarjeta de centros de «Dónde nos hacen daño», dos barras: centros por partido y acierto del centro, con una raya en la mediana del grupo y la cifra al lado. La base, el total del equipo (241 centros · 15 partidos, Wyscout); el reparto por banda, de los centros con jugador identificado" },
+          { que: "El duelo con nombres", es: "«cuerpo a cuerpo con balón: Joan y Mario Rivas, peor que 8 de cada 10 de su puesto; Collado, mejor que 8 de cada 10»" },
+          { que: "Plantilla por líneas", es: "Cada línea dice «8 en plantilla · en el once: Molina · Víctor García…»; ya no va un número suelto a la derecha" },
+          { que: "P92 y Cómo llega ↓", es: "La leyenda de «El once de un vistazo» explica la P (P92 = mejor que 92 de cada 100 de su puesto) y lleva un salto «Cómo llega ↓» para el móvil" },
+          { que: "Últimos ajustes (15/12/2026)", es: "«Dibujo que más repite» sale de «Cómo llega»: el dibujo lo dicen el campograma y su línea, una vez. El titular de «Quién crea la amenaza» es el primero con muestra suficiente (no uno marcado «tendencia»). En la tarjeta con duelo ya no va «Su duelo» además del chip. En el móvil, los saltos de «El once de un vistazo» parten en dos líneas" },
+          { que: "Sus carrileros", es: "Con línea de tres atrás (3-4-3, 3-5-2, 5-3-2) el plano se titula «Sus carrileros». Sin siglas en inglés: el puesto de su once («carrilero izquierdo de su once») o, si no es titular, el de Wyscout en palabras («lateral izquierdo»)" },
+          { que: "Quién crea la amenaza · «tendencia»", es: "La fila con muestra corta (menos de 540′ en sus 12 últimos partidos, seis enteros) lleva «tendencia» en la barra, en la tabla y en su «Muestra» (en ámbar); si es el primero, el titular lo dice. Así no se lee como fortaleza", cuenta: "MINUTOS_TENDENCIA = 540 en lib/rivals/ultimos-partidos-opta.ts" },
+          { que: "Caras nuevas y Quién crea la amenaza: los mismos minutos", es: "Las dos leen la misma base: sus 12 últimos partidos de Opta (por fecha) con los minutos de opta:jugadores-partidos. Antes una contaba 967′ en 11 de 12 y la otra 877′ en 10 de 12 para el mismo jugador. El xT se lee de los de esos 12 que tienen evento a evento; si falta alguno, el sello lo dice («xT de 11 con evento a evento»)", cuenta: "ultimosPartidosOpta / minutosEnPartidos (lib/rivals/ultimos-partidos-opta.ts): fijosRecientes y AmenazaXT; rankingAmenaza toma primero los minutos de la tabla y los del directo sólo si el partido no está en ella" },
+          { que: "Quién crea la amenaza · «Cómo se cuenta»", es: "El párrafo del método (rejilla xT, conducciones, npxG, mínimo de minutos, aviso ⚠ y la base) va plegado en «Cómo se cuenta»; la letra de los pies, 12 px" },
+          { que: "Quién marca sus goles · base", es: "En una línea: «10 de sus 18 goles · 16 partidos de liga hasta el 11/12 (BeSoccer y Opta)», con sus cifras", cuenta: "baseGoleadores (lib/rivals/vistazo.ts): la suma de los goleadores listados, los goles a favor y partidos jugados de la clasificación y la fecha del último partido; «BeSoccer y Opta» si entra algún partido de Opta. La misma frase en el buscador (Ctrl+K)" },
+          { que: "Lista de jugadores en el móvil", es: "A 390 px el nombre sale entero: parte en dos líneas (o más) en vez de cortarse con «…»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
           { que: "Elegir rival", es: "En el ordenador, un solo selector «Ir a rival…» con próximos y jugados por grupos; de la tira sólo quedan el próximo y el elegido. En el móvil, «Cambiar equipo»." },
-          { que: "Campograma con once probable", es: "Cada bloque con titular pinta sólo al titular; los suplentes de ese puesto están en «+N ▾» junto a la chapa, que sigue contando a todos. Los tres centrales de una línea de tres (3-4-3, 3-5-2, 5-3-2) van a la misma altura." },
-          { que: "Fuera de tu once probable", es: "En Caras nuevas, quien jugó en dos de cada tres de sus 12 últimos partidos de Opta con la mitad o más de los minutos y no está en el once probable marcado: «X, 877′ en 10 de sus 12 últimos partidos (Opta)». Caras nuevas lleva «tendencia»: son sus 2 últimos." },
-          { que: "Quién crea la amenaza", es: "Base única: «Opta, sus últimos N partidos» (los leídos con evento a evento)." },
-          { que: "Barra del campograma", es: "A la vista: el dibujo, cuántos titulares probables (como dato) e Informe; «Usar el … (el que más repite)», sugerir el once y lo que se descarga, en «Más»." },
+          { que: "Campograma con once probable", es: "Cada puesto pinta al titular (delante) y a las dudas de ese puesto (aro amarillo); el resto de la plantilla de ese puesto está en «+N ▾» junto a la chapa, que sigue contando a todos. Los tres centrales de una línea de tres (3-4-3, 3-5-2, 5-3-2) van a la misma altura." },
+          { que: "Arrastrar a otro puesto", es: "Se arrastra la ficha (con el dedo, mantener pulsado) y se suelta en otro puesto: cambia en ese momento y queda guardado. Si en ese puesto ya había un titular, los dos se cambian de sitio («Kembo pasa a DFC y Salva Ruiz a LD»). Duelos, el Plan y la pizarra leen la misma colocación", cuenta: "mueveDePuesto (app/rivals/page.tsx): conPuesto del arrastrado y, si el destino tenía titular, conPuesto de ese titular al puesto que se deja (rivalOnce.puestos); asignaTitulares respeta lo fijado a mano" },
+          { que: "Fuera de su once probable", es: "En Caras nuevas, quien jugó en dos de cada tres de sus 12 últimos partidos de Opta con la mitad o más de los minutos y no está en el once probable marcado: «X, 877′ en 10 de sus 12 últimos partidos (Opta)». Caras nuevas lleva «tendencia»: son sus 2 últimos." },
+          { que: "Quién crea la amenaza", es: "Base única: «Opta, sus últimos N partidos», los mismos 12 que Caras nuevas (15/12/2026)." },
+          { que: "Barra del campograma", es: "A la vista: el dibujo con su porqué en una línea e Informe; cuántos titulares probables va en la línea de estado de arriba (15/12/2026); «Usar el … (el que más repite)», sugerir el once y lo que se descarga, en «Más»." },
           { que: "Ya jugados", es: "Plegados tras el botón «Ya jugados (n)»; el selector «Ir a rival…» los lleva también." },
           { que: "Dónde nos hacen daño", es: "El punto de centros sólo nombra a un titular de su once probable (el de Duelos); si ninguno pone el 10 %, nombra la banda." },
           { que: "Cómo llega", es: "«En su campo / Lejos de casa» con 8 partidos o menos lleva «tendencia»; la clasificación dice «mediana 21-21»." },
@@ -4800,7 +4827,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Quién crea la amenaza · xT/90 (carga)", es: "Mientras llega el evento a evento de Opta se ve un esqueleto con la altura del bloque. A los 8 s se vuelve a pedir lo que falta («Opta tarda más de lo normal») y a los 20 s la sección deja de verse; si los datos llegan después, aparece sola." },
           { que: "El once de un vistazo (escritorio)", es: "Mientras Wyscout no contesta (10 s como mucho), filas de esqueleto. Si ningún titular tiene peligro o explotable, el bloque no sale; en el móvil queda el minicampo." },
-          { que: "Dibujo del rival: base y fuente", es: "El aviso del campograma y la tarjeta «Dibujo que más repite» esperan a Wyscout (10 s como mucho) y nombran la fuente de la que sale la cifra: «Wyscout le da el 4-2-3-1 (11 de 13 · Wyscout)», o BeSoccer si no hay Wyscout. Ya no cambia de cifra entre el escritorio y el móvil." },
+          { que: "Dibujo del rival: base y fuente", es: "Desde el 15/12/2026 la tarjeta «Dibujo que más repite» ya no sale en «Cómo llega»: lo dice el campograma. Antes: El aviso del campograma y la tarjeta «Dibujo que más repite» esperan a Wyscout (10 s como mucho) y nombran la fuente de la que sale la cifra: «Wyscout le da el 4-2-3-1 (11 de 13 · Wyscout)», o BeSoccer si no hay Wyscout. Ya no cambia de cifra entre el escritorio y el móvil." },
           { que: "Revulsivos: gráfico G+A por 90′", es: "Solo sale si alguna de las dos barras (entrando y de titular) pasa de 0,0; si no, queda la fila de cifras con «G · A»." },
           { que: "Campograma en el móvil: «▾» junto a la chapa", es: "Por debajo de 480 px, los jugadores que no caben en un bloque se abren con «▾» al lado de la chapa del puesto (la chapa ya dice cuántos son); en pantallas mayores, «+N ▾»." },
         ],
@@ -4811,7 +4838,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "La cabecera", es: "Bajo el selector ya no se repite «destaca en…, pero flojea en…»: hay un salto «Cómo llega, lo que le hace distinto y dónde hacerle daño ↓» y los accesos Cómo juega y Área del rival. La frase de lo fuerte y lo flojo va una vez, como titular de «Lo que le hace distinto»." },
           { que: "El once de un vistazo", es: "La lista de peligro y explotable (▲/▼, dorsal, nombre y métrica), con su leyenda a 12 px y «Ver en el campograma ↓». En el escritorio ya no lleva minicampo (el campograma va debajo); en el móvil, plegado tras «Ver el once en un minicampo». Al pinchar un nombre, el porqué, «‹ Volver a la lista», Su ficha y Su Scout individual." },
           { que: "El dibujo del once", es: "Una sola línea en el campograma. Si el analista apunta en Scout colectivo un cambio de entrenador y ve otro dibujo, manda el suyo y se dice con el mismo nombre en todas partes: «Se espera el 3-4-3 (5-2-3 al defender)…; Wyscout le da el 4-2-3-1 (11 de 13), casi todo con el entrenador anterior». Sin eso: «Marcado a mano en X; Wyscout le da el Y (base). Manda lo marcado hasta que se cambie». El 3-4-3 al defender es un 5-2-3 (los carrileros bajan)." },
-          { que: "Dibujo que más repite", es: "El de Wyscout con su base; si el analista espera otro tras un cambio de entrenador, debajo: «Se espera el … : cambió de entrenador (lectura del analista, Scout colectivo)»." },
+          { que: "Dibujo que más repite", es: "Desde el 15/12/2026 la tarjeta «Dibujo que más repite» ya no sale en «Cómo llega»: lo dice el campograma. Antes: El de Wyscout con su base; si el analista espera otro tras un cambio de entrenador, debajo: «Se espera el … : cambió de entrenador (lectura del analista, Scout colectivo)»." },
           { que: "Cómo llega · titular", es: "Abre con su frase con verbo (puesto, racha y en su campo), a 15-16 px; debajo, las casillas." },
           { que: "Lo que le hace distinto · titular y puesto", es: "Abre con «X destaca en…, pero flojea en… (cifra, puesto)» y una línea a la vista: «1.º de 20» es el mejor del grupo en esa cifra y «20.º de 20» el peor; en las que dicen «menos es mejor», el 1.º es el que menos tiene." },
           { que: "Goles por partido", es: "La fila «Goles» de «Lo que le hace distinto» usa la cuenta de BeSoccer del Scout colectivo: goles a favor por partido frente a la mediana de los equipos del grupo (cada uno, sus goles entre sus partidos), con su puesto y sus partidos. Es la misma mediana en las dos pantallas." },
@@ -5411,11 +5438,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
       "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-15",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Cuánto centra, en palabras (15/12/2026)", es: "Entre la mediana y el cuarto de arriba se dice «centra por encima de la mediana» (antes «como la media», que con un 6.º de 20 se contradecía); «mucho», sólo en el cuarto de arriba", cuenta: "verboCentra (lib/rivals/veredicto-centros.ts)" },
           { que: "Titular de «Cómo marca de córner»", es: "El tipo de saque (primer toque, segunda jugada o en corto) con más parte de sus remates por encima de la liga (5 puntos o más y 3 remates o más), con su %, el de la liga, sus goles y la orden. Opta, evento a evento (lib/abp/corner-como-marca.ts, suArma)." },
           { que: "Conversión del córner", es: "Su cifra (goles por cada 100 córners) con su base; la media de la liga contada remate a remate va plegada en «Cómo se cuenta». La media que se enseña es la del plano «volumen o acierto»." },
           { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
@@ -5593,11 +5621,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-14",
+    revisada: "2026-12-15",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
+          { que: "Cuánto centra, en palabras (15/12/2026)", es: "Entre la mediana y el cuarto de arriba se dice «centra por encima de la mediana» (antes «como la media», que con un 6.º de 20 se contradecía); «mucho», sólo en el cuarto de arriba", cuenta: "verboCentra (lib/rivals/veredicto-centros.ts)" },
           { que: "Rival al entrar (14/12/2026)", es: "Abre con ?equipo= o con el próximo rival del calendario de BeSoccer sin esperar a la hoja; sus centros de Wyscout salen aunque la plantilla no haya llegado. «Cambiar equipo», cuando llega la lista." },
           { que: "Quién y por dónde (en «Su ataque · cuando nos centran»)", es: "La banda que da la mitad o más de sus centros, quién los pone y la orden, con su base («N centros en Wyscout · N partidos»). Es el mismo punto de «Cómo nos hacen daño» del Plan y de Cómo juega (useAmenazaDelRival, /api/data-analisis?bandas=). Si ninguna banda concentra, no sale." },
           { que: "Qué entrenar, escondido por defecto (13/12/2026)", es: "«Qué entrenamos», las tareas de la semana, «Qué hacemos» y el botón «Llevar al microciclo» ya no se ven salvo que el administrador los encienda en Ajustes («Qué entrenar y microciclo»). Apagados se ven los datos y sus conclusiones", cuenta: "Un interruptor para toda la app en el documento ajustes:textos (campo entrenar), por /api/textos; components/ui/textos-analisis.tsx da useTextosEntrenar() y <Entrenar>, y <Conclusiones> quita sola las frases que empiezan por «Qué entrenamos»" },
@@ -8300,6 +8329,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Rival que se abre", es: "La primera jornada de la hoja RIVALES después de la última que se ha jugado según BeSoccer. Si no hay calendario, la primera con fecha de hoy en adelante." },
           { que: "Partido", es: "Las jornadas de la hoja RIVALES; abre en el próximo partido (el primero con fecha de hoy en adelante)" },
           { que: "Motor", es: "«Motor gratuito» (el del dictado por voz, sin coste) o «Motor de pago» (se cobra por uso)" },
+          { que: "La jugada que rompe (15/12/2026)", es: "Sólo con la sesión del administrador, encima del aviso: enlace a la prueba de la estela y la tarjeta estilo Astra con el evento a evento de Opta" },
           { que: "Redactar el borrador", es: "Manda el scouting y los planes de ejemplo al motor; tarda unos veinte segundos" },
         ],
       },
@@ -8325,7 +8355,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Ningún texto se escribe en la hoja: lo que no se copie y se pegue en el plan, se pierde al cambiar de partido.",
       "Un rival sin scouting escrito no da borrador.",
     ],
-    revisada: "2026-11-21",
+    revisada: "2026-12-15",
   },
 
   /* ==================== LABORATORIO ABP · EL BALÓN PARADO DE CADA LIGA (12/11/2026) ==================== */
@@ -8843,6 +8873,52 @@ export const AYUDAS: AyudaDePagina[] = [
       },
     ],
     revisada: "2026-12-13",
+  },
+
+  /* ==================== LA JUGADA QUE ROMPE (15/12/2026, sólo admin) ==================== */
+  {
+    ruta: "/laboratorio/jugada-que-rompe",
+    titulo: "La jugada que rompe",
+    resumen: "Las jugadas en juego abierto en las que un jugador lleva el balón hacia delante: la estela de su conducción y de sus pases en un campo 2D y una tarjeta como los rótulos «Astra» de LaLiga TV (metros ganados, líneas superadas, segundos desde medio campo, xT y cómo acaba). Del próximo rival o de los nuestros en la última jornada.",
+    origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
+    bloques: [
+      {
+        titulo: "Qué jugadas entran",
+        filas: [
+          { que: "Próximo rival", es: "Sus 5 últimos partidos acabados con evento a evento; sus 3 jugadores con más xT (pases y conducciones) en esos partidos y, de cada uno, hasta 5 jugadas, con «mejores N de M jugadas»" },
+          { que: "Nosotros (última jornada)", es: "El último partido acabado del Castilla; la mejor jugada de cada jugador, con «mejor de N»" },
+          { que: "Juego abierto", es: "Se quitan las posesiones que empiezan en un córner, una falta (o penalti) o un saque de banda, y las que acaban en un remate que Opta marca de balón parado" },
+          { que: "Posesión", es: "Eventos seguidos del mismo equipo en la misma parte", cuenta: "La corta una acción del rival que gana o toca el balón, una falta, un hueco de más de 20 s o un remate; no la cortan la entrada fallida, el duelo aéreo perdido ni el pase bloqueado del rival" },
+          { que: "Entra", es: "El jugador tiene 3 o más acciones propias o una conducción en la posesión, y gana 20 m o más o entra en el área" },
+          { que: "La mejor", es: "La de más xT de la jugada; si dos están a ±0,02, la de más metros" },
+        ],
+      },
+      {
+        titulo: "La tarjeta",
+        filas: [
+          { que: "Metros ganados", es: "Del punto donde recibe al punto donde deja el balón (fin de su último pase acertado, su remate o su última acción)", cuenta: "Δx hacia la portería × 1,05 m" },
+          { que: "Líneas superadas (est.)", es: "Cuántas de las dos líneas del rival (defensa y medio) deja atrás: empieza detrás y termina delante", cuenta: "Altura de cada línea en ese partido = mediana de la x de las acciones defensivas (entradas, intercepciones, recuperaciones, despejes, duelos aéreos, pases bloqueados) de sus defensas o de sus medios según el puesto de Opta; con menos de 5 acciones, esa línea no cuenta" },
+          { que: "Desde medio campo (≈ s)", es: "Segundos del momento en que el balón pasa la mitad al remate o a la entrada en el área. Si la jugada ya empieza en campo rival, «En campo rival hasta…», desde su primer evento", cuenta: "El paso por la mitad se interpola entre dos eventos; el reloj de Opta va en segundos enteros" },
+          { que: "Rivales dejados atrás", es: "Regates ganados + duelos aéreos ganados en su jugada; sólo sale si hay alguno. No se dice «rivales superados»: sin tracking no se sabe dónde estaban los demás" },
+          { que: "xT de la jugada", es: "Lo que cambia la amenaza esperada con cada pase acertado en juego y cada conducción desde que recibe hasta que acaba la posesión (de él y de los compañeros); debajo, la parte suya", cuenta: "Rejilla pública de Karun Singh, la misma de «Quién crea la amenaza» (lib/rivals/amenaza-xt.ts). Conducción: de dónde le llega el balón a su siguiente acción, 10 s como mucho y 5 m o más" },
+          { que: "Final", es: "Si acaba en remate: «Remate de primeras» o «Remate», quién remata si no es él, parte del cuerpo, xG y resultado (gol, parado, bloqueado, fuera, al palo). Si no: cómo se pierde y si pisa el área", cuenta: "«De primeras»: el directo no trae el cualificador de Opta, así que es remate justo tras el pase acertado al rematador (≤ 2 s y a menos de 4 m del final del pase), sin toque propio entre medias" },
+        ],
+      },
+      {
+        titulo: "El campo",
+        filas: [
+          { que: "Estela", es: "Amarilla la suya: continua en conducción, discontinua en pase; blanca la de los compañeros; en rojo el pase que no llega; el remate, hasta la portería. Se dibuja tramo a tramo; «Repetir» la vuelve a pintar" },
+          { que: "Aro", es: "El jugador: va con el balón en la conducción y se queda donde pasa o remata" },
+          { que: "Líneas del rival", es: "Las dos alturas estimadas, en rojo tenue" },
+          { que: "Ver el vídeo", es: "El corte de Opta de ese momento si el ordenador del club ya lo bajó; si no, abre ProVision en ese segundo (hace falta la sesión de Opta). Va al remate si lo hay, si no al primer evento de la jugada" },
+        ],
+      },
+    ],
+    ojo: [
+      "Estimado con eventos de Opta: la trayectoria entre eventos es aproximada (no hay tracking) y las líneas del rival son una altura media del partido, no su posición en esa jugada.",
+      "Un partido que aún no tiene evento a evento no entra; si el próximo rival no sale en el calendario o en el directo de Opta, se dice.",
+    ],
+    revisada: "2026-12-15",
   },
 
   /* ==================== ROBOS Y TRANSICIONES (12/11/2026) ==================== */
@@ -9398,11 +9474,12 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sus jugadores en vídeo",
     resumen: "Los cortes de cada rival que montamos en el coding, repartidos por jugador, y cuántas veces se ven.",
     origen: "El canal de YouTube del club, con una lista por rival, y los clips de Hudl de cada jugador (hudl:clips-rival). La plantilla, el puesto y las etiquetas (campo IMPACTO) salen de la hoja de plantillas rivales; partidos y minutos, de BeSoccer; las cifras contra su puesto, de Wyscout; el once probable, de Plantillas rivales (Supabase) o, sin marcar, su último once de BeSoccer.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-15",
     bloques: [
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [
+          { que: "La P en la leyenda (15/12/2026)", es: "La leyenda de la radiografía del once explica la P: P92 = mejor que 92 de cada 100 de su puesto (Wyscout)" },
           { que: "Rival al entrar (14/12/2026)", es: "Sin enlace abre con el próximo rival del calendario de BeSoccer mientras llega el orden de la hoja; sus vídeos del canal cargan ya. Con ?equipo= manda el enlace." },
           { que: "Dorsales repetidos", es: "Un dorsal que se repite dentro del rival no se pinta, pero ya no cuentan los jugadores con ESTADO «NO EN PLANTILLA» (hoja RIVALES)." },
           { que: "Plantilla sin los que ya no están", es: "«N jugadores con vídeo, de los M de la plantilla» ya no cuenta a los marcados «NO EN PLANTILLA» en la hoja: la misma cifra que la Ficha del rival («25 en plantilla · 3 ya no están»)." },

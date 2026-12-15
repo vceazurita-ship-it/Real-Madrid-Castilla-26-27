@@ -44,6 +44,8 @@ export type PuntoAmenaza = {
   jugador: string;
   /** La base, en el formato de las tarjetas de /rivals: «1020′ en Opta · 11 partidos» (27/11/2026, ronda 10). */
   base?: string;
+  /** 15/12/2026 (jueces): el minigráfico de los centros, cada cifra frente a la mediana del grupo. */
+  barras?: { nombre: string; valor: number; mediana: number; unidad: string }[];
 };
 
 /** Los dos puntos de su amenaza; vacío mientras carga o si no hay dato. */
@@ -242,7 +244,15 @@ export function useAmenazaDelRival(equipo: string, nombres: FichaNombre[] = [], 
                 ? `cerrar a ${nombre} por la ${banda.banda} antes del centro y defender el área con la línea ya hecha`
                 : `cerrar la ${banda.banda} antes del centro y defender el área con la línea ya hecha`,
           jugador: veredicto && !veredicto.muchos && quienCarga ? quienCarga : nombre,
-          base: `${totalCentros} centros en Wyscout${veredicto?.partidos ? ` · ${veredicto.partidos} partidos` : ""}`,
+          barras: veredicto
+            ? centrosLiga.filas
+                .filter((f) => (f.nombre === "Centros laterales" || f.nombre === "Centros precisos %") && Number.isFinite(f.valor) && Number.isFinite(f.mediana))
+                .map((f) => ({ nombre: f.nombre === "Centros laterales" ? "Centros por partido" : "Acierto del centro", valor: f.valor, mediana: f.mediana, unidad: f.nombre === "Centros precisos %" ? "%" : "" }))
+            : undefined,
+          /* 15/12/2026 (jueces, fútbol): la base, el total del equipo que lee el veredicto (241), no la suma de sus jugadores (240). */
+          base: veredicto?.centros
+            ? `${veredicto.centros} centros${veredicto.partidos ? ` · ${veredicto.partidos} partidos` : ""} (Wyscout); el reparto por banda, de los ${totalCentros} con jugador identificado`
+            : `${totalCentros} centros en Wyscout${veredicto?.partidos ? ` · ${veredicto.partidos} partidos` : ""}`,
         });
       }
     }

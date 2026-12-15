@@ -182,12 +182,19 @@ export function deDondeGolesDe(vistazo: Vistazo | null): string {
   return fuente?.hasta ? `todos sus partidos, hasta el último, el ${fuente.hasta}${fuente.opta ? "; desde el 02/12, de Opta" : ""}` : "todos sus partidos";
 }
 
-/** «16 de sus 29 goles en 15 partidos (…)»: la base de «Quién marca sus goles»; null sin tabla. */
+/**
+ * La base de «Quién marca sus goles»; null sin tabla.
+ * 15/12/2026 (jueces): en una línea, «10 de sus 18 goles · 16 partidos de liga
+ * hasta el 11/12 (BeSoccer y Opta)». Antes, «… en 16 partidos (todos sus
+ * partidos, hasta el último, el 11/12; desde el 02/12, de Opta)».
+ */
 export function baseGoleadores(vistazo: Vistazo | null): string | null {
   const tabla = vistazo?.tabla;
   if (!vistazo || !tabla || tabla.favor <= 0) return null;
   const suma = vistazo.goleadores.reduce((total, g) => total + g.goles, 0);
-  return `${suma} de sus ${tabla.favor} goles en ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"} (${deDondeGolesDe(vistazo)})`;
+  const fuente = vistazo.fuenteGoles;
+  const hasta = fuente?.hasta ? ` hasta el ${fuente.hasta}` : "";
+  return `${suma} de sus ${tabla.favor} goles · ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"} de liga${hasta} (${fuente?.opta ? "BeSoccer y Opta" : "BeSoccer"})`;
 }
 
 /** «3V 1E 4D»: con las mismas letras que la forma, que «3-1-4» no se sabe en qué orden va. */

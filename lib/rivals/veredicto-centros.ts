@@ -43,7 +43,8 @@ export function cuantoCentra(valor: number, mediana: number, puesto?: number | n
 }
 
 /** «centra mucho», «centra como la media» o «centra poco». */
-export const verboCentra = (c: CuantoCentra) => (c === "mucho" ? "centra mucho" : c === "media" ? "centra como la media" : "centra poco");
+/* 15/12/2026 (jueces): «como la media» con el 6.º de 20 se contradecía; la franja de en medio es «por encima de la mediana». */
+export const verboCentra = (c: CuantoCentra) => (c === "mucho" ? "centra mucho" : c === "media" ? "centra por encima de la mediana" : "centra poco");
 
 export type VeredictoCentros = {
   /** Centra más que la mediana de la liga (la orden: cerrar su carril antes del centro). */
@@ -56,6 +57,8 @@ export type VeredictoCentros = {
   frase: string;
   /** Partidos de Wyscout de la cuenta. */
   partidos: number | null;
+  /** Centros del equipo (los de «Centros precisos %», 241), la base de la frase (15/12/2026). */
+  centros: number | null;
 };
 
 const POCOS_CASOS = 15;
@@ -75,8 +78,24 @@ export function veredictoCentros(filas: FilaCentros[]): VeredictoCentros | null 
   const bien = !!acierto && dif > 2 && !tendencia;
   const mal = !!acierto && dif < -2 && !tendencia;
   const puesto = volumen.puesto && volumen.de ? `, ${volumen.puesto}.º de ${volumen.de}` : "";
+  /*
+  | 15/12/2026 (jueces): «acierto normal (31,1 %)» mientras Área decía «por
+  | debajo de la mediana, 14.º de 20». Sin separarse 2 puntos (o con
+  | tendencia) se dice hacia qué lado cae, con los precisos y su puesto.
+  */
+  const cuentaAcierto = acierto
+    ? [
+        `${coma1(acierto.valor)} %`,
+        acierto.base && acierto.base.abajo > 0 ? `${acierto.base.arriba} de ${acierto.base.abajo}` : "",
+        acierto.puesto && acierto.de ? `${acierto.puesto}.º de ${acierto.de}` : "",
+      ].filter(Boolean).join(" · ")
+    : "";
   const deAcierto = acierto && Number.isFinite(acierto.valor)
-    ? ` y con ${bien ? "buen acierto" : mal ? "poco acierto" : "acierto normal"} (${coma1(acierto.valor)} %)`
+    ? bien
+      ? ` y con buen acierto (${cuentaAcierto})`
+      : mal
+        ? ` y con poco acierto (${cuentaAcierto})`
+        : ` y acierta ${dif < 0 ? "algo menos" : dif > 0 ? "algo más" : "lo mismo"} que la mediana (${cuentaAcierto}${tendencia ? ", tendencia" : ""})`
     : "";
 
   const verbo = verboCentra(cuanto);
@@ -88,5 +107,6 @@ export function veredictoCentros(filas: FilaCentros[]): VeredictoCentros | null 
     mal,
     frase: `${verbo.charAt(0).toUpperCase()}${verbo.slice(1)} (${coma1(volumen.valor)} por partido${puesto})${deAcierto}`,
     partidos: volumen.partidos ?? acierto?.partidos ?? null,
+    centros: acierto?.base && acierto.base.abajo > 0 ? acierto.base.abajo : null,
   };
 }

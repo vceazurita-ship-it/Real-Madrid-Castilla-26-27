@@ -231,4 +231,4 @@ export function jerarquiaDelOnce<T extends { id: string; fuerte?: { percentil: n
 }
 
 /** La leyenda de la jerarquía, la misma en las dos pantallas. */
-export const LEYENDA_JERARQUIA = `como mucho ${CUANTOS_POR_LADO} de cada lado: peligro, mejor que 8 de cada 10 de su puesto en una métrica clave; explotable, peor que 8 de cada 10 (Wyscout)`;
+export const LEYENDA_JERARQUIA = `como mucho ${CUANTOS_POR_LADO} de cada lado: peligro, mejor que 8 de cada 10 de su puesto en una métrica clave; explotable, peor que 8 de cada 10. P92 = mejor que 92 de cada 100 de su puesto (Wyscout)`;

@@ -28,6 +28,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Copy,
+  Route,
   Sparkles,
   Wand2,
 } from "lucide-react";
@@ -37,6 +38,7 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { AbpHeader, Button, Notice, Panel } from "@/components/abp/ui";
 import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
+import { useAdmin } from "@/hooks/useAdmin";
 import { useEscudos } from "@/hooks/useEscudos";
 import { cargaJornadas, type JornadaRival } from "@/lib/abp/jornada";
 import { jornadaJugada } from "@/lib/rivals/orden-calendario";
@@ -58,6 +60,7 @@ type Entrada = {
 };
 
 export default function LaboratorioPage() {
+  const { admin } = useAdmin();
   const escudoDe = useEscudos();
 
   const [jornadas, setJornadas] = useState<JornadaRival[]>([]);
@@ -219,6 +222,27 @@ export default function LaboratorioPage() {
                 </span>
               }
             />
+
+            {/* 15/12/2026: las pruebas que sólo ve el administrador (la puerta de verdad está en su layout). */}
+            {admin === true && (
+              <Link
+                href="/laboratorio/jugada-que-rompe"
+                className="mt-5 flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 hover:bg-white/[0.06]"
+              >
+                <Route size={18} className="shrink-0 text-[#C8A96B]" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">
+                    La jugada que rompe
+                    <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
+                      Sólo administrador
+                    </span>
+                  </span>
+                  <span className="block text-xs text-white/60">
+                    Estela de la conducción y tarjeta estilo Astra (metros, líneas, desde medio campo, xT) con el evento a evento de Opta.
+                  </span>
+                </span>
+              </Link>
+            )}
 
             <div className="mt-5">
               <Notice title="Qué se puede y qué no, sin adornos">

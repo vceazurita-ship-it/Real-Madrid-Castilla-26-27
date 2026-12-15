@@ -85,6 +85,7 @@ import {
   FileText,
   FileSearch,
   FileChartColumn,
+  Route,
 } from "lucide-react"
 
 import { trackModuleVisit, useRutasMasVisitadas } from "@/lib/module-usage"
@@ -398,6 +399,8 @@ export const SECCIONES: Seccion[] = [
       { href: "/laboratorio/clips-propios", label: "Clips propios", icon: Video, soloAdmin: true, claves: ["Laboratorio de clips individuales propios"] },
       /* 13/12/2026: idea de X (el gol explicado de Astra), «secciones privadas sólo para mí». */
       { href: "/laboratorio/gol-explicado", label: "Gol explicado", icon: Goal, soloAdmin: true, claves: ["gol explicado", "nota por jugador", "relato", "voz en off", "Astra"] },
+      /* 15/12/2026: los rótulos Astra de LaLiga TV (estela de la conducción y «desde medio campo»), sólo para el admin. */
+      { href: "/laboratorio/jugada-que-rompe", label: "La jugada que rompe", icon: Route, soloAdmin: true, claves: ["jugada que rompe", "conducción", "metros ganados", "líneas superadas", "desde medio campo", "xT", "Astra"] },
       { href: "/data-center", label: "Subir CSV", icon: Upload, soloAdmin: true, claves: ["Centro de Datos", "CSV"] },
     ],
   },

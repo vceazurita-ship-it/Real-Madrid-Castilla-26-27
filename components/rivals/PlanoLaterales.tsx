@@ -23,6 +23,7 @@ import {
   cuadranteDe,
   type PlanoLaterales as Plano,
 } from "@/lib/rivals/laterales-plano";
+import { puestoEnPalabras } from "@/lib/posiciones";
 
 const lista = (m: readonly { nombre: string }[]) => `${m.slice(0, -1).map((x) => x.nombre).join(", ")} y ${m[m.length - 1].nombre}`;
 
@@ -33,6 +34,8 @@ export function PlanoLaterales({
   foco: focoInicial,
   id,
   abreJugador,
+  carrileros = false,
+  puestoDe,
 }: {
   plano: Plano;
   equipo: string;
@@ -43,6 +46,10 @@ export function PlanoLaterales({
   id?: string;
   /** Abre su ficha, si la tiene. */
   abreJugador?: (wyscout: string) => (() => void) | null;
+  /** 15/12/2026 (jueces, fútbol): con línea de tres atrás (3-4-3, 3-5-2, 5-3-2) son carrileros y el título lo dice. */
+  carrileros?: boolean;
+  /** El puesto en su once marcado («carrilero izquierdo»), si es titular; vacío si no. */
+  puestoDe?: (wyscout: string) => string;
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(760);
@@ -55,6 +62,13 @@ export function PlanoLaterales({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  /* 15/12/2026 (jueces, fútbol): sin siglas inglesas («LB»): el puesto de su once o, si no, la sigla en palabras. */
+  const enPalabras = (p: { jugador: string; posicion: string; suyo?: boolean }) => {
+    const enOnce = p.suyo ? puestoDe?.(p.jugador) : "";
+    if (enOnce) return `${enOnce} de su once`;
+    return puestoEnPalabras(String(p.posicion ?? "").split(",")[0] ?? "") || p.posicion;
+  };
 
   const suyos = plano.puntos.filter((p) => p.suyo).sort((a, b) => b.minutos - a.minutos);
   if (!suyos.length) return null;
@@ -84,7 +98,7 @@ export function PlanoLaterales({
 
   return (
     <div ref={caja} id={id} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-      <p className="text-[11px] uppercase tracking-wider text-white/40">Sus laterales · ¿sube y defiende, o deja la espalda?</p>
+      <p className="text-[11px] uppercase tracking-wider text-white/40">{carrileros ? "Sus carrileros" : "Sus laterales"} · ¿sube y defiende, o deja la espalda?</p>
       <p className="mt-1 text-base font-semibold">
         <span style={{ color: chipInk(ORO) }}>{nombreDe(foco.jugador)}</span> {CUADRANTES[cuadrante].titulo.toLowerCase()}
         <span className="font-normal text-white/60"> · {CUADRANTES[cuadrante].lectura}</span>
@@ -145,7 +159,7 @@ export function PlanoLaterales({
                 stroke={p.suyo ? "var(--background)" : "none"}
                 strokeWidth={1.5}
               >
-                <title>{`${nombre} · ${p.equipo} · ${p.posicion} · ${p.minutos}′ · ataque P${p.ataque} · defensa P${p.defensa}`}</title>
+                <title>{`${nombre} · ${p.equipo} · ${enPalabras(p)} · ${p.minutos}′ · ataque P${p.ataque} · defensa P${p.defensa}`}</title>
               </circle>
               {p.suyo && (
                 <text
@@ -185,7 +199,7 @@ export function PlanoLaterales({
               )}
               : {CUADRANTES[c].titulo.toLowerCase()}, {CUADRANTES[c].lectura} · ataque P{p.ataque} · defensa P{p.defensa}
               <span className="text-white/55">
-                {" "}· {p.posicion} · {p.minutos.toLocaleString("es-ES")}′{p.corto ? `, menos de ${MINUTOS_PLANO_LATERAL}′: tendencia` : ""}
+                {" "}· {enPalabras(p)} · {p.minutos.toLocaleString("es-ES")}′{p.corto ? `, menos de ${MINUTOS_PLANO_LATERAL}′: tendencia` : ""}
               </span>
             </p>
           );

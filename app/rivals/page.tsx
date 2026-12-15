@@ -1837,59 +1837,12 @@ export default function RivalPlayersPage() {
     }
 
     /*
-    | 27/11/2026 (ronda 11, análisis): con el dibujo marcado a mano distinto del
-    | suyo, la línea de contraste de debajo ya dice el de Wyscout con su base:
-    | aquí no se repite.
+    | 15/12/2026 (jueces): el dibujo y su porqué ya no van aquí. Convivían el
+    | sistema de Wyscout/Opta y el de BeSoccer («4-2-3-1 · 7 de 16») en dos
+    | avisos; ahora lo dice una sola línea junto al selector (`porQueElDibujo`).
     */
-    if (once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo) {
-      /* nada: lo dice la línea del dibujo */
-    } else if (dibujoSuyo && baseDelSistema) {
-      partes.push(dibujoDelEquipo !== dibujoSuyo ? `su sistema más usado: ${dibujoSuyo} (${baseDelSistema})` : `su sistema en ${baseDelSistema}`);
-    } else if (!once.doc.dibujo && !dibujoSuyo) {
-      partes.push("dibujo de partida: aún no hay alineaciones suyas");
-    }
-
     return partes.join(" · ");
-  }, [onceSugeridoVivo, onceResumen.titulares, dibujoSuyo, baseDelSistema, dibujoDelEquipo, once.doc.dibujo]);
-
-  /*
-  | Arrastrar a alguien a otro puesto del campograma.
-  |
-  | Se guarda con el once —es lo mismo: análisis de este rival que hay que
-  | recordar de una semana para otra— y manda sobre la hoja y sobre lo que se
-  | lee de sus alineaciones. Con `bloque` a `null` se quita la marca, que es
-  | lo que pasa al soltarlo donde ya iba solo.
-  */
-  const mueveDePuesto = useCallback(
-    (player: RivalPlayer, bloque: string | null) => {
-      if (player.NOMBRE_EQUIPO !== pitchTeam) return;
-
-      once.ponPuesto(playerKey(player), bloque);
-
-      /*
-      | Un aviso corto: el bloque de destino puede estar pegado al de salida y
-      | el salto de la ficha se ve poco. Además dice que ha quedado guardado,
-      | que es lo que nadie puede adivinar mirando el campo.
-      */
-      const nombre = player["NOMBRE DEPORTIVO"] || player.JUGADOR || "El jugador";
-
-      const donde = dibujoDeCampo(dibujoDelEquipo).find(
-        (uno) => uno.key === bloque,
-      );
-
-      toast.success(
-        bloque
-          ? `${nombre} pasa a ${donde?.code ?? bloque}`
-          : `${nombre} vuelve a su sitio`,
-        {
-          description: bloque
-            ? "Puesto a mano: se queda así hasta que lo cambies."
-            : "Vuelve a colocarse solo, con la hoja y sus alineaciones.",
-        },
-      );
-    },
-    [dibujoDelEquipo, once, pitchTeam],
-  );
+  }, [onceSugeridoVivo, onceResumen.titulares]);
 
   /* Cuántos hay puestos a mano, contando sólo a los que siguen en la hoja. */
   const puestosAMano = useMemo(() => {
@@ -1976,6 +1929,68 @@ export default function RivalPlayersPage() {
 
     return { asignados, vacios, sobran, fuera };
   }, [dibujoDelEquipo, titularesVistosSet, once.doc.puestos, onceSugeridoVivo, plantillaCampo, lecturaTemporada.porJugador]);
+
+  /*
+  | Arrastrar a alguien a otro puesto del campograma.
+  |
+  | Se guarda con el once —es lo mismo: análisis de este rival que hay que
+  | recordar de una semana para otra— y manda sobre la hoja y sobre lo que se
+  | lee de sus alineaciones. Con `bloque` a `null` se quita la marca, que es
+  | lo que pasa al soltarlo donde ya iba solo.
+  */
+  const mueveDePuesto = useCallback(
+    (player: RivalPlayer, bloque: string | null) => {
+      if (player.NOMBRE_EQUIPO !== pitchTeam) return;
+
+      const clave = playerKey(player);
+
+      /*
+      | 15/12/2026 (analista): «que el arrastre cause efecto en ese momento».
+      | Un titular soltado en el puesto de otro titular se CAMBIA con él: el
+      | otro pasa al puesto que deja libre. Antes, si el otro estaba fijado
+      | (once sugerido o puesto a mano) se quedaba el hueco y el arrastrado
+      | volvía a su sitio sin que se viera nada.
+      */
+      const desde = titularesEnSuHueco.asignados[clave];
+      const otro = bloque && desde
+        ? Object.entries(titularesEnSuHueco.asignados).find(([k, b]) => b === bloque && k !== clave)?.[0]
+        : undefined;
+      const otroJugador = otro ? plantillaCampo.find((p) => playerKey(p) === otro) : undefined;
+
+      if (otro && desde) once.ponPuesto(otro, desde);
+
+      once.ponPuesto(clave, bloque);
+
+      /*
+      | Un aviso corto: el bloque de destino puede estar pegado al de salida y
+      | el salto de la ficha se ve poco. Además dice que ha quedado guardado,
+      | que es lo que nadie puede adivinar mirando el campo.
+      */
+      const nombre = player["NOMBRE DEPORTIVO"] || player.JUGADOR || "El jugador";
+
+      const donde = dibujoDeCampo(dibujoDelEquipo).find(
+        (uno) => uno.key === bloque,
+      );
+
+      const deDonde = dibujoDeCampo(dibujoDelEquipo).find((uno) => uno.key === desde);
+      const nombreOtro = otroJugador ? otroJugador["NOMBRE DEPORTIVO"] || otroJugador.JUGADOR : "";
+
+      toast.success(
+        bloque
+          ? nombreOtro
+            ? `${nombre} pasa a ${donde?.code ?? bloque} y ${nombreOtro} a ${deDonde?.code ?? desde}`
+            : `${nombre} pasa a ${donde?.code ?? bloque}`
+          : `${nombre} vuelve a su sitio`,
+        {
+          description: bloque
+            ? "Puesto a mano: se queda así hasta que lo cambies."
+            : "Vuelve a colocarse solo, con la hoja y sus alineaciones.",
+        },
+      );
+    },
+    [dibujoDelEquipo, once, pitchTeam, titularesEnSuHueco.asignados, plantillaCampo],
+  );
+
 
 
 
@@ -3520,7 +3535,7 @@ export default function RivalPlayersPage() {
       | debilidades se quedan para «Dónde hacerles daño».
       */
       /* 20/11/2026 (ronda 7, fútbol): `decide` para que la tarjeta lo rotule y vaya la primera aunque su jugador ya tenga tarjeta de amenaza. */
-      return delDuelo ? { ...uno, rasgos: delDuelo.enContra ? [] : uno.rasgos, accion: delDuelo.accion, cifra: "", duelo: delDuelo.duelo, enContra: delDuelo.enContra, decide: esElQueDecide } : uno;
+      return delDuelo ? { ...uno, rasgos: delDuelo.enContra ? [] : uno.rasgos, accion: delDuelo.accion, cifra: "", base: delDuelo.minutaje || uno.base, duelo: delDuelo.duelo, enContra: delDuelo.enContra, decide: esElQueDecide } : uno;
     }).filter((uno) => uno.accion);
   }, [players, perfilesRival, perfilesPorFicha, selectedTeam, statsDoc, centralesAnalista, analistaLeidoDe, duelosDelRival, duelosListos, dibujoDelEquipo, titularesEnSuHueco, titularesVistosSet, minutosOpta]);
 
@@ -3636,6 +3651,30 @@ export default function RivalPlayersPage() {
   const dibujoEsperadoTexto = esperadoAnalista
     ? `Se espera el ${casaConAnalista ? dibujoConNombre : esperadoAnalista}: cambió de entrenador (lectura del analista, Cómo juega)`
     : "";
+
+  /*
+  | CUÁL SE DIBUJA Y POR QUÉ, EN UNA LÍNEA (15/12/2026, jueces). Antes
+  | convivían «Once probable en 3-4-3 · …» arriba, el contraste dorado
+  | «Marcado a mano en …; BeSoccer le da el 4-2-3-1 (7 de 16)» y el aviso del
+  | cambio de entrenador: tres frases para una decisión. Ahora una, junto al
+  | selector, con la fuente que manda primero y la otra sólo como contraste.
+  */
+  /* «(7 de 16 · BeSoccer, tendencia)»: la base ya nombra la fuente, así que la frase no la repite. */
+  const conBase = baseDelSistema ? ` (${baseDelSistema})` : ` (${fuenteDelSistema})`;
+  const porQueElDibujo = !perfilesListos
+    ? ""
+    : once.doc.dibujo
+      ? casaConAnalista
+        ? `Se dibuja el ${dibujoConNombre}: lo espera el analista tras el cambio de entrenador (Cómo juega). Su sistema más usado es el ${dibujoSuyo}${conBase}, casi todo con el entrenador anterior.`
+        : dibujoSuyo && once.doc.dibujo !== dibujoSuyo
+          ? /* 15/12/2026 (jueces): «marcado a mano» ya lo dice la línea de estado; aquí, sólo su sistema. */
+            `Su sistema más usado es el ${dibujoSuyo}${conBase}${esperadoAnalista ? `; el analista espera el ${esperadoAnalista} tras el cambio de entrenador` : ""}.`
+          : dibujoSuyo ? `Es su sistema más usado${conBase}.` : ""
+      : dibujoSuyo
+        ? esperadoAnalista && !casaConAnalista
+          ? `Se dibuja el ${dibujoSuyo}: su sistema más usado${conBase}, casi todo con el entrenador anterior; el analista espera el ${esperadoAnalista} (Cómo juega).`
+          : `Se dibuja el ${dibujoConNombre}: su sistema más usado${conBase}.`
+        : `Se dibuja el ${dibujoDelEquipo}: dibujo de partida, aún no hay alineaciones suyas.`;
 
   /* El resumen ya no repite la base del dibujo: la dice una vez el campograma (27/11/2026, ronda 11, análisis). */
   const dibujoDelResumen = `Once probable en ${dibujoConNombre}${onceAMedias && onceSugeridoVivo ? ` · ${onceResumen.titulares} marcados a mano y el resto propuesto` : ""}`;
@@ -3783,6 +3822,16 @@ export default function RivalPlayersPage() {
     }
     return m;
   }, [players, perfilesPorFicha, selectedTeam]);
+
+  /* 15/12/2026 (jueces, fútbol): el puesto de su once marcado («carrilero izquierdo»), para el plano de laterales. */
+  const puestoDeLateral = useCallback(
+    (wyscout: string) => {
+      const ficha = fichaPorWyscout.get(wyscout);
+      const bloque = ficha ? dibujoDeCampo(dibujoDelEquipo).find((b) => b.key === titularesEnSuHueco.asignados[playerKey(ficha)]) : undefined;
+      return bloque ? puestoDelBloque(bloque) : "";
+    },
+    [fichaPorWyscout, dibujoDelEquipo, titularesEnSuHueco],
+  );
 
   const nombreDeLateral = useCallback(
     (wyscout: string) => {
@@ -4794,6 +4843,24 @@ export default function RivalPlayersPage() {
                 rivalId={enfrentamientoDe(ordenRivales, selectedTeam)?.id ?? ""}
                 aqui="/rivals"
                 className="mt-3"
+                /*
+                  15/12/2026 (jueces, marketing): a la vista sólo «Informe» y «Plan de partido Jnn»;
+                  «Sus goles en vídeo», «Cómo le marcan», «Su último partido», Duelos y el resto, en «Más».
+                */
+                principales={["/match-preparation"]}
+                todoEnMas
+                accion={
+                  <button
+                    type="button"
+                    onClick={() => void abrirInforme()}
+                    disabled={exportando}
+                    title={`Informe de rival de ${selectedTeam}: clasificación, resultados, entrenador, estadio y los partidos que se marquen`}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C8A96B] bg-[#C8A96B] px-3 py-1 text-[13px] font-semibold text-black transition hover:bg-[#d8ba7c] disabled:opacity-50 sm:min-h-0"
+                  >
+                    {exportando ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <FileText size={13} aria-hidden />}
+                    Informe
+                  </button>
+                }
               />
             )}
 
@@ -4811,24 +4878,6 @@ export default function RivalPlayersPage() {
                 <AvisoContraNosotros
                   equipo={selectedTeam}
                   nombres={fichasNombreRival}
-                />
-              )}
-
-              {/* CARAS NUEVAS — quién debutó o vuelve en sus 2 últimos y qué aportó, encima del once probable (Opta, 07/12/2026). */}
-
-              {selectedTeam && !loading && (
-                <CarasNuevas
-                  datos={carasNuevasDatos}
-                  equipo={selectedTeam}
-                  titulares={pitchTeam === selectedTeam ? titularesClavesFicha : undefined}
-                  nombreDe={(clave) => {
-                    const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
-                    return ficha ? conTildes(nombrePropio(String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim())) : "";
-                  }}
-                  abrir={(clave) => {
-                    const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
-                    if (ficha) openPlayer(ficha);
-                  }}
                 />
               )}
 
@@ -5040,16 +5089,21 @@ export default function RivalPlayersPage() {
                                   <span aria-hidden className="mt-1 block h-2.5 w-28 max-w-full animate-pulse rounded-full bg-white/10" />
                                 ) : (
                                   /* 14/12/2026 (3.ª vuelta, marketing): a 390 px se cortaba («QUIQUE F…»); ahora parte en dos líneas y a 12 px. */
-                                  <span className="mt-0.5 line-clamp-2 block break-words text-[12px] normal-case tracking-normal text-white/55">
-                                    {line.players.filter((player) => player.NOMBRE_EQUIPO === pitchTeam && titularesVistosSet.has(playerKey(player))).map((player) => conTildes(String(player["NOMBRE DEPORTIVO"] || player.JUGADOR || "").trim())).join(" · ") ||
-                                      (onceSugeridoVivo ? "Ninguno en el once probable" : onceResumen.titulares > 0 ? "Ninguno en el once marcado" : "Sin titulares marcados")}
+                                  /* 15/12/2026 (jueces, fútbol): el número de la derecha no se sabía qué contaba: «8 en plantilla · en el once: …». */
+                                  <span className="mt-0.5 block break-words text-[12px] normal-case tracking-normal text-white/55">
+                                    {(() => {
+                                      const enElOnce = line.players.filter((player) => player.NOMBRE_EQUIPO === pitchTeam && titularesVistosSet.has(playerKey(player))).map((player) => conTildes(String(player["NOMBRE DEPORTIVO"] || player.JUGADOR || "").trim()));
+                                      const cuantos = `${line.players.length} en plantilla`;
+                                      return enElOnce.length
+                                        ? `${cuantos} · en el once: ${enElOnce.join(" · ")}`
+                                        : `${cuantos} · ${onceSugeridoVivo ? "ninguno en el once probable" : onceResumen.titulares > 0 ? "ninguno en el once marcado" : "sin titulares marcados"}`;
+                                    })()}
                                   </span>
                                 )
                               )}
                             </span>
 
                             <span className="flex shrink-0 items-center gap-1.5 text-xs text-white/40">
-                              {line.players.length}
                               <ChevronDown size={14} className={`transition-transform ${lineaVisible(line.key) ? "rotate-180" : ""}`} aria-hidden />
                             </span>
                           </button>
@@ -5233,10 +5287,36 @@ export default function RivalPlayersPage() {
                         </h2>
 
                         {pitchPlayers.length > 0 && (
-                          <p className="mt-1 text-[13px] text-white/70">
+                          <p
+                            className="mt-1 text-[13px] text-white/70"
+                            title={
+                              onceSugeridoVivo && onceAMedias
+                                ? `${onceResumen.titulares} titulares marcados a mano; los que faltan hasta 11, propuestos con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a uno para marcarlo`
+                                : onceSugeridoVivo
+                                  ? `Once probable propuesto con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a cualquiera para dejarlo puesto y cambiarlo`
+                                  : undefined
+                            }
+                          >
                             {/* «Once probable en 4-3-3 · su sistema en 7 de 12 · Wyscout» (17/11/2026, jueces de fútbol). */}
                             {/* 20/11/2026 (jueces): con su base al lado, «4-2-3-1 · sus últimos 5 onces · su sistema más usado: 4-3-3 (7 de 12 · Wyscout)». */}
-                            {baseDelDibujo ? `Once probable en ${dibujoConNombre} · ${baseDelDibujo}.` : `Once probable en ${dibujoConNombre}.`}
+                            {/*
+                              15/12/2026 (jueces): una sola línea de estado. El contador «11 titulares
+                              probables» y «N en duda» dejan de ser pastillas en la barra y van aquí; el
+                              porqué del dibujo, junto al selector.
+                            */}
+                            {[
+                              `Once probable en ${dibujoConNombre}`,
+                              onceSugeridoCargando
+                                ? ""
+                                : onceSugeridoVivo
+                                  ? `${titularesVistos.length} ${titularesVistos.length === 1 ? "titular" : "titulares"}`
+                                  : `${onceResumen.titulares} ${onceResumen.titulares === 1 ? "titular" : "titulares"} de ${plantillaCampo.length}`,
+                              onceResumen.dudas > 0 ? `${onceResumen.dudas} en duda` : "",
+                              baseDelDibujo,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            .
                           </p>
                         )}
 
@@ -5258,46 +5338,6 @@ export default function RivalPlayersPage() {
                           </div>
                         )}
 
-                        {/* Sin dibujo a mano, pero el analista ve otro tras el cambio de entrenador (27/11/2026, ronda 11, fútbol). */}
-                        {pitchPlayers.length > 0 && perfilesListos && dibujoSuyo && dibujoDelEquipo === dibujoSuyo && esperadoAnalista && !casaConAnalista && (
-                          <p className="mt-1 text-[13px]" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-                            El analista espera el {esperadoAnalista} tras el cambio de entrenador (Cómo juega); el campo va en el {dibujoDelEquipo} de {fuenteDelSistema}
-                            {baseDelSistema ? ` (${baseDelSistema})` : ""}, casi todo con el entrenador anterior.
-                          </p>
-                        )}
-
-                        {/*
-                          27/11/2026 (ronda 10, marketing): el campograma abría en el 3-4-3
-                          marcado a mano mientras el titular decía 4-2-3-1 (Wyscout). El
-                          contraste, en el propio campograma, con el botón a la vista
-                          (también en el móvil, donde «Volver al…» de la barra no sale).
-                        */}
-                        {pitchPlayers.length > 0 && perfilesListos && once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && (
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-                            {/*
-                              27/11/2026 (ronda 11, fútbol y análisis): una línea corta con la base y,
-                              si el analista ve el mismo once tras el cambio de entrenador, eso en
-                              lugar de «Manda lo marcado» (el mismo dibujo que Cómo juega).
-                            */}
-                            <span>
-                              {casaConAnalista
-                                ? `Se espera el ${dibujoConNombre}: lo ve así el analista tras el cambio de entrenador (Cómo juega). ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}, casi todo con el entrenador anterior.`
-                                : esperadoAnalista
-                                  ? `Marcado a mano en ${once.doc.dibujo}; el analista espera el ${esperadoAnalista} tras el cambio de entrenador y ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}.`
-                                  : `Marcado a mano en ${once.doc.dibujo}; ${fuenteDelSistema} le da el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}. Manda lo marcado hasta que se cambie.`}
-                            </span>
-                            {/* 14/12/2026 (3.ª vuelta, marketing): en el escritorio, «Usar el …» va al menú «Más» de la barra (una sola acción visible: Informe). */}
-                            <button
-                              type="button"
-                              data-export-hide
-                              onClick={() => once.ponDibujo(dibujoSuyo)}
-                              className="min-h-8 rounded-full border px-3 py-1 text-[13px] font-semibold transition hover:bg-white/[0.06] sm:hidden"
-                              style={{ borderColor: "color-mix(in srgb, var(--rmcf-gold-ink, #C8A96B) 55%, transparent)" }}
-                            >
-                              Usar el {dibujoSuyo}
-                            </button>
-                          </p>
-                        )}
 
                         {/* Un titular por hueco: lo que no cuadra se dice, con el arreglo a un toque. */}
                         {/* Quien juega en un hueco que no es el suyo, dicho como dato (como Duelos con fueraDeSitioEn). */}
@@ -5409,6 +5449,25 @@ export default function RivalPlayersPage() {
                             </label>
                           )}
 
+                          {/* 15/12/2026 (jueces): junto al selector, una sola línea con cuál se dibuja y por qué (antes, dos avisos con Wyscout/Opta y BeSoccer). */}
+                          {pitchPlayers.length > 0 && porQueElDibujo && (
+                            <span role="status" className="flex min-w-0 flex-1 basis-[16rem] flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-snug text-white/65">
+                              <span className="min-w-0">{porQueElDibujo}</span>
+                              {/* Volver a su sistema: en el móvil, aquí; en el escritorio, en «Más» (14/12/2026, 3.ª vuelta, marketing). */}
+                              {once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && (
+                                <button
+                                  type="button"
+                                  data-export-hide
+                                  onClick={() => once.ponDibujo(dibujoSuyo)}
+                                  className="min-h-8 rounded-full border px-3 py-1 text-[12px] font-semibold transition hover:bg-white/[0.06] sm:hidden"
+                                  style={{ borderColor: "color-mix(in srgb, var(--rmcf-gold-ink, #C8A96B) 55%, transparent)", color: "var(--rmcf-gold-ink, #C8A96B)" }}
+                                >
+                                  Usar el {dibujoSuyo}
+                                </button>
+                              )}
+                            </span>
+                          )}
+
                           {/*
                             El dibujo puesto a mano, contra el suyo (21/10/2026).
                             El Algeciras salía en 4-4-2 —lo eligió alguien en el
@@ -5488,49 +5547,7 @@ export default function RivalPlayersPage() {
                             </button>
                           )}
 
-                          {/* ONCE PROBABLE — cuántos hay puestos y cuántas dudas */}
-
-                          {onceSugeridoCargando ? (
-                            /* El once sugerido aún no ha llegado (20/11/2026): esqueleto, no «0 titulares». */
-                            <span aria-label="Cargando el once probable" className="block h-6 w-28 animate-pulse rounded-full bg-white/10 sm:h-5" />
-                          ) : (
-                          <span
-                            title={
-                              onceSugeridoVivo && onceAMedias
-                                ? `${onceResumen.titulares} titulares marcados a mano; los que faltan hasta 11, propuestos con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a uno para marcarlo`
-                                : onceSugeridoVivo
-                                  ? `Once probable propuesto con sus últimos onces (${explicaSugerencia(onceSugeridoVivo)}). Pulsa a cualquiera para dejarlo puesto y cambiarlo`
-                                  : "Titulares marcados en el once probable"
-                            }
-                            /* 14/12/2026 (3.ª vuelta, marketing): es un dato, no un botón: en el escritorio, texto sin pastilla. */
-                            className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold sm:border-transparent sm:bg-transparent sm:px-0 sm:py-0.5 sm:font-medium"
-                            style={{
-                              borderColor: `${ONCE_COLOR.titular}55`,
-                              background: `${ONCE_COLOR.titular}18`,
-                              color: chipInk(ONCE_COLOR.titular),
-                            }}
-                          >
-                            {/* «11 titulares de 28» (30/10/2026): «11/11» sobre un campo con 28 fichas no decía cuáles. */}
-                            {/* Sin nadie marcado, los del once sugerido (20/11/2026): «11 titulares probables». */}
-                            {onceSugeridoVivo
-                              ? `${titularesVistos.length} ${titularesVistos.length === 1 ? "titular probable" : "titulares probables"}${onceAMedias ? ` · ${onceResumen.titulares} a mano` : ""}`
-                              : `${onceResumen.titulares} ${onceResumen.titulares === 1 ? "titular" : "titulares"} de ${plantillaCampo.length}`}
-                          </span>
-                          )}
-
-                          {onceResumen.dudas > 0 && (
-                            <span
-                              title="Jugadores en duda para el once"
-                              className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold sm:px-2 sm:py-0.5"
-                              style={{
-                                borderColor: `${ONCE_COLOR.duda}55`,
-                                background: `${ONCE_COLOR.duda}18`,
-                                color: chipInk(ONCE_COLOR.duda),
-                              }}
-                            >
-                              {onceResumen.dudas} en duda
-                            </span>
-                          )}
+                          {/* 15/12/2026 (jueces): el contador «11 titulares probables» y «N en duda» ya no son pastillas de la barra: van en la línea de estado de arriba. */}
 
                           {/*
                             El once que se propone con los que el rival viene
@@ -5954,6 +5971,7 @@ export default function RivalPlayersPage() {
                         sitios={lecturaTemporada.porJugador}
                         puestos={once.doc.puestos}
                         asignados={titularesEnSuHueco.asignados}
+                        dudas={once.doc.dudas}
                         onMover={mueveDePuesto}
                         nuevoDe={nuevoDe}
                         /* 20/11/2026 (ronda 5, fútbol): Usse Diao (234′) sin «muestra corta» en el campo; Scout individual ya lo decía. */
@@ -6013,7 +6031,7 @@ export default function RivalPlayersPage() {
               )}
 
               {/* QUIÉN CREA LA AMENAZA — xT/90 de pases y conducciones, npxG/90 y xA/90 (Opta, 26/11/2026). */}
-              {/* 27/11/2026 (ronda 10, marketing): por encima del vídeo plegado, a la vista tras «Cómo llega». */}
+              {/* 15/12/2026 (jueces): tras «Cómo llega» y antes de «Caras nuevas»: lee el evento a evento de 12 partidos y tarda unos segundos; justo bajo el campograma, lo primero era un esqueleto. */}
 
               {selectedTeam && !loading && (
                 <AmenazaXT
@@ -6021,6 +6039,25 @@ export default function RivalPlayersPage() {
                   nombres={fichasNombreRival}
                 />
               )}
+
+              {/* CARAS NUEVAS — quién debutó o vuelve en sus 2 últimos y qué aportó, encima del once probable (Opta, 07/12/2026). */}
+
+              {selectedTeam && !loading && (
+                <CarasNuevas
+                  datos={carasNuevasDatos}
+                  equipo={selectedTeam}
+                  titulares={pitchTeam === selectedTeam ? titularesClavesFicha : undefined}
+                  nombreDe={(clave) => {
+                    const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
+                    return ficha ? conTildes(nombrePropio(String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim())) : "";
+                  }}
+                  abrir={(clave) => {
+                    const ficha = plantillaDelRival.find((p) => idDeJugador(p) === clave);
+                    if (ficha) openPlayer(ficha);
+                  }}
+                />
+              )}
+
 
               {/* SUS LATERALES — ¿suben y defienden, o dejan la espalda? Plano ataque-defensa de su grupo (04/12/2026, idea de X). */}
 
@@ -6030,6 +6067,8 @@ export default function RivalPlayersPage() {
                   plano={perfilesRival.laterales}
                   equipo={selectedTeam}
                   nombreDe={nombreDeLateral}
+                  carrileros={/^(3|5)-/.test(dibujoDelEquipo)}
+                  puestoDe={puestoDeLateral}
                   abreJugador={(wyscout) => {
                     const ficha = fichaPorWyscout.get(wyscout);
                     return ficha ? () => openPlayer(ficha) : null;
@@ -7484,8 +7523,9 @@ function PlayerRow({
       {/* NOMBRE Y POSICIÓN */}
 
       <div className="min-w-0 flex-1">
+        {/* 15/12/2026 (jueces): a 390 px, el nombre entero, partido en dos líneas si hace falta (sin el «…» del line-clamp). */}
         <p
-          className="line-clamp-2 break-words text-[13px] font-semibold leading-tight"
+          className="break-words text-[13px] font-semibold leading-tight [overflow-wrap:anywhere]"
           title={conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR)}
         >
           {conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR)}
@@ -9289,6 +9329,8 @@ function layoutPitch(
   | que sobra, con los suplentes de su puesto. Cuenta como «natural», no a mano.
   */
   asignados: Record<string, string> = {},
+  /* 15/12/2026 (analista): las dudas del once probable se ven siempre, como los titulares. */
+  dudas: string[] = [],
 ): PitchLayout {
   if (players.length === 0 || width < 120 || height < 200) return EMPTY_LAYOUT;
 
@@ -9340,6 +9382,7 @@ function layoutPitch(
   | lista que se abre al tocar «+N».
   */
   const AMONTONADO_DESDE = compact ? 3 : 4;
+  const dudasSet = new Set(dudas);
   const ocultosDe = new Map<string, RivalPlayer[]>();
   const totalDe = new Map<string, number>();
 
@@ -9359,11 +9402,16 @@ function layoutPitch(
     | puesto van al desplegable, también en el escritorio (Djetei y Aznar
     | salían junto a Kembo y Salva Ruiz y la línea de tres no se leía).
     */
-    const conTitular = todos.some((player) => asignados[playerKey(player)] === bloque.key);
-    if (todos.length >= AMONTONADO_DESDE || (conTitular && todos.length > 1)) {
-      const titular = todos.filter((player) => asignados[playerKey(player)] === bloque.key);
+    /*
+    | 15/12/2026 (analista): «que se vean los titulares y las dudas». Las dudas
+    | de ese puesto se pintan junto al titular; al desplegable sólo va el resto.
+    */
+    const titular = todos.filter((player) => asignados[playerKey(player)] === bloque.key);
+    const enDuda = todos.filter((player) => !titular.includes(player) && dudasSet.has(playerKey(player)));
+    const marcados = [...titular, ...enDuda];
+    if (todos.length > marcados.length && (todos.length >= AMONTONADO_DESDE || titular.length > 0)) {
       const porDorsal = [...todos].sort((a, b) => (Number(a.DORSAL) || 999) - (Number(b.DORSAL) || 999));
-      const vistos = titular.length > 0 ? titular : porDorsal.slice(0, compact ? 1 : 2);
+      const vistos = marcados.length > 0 ? marcados : porDorsal.slice(0, compact ? 1 : 2);
 
       gente = vistos;
       ocultosDe.set(
@@ -9397,8 +9445,10 @@ function layoutPitch(
   });
 
   entradas.forEach((bloque) => {
+    /* 15/12/2026: el titular delante y sus dudas detrás; luego, por dorsal. */
+    const esTitularAqui = (player: RivalPlayer) => (asignados[playerKey(player)] === bloque.key ? 0 : 1);
     bloque.jugadores.sort(
-      (a, b) => (Number(a.DORSAL) || 999) - (Number(b.DORSAL) || 999),
+      (a, b) => esTitularAqui(a) - esTitularAqui(b) || (Number(a.DORSAL) || 999) - (Number(b.DORSAL) || 999),
     );
 
     bloque.etiquetado = bloque.jugadores.some(
@@ -9616,6 +9666,7 @@ function TacticalPitch({
   sitios,
   puestos,
   asignados,
+  dudas,
   onMover,
   muestraCortaDe,
   nuevoDe,
@@ -9635,6 +9686,8 @@ function TacticalPitch({
   puestos?: Record<string, string>;
   /** El hueco de cada titular del once probable, uno por bloque (`asignaTitulares`). */
   asignados?: Record<string, string>;
+  /** Claves de las dudas del once probable: se ven en el campo junto al titular (15/12/2026). */
+  dudas?: string[];
   /**
    * Se ha soltado a alguien en otro puesto. Sin esto no se puede arrastrar.
    *
@@ -9712,6 +9765,7 @@ function TacticalPitch({
         sitios,
         puestos,
         asignados,
+        dudas,
       ),
     [
       players,
@@ -9723,6 +9777,7 @@ function TacticalPitch({
       sitios,
       puestos,
       asignados,
+      dudas,
     ],
   );
 

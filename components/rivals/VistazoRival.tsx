@@ -6,7 +6,7 @@ import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { ArrowUpRight, Goal, LayoutGrid, Trophy, UserX } from "lucide-react";
+import { ArrowUpRight, Goal, Trophy, UserX } from "lucide-react";
 
 import { chipInk } from "@/lib/theme";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
@@ -263,18 +263,52 @@ function ChipDuelo({ d, equipo, decide }: { d: NonNullable<Dano["duelo"]>; equip
             .filter(Boolean)
             .join(" · ") + " (+ a favor del Castilla, − a favor del rival)"}
         >
-          {[
-            d.conBalon != null ? `con nuestro balón, ${quienGanaDuelo(d.conBalon)}` : "",
-            d.sinBalon != null ? `con el suyo, ${quienGanaDuelo(d.sinBalon)}` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {/* 15/12/2026 (jueces): si las dos lecturas coinciden, una sola frase («claramente suyo, con balón y sin él»). */}
+          {d.conBalon != null && d.sinBalon != null && quienGanaDuelo(d.conBalon) === quienGanaDuelo(d.sinBalon)
+            ? quienGanaDuelo(d.conBalon) === "duelo parejo"
+              ? "duelo parejo, con balón y sin él"
+              : `${quienGanaDuelo(d.conBalon).replace(/^el duelo es /, "duelo ")}, con balón y sin él`
+            : [
+                d.conBalon != null ? `con nuestro balón, ${quienGanaDuelo(d.conBalon)}` : "",
+                d.sinBalon != null ? `con el suyo, ${quienGanaDuelo(d.sinBalon)}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
         </span>
       </p>
       <DosLineas className="mt-0.5 text-[13px] text-white/60">
-        Duelo «{d.titulo.toLowerCase()}»: quién lo gana sale de comparar a cada uno con los de su puesto en la categoría (Wyscout), los nuestros frente a los de {equipo}; «claramente», cuando uno está muy por encima del otro.
+        Duelo «{d.titulo.toLowerCase()}»: quién lo gana sale de comparar a cada uno con los de su puesto en la categoría (Wyscout), los nuestros contra los de {equipo}; «claramente», cuando uno está muy por encima del otro.
       </DosLineas>
     </>
+  );
+}
+
+/*
+| MINIGRÁFICO DE CENTROS (15/12/2026, jueces de análisis y marketing): la
+| tarjeta era sólo párrafo. Cada cifra con su barra y una raya en la mediana
+| del grupo; la cifra en texto al lado, el color sólo acompaña.
+*/
+function MiniBarras({ barras, color }: { barras: { nombre: string; valor: number; mediana: number; unidad: string }[]; color: string }) {
+  const coma = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+  return (
+    <div className="mt-1.5 grid min-w-0 gap-1.5" role="list" aria-label="Sus centros frente a la mediana del grupo">
+      {barras.map((b) => {
+        const tope = Math.max(b.valor, b.mediana) * 1.25 || 1;
+        return (
+          <div key={b.nombre} role="listitem" className="grid min-w-0 grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+            <span className="truncate text-white/65">{b.nombre}</span>
+            <span className="relative h-2.5 min-w-0 rounded-full" style={{ background: "color-mix(in srgb, currentColor 10%, transparent)" }}>
+              <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(100 * b.valor) / tope}%`, background: color }} />
+              <span aria-hidden className="absolute -inset-y-1 w-0.5 rounded-full bg-white/80" style={{ left: `${(100 * b.mediana) / tope}%` }} title={`Mediana del grupo: ${coma(b.mediana)}${b.unidad ? ` ${b.unidad}` : ""}`} />
+            </span>
+            <span className="tabular-nums text-white/80">
+              <b className="font-semibold text-white">{coma(b.valor)}{b.unidad ? ` ${b.unidad}` : ""}</b>
+              <span className="text-white/55"> · mediana {coma(b.mediana)}</span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -296,15 +330,27 @@ const quienGanaDuelo = (v: number) =>
 | «Dónde nos hacen daño», los que le marcan en «Dónde hacerles daño») y su
 | balón parado. El pop-up de los goles es el de toda la app.
 */
-function EnlacesTarjeta({ equipo, rivalId, jugador, enContra }: { equipo: string; rivalId: string; jugador: string; enContra: boolean }) {
+/*
+| 15/12/2026 (jueces de los tres): la fila entera se repetía en cada tarjeta.
+| En la tarjeta queda sólo «Su duelo» (lo de ese jugador); los goles en vídeo y
+| el balón parado, una vez al pie de cada bloque (`soloComunes`).
+*/
+function EnlacesTarjeta({ equipo, rivalId, jugador, enContra, soloComunes = false }: { equipo: string; rivalId: string; jugador?: string; enContra: boolean; soloComunes?: boolean }) {
   const oro = { color: "var(--rmcf-gold-ink, #C8A96B)" };
   const llaves = { equipo, id: rivalId };
 
+  if (!soloComunes) {
+    return jugador ? (
+      <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold">
+        <Link href={conRivalEnUrl(`/duelos?${new URLSearchParams({ jugador }).toString()}`, llaves)} className="inline-flex min-h-7 items-center gap-1 underline-offset-2 hover:underline" style={oro}>
+          Su duelo <ArrowUpRight size={12} aria-hidden />
+        </Link>
+      </span>
+    ) : null;
+  }
+
   return (
-    <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold">
-      <Link href={conRivalEnUrl(`/duelos?${new URLSearchParams({ jugador }).toString()}`, llaves)} className="inline-flex min-h-7 items-center gap-1 underline-offset-2 hover:underline" style={oro}>
-        Su duelo <ArrowUpRight size={12} aria-hidden />
-      </Link>
+    <span className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold">
       <BotonGolesEnVideo equipo={equipo} lado={enContra ? "favor" : "contra"} className="inline-flex min-h-7 items-center underline-offset-2 hover:underline">
         <span style={oro}>{enContra ? "▶ Sus goles en vídeo" : "▶ Cómo le marcan"}</span>
       </BotonGolesEnVideo>
@@ -361,8 +407,8 @@ function TarjetaDano({ uno, color, equipo, abre, rivalId = "" }: { uno: Dano; co
       ) : null}
       {uno.contraste ? <p className="mt-0.5 text-[13px]" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>{uno.contraste}</p> : null}
 
-      {/* «Su duelo» a la vista en las dos cajas (17/11/2026, ronda 20, análisis); desde el 27/11 (ronda 11), con él ya elegido y junto a sus goles y su ABP. */}
-      <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={uno.nombre} enContra={Boolean(uno.enContra)} />
+      {/* «Su duelo» con él ya elegido; con «Ver el duelo» debajo (que abre Duelos), no se repite (15/12/2026, jueces). */}
+      {!(d && (d.tarea || d.objetivo)) && <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={uno.nombre} enContra={Boolean(uno.enContra)} />}
       {d && (d.tarea || d.objetivo) && (
         <details className="mt-1 min-w-0">
           <summary className="cursor-pointer text-[13px] font-semibold text-white/65 hover:text-white">Ver el duelo</summary>
@@ -399,8 +445,9 @@ export function VistazoRival({
   enlaces,
   abreJugador,
   nombreDe,
-  fuenteDibujo = "BeSoccer",
-  dibujoEsperado = "",
+  /* 15/12/2026: el dibujo ya no se pinta aquí (lo dice el campograma); se aceptan por compatibilidad. */
+  fuenteDibujo: _fuenteDibujo = "BeSoccer",
+  dibujoEsperado: _dibujoEsperado = "",
   rivalId = "",
   titularesSuyos = [],
 }: {
@@ -475,7 +522,7 @@ export function VistazoRival({
 
   if (!vistazo && aspectos.length === 0) return null;
 
-  const { tabla = null, enEseCampo = null, forma = [], dibujo = null, goleadores = [] } = vistazo ?? {};
+  const { tabla = null, enEseCampo = null, forma = [], goleadores = [] } = vistazo ?? {};
   /* 07/12/2026 (jueces): la fuente de los goles, la de hoy y con fecha. BeSoccer está bloqueado desde el 02/12 y lo de después lo pone Opta. */
   /*
   | 07/12/2026, 2.ª ronda («se queda en "BeSoccer, hasta el 28/11"»): el informe ya
@@ -598,23 +645,7 @@ export function VistazoRival({
           </Casilla>
         )}
 
-        {dibujo && (
-          <Casilla
-            titulo="Dibujo que más repite"
-            /* Con menos de 15 alineaciones es tendencia, no costumbre (07/11/2026, análisis). */
-            /* Sólo liga y con la fuente (16/11/2026, jueces): la misma cuenta que el campograma y el Scout colectivo. */
-            tendencia={dibujo.de < 15}
-            /* 27/11/2026 (ronda 11, fútbol): con el que espera el analista tras el cambio de entrenador, el mismo nombre que el campograma. */
-            pie={`${dibujo.veces} de ${dibujo.de} ${dibujo.de === 1 ? "partido" : "partidos"} de liga (${fuenteDibujo})${dibujoEsperado ? `. ${dibujoEsperado}` : ""}`}
-          >
-            <p className="flex items-center gap-1.5">
-              <LayoutGrid size={13} className="shrink-0 text-[#C8A96B]" aria-hidden />
-              {/* Sin el «1-» del portero, como el selector del campograma (29/10/2026). */}
-              <span className="text-lg font-semibold tabular-nums">{dibujo.estructura.replace(/^1-(?=\d-\d)/, "")}</span>
-            </p>
-          </Casilla>
-        )}
-
+        {/* 15/12/2026 (jueces): el dibujo salía tres veces; lo dice el campograma, con su base. */}
         {goleadores.length > 0 && (
           <Casilla
             titulo="Quién marca sus goles"
@@ -928,12 +959,14 @@ export function VistazoRival({
                         <p className="font-medium text-white">{p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.</p>
                         {delDuelo && <ChipDuelo d={delDuelo} equipo={equipo} decide />}
                         {/* 20/11/2026 (ronda 7, marketing): el dato en dos renglones, el resto con «Ver más». */}
+                        {p.barras && p.barras.length > 0 && <MiniBarras barras={p.barras} color={bloque.color} />}
                         <DosLineas className="mt-0.5 text-[13px] tabular-nums text-white/70">{p.dato}.</DosLineas>
                         {/* La base en el mismo formato que «Dónde hacerles daño» (27/11/2026, ronda 10, análisis). */}
                         {p.base && <p className="mt-0.5 text-[13px] tabular-nums text-white/60">Base: {p.base}</p>}
                         <EnlacesAmenaza punto={p} equipo={equipo} rivalId={rivalId} />
                         {/* Su duelo (ya elegido), sus goles en vídeo y su ABP, a un toque (27/11/2026, ronda 11, marketing). */}
-                        <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={p.jugador} enContra />
+                        {/* Con el duelo en la tarjeta, «Su duelo» sobra: lo lleva el chip (15/12/2026, jueces). */}
+                        {!delDuelo && <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={p.jugador} enContra />}
                       </li>
                     );
                   })}
@@ -941,6 +974,8 @@ export function VistazoRival({
                     <TarjetaDano key={uno.nombre} uno={uno} color={bloque.color} equipo={equipo} abre={abreJugador?.(uno.nombre) ?? null} rivalId={rivalId} />
                   ))}
                 </ul>
+                {/* Una vez por bloque (15/12/2026, jueces): sus goles en vídeo (o cómo le marcan) y su balón parado. */}
+                <EnlacesTarjeta equipo={equipo} rivalId={rivalId} enContra={bloque.clave === "defensa"} soloComunes />
               </div>
             ))}
         </div>

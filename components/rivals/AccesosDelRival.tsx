@@ -30,7 +30,7 @@
 */
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { ModalGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { AccesoClipsHudl } from "@/components/rivals/ClipsDeHudl";
@@ -185,6 +185,8 @@ export function AccesosDelRival({
   className = "",
   principales = PRINCIPALES,
   videosEnMas = false,
+  accion,
+  todoEnMas = false,
 }: {
   /** El nombre del equipo, si la pantalla lo sabe. */
   equipo?: string;
@@ -199,6 +201,13 @@ export function AccesosDelRival({
   principales?: string[];
   /** En la pizarra (charla), los vídeos también van en «Más»: el campo manda. */
   videosEnMas?: boolean;
+  /** 15/12/2026 (jueces, Ficha del rival): la acción principal de la pantalla («Informe»), la primera de la tira. */
+  accion?: ReactNode;
+  /**
+   * 15/12/2026 (jueces, Ficha del rival): a la vista sólo `accion` y las `principales`; los vídeos,
+   * los clips de Hudl y el resto, en «Más» (que se sigue llamando «Más»), también en el escritorio.
+   */
+  todoEnMas?: boolean;
 }) {
   const [jornadas, setJornadas] = useState<JornadaRival[]>([]);
   const [hoy, setHoy] = useState("");
@@ -280,6 +289,7 @@ export function AccesosDelRival({
     );
   };
 
+  const videosAlMenu = videosEnMas || todoEnMas;
   const videos = nombre ? <VideosEnLaTira key={`${nombre}-${tipoVideo}`} rival={nombre} tipo={tipoVideo} /> : null;
 
   return (
@@ -296,11 +306,12 @@ export function AccesosDelRival({
         eran mucho. A la vista, el vídeo, el Plan y dos más; el resto en «Más».
       */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 pb-1">
-        {!videosEnMas && videos}
+        {accion}
+        {!videosAlMenu && videos}
         {/* Los clips de Hudl de sus jugadores, para bajar al portátil (17/11/2026). Sin listas en Hudl no sale. */}
-        {nombre && esAncho && <AccesoClipsHudl equipo={nombre} className={CHIP} />}
+        {nombre && esAncho && !todoEnMas && <AccesoClipsHudl equipo={nombre} className={CHIP} />}
         {aLaVista.map((d) => enlace(d))}
-        {(enMas.length > 0 || videosEnMas || (!esAncho && Boolean(nombre))) && (
+        {(enMas.length > 0 || videosAlMenu || (!esAncho && Boolean(nombre))) && (
           <details className="group relative open:basis-full sm:open:basis-auto">
             <summary
               className={`${CHIP} cursor-pointer list-none gap-1 [&::-webkit-details-marker]:hidden`}
@@ -310,8 +321,8 @@ export function AccesosDelRival({
               <span aria-hidden className="text-[11px] transition group-open:rotate-180">▾</span>
             </summary>
             <div className="mt-1.5 grid grid-cols-2 gap-0.5 rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-xl sm:absolute sm:right-0 lg:right-auto lg:left-0 sm:z-40 sm:w-64 sm:grid-cols-1">
-              {videosEnMas && videos && <div className="col-span-2 flex flex-wrap gap-1.5 border-b sm:col-span-1 border-white/[0.08] px-1 pb-2 pt-1">{videos}</div>}
-              {nombre && !esAncho && <AccesoClipsHudl equipo={nombre} className={MENU_MAS} />}
+              {videosAlMenu && videos && <div className="col-span-2 flex flex-wrap gap-1.5 border-b sm:col-span-1 border-white/[0.08] px-1 pb-2 pt-1">{videos}</div>}
+              {nombre && (!esAncho || todoEnMas) && <AccesoClipsHudl equipo={nombre} className={MENU_MAS} />}
               {enMas.map((d) => enlace(d, true))}
             </div>
           </details>
