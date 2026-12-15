@@ -16,7 +16,8 @@ import { Copy, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { SelectorPartido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
-import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
+import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
+import { lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
@@ -248,8 +249,10 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
     return ps;
   }, [balonEvs, dur, gx, g.ini]);
   const autorDoc = Object.values(doc.jugadores).find((j) => g.autor && j.nombre && (j.nombre === g.autor || j.nombre.endsWith(g.autor.split(" ").slice(-1)[0])));
-  let punta: { k: string; v: number } | null = null;
-  for (const [k, vs] of Object.entries(g.vel)) for (let j = 0; j <= ni && j < vs.length; j++) if (vs[j] != null && (!punta || vs[j]! > punta.v)) punta = { k, v: vs[j]! };
+  /* 15/12/2026 (expertos): el GPS que corrige — reacción tras perder, por detrás del balón, al que remata, hueco en la línea; a favor, llegada al área. */
+  const lec = useMemo(() => lecturaGol(doc, g, ex), [doc, g, ex]);
+  const rotulo = rotuloEn(lec.momentos, t);
+  const enReaccion = lec.tPerdida != null && t >= lec.tPerdida && t <= lec.tPerdida + 8;
   const claveDestello = [ex.claves.pase, ex.claves.remate, ex.claves.perdida].filter((e): e is NonNullable<typeof e> => e != null).find((e) => t >= e[0] && t - e[0] < 0.9);
   const verVideo = reloj.conVideo && vista !== "2d";
   const ver2d = !reloj.conVideo || vista !== "video";
@@ -290,25 +293,43 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
         {Object.entries(pos).map(([k, ps]) => {
           const p = enMedio(ps, n);
           if (!p) return null;
-          const estela: Punto[] = [];
-          for (let j = Math.max(0, ni - 2 * doc.hz); j <= ni; j++) if (ps[j]) estela.push(ps[j]!);
-          estela.push(p);
+          const estela: [number, number][] = [];
+          const vEst: (number | null)[] = [];
+          for (let j = Math.max(0, ni - 2 * doc.hz); j <= ni; j++)
+            if (ps[j]) {
+              estela.push([sx(ps[j]![0]), sy(ps[j]![1])]);
+              vEst.push(lec.vel[k]?.[j] ?? null);
+            }
+          estela.push([sx(p[0]), sy(p[1])]);
+          vEst.push(lec.vel[k]?.[ni] ?? null);
           const nt = notaDe.get(k);
           const col = nt ? COLOR_ETQ[nt.etiqueta] : "rgba(244,241,234,0.55)";
           const J = doc.jugadores[k];
-          const v = g.vel[k]?.[ni];
+          const v = lec.vel[k]?.[ni] ?? null;
           const marcado = sel === k;
+          const clave = marcado || k === lec.marca?.k || nt?.etiqueta === "mejorable";
+          /* Se muestra cuando ya se sabe: su tiempo al arrancar; «no corre», pasados 3 s sin hacerlo. */
+          const r0 = enReaccion && lec.reaccion.has(k) ? lec.reaccion.get(k)! : undefined;
+          const desdePerdida = t - (lec.tPerdida ?? 0);
+          const reac = r0 === undefined ? undefined : r0 == null ? (desdePerdida >= 3 ? null : undefined) : desdePerdida >= r0 ? r0 : undefined;
           return (
             <g key={k} opacity={sel && !marcado ? 0.45 : 1} onClick={() => setSel((x) => (x === k ? null : k))} style={{ cursor: "pointer" }}>
-              {estela.length > 1 && <polyline points={estela.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke={col} strokeOpacity={marcado ? 0.8 : 0.35} strokeWidth={marcado ? 6 : 4} strokeLinecap="round" />}
+              {estela.length > 1 && <EstelaVel pts={estela} vs={vEst} ancho={marcado ? 6 : 4} />}
               <circle cx={sx(p[0])} cy={sy(p[1])} r={marcado ? 20 : 16} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
               <text x={sx(p[0])} y={sy(p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
                 {J?.dorsal ?? ""}
               </text>
-              {(nt || marcado) && (
-                <text x={sx(p[0])} y={sy(p[1]) - 24} textAnchor="middle" fontSize={15} fontWeight={700} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={marcado ? 4 : 0} paintOrder="stroke">
+              {/* Nombre sólo del que importa (elegido, el que marca al que remata, los mejorables): antes se pisaban todos. */}
+              {clave && (
+                <text x={sx(p[0])} y={sy(p[1]) - 24} textAnchor="middle" fontSize={16} fontWeight={800} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J?.nombre.split(" ").slice(-1)[0]}
-                  {v != null && v > 19.8 ? ` · ${Math.round(v)} km/h` : ""}
+                  {marcado && v != null && v >= 19.8 ? ` · ${Math.round(v)} km/h` : ""}
+                </text>
+              )}
+              {/* Tras la pérdida: cuánto tarda en correr hacia atrás (rojo si más de 2 s o no corre). */}
+              {reac !== undefined && (
+                <text x={sx(p[0])} y={sy(p[1]) + 36} textAnchor="middle" fontSize={15} fontWeight={800} fill={reac == null || reac > 2 ? "#FF8A8A" : "#FFFFFF"} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                  {reac == null ? "no corre" : `${reac.toFixed(1).replace(".", ",")} s`}
                 </text>
               )}
             </g>
@@ -332,20 +353,24 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
             {verVideo && (
               <div className="relative aspect-video w-full">
                 <video ref={enganchaVideo} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-contain" onClick={alterna} />
-                <div className="pointer-events-none absolute left-[3%] top-[76%] flex max-w-[94%] items-stretch overflow-hidden rounded-md" style={{ background: "rgba(5,8,11,.85)" }}>
+                <div className="pointer-events-none absolute left-[3%] top-[18%] flex max-w-[52%] items-stretch overflow-hidden rounded-md" style={{ background: "rgba(5,8,11,.85)" }}>
                   <span className="fuente-club grid place-items-center px-2.5 text-lg font-black sm:text-2xl" style={{ background: g.aFavor ? AMARILLO : "#FF5A5A", color: "#0B0F14" }}>
                     {g.minuto + 1}′
                   </span>
                   <span className="min-w-0 px-3 py-1">
                     <span className="block text-[9px] font-bold uppercase tracking-[0.25em] sm:text-[10px]" style={{ color: AMARILLO }}>
-                      Gol explicado · {g.aFavor ? "a favor" : "en contra"} · vs {doc.rival}
+                      <span style={{ color: g.aFavor ? AMARILLO : "#FF8A8A" }}>{g.aFavor ? "A favor" : "En contra"}</span> · vs {doc.rival}
                     </span>
                     <span className="fuente-club block truncate text-sm font-bold uppercase sm:text-xl">{g.autor || "—"}</span>
                   </span>
                 </div>
+                {/* El relato como subtítulo, abajo: arriba tapaba el marcador de la tele. */}
                 {frase && (
-                  <div className="pointer-events-none absolute inset-x-3 top-3 rounded-xl bg-black/70 px-3 py-1.5 text-center text-xs font-semibold leading-snug text-white sm:text-base">{frase.texto}</div>
+                  <div className="pointer-events-none absolute inset-x-[8%] bottom-[4%] rounded-lg px-3 py-1.5 text-center text-xs font-semibold leading-snug text-white sm:text-base" style={{ background: "rgba(5,8,11,.78)" }}>
+                    {frase.texto}
+                  </div>
                 )}
+                {rotulo && !(jg && t < tInicio + 2.6 && enCurso) && <FichaDatoTV m={rotulo} />}
                 {jg && t < tInicio + 2.6 && enCurso && (
                   <PortadaTV
                     key={reloj.vuelta}
@@ -444,22 +469,11 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
             etiqueta="Distancia del balón a la portería en los 20 s del gol"
             invertida
           />
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-px" style={{ background: "rgba(255,255,255,.08)" }}>
-            {[
-              ["Metros ganados", jg ? `${Math.round(jg.metros)} m` : "—"],
-              ["Segundos", jg ? `≈ ${Math.round(jg.segundos)} s` : "—"],
-              ["Pases", jg ? String(jg.pases) : "—"],
-              ["Ritmo hacia portería", jg?.ritmo != null ? `≈ ${Math.round(jg.ritmo)} km/h` : "—"],
-              ["xG del remate", g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—"],
-              ["Punta de los nuestros (GPS)", punta ? `${Math.round(punta.v)} km/h · ${doc.jugadores[punta.k]?.nombre.split(" ").slice(-1)[0] ?? ""}` : "—"],
-            ].map(([k, v]) => (
-              <div key={k} className="px-3 py-2.5" style={{ background: "#0B0F14" }}>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em]" style={{ color: "rgba(255,255,255,.55)" }}>
-                  {k}
-                </p>
-                <p className="fuente-club text-xl font-bold tabular-nums">{v}</p>
-              </div>
-            ))}
+          <div className="px-3 pb-2 pt-1">
+            <FranjaCifras cifras={[{ etiqueta: "xG del remate", valor: g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—", nota: jg ? `${Math.round(jg.segundos)} s · ${jg.pases} pases` : undefined }, ...lec.cifras]} />
+            <div className="mt-2">
+              <LeyendaVel />
+            </div>
           </div>
           <ChuletaTeclas
             teclas={[

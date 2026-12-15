@@ -625,6 +625,22 @@ scrollbar-width:none;
   animation: jqr-portada 2.6s ease-out both;
 }
 
+/* Ficha de dato sobre el vídeo (15/12/2026, editor de vídeo): la barra entra primero y el texto la sigue, 220 ms. */
+@keyframes sala-ficha {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sala-ficha-barra {
+  from { transform: scaleY(0); }
+  to { transform: none; }
+}
+.sala-ficha { animation: sala-ficha 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both; }
+.sala-ficha-barra { animation: sala-ficha-barra 0.16s ease-out both; transform-origin: top; }
+@media (prefers-reduced-motion: reduce) {
+  .sala-ficha { animation: none; }
+  .sala-ficha-barra { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   .portada-entra,

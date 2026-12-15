@@ -30,6 +30,11 @@ import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import {
   AMARILLO,
+  EstelaVel,
+  FichaDatoTV,
+  FranjaCifras,
+  LeyendaVel,
+  VelocimetroTV,
   ChuletaTeclas,
   CurvaTV,
   Destello,
@@ -48,6 +53,7 @@ import {
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
+import { lecturaRuptura, rotuloEn, type LecturaRuptura } from "@/lib/laboratorio/gps-sala";
 import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, type TablaOpta } from "@/lib/opta";
 import { CUERPO, casaEquipo, minutoTexto, rematesDe } from "@/lib/opta-eventos";
 import { leeJugadores } from "@/lib/opta-directo-mapas";
@@ -807,6 +813,7 @@ function Detalle({
             lectura={l}
             hito={hito}
             conVideo={conVideo}
+            gps={gps}
           />
           {cuentaAtras && (
             <div
@@ -981,15 +988,20 @@ function Rotulo({
   lectura: l,
   hito,
   conVideo,
+  gps,
 }: {
   jugada: Jugada;
   t: number;
   lectura: Lectura;
   hito: HitoJQR | null;
   conVideo: boolean;
+  gps?: GpsJugada | null;
 }) {
   const f = jugada.final;
   const cifras = cifrasDe(jugada, l, t);
+  /* El GPS sobre el vídeo (sólo las nuestras): un dato a la vez a la derecha y el velocímetro mientras corre. */
+  const dato = gps?.lectura && !hito ? rotuloEn(gps.lectura.momentos, t) : null;
+  const corriendo = gps?.lectura && t >= jugada.t0 - 4 && t <= jugada.tSuyo + 1;
 
   return (
     <div
@@ -1020,7 +1032,10 @@ function Rotulo({
       )}
 
       {/* Abajo a la izquierda, como un rótulo de tele: el jugador y, debajo, los contadores que corren. El marcador de la retransmisión (arriba) queda a la vista. */}
-      <div className="absolute bottom-2 left-2 max-w-[62%] space-y-1 sm:bottom-4 sm:left-4 sm:max-w-[68%] sm:space-y-1.5">
+      {dato && <FichaDatoTV m={dato} />}
+      {corriendo && conVideo && <VelocimetroTV v={gps!.velEn(t)} punta={gps!.punta} dorsal={jugada.dorsal} nombre={jugada.jugador.split(" ").slice(-1)[0]} donde="top-[46%] right-[3%]" />}
+      {/* Subido del borde (editor de vídeo): margen de seguridad del 5 % y dos cifras como mucho. */}
+      <div className="absolute bottom-[5%] left-[3%] max-w-[62%] space-y-1 sm:max-w-[64%] sm:space-y-1.5">
         <div
           className="flex w-fit max-w-full items-stretch overflow-hidden rounded-md"
           style={{ background: "rgba(5,8,11,.86)" }}
@@ -1050,7 +1065,7 @@ function Rotulo({
           {cifras.map((c, i) => (
             <div
               key={c.k}
-              className={`${i >= 2 ? "hidden md:block" : ""} min-w-[64px] rounded-md px-2 py-1 sm:min-w-[104px] sm:px-3 sm:py-1.5`}
+              className={`${i >= 2 ? "hidden" : ""} min-w-[64px] rounded-md px-2 py-1 sm:min-w-[104px] sm:px-3 sm:py-1.5`}
               style={{
                 background: "rgba(5,8,11,.85)",
                 borderBottom: `3px solid ${c.vivo ? AMARILLO : "rgba(255,255,255,.18)"}`,
@@ -1074,7 +1089,7 @@ function Rotulo({
       {/* Abajo a la derecha: el campo pequeño con la estela (con vídeo; sin él, el campo es la pantalla). */}
       {conVideo && (
         <div
-          className="absolute bottom-4 right-4 hidden w-[27%] overflow-hidden rounded-md sm:block"
+          className="absolute bottom-[5%] right-[3%] hidden w-[24%] overflow-hidden rounded-md sm:block"
           style={{
             border: "1px solid rgba(255,255,255,.18)",
             boxShadow: "0 6px 24px rgba(0,0,0,.5)",
@@ -1962,12 +1977,17 @@ function Tarjeta({
 type GpsJugada = {
   /** Posiciones de los nuestros en ese instante (segundo de partido). */
   en: (t: number) => { k: string; p: Punto; dorsal: string; suyo: boolean }[];
-  /** El rastro del que la rompe entre dos segundos de partido. */
+  /** El rastro del que la rompe entre dos segundos de partido (y su velocidad en cada punto). */
   rastro: (a: number, b: number) => Punto[];
+  rastroVel: (a: number, b: number) => (number | null)[];
   punta: number | null;
   recorre: number | null;
   porDelante: number | null;
   hz: number;
+  /** 15/12/2026 (expertos): arranque frente al pase, carrera, quién acompaña, vigilancias, y los rótulos para el vídeo. */
+  lectura: LecturaRuptura | null;
+  /** La velocidad estimada del que rompe en un segundo de partido. */
+  velEn: (t: number) => number | null;
 };
 
 const metrosEntre = (a: Punto, b: Punto) =>
@@ -2044,7 +2064,16 @@ function gpsDeJugada(doc: DocReplica, j: Jugada): GpsJugada | null {
   const porDelante = bal
     ? en(j.tSuyo).filter((x) => !x.suyo && x.p[0] > bal.x).length
     : null;
-  return { en, rastro, punta, recorre, porDelante, hz: doc.hz };
+  const lectura = clave ? lecturaRuptura(doc, prep.pos, clave, j) : null;
+  const velEn = (t: number) => lectura?.vel[paso(t)] ?? null;
+  /* Con los mismos huecos que el rastro, para que el color caiga en su tramo. */
+  const rastroVel = (a: number, b: number) => {
+    if (!clave) return [];
+    const vs: (number | null)[] = [];
+    for (let n = paso(a); n <= paso(b); n++) if (serie(clave)[n]) vs.push(lectura?.vel[n] ?? null);
+    return vs;
+  };
+  return { en, rastro, rastroVel, punta, recorre, porDelante, hz: doc.hz, lectura, velEn };
 }
 
 /** El 2D con el GPS bajo el vídeo: los nuestros, el protagonista en amarillo con su carrera y el balón. */
@@ -2062,20 +2091,9 @@ function SalaGps({
   const once = gps.en(t);
   const rastro = gps.rastro(jugada.t0, Math.min(t, jugada.tSuyo));
   const b = balonEn(jugada.trayecto, t);
-  const cifras: [string, string][] = [
-    [
-      "Punta de velocidad (GPS)",
-      gps.punta != null ? `≈ ${Math.round(gps.punta)} km/h` : "—",
-    ],
-    [
-      "Recorre con la jugada",
-      gps.recorre != null ? `${Math.round(gps.recorre)} m` : "—",
-    ],
-    [
-      "Compañeros por delante del balón al soltarla",
-      gps.porDelante != null ? String(gps.porDelante) : "—",
-    ],
-  ];
+  /* La estela del que rompe, del color de su velocidad (estimada por la posición). */
+  const vRastro = gps.rastroVel(jugada.t0, Math.min(t, jugada.tSuyo));
+  const acompanan = new Set(gps.lectura?.acompanan ?? []);
   return (
     <div
       className="siempre-oscuro overflow-hidden rounded-2xl"
@@ -2096,13 +2114,10 @@ function SalaGps({
             compacto
           >
             {rastro.length > 1 && (
-              <polyline
-                points={rastro.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")}
-                fill="none"
-                stroke={AMARILLO}
-                strokeOpacity={0.7}
-                strokeWidth={6}
-                strokeLinecap="round"
+              <EstelaVel
+                pts={rastro.map(([x, y]) => [sx(x), sy(y)] as [number, number])}
+                vs={vRastro}
+                ancho={7}
               />
             )}
             {once.map((x) => (
@@ -2112,8 +2127,8 @@ function SalaGps({
                   cy={sy(x.p[1])}
                   r={x.suyo ? 19 : 15}
                   fill={x.suyo ? AMARILLO : "#F4F1EA"}
-                  stroke="#0B0F14"
-                  strokeWidth={2.5}
+                  stroke={acompanan.has(x.k) ? "#2FBF71" : "#0B0F14"}
+                  strokeWidth={acompanan.has(x.k) ? 4 : 2.5}
                 />
                 <text
                   x={sx(x.p[0])}
@@ -2146,24 +2161,21 @@ function SalaGps({
           >
             Con el GPS de los nuestros
           </p>
-          {cifras.map(([k, v]) => (
-            <div key={k}>
-              <p
-                className="text-[10px] uppercase tracking-[0.14em]"
-                style={{ color: "rgba(255,255,255,.55)" }}
-              >
-                {k}
-              </p>
-              <p className="fuente-club text-2xl font-bold tabular-nums">{v}</p>
-            </div>
-          ))}
+          {gps.lectura ? (
+            <FranjaCifras cifras={gps.lectura.cifras} />
+          ) : (
+            <p className="text-sm" style={{ color: "rgba(255,255,255,.6)" }}>
+              No se encuentra a {jugada.jugador} en el GPS de este partido.
+            </p>
+          )}
+          <LeyendaVel estimada />
           <p
             className="text-[11px] leading-snug"
             style={{ color: "rgba(255,255,255,.5)" }}
           >
-            Posiciones del GPS a 2 por segundo (±4 m), en el mismo reloj que el
-            vídeo; el balón, de Opta. La velocidad sale de la posición a 2 s: es
-            aproximada.
+            Aro verde: le acompañan (pasan la línea del balón por encima de
+            19,8 km/h en los 5 s siguientes). GPS a 2 por segundo (±4 m): la
+            velocidad sale de la posición a 2 s y es aproximada.
           </p>
         </div>
       </div>

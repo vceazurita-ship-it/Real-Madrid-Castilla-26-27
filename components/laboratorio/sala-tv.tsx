@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { traeOpta } from "@/lib/opta";
+import { ALTA, ESCALA_VEL, SPRINT, colorVel, type MomentoTV } from "@/lib/laboratorio/gps-sala";
 
 export const AMARILLO = "#FFD84D";
 export const CLAVE_AJUSTE = "jqr:sincronia";
@@ -682,4 +683,113 @@ export function di(texto: string) {
   if (es) u.voice = es;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(u);
+}
+
+/*
+| LOS DATOS DEL GPS SOBRE EL VÍDEO (15/12/2026, editor de vídeo y expertos).
+| Sin seguimiento en la imagen no se señala a nadie en el vídeo: el dato va
+| por identidad (dorsal + apellido + cifra) en la zona libre de la derecha
+| (ni el marcador de la tele, arriba a la izquierda, ni el logo, ni el
+| centro, donde suele ir el balón). Uno a la vez (cola en gps-sala.ts).
+*/
+export function FichaDatoTV({ m }: { m: MomentoTV }) {
+  const acento = m.acento ?? AMARILLO;
+  return (
+    <div className="pointer-events-none absolute right-[3%] top-[22%] flex max-w-[42%] justify-end" style={{ color: "#FFFFFF" }}>
+      <div key={`${m.t}-${m.nombre ?? ""}`} className="relative flex items-stretch overflow-hidden rounded-md" style={{ background: "rgba(11,15,13,.88)" }}>
+        <span className="sala-ficha-barra w-1 shrink-0" style={{ background: acento }} />
+        <div className="sala-ficha flex items-center gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-3.5 sm:py-2">
+          {m.dorsal && (
+            <span className="fuente-club grid h-7 min-w-7 place-items-center rounded px-1 text-base font-black tabular-nums sm:h-10 sm:min-w-10 sm:text-2xl" style={{ background: AMARILLO, color: "#0B0F14" }}>
+              {m.dorsal}
+            </span>
+          )}
+          <div className="min-w-0">
+            {m.nombre && <p className="fuente-club truncate text-[11px] font-bold uppercase leading-tight tracking-wide sm:text-lg">{m.nombre}</p>}
+            <p className="fuente-club flex items-baseline gap-1.5 leading-none">
+              <span className="text-xl font-black tabular-nums sm:text-[32px]" style={{ color: acento === AMARILLO ? AMARILLO : "#FFFFFF" }}>
+                {m.cifra}
+              </span>
+              {m.unidad && <span className="text-[10px] font-bold uppercase tracking-[0.12em] sm:text-xs" style={{ color: "rgba(255,255,255,.7)" }}>{m.unidad}</span>}
+            </p>
+            {m.nota && <p className="mt-0.5 truncate text-[10px] sm:text-xs" style={{ color: "rgba(255,255,255,.72)" }}>{m.nota}</p>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Velocímetro en barra (más legible en el móvil que un arco): 0-36 km/h, con alta intensidad y sprint marcados y su punta. */
+export function VelocimetroTV({ v, punta, dorsal, nombre, donde = "bottom-[8%] right-[3%]" }: { v: number | null; punta?: number | null; dorsal?: string; nombre?: string; donde?: string }) {
+  const pc = (x: number) => `${(Math.max(0, Math.min(36, x)) / 36) * 100}%`;
+  return (
+    <div className={`pointer-events-none absolute ${donde} w-[34%] min-w-[130px] rounded-md px-2.5 py-1.5`} style={{ background: "rgba(11,15,13,.85)", color: "#FFFFFF" }}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="fuente-club truncate text-[10px] font-bold uppercase tracking-wide sm:text-xs">
+          {dorsal ? `${dorsal} · ` : ""}
+          {nombre}
+        </span>
+        <span className="fuente-club text-lg font-black tabular-nums leading-none sm:text-2xl" style={{ color: colorVel(v) }}>
+          {v == null ? "—" : Math.round(v)}
+          <span className="ml-1 text-[9px] font-bold tracking-[0.12em] text-white/70 sm:text-[10px]">KM/H</span>
+        </span>
+      </div>
+      <div className="relative mt-1 h-2 rounded-full" style={{ background: "rgba(255,255,255,.12)" }}>
+        <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: v == null ? 0 : pc(v), background: colorVel(v), transition: "width 120ms linear" }} />
+        {[ALTA, SPRINT].map((u) => (
+          <span key={u} className="absolute -top-0.5 h-3 w-px" style={{ left: pc(u), background: "rgba(255,255,255,.55)" }} />
+        ))}
+        {punta != null && <span className="absolute -top-1 h-4 w-0.5" style={{ left: pc(punta), background: AMARILLO }} title="Su punta en la jugada" />}
+      </div>
+      <p className="mt-0.5 text-[9px] sm:text-[10px]" style={{ color: "rgba(255,255,255,.6)" }}>
+        estimado por GPS · rayas: 19,8 y 25,2 km/h
+      </p>
+    </div>
+  );
+}
+
+/** La estela de un jugador en el 2D, por tramos del color de su velocidad. Puntos ya en coordenadas del SVG. */
+export function EstelaVel({ pts, vs, ancho = 4 }: { pts: [number, number][]; vs: (number | null)[]; ancho?: number }) {
+  return (
+    <g>
+      {pts.slice(1).map((p, i) => (
+        <line key={i} x1={pts[i][0]} y1={pts[i][1]} x2={p[0]} y2={p[1]} stroke={colorVel(vs[i + 1] ?? null)} strokeOpacity={0.35 + (0.55 * (i + 1)) / pts.length} strokeWidth={ancho} strokeLinecap="round" />
+      ))}
+    </g>
+  );
+}
+
+/** La leyenda de la escala de velocidad (la misma en las tres pantallas). */
+export function LeyendaVel({ estimada = false }: { estimada?: boolean }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: "rgba(255,255,255,.6)" }}>
+      <span className="uppercase tracking-[0.14em]">Estela por velocidad{estimada ? " (estimada)" : ""}</span>
+      {ESCALA_VEL.map((z, i) => (
+        <span key={z.nombre} className="inline-flex items-center gap-1">
+          <span className="inline-block h-1.5 w-4 rounded-full" style={{ background: z.color }} />
+          {z.nombre}
+          {i === 1 ? " (7-19,8)" : i === 2 ? " (19,8-25,2)" : i === 3 ? " (+25,2)" : ""}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** La franja de cifras común: etiqueta pequeña, valor grande, contexto debajo. */
+export function FranjaCifras({ cifras }: { cifras: { etiqueta: string; valor: string; nota?: string }[] }) {
+  if (!cifras.length) return null;
+  return (
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]" style={{ background: "rgba(255,255,255,.08)" }}>
+      {cifras.map((c) => (
+        <div key={c.etiqueta} className="min-w-0 px-3 py-2.5" style={{ background: "#0B0F14", color: "#FFFFFF" }}>
+          <p className="line-clamp-2 text-[10px] font-bold uppercase leading-tight tracking-[0.14em]" style={{ color: "rgba(255,255,255,.55)" }}>
+            {c.etiqueta}
+          </p>
+          <p className="fuente-club mt-0.5 text-2xl font-black tabular-nums leading-none sm:text-[28px]">{c.valor}</p>
+          {c.nota && <p className="mt-1 line-clamp-2 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,.62)" }}>{c.nota}</p>}
+        </div>
+      ))}
+    </div>
+  );
 }

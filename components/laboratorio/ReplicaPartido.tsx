@@ -18,7 +18,8 @@ import { AccionesPorFase } from "@/components/laboratorio/AccionesPorFase";
 
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { VideoOpta } from "@/components/opta/VideoOpta";
-import { AvisoTV, ChuletaTeclas, Destello, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
+import { AvisoTV, ChuletaTeclas, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
+import { lecturaReplica, type MomentoTV } from "@/lib/laboratorio/gps-sala";
 import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
@@ -509,6 +510,8 @@ function rivalesEn(m: Map<string, ToqueRival[]> | undefined, s: number) {
 function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; partidos: PartidoIndice[] }) {
   const an = useMemo(() => analizaPartido(doc), [doc]);
   const { prep, rots, info } = an;
+  /* 15/12/2026 (expertos): el GPS del partido entero — altura de los centrales, repliegue y presión tras perder, centrales separados, quién tarda en volver. */
+  const gpsPartido = useMemo(() => lecturaReplica(doc, prep.pos, prep.balon), [doc, prep]);
   /* Los 3 anteriores a éste (por fecha); sólo se piden al pulsar (~500 KB cada uno). */
   const previos = useMemo(
     () => partidos.filter((p) => p.partido !== doc.partido && p.fecha < doc.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3),
@@ -698,24 +701,22 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
     <div className="space-y-5">
       {/* Lo primero, la conclusión con su base. */}
       {(t4 || rots.length > 0) && (
-        <section className="rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-3">
-          <p className="text-[15px] leading-snug text-white sm:text-base">
-            {t4 && t4.segundos > 0 && (
-              <>
-                <b>Defensa organizada: forma rota el {pct(t4.rotos, t4.segundos)} % de {Math.round(t4.segundos / 60)}′</b>
-                {r4?.lineas != null ? ` (entre líneas, ${Math.round(r4.lineas)} m de mediana; objetivo ≤ ${OBJETIVO.lineas}). ` : ". "}
-              </>
-            )}
-            {rots.length > 0 && (castTotal > 0 ? <>El rival castigó <b>{castTotal} de {rots.length}</b> roturas</> : <>El rival no castigó ninguna de las {rots.length} roturas</>)}
-            {rots.length > 0 && top && baseQuien > 0 ? (
-              <>
-                ; quien más abre la forma, <b><NombreJugador nombre={nombreLargo(top[0])} texto={nombreCorto(top[0])} /></b>, en {top[1]} de {baseQuien}.
-              </>
-            ) : rots.length > 0 ? (
-              "."
-            ) : null}
-          </p>
-          <p className="mt-1 text-xs text-white/50">Este partido · GPS de los nuestros (±4 m) y Opta · un solo partido: tendencia, no regla. El rival sólo donde toca el balón (Opta).</p>
+        /* En tarjetas, una cifra cada una (expertos: el párrafo era demasiado denso). */
+        <section className="space-y-2">
+          <FranjaCifras
+            cifras={[
+              ...(t4 && t4.segundos > 0
+                ? [{ etiqueta: "Forma rota · def. organizada", valor: `${pct(t4.rotos, t4.segundos)} %`, nota: `de ${Math.round(t4.segundos / 60)}′${r4?.lineas != null ? ` · entre líneas ${Math.round(r4.lineas)} m (objetivo ≤ ${OBJETIVO.lineas})` : ""}` }]
+                : []),
+              ...(rots.length > 0 ? [{ etiqueta: "Roturas castigadas", valor: `${castTotal} de ${rots.length}`, nota: castTotal > 0 ? "el rival llegó a nuestra área o remató" : "el rival no castigó ninguna" }] : []),
+              ...(rots.length > 0 && top && baseQuien > 0 ? [{ etiqueta: "Quien más abre la forma", valor: nombreCorto(top[0]), nota: `en ${top[1]} de ${baseQuien}` }] : []),
+              ...gpsPartido.cifras,
+              ...(gpsPartido.lentos.length
+                ? [{ etiqueta: "Tardan en volver", valor: gpsPartido.lentos.map((x) => `${doc.jugadores[x.k]?.dorsal ?? ""}`).join(" · "), nota: gpsPartido.lentos.map((x) => `${(doc.jugadores[x.k]?.nombre ?? x.k).split(" ").slice(-1)[0]} ${x.s.toFixed(1).replace(".", ",")} s (${x.n})`).join(", ") + " · mediana hasta correr hacia atrás tras perder, estimado" }]
+                : []),
+            ]}
+          />
+          <p className="text-xs text-white/50">Este partido · GPS de los nuestros (±4 m) y Opta · un solo partido: tendencia, no regla. El rival sólo donde toca el balón (Opta).</p>
         </section>
       )}
 
@@ -752,6 +753,11 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
               </button>
             )}
             {verVideo && conVideo && (
+              <details className="relative">
+                <summary className="cursor-pointer list-none rounded-full border border-white/15 px-2.5 py-1 text-sm text-white/70" aria-label="Ajustes del vídeo">
+                  ⋯
+                </summary>
+                <div className="siempre-oscuro absolute left-0 z-20 mt-2 w-64 space-y-2 rounded-xl border border-white/15 p-3 text-xs text-white/75" style={{ background: "#0B0F14" }}>
               <span className="inline-flex items-center gap-1 text-xs text-white/60">
                 Sincronía
                 <button type="button" aria-label="Rótulos antes" onClick={() => cambiaAjuste(-0.5)} className="rounded-full border border-white/15 px-2">
@@ -762,6 +768,9 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
                   +
                 </button>
               </span>
+                  <p>Si el 2D y el vídeo no van a la par, ajusta la sincronía (se recuerda en este aparato).</p>
+                </div>
+              </details>
             )}
             {verRival && (
               <span className="cursor-help text-[11px] text-white/45 underline decoration-dotted" title="Cada rival que toca el balón sale en el sitio de su toque (Opta) y, entre dos toques suyos a menos de 8 s, por la recta que los une; se apaga 6 s después. No es su posición: los que no tocan el balón no salen.">
@@ -796,6 +805,7 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
             fecha={fecha}
             horaDe={reloj}
             onFallo={() => setFalloVideo(parte)}
+            velGps={gpsPartido.vel}
           />
         </div>
 
@@ -1022,6 +1032,7 @@ function Pizarra({
   fecha,
   horaDe,
   onFallo,
+  velGps,
 }: {
   doc: DocReplica;
   prep: ReturnType<typeof analizaPartido>["prep"];
@@ -1045,6 +1056,8 @@ function Pizarra({
   fecha: string;
   horaDe: (s: number) => string;
   onFallo: () => void;
+  /** Velocidad estimada por jugador y parte (lecturaReplica). */
+  velGps: Record<string, Record<string, (number | null)[]>>;
 }) {
   const P = doc.partes[String(parte)];
   const fases = doc.fase[String(parte)] ?? "";
@@ -1105,16 +1118,23 @@ function Pizarra({
   /* Los nuestros, interpolados entre muestras (y su estela de 4 s). */
   const puesto = (k: string) => doc.jugadores[k]?.puesto ?? null;
   const once: { k: string; p: Punto }[] = [];
-  const estelas: { k: string; pts: Punto[] }[] = [];
+  const estelas: { k: string; pts: Punto[]; vs: (number | null)[] }[] = [];
   for (const k of Object.keys(prep.pos)) {
     const arr = prep.pos[k]?.[String(parte)] ?? [];
     const p = enMedio(arr, f);
     if (!p) continue;
     once.push({ k, p });
     const pts: Punto[] = [];
-    for (let i = Math.max(0, Math.floor(f) - 4 * doc.hz); i <= Math.floor(f); i++) if (arr[i]) pts.push(arr[i]!);
+    const vs: (number | null)[] = [];
+    const vk = velGps[k]?.[String(parte)] ?? [];
+    for (let i = Math.max(0, Math.floor(f) - 4 * doc.hz); i <= Math.floor(f); i++)
+      if (arr[i]) {
+        pts.push(arr[i]!);
+        vs.push(vk[i] ?? null);
+      }
     pts.push(p);
-    if (pts.length > 1) estelas.push({ k, pts });
+    vs.push(vk[paso] ?? null);
+    if (pts.length > 1) estelas.push({ k, pts, vs });
   }
   const campo = once.filter((j) => puesto(j.k) !== "Goalkeeper");
   const casco = envolvente(campo.map((j) => j.p));
@@ -1128,6 +1148,19 @@ function Pizarra({
   const fase = Number(fases[paso] ?? 0);
   const rivalesAhora = rivales ? rivalesEn(rivales.porParte.get(parte), t) : [];
   const rotaAhora = roturas.find((r) => t >= r.desde && t <= r.hasta) ?? null;
+  /* Sobre el vídeo, un dato vivo según la fase (expertos): tras perder, cuántos hay por detrás del balón; defendiendo, metros entre líneas. */
+  let fichaVivo: MomentoTV | null = null;
+  if (fase === 5 && balon) {
+    const detras = campo.filter((j) => j.p[0] < balon[0]).length;
+    let ini2 = paso;
+    while (ini2 > 0 && Number(fases[ini2 - 1] ?? 0) === 5) ini2--;
+    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Tras perder", cifra: `${detras} de ${campo.length}`, nota: `por detrás del balón · ${Math.max(0, (paso - ini2) / doc.hz).toFixed(0)} s`, acento: detras >= 8 ? "#2FBF71" : "#F2A93B" };
+  } else if (fase === 4 && xDef != null && xMed != null) {
+    const m = Math.abs(xMed - xDef) * (doc.campo.largo / 100);
+    let ini2 = paso;
+    while (ini2 > 0 && Number(fases[ini2 - 1] ?? 0) === 4) ini2--;
+    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Entre líneas", cifra: `${Math.round(m)} m`, nota: `objetivo ≤ ${OBJETIVO.lineas} m`, acento: m <= OBJETIVO.lineas ? "#2FBF71" : "#F2A93B" };
+  }
 
   const pizarra = (
     <div id="replica-2d" className="relative overflow-hidden rounded-2xl">
@@ -1141,7 +1174,7 @@ function Pizarra({
           </text>
         )}
         {estelas.map((e) => (
-          <polyline key={`e${e.k}`} points={e.pts.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill="none" stroke="#ffffff" strokeOpacity={0.18} strokeWidth={3} strokeLinecap="round" />
+          <EstelaVel key={`e${e.k}`} pts={e.pts.map(([x, y]) => [sx(x), sy(y)] as [number, number])} vs={e.vs} ancho={sel === e.k ? 5 : 3} />
         ))}
         {once.map((j) => {
           const J = doc.jugadores[j.k];
@@ -1156,6 +1189,10 @@ function Pizarra({
               {marcado && J && (
                 <text x={sx(j.p[0])} y={sy(j.p[1]) - 22} textAnchor="middle" fontSize={17} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J.nombre.split(" ").slice(-1)[0]}
+                  {(() => {
+                    const v = velGps[j.k]?.[String(parte)]?.[paso];
+                    return v != null ? ` · ≈${Math.round(v)} km/h` : "";
+                  })()}
                 </text>
               )}
               <title>{J?.nombre}</title>
@@ -1187,6 +1224,7 @@ function Pizarra({
           <div className="siempre-oscuro relative aspect-video w-full overflow-hidden rounded-2xl" style={{ background: "#05080B" }}>
             <video ref={enganchaVideo} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-contain" onClick={alterna} />
             {rotaAhora && <AvisoTV key={`v-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
+            {fichaVivo && <FichaDatoTV m={fichaVivo} />}
             {vel > 4 && juega && <p className="absolute inset-x-0 bottom-3 text-center text-xs text-white/70">A ×{vel} el vídeo espera: se coloca al pausar.</p>}
           </div>
         )}
@@ -1257,8 +1295,9 @@ function Pizarra({
       </svg>
       <div className="flex flex-wrap items-center gap-3">
         <VideoOpta evento={{ partido: doc.partido, fecha, parte, segundo: Math.round(t) }} etiqueta="Abrir en Opta" descripcion={`Réplica, ${horaDe(t)}`} />
-        <span className="min-w-0 flex-1 basis-56 text-xs text-white/50">Rojo arriba: la forma se rompió; amarillo abajo: el rival la castigó. Pincha la línea para saltar; toca una ficha para ver su nombre.</span>
+        <span className="min-w-0 flex-1 basis-56 text-xs text-white/50">Rojo arriba: la forma se rompió; amarillo abajo: el rival la castigó. Pincha la línea para saltar; toca una ficha para ver su nombre y su velocidad.</span>
       </div>
+      <LeyendaVel estimada />
       <ChuletaTeclas
         teclas={[
           ["Espacio", "ver / pausa"],
