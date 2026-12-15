@@ -43,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import { abreHudl, cabecerasPara, espera } from "./hudl-chrome.mjs";
 import { FFMPEG, corteValido } from "./hudl-corte.mjs";
 import { baseConfigurada, guardaDoc, leeDoc, leeDocs } from "./docs-base.mjs";
+import { retiraOtrosRivales } from "./hudl-clips-retira.mjs";
 
 const require = createRequire(import.meta.url);
 const { entorno } = require("./supabase-local.cjs");
@@ -131,7 +132,8 @@ const guarda = async () => {
   for (const [id, suya] of Object.entries(otro.listas)) {
     const mia = doc.listas[id];
 
-    if (!mia) continue;
+    /* Retirada (no es del rival de la jornada, 15/12/2026): sus clips ya no están en B2; no se recogen de la otra pasada. */
+    if (!mia || mia.retirado) continue;
     const tengo = new Set(mia.clips.map((c) => c.id));
 
     for (const c of suya.clips) if (!tengo.has(c.id)) mia.clips.push(c);
@@ -141,7 +143,7 @@ const guarda = async () => {
   for (const [id, suyo] of Object.entries(otro.videos ?? {})) {
     const mio = doc.videos?.[id];
 
-    if (mio && !mio.url && suyo.url && suyo.actualizada === mio.actualizada) doc.videos[id] = { ...mio, url: suyo.url, ruta: suyo.ruta, bytes: suyo.bytes, bajadaEn: suyo.bajadaEn };
+    if (mio && !mio.retirado && !mio.url && suyo.url && suyo.actualizada === mio.actualizada) doc.videos[id] = { ...mio, url: suyo.url, ruta: suyo.ruta, bytes: suyo.bytes, bajadaEn: suyo.bajadaEn };
   }
 
   await guardaDoc(CLAVE_HUDL_CLIPS, "hudl", doc);
@@ -419,6 +421,8 @@ try {
     if (hechos >= MAX) break;
 
     const entrada = doc.listas[l.id];
+    /* Vuelve a ser el rival de la jornada: se baja entera otra vez. */
+    entrada.retirado = undefined;
     const pagina = await textoDesdePagina(`${HUDL}/watch/playlist/${encodeURIComponent(l.id)}`);
     const i = pagina?.t?.indexOf("window.__hudlEmbed=") ?? -1;
     const embed = i >= 0 ? objetoEn(pagina.t, i + "window.__hudlEmbed=".length) : null;
@@ -592,6 +596,18 @@ try {
     }
 
     await guarda();
+  }
+
+  /*
+  | SÓLO EL RIVAL DE LA JORNADA EN B2 (15/12/2026). El analista: «sólo deja los
+  | de la jornada en la que estamos, el resto elimina para que no ocupen
+  | espacio». Clips y brutos de las listas de otros rivales, fuera de B2
+  | (scripts/hudl-clips-retira.mjs); el montaje lo quita hudl-montaje.mjs.
+  */
+  if (!SOLO && !TODOS) {
+    const r = await retiraOtrosRivales({ docClips: doc, proximo: proximos[0] ?? null, deEquipo, b2, hacer: !SECO });
+
+    if (r.listas.length || r.videos.length) console.log(`Fuera de B2 (no son de ${proximos[0]}): ${[...r.listas, ...r.videos].join(" · ")} · ${Math.round(r.bytes / 1e6)} MB`);
   }
 
   console.log("PASO: 4/4 · Guardar");

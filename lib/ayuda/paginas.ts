@@ -6014,15 +6014,21 @@ export const AYUDAS: AyudaDePagina[] = [
         ],
       },
       {
-        titulo: "El campo",
+        titulo: "La sala: vídeo y rótulos",
         filas: [
-          { que: "Radares por línea", es: "Seis radares con los del once: portero y defensa, defensa, perfil izquierdo, perfil derecho, medios y puntas. En modo día el campo es claro (de noche, el azul de siempre); los colores de la escala no cambian", cuenta: "Un jugador puede estar en dos líneas: las medias se leen por separado y no se suman" },
-          { que: "Fichas del once", es: "Cada titular en su sitio: el aro es su media y la flecha, el cambio desde la evaluación anterior; al pulsarlo, su perfil y debajo el banquillo", cuenta: "Flecha desde 0,25; punto rojo si baja 0,5 o más o un eje cae 1 punto" },
-          { que: "Titular sin valorar", es: "Entra con la media de la plantilla y no cuenta en las medias" },
-          { que: "Cambiar el once en la pizarra", es: "El único botón para cambiar el once: lleva a la pizarra táctica. Quién entra en cada radar se cambia más abajo, en «Perfiles por línea» (los seis en dos columnas), y «Restablecer líneas» (en «Más») lo deshace" },
-          { que: "Lectura del once", es: "«Media de N de M titulares valorados»: sólo cuentan los titulares con valoración propia (quien lleva la media de la plantilla sigue en el campo y en los radares, pero no aquí). Qué entrenamos y un solo bloque «Jugadores foco · su eje más bajo» (los tres más bajos en el eje a trabajar y quien tenga algún eje bajo 6,5); cada nombre lleva, con texto, a «Ficha» y a «Valorar» (abre «Editar valoraciones» con él ya elegido); al pulsar un jugador, su perfil con Ficha, Seguimiento, Registrar seguimiento, Valoraciones y «Valorar de nuevo»", cuenta: "El rótulo dice «tendencia (una valoración, dd/mm)»; con menos de 3 valorados, tendencia" },
-          { que: "Frase de arriba", es: "Los tres titulares valorados más bajos, con su media, y el eje a trabajar del once valorado. No ordena líneas: cada una tiene de 2 a 5 jugadores" },
-          { que: "Radar con menos de 3 jugadores", es: "La cifra grande lleva «tend.» y el radar va atenuado" },
+          { que: "Vídeo", es: "El de Opta de esa parte, dentro de la página, cortado 4 s antes de que le llegue el balón y 3 s después del final de la jugada; arranca solo y sin sonido (el altavoz lo pone)", cuenta: "Segundo del vídeo = segundo de partido de Opta − inicio de la parte (0 o 45:00) + sincronía" },
+          { que: "Sin vídeo", es: "Si la firma del vídeo caducó o el partido no lo tiene, la misma sala con el campo en grande y un reloj propio al ritmo real de la jugada" },
+          { que: "Rótulo del jugador", es: "Abajo a la izquierda, encima de los contadores: dorsal y nombre, «La jugada que rompe», reloj de partido de Opta y rival. Arriba no se pone nada propio, para que el marcador de la retransmisión se vea y sirva para la sincronía" },
+          { que: "Contadores", es: "Metros ganados (corre con el balón mientras lo lleva él), desde medio campo (cronómetro que arranca al pasar la mitad y se para en el remate o el área), líneas superadas y rivales dejados atrás (suben en su segundo). En el móvil van debajo del vídeo, con el campo pequeño al lado, para no tapar la imagen; encima sólo quedan el nombre y el aviso de cada hito" },
+          { que: "Hitos", es: "Le llega el balón, pasa el medio campo, supera la línea del medio o la defensiva (est.), regate o duelo ganado, pisa el área, remate y resultado o cómo se pierde: cada uno sale en grande en su segundo, como un rótulo de la tele, y al final queda el cierre con metros, xT y xG" },
+          { que: "Campo pequeño", es: "Abajo a la derecha, la estela al ritmo del vídeo: amarilla la suya (continua en conducción, discontinua en pase), blanca la de los compañeros, roja el pase que no llega; el balón en blanco; la línea del rival se enciende al superarla" },
+          { que: "Mandos", es: "Ver/Pausa (al acabar, vuelve a empezar), Otra vez, Cámara lenta (la mitad de velocidad), sonido, Sincronía y pantalla completa (los rótulos siguen encima)" },
+          { que: "Sincronía", es: "El vídeo de la parte va 1-2 s por delante del reloj de Opta (medido el 15/12/2026 con el reloj de la retransmisión en dos partidos), así que sale con +1,5 s; − y + lo mueven medio segundo cada vez (hasta ±8 s) y se recuerda en el aparato" },
+          { que: "Línea de tiempo", es: "Debajo del vídeo, el corte entero con la jugada sombreada y un punto por hito (relleno cuando ya pasó); se pincha para saltar; con el teclado, ← y → mueven un segundo" },
+          { que: "Hitos en lista", es: "Debajo, cada hito con su minuto: se encienden al pasar y, al pincharlos, el vídeo salta 1,5 s antes" },
+          { que: "Tarjeta", es: "Las cifras corren con la jugada y se encienden cuando la alcanzan; el final (remate o cómo se pierde) sale al acabar" },
+          { que: "En el móvil", es: "Primero la sala (vídeo, mandos, hitos y tarjeta) y debajo la lista de jugadas; al pinchar una, la sala la carga arriba" },
+          { que: "Abrir en Opta", es: "El corte de Opta de ese momento o ProVision en ese segundo (hace falta la sesión de Opta), por si se quiere ver más" },
         ],
       },
       {
@@ -8368,12 +8374,19 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 3 a 4 minutos (la selección de clips apunta a 2 min y, desde el 10/12, cada clip lleva 4 s más antes y 6 s más después de contexto) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-12-12",
+    revisada: "2026-12-15",
     bloques: [
+      {
+        titulo: "Lo nuevo (15/12/2026): sólo el rival de la jornada ocupa espacio",
+        filas: [
+          { que: "Recortar un clip", es: "En el editor del vídeo, cada clip lleva «Recortar»: el clip tal como está montado con una barra de dos asas (inicio y fin) que se arrastran, «[ Inicio aquí» y «Fin aquí ]» en el segundo en que esté parado el vídeo (como «Marcar inicio» del coding; teclas I y O), ±0,1 s y ±1 s, «Ver lo que queda» y «Entero». Lo que se quita sale en rojo y el instante de la acción en azul. Se puede quitar del inicio, del final o de los dos; sale al volver a montar", cuenta: "Lo elegido pasa a segundos antes y después de la acción, a la décima (antes iba de medio en medio segundo); la cámara lenta y la pausa de la marca no cuentan. Quedan como mínimo los segundos mínimos de cada sección; si la marca del jugador queda fuera, se lleva al borde. Para alargar más de lo montado, «antes» y «después» de la lista" },
+          { que: "Sólo el rival de la jornada", es: "A petición del analista, los clips de Hudl, sus brutos con margen y el vídeo montado de las listas de los rivales que no son el de la jornada se borran de Backblaze cada noche (el 15/12 salieron 15 listas de Atlético de Madrid B, Ibiza y Zaragoza: 231 ficheros, 1,08 GB). La lista sigue en la mesa con «En Hudl · quitada de la app el dd/mm (no es el rival de la jornada)»; si ese equipo vuelve a ser el próximo rival, se baja y se monta otra vez entera", cuenta: "scripts/hudl-clips-retira.mjs (en seco por defecto; --hacer borra), llamado por hudl-clips-rival.mjs en cada pasada; hudl-montaje.mjs quita el montaje de la lista retirada. Próximo rival = primer partido sin jugar del calendario del Castilla" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
-          { que: "Sólo Hudl, sólo el próximo rival", es: "Desde el 12/12/2026 los vídeos de jugador salen sólo de las listas que mandas a Hudl («RIVAL - JUGADOR»), y cada noche se bajan y montan sólo las del próximo rival; las de otros rivales siguen en la mesa y se montan si pides «Volver a montar». Los vídeos que se sacaban de Opta se han retirado y no se vuelven a traer.", cuenta: "próximo rival = primer partido sin jugar del calendario del Castilla" },
+          { que: "Sólo Hudl, sólo el próximo rival", es: "Desde el 12/12/2026 los vídeos de jugador salen sólo de las listas que mandas a Hudl («RIVAL - JUGADOR»), y cada noche se bajan y montan sólo las del próximo rival; las de otros rivales siguen en la mesa (desde el 15/12, sin sus clips: se borran para no ocupar espacio). Los vídeos que se sacaban de Opta se han retirado y no se vuelven a traer.", cuenta: "próximo rival = primer partido sin jugar del calendario del Castilla" },
           { que: "Cómo jugarle, primero y con su cifra", es: "La orden va bajo el nombre, antes de fortalezas y vídeo, y debajo la cifra que la sostiene (p. ej. «8 de 10 remates dentro del área») y de qué rasgo sale", cuenta: "primera frase con número del texto del rasgo, últimos 5 partidos (Opta)" },
           { que: "Si el vídeo no carga", es: "La portada del jugador se queda (nunca un recuadro negro) y una franja arriba dice que el vídeo vuelve a la 1:00, cuando se renueva el tope diario de bajada de Backblaze" },
           { que: "Editar, sólo el administrador", es: "«Editar clips» y «Te falta indicar al jugador en N clips» sólo los ve el administrador; el cuerpo técnico ve el vídeo, los capítulos y la subida al canal" },
@@ -8504,8 +8517,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo el administrador. Todas las acciones de Cestero, Sergio Martínez, Roberto Martín y el que juegue de 10 en cada partido del Castilla, clip a clip, con la carátula del club y sus números del partido; se pasan con las flechas y se descargan sueltos, todos o en un vídeo completo.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): el evento a evento del partido y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-castilla.mjs tras cada partido; los números de la carátula, de opta:castilla-partidos (la descarga de Opta). Los vídeos van a B2 en la carpeta privado/ y los datos al documento opta:clips-castilla; ni el documento (vetado en /api/docs) ni los vídeos (/api/video) se sirven a quien no sea el administrador. Lo nuevo se ve sin publicar la web: la página lee el documento en cada visita. Lo editado a mano va a opta:clips-castilla-edicion (por /api/opta/clips-edicion) y lo monta el ordenador del club con el encargo clips-video (scripts/opta-clips-castilla-edicion.mjs).",
-    revisada: "2026-12-04",
+    revisada: "2026-12-15",
     bloques: [
+      {
+        titulo: "Lo nuevo (15/12/2026): recortar cada clip sobre el vídeo",
+        filas: [
+          { que: "Recortar un clip", es: "En el editor del vídeo, cada clip lleva «Recortar»: el clip tal como está montado con una barra de dos asas (inicio y fin) que se arrastran, «[ Inicio aquí» y «Fin aquí ]» en el segundo en que esté parado el vídeo (como «Marcar inicio» del coding; teclas I y O), ±0,1 s y ±1 s, «Ver lo que queda» y «Entero». Lo que se quita sale en rojo y el instante de la acción en azul. Se puede quitar del inicio, del final o de los dos; sale al volver a montar", cuenta: "Lo elegido pasa a segundos antes y después de la acción, a la décima (antes iba de medio en medio segundo); la cámara lenta y la pausa de la marca no cuentan. Quedan como mínimo los segundos mínimos de cada sección; si la marca del jugador queda fuera, se lleva al borde. Para alargar más de lo montado, «antes» y «después» de la lista" },
+        ],
+      },
       {
         titulo: "Legible en cualquier pantalla (04/12/2026)",
         filas: [{ que: "Letra y contraste", es: "Los rótulos pequeños pasan de 10 a 11 px y los textos dorados usan el oro del tema, que se lee también en modo día" }],
@@ -8879,8 +8898,8 @@ export const AYUDAS: AyudaDePagina[] = [
   {
     ruta: "/laboratorio/jugada-que-rompe",
     titulo: "La jugada que rompe",
-    resumen: "Las jugadas en juego abierto en las que un jugador lleva el balón hacia delante: la estela de su conducción y de sus pases en un campo 2D y una tarjeta como los rótulos «Astra» de LaLiga TV (metros ganados, líneas superadas, segundos desde medio campo, xT y cómo acaba). Del próximo rival o de los nuestros en la última jornada.",
-    origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
+    resumen: "Las jugadas en juego abierto en las que un jugador lleva el balón hacia delante, en una sala como la tele: el vídeo de Opta de la jugada dentro de la página con rótulos «Astra» encima que van poniendo los datos a la vez que la jugada (metros ganados, segundos desde medio campo, líneas superadas, rivales dejados atrás, el aviso de cada hito y un campo pequeño con la estela), la línea de tiempo con los hitos y la tarjeta, que se enciende cifra a cifra. Del próximo rival o de los nuestros en la última jornada.",
+    origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y, desde el 15/12/2026, los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
     bloques: [
       {
         titulo: "Qué jugadas entran",

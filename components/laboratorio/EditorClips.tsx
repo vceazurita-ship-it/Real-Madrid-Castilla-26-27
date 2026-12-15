@@ -13,6 +13,8 @@
  * - La lista de clips en orden: miniatura (el fotograma del instante de la
  *   acción), rótulo, «Ver» (en el vídeo montado), subir/bajar, quitar o volver
  *   a poner y los segundos antes y después de la acción.
+ * - «Recortar» (15/12/2026): el clip montado con dos asas, «Inicio aquí» y
+ *   «Fin aquí», como el coding; quita del inicio, del final o de los dos.
  * - El capítulo y el rótulo de cada clip, editables con el lápiz (30/11/2026);
  *   «Por defecto» vuelve a los del montaje.
  * - «Marcar al jugador»: el clip en vídeo (02/12/2026: se para en cualquier
@@ -26,7 +28,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, Crosshair, EyeOff, ImageOff, Loader2, Minus, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Crosshair, EyeOff, ImageOff, Loader2, Minus, Pencil, Play, Plus, RotateCcw, Scissors, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 import { aviso, enPalabras } from "@/lib/avisos";
 import { marcaAvisoVisto } from "@/lib/aviso-hecho";
@@ -72,7 +74,7 @@ export type VistaClips =
 
 const minuto = (segundo: number) => `${Math.floor(segundo / 60) + 1}'`;
 const fechaCorta = (iso?: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
-const seg = (n: number) => `${String(n).replace(".", ",")} s`;
+const seg = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} s`;
 
 /** Los efectos del vídeo del canal que se pueden apagar en cada clip (lib/clips-edicion.ts, scripts/vision/marca-jugador.py). */
 const EFECTOS_CLIP = [
@@ -118,6 +120,8 @@ export function EditorClips({
   const [pidiendo, setPidiendo] = useState(false);
   const [pedidoEn, setPedidoEn] = useState(edicion?.pedidoEn ?? "");
   const [marcando, setMarcando] = useState<string | null>(null);
+  /* El clip que se está recortando (15/12/2026, como el coding: inicio y fin sobre el vídeo). */
+  const [recortando, setRecortando] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState(false);
   const [viendo, setViendo] = useState<string | null>(null);
   const reloj_ = useRef<number | undefined>(undefined);
@@ -264,6 +268,7 @@ export function EditorClips({
   const enMontaje = (c: CorteEditado) => ("tramos" in vista ? Boolean(vista.tramos[c.clave]) : Boolean(vista.clips[c.clave]));
 
   const corteMarcando = lista.find((c) => c.clave === marcando) ?? null;
+  const corteRecortando = lista.find((c) => c.clave === recortando) ?? null;
 
   /*
   | LAS ETIQUETAS DE CADA CLIP (30/11/2026, el analista: «las etiquetas que pones
@@ -503,6 +508,15 @@ export function EditorClips({
                       <button type="button" disabled={!enMontaje(c)} onClick={() => ver(c)} title={enMontaje(c) ? "Ver este clip en el vídeo montado" : "Aún no está en el vídeo"} className="inline-flex h-8 items-center gap-1 rounded-md border border-white/10 px-2 text-[12px] text-white/75 hover:text-white disabled:opacity-30">
                         <Play className="h-3 w-3" /> Ver
                       </button>
+                      <button
+                        type="button"
+                        disabled={c.fuera || !clipDe(c)}
+                        onClick={() => setRecortando(c.clave)}
+                        title={clipDe(c) ? "Recortar el clip sobre el vídeo: quitar del inicio, del final o de los dos" : "Se puede recortar cuando esté en el vídeo montado"}
+                        className="inline-flex h-8 items-center gap-1 rounded-md border border-white/10 px-2 text-[12px] text-white/75 hover:text-white disabled:opacity-30"
+                      >
+                        <Scissors className="h-3 w-3" /> Recortar
+                      </button>
                       <button type="button" disabled={!foto} onClick={() => setMarcando(c.clave)} title={foto ? "Marcar al jugador" : "La imagen llega con el próximo montaje"} className="inline-flex h-8 items-center gap-1 rounded-md border border-white/10 px-2 text-[12px] text-white/75 hover:text-white disabled:opacity-30">
                         <Crosshair className="h-3 w-3" /> Marcar
                       </button>
@@ -563,6 +577,24 @@ export function EditorClips({
             cambia(nueva);
             const otro = siguiente ? faltaMarcar(nueva).find((c) => fotos[c.clave]) : null;
             setMarcando(otro ? otro.clave : null);
+          }}
+        />
+      )}
+
+      {corteRecortando && clipDe(corteRecortando) && (
+        <RecortaClip
+          key={corteRecortando.clave}
+          corte={corteRecortando}
+          clip={clipDe(corteRecortando)!}
+          minimo={{ antes: lim.antes[0], despues: lim.despues[0] }}
+          onCerrar={() => setRecortando(null)}
+          onGuarda={(antes, despues) => {
+            const marca = corteRecortando.punto;
+            /* La marca del jugador fuera de lo que queda: se lleva al borde (si no, el montaje la perdería). */
+            const punto = marca ? { ...marca, t: Math.min(despues - 0.2, Math.max(-antes + 0.2, marca.t)) } : undefined;
+            cambia(cambiaCorte(lista, corteRecortando.clave, { antes, despues, ...(punto ? { punto } : {}) }, seccion));
+            setRecortando(null);
+            aviso.info("Clip recortado", `Queda en ${seg(antes + despues)}: sale así al volver a montar el vídeo.`);
           }}
         />
       )}
@@ -820,6 +852,281 @@ function MarcaJugador({
               </button>
             )}
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  RECORTAR UN CLIP (15/12/2026)                                      */
+/* ------------------------------------------------------------------ */
+
+/*
+| El analista: «poder con el editor de vídeos como el de coding marcar la parte
+| a cortar de un clip, tanto poder reducirlo quitando del inicio o del final o
+| ambos». Sobre el clip tal como está montado: una barra con dos asas (inicio y
+| fin) que se arrastran, «Inicio aquí» y «Fin aquí» en el segundo del vídeo
+| (como «Marcar inicio» del coding), «Ver lo que queda» y ±0,1 s / ±1 s. Lo
+| elegido pasa a segundos antes y después de la acción (tDesdeVisto, que
+| descuenta la cámara lenta y la pausa de la marca) y sale al volver a montar.
+| Alargar más de lo montado se sigue haciendo con «antes» y «después».
+*/
+function RecortaClip({
+  corte,
+  clip,
+  minimo,
+  onCerrar,
+  onGuarda,
+}: {
+  corte: CorteEditado;
+  clip: ClipParaMarcar;
+  minimo: { antes: number; despues: number };
+  onCerrar: () => void;
+  onGuarda: (antes: number, despues: number) => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const barra = useRef<HTMLDivElement>(null);
+  const [dura, setDura] = useState(clip.dura ?? 0);
+  const [visto, setVisto] = useState(0);
+  const [enMarcha, setEnMarcha] = useState(false);
+  /* Inicio y fin en segundos del clip montado (lo que se ve). */
+  const [ini, setIni] = useState(0);
+  const [fin, setFin] = useState(clip.dura ?? 0);
+  const [arrastra, setArrastra] = useState<"ini" | "fin" | null>(null);
+  /* Reproducir sólo lo que queda: al llegar al fin, para. */
+  const soloLoQueQueda = useRef(false);
+
+  const medida: MedidaMontada = { antes: clip.antes, despues: clip.despues, dura: dura || clip.antes + clip.despues, marcado: clip.marcado, tMarca: clip.tMarca };
+  /* El instante de la acción en lo visto: el inicio no puede pasar de ahí menos el mínimo, ni el fin bajar de ahí más el mínimo. */
+  const accion = vistoDesdeT(0, medida);
+  const iniMax = Math.max(0, vistoDesdeT(-minimo.antes, medida));
+  const finMin = Math.min(dura, vistoDesdeT(minimo.despues, medida));
+  const nuevoAntes = Math.round(-tDesdeVisto(ini, medida) * 10) / 10;
+  const nuevoDespues = Math.round(tDesdeVisto(fin, medida) * 10) / 10;
+  const quitaIni = ini;
+  const quitaFin = Math.max(0, dura - fin);
+  const sinCambios = quitaIni < 0.05 && quitaFin < 0.05;
+
+  const ve = (s: number) => {
+    const v = video.current;
+    if (!v) return;
+    const x = Math.min(Math.max(0, s), Math.max(0, (dura || v.duration - clip.inicio) - 0.05));
+    v.currentTime = clip.inicio + x;
+    setVisto(x);
+  };
+
+  const alCargar = () => {
+    const v = video.current;
+    if (!v) return;
+    const d = clip.dura ?? Math.max(0, v.duration - clip.inicio);
+    setDura(d);
+    /* Lo ya recortado antes (sin montar aún) se enseña: el corte guardado manda sobre lo montado. */
+    const m = { ...medida, dura: d };
+    setIni(Math.max(0, Math.min(d, vistoDesdeT(-corte.antes, m))));
+    setFin(Math.max(0, Math.min(d, vistoDesdeT(corte.despues, m))));
+    v.currentTime = clip.inicio;
+    setVisto(0);
+  };
+
+  const marcha = (desdeIni = false) => {
+    const v = video.current;
+    if (!v) return;
+    if (desdeIni) {
+      soloLoQueQueda.current = true;
+      ve(ini);
+      void v.play().catch(() => undefined);
+      return;
+    }
+    if (v.paused) void v.play().catch(() => undefined);
+    else v.pause();
+  };
+
+  const ponIni = (s: number) => setIni(Math.min(Math.max(0, s), Math.min(iniMax, fin - 0.5)));
+  const ponFin = (s: number) => setFin(Math.max(Math.min(dura, s), Math.max(finMin, ini + 0.5)));
+
+  const segDeEvento = (clientX: number) => {
+    const r = barra.current?.getBoundingClientRect();
+    if (!r || !dura) return 0;
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * dura;
+  };
+  const pct = (s: number) => `${dura ? (s / dura) * 100 : 0}%`;
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCerrar();
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === "i" || e.key === "I") ponIni(visto);
+      if (e.key === "o" || e.key === "O") ponFin(visto);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  });
+
+  return (
+    <div className="modal-veil fixed inset-0 z-[90] flex items-center justify-center p-2 sm:p-6" role="dialog" aria-modal="true" aria-label="Recortar el clip">
+      {/* Siempre oscuro, como un editor de vídeo: en modo día el dorado sobre blanco no se leía. El fondo va en estilo (siempre-oscuro sólo protege a los hijos). */}
+      <div className="siempre-oscuro max-h-[96vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl p-3 text-white shadow-2xl sm:p-4" style={{ backgroundColor: "#0B0F14", border: "1px solid rgba(255,255,255,.1)" }}>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-black">Recortar el clip</h3>
+            <p className="text-[12px] text-white/55">
+              {corte.titulo ? `${corte.titulo} · ` : ""}
+              {corte.que} · arrastra las asas o para el vídeo y pulsa «Inicio aquí» / «Fin aquí» (teclas I y O).
+            </p>
+          </div>
+          <button type="button" onClick={onCerrar} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/15 text-white/70" aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="relative mt-2 overflow-hidden rounded-xl border border-white/10 bg-black">
+          <video
+            ref={video}
+            src={clip.src}
+            playsInline
+            muted
+            preload="auto"
+            className="aspect-video w-full select-none object-contain"
+            onClick={() => marcha()}
+            onLoadedMetadata={alCargar}
+            onPlay={() => setEnMarcha(true)}
+            onPause={() => {
+              setEnMarcha(false);
+              soloLoQueQueda.current = false;
+            }}
+            onTimeUpdate={(e) => {
+              const v = e.currentTarget;
+              const s = v.currentTime - clip.inicio;
+              const tope = soloLoQueQueda.current ? fin : dura;
+              if (tope && s >= tope - 0.05 && !v.paused) {
+                v.pause();
+                ve(tope - 0.05);
+                return;
+              }
+              setVisto(s);
+            }}
+          />
+          {/* Lo que se quita, en sombra sobre el vídeo cuando se está en esa parte. */}
+          {(visto < ini || visto > fin) && (
+            <span className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit rounded-md bg-black/75 px-2.5 py-1 text-[12px] font-semibold text-red-200">Esta parte se quita</span>
+          )}
+        </div>
+
+        {/* La barra: lo que se quita en rojo, lo que queda en dorado, el instante de la acción y el cabezal. */}
+        <div
+          ref={barra}
+          className="relative mt-3 h-12 touch-none select-none rounded-lg bg-white/[0.06]"
+          onPointerDown={(e) => {
+            if (arrastra) return;
+            ve(segDeEvento(e.clientX));
+          }}
+          onPointerMove={(e) => {
+            if (!arrastra) return;
+            const s = Math.round(segDeEvento(e.clientX) * 10) / 10;
+            if (arrastra === "ini") ponIni(s);
+            else ponFin(s);
+            ve(s);
+          }}
+          onPointerUp={() => setArrastra(null)}
+          onPointerCancel={() => setArrastra(null)}
+          role="group"
+          aria-label="Lo que queda del clip"
+        >
+          <div className="absolute inset-y-0 left-0 rounded-l-lg bg-red-500/25" style={{ width: pct(ini) }} />
+          <div className="absolute inset-y-0 right-0 rounded-r-lg bg-red-500/25" style={{ width: `calc(100% - ${pct(fin)})` }} />
+          <div className="absolute inset-y-1 rounded-md border-2 border-[#C8A96B] bg-[#C8A96B]/15" style={{ left: pct(ini), width: `calc(${pct(fin)} - ${pct(ini)})` }} />
+          <div className="absolute inset-y-0 w-0.5 bg-sky-300/80" style={{ left: pct(accion) }} title="Instante de la acción" />
+          <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white" style={{ left: pct(visto) }} />
+          {(["ini", "fin"] as const).map((lado) => (
+            <button
+              key={lado}
+              type="button"
+              aria-label={lado === "ini" ? "Asa del inicio" : "Asa del fin"}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                (e.currentTarget.parentElement as HTMLElement).setPointerCapture(e.pointerId);
+                video.current?.pause();
+                setArrastra(lado);
+              }}
+              onKeyDown={(e) => {
+                const d = e.key === "ArrowLeft" ? -0.1 : e.key === "ArrowRight" ? 0.1 : 0;
+                if (!d) return;
+                e.preventDefault();
+                if (lado === "ini") ponIni(ini + d);
+                else ponFin(fin + d);
+              }}
+              className="absolute inset-y-0 z-10 w-5 -translate-x-1/2 cursor-ew-resize rounded-md bg-[#C8A96B] shadow-[0_0_0_2px_rgba(0,0,0,0.6)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              style={{ left: pct(lado === "ini" ? ini : fin) }}
+            >
+              <span className="mx-auto block h-5 w-0.5 bg-[#0B0F14]" />
+            </button>
+          ))}
+        </div>
+        <div className="mt-1 flex justify-between text-[11px] tabular-nums text-white/45">
+          <span>0,0 s</span>
+          <span className="text-sky-200/80">azul: instante de la acción</span>
+          <span>{seg(dura)}</span>
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <button type="button" onClick={() => marcha()} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/20 px-2.5 font-semibold">
+            {enMarcha ? "Pausa" : <><Play className="h-3.5 w-3.5" /> Ver</>}
+          </button>
+          {[-1, -0.1, 0.1, 1].map((d) => (
+            <button key={d} type="button" onClick={() => ve(visto + d)} className="min-h-9 rounded-lg border border-white/15 px-2 font-semibold tabular-nums text-white/80" aria-label={`${d > 0 ? "Adelantar" : "Atrasar"} ${Math.abs(d)} s`}>
+              {d > 0 ? "+" : "−"}
+              {String(Math.abs(d)).replace(".", ",")}
+            </button>
+          ))}
+          <button type="button" onClick={() => ponIni(visto)} className="min-h-9 rounded-lg border border-[#C8A96B]/60 px-2.5 font-semibold text-[#E2CB94]">
+            [ Inicio aquí
+          </button>
+          <button type="button" onClick={() => ponFin(visto)} className="min-h-9 rounded-lg border border-[#C8A96B]/60 px-2.5 font-semibold text-[#E2CB94]">
+            Fin aquí ]
+          </button>
+          <button type="button" onClick={() => marcha(true)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-white/10 px-2.5 font-semibold">
+            <Play className="h-3.5 w-3.5" /> Ver lo que queda
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIni(0);
+              setFin(dura);
+            }}
+            className="min-h-9 rounded-lg border border-white/15 px-2.5 font-semibold text-white/70"
+          >
+            Entero
+          </button>
+        </div>
+
+        <p className="mt-3 text-[12.5px] text-white/70">
+          {sinCambios ? (
+            "Sin recorte: el clip sale entero."
+          ) : (
+            <>
+              Se quitan <b className="text-white">{seg(quitaIni)}</b> del inicio y <b className="text-white">{seg(quitaFin)}</b> del final: queda en{" "}
+              <b className="text-[#E2CB94]">{seg(Math.max(0, nuevoAntes) + Math.max(0, nuevoDespues))}</b> ({seg(nuevoAntes)} antes de la acción y {seg(nuevoDespues)} después).
+            </>
+          )}
+          {clip.marcado ? " La cámara lenta y la pausa de la marca no cuentan en los segundos." : ""}
+        </p>
+        <p className="mt-1 text-[11px] text-white/40">
+          Como mínimo quedan {seg(minimo.antes)} antes y {seg(minimo.despues)} después de la acción. Para alargar más de lo que se ve, usa «antes» y «después» en la lista.
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={onCerrar} className="inline-flex min-h-10 items-center rounded-lg border border-white/20 px-3 text-sm font-semibold text-white/80">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={!dura}
+            onClick={() => onGuarda(Math.max(minimo.antes, nuevoAntes), Math.max(minimo.despues, nuevoDespues))}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3.5 text-sm font-bold text-[#0B0F14] disabled:opacity-40"
+          >
+            <Scissors className="h-4 w-4" /> Guardar el recorte
+          </button>
         </div>
       </div>
     </div>

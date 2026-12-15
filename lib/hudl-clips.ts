@@ -53,6 +53,12 @@ export type ListaHudl = {
   bajadaEn?: string;
   /** Los ya bajados, en el orden de la lista. */
   clips: ClipHudl[];
+  /**
+   * AAAA-MM-DD en que se borraron sus clips de B2 por no ser del rival de la
+   * jornada (15/12/2026, scripts/hudl-clips-retira.mjs). Si vuelve a ser el
+   * próximo rival, se bajan otra vez.
+   */
+  retirado?: string;
 };
 
 /**
@@ -304,7 +310,7 @@ export function normalizaDocHudl(valor: unknown): DocHudlClips {
 export type PasoHudl = { paso: 1 | 2 | 3 | 4; texto: string; tono: "espera" | "marcha" | "bien" | "mal" };
 
 export function pasoDeLista(
-  l: Pick<ListaHudl, "enHudl" | "clips">,
+  l: Pick<ListaHudl, "enHudl" | "clips" | "retirado">,
   montaje: { url?: string; montaje?: { ok?: boolean; texto?: string } } | null | undefined,
   enYoutube: boolean,
   montajePedido = false,
@@ -315,6 +321,7 @@ export function pasoDeLista(
   if (montajePedido) return { paso: 3, texto: "Montando el vídeo", tono: "marcha" };
   if (montaje?.url) return { paso: 3, texto: "Vídeo montado", tono: "bien" };
   if (montaje?.montaje?.ok === false) return { paso: 3, texto: `No se montó${montaje.montaje.texto ? `: ${montaje.montaje.texto}` : ""}`, tono: "mal" };
+  if (!bajados && l.retirado) return { paso: 1, texto: `En Hudl · quitada de la app el ${l.retirado.split("-").reverse().join("/")} (no es el rival de la jornada)`, tono: "espera" };
   if (!bajados) return { paso: 1, texto: total ? `En Hudl · ${total} clips por cortar` : "En Hudl, sin clips", tono: "espera" };
   if (bajados < total) return { paso: 2, texto: `Cortados ${bajados} de ${total}`, tono: "marcha" };
   return { paso: 2, texto: `${bajados} clips cortados · falta montar`, tono: "marcha" };

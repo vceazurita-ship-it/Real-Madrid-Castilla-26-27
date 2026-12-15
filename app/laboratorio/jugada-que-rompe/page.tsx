@@ -22,7 +22,7 @@ export default function JugadaQueRompePage() {
             <AbpHeader
               area="La jugada que rompe · Sólo administrador"
               title="La jugada que rompe: quién lleva el balón de campo propio al área"
-              lead="Las mejores jugadas en juego abierto de los tres jugadores del próximo rival que más amenaza crean (xT), o la mejor de cada uno de los nuestros en la última jornada: la estela de su conducción y de sus pases en el campo, y la tarjeta con metros ganados, líneas superadas, segundos desde medio campo y cómo acaba. Todo sale del evento a evento de Opta."
+              lead="Las mejores jugadas en juego abierto de los tres jugadores del próximo rival que más amenaza crean (xT), o la mejor de cada uno de los nuestros en la última jornada, en vídeo y con los datos encima como en la tele: metros ganados, segundos desde medio campo, líneas superadas, cada hito en su segundo y la estela en el campo. Los datos salen del evento a evento de Opta y el vídeo, de Opta ProVision."
             />
             <div className="mt-6">
               <JugadaQueRompe />

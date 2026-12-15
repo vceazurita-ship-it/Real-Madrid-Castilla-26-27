@@ -16,6 +16,7 @@
  * El servidor de vídeo admite cualquier origen (CORS *): se ve desde la web.
  *
  *   node scripts/opta-video-partes.mjs              los partidos del Castilla de la temporada
+ *                                                   y los 5 últimos del próximo rival
  *   node scripts/opta-video-partes.mjs --todos      renueva aunque no toque
  *
  * Termina con «RESUMEN: …». Códigos: 0 bien · 8 sin el Chrome de Opta o sin sesión · 1 fallo.
@@ -25,6 +26,8 @@ import { guardaDoc, leeDocs } from "./docs-base.mjs";
 import { conectaOpta } from "./opta-ssql.mjs";
 
 const require = createRequire(import.meta.url);
+const { prioridades } = require("./goles-prioridad.cjs");
+const { mismoEquipo } = require("../lib/rivals/resumen-de-partido.ts");
 const { entorno } = require("./supabase-local.cjs");
 for (const [k, v] of Object.entries(entorno() ?? {})) if (!process.env[k]) process.env[k] = v;
 
@@ -41,12 +44,26 @@ function fin(codigo, texto) {
   process.exit(codigo);
 }
 
-const docs = await leeDocs(["opta:partidos", CLAVE]);
+const docs = await leeDocs(["opta:partidos", "castilla:calendario", CLAVE]);
 const t = docs["opta:partidos"];
 if (!t?.cols) fin(1, "falta opta:partidos");
 const c = (n) => t.cols.indexOf(n);
 const hoy = new Date().toISOString().slice(0, 10);
-const partidos = [...new Map(t.filas.filter((f) => f[c("teamId")] === CASTILLA).map((f) => [String(f[c("partido")]), String(f[c("fecha")]).slice(0, 10)])).entries()].filter(([, fecha]) => fecha <= hoy);
+const delEquipo = (filtro) => [...new Map(t.filas.filter(filtro).map((f) => [String(f[c("partido")]), String(f[c("fecha")]).slice(0, 10)])).entries()].filter(([, fecha]) => fecha <= hoy);
+const nuestros = delEquipo((f) => f[c("teamId")] === CASTILLA);
+/*
+ * Y los últimos PARTIDOS_RIVAL del próximo rival (15/12/2026): «La jugada que
+ * rompe» del Laboratorio pone el vídeo de sus jugadas dentro de la página.
+ */
+const PARTIDOS_RIVAL = 5;
+const proximo = prioridades(docs["castilla:calendario"]?.partidos).proximos[0] ?? null;
+const delRival = proximo
+  ? delEquipo((f) => f[c("teamId")] !== CASTILLA && mismoEquipo(String(f[c("equipo")] ?? ""), proximo))
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .slice(0, PARTIDOS_RIVAL)
+  : [];
+const partidos = [...new Map([...nuestros, ...delRival]).entries()];
+console.log(`${nuestros.length} partidos nuestros y ${delRival.length} del próximo rival${proximo ? ` (${proximo})` : ""}`);
 
 const doc = docs[CLAVE] ?? { partidos: {} };
 doc.partidos ??= {};

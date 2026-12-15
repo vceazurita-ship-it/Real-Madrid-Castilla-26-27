@@ -15,14 +15,28 @@
 | - «Nosotros»: la última jornada del Castilla, la mejor de cada jugador.
 */
 
-import { useEffect, useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Snail,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
-import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, type TablaOpta } from "@/lib/opta";
+import {
+  CASTILLA_OPTA,
+  DOCS_OPTA,
+  aObjetos,
+  traeOpta,
+  type TablaOpta,
+} from "@/lib/opta";
 import { CUERPO, casaEquipo, minutoTexto, rematesDe } from "@/lib/opta-eventos";
 import { leeJugadores } from "@/lib/opta-directo-mapas";
 import {
@@ -33,23 +47,40 @@ import {
   leeEventosJQR,
   seleccionNuestra,
   seleccionRival,
+  type HitoJQR,
   type Jugada,
   type JugadorJQR,
   type PartidoJQR,
   type TramoJQR,
 } from "@/lib/laboratorio/jugada-que-rompe";
 
-type PartidoArchivo = { partido?: string; fecha?: string; equipos?: string[]; estado?: string };
+type PartidoArchivo = {
+  partido?: string;
+  fecha?: string;
+  equipos?: string[];
+  estado?: string;
+};
 type Archivo = { partidos?: PartidoArchivo[] };
-type DocDirecto = { fecha?: string; equipos?: TablaOpta; eventos?: TablaOpta; jugadores?: TablaOpta };
+type DocDirecto = {
+  fecha?: string;
+  equipos?: TablaOpta;
+  eventos?: TablaOpta;
+  jugadores?: TablaOpta;
+};
 type Modo = "rival" | "nosotros";
 
 /** Cómo sale el Castilla en el índice del directo (como en components/data/TramoOpta.tsx). */
 const NOMBRE_CASTILLA_DIRECTO = "Real Madrid II";
 const AMARILLO = "#FFD84D";
-const terminado = (p: PartidoArchivo) => /played|full/i.test(String(p.estado ?? ""));
-const dec = (v: number, d = 2) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
-const conSigno = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}`;
+const terminado = (p: PartidoArchivo) =>
+  /played|full/i.test(String(p.estado ?? ""));
+const dec = (v: number, d = 2) =>
+  v.toLocaleString("es-ES", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+const conSigno = (v: number, d = 2) =>
+  `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}`;
 const corto = (n: string) => n.split(/\s+/).slice(-1)[0] || n;
 
 export function JugadaQueRompe() {
@@ -59,10 +90,24 @@ export function JugadaQueRompe() {
   const [modo, setModo] = useState<Modo>("rival");
 
   const plan = useMemo(() => {
-    const partidos = (archivo?.partidos ?? []).filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && terminado(p));
-    const recientes = (nombre: string) => partidos.filter((p) => (p.equipos ?? []).includes(nombre)).sort((a, b) => String(b.fecha ?? "").localeCompare(String(a.fecha ?? "")));
-    const nombres = [...new Set(partidos.flatMap((p) => p.equipos ?? []))].filter((n) => n !== NOMBRE_CASTILLA_DIRECTO);
-    const rival = proximo ? casaEquipo(proximo, nombres.map((n) => ({ teamId: n, equipo: n }))) : null;
+    const partidos = (archivo?.partidos ?? []).filter(
+      (p) => p?.partido && (p.equipos ?? []).length >= 2 && terminado(p),
+    );
+    const recientes = (nombre: string) =>
+      partidos
+        .filter((p) => (p.equipos ?? []).includes(nombre))
+        .sort((a, b) =>
+          String(b.fecha ?? "").localeCompare(String(a.fecha ?? "")),
+        );
+    const nombres = [
+      ...new Set(partidos.flatMap((p) => p.equipos ?? [])),
+    ].filter((n) => n !== NOMBRE_CASTILLA_DIRECTO);
+    const rival = proximo
+      ? casaEquipo(
+          proximo,
+          nombres.map((n) => ({ teamId: n, equipo: n })),
+        )
+      : null;
     return {
       rival,
       rivalIds: rival ? recientes(rival).slice(0, PARTIDOS_RIVAL) : [],
@@ -70,7 +115,11 @@ export function JugadaQueRompe() {
     };
   }, [archivo, proximo]);
 
-  const elegidos = useMemo(() => (modo === "rival" ? plan.rivalIds : plan.nuestro ? [plan.nuestro] : []), [modo, plan]);
+  const elegidos = useMemo(
+    () =>
+      modo === "rival" ? plan.rivalIds : plan.nuestro ? [plan.nuestro] : [],
+    [modo, plan],
+  );
   const equipo = modo === "rival" ? plan.rival : NOMBRE_CASTILLA_DIRECTO;
 
   return (
@@ -82,24 +131,45 @@ export function JugadaQueRompe() {
             ["nosotros", "Nosotros (última jornada)"],
           ] as [Modo, string][]
         ).map(([m, t]) => (
-          <button key={m} type="button" onClick={() => setModo(m)} className={`rounded-full border px-3.5 py-1.5 text-sm ${modo === m ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/65 hover:border-white/30"}`}>
+          <button
+            key={m}
+            type="button"
+            onClick={() => setModo(m)}
+            className={`rounded-full border px-3.5 py-1.5 text-sm ${modo === m ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/65 hover:border-white/30"}`}
+          >
             {t}
           </button>
         ))}
       </div>
       <Criterio modo={modo} />
       {cargando && !archivo ? (
-        <p className="text-white/60">Leyendo el índice del evento a evento de Opta…</p>
+        <p className="text-white/60">
+          Leyendo el índice del evento a evento de Opta…
+        </p>
       ) : modo === "rival" && !proximo ? (
-        <p className="text-white/60">El calendario no da todavía el próximo rival.</p>
+        <p className="text-white/60">
+          El calendario no da todavía el próximo rival.
+        </p>
       ) : modo === "rival" && !plan.rival ? (
-        <p className="text-white/60">El próximo rival ({proximo}) no sale en el evento a evento de Opta.</p>
+        <p className="text-white/60">
+          El próximo rival ({proximo}) no sale en el evento a evento de Opta.
+        </p>
       ) : !elegidos.length || !equipo ? (
-        <p className="text-white/60">No hay partidos acabados con evento a evento de Opta.</p>
+        <p className="text-white/60">
+          No hay partidos acabados con evento a evento de Opta.
+        </p>
       ) : (
-        <Calculo key={`${modo}-${elegidos.map((p) => p.partido).join(",")}`} modo={modo} equipo={equipo} partidos={elegidos} />
+        <Calculo
+          key={`${modo}-${elegidos.map((p) => p.partido).join(",")}`}
+          modo={modo}
+          equipo={equipo}
+          partidos={elegidos}
+        />
       )}
-      <p className="text-[11px] text-white/45">Estimado con eventos de Opta · trayectoria aproximada entre eventos (no hay tracking).</p>
+      <p className="text-[11px] text-white/45">
+        Estimado con eventos de Opta · trayectoria aproximada entre eventos (no
+        hay tracking).
+      </p>
     </div>
   );
 }
@@ -111,15 +181,28 @@ function Criterio({ modo }: { modo: Modo }) {
       {modo === "rival"
         ? `Del próximo rival, sus 3 jugadores con más xT en sus últimos ${PARTIDOS_RIVAL} partidos con evento a evento y, de cada uno, hasta 5 jugadas.`
         : "De los nuestros, la mejor jugada de cada jugador en la última jornada."}{" "}
-      Juego abierto (sin córner, falta ni saque de banda), en una posesión de su equipo en la que el jugador tiene {MIN_EVENTOS_PROPIOS} o más acciones o una conducción, y gana {MIN_METROS} m o más o entra en el área.{" "}
-      <b className="text-white/80">La mejor</b>: la de más xT de la jugada; si dos están a ±{dec(EMPATE_XT)}, la de más metros.
+      Juego abierto (sin córner, falta ni saque de banda), en una posesión de su
+      equipo en la que el jugador tiene {MIN_EVENTOS_PROPIOS} o más acciones o
+      una conducción, y gana {MIN_METROS} m o más o entra en el área.{" "}
+      <b className="text-white/80">La mejor</b>: la de más xT de la jugada; si
+      dos están a ±{dec(EMPATE_XT)}, la de más metros.
     </div>
   );
 }
 
-function Calculo({ modo, equipo, partidos }: { modo: Modo; equipo: string; partidos: PartidoArchivo[] }) {
+function Calculo({
+  modo,
+  equipo,
+  partidos,
+}: {
+  modo: Modo;
+  equipo: string;
+  partidos: PartidoArchivo[];
+}) {
   const ids = useMemo(() => partidos.map((p) => String(p.partido)), [partidos]);
-  const { docs, cargando } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
+  const { docs, cargando } = useDocsOpta<DocDirecto[]>(
+    ...ids.map(DOCS_OPTA.directo),
+  );
 
   const grupos = useMemo<JugadorJQR[] | null>(() => {
     /* Mientras llegan, nada; si alguno no existe, se sigue con los que hay. */
@@ -127,8 +210,14 @@ function Calculo({ modo, equipo, partidos }: { modo: Modo; equipo: string; parti
     const ps: PartidoJQR[] = [];
     docs.forEach((d, i) => {
       if (!d) return;
-      const eqs = aObjetos(d.equipos ?? null).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
-      const suyo = modo === "nosotros" ? eqs.find((e) => e.teamId === CASTILLA_OPTA) : eqs.find((e) => e.equipo === equipo);
+      const eqs = aObjetos(d.equipos ?? null).map((f) => ({
+        teamId: String(f.teamId ?? ""),
+        equipo: String(f.equipo ?? ""),
+      }));
+      const suyo =
+        modo === "nosotros"
+          ? eqs.find((e) => e.teamId === CASTILLA_OPTA)
+          : eqs.find((e) => e.equipo === equipo);
       const otro = eqs.find((e) => e.teamId && e.teamId !== suyo?.teamId);
       if (!suyo || !otro) return;
       ps.push({
@@ -144,44 +233,99 @@ function Calculo({ modo, equipo, partidos }: { modo: Modo; equipo: string; parti
     });
     const conEventos = ps.filter((p) => p.eventos.length > 0);
     if (!conEventos.length) return [];
-    return modo === "rival" ? seleccionRival(conEventos) : seleccionNuestra(conEventos[0]);
+    return modo === "rival"
+      ? seleccionRival(conEventos)
+      : seleccionNuestra(conEventos[0]);
   }, [docs, cargando, ids, partidos, modo, equipo]);
 
-  const lista = useMemo(() => (grupos ?? []).flatMap((g) => g.jugadas), [grupos]);
+  const lista = useMemo(
+    () => (grupos ?? []).flatMap((g) => g.jugadas),
+    [grupos],
+  );
   const [elegida, setElegida] = useState("");
+  const salaRef = useRef<HTMLDivElement>(null);
+  const elige = (id: string) => {
+    setElegida(id);
+    /* En el móvil la sala va encima de la lista: se sube a ella. */
+    if (window.innerWidth < 1024)
+      salaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const jugada = lista.find((j) => j.id === elegida) ?? lista[0] ?? null;
 
-  if (grupos == null) return <p className="text-white/60">Leyendo el evento a evento de {partidos.length === 1 ? "su partido" : `sus ${partidos.length} partidos`}…</p>;
-  if (!lista.length) return <p className="text-white/60">Ninguna jugada cumple el criterio en {partidos.length === 1 ? "este partido" : "estos partidos"}.</p>;
+  if (grupos == null)
+    return (
+      <p className="text-white/60">
+        Leyendo el evento a evento de{" "}
+        {partidos.length === 1
+          ? "su partido"
+          : `sus ${partidos.length} partidos`}
+        …
+      </p>
+    );
+  if (!lista.length)
+    return (
+      <p className="text-white/60">
+        Ninguna jugada cumple el criterio en{" "}
+        {partidos.length === 1 ? "este partido" : "estos partidos"}.
+      </p>
+    );
 
   return (
     <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="min-w-0 space-y-3 lg:max-h-[80vh] lg:overflow-y-auto lg:pr-1">
-        {modo === "nosotros" && <p className="text-xs text-white/55">{partidos[0].equipos?.join(" – ")} · {String(partidos[0].fecha ?? "").slice(0, 10)}</p>}
+      <aside className="order-2 min-w-0 space-y-3 lg:order-1 lg:max-h-[80vh] lg:overflow-y-auto lg:pr-1">
+        {modo === "nosotros" && (
+          <p className="text-xs text-white/55">
+            {partidos[0].equipos?.join(" – ")} ·{" "}
+            {String(partidos[0].fecha ?? "").slice(0, 10)}
+          </p>
+        )}
         {grupos!.map((g) => (
-          <div key={g.jugadorId} className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
+          <div
+            key={g.jugadorId}
+            className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5"
+          >
             {modo === "rival" && (
               <div className="px-1.5 pb-2">
                 <p className="text-sm font-semibold">
-                  {g.dorsal && <span className="mr-1.5 tabular-nums text-white/55">{g.dorsal}</span>}
+                  {g.dorsal && (
+                    <span className="mr-1.5 tabular-nums text-white/55">
+                      {g.dorsal}
+                    </span>
+                  )}
                   {g.jugador}
                 </p>
                 <p className="text-[11px] text-white/55">
-                  xT {conSigno(g.xtPartidos ?? 0)} en sus {g.partidos} partidos · {g.total ? `mejores ${g.jugadas.length} de ${g.total} jugadas` : "ninguna jugada entra"}
+                  xT {conSigno(g.xtPartidos ?? 0)} en sus {g.partidos} partidos
+                  ·{" "}
+                  {g.total
+                    ? `mejores ${g.jugadas.length} de ${g.total} jugadas`
+                    : "ninguna jugada entra"}
                 </p>
               </div>
             )}
             <ul className="space-y-1">
               {g.jugadas.map((j) => (
                 <li key={j.id}>
-                  <button type="button" onClick={() => setElegida(j.id)} className={`w-full rounded-xl border px-2.5 py-2 text-left text-sm ${jugada?.id === j.id ? "border-white/40 bg-white/10" : "border-transparent hover:border-white/20"}`}>
+                  <button
+                    type="button"
+                    onClick={() => elige(j.id)}
+                    className={`w-full rounded-xl border px-2.5 py-2 text-left text-sm ${jugada?.id === j.id ? "border-white/40 bg-white/10" : "border-transparent hover:border-white/20"}`}
+                  >
                     <span className="flex items-baseline gap-2">
-                      <b className="min-w-0 truncate">{modo === "rival" ? `vs ${j.rival}` : j.jugador}</b>
-                      <span className="ml-auto shrink-0 tabular-nums text-white/60">{minutoTexto(j.minuto, j.parte)}</span>
+                      <b className="min-w-0 truncate">
+                        {modo === "rival" ? `vs ${j.rival}` : j.jugador}
+                      </b>
+                      <span className="ml-auto shrink-0 tabular-nums text-white/60">
+                        {minutoTexto(j.minuto, j.parte)}
+                      </span>
                     </span>
                     <span className="mt-0.5 block text-xs tabular-nums text-white/60">
                       {Math.round(j.metros)} m · xT {conSigno(j.xt)}
-                      {j.final.remate ? ` · ${j.final.resultado.toLowerCase()}` : j.entraArea ? " · pisa el área" : ""}
+                      {j.final.remate
+                        ? ` · ${j.final.resultado.toLowerCase()}`
+                        : j.entraArea
+                          ? " · pisa el área"
+                          : ""}
                       {modo === "nosotros" && ` · mejor de ${g.total}`}
                     </span>
                   </button>
@@ -191,183 +335,1189 @@ function Calculo({ modo, equipo, partidos }: { modo: Modo; equipo: string; parti
           </div>
         ))}
       </aside>
-      {jugada && <Detalle key={jugada.id} jugada={jugada} grupo={grupos!.find((g) => g.jugadorId === jugada.jugadorId) ?? null} />}
+      {/* En el móvil, primero la sala y debajo la lista. */}
+      {jugada && (
+        <div ref={salaRef} className="order-1 min-w-0 scroll-mt-20 lg:order-2">
+          <Detalle
+            key={jugada.id}
+            jugada={jugada}
+            grupo={
+              grupos!.find((g) => g.jugadorId === jugada.jugadorId) ?? null
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-/** El punto del tramo `t` a la fracción `f` (0-1). */
-const punto = (t: TramoJQR, f: number) => ({ x: t.x1 + (t.x2 - t.x1) * f, y: t.y1 + (t.y2 - t.y1) * f });
+/*
+| LA SALA DE LA JUGADA (15/12/2026). El analista: «que se pueda ver con el
+| vídeo integrado y que vaya poniendo los datos» y «algo mucho más top».
+|
+| - El vídeo es el HLS de la parte entera que el ordenador del club pide a
+|   Opta cada 6 h (scripts/opta-video-partes.mjs → `opta:video-partes`: los
+|   partidos del Castilla y los 5 últimos del próximo rival). Se corta aquí:
+|   4 s antes de que le llegue el balón y 3 s después del final.
+| - Encima, el rótulo de televisión: nombre, reloj de partido, contadores que
+|   corren con la jugada (metros, «desde medio campo», líneas, rivales, xT),
+|   el aviso de cada hito y el campo pequeño con la estela.
+| - Debajo, la línea de tiempo con los hitos (se pincha y salta) y la tarjeta
+|   con las cifras, que se encienden cuando la jugada las alcanza.
+| - Sin vídeo vigente, la misma sala con el campo grande y un reloj propio.
+| - El reloj de Opta y el del vídeo pueden ir 1-2 s cambiados: «Sincronía»
+|   lo ajusta y se recuerda en el aparato.
+*/
 
-function Detalle({ jugada, grupo }: { jugada: Jugada; grupo: JugadorJQR | null }) {
-  const [vuelta, setVuelta] = useState(0);
+type Partes = {
+  partidos?: Record<
+    string,
+    {
+      partes?: Record<
+        string,
+        { url: string; desde: number; duracion: number; caduca: number }
+      >;
+    }
+  >;
+};
+
+const ANTES_S = 4;
+const DESPUES_S = 3;
+const CLAVE_AJUSTE = "jqr:sincronia";
+/* Medido el 15/12/2026 con el reloj de la retransmisión en dos partidos: el vídeo de la parte va 1-2 s por delante del reloj de Opta. */
+const AJUSTE_DE_SALIDA = 1.5;
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** El punto del tramo `t` a la fracción `f` (0-1). */
+const punto = (t: TramoJQR, f: number) => ({
+  x: t.x1 + (t.x2 - t.x1) * f,
+  y: t.y1 + (t.y2 - t.y1) * f,
+});
+const fraccion = (t: TramoJQR, ahora: number) =>
+  clamp((ahora - t.t1) / Math.max(0.05, t.t2 - t.t1), 0, 1);
+const relojPartido = (s: number) =>
+  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** Dónde va el balón en el segundo `t` (interpolado en el trayecto). */
+function balonEn(tray: Jugada["trayecto"], t: number) {
+  if (!tray.length) return null;
+  if (t <= tray[0].t) return tray[0];
+  for (let k = 1; k < tray.length; k++) {
+    const a = tray[k - 1];
+    const b = tray[k];
+    if (t <= b.t) {
+      const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
+      return { t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    }
+  }
+  return tray[tray.length - 1];
+}
+
+/** Lo que marca cada contador en el segundo `t`. */
+function lecturaEn(j: Jugada, t: number) {
+  /* Metros: lo más lejos que ha llevado el balón él (hasta su última acción); al acabar, la cifra exacta. */
+  const hastaSuyo = Math.min(t, j.tSuyo);
+  let maxX = j.inicio.x;
+  for (const p of j.trayecto) if (p.t <= hastaSuyo) maxX = Math.max(maxX, p.x);
+  const b = balonEn(j.trayecto, hastaSuyo);
+  if (b) maxX = Math.max(maxX, b.x);
+  const metros =
+    t >= j.tSuyo
+      ? j.metros
+      : clamp(((maxX - j.inicio.x) / 100) * 105, 0, Math.max(0, j.metros));
+
+  let reloj: { s: number; listo: boolean } | null = null;
+  if (j.desde) {
+    const tA = j.desde.desdeMedio
+      ? (j.hitos.find((h) => h.tipo === "medio")?.t ?? j.t0)
+      : j.t0;
+    const tB = tA + j.desde.s;
+    if (t >= tA) reloj = { s: t >= tB ? j.desde.s : t - tA, listo: t >= tB };
+  }
+  const hechos = j.hitos.filter((h) => h.t <= t);
+  return {
+    metros,
+    metrosListo: t >= j.tSuyo,
+    reloj,
+    lineas: hechos.filter((h) => h.tipo === "linea").length,
+    rivales: hechos.filter((h) => h.tipo === "regate" || h.tipo === "duelo")
+      .length,
+    xt: j.tramos.reduce((s, tr) => s + tr.xt * fraccion(tr, t), 0),
+    acabada: t >= j.tFin + 0.6,
+  };
+}
+
+/** El HLS de esa parte, leído una vez con la forma de useRemoteDoc (efecto con bandera). */
+function useVideoDeLaParte(partido: string, parte: number) {
+  const [estado, setEstado] = useState<{
+    listo: boolean;
+    url: string | null;
+    desde: number;
+  }>({ listo: false, url: null, desde: 0 });
+  useEffect(() => {
+    let vivo = true;
+    void traeOpta<Partes>("opta:video-partes")
+      .then((d) => {
+        const v = d?.partidos?.[partido]?.partes?.[String(parte)];
+        /* La firma vale 24 h: caducada, sin vídeo (la sala sigue con el campo). */
+        const vigente =
+          Boolean(v?.url) && (!v?.caduca || v.caduca > Date.now() + 60_000);
+        if (vivo)
+          setEstado({
+            listo: true,
+            url: vigente ? v!.url : null,
+            desde: v?.desde ?? (parte === 2 ? 45 * 60 : 0),
+          });
+      })
+      .catch(() => {
+        if (vivo) setEstado({ listo: true, url: null, desde: 0 });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [partido, parte]);
+  return estado;
+}
+
+function Detalle({
+  jugada,
+  grupo,
+}: {
+  jugada: Jugada;
+  grupo: JugadorJQR | null;
+}) {
   const remate = jugada.final.remate ? jugada.final : null;
   /* La parte del cuerpo sólo está en opta:remates (pesa): se pide al abrir una jugada que acaba en remate. */
-  const { docs } = useDocsOpta<[TablaOpta]>(...(remate ? [DOCS_OPTA.remates] : []));
+  const { docs } = useDocsOpta<[TablaOpta]>(
+    ...(remate ? [DOCS_OPTA.remates] : []),
+  );
   const cuerpo = useMemo(() => {
     if (!remate || !docs[0]) return null;
-    const r = rematesDe(docs[0]).find((x) => x.partido === jugada.partido && x.parte === remate.parte && Math.abs(x.segundo - remate.segundo) <= 1 && x.tiradorId === remate.rematadorId);
+    const r = rematesDe(docs[0]).find(
+      (x) =>
+        x.partido === jugada.partido &&
+        x.parte === remate.parte &&
+        Math.abs(x.segundo - remate.segundo) <= 1 &&
+        x.tiradorId === remate.rematadorId,
+    );
     return r?.cuerpo ? (CUERPO[r.cuerpo] ?? null) : null;
   }, [docs, remate, jugada.partido]);
 
-  return (
-    <div className="min-w-0 space-y-3">
-      <Campo key={vuelta} jugada={jugada} />
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setVuelta((v) => v + 1)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/80 hover:bg-white/10">
-          <RotateCcw size={14} /> Repetir
-        </button>
-        <VideoOpta
-          evento={{ partido: jugada.partido, fecha: jugada.fecha, parte: remate ? remate.parte : jugada.parte, segundo: remate ? remate.segundo : jugada.segundo }}
-          etiqueta="▶ Ver el vídeo"
-          descripcion={`${jugada.jugador}, ${minutoTexto(jugada.minuto, jugada.parte)} vs ${jugada.rival}`}
-        />
-        {grupo && (
-          <span className="text-xs text-white/55">
-            {grupo.jugadas.findIndex((j) => j.id === jugada.id) > 0 ? `La ${grupo.jugadas.findIndex((j) => j.id === jugada.id) + 1}.ª` : "La mejor"} de {grupo.total} jugadas de {corto(jugada.jugador)}
-            {grupo.partidos > 1 ? ` en ${grupo.partidos} partidos` : ""}
-          </span>
-        )}
-      </div>
-      <Tarjeta jugada={jugada} cuerpo={cuerpo} />
-    </div>
-  );
-}
+  const fuente = useVideoDeLaParte(jugada.partido, jugada.parte);
+  const desdeClip = jugada.t0 - ANTES_S;
+  const hastaClip = jugada.tFin + DESPUES_S;
 
-function Campo({ jugada }: { jugada: Jugada }) {
-  const n = jugada.tramos.length;
-  const dur = Math.max(2.5, n * 0.75);
-  const [avance, setAvance] = useState(0);
+  const video = useRef<HTMLVideoElement>(null);
+  const sala = useRef<HTMLDivElement>(null);
+  const [t, setT] = useState(desdeClip);
+  const [enMarcha, setEnMarcha] = useState(true);
+  const [lento, setLento] = useState(false);
+  const [sonido, setSonido] = useState(false);
+  const [fallo, setFallo] = useState(false);
+  const [ajuste, setAjuste] = useState(AJUSTE_DE_SALIDA);
+  const [vuelta, setVuelta] = useState(0);
+  /* El salto pendiente (en segundos de partido): lo aplica el bucle del reloj. */
+  const salto = useRef<number | null>(null);
 
-  /* La estela se dibuja de una vez, tramo a tramo; el reloj vive en el efecto, nunca en el render. */
+  const conVideo = fuente.listo && Boolean(fuente.url) && !fallo;
+
+  useEffect(() => {
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      const guardado = window.localStorage.getItem(CLAVE_AJUSTE);
+      const g = guardado == null ? NaN : Number(guardado);
+      if (vivo && Number.isFinite(g)) setAjuste(clamp(g, -8, 8));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  /* El vídeo: hls.js (Safari, nativo), al cargar salta al principio del corte. */
+  useEffect(() => {
+    const v = video.current;
+    if (!conVideo || !v || !fuente.url) return;
+    let vivo = true;
+    let hls: { destroy: () => void } | null = null;
+    const enVideo = (s: number) => s - fuente.desde + ajuste;
+    const alListo = () => {
+      v.currentTime = Math.max(0, enVideo(salto.current ?? desdeClip));
+      salto.current = null;
+      v.muted = true;
+      void v.play().catch(() => {});
+    };
+    (async () => {
+      if (v.canPlayType("application/vnd.apple.mpegurl")) {
+        v.src = fuente.url!;
+        v.addEventListener("loadedmetadata", alListo, { once: true });
+        return;
+      }
+      const { default: Hls } = await import("hls.js");
+      if (!vivo) return;
+      if (!Hls.isSupported()) {
+        setFallo(true);
+        return;
+      }
+      const h = new Hls({ startPosition: Math.max(0, enVideo(desdeClip)) });
+      hls = h;
+      h.on(Hls.Events.ERROR, (_e, d) => {
+        if (d.fatal && vivo) setFallo(true);
+      });
+      h.loadSource(fuente.url!);
+      h.attachMedia(v);
+      h.on(Hls.Events.MANIFEST_PARSED, alListo);
+    })();
+    return () => {
+      vivo = false;
+      hls?.destroy();
+    };
+    /* El ajuste se aplica al vuelo en el bucle; recargar el vídeo por él no hace falta. */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conVideo, fuente.url, fuente.desde, desdeClip]);
+
+  /* El reloj: con vídeo, el del vídeo; sin él, uno propio. Corta al final del corte. */
   useEffect(() => {
     let id = 0;
-    let t0: number | null = null;
+    let previo: number | null = null;
+    let propio = desdeClip;
     const paso = (ahora: number) => {
-      if (t0 == null) t0 = ahora;
-      const v = Math.min(1, (ahora - t0) / 1000 / dur);
-      setAvance(v);
-      if (v < 1) id = requestAnimationFrame(paso);
+      const dt = previo == null ? 0 : (ahora - previo) / 1000;
+      previo = ahora;
+      const v = video.current;
+      if (!fuente.listo) {
+        setT(desdeClip);
+      } else if (conVideo && v) {
+        if (salto.current != null && v.readyState >= 1) {
+          v.currentTime = Math.max(0, salto.current - fuente.desde + ajuste);
+          salto.current = null;
+        }
+        v.playbackRate = lento ? 0.5 : 1;
+        if (enMarcha && v.paused && v.readyState >= 2)
+          void v.play().catch(() => {});
+        if (!enMarcha && !v.paused) v.pause();
+        /* Antes de que el vídeo salte a su sitio (currentTime 0), el reloj se queda al principio del corte. */
+        const crudo = v.currentTime + fuente.desde - ajuste;
+        const s = crudo < desdeClip - 2 ? desdeClip : crudo;
+        if (s >= hastaClip && enMarcha) {
+          v.pause();
+          setEnMarcha(false);
+        }
+        setT(s);
+      } else {
+        if (salto.current != null) {
+          propio = salto.current;
+          salto.current = null;
+        }
+        if (enMarcha) propio += dt * (lento ? 0.5 : 1);
+        if (propio >= hastaClip) {
+          propio = hastaClip;
+          if (enMarcha) setEnMarcha(false);
+        }
+        setT(propio);
+      }
+      id = requestAnimationFrame(paso);
     };
     id = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(id);
-  }, [dur]);
+    // `vuelta` reinicia el reloj propio desde el principio.
+  }, [
+    conVideo,
+    fuente.listo,
+    enMarcha,
+    lento,
+    ajuste,
+    fuente.desde,
+    desdeClip,
+    hastaClip,
+    vuelta,
+  ]);
 
-  const hecho = avance * n;
-  const visibles = jugada.tramos.map((t, i) => ({ t, f: Math.max(0, Math.min(1, hecho - i)) })).filter((v) => v.f > 0);
-  /* El aro: donde está ahora el jugador (el final de su último tramo dibujado). */
-  let aro = jugada.inicio;
-  for (const { t, f } of visibles) {
-    if (!t.suyo) continue;
-    /* Conduce: va con el balón. Pasa o remata: se queda donde lo hizo. */
-    aro = t.tipo === "conduccion" ? punto(t, f) : { x: t.x1, y: t.y1 };
-  }
-  const cabeza = visibles.length ? punto(visibles[visibles.length - 1].t, visibles[visibles.length - 1].f) : jugada.inicio;
-  const { defensa, medio } = jugada.alturas;
+  useEffect(() => {
+    if (video.current) video.current.muted = !sonido;
+  }, [sonido]);
+
+  const salta = (s: number) => {
+    salto.current = clamp(s, desdeClip, hastaClip);
+    setEnMarcha(true);
+  };
+  const alternar = () => {
+    /* Acabada, «Ver» la pone otra vez desde el principio. */
+    if (!enMarcha && t >= hastaClip - 0.25) salto.current = desdeClip;
+    setEnMarcha((m) => !m);
+  };
+  const repite = () => {
+    salto.current = desdeClip;
+    setVuelta((n) => n + 1);
+    setEnMarcha(true);
+  };
+  const cambiaAjuste = (d: number) => {
+    const n = clamp(ajuste + d, -8, 8);
+    setAjuste(n);
+    try {
+      window.localStorage.setItem(CLAVE_AJUSTE, String(n));
+    } catch {
+      /* sin almacenamiento: se queda en esta visita */
+    }
+    salto.current = t;
+  };
+  const pantallaCompleta = () => {
+    const el = sala.current;
+    if (!el) return;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void el.requestFullscreen?.().catch(() => {});
+  };
+
+  const l = lecturaEn(jugada, t);
+  const hito =
+    [...jugada.hitos].reverse().find((h) => t >= h.t && t - h.t < 2.4) ?? null;
+  const puesto = grupo
+    ? grupo.jugadas.findIndex((j) => j.id === jugada.id)
+    : -1;
 
   return (
-    <div className="overflow-hidden rounded-2xl">
-      <Cesped etiqueta={`La jugada de ${jugada.jugador}, ${minutoTexto(jugada.minuto, jugada.parte)}`}>
-        {/* Las líneas del rival, tenues (estimadas). */}
-        {(
-          [
-            [defensa, "defensa (est.)"],
-            [medio, "medio (est.)"],
-          ] as [number | null, string][]
-        ).map(([h, t]) =>
-          h == null ? null : (
-            <g key={t} opacity={0.5}>
-              <line x1={sx(h)} x2={sx(h)} y1={0} y2={sy(0)} stroke="#FF8A8A" strokeWidth={2} strokeDasharray="4 8" />
-              <text x={sx(h) + 6} y={sy(0) - 8} fontSize={15} fill="#FF8A8A">
-                {t}
-              </text>
-            </g>
-          ),
-        )}
-        {/* La estela: amarilla la suya (continua en conducción, discontinua en pase), blanca la de los compañeros. */}
-        {visibles.map(({ t, f }, i) => {
-          const b = punto(t, f);
-          const col = t.suyo ? AMARILLO : "rgba(255,255,255,0.6)";
-          const ancho = t.suyo ? (t.tipo === "conduccion" ? 8 : 4) : 3;
-          return (
-            <g key={i}>
-              {t.suyo && t.tipo === "conduccion" && <line x1={sx(t.x1)} y1={sy(t.y1)} x2={sx(b.x)} y2={sy(b.y)} stroke={AMARILLO} strokeOpacity={0.25} strokeWidth={22} strokeLinecap="round" />}
-              <line
-                x1={sx(t.x1)}
-                y1={sy(t.y1)}
-                x2={sx(b.x)}
-                y2={sy(b.y)}
-                stroke={t.tipo === "pase" && !t.ok ? "#FF8A8A" : col}
-                strokeWidth={t.tipo === "remate" ? 5 : ancho}
-                strokeLinecap="round"
-                strokeDasharray={t.tipo === "pase" ? "12 9" : undefined}
-              />
-              {t.tipo === "remate" && f >= 1 && <circle cx={sx(100)} cy={sy(50)} r={10} fill="none" stroke={col} strokeWidth={4} />}
-            </g>
-          );
-        })}
-        <circle cx={sx(jugada.inicio.x)} cy={sy(jugada.inicio.y)} r={6} fill={AMARILLO} />
-        <circle cx={sx(aro.x)} cy={sy(aro.y)} r={20} fill="none" stroke={AMARILLO} strokeWidth={4} />
-        <text x={sx(aro.x)} y={sy(aro.y) - 28} textAnchor="middle" fontSize={18} fontWeight={800} fill={AMARILLO}>
-          {jugada.dorsal ? `${jugada.dorsal} · ` : ""}
-          {corto(jugada.jugador)}
-        </text>
-        <circle cx={sx(cabeza.x)} cy={sy(cabeza.y)} r={8} fill="#FFFFFF" stroke="#0B0F14" strokeWidth={2} />
-      </Cesped>
+    <div className="min-w-0 space-y-3">
+      <div
+        ref={sala}
+        className="siempre-oscuro relative overflow-hidden rounded-2xl [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:rounded-none"
+        style={{
+          background: "#05080B",
+          boxShadow: "0 20px 60px rgba(0,0,0,.45)",
+        }}
+      >
+        <div
+          className="relative mx-auto aspect-video w-full"
+          style={{ maxWidth: "calc((100vh - 120px) * 16 / 9)" }}
+        >
+          {conVideo ? (
+            <video
+              ref={video}
+              playsInline
+              muted
+              preload="auto"
+              className="absolute inset-0 h-full w-full object-contain"
+              onClick={alternar}
+            />
+          ) : (
+            <div
+              className="absolute inset-0 flex items-center justify-center"
+              style={{
+                background:
+                  "radial-gradient(ellipse at center, #0F3A2A 0%, #05080B 75%)",
+              }}
+            >
+              <div className="w-[88%]">
+                <Campo jugada={jugada} t={t} grande />
+              </div>
+            </div>
+          )}
+          {!fuente.listo && (
+            <div
+              className="absolute inset-0 grid place-items-center text-sm"
+              style={{ color: "rgba(255,255,255,.6)" }}
+            >
+              Buscando el vídeo de Opta…
+            </div>
+          )}
+          <Rotulo
+            jugada={jugada}
+            t={t}
+            lectura={l}
+            hito={hito}
+            conVideo={conVideo}
+          />
+        </div>
+        <TiraMovil jugada={jugada} t={t} lectura={l} conVideo={conVideo} />
+        <Mandos
+          enMarcha={enMarcha}
+          alternar={alternar}
+          repite={repite}
+          lento={lento}
+          alternarLento={() => setLento((v) => !v)}
+          sonido={sonido}
+          alternarSonido={() => setSonido((v) => !v)}
+          conVideo={conVideo}
+          ajuste={ajuste}
+          cambiaAjuste={cambiaAjuste}
+          pantallaCompleta={pantallaCompleta}
+        />
+        <Linea
+          jugada={jugada}
+          t={t}
+          desde={desdeClip}
+          hasta={hastaClip}
+          salta={salta}
+        />
+      </div>
+      <p className="text-xs text-white/55">
+        {conVideo
+          ? "Vídeo de Opta de esa parte, cortado 4 s antes de que le llegue el balón y 3 s después del final. Los rótulos van con el reloj de Opta; si van adelantados o atrasados, ajusta la sincronía."
+          : fuente.listo
+            ? "Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): la jugada se reproduce sobre el campo con el reloj de Opta."
+            : ""}
+        {grupo &&
+          ` ${puesto > 0 ? `La ${puesto + 1}.ª` : "La mejor"} de ${grupo.total} jugadas de ${corto(jugada.jugador)}${grupo.partidos > 1 ? ` en ${grupo.partidos} partidos` : ""}.`}
+      </p>
+      <Hitos jugada={jugada} t={t} salta={salta} />
+      <Tarjeta jugada={jugada} cuerpo={cuerpo} lectura={l} />
+      <div className="flex flex-wrap items-center gap-2">
+        <VideoOpta
+          evento={{
+            partido: jugada.partido,
+            fecha: jugada.fecha,
+            parte: remate ? remate.parte : jugada.parte,
+            segundo: remate ? remate.segundo : jugada.segundo,
+          }}
+          etiqueta="Abrir en Opta"
+          descripcion={`${jugada.jugador}, ${minutoTexto(jugada.minuto, jugada.parte)} vs ${jugada.rival}`}
+        />
+      </div>
     </div>
   );
 }
 
-/** La tarjeta estilo Astra: barra oscura siempre (también en modo día), como un rótulo de televisión. */
-function Tarjeta({ jugada, cuerpo }: { jugada: Jugada; cuerpo: string | null }) {
+type Lectura = ReturnType<typeof lecturaEn>;
+
+/** Los contadores que corren con la jugada (encima del vídeo; en el móvil, debajo). */
+function cifrasDe(jugada: Jugada, l: Lectura, t: number) {
+  const cifras: { k: string; v: string; marca?: string; vivo: boolean }[] = [
+    {
+      k: "Metros ganados",
+      v: `${Math.round(l.metros)} m`,
+      vivo: !l.metrosListo && t >= jugada.t0,
+    },
+  ];
+  if (jugada.desde)
+    cifras.push({
+      k: jugada.desde.desdeMedio ? "Desde medio campo" : "En campo rival",
+      v: l.reloj ? `${dec(l.reloj.s, 1)} s` : "—",
+      marca: "≈",
+      vivo: Boolean(l.reloj && !l.reloj.listo),
+    });
+  if (jugada.lineas != null)
+    cifras.push({
+      k: "Líneas superadas",
+      v: String(l.lineas),
+      marca: "est.",
+      vivo: false,
+    });
+  if (jugada.regates + jugada.duelos > 0)
+    cifras.push({ k: "Rivales atrás", v: String(l.rivales), vivo: false });
+
+  return cifras;
+}
+
+/** El rótulo de televisión encima del vídeo. Colores fijos: es una pieza de tele, igual en día y en noche. */
+function Rotulo({
+  jugada,
+  t,
+  lectura: l,
+  hito,
+  conVideo,
+}: {
+  jugada: Jugada;
+  t: number;
+  lectura: Lectura;
+  hito: HitoJQR | null;
+  conVideo: boolean;
+}) {
   const f = jugada.final;
-  const datos: [string, string, string][] = [["Metros ganados", `${Math.round(jugada.metros)} m`, ""]];
-  if (jugada.lineas != null) datos.push(["Líneas superadas", String(jugada.lineas), "est."]);
-  if (jugada.desde) datos.push([jugada.desde.desdeMedio ? `Desde medio campo al ${jugada.desde.hasta}` : `En campo rival hasta el ${jugada.desde.hasta}`, `${jugada.desde.s} s`, "≈"]);
-  if (jugada.regates + jugada.duelos > 0) datos.push(["Rivales dejados atrás", String(jugada.regates + jugada.duelos), ""]);
-  datos.push(["xT de la jugada", conSigno(jugada.xt, 3), ""]);
+  const cifras = cifrasDe(jugada, l, t);
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 select-none"
+      style={{ color: "#FFFFFF" }}
+    >
+      {/* El hito del momento, en grande y de paso. */}
+      {hito && (
+        <div
+          key={`${hito.tipo}-${hito.t}`}
+          className="jqr-hito absolute left-1/2 top-[17%] -translate-x-1/2 whitespace-nowrap rounded-md px-3 py-1.5 sm:px-5 sm:py-2.5"
+          style={{
+            background:
+              hito.tipo === "remate" || hito.tipo === "final"
+                ? AMARILLO
+                : "rgba(5,8,11,.88)",
+            color:
+              hito.tipo === "remate" || hito.tipo === "final"
+                ? "#0B0F14"
+                : "#FFFFFF",
+            borderLeft: `4px solid ${AMARILLO}`,
+          }}
+        >
+          <p className="fuente-club text-sm font-bold uppercase tracking-wide sm:text-2xl">
+            {hito.texto}
+          </p>
+        </div>
+      )}
+
+      {/* Abajo a la izquierda, como un rótulo de tele: el jugador y, debajo, los contadores que corren. El marcador de la retransmisión (arriba) queda a la vista. */}
+      <div className="absolute bottom-2 left-2 max-w-[62%] space-y-1 sm:bottom-4 sm:left-4 sm:max-w-[68%] sm:space-y-1.5">
+        <div
+          className="flex w-fit max-w-full items-stretch overflow-hidden rounded-md"
+          style={{ background: "rgba(5,8,11,.86)" }}
+        >
+          <div
+            className="flex items-center px-2 text-sm font-black tabular-nums sm:px-3 sm:text-2xl"
+            style={{ background: AMARILLO, color: "#0B0F14" }}
+          >
+            {jugada.dorsal || "—"}
+          </div>
+          <div className="min-w-0 px-2.5 py-0.5 sm:px-3.5 sm:py-1.5">
+            <p
+              className="truncate text-[8px] font-bold uppercase tracking-[0.2em] sm:text-[10px]"
+              style={{ color: AMARILLO }}
+            >
+              La jugada que rompe{" "}
+              <span style={{ color: "rgba(255,255,255,.6)" }}>
+                · {relojPartido(Math.max(0, t))} · vs {jugada.rival}
+              </span>
+            </p>
+            <p className="fuente-club truncate text-xs font-bold uppercase leading-tight sm:text-xl">
+              {jugada.jugador}
+            </p>
+          </div>
+        </div>
+        <div className="hidden gap-1.5 sm:flex">
+          {cifras.map((c, i) => (
+            <div
+              key={c.k}
+              className={`${i >= 2 ? "hidden md:block" : ""} min-w-[64px] rounded-md px-2 py-1 sm:min-w-[104px] sm:px-3 sm:py-1.5`}
+              style={{
+                background: "rgba(5,8,11,.85)",
+                borderBottom: `3px solid ${c.vivo ? AMARILLO : "rgba(255,255,255,.18)"}`,
+              }}
+            >
+              <p
+                className="text-[8px] font-semibold uppercase tracking-[0.14em] sm:text-[10px]"
+                style={{ color: "rgba(255,255,255,.62)" }}
+              >
+                {c.k}{" "}
+                {c.marca && <span style={{ color: AMARILLO }}>{c.marca}</span>}
+              </p>
+              <p className="fuente-club text-base font-bold tabular-nums leading-tight sm:text-[28px]">
+                {c.v}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Abajo a la derecha: el campo pequeño con la estela (con vídeo; sin él, el campo es la pantalla). */}
+      {conVideo && (
+        <div
+          className="absolute bottom-4 right-4 hidden w-[27%] overflow-hidden rounded-md sm:block"
+          style={{
+            border: "1px solid rgba(255,255,255,.18)",
+            boxShadow: "0 6px 24px rgba(0,0,0,.5)",
+          }}
+        >
+          <Campo jugada={jugada} t={t} />
+        </div>
+      )}
+
+      {/* Al acabar: el remate o el final, y el xT, como cierre del rótulo. */}
+      {l.acabada && (
+        <div
+          className="jqr-hito absolute inset-x-0 bottom-[30%] mx-auto w-fit max-w-[92%] rounded-md px-3 py-2 text-center sm:px-6 sm:py-3"
+          style={{
+            background: "rgba(5,8,11,.9)",
+            borderTop: `3px solid ${AMARILLO}`,
+          }}
+        >
+          <p
+            className="fuente-club text-base font-bold uppercase sm:text-3xl"
+            style={{ color: AMARILLO }}
+          >
+            {f.remate
+              ? (f.dePrimeras ? "Remate de primeras" : "Remate") +
+                ` · ${f.resultado}`
+              : f.texto}
+          </p>
+          <p
+            className="text-[10px] tabular-nums sm:text-sm"
+            style={{ color: "rgba(255,255,255,.8)" }}
+          >
+            {Math.round(jugada.metros)} m · xT {conSigno(jugada.xt, 3)}
+            {f.remate && f.xG != null ? ` · xG ${dec(f.xG)}` : ""}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** En el móvil el vídeo es pequeño: los contadores y el campo van debajo, no encima. */
+function TiraMovil({
+  jugada,
+  t,
+  lectura: l,
+  conVideo,
+}: {
+  jugada: Jugada;
+  t: number;
+  lectura: Lectura;
+  conVideo: boolean;
+}) {
+  const cifras = cifrasDe(jugada, l, t);
+  return (
+    <div
+      className="flex items-stretch gap-2 px-3 pt-3 sm:hidden"
+      style={{ color: "#FFFFFF" }}
+    >
+      <div className="grid flex-1 grid-cols-2 gap-1.5">
+        {cifras.map((c) => (
+          <div
+            key={c.k}
+            className="rounded-md px-2 py-1.5"
+            style={{
+              background: "rgba(255,255,255,.06)",
+              borderBottom: `3px solid ${c.vivo ? AMARILLO : "rgba(255,255,255,.18)"}`,
+            }}
+          >
+            <p
+              className="text-[9px] font-semibold uppercase leading-tight tracking-[0.12em]"
+              style={{ color: "rgba(255,255,255,.62)" }}
+            >
+              {c.k}{" "}
+              {c.marca && <span style={{ color: AMARILLO }}>{c.marca}</span>}
+            </p>
+            <p className="fuente-club text-xl font-bold tabular-nums leading-tight">
+              {c.v}
+            </p>
+          </div>
+        ))}
+      </div>
+      {conVideo && (
+        <div
+          className="w-[40%] shrink-0 self-center overflow-hidden rounded-md"
+          style={{ border: "1px solid rgba(255,255,255,.18)" }}
+        >
+          <Campo jugada={jugada} t={t} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Mandos(p: {
+  enMarcha: boolean;
+  alternar: () => void;
+  repite: () => void;
+  lento: boolean;
+  alternarLento: () => void;
+  sonido: boolean;
+  alternarSonido: () => void;
+  conVideo: boolean;
+  ajuste: number;
+  cambiaAjuste: (d: number) => void;
+  pantallaCompleta: () => void;
+}) {
+  const boton =
+    "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold";
+  const estilo = (activo = false) => ({
+    background: activo ? AMARILLO : "rgba(255,255,255,.08)",
+    color: activo ? "#0B0F14" : "rgba(255,255,255,.88)",
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+      <button
+        type="button"
+        onClick={p.alternar}
+        className={boton}
+        style={estilo(true)}
+        aria-label={p.enMarcha ? "Pausa" : "Reproducir"}
+      >
+        {p.enMarcha ? (
+          <Pause size={14} aria-hidden />
+        ) : (
+          <Play size={14} aria-hidden />
+        )}
+        {p.enMarcha ? "Pausa" : "Ver"}
+      </button>
+      <button
+        type="button"
+        onClick={p.repite}
+        className={boton}
+        style={estilo()}
+      >
+        <RotateCcw size={14} aria-hidden /> Otra vez
+      </button>
+      <button
+        type="button"
+        onClick={p.alternarLento}
+        className={boton}
+        style={estilo(p.lento)}
+        aria-pressed={p.lento}
+      >
+        <Snail size={14} aria-hidden /> Cámara lenta
+      </button>
+      {p.conVideo && (
+        <button
+          type="button"
+          onClick={p.alternarSonido}
+          className={boton}
+          style={estilo()}
+          aria-label={p.sonido ? "Quitar el sonido" : "Poner el sonido"}
+        >
+          {p.sonido ? (
+            <Volume2 size={14} aria-hidden />
+          ) : (
+            <VolumeX size={14} aria-hidden />
+          )}
+        </button>
+      )}
+      {p.conVideo && (
+        <span
+          className="inline-flex items-center gap-1 text-[11px]"
+          style={{ color: "rgba(255,255,255,.6)" }}
+          title="Si los rótulos van antes o después que la imagen, muévelos medio segundo cada vez (de salida, +1,5 s). Se recuerda en este aparato."
+        >
+          Sincronía
+          <button
+            type="button"
+            onClick={() => p.cambiaAjuste(-0.5)}
+            className="h-8 w-8 rounded-full"
+            style={estilo()}
+            aria-label="Rótulos medio segundo antes"
+          >
+            −
+          </button>
+          <span className="w-11 text-center tabular-nums">
+            {p.ajuste > 0 ? "+" : p.ajuste < 0 ? "−" : ""}
+            {dec(Math.abs(p.ajuste), 1)} s
+          </span>
+          <button
+            type="button"
+            onClick={() => p.cambiaAjuste(0.5)}
+            className="h-8 w-8 rounded-full"
+            style={estilo()}
+            aria-label="Rótulos medio segundo después"
+          >
+            +
+          </button>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={p.pantallaCompleta}
+        className={`${boton} ml-auto`}
+        style={estilo()}
+        aria-label="Pantalla completa"
+      >
+        <Maximize2 size={14} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+const COLOR_HITO: Record<HitoJQR["tipo"], string> = {
+  arranca: "#FFFFFF",
+  medio: "#9FD3FF",
+  linea: "#FF8A8A",
+  regate: AMARILLO,
+  duelo: AMARILLO,
+  area: "#7CF0B2",
+  remate: AMARILLO,
+  final: "rgba(255,255,255,.7)",
+};
+
+/** La línea de tiempo del corte: los hitos en su segundo; se pincha para saltar. */
+function Linea({
+  jugada,
+  t,
+  desde,
+  hasta,
+  salta,
+}: {
+  jugada: Jugada;
+  t: number;
+  desde: number;
+  hasta: number;
+  salta: (s: number) => void;
+}) {
+  const pos = (s: number) =>
+    `${clamp(((s - desde) / Math.max(1, hasta - desde)) * 100, 0, 100)}%`;
+  return (
+    <div className="px-3 pb-3 pt-2">
+      <div
+        className="relative h-7 cursor-pointer"
+        role="slider"
+        aria-label="Momento de la jugada"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(hasta - desde)}
+        aria-valuenow={Math.round(t - desde)}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") salta(t + 1);
+          if (e.key === "ArrowLeft") salta(t - 1);
+        }}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          salta(desde + ((e.clientX - r.left) / r.width) * (hasta - desde));
+        }}
+      >
+        <div
+          className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full"
+          style={{ background: "rgba(255,255,255,.14)" }}
+        />
+        <div
+          className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full"
+          style={{ width: pos(t), background: AMARILLO }}
+        />
+        {/* El tramo de la jugada, marcado. */}
+        <div
+          className="absolute top-1/2 h-3 -translate-y-1/2 rounded-sm"
+          style={{
+            left: pos(jugada.t0),
+            width: `calc(${pos(jugada.tFin)} - ${pos(jugada.t0)})`,
+            background: "rgba(255,216,77,.16)",
+          }}
+        />
+        {jugada.hitos.map((h, i) => (
+          <span
+            key={i}
+            title={`${relojPartido(h.t)} · ${h.texto}`}
+            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{
+              left: pos(h.t),
+              background: t >= h.t ? COLOR_HITO[h.tipo] : "#05080B",
+              border: `2px solid ${COLOR_HITO[h.tipo]}`,
+            }}
+          />
+        ))}
+        <span
+          className="absolute top-1/2 h-5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ left: pos(t), background: "#FFFFFF" }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Los hitos en lista, debajo: se encienden al pasar y saltan al pincharlos. */
+function Hitos({
+  jugada,
+  t,
+  salta,
+}: {
+  jugada: Jugada;
+  t: number;
+  salta: (s: number) => void;
+}) {
+  return (
+    <ol className="flex flex-wrap gap-1.5">
+      {jugada.hitos.map((h, i) => {
+        const hecho = t >= h.t;
+        return (
+          <li key={i}>
+            <button
+              type="button"
+              onClick={() => salta(h.t - 1.5)}
+              className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[12px] transition ${hecho ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/45"}`}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  background: hecho ? COLOR_HITO[h.tipo] : "transparent",
+                  border: `1.5px solid ${COLOR_HITO[h.tipo]}`,
+                }}
+                aria-hidden
+              />
+              <span className="tabular-nums text-white/55">
+                {relojPartido(h.t)}
+              </span>
+              {h.texto}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** El campo con la estela hasta el segundo `t`. `grande`: la pantalla entera cuando no hay vídeo. */
+function Campo({
+  jugada,
+  t,
+  grande = false,
+}: {
+  jugada: Jugada;
+  t: number;
+  grande?: boolean;
+}) {
+  const visibles = jugada.tramos
+    .map((tr) => ({ tr, f: fraccion(tr, t) }))
+    .filter((v) => v.f > 0);
+  /* El aro: donde está ahora el jugador (conduce: va con el balón; pasa o remata: se queda donde lo hizo). */
+  let aro = jugada.inicio;
+  for (const { tr, f } of visibles)
+    if (tr.suyo)
+      aro = tr.tipo === "conduccion" ? punto(tr, f) : { x: tr.x1, y: tr.y1 };
+  const b = balonEn(jugada.trayecto, t) ?? jugada.inicio;
+  const { defensa, medio } = jugada.alturas;
+  const hechas = new Set(
+    jugada.hitos
+      .filter((h) => h.tipo === "linea" && h.t <= t)
+      .map((h) => h.texto),
+  );
+
+  return (
+    <Cesped
+      etiqueta={`La jugada de ${jugada.jugador}, ${minutoTexto(jugada.minuto, jugada.parte)}`}
+      compacto={!grande}
+    >
+      {(
+        [
+          [medio, "medio (est.)", "la línea del medio"],
+          [defensa, "defensa (est.)", "la línea defensiva"],
+        ] as [number | null, string, string][]
+      ).map(([h, rotulo, nombre]) => {
+        if (h == null) return null;
+        const rota = [...hechas].some((x) => x.includes(nombre));
+        return (
+          <g key={rotulo} opacity={rota ? 0.95 : 0.5}>
+            <line
+              x1={sx(h)}
+              x2={sx(h)}
+              y1={0}
+              y2={sy(0)}
+              stroke={rota ? "#FF5A5A" : "#FF8A8A"}
+              strokeWidth={rota ? 5 : 2}
+              strokeDasharray="4 8"
+            />
+            {grande && (
+              <text x={sx(h) + 6} y={sy(0) - 8} fontSize={15} fill="#FF8A8A">
+                {rota ? `${rotulo} · superada` : rotulo}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {visibles.map(({ tr, f }, i) => {
+        const p = punto(tr, f);
+        const col = tr.suyo ? AMARILLO : "rgba(255,255,255,0.6)";
+        const ancho = tr.suyo ? (tr.tipo === "conduccion" ? 8 : 4) : 3;
+        return (
+          <g key={i}>
+            {tr.suyo && tr.tipo === "conduccion" && (
+              <line
+                x1={sx(tr.x1)}
+                y1={sy(tr.y1)}
+                x2={sx(p.x)}
+                y2={sy(p.y)}
+                stroke={AMARILLO}
+                strokeOpacity={0.25}
+                strokeWidth={22}
+                strokeLinecap="round"
+              />
+            )}
+            <line
+              x1={sx(tr.x1)}
+              y1={sy(tr.y1)}
+              x2={sx(p.x)}
+              y2={sy(p.y)}
+              stroke={tr.tipo === "pase" && !tr.ok ? "#FF8A8A" : col}
+              strokeWidth={tr.tipo === "remate" ? 5 : ancho}
+              strokeLinecap="round"
+              strokeDasharray={tr.tipo === "pase" ? "12 9" : undefined}
+            />
+            {tr.tipo === "remate" && f >= 1 && (
+              <circle
+                cx={sx(100)}
+                cy={sy(50)}
+                r={12}
+                fill="none"
+                stroke={col}
+                strokeWidth={5}
+              />
+            )}
+          </g>
+        );
+      })}
+      <circle
+        cx={sx(jugada.inicio.x)}
+        cy={sy(jugada.inicio.y)}
+        r={7}
+        fill={AMARILLO}
+      />
+      <circle
+        cx={sx(aro.x)}
+        cy={sy(aro.y)}
+        r={22}
+        fill="none"
+        stroke={AMARILLO}
+        strokeWidth={5}
+      />
+      {grande && (
+        <text
+          x={sx(aro.x)}
+          y={sy(aro.y) - 30}
+          textAnchor="middle"
+          fontSize={20}
+          fontWeight={800}
+          fill={AMARILLO}
+        >
+          {jugada.dorsal ? `${jugada.dorsal} · ` : ""}
+          {corto(jugada.jugador)}
+        </text>
+      )}
+      <circle
+        cx={sx(b.x)}
+        cy={sy(b.y)}
+        r={grande ? 9 : 13}
+        fill="#FFFFFF"
+        stroke="#0B0F14"
+        strokeWidth={3}
+      />
+    </Cesped>
+  );
+}
+
+/** La tarjeta estilo Astra debajo: cada cifra se enciende cuando la jugada la alcanza. */
+function Tarjeta({
+  jugada,
+  cuerpo,
+  lectura: l,
+}: {
+  jugada: Jugada;
+  cuerpo: string | null;
+  lectura: Lectura;
+}) {
+  const f = jugada.final;
+  const datos: { k: string; v: string; marca: string; listo: boolean }[] = [
+    {
+      k: "Metros ganados",
+      v: `${Math.round(l.metros)} m`,
+      marca: "",
+      listo: l.metrosListo,
+    },
+  ];
+  if (jugada.lineas != null)
+    datos.push({
+      k: "Líneas superadas",
+      v: String(l.lineas),
+      marca: "est.",
+      listo: l.acabada,
+    });
+  if (jugada.desde)
+    datos.push({
+      k: jugada.desde.desdeMedio
+        ? `Desde medio campo al ${jugada.desde.hasta}`
+        : `En campo rival hasta el ${jugada.desde.hasta}`,
+      v: l.reloj
+        ? `${l.reloj.listo ? jugada.desde.s : dec(l.reloj.s, 1)} s`
+        : "—",
+      marca: "≈",
+      listo: Boolean(l.reloj?.listo),
+    });
+  if (jugada.regates + jugada.duelos > 0)
+    datos.push({
+      k: "Rivales dejados atrás",
+      v: String(l.rivales),
+      marca: "",
+      listo: l.acabada,
+    });
+  datos.push({
+    k: "xT de la jugada",
+    v: conSigno(l.acabada ? jugada.xt : l.xt, 3),
+    marca: "",
+    listo: l.acabada,
+  });
 
   let titular = "";
   let detalle = "";
   if (f.remate) {
     titular = f.dePrimeras ? "Remate de primeras" : "Remate";
-    detalle = [f.rematadorId !== jugada.jugadorId ? `de ${f.rematador}` : "", cuerpo ?? "", f.xG != null ? `xG ${dec(f.xG)}` : "", f.resultado].filter(Boolean).join(" · ");
+    detalle = [
+      f.rematadorId !== jugada.jugadorId ? `de ${f.rematador}` : "",
+      cuerpo ?? "",
+      f.xG != null ? `xG ${dec(f.xG)}` : "",
+      f.resultado,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   } else titular = f.texto;
 
   return (
-    <div className="overflow-hidden rounded-2xl" style={{ background: "#0B0F14", color: "#FFFFFF" }}>
+    <div
+      className="overflow-hidden rounded-2xl"
+      style={{ background: "#0B0F14", color: "#FFFFFF" }}
+    >
       <div className="flex items-stretch">
-        <div className="flex min-w-[64px] items-center justify-center px-3 text-2xl font-black tabular-nums" style={{ background: AMARILLO, color: "#0B0F14" }}>
+        <div
+          className="flex min-w-[64px] items-center justify-center px-3 text-2xl font-black tabular-nums"
+          style={{ background: AMARILLO, color: "#0B0F14" }}
+        >
           {jugada.dorsal || "—"}
         </div>
         <div className="min-w-0 flex-1 px-4 py-2.5">
-          <p className="fuente-club truncate text-xl font-bold uppercase leading-tight tracking-wide">{jugada.jugador}</p>
+          <p className="fuente-club truncate text-xl font-bold uppercase leading-tight tracking-wide">
+            {jugada.jugador}
+          </p>
           <p className="text-xs" style={{ color: "rgba(255,255,255,0.65)" }}>
-            {jugada.equipo} · vs {jugada.rival} · {minutoTexto(jugada.minuto, jugada.parte)} · {jugada.fecha.split("-").reverse().join("/")}
+            {jugada.equipo} · vs {jugada.rival} ·{" "}
+            {minutoTexto(jugada.minuto, jugada.parte)} ·{" "}
+            {jugada.fecha.split("-").reverse().join("/")}
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-px sm:grid-cols-3 xl:grid-cols-5" style={{ background: "rgba(255,255,255,0.08)" }}>
-        {datos.map(([k, v, marca]) => (
-          <div key={k} className="px-4 py-3" style={{ background: "#11161D" }}>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em]" style={{ color: "rgba(255,255,255,0.6)" }}>
-              {k} {marca && <span style={{ color: AMARILLO }}>{marca}</span>}
+      <div
+        className="grid grid-cols-2 gap-px sm:grid-cols-3 xl:grid-cols-5"
+        style={{ background: "rgba(255,255,255,0.08)" }}
+      >
+        {datos.map((d) => (
+          <div
+            key={d.k}
+            className="px-4 py-3 transition-colors"
+            style={{ background: d.listo ? "#16202B" : "#11161D" }}
+          >
+            <p
+              className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: "rgba(255,255,255,0.6)" }}
+            >
+              {d.k}{" "}
+              {d.marca && <span style={{ color: AMARILLO }}>{d.marca}</span>}
             </p>
-            <p className="fuente-club mt-0.5 text-2xl font-bold tabular-nums">
-              {marca === "≈" ? "≈ " : ""}
-              {v}
+            <p
+              className="fuente-club mt-0.5 text-2xl font-bold tabular-nums"
+              style={{ color: d.listo ? "#FFFFFF" : "rgba(255,255,255,.55)" }}
+            >
+              {d.marca === "≈" && d.v !== "—" ? "≈ " : ""}
+              {d.v}
             </p>
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3" style={{ borderTop: `3px solid ${AMARILLO}` }}>
-        <p className="fuente-club text-lg font-bold uppercase" style={{ color: AMARILLO }}>
-          {titular}
+      <div
+        className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3"
+        style={{
+          borderTop: `3px solid ${l.acabada ? AMARILLO : "rgba(255,255,255,.15)"}`,
+        }}
+      >
+        <p
+          className="fuente-club text-lg font-bold uppercase"
+          style={{ color: l.acabada ? AMARILLO : "rgba(255,255,255,.4)" }}
+        >
+          {l.acabada ? titular : "La jugada en curso…"}
         </p>
-        {detalle && <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>{detalle}</p>}
+        {l.acabada && detalle && (
+          <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
+            {detalle}
+          </p>
+        )}
       </div>
-      <p className="px-4 pb-3 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.5)" }}>
-        xT: suma de lo que cambia la amenaza esperada (rejilla de Karun Singh, la de «Quién crea la amenaza») con cada pase acertado y cada conducción de la jugada; suyo, {conSigno(jugada.xtSuyo, 3)}. Líneas: altura mediana de las acciones defensivas de sus defensas y sus medios en ese partido. «De primeras»: remate justo tras el pase, sin toque propio entre medias.
+      <p
+        className="px-4 pb-3 text-[11px] leading-snug"
+        style={{ color: "rgba(255,255,255,0.5)" }}
+      >
+        xT: suma de lo que cambia la amenaza esperada (rejilla de Karun Singh,
+        la de «Quién crea la amenaza») con cada pase acertado y cada conducción
+        de la jugada; suyo, {conSigno(jugada.xtSuyo, 3)}. Líneas: altura mediana
+        de las acciones defensivas de sus defensas y sus medios en ese partido.
+        «De primeras»: remate justo tras el pase, sin toque propio entre medias.
+        Los segundos son los del reloj de Opta (sin tracking: la trayectoria
+        entre eventos es aproximada).
       </p>
     </div>
   );

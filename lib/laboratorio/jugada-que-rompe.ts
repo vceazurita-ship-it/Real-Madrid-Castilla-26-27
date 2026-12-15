@@ -121,6 +121,19 @@ export type TramoJQR = {
   ok: boolean;
   /** xT que suma (0 si no cuenta). */
   xt: number;
+  /** Segundo de partido (reloj de Opta) en que empieza y acaba el tramo. */
+  t1: number;
+  t2: number;
+};
+
+/**
+ * Lo que va pasando en la jugada, con su segundo (15/12/2026): el vídeo y el
+ * campo lo van poniendo a la vez («que vaya poniendo los datos»).
+ */
+export type HitoJQR = {
+  t: number;
+  tipo: "arranca" | "medio" | "linea" | "regate" | "duelo" | "area" | "remate" | "final";
+  texto: string;
 };
 
 export type FinalJQR =
@@ -168,6 +181,13 @@ export type Jugada = {
   tramos: TramoJQR[];
   inicio: { x: number; y: number };
   fin: { x: number; y: number };
+  /** Segundo en que le llega el balón, en que deja el balón (su última acción) y en que acaba la jugada. */
+  t0: number;
+  tSuyo: number;
+  tFin: number;
+  /** El balón, punto a punto con su segundo (interpolado entre eventos). */
+  trayecto: { t: number; x: number; y: number }[];
+  hitos: HitoJQR[];
 };
 
 type Cadena = { teamId: string; abp: boolean; evs: EventoJQR[] };
@@ -314,9 +334,10 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
         const e = evs[k];
         const suyo = e.jugadorId === pid;
         const o = conduccion[k];
+        const tPrev = k === primero && recibe ? tInicio : Math.min(e.segundo, (evs[k - 1]?.segundo ?? e.segundo) + (evs[k - 1]?.tipo === "Pass" ? 1 : 0));
         if (o && (k > primero || recibe || !suyo)) {
           const xt = xtEn(e.x, e.y) - xtEn(o.x, o.y);
-          tramos.push({ tipo: "conduccion", x1: o.x, y1: o.y, x2: e.x, y2: e.y, suyo, ok: true, xt });
+          tramos.push({ tipo: "conduccion", x1: o.x, y1: o.y, x2: e.x, y2: e.y, suyo, ok: true, xt, t1: tPrev, t2: Math.max(tPrev + 0.5, e.segundo) });
           if (suyo) {
             conducciones++;
             if (enArea(e.x, e.y)) entraArea = true;
@@ -330,10 +351,11 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
         }
         if (esPaseEnJuego(e) && e.finX != null && e.finY != null) {
           const xt = e.ok ? xtEn(e.finX, e.finY) - xtEn(e.x, e.y) : 0;
-          tramos.push({ tipo: "pase", x1: e.x, y1: e.y, x2: e.finX, y2: e.finY, suyo, ok: e.ok, xt });
+          const llega = Math.max(e.segundo + 0.6, Math.min(evs[k + 1]?.segundo ?? e.segundo + 1, e.segundo + 4));
+          tramos.push({ tipo: "pase", x1: e.x, y1: e.y, x2: e.finX, y2: e.finY, suyo, ok: e.ok, xt, t1: e.segundo, t2: llega });
           if (suyo && e.ok && enArea(e.finX, e.finY)) entraArea = true;
         }
-        if (TIROS.has(e.tipo)) tramos.push({ tipo: "remate", x1: e.x, y1: e.y, x2: 100, y2: 50, suyo, ok: e.tipo === "Goal", xt: 0 });
+        if (TIROS.has(e.tipo)) tramos.push({ tipo: "remate", x1: e.x, y1: e.y, x2: 100, y2: 50, suyo, ok: e.tipo === "Goal", xt: 0, t1: e.segundo, t2: e.segundo + 0.8 });
       }
 
       /* Dónde deja el balón: su último pase acertado, su remate o su última acción. */
@@ -384,6 +406,38 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
       }
       const desde = tMedio != null && tFin != null && tFin >= tMedio ? { s: Math.round(tFin - tMedio), desdeMedio, hasta } : null;
 
+      /* Los hitos, en orden: lo que el vídeo y el campo van poniendo. */
+      const hitos: HitoJQR[] = [{ t: tInicio, tipo: "arranca", texto: recibe ? "Le llega el balón" : "Arranca la jugada" }];
+      if (desde && desde.desdeMedio && tMedio != null) hitos.push({ t: tMedio, tipo: "medio", texto: "Pasa el medio campo · corre el reloj" });
+      const cruce = (h: number) => {
+        for (let k = 1; k < reloj.length; k++) {
+          const a = reloj[k - 1];
+          const b = reloj[k];
+          if (a.x < h && b.x >= h) return a.t + ((h - a.x) / (b.x - a.x || 1)) * (b.t - a.t);
+        }
+        return null;
+      };
+      for (const [h, nombreLinea] of [
+        [alturas.medio, "la línea del medio"],
+        [alturas.defensa, "la línea defensiva"],
+      ] as [number | null, string][]) {
+        if (h == null || !(inicio.x < h && fin.x > h)) continue;
+        const t = cruce(h);
+        if (t != null) hitos.push({ t, tipo: "linea", texto: `Supera ${nombreLinea} (est.)` });
+      }
+      for (let k = primero; k < evs.length; k++) {
+        const e = evs[k];
+        if (e.jugadorId !== pid || !e.ok) continue;
+        if (e.tipo === "TakeOn") hitos.push({ t: e.segundo, tipo: "regate", texto: "Regate ganado · deja atrás a su par" });
+        if (e.tipo === "Aerial") hitos.push({ t: e.segundo, tipo: "duelo", texto: "Duelo ganado" });
+      }
+      const caja = reloj.find((r) => enArea(r.x, r.y));
+      if (caja) hitos.push({ t: caja.t, tipo: "area", texto: "Pisa el área" });
+      const fn = finalDe(evs, nombre, entraArea);
+      if (fn.remate) hitos.push({ t: fn.segundo, tipo: "remate", texto: `${fn.dePrimeras ? "Remate de primeras" : "Remate"}${fn.rematadorId !== pid ? ` de ${fn.rematador}` : ""} · ${fn.resultado}` });
+      else hitos.push({ t: ultimo.segundo + 0.5, tipo: "final", texto: fn.texto });
+      hitos.sort((a, b) => a.t - b.t);
+
       const j = nombres.get(pid);
       salida.push({
         id: `${p.partido}:${pid}:${evs[primero].parte}:${evs[primero].segundo}`,
@@ -404,7 +458,7 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
         regates,
         duelos,
         desde,
-        final: finalDe(evs, nombre, entraArea),
+        final: fn,
         xt,
         xtSuyo,
         propios,
@@ -412,6 +466,11 @@ export function jugadasDelPartido(p: PartidoJQR): Jugada[] {
         tramos,
         inicio,
         fin,
+        t0: tInicio,
+        tSuyo: evs[ultimoSuyo].segundo,
+        tFin: ultimo.segundo,
+        trayecto: reloj,
+        hitos,
       });
     }
   }

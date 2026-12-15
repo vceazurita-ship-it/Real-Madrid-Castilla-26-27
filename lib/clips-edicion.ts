@@ -206,8 +206,9 @@ const num = (v: unknown, defecto: number) => (typeof v === "number" && Number.is
 
 /** Redondea a medio segundo y lo deja dentro del tope. */
 export function ajusta(valor: number, [min, max]: [number, number]) {
-  const medio = Math.round(valor * 2) / 2;
-  return Math.min(max, Math.max(min, medio));
+  /* A la décima (15/12/2026): el recorte sobre el vídeo marca donde se para, no de medio en medio segundo. */
+  const decima = Math.round(valor * 10) / 10;
+  return Math.min(max, Math.max(min, decima));
 }
 
 function limpiaPunto(p: unknown): PuntoJugador | null {

@@ -310,11 +310,15 @@ for (const [id, lista] of listas) {
   } else fallos++;
 }
 
-/* Las listas que ya no están en Hudl: fuera su vídeo y sus fotogramas. */
+/*
+| Las listas que ya no están en Hudl, o que se han quedado sin clips porque no
+| son del rival de la jornada (15/12/2026, scripts/hudl-clips-retira.mjs):
+| fuera su vídeo y sus fotogramas.
+*/
 let quitados = 0;
 if (!SOLO && !VER) {
   for (const [id, m] of Object.entries(doc.listas)) {
-    if (hudl.listas[id]) continue;
+    if (hudl.listas[id] && !hudl.listas[id].retirado) continue;
     for (const r of [m.ruta, ...Object.values(m.fotos ?? {})].filter(Boolean)) await b2.borraVersiones(r, { todas: true }).catch(() => null);
     delete doc.listas[id];
     quitados++;
