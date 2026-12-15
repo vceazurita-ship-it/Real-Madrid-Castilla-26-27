@@ -14,6 +14,11 @@
 |    listas) o en la misma columna (barras verticales).
 | 4. Los puntos de una dispersión con nombre (<title>), con sus ejes leídos de
 |    las marcas numéricas del propio gráfico. Sin marcas, no se inventa nada.
+| 5. (15/12/2026, el analista: «resuelve en todos los que pasa esto») Los
+|    datos que RECIBE el componente que pinta el gráfico: se sube por el árbol
+|    de React desde el <svg> o <canvas> y se toma la lista de objetos con un
+|    nombre y cifras (o de pares nombre-cifra) más próxima. Son las mismas
+|    cifras que dibuja: no se lee nada de la imagen.
 | Si nada sale, se dice: no hay datos que leer, y no se dibuja nada falso.
 */
 
@@ -24,7 +29,7 @@ export type DatosSencillos = {
   columnas: string[];
   filas: FilaSencilla[];
   /** De dónde salieron: se dice al pie de la imagen. */
-  origen: "declarados" | "tabla" | "rotulos" | "puntos";
+  origen: "declarados" | "tabla" | "rotulos" | "puntos" | "componente";
 };
 
 /** Lo que declara un gráfico en `data-grafico-datos`. */
@@ -241,9 +246,76 @@ function dePuntos(zona: HTMLElement, punto: Punto): DatosSencillos | null {
   };
 }
 
+/* ---------- 5. Los datos que recibe el componente (React) ---------- */
+
+/** Campos que no son ni el nombre ni una cifra que enseñar. */
+const NO_CIFRA = /^(id|key|clave|k|i|idx|index|indice|orden|order|color|colour|fill|stroke|x\d?|y\d?|cx|cy|r|w|h|width|height|ancho|alto|top|left|lat|lng|lon|ts|t|fecha|date|time|hora|dorsal|teamid|playerid|partido|jornada|temporada|parte|segundo|minuto)$/i;
+const CAMPO_NOMBRE = ["nombre", "name", "label", "etiqueta", "equipo", "jugador", "titulo", "title", "corto", "texto", "categoria", "tipo", "que", "metrica", "zona", "rival"];
+
+const bonito = (k: string) => {
+  const t = k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** Una lista de filas con nombre y cifras, sacada de un valor cualquiera (o null). */
+function filasDe(valor: unknown): { columnas: string[]; filas: FilaSencilla[] } | null {
+  if (!Array.isArray(valor) || valor.length < 2 || valor.length > 200) return null;
+  /* Pares [nombre, cifra]. */
+  if (valor.every((v) => Array.isArray(v) && typeof v[0] === "string" && typeof v[1] === "number")) {
+    const filas = (valor as [string, number][]).filter((v) => Number.isFinite(v[1])).map((v) => ({ nombre: v[0], valores: [v[1]] }));
+    return filas.length >= 2 ? { columnas: ["Valor"], filas } : null;
+  }
+  const objs = valor.filter((v): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v));
+  if (objs.length < Math.max(2, valor.length * 0.8)) return null;
+  const claves = Object.keys(objs[0]);
+  const nombreK = CAMPO_NOMBRE.find((k) => claves.includes(k) && objs.every((o) => typeof o[k] === "string" && (o[k] as string).trim())) ?? claves.find((k) => !NO_CIFRA.test(k) && objs.every((o) => typeof o[k] === "string" && /\p{L}/u.test(o[k] as string) && !/^#?[0-9a-f]{3,8}$/i.test(o[k] as string) && !/^[\w-]*\d[\w-]*$/.test(o[k] as string) && cifra(o[k] as string) == null));
+  if (!nombreK) return null;
+  /* Cifras: campos numéricos en todas las filas que no son posición, color ni identificadores, y que no valen lo mismo en todas. */
+  const numerico = (k: string) => k !== nombreK && objs.every((o) => typeof o[k] === "number" && Number.isFinite(o[k] as number)) && new Set(objs.map((o) => o[k])).size > 1;
+  /* Lo de contexto (partidos, minutos, edad, n) va detrás: la primera cifra, la que se dibuja, es la del gráfico. Sin x/y: suelen ser coordenadas del campo. */
+  const CONTEXTO = /^(n|pj|partidos|min|minutos|edad|muestra|total|intentos)$/i;
+  const cifrasK = claves.filter((k) => !NO_CIFRA.test(k) && numerico(k)).sort((a, b) => Number(CONTEXTO.test(a)) - Number(CONTEXTO.test(b))).slice(0, 8);
+  if (!cifrasK.length) return null;
+  const nombres = objs.map((o) => String(o[nombreK]).trim());
+  /* Nombres repetidos = no es una lista por elementos (series por fecha, puntos de una línea…). */
+  if (new Set(nombres).size < nombres.length * 0.9) return null;
+  return { columnas: cifrasK.map(bonito), filas: objs.map((o, i) => ({ nombre: nombres[i].slice(0, 60), valores: cifrasK.map((k) => o[k] as number) })) };
+}
+
+type Fibra = { return: Fibra | null; memoizedProps?: Record<string, unknown> | null; type?: unknown };
+function fibraDe(el: Element): Fibra | null {
+  const k = Object.keys(el).find((x) => x.startsWith("__reactFiber$"));
+  return k ? ((el as unknown as Record<string, Fibra>)[k] ?? null) : null;
+}
+
+function deComponente(zona: HTMLElement, punto: Punto): DatosSencillos | null {
+  const lienzo = elMasCercano(Array.from(zona.querySelectorAll<Element>("svg, canvas")).filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 60 && r.height > 40;
+  }), punto);
+  if (!lienzo) return null;
+  /* Los nombres de las props preferidas pesan más; si no, la lista con más filas del componente más cercano. */
+  const PREFERIDAS = /^(data|datos|filas|rows|items|serie|series|valores|puntos|barras|jugadores|equipos|lista)$/i;
+  let f = fibraDe(lienzo);
+  for (let nivel = 0; f && nivel < 25; nivel++, f = f.return) {
+    const props = f.memoizedProps;
+    if (!props || typeof props !== "object" || typeof f.type === "string") continue;
+    let mejor: { columnas: string[]; filas: FilaSencilla[]; peso: number } | null = null;
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "children") continue;
+      const d = filasDe(v) ?? (v && typeof v === "object" && !Array.isArray(v) ? (filasDe((v as Record<string, unknown>).filas) ?? filasDe((v as Record<string, unknown>).data)) : null);
+      if (!d) continue;
+      const peso = d.filas.length + (PREFERIDAS.test(k) ? 1000 : 0);
+      if (!mejor || peso > mejor.peso) mejor = { ...d, peso };
+    }
+    if (mejor) return { titulo: tituloDe(zona), columnas: mejor.columnas, filas: mejor.filas, origen: "componente" };
+  }
+  return null;
+}
+
 /** Los datos de la tarjeta para la vista sencilla, o null si no hay nada que leer con garantías. */
 export function datosSencillos(zona: HTMLElement, punto: Punto = null): DatosSencillos | null {
-  for (const f of [declarados, deTabla, dePuntos, deRotulos]) {
+  for (const f of [declarados, deTabla, dePuntos, deRotulos, deComponente]) {
     try {
       const d = f(zona, punto);
       if (d && d.filas.length >= 2) return { ...d, filas: d.filas.slice(0, 40) };

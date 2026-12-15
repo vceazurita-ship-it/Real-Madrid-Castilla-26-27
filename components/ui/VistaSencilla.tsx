@@ -71,6 +71,68 @@ function Barras({ datos, col, ordenar }: { datos: DatosSencillos; col: number; o
   );
 }
 
+/*
+| COLUMNAS (15/12/2026, el analista: «el de barras lo estás haciendo sobre el
+| eje Y, creo que es más entendible sobre el X»): los nombres abajo, en el eje
+| X, y cada barra sube con su cifra encima. Con muchos o con nombres largos,
+| el nombre va inclinado. Las horizontales siguen a mano («Horizontales»).
+*/
+function Columnas({ datos, col, ordenar }: { datos: DatosSencillos; col: number; ordenar: boolean }) {
+  const filas = datos.filas.map((f) => ({ nombre: f.nombre, v: f.valores[col] ?? NaN })).filter((f) => Number.isFinite(f.v));
+  if (ordenar) filas.sort((a, b) => b.v - a.v);
+  if (!filas.length) return null;
+  const W = 1600;
+  const largo = Math.max(...filas.map((f) => f.nombre.length));
+  /* Cabe recto si el nombre más largo entra en su hueco (≈13 px por letra a 26 px). */
+  const inclinado = largo * 13 > (W - 80) / Math.max(1, filas.length) - 8;
+  /* Inclinados, los nombres se van hacia la izquierda: margen para el primero; y más cortos y pequeños si son muchos. */
+  const tope = filas.length > 24 ? 14 : 22;
+  const cortar = (n: string) => (n.length > tope ? `${n.slice(0, tope - 1)}…` : n);
+  const IZQ = inclinado ? Math.min(240, Math.min(tope, largo) * 10) : 40;
+  const paso = (W - IZQ - 40) / Math.max(1, filas.length);
+  const letraNombre = inclinado ? Math.max(16, Math.min(26, paso * 0.62)) : 26;
+  const ABAJO = (inclinado ? Math.min(240, 40 + Math.min(tope, largo) * 10) : 60) + (Math.min(0, ...filas.map((f) => f.v)) < 0 ? 40 : 0);
+  const ARRIBA = 56;
+  const ALTO = 560;
+  const H = ARRIBA + ALTO + ABAJO;
+  const min = Math.min(0, ...filas.map((f) => f.v));
+  const max = Math.max(0, ...filas.map((f) => f.v)) || 1;
+  const esc = (v: number) => ARRIBA + ALTO - ((v - min) / (max - min || 1)) * ALTO;
+  const cero = esc(0);
+  const anchoBarra = Math.max(8, Math.min(120, paso * 0.62));
+  const letra = Math.max(18, Math.min(30, paso * 0.42));
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${datos.titulo}: columnas`} style={{ fontFamily: FUENTE }}>
+      <line x1={30} x2={W - 30} y1={cero} y2={cero} stroke={SUAVE} strokeWidth={2} />
+      {filas.map((f, i) => {
+        const cx = IZQ + paso * (i + 0.5);
+        const y0 = Math.min(cero, esc(f.v));
+        const alto = Math.max(3, Math.abs(esc(f.v) - cero));
+        const nuestro = esNuestro(f.nombre);
+        /* Con negativos, la cifra va bajo su barra: el nombre, más abajo. */
+        const yNombre = ARRIBA + ALTO + 34 + (min < 0 ? 40 : 0);
+        return (
+          <g key={`${f.nombre}-${i}`}>
+            <rect x={cx - anchoBarra / 2} y={y0} width={anchoBarra} height={alto} rx={4} fill={nuestro ? NUESTRO : BARRA} />
+            <text x={cx} y={f.v >= 0 ? y0 - 12 : y0 + alto + letra + 4} textAnchor="middle" fontSize={letra} fontWeight={800} fill={TINTA}>
+              {fmt(f.v)}
+            </text>
+            {inclinado ? (
+              <text x={cx} y={yNombre - 10} textAnchor="end" fontSize={letraNombre} fontWeight={nuestro ? 800 : 600} fill={TINTA} transform={`rotate(-40 ${cx} ${yNombre - 10})`}>
+                {cortar(f.nombre)}
+              </text>
+            ) : (
+              <text x={cx} y={yNombre} textAnchor="middle" fontSize={26} fontWeight={nuestro ? 800 : 600} fill={TINTA}>
+                {cortar(f.nombre)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: number; cy: number; todos: boolean }) {
   const W = 1600;
   const H = 1000;
@@ -163,7 +225,7 @@ function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: numbe
 
 export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos | null; zona: HTMLElement; cierra: () => void }) {
   const dos = (datos?.columnas.length ?? 0) >= 2;
-  const [tipo, setTipo] = useState<"barras" | "dispersion">(datos?.origen === "puntos" ? "dispersion" : "barras");
+  const [tipo, setTipo] = useState<"barras" | "horizontal" | "dispersion">(datos?.origen === "puntos" ? "dispersion" : "barras");
   const [col, setCol] = useState(0);
   const [cx, setCx] = useState(0);
   const [cyElegido, setCy] = useState(1);
@@ -215,11 +277,14 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
         <button type="button" className={mando(tipo === "barras")} onClick={() => setTipo("barras")}>
           <BarChart3 size={15} /> Barras
         </button>
+        <button type="button" className={mando(tipo === "horizontal")} onClick={() => setTipo("horizontal")} title="Barras tumbadas: para listas largas o nombres largos">
+          <BarChart3 size={15} className="rotate-90" /> Horizontales
+        </button>
         <button type="button" className={mando(tipo === "dispersion")} onClick={() => dos && setTipo("dispersion")} disabled={!dos} title={dos ? "Dos cifras de cada uno, una frente a otra" : "Para la dispersión hacen falta dos cifras por fila, y este gráfico sólo da una"} style={dos ? undefined : { opacity: 0.4, cursor: "not-allowed" }}>
           <ScatterChart size={15} /> Dispersión
         </button>
-        {datos && tipo === "barras" && dos && elige(col, setCol, "Cifra")}
-        {datos && tipo === "barras" && (
+        {datos && tipo !== "dispersion" && dos && elige(col, setCol, "Cifra")}
+        {datos && tipo !== "dispersion" && (
           <label className="flex items-center gap-1.5 text-sm text-white/70">
             <input type="checkbox" checked={ordenar} onChange={(e) => setOrdenar(e.target.checked)} className="accent-[#C8A96B]" />
             De mayor a menor
@@ -266,11 +331,17 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
               {titulo}
             </h2>
             <p className="mb-4 text-[clamp(14px,1.4vw,20px)]" style={{ color: SUAVE }}>
-              {tipo === "barras" ? (dos ? datos.columnas[col] : datos.columnas[0] === "Valor" ? "" : datos.columnas[0]) : `${datos.columnas[cy]} frente a ${datos.columnas[cx]} · a trazos, la mediana`}
+              {tipo !== "dispersion" ? (dos ? datos.columnas[col] : datos.columnas[0] === "Valor" ? "" : datos.columnas[0]) : `${datos.columnas[cy]} frente a ${datos.columnas[cx]} · a trazos, la mediana`}
             </p>
-            {tipo === "barras" || !dos ? <Barras datos={datos} col={dos ? col : 0} ordenar={ordenar} /> : <Dispersion datos={datos} cx={cx} cy={cy} todos={todos} />}
+            {tipo === "dispersion" && dos ? (
+              <Dispersion datos={datos} cx={cx} cy={cy} todos={todos} />
+            ) : tipo === "horizontal" ? (
+              <Barras datos={datos} col={dos ? col : 0} ordenar={ordenar} />
+            ) : (
+              <Columnas datos={datos} col={dos ? col : 0} ordenar={ordenar} />
+            )}
             <p className="mt-3 text-right text-xs" style={{ color: SUAVE }}>
-              Real Madrid Castilla · {datos.origen === "puntos" ? "cifras leídas de los ejes del gráfico original" : "datos del gráfico original"}
+              Real Madrid Castilla · {datos.origen === "puntos" ? "cifras leídas de los ejes del gráfico original" : datos.origen === "componente" ? "las cifras con las que se dibuja el gráfico original" : "datos del gráfico original"}
             </p>
           </div>
         )}

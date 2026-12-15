@@ -61,6 +61,7 @@ import {
   Presentation,
   Activity,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { AbpHeader, Button, Dialog, Notice, Panel, SaveState, Segmented, sePuedeDescartar } from "@/components/abp/ui";
@@ -1867,15 +1868,6 @@ export default function JugadoresSesionPage() {
   | los equipos, una barra fija con lo de siempre se queda encima de ellos.
   */
   const [ajustesEl, setAjustesEl] = useState<HTMLDivElement | null>(null);
-  const [ajustesFuera, setAjustesFuera] = useState(false);
-  useEffect(() => {
-    if (!ajustesEl || typeof IntersectionObserver === "undefined") return;
-    /* La cabecera (con la navegación de la sección) mide lo que diga NavSeccion en --alto-cabecera. */
-    const alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--alto-cabecera")) || 100;
-    const io = new IntersectionObserver(([e]) => setAjustesFuera(!e.isIntersecting && e.boundingClientRect.top < alto + 20), { rootMargin: `-${Math.round(alto)}px 0px 0px 0px` });
-    io.observe(ajustesEl);
-    return () => io.disconnect();
-  }, [ajustesEl]);
 
   /* Las estructuras creadas por el cuerpo técnico: viajan en el documento, las ve todo el mundo. */
   const misEstructuras = useMemo(() => almacen.estructuras ?? [], [almacen.estructuras]);
@@ -3783,7 +3775,7 @@ export default function JugadoresSesionPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
 
-          <div className="min-w-0 px-4 pb-24 pt-6 sm:px-6 md:pr-20 lg:pl-10">
+          <div className="js-pagina-sesion min-w-0 px-4 pb-24 pt-6 sm:px-6 md:pr-20 lg:pl-10">
             <AbpHeader
               area="RMCF Castilla · Entrenamiento"
               /* 11/11/2026: el titular con el dato del día; sin sesión, el nombre de la pantalla. */
@@ -5240,69 +5232,159 @@ export default function JugadoresSesionPage() {
                       </div>
                     )}
 
-                    {/* --- la barra fija (15/12/2026): con los ajustes fuera de la vista, lo de siempre encima de los equipos.
-                        Alto cero y la barra por encima: al salir no empuja los campos (nada de saltos al bajar). --- */}
-                    <div style={{ top: "var(--alto-cabecera, 97px)" }} className="sticky z-20 -mb-4 h-0">
-                      {ajustesFuera && (
-                        <div
-                          className="js-barra-fija absolute inset-x-0 top-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/12 bg-[#11161C] px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
-                          role="toolbar"
-                          aria-label="Ajustes rápidos de la tarea"
-                        >
-                          <span className="min-w-0 max-w-[16rem] truncate text-[13px] font-semibold text-white" title={tarea.nombre}>
-                            {tarea.nombre || `Tarea ${activa + 1}`}
-                          </span>
-                          <span className="text-[11px] tabular-nums text-white/55">
-                            {enTarea} en la tarea
-                            {reparto.sinSitio.length ? <span className="text-amber-300/90"> · {reparto.sinSitio.length} sin colocar</span> : null}
-                          </span>
-                          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5" role="group" aria-label="Número de equipos">
-                              <span className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">Equipos</span>
-                              {[1, 2, 3, 4, 5, 6].map((n) => (
-                                <button
-                                  key={n}
-                                  type="button"
-                                  aria-pressed={tarea.equipos.length === n}
-                                  onClick={() => cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, n), usoEstructuras, t))}
-                                  className={`h-8 min-w-8 rounded-lg px-1.5 text-[13px] font-bold tabular-nums transition max-md:h-10 max-md:min-w-10 ${tarea.equipos.length === n ? "bg-[#C8A96B] text-[#0B0F14]" : "text-white/70 hover:bg-white/[0.08]"}`}
-                                >
-                                  {n}
-                                </button>
-                              ))}
-                            </span>
-                            <button
-                              type="button"
-                              aria-pressed={Boolean(tarea.conEstructura)}
-                              onClick={() => cambiaTarea((t) => conEstructurasPreferidas({ ...t, conEstructura: !t.conEstructura }, usoEstructuras, t))}
-                              title="Cada equipo con su dibujo (el que más usáis con los jugadores que tiene) o sólo los equipos"
-                              className={`h-9 rounded-xl border px-2.5 text-[12px] font-semibold transition max-md:h-10 ${tarea.conEstructura ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/12 text-white/70 hover:border-white/25"}`}
+                    {/*
+                    | --- el panel de herramientas (15/12/2026, 2.ª vuelta; el analista: «el menú con las
+                    | herramientas o alternativas debería ser lateral o flotante»). En portátil, un panel fijo a
+                    | la derecha, siempre a mano mientras se colocan jugadores; en móvil y tableta, una barra
+                    | flotante abajo con lo esencial y «Más». Va por portal al body: ningún padre con transform
+                    | lo arrastra. Sustituye a la barra fija que sólo salía al bajar. ---
+                    */}
+                    <PanelSesion>
+                      {(compacto, mas, setMas) => {
+                        const boton = (
+                          <Button tone="primary" icon={Shuffle} onClick={propon} title={`${rotuloCriterio(criterio)}: una propuesta distinta cada vez (P)`}>
+                            {enTarea > 0 ? "Otra propuesta" : "Proponer equipos"}
+                          </Button>
+                        );
+                        const proponer = compacto ? boton : <div className="grid [&>button]:w-full [&>button]:justify-center">{boton}</div>;
+                        const equipos = compacto ? (
+                          <label className="flex shrink-0 items-center gap-1 pl-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-white/55">
+                            Equipos
+                            <select
+                              value={tarea.equipos.length}
+                              onChange={(e) => {
+                                const n = Number(e.target.value);
+                                cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, n), usoEstructuras, t));
+                              }}
+                              aria-label="Número de equipos"
+                              className="h-10 rounded-lg border border-white/12 px-2 text-[15px] font-bold"
+                              style={{ background: "#0B0F14", color: "#FFFFFF" }}
                             >
-                              Con estructura
-                            </button>
-                            {tarea.conEstructura && (
+                              {[1, 2, 3, 4, 5, 6].map((n) => (
+                                <option key={n} value={n}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <span className={`${compacto ? "inline-flex shrink-0 items-center" : "grid grid-cols-6"} gap-0.5 rounded-xl border border-white/10 p-0.5`} role="group" aria-label="Número de equipos">
+                            {!compacto && <span className="col-span-6 px-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Equipos</span>}
+                            {[1, 2, 3, 4, 5, 6].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                aria-pressed={tarea.equipos.length === n}
+                                aria-label={`${n} ${n === 1 ? "equipo" : "equipos"}`}
+                                onClick={() => cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, n), usoEstructuras, t))}
+                                className={`h-9 rounded-lg text-[13px] font-bold tabular-nums transition ${compacto ? "min-w-9 px-1.5" : "min-w-0"} ${tarea.equipos.length === n ? "text-[#0B0F14]" : "text-white/70 hover:bg-white/[0.08]"}`}
+                                style={tarea.equipos.length === n ? { background: "#C8A96B" } : undefined}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </span>
+                        );
+                        const criterioSel = (
+                          <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                            Criterio
+                            <select
+                              value={criterio}
+                              onChange={(e) => esCriterio(e.target.value) && recuerdaCriterio({ criterio: e.target.value })}
+                              className="h-9 w-full rounded-lg border border-white/12 px-2 text-[13px] font-semibold normal-case tracking-normal text-white"
+                              style={{ background: "#0B0F14", color: "#FFFFFF" }}
+                            >
+                              {CRITERIOS.map((c) => (
+                                <option key={c.clave} value={c.clave} disabled={(c.clave === "titulares" || c.clave === "parcial") && sinOnce}>
+                                  {c.rotulo}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                        const resto = (
+                          <>
+                            {enTarea > 0 && reparto.sinSitio.length > 0 && (
+                              <div className="grid [&>button]:w-full [&>button]:justify-center">
+                                <Button icon={Wand2} onClick={() => cambiaTarea((t) => completaReparto(t, sesion.jugadores, opcionesReparto))} title="Coloca a los que faltan en el equipo más corto, sin mover a los demás">
+                                  Completar ({reparto.sinSitio.length})
+                                </Button>
+                              </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                aria-pressed={Boolean(tarea.conEstructura)}
+                                onClick={() => cambiaTarea((t) => conEstructurasPreferidas({ ...t, conEstructura: !t.conEstructura }, usoEstructuras, t))}
+                                title="Cada equipo con su dibujo (el que más usáis con los jugadores que tiene) o sólo los equipos"
+                                className={`h-10 rounded-xl border px-2 text-[12px] font-semibold transition ${tarea.conEstructura ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/12 text-white/70 hover:border-white/25"}`}
+                              >
+                                Estructura
+                              </button>
                               <button
                                 type="button"
                                 aria-pressed={campoGrande}
+                                disabled={!tarea.conEstructura}
                                 onClick={() => setCampoGrande((v) => !v)}
-                                className={`h-9 rounded-xl border px-2.5 text-[12px] font-semibold transition max-md:hidden ${campoGrande ? "border-white/40 bg-white/10 text-white" : "border-white/12 text-white/70 hover:border-white/25"}`}
+                                title="Menos campos por fila y cada uno más grande"
+                                className={`h-10 rounded-xl border px-2 text-[12px] font-semibold transition disabled:opacity-35 ${campoGrande ? "border-white/40 bg-white/10 text-white" : "border-white/12 text-white/70 hover:border-white/25"}`}
                               >
                                 Campo grande
                               </button>
-                            )}
-                            <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer" />
-                            {enTarea > 0 && reparto.sinSitio.length > 0 && (
-                              <Button icon={Wand2} onClick={() => cambiaTarea((t) => completaReparto(t, sesion.jugadores, opcionesReparto))} title="Coloca a los que faltan en el equipo más corto, sin mover a los demás">
-                                Completar
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => ajustesEl?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                              className="h-10 w-full rounded-xl border border-white/12 px-2 text-[12px] font-semibold text-white/70 hover:border-white/25"
+                            >
+                              ↑ Todos los ajustes de la tarea
+                            </button>
+                          </>
+                        );
+                        if (compacto)
+                          return (
+                            <>
+                              {mas && (
+                                <div className="mb-2 space-y-2 rounded-2xl border border-white/12 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.45)]" style={{ background: "#11161C" }}>
+                                  {criterioSel}
+                                  {resto}
+                                </div>
+                              )}
+                              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/12 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)]" style={{ background: "#11161C" }} role="toolbar" aria-label="Herramientas de la tarea">
+                                {equipos}
+                                <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer" />
+                                {proponer}
+                                <button type="button" aria-expanded={mas} onClick={() => setMas(!mas)} className="ml-auto h-10 shrink-0 rounded-xl border border-white/12 px-3 text-[12px] font-semibold text-white/80">
+                                  {mas ? "Menos" : "Más"}
+                                </button>
+                              </div>
+                            </>
+                          );
+                        return (
+                          <div className="flex flex-col gap-2.5" role="toolbar" aria-label="Herramientas de la tarea" aria-orientation="vertical">
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-semibold text-white" title={tarea.nombre}>
+                                {tarea.nombre || `Tarea ${activa + 1}`}
+                              </p>
+                              <p className="text-[11px] tabular-nums text-white/55">
+                                {enTarea} en la tarea
+                                {reparto.sinSitio.length ? <span className="text-amber-300/90"> · {reparto.sinSitio.length} sin colocar</span> : null}
+                              </p>
+                            </div>
+                            {equipos}
+                            {criterioSel}
+                            {proponer}
+                            <div className="grid [&>button]:w-full [&>button]:justify-center">
+                              <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)">
+                                Deshacer
                               </Button>
-                            )}
-                            <Button tone="primary" icon={Shuffle} onClick={propon} title={`${rotuloCriterio(criterio)}: una propuesta distinta cada vez (P)`}>
-                              {enTarea > 0 ? "Otra propuesta" : "Proponer equipos"}
-                            </Button>
+                            </div>
+                            {resto}
+                            <p className="text-[10.5px] leading-snug text-white/40">Atajos: P propone, Ctrl+Z deshace.</p>
                           </div>
-                        </div>
-                      )}
-                    </div>
+                        );
+                      }}
+                    </PanelSesion>
 
                     {/* --- equipos --- */}
                     {/* 16/11/2026 (jueces): el criterio del reparto, en la cabecera de los equipos y no sólo en el validador plegado. */}
@@ -5967,7 +6049,7 @@ export default function JugadoresSesionPage() {
       {/* Corregir el puesto aprendido de uno que sube (02/11/2026): vale para todas las sesiones. */}
       {corrigiendo && jCorrige && (
             <>
-              <button type="button" aria-label="Cerrar sin cambiar" className="fixed inset-0 z-40 cursor-default" onClick={() => setCorrigiendo(null)} />
+              <button type="button" aria-label="Cerrar sin cambiar" className="fixed inset-0 z-[45] cursor-default" onClick={() => setCorrigiendo(null)} />
               <div
                 role="dialog"
                 aria-label={`Puesto de ${jCorrige.nombre}`}
@@ -6089,6 +6171,47 @@ export default function JugadoresSesionPage() {
 /* ------------------------------------------------------------------ */
 /*  MODO PRESENTACIÓN                                                  */
 /* ------------------------------------------------------------------ */
+
+/*
+| El panel de herramientas de la tarea (15/12/2026): lateral fijo en portátil
+| (desde 1280 px), barra flotante abajo en móvil y tableta. Mientras está
+| montado, la página deja sitio a la derecha (clase en <html>, globals.css).
+*/
+function PanelSesion({ children }: { children: (compacto: boolean, mas: boolean, setMas: (v: boolean) => void) => ReactNode }) {
+  const montado = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
+  const [mas, setMas] = useState(false);
+  const ancho = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("resize", cb);
+      return () => window.removeEventListener("resize", cb);
+    },
+    () => window.innerWidth >= 1280,
+    () => true,
+  );
+  useEffect(() => {
+    document.documentElement.classList.add("con-panel-sesion");
+    return () => document.documentElement.classList.remove("con-panel-sesion");
+  }, []);
+  if (!montado) return null;
+  return createPortal(
+    ancho ? (
+      <aside
+        className="siempre-oscuro fixed right-3 z-40 w-60 overflow-y-auto overscroll-contain rounded-2xl border border-white/12 p-3 text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
+        style={{ top: "calc(var(--alto-cabecera, 97px) + 12px)", maxHeight: "calc(100vh - var(--alto-cabecera, 97px) - 170px)", background: "#11161C" }}
+        aria-label="Herramientas de la tarea"
+      >
+        {children(false, mas, setMas)}
+      </aside>
+    ) : (
+      <div className="siempre-oscuro fixed inset-x-3 bottom-[7.5rem] z-40 text-white sm:inset-x-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-140px))] sm:-translate-x-1/2">{children(true, mas, setMas)}</div>
+    ),
+    document.body,
+  );
+}
 
 function Presentacion({
   sesion,
