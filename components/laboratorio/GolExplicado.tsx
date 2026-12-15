@@ -12,10 +12,11 @@
 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Copy, Film, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { SelectorPartido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
+import { AMARILLO, CurvaTV, Destello, PortadaTV, VideoEsclavo, useSincronia, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
@@ -29,6 +30,35 @@ function flecha(x1: number, y1: number, x2: number, y2: number, w: number) {
   const a = Math.atan2(y2 - y1, x2 - x1);
   const L = 7 + w * 3;
   return `M${x2},${y2} L${x2 - L * Math.cos(a - 0.45)},${y2 - L * Math.sin(a - 0.45)} L${x2 - L * Math.cos(a + 0.45)},${y2 - L * Math.sin(a + 0.45)} Z`;
+}
+
+/*
+| 15/12/2026 (lo de «Ruptura» traído al gol): la jugada del equipo que marca,
+| desde su último cambio de posesión hasta el remate. Metros hacia la
+| portería, segundos, pases y ritmo ≈ km/h (el avance del balón, no la
+| velocidad de nadie); la punta de velocidad sale del GPS de los nuestros.
+*/
+function jugadaDelGol(g: Gol) {
+  const lado = g.aFavor ? 1 : 2;
+  const evs = g.balon.filter((e) => e[1] != null && e[2] != null);
+  const iRem = evs.findIndex((e) => /Goal/.test(e[3]) && e[4] === lado);
+  const fin = iRem >= 0 ? iRem : evs.length - 1;
+  let ini = fin;
+  while (ini > 0 && evs[ini - 1][4] === lado) ini--;
+  const tramo = evs.slice(ini, fin + 1);
+  if (!tramo.length) return null;
+  /* En el campo de la réplica atacamos a la derecha; el rival, a la izquierda. */
+  const avance = (x: number) => (g.aFavor ? x : 100 - x);
+  const metros = Math.max(0, ((avance(tramo[tramo.length - 1][1]!) - avance(tramo[0][1]!)) / 100) * 105);
+  const segundos = Math.max(0, tramo[tramo.length - 1][0] - tramo[0][0]);
+  return {
+    t0: tramo[0][0],
+    tRemate: tramo[tramo.length - 1][0],
+    metros,
+    segundos,
+    pases: tramo.filter((e) => e[3] === "Pass").length,
+    ritmo: segundos >= 1 && metros > 0 ? (metros / segundos) * 3.6 : null,
+  };
 }
 
 export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
@@ -85,6 +115,26 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
   /* La frase que suena ahora: el onend de una cancelada no reanuda el reloj. */
   const sonando = useRef<SpeechSynthesisUtterance | null>(null);
   const notaDe = useMemo(() => new Map(ex.notas.map((n) => [n.k, n])), [ex]);
+  /* 15/12/2026: el vídeo de Opta, siguiendo al relato (se para mientras habla la voz). */
+  const fuente = useVideoDeLaParte(doc.partido, g.parte);
+  const [fallo, setFallo] = useState(false);
+  const conVideo = fuente.listo && Boolean(fuente.url) && !fallo;
+  const [vista, setVista] = useState<"ambos" | "video" | "2d">("ambos");
+  const [ajuste, cambiaAjuste] = useSincronia();
+  const [sonido, setSonido] = useState(false);
+  const jg = useMemo(() => jugadaDelGol(g), [g]);
+  const gx = g.aFavor ? 100 : 0;
+  /* Metros del balón a la portería que se ataca, a lo largo de la ventana. */
+  const aPorteria = useMemo(() => {
+    const ps: [number, number][] = [];
+    for (let k = 0; k <= 160; k++) {
+      const s = (dur * k) / 160;
+      const b = balonEn(balonEvs, s);
+      if (b) ps.push([s, Math.hypot((gx - b[0]) * 1.05, (50 - b[1]) * 0.68)]);
+    }
+    return ps;
+  }, [balonEvs, dur, gx]);
+  const autorDoc = Object.values(doc.jugadores).find((j) => g.autor && j.nombre && (j.nombre === g.autor || j.nombre.endsWith(g.autor.split(" ").slice(-1)[0])));
   const frase = [...ex.frases].reverse().find((f) => f.t <= t + 0.01) ?? null;
 
   /* Reproduce; con voz, se para en cada frase hasta que la acaba (modo explicación). */
@@ -122,7 +172,14 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
     const id = window.setTimeout(() => setHablando(true), 0);
-    return () => window.clearTimeout(id);
+    /* 15/12/2026: si el navegador no avisa del final (sin voz en español), se sigue igual. */
+    const tope = window.setTimeout(() => {
+      if (sonando.current === u) setHablando(false);
+    }, 1500 + frase.texto.length * 85);
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(tope);
+    };
   }, [juega, voz, frase]);
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
@@ -140,6 +197,13 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
     setJuega(true);
   };
   const n = Math.round(t * doc.hz);
+  /* La punta de velocidad de los nuestros (GPS) hasta este momento. */
+  let punta: { k: string; v: number } | null = null;
+  for (const [k, vs] of Object.entries(g.vel)) for (let j = 0; j <= n && j < vs.length; j++) if (vs[j] != null && (!punta || vs[j]! > punta.v)) punta = { k, v: vs[j]! };
+  const enMarcha = juega && !hablando;
+  const claveDestello = [ex.claves.pase, ex.claves.remate, ex.claves.perdida].filter((e): e is NonNullable<typeof e> => e != null).find((e) => t >= e[0] && t - e[0] < 0.9);
+  const verVideo = conVideo && vista !== "2d";
+  const ver2d = !conVideo || vista !== "video";
   const b = balonEn(balonEvs, t);
   const hechos = g.balon.filter((e) => e[0] <= t && e[1] != null && e[2] != null);
   const relato = ex.frases.map((f) => f.texto).join(" ");
@@ -155,7 +219,42 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-3">
-        <div className="relative overflow-hidden rounded-2xl">
+        <div className="siempre-oscuro overflow-hidden rounded-2xl" style={{ background: "#05080B", color: "#FFFFFF" }}>
+          {verVideo && (
+            <div className="relative aspect-video w-full">
+              <VideoEsclavo fuente={fuente} s={g.ini + t} enMarcha={enMarcha} ritmo={lento ? 0.4 : 1} sonido={sonido} ajuste={ajuste} onFallo={() => setFallo(true)} />
+              {/* El rótulo de abajo: minuto, gol y autor. */}
+              <div className="pointer-events-none absolute left-[3%] top-[78%] flex max-w-[94%] items-stretch overflow-hidden rounded-md" style={{ background: "rgba(5,8,11,.85)" }}>
+                <span className="fuente-club grid place-items-center px-2.5 text-lg font-black sm:text-3xl" style={{ background: g.aFavor ? AMARILLO : "#FF5A5A", color: "#0B0F14" }}>
+                  {g.minuto + 1}′
+                </span>
+                <span className="min-w-0 px-3 py-1">
+                  <span className="block text-[9px] font-bold uppercase tracking-[0.25em] sm:text-[11px]" style={{ color: AMARILLO }}>
+                    Gol explicado · {g.aFavor ? "a favor" : "en contra"} · vs {doc.rival}
+                  </span>
+                  <span className="fuente-club block truncate text-sm font-bold uppercase sm:text-2xl">{g.autor || "—"}</span>
+                </span>
+              </div>
+              {frase && vista === "video" && (
+                <div className="pointer-events-none absolute inset-x-4 top-4 rounded-xl bg-black/70 px-4 py-2 text-center text-sm font-semibold leading-snug text-white sm:text-lg">{frase.texto}</div>
+              )}
+              {jg && t < Math.max(0, g.segundo - g.ini - 15) + 2.6 && enMarcha && (
+                <PortadaTV
+                  antetitulo={`Gol explicado · ${g.aFavor ? "a favor" : "en contra"} · ${g.minuto + 1}′ · vs ${doc.rival}`}
+                  dorsal={autorDoc?.dorsal != null ? String(autorDoc.dorsal) : "⚽"}
+                  nombre={g.autor || "Gol"}
+                  cifras={[
+                    ["xG", g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—"],
+                    ["segundos", `${Math.round(jg.segundos)} s`],
+                    ["pases", String(jg.pases)],
+                  ]}
+                />
+              )}
+              {claveDestello && <Destello key={`d-${claveDestello[0]}`} />}
+            </div>
+          )}
+          {ver2d && (
+        <div className="relative overflow-hidden">
           <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`}>
             {/* Lo que ya pasó con el balón: pases con flecha, remates hacia la portería. */}
             {hechos.map((e, k) => {
@@ -216,6 +315,44 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
               {frase.texto}
             </div>
           )}
+          {!verVideo && claveDestello && <Destello key={`d2-${claveDestello[0]}`} />}
+        </div>
+          )}
+          <CurvaTV
+            titulo={`Metros del balón a la portería ${g.aFavor ? "rival" : "nuestra"}`}
+            valor={(() => {
+              const a = aPorteria.reduce((x, p) => (p[0] <= t ? p : x), aPorteria[0]);
+              return a ? `${Math.round(a[1])} m` : "—";
+            })()}
+            puntos={aPorteria}
+            t={t}
+            desde={0}
+            hasta={dur}
+            marcas={ex.frases.map((f) => ({ t: f.t, color: "rgba(255,255,255,.6)" }))}
+            salta={(s) => {
+              setT(Math.max(0, Math.min(dur, s)));
+              setJuega(false);
+            }}
+            etiqueta="Distancia del balón a la portería en los 20 s del gol"
+            invertida
+          />
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-px" style={{ background: "rgba(255,255,255,.08)" }}>
+            {[
+              ["Metros ganados", jg ? `${Math.round(jg.metros)} m` : "—"],
+              ["Segundos", jg ? `≈ ${Math.round(jg.segundos)} s` : "—"],
+              ["Pases", jg ? String(jg.pases) : "—"],
+              ["Ritmo hacia portería", jg?.ritmo != null ? `≈ ${Math.round(jg.ritmo)} km/h` : "—"],
+              ["xG del remate", g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—"],
+              ["Punta de los nuestros (GPS)", punta ? `${Math.round(punta.v)} km/h · ${doc.jugadores[punta.k]?.nombre.split(" ").slice(-1)[0] ?? ""}` : "—"],
+            ].map(([k, v]) => (
+              <div key={k} className="px-3 py-2.5" style={{ background: "#0B0F14" }}>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em]" style={{ color: "rgba(255,255,255,.55)" }}>
+                  {k}
+                </p>
+                <p className="fuente-club text-xl font-bold tabular-nums">{v}</p>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" aria-label={juega ? "Pausa" : "Reproducir"} onClick={() => { if (juega) window.speechSynthesis?.cancel(); setHablando(false); setJuega((v) => !v); }} className="rounded-full bg-[#C8A96B] p-2.5 text-[#0B0F14]">
@@ -233,8 +370,39 @@ function Explicador({ doc, g, fecha }: { doc: DocGoles; g: Gol; fecha: string })
           <span className="ml-2 font-mono text-sm tabular-nums text-white/70">
             {Math.floor((g.ini + t) / 60)}:{String(Math.floor((g.ini + t) % 60)).padStart(2, "0")}
           </span>
-          <VideoOpta evento={{ partido: doc.partido, fecha, parte: g.parte, segundo: g.segundo }} etiqueta="▶ El gol en vídeo (Opta)" descripcion={`Gol del ${g.minuto + 1}′`} />
+          <VideoOpta evento={{ partido: doc.partido, fecha, parte: g.parte, segundo: g.segundo }} etiqueta="Abrir en Opta" descripcion={`Gol del ${g.minuto + 1}′`} />
         </div>
+        {conVideo ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Film size={15} className="text-white/55" aria-hidden />
+            {(
+              [
+                ["ambos", "Vídeo y 2D"],
+                ["video", "Sólo vídeo"],
+                ["2d", "Sólo 2D"],
+              ] as const
+            ).map(([v, tx]) => (
+              <button key={v} type="button" onClick={() => setVista(v)} className={`rounded-full border px-3 py-1 ${vista === v ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/65"}`}>
+                {tx}
+              </button>
+            ))}
+            <button type="button" onClick={() => setSonido((v) => !v)} className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-white/75">
+              {sonido ? <Volume2 size={14} /> : <VolumeX size={14} />} Sonido del vídeo
+            </button>
+            <span className="ml-auto inline-flex items-center gap-1 text-xs text-white/60">
+              Sincronía
+              <button type="button" aria-label="Rótulos antes" onClick={() => cambiaAjuste(-0.5)} className="rounded-full border border-white/15 px-2">
+                −
+              </button>
+              <span className="tabular-nums">{ajuste > 0 ? "+" : ""}{ajuste.toFixed(1).replace(".", ",")} s</span>
+              <button type="button" aria-label="Rótulos después" onClick={() => cambiaAjuste(0.5)} className="rounded-full border border-white/15 px-2">
+                +
+              </button>
+            </span>
+          </div>
+        ) : (
+          fuente.listo && <p className="text-xs text-white/50">Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): sólo el 2D.</p>
+        )}
         <input type="range" min={0} max={dur} step={1 / doc.hz} value={t} onChange={(e) => { setT(Number(e.target.value)); setJuega(false); }} className="w-full accent-[#C8A96B]" aria-label="Momento de la jugada" />
         <div className="flex flex-wrap gap-1.5">
           {ex.frases.map((f, k) => (

@@ -8838,6 +8838,14 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "condicional:replica:<partido>, que escribe el motor del Condicional (scripts/condicional/gps-partido.mjs, apartado 10) al procesar cada jornada: posiciones a 2 por segundo de los de GPS fiable, la fase de cada medio segundo y todos los eventos de Opta con x/y. Se lee sólo al abrir la pantalla (~500 KB por partido). Inspirada en «pitch-replay» (X, 13/12/2026)",
     bloques: [
       {
+        titulo: "Lo nuevo (15/12/2026): el rival desde Opta y el vídeo a la vez",
+        filas: [
+          { que: "Rival (Opta, estimado)", es: "Encendido por defecto: cada rival que toca el balón sale en rojo, con su dorsal y borde discontinuo, en el sitio de su toque; entre dos toques suyos a menos de 8 s va por la recta que los une, y se apaga hasta 6 s después del último. No es su posición: Opta no da dónde están los que no tocan el balón, así que no salen", cuenta: "opta:directo:<partido> (se lee al abrir el partido); sus coordenadas vienen giradas respecto a la réplica y se dan la vuelta (100 − x, 100 − y)" },
+          { que: "Vídeo a la vez", es: "El vídeo de Opta de esa parte encima del 2D, siguiendo su reloj: al reproducir va a la misma velocidad (hasta ×4; a ×8 y ×16 espera y se coloca al pausar) y al saltar o pinchar la línea salta con él. Con «Sincronía» se corrige el desfase de Opta con el vídeo (el mismo ajuste que Ruptura y Gol explicado)", cuenta: "opta:video-partes, el HLS que el ordenador del club renueva cada 6 h; sin vídeo vigente el botón no sale" },
+          { que: "Aviso de forma rota", es: "Mientras dura una rotura, el aviso «Forma rota · …» encima del 2D (o del vídeo) y, al empezar, el borde amarillo un instante, como los hitos de Ruptura" },
+        ],
+      },
+      {
         titulo: "Qué hay",
         filas: [
           { que: "Acciones por fase y en qué terminan", es: "Cuántas acciones hay en cada fase de la réplica (ataque organizado, tras robar, ABP a favor, defensa organizada, tras perder, ABP en contra) y cómo acaba cada una, con número y %. Tocando un final salen sus acciones, con «Ver en 2D» y su vídeo de Opta." },
@@ -8865,11 +8873,11 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "La forma en vivo", es: "Entre líneas, largo del bloque, basculación, cuántos por detrás del balón, ancho y altura de la línea defensiva. En rojo cuando pasa del umbral del entrenador: entre líneas más de 15 m, largo más de 40 m en defensa organizada, basculación más de 15 m, menos de 6 por detrás del balón a los 5 s de perderlo", cuenta: "Líneas por el puesto de Opta (defensas y medios); sin puestos, los 4 más retrasados y los 4 siguientes. Largo y ancho sin el más extremo de cada lado. Basculación: distancia a lo ancho entre el centro del bloque y el balón. Sin el portero" },
           { que: "Lo que buscábamos y lo que hicimos", es: "Por fase, la mediana de cada medida segundo a segundo con el balón en juego, frente al objetivo (entre líneas ≤ 12 m, largo ≤ 35 m, basculación ≤ 10 m)" },
           { que: "Momentos clave", es: "Cada vez que la forma se rompe 3 s o más con el balón en juego (o tras una pérdida), con el minuto, cuánto y hacia qué lado iba el balón; «Ver en 2D» lleva la réplica a 2 s antes y «▶ Vídeo» abre ese momento en Opta. En la línea del partido salen en rojo" },
-          { que: "Lo que no hace", es: "No sitúa al rival: no hay posiciones suyas (sólo sus eventos con balón). No exporta a MP4 todavía. El GPS se equivoca unos 4 m: las diferencias pequeñas no dicen nada" },
+          { que: "Lo que no hace", es: "No sitúa al rival de verdad: sólo dónde toca el balón (ver «Rival (Opta, estimado)»). No exporta a MP4 todavía. El GPS se equivoca unos 4 m: las diferencias pequeñas no dicen nada" },
         ],
       },
     ],
-    revisada: "2026-12-14",
+    revisada: "2026-12-15",
   },
 
   /* ==================== GOL EXPLICADO (13/12/2026, sólo admin) ==================== */
@@ -8879,6 +8887,16 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Cada gol de los partidos con GPS, contado en 2D: los 20 s previos con las flechas de Opta y las carreras de los nuestros, un relato que se narra solo y la responsabilidad de cada uno.",
     origen: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs, apartado 10): para cada gol de Opta, las posiciones a 5 por segundo y la velocidad de los nuestros con GPS fiable desde 20 s antes hasta 2 después, y los eventos de Opta de ese rato (con el final del pase, el xG y el nombre). Inspirado en el gol explicado de Astra (X, 12/12/2026)",
     bloques: [
+      {
+        titulo: "Lo nuevo (15/12/2026): con vídeo y rótulos, como Ruptura",
+        filas: [
+          { que: "Vídeo y 2D", es: "Encima del 2D, el vídeo de Opta del gol siguiendo al relato: avanza con él, se para mientras habla la voz y salta con la barra y las frases. «Vídeo y 2D», «Sólo vídeo» o «Sólo 2D»; «Sonido del vídeo» y «Sincronía» (el mismo ajuste que Ruptura)", cuenta: "opta:video-partes (HLS de la parte, renovado cada 6 h); sin vídeo vigente, sólo el 2D" },
+          { que: "Rótulo y portada", es: "Abajo, el minuto (amarillo a favor, rojo en contra), «Gol explicado» y el autor. Al reproducir desde el principio, 2,5 s de portada con el dorsal del autor (si es nuestro), xG, segundos y pases" },
+          { que: "Destello", es: "El borde amarillo un instante en la pérdida, el pase clave y el remate" },
+          { que: "Metros a portería", es: "La curva de la distancia del balón a la portería que se ataca en los 20 s, con el cursor y las frases en raya; se pincha para saltar", cuenta: "Balón de Opta interpolado entre eventos; metros = √((Δx·1,05)² + (Δy·0,68)²)" },
+          { que: "Cifras de la jugada", es: "Metros ganados, segundos y pases de la posesión que acaba en gol (desde el último cambio de equipo con balón), ritmo ≈ km/h (avance del balón), xG del remate y la punta de velocidad de los nuestros por GPS hasta ese momento, con el nombre" },
+        ],
+      },
       {
         titulo: "Qué hay",
         filas: [
@@ -8891,7 +8909,7 @@ export const AYUDAS: AyudaDePagina[] = [
         ],
       },
     ],
-    revisada: "2026-12-13",
+    revisada: "2026-12-15",
   },
 
   /* ==================== LA JUGADA QUE ROMPE (15/12/2026, sólo admin) ==================== */
@@ -8913,6 +8931,8 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Ritmo hacia portería (≈ km/h)", es: "El avance del balón hacia la portería mientras lo lleva él, no la velocidad del jugador", cuenta: "Metros ganados ÷ segundos desde que recibe hasta su última acción × 3,6; con menos de 1 s, «—»" },
           { que: "Percentil (P)", es: "En la tarjeta, junto a metros, ritmo y xT suyo: dónde queda la jugada entre todas las que entran de los dos equipos en esos mismos partidos", cuenta: "(menores + ½ iguales) ÷ total × 100; la base y el número de partidos salen al pasar el ratón y en «Cómo se cuenta»" },
           { que: "Tarjeta", es: "Las cifras finales, fijas (ya no corren: lo que corre son los rótulos del vídeo), con cómo le llega y con quién conecta, y si la rompe y remata él o la rompe y asiste" },
+          { que: "Con el GPS (Nosotros)", es: "En las nuestras, debajo del vídeo, el 2D de los nuestros por GPS en el mismo reloj: el que la rompe en amarillo con su carrera, los demás con su dorsal y el balón de Opta. Al lado: su punta de velocidad (≈), los metros que recorre desde que recibe hasta su última acción y cuántos compañeros van por delante del balón al soltarla", cuenta: "condicional:replica:<partido> (2 por segundo, ±4 m). Velocidad = distancia entre su posición 1 s antes y 1 s después ÷ 2 s; más de 36 km/h se descarta" },
+          { que: "Narrar los hitos", es: "La voz del navegador dice cada hito al pasar (de borrador, como en Gol explicado)" },
           { que: "Cambios de rigor", es: "Se ordena y se enseña el xT SUYO en la lista y en la tarjeta (antes la lista mezclaba el de la jugada entera); regates y duelos aéreos van por separado; «líneas cruzadas por el balón (est.)»; los segundos sin décimas; la lista lleva fecha y cómo acaba (⚽ gol, ◎ remate, ▸ pisa el área)" },
         ],
       },

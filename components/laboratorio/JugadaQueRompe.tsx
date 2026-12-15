@@ -28,15 +28,24 @@ import {
 
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
+import {
+  AJUSTE_DE_SALIDA,
+  AMARILLO,
+  CLAVE_AJUSTE,
+  CurvaTV,
+  Destello,
+  PortadaTV,
+  di,
+  useVideoDeLaParte,
+} from "@/components/laboratorio/sala-tv";
+import {
+  preparaReplica,
+  type DocReplica,
+  type Punto,
+} from "@/lib/laboratorio/replica";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
-import {
-  CASTILLA_OPTA,
-  DOCS_OPTA,
-  aObjetos,
-  traeOpta,
-  type TablaOpta,
-} from "@/lib/opta";
+import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, type TablaOpta } from "@/lib/opta";
 import { CUERPO, casaEquipo, minutoTexto, rematesDe } from "@/lib/opta-eventos";
 import { leeJugadores } from "@/lib/opta-directo-mapas";
 import {
@@ -74,7 +83,6 @@ type Modo = "rival" | "nosotros";
 
 /** Cómo sale el Castilla en el índice del directo (como en components/data/TramoOpta.tsx). */
 const NOMBRE_CASTILLA_DIRECTO = "Real Madrid II";
-const AMARILLO = "#FFD84D";
 const terminado = (p: PartidoArchivo) =>
   /played|full/i.test(String(p.estado ?? ""));
 const dec = (v: number, d = 2) =>
@@ -405,6 +413,7 @@ function Calculo({
                     grupo={g}
                     base={calculo!.base}
                     partidosBase={calculo!.partidos}
+                    modo={modo}
                   />
                 </div>
               </>
@@ -434,23 +443,9 @@ function Calculo({
 |   lo ajusta y se recuerda en el aparato.
 */
 
-type Partes = {
-  partidos?: Record<
-    string,
-    {
-      partes?: Record<
-        string,
-        { url: string; desde: number; duracion: number; caduca: number }
-      >;
-    }
-  >;
-};
-
 const ANTES_S = 4;
 const DESPUES_S = 3;
-const CLAVE_AJUSTE = "jqr:sincronia";
 /* Medido el 15/12/2026 con el reloj de la retransmisión en dos partidos: el vídeo de la parte va 1-2 s por delante del reloj de Opta. */
-const AJUSTE_DE_SALIDA = 1.5;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /** El punto del tramo `t` a la fracción `f` (0-1). */
@@ -515,49 +510,32 @@ function lecturaEn(j: Jugada, t: number) {
   };
 }
 
-/** El HLS de esa parte, leído una vez con la forma de useRemoteDoc (efecto con bandera). */
-function useVideoDeLaParte(partido: string, parte: number) {
-  const [estado, setEstado] = useState<{
-    listo: boolean;
-    url: string | null;
-    desde: number;
-  }>({ listo: false, url: null, desde: 0 });
-  useEffect(() => {
-    let vivo = true;
-    void traeOpta<Partes>("opta:video-partes")
-      .then((d) => {
-        const v = d?.partidos?.[partido]?.partes?.[String(parte)];
-        /* La firma vale 24 h: caducada, sin vídeo (la sala sigue con el campo). */
-        const vigente =
-          Boolean(v?.url) && (!v?.caduca || v.caduca > Date.now() + 60_000);
-        if (vivo)
-          setEstado({
-            listo: true,
-            url: vigente ? v!.url : null,
-            desde: v?.desde ?? (parte === 2 ? 45 * 60 : 0),
-          });
-      })
-      .catch(() => {
-        if (vivo) setEstado({ listo: true, url: null, desde: 0 });
-      });
-    return () => {
-      vivo = false;
-    };
-  }, [partido, parte]);
-  return estado;
-}
-
 function Detalle({
   jugada,
   grupo,
   base,
   partidosBase,
+  modo,
 }: {
   jugada: Jugada;
   grupo: JugadorJQR | null;
   base: Jugada[];
   partidosBase: number;
+  modo: Modo;
 }) {
+  /*
+  | 15/12/2026 (lo de «Gol explicado» traído aquí): en las nuestras, el GPS
+  | de la réplica del partido (2 por segundo, ±4 m) para ver a los once a la
+  | vez que el vídeo y medir la carrera del que la rompe.
+  */
+  const { docs: docsGps } = useDocsOpta<[DocReplica]>(
+    ...(modo === "nosotros" ? [`condicional:replica:${jugada.partido}`] : []),
+  );
+  const gps = useMemo(
+    () => (docsGps[0]?.partes ? gpsDeJugada(docsGps[0], jugada) : null),
+    [docsGps, jugada],
+  );
+  const [narrar, setNarrar] = useState(false);
   /* Dónde queda la jugada entre todas las de esos partidos (los dos equipos). */
   const notas = useMemo<Notas>(() => {
     const ritmos = base
@@ -638,15 +616,15 @@ function Detalle({
       void v.play().catch(() => {});
     };
     (async () => {
-      if (v.canPlayType("application/vnd.apple.mpegurl")) {
-        v.src = fuente.url!;
-        v.addEventListener("loadedmetadata", alListo, { once: true });
-        return;
-      }
+      /* 15/12/2026: hls.js si el navegador puede (el HLS nativo de Chrome falló con
+         una parte); el nativo, sólo donde no hay MSE (Safari del iPhone). */
       const { default: Hls } = await import("hls.js");
       if (!vivo) return;
       if (!Hls.isSupported()) {
-        setFallo(true);
+        if (v.canPlayType("application/vnd.apple.mpegurl")) {
+          v.src = fuente.url!;
+          v.addEventListener("loadedmetadata", alListo, { once: true });
+        } else setFallo(true);
         return;
       }
       const h = new Hls({ startPosition: Math.max(0, enVideo(desdeClip)) });
@@ -764,6 +742,14 @@ function Detalle({
   const puesto = grupo
     ? grupo.jugadas.findIndex((j) => j.id === jugada.id)
     : -1;
+  /* Narrar: la voz del navegador dice cada hito al pasar (un borrador, como en «Gol explicado»). */
+  const dicho = useRef<number | null>(null);
+  useEffect(() => {
+    if (!narrar || !enMarcha || !hito || dicho.current === hito.t) return;
+    dicho.current = hito.t;
+    di(hito.texto);
+  }, [narrar, enMarcha, hito]);
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
   return (
     <div className="min-w-0 space-y-3">
@@ -787,6 +773,7 @@ function Detalle({
               preload="auto"
               className="absolute inset-0 h-full w-full object-contain"
               onClick={alternar}
+              onError={() => setFallo(true)}
             />
           ) : (
             <div
@@ -822,13 +809,7 @@ function Detalle({
           )}
           {/* El destello del borde en los hitos que cuentan. */}
           {hito && hito.tipo !== "arranca" && hito.tipo !== "final" && (
-            <div
-              key={`f-${hito.t}`}
-              className="jqr-destello pointer-events-none absolute inset-0"
-              style={{
-                boxShadow: `inset 0 0 0 4px ${AMARILLO}, inset 0 0 70px rgba(255,216,77,.35)`,
-              }}
-            />
+            <Destello key={`f-${hito.t}`} />
           )}
         </div>
         <TiraMovil jugada={jugada} t={t} lectura={l} conVideo={conVideo} />
@@ -869,6 +850,25 @@ function Detalle({
         {grupo &&
           ` ${puesto > 0 ? `La ${puesto + 1}.ª` : "La mejor"} de ${grupo.total} jugadas de ${corto(jugada.jugador)}${grupo.partidos > 1 ? ` en ${grupo.partidos} partidos` : ""}.`}
       </p>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <button
+          type="button"
+          onClick={() => {
+            if (narrar) window.speechSynthesis?.cancel();
+            dicho.current = null;
+            setNarrar((v) => !v);
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 ${narrar ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/65"}`}
+        >
+          <Volume2 size={14} />{" "}
+          {narrar ? "Narrando los hitos" : "Narrar los hitos"}
+        </button>
+        <span className="text-xs text-white/45">
+          La voz del navegador, de borrador; para el vestuario, la del
+          entrenador.
+        </span>
+      </div>
+      {gps && <SalaGps jugada={jugada} gps={gps} t={t} salta={salta} />}
       <Tarjeta jugada={jugada} cuerpo={cuerpo} notas={notas} />
       <div className="flex flex-wrap items-center gap-2">
         <VideoOpta
@@ -1462,56 +1462,20 @@ const kmh = (v: number | null) => (v == null ? "—" : `≈ ${Math.round(v)} km/
 | y las tres cifras finales. Luego se funde y queda la jugada.
 */
 function Portada({ jugada, notas }: { jugada: Jugada; notas: Notas }) {
-  const cifras: [string, string][] = [
-    ["metros", `${Math.round(jugada.metros)} m`],
-    ["ritmo", kmh(jugada.ritmo)],
-    ["amenaza", notas.xt != null ? `P${notas.xt}` : conSigno(jugada.xtSuyo)],
-  ];
   return (
-    <div
-      className="jqr-portada pointer-events-none absolute inset-0 flex items-center justify-center"
-      style={{
-        background:
-          "linear-gradient(90deg, rgba(5,8,11,.92) 0%, rgba(5,8,11,.72) 60%, rgba(5,8,11,.35) 100%)",
-        color: "#FFFFFF",
-      }}
-    >
-      <div className="flex w-[88%] items-center gap-3 sm:gap-6">
-        <div
-          className="fuente-club text-6xl font-black leading-none tabular-nums sm:text-[150px]"
-          style={{ color: AMARILLO }}
-        >
-          {jugada.dorsal || "—"}
-        </div>
-        <div className="min-w-0">
-          <p
-            className="text-[9px] font-bold uppercase tracking-[0.3em] sm:text-xs"
-            style={{ color: AMARILLO }}
-          >
-            Ruptura · {jugada.equipo} vs {jugada.rival} ·{" "}
-            {minutoTexto(jugada.minuto, jugada.parte)}
-          </p>
-          <p className="fuente-club truncate text-2xl font-black uppercase leading-none sm:text-6xl">
-            {jugada.jugador}
-          </p>
-          <div className="mt-2 flex gap-3 sm:mt-4 sm:gap-6">
-            {cifras.map(([k, v]) => (
-              <div key={k}>
-                <p className="fuente-club text-lg font-bold tabular-nums leading-none sm:text-4xl">
-                  {v}
-                </p>
-                <p
-                  className="text-[8px] uppercase tracking-[0.2em] sm:text-[11px]"
-                  style={{ color: "rgba(255,255,255,.6)" }}
-                >
-                  {k}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    <PortadaTV
+      antetitulo={`Ruptura · ${jugada.equipo} vs ${jugada.rival} · ${minutoTexto(jugada.minuto, jugada.parte)}`}
+      dorsal={jugada.dorsal}
+      nombre={jugada.jugador}
+      cifras={[
+        ["metros", `${Math.round(jugada.metros)} m`],
+        ["ritmo", kmh(jugada.ritmo)],
+        [
+          "amenaza",
+          notas.xt != null ? `P${notas.xt}` : conSigno(jugada.xtSuyo),
+        ],
+      ]}
+    />
   );
 }
 
@@ -1533,8 +1497,6 @@ function Curva({
   hasta: number;
   salta: (s: number) => void;
 }) {
-  const W = 1000;
-  const H = 80;
   const puntos = useMemo(() => {
     const suyos = jugada.tramos.filter((tr) => tr.suyo);
     const N = 120;
@@ -1545,96 +1507,19 @@ function Curva({
     }
     return ps;
   }, [jugada, desde, hasta]);
-  const max = Math.max(0.01, ...puntos.map((p) => Math.abs(p[1])));
-  const X = (s: number) => ((s - desde) / Math.max(1, hasta - desde)) * W;
-  const Y = (v: number) => H - 10 - (Math.max(0, v) / max) * (H - 22);
-  const linea = puntos
-    .map(([s, v], i) => `${i ? "L" : "M"}${X(s).toFixed(1)},${Y(v).toFixed(1)}`)
-    .join(" ");
   const ahora = puntos.reduce((a, p) => (p[0] <= t ? p : a), puntos[0]);
-  const hechoHasta = puntos.filter((p) => p[0] <= t);
-  const area =
-    hechoHasta.length > 1
-      ? `${hechoHasta.map(([s, v], i) => `${i ? "L" : "M"}${X(s).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} L${X(hechoHasta[hechoHasta.length - 1][0]).toFixed(1)},${H - 10} L${X(desde)},${H - 10} Z`
-      : "";
   return (
-    <div className="px-3 pt-3">
-      <div
-        className="flex items-baseline justify-between text-[10px] uppercase tracking-[0.16em]"
-        style={{ color: "rgba(255,255,255,.55)" }}
-      >
-        <span>Amenaza que va sumando · xT suyo</span>
-        <span
-          className="fuente-club text-base font-bold normal-case tracking-normal tabular-nums"
-          style={{ color: AMARILLO }}
-        >
-          {conSigno(ahora?.[1] ?? 0)}
-        </span>
-      </div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="block h-16 w-full cursor-pointer sm:h-20"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`xT suyo acumulado en la jugada: llega a ${conSigno(jugada.xtSuyo)}`}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          salta(desde + ((e.clientX - r.left) / r.width) * (hasta - desde));
-        }}
-      >
-        <line
-          x1={0}
-          x2={W}
-          y1={H - 10}
-          y2={H - 10}
-          stroke="rgba(255,255,255,.15)"
-        />
-        {area && <path d={area} fill="rgba(255,216,77,.18)" />}
-        <path
-          d={linea}
-          fill="none"
-          stroke="rgba(255,255,255,.28)"
-          strokeWidth={2}
-          vectorEffect="non-scaling-stroke"
-        />
-        {hechoHasta.length > 1 && (
-          <path
-            d={hechoHasta
-              .map(
-                ([s, v], i) =>
-                  `${i ? "L" : "M"}${X(s).toFixed(1)},${Y(v).toFixed(1)}`,
-              )
-              .join(" ")}
-            fill="none"
-            stroke={AMARILLO}
-            strokeWidth={3}
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-        {jugada.hitos.map((h, i) => (
-          <line
-            key={i}
-            x1={X(h.t)}
-            x2={X(h.t)}
-            y1={4}
-            y2={H - 10}
-            stroke={COLOR_HITO[h.tipo]}
-            strokeOpacity={t >= h.t ? 0.7 : 0.25}
-            strokeDasharray="3 4"
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-        <line
-          x1={X(t)}
-          x2={X(t)}
-          y1={0}
-          y2={H}
-          stroke="#FFFFFF"
-          strokeWidth={2}
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-    </div>
+    <CurvaTV
+      titulo="Amenaza que va sumando · xT suyo"
+      valor={conSigno(ahora?.[1] ?? 0)}
+      puntos={puntos}
+      t={t}
+      desde={desde}
+      hasta={hasta}
+      marcas={jugada.hitos.map((h) => ({ t: h.t, color: COLOR_HITO[h.tipo] }))}
+      salta={salta}
+      etiqueta={`xT suyo acumulado en la jugada: llega a ${conSigno(jugada.xtSuyo)}`}
+    />
   );
 }
 
@@ -1970,6 +1855,220 @@ function Tarjeta({
           trayectoria entre eventos es aproximada.
         </p>
       </details>
+    </div>
+  );
+}
+
+/* ---------------- EL GPS DE LOS NUESTROS EN LA JUGADA (15/12/2026) ---------------- */
+
+type GpsJugada = {
+  /** Posiciones de los nuestros en ese instante (segundo de partido). */
+  en: (t: number) => { k: string; p: Punto; dorsal: string; suyo: boolean }[];
+  /** El rastro del que la rompe entre dos segundos de partido. */
+  rastro: (a: number, b: number) => Punto[];
+  punta: number | null;
+  recorre: number | null;
+  porDelante: number | null;
+  hz: number;
+};
+
+const metrosEntre = (a: Punto, b: Punto) =>
+  Math.hypot((a[0] - b[0]) * 1.05, (a[1] - b[1]) * 0.68);
+
+/**
+ * Del documento de la réplica (posiciones de Opta 0-100, atacando a la
+ * derecha, como el evento a evento): los once en cada instante, la punta de
+ * velocidad del protagonista (≈: diferencia de posiciones a 2 s, GPS ±4 m;
+ * lo que pase de 36 km/h se descarta), lo que recorre desde que recibe hasta
+ * su última acción y cuántos compañeros van por delante del balón al soltarla.
+ */
+function gpsDeJugada(doc: DocReplica, j: Jugada): GpsJugada | null {
+  const P = doc.partes[String(j.parte)];
+  if (!P?.pasos) return null;
+  const prep = preparaReplica(doc);
+  const clave =
+    Object.entries(doc.jugadores).find(([, J]) => J.id === j.jugadorId)?.[0] ??
+    Object.entries(doc.jugadores).find(
+      ([, J]) => J.nombre === j.jugador,
+    )?.[0] ??
+    null;
+  const paso = (t: number) =>
+    Math.max(0, Math.min(P.pasos - 1, Math.round((t - P.ini) * doc.hz)));
+  const serie = (k: string) => prep.pos[k]?.[String(j.parte)] ?? [];
+  const en = (t: number) => {
+    const n = paso(t);
+    const out: { k: string; p: Punto; dorsal: string; suyo: boolean }[] = [];
+    for (const k of Object.keys(prep.pos)) {
+      const p = serie(k)[n];
+      if (p)
+        out.push({
+          k,
+          p,
+          dorsal: String(doc.jugadores[k]?.dorsal ?? ""),
+          suyo: k === clave,
+        });
+    }
+    return out;
+  };
+  const rastro = (a: number, b: number) => {
+    if (!clave) return [];
+    const ps: Punto[] = [];
+    for (let n = paso(a); n <= paso(b); n++) {
+      const p = serie(clave)[n];
+      if (p) ps.push(p);
+    }
+    return ps;
+  };
+  let punta: number | null = null;
+  let recorre: number | null = null;
+  if (clave) {
+    const sr = serie(clave);
+    const a = paso(j.t0);
+    const b = paso(j.tSuyo);
+    const h = Math.max(1, Math.round(doc.hz));
+    for (let n = a; n <= b; n++) {
+      const p0 = sr[n - h];
+      const p1 = sr[n + h];
+      if (!p0 || !p1) continue;
+      const v = (metrosEntre(p0, p1) / 2) * 3.6;
+      if (v <= 36 && (punta == null || v > punta)) punta = v;
+    }
+    let d = 0;
+    let previo: Punto | null = null;
+    for (let n = a; n <= b; n++) {
+      const p = sr[n];
+      if (p && previo) d += metrosEntre(previo, p);
+      if (p) previo = p;
+    }
+    recorre = previo ? d : null;
+  }
+  const bal = balonEn(j.trayecto, j.tSuyo);
+  const porDelante = bal
+    ? en(j.tSuyo).filter((x) => !x.suyo && x.p[0] > bal.x).length
+    : null;
+  return { en, rastro, punta, recorre, porDelante, hz: doc.hz };
+}
+
+/** El 2D con el GPS bajo el vídeo: los nuestros, el protagonista en amarillo con su carrera y el balón. */
+function SalaGps({
+  jugada,
+  gps,
+  t,
+  salta,
+}: {
+  jugada: Jugada;
+  gps: GpsJugada;
+  t: number;
+  salta: (s: number) => void;
+}) {
+  const once = gps.en(t);
+  const rastro = gps.rastro(jugada.t0, Math.min(t, jugada.tSuyo));
+  const b = balonEn(jugada.trayecto, t);
+  const cifras: [string, string][] = [
+    [
+      "Punta de velocidad (GPS)",
+      gps.punta != null ? `≈ ${Math.round(gps.punta)} km/h` : "—",
+    ],
+    [
+      "Recorre con la jugada",
+      gps.recorre != null ? `${Math.round(gps.recorre)} m` : "—",
+    ],
+    [
+      "Compañeros por delante del balón al soltarla",
+      gps.porDelante != null ? String(gps.porDelante) : "—",
+    ],
+  ];
+  return (
+    <div
+      className="siempre-oscuro overflow-hidden rounded-2xl"
+      style={{
+        background: "#0B0F14",
+        border: "1px solid rgba(255,255,255,.1)",
+        color: "#FFFFFF",
+      }}
+    >
+      <div className="grid md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div
+          className="cursor-pointer"
+          onClick={() => salta(jugada.t0 - 1)}
+          title="Volver al inicio de la jugada"
+        >
+          <Cesped
+            etiqueta={`Los nuestros por GPS en la jugada de ${jugada.jugador}`}
+            compacto
+          >
+            {rastro.length > 1 && (
+              <polyline
+                points={rastro.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")}
+                fill="none"
+                stroke={AMARILLO}
+                strokeOpacity={0.7}
+                strokeWidth={6}
+                strokeLinecap="round"
+              />
+            )}
+            {once.map((x) => (
+              <g key={x.k}>
+                <circle
+                  cx={sx(x.p[0])}
+                  cy={sy(x.p[1])}
+                  r={x.suyo ? 19 : 15}
+                  fill={x.suyo ? AMARILLO : "#F4F1EA"}
+                  stroke="#0B0F14"
+                  strokeWidth={2.5}
+                />
+                <text
+                  x={sx(x.p[0])}
+                  y={sy(x.p[1]) + 5.5}
+                  textAnchor="middle"
+                  fontSize={14}
+                  fontWeight={800}
+                  fill="#0B0F14"
+                >
+                  {x.dorsal}
+                </text>
+              </g>
+            ))}
+            {b && (
+              <circle
+                cx={sx(b.x)}
+                cy={sy(b.y)}
+                r={9}
+                fill="#FFFFFF"
+                stroke="#0B0F14"
+                strokeWidth={2.5}
+              />
+            )}
+          </Cesped>
+        </div>
+        <div className="space-y-2 p-4">
+          <p
+            className="text-[10px] font-bold uppercase tracking-[0.22em]"
+            style={{ color: AMARILLO }}
+          >
+            Con el GPS de los nuestros
+          </p>
+          {cifras.map(([k, v]) => (
+            <div key={k}>
+              <p
+                className="text-[10px] uppercase tracking-[0.14em]"
+                style={{ color: "rgba(255,255,255,.55)" }}
+              >
+                {k}
+              </p>
+              <p className="fuente-club text-2xl font-bold tabular-nums">{v}</p>
+            </div>
+          ))}
+          <p
+            className="text-[11px] leading-snug"
+            style={{ color: "rgba(255,255,255,.5)" }}
+          >
+            Posiciones del GPS a 2 por segundo (±4 m), en el mismo reloj que el
+            vídeo; el balón, de Opta. La velocidad sale de la posición a 2 s: es
+            aproximada.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
