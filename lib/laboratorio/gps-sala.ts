@@ -163,8 +163,8 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
   let tPerdida: number | null = null;
   let marca: LecturaGol["marca"] = null;
   const porDetras = (e: EventoGol | null) => {
-    if (!e) return null;
-    const bx = e[1]!;
+    if (!e || e[1] == null) return null;
+    const bx = e[1];
     const n = deCampo.filter((k) => {
       const p = en(k, e[0]);
       return p && p[0] < bx;
@@ -175,7 +175,7 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
   if (!g.aFavor) {
     /* Reacción tras la pérdida (nuestra): de los que estaban por delante del balón, cuánto tardan en correr hacia atrás. */
     /* Sólo si la pérdida es de esta jugada (12 s o menos antes del gol). */
-    if (perdida && perdida[4] === 1 && g.segundo - g.ini - perdida[0] <= 12) {
+    if (perdida && perdida[4] === 1 && perdida[1] != null && g.segundo - g.ini - perdida[0] <= 12) {
       const t0 = perdida[0];
       tPerdida = t0;
       const bx = perdida[1]!;
@@ -220,8 +220,8 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
       }
       if (hueco && defs.length >= 3) cifras.push({ etiqueta: "Hueco en la línea", valor: `${Math.round(hueco.d)} m`, nota: `${apellido(hueco.a)}–${apellido(hueco.b)} en el pase clave${hueco.d > 12 ? " · más de 12" : ""}` });
     }
-    if (remate) {
-      const br: Punto = [remate[1]!, remate[2]!];
+    if (remate && remate[1] != null && remate[2] != null) {
+      const br: Punto = [remate[1], remate[2]];
       const c = deCampo
         .map((k) => ({ k, p: en(k, remate[0]) }))
         .filter((x): x is { k: string; p: Punto } => Boolean(x.p))

@@ -1297,7 +1297,9 @@ function Pizarra({
         <VideoOpta evento={{ partido: doc.partido, fecha, parte, segundo: Math.round(t) }} etiqueta="Abrir en Opta" descripcion={`Réplica, ${horaDe(t)}`} />
         <span className="min-w-0 flex-1 basis-56 text-xs text-white/50">Rojo arriba: la forma se rompió; amarillo abajo: el rival la castigó. Pincha la línea para saltar; toca una ficha para ver su nombre y su velocidad.</span>
       </div>
-      <LeyendaVel estimada />
+      <div className="siempre-oscuro w-fit rounded-md px-2 py-1" style={{ background: "#0B0F14" }}>
+        <LeyendaVel estimada />
+      </div>
       <ChuletaTeclas
         teclas={[
           ["Espacio", "ver / pausa"],
