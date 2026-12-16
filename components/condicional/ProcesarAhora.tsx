@@ -6,10 +6,16 @@
 | (/api/condicional/procesar) y el ordenador del club lo atiende en un minuto:
 | lee la carpeta CONDICIONAL de cada jornada y publica lo nuevo. «Rehacer»
 | vuelve a procesar aunque la jornada ya esté. Mientras dura, se mira cada 5 s.
+| 16/12/2026 (rediseño visual, los tres jueces): un icono ↻ en la barra fija del
+| área con su menú (Procesar ahora / Rehacer todo, con confirmación) y el estado
+| dentro; mientras trabaja, el icono gira.
 */
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
+
+import { Desplegable } from "@/components/condicional/kit";
+import { confirmar } from "@/lib/avisos";
 
 type Encargo = { pedidoEn?: string; empezadoEn?: string; hechoEn?: string; ok?: boolean; resultado?: string };
 
@@ -81,36 +87,58 @@ export function ProcesarAhora() {
 
   if (!permitido) return null;
 
+  const texto =
+    estado === "pedido"
+      ? `Pedido a las ${hora(encargo?.pedidoEn)}: el ordenador del club lo recoge en menos de un minuto.`
+      : estado === "en-marcha"
+        ? `Procesando desde las ${hora(encargo?.empezadoEn)}: sincroniza el GPS con Opta y Hudl (unos minutos por jornada).`
+        : encargo?.hechoEn
+          ? `${encargo.ok ? "Hecho" : "No ha salido"} a las ${hora(encargo.hechoEn)}${encargo.resultado ? `: ${encargo.resultado}` : "."}${encargo.ok ? " Recarga la página para verlo." : ""}`
+          : "Se procesa solo cada dos horas; con este botón, ahora.";
+  const item = "flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-white/85 hover:bg-white/[0.06] disabled:opacity-50";
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2" data-export-hide>
-      <button
-        type="button"
-        onClick={() => void pide(false)}
-        disabled={ocupado || pidiendo}
-        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#C8A96B] bg-[#C8A96B] px-3 text-[13px] font-semibold text-black hover:bg-[#d8bc82] disabled:opacity-60"
-        title="Lee ya la carpeta CONDICIONAL de cada jornada y publica lo nuevo, sin esperar a la pasada automática de cada dos horas"
-      >
-        {ocupado || pidiendo ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />}
-        Procesar ahora
-      </button>
-      <button
-        type="button"
-        onClick={() => void pide(true)}
-        disabled={ocupado || pidiendo}
-        className="inline-flex min-h-[38px] items-center rounded-xl border border-white/15 px-3 text-[13px] text-white/80 hover:bg-white/[0.06] disabled:opacity-60"
-        title="Vuelve a procesar también las jornadas que ya están (p. ej. tras cambiar algún CSV)"
-      >
-        Rehacer todo
-      </button>
-      <p className="min-w-0 flex-1 text-[12px] leading-snug text-white/60" role="status">
-        {estado === "pedido"
-          ? `Pedido a las ${hora(encargo?.pedidoEn)}: el ordenador del club lo recoge en menos de un minuto.`
-          : estado === "en-marcha"
-            ? `Procesando desde las ${hora(encargo?.empezadoEn)}: sincroniza el GPS con Opta y Hudl (unos minutos por jornada).`
-            : encargo?.hechoEn
-              ? `${encargo.ok ? "Hecho" : "No ha salido"} a las ${hora(encargo.hechoEn)}${encargo.resultado ? `: ${encargo.resultado}` : "."}${encargo.ok ? " Recarga la página para verlo." : ""}`
-              : "Se procesa solo cada dos horas; con este botón, ahora."}
-      </p>
-    </div>
+    <span data-export-hide>
+      <Desplegable etiqueta={ocupado ? "Procesando la carpeta CONDICIONAL" : "Procesar ahora o rehacer todo"} boton={ocupado || pidiendo ? <Loader2 size={15} className="animate-spin text-[#C8A96B]" aria-hidden /> : <RefreshCw size={15} aria-hidden />} ancho={300}>
+        {(cierra) => (
+          <div className="space-y-1">
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              disabled={ocupado || pidiendo}
+              onClick={() => {
+                cierra();
+                void pide(false);
+              }}
+            >
+              <RefreshCw size={14} className="mt-0.5 shrink-0 text-[#C8A96B]" aria-hidden />
+              <span>
+                <b className="text-white">Procesar ahora</b>
+                <span className="block text-[11px] text-white/55">Lee ya la carpeta CONDICIONAL de cada jornada y publica lo nuevo.</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              disabled={ocupado || pidiendo}
+              onClick={async () => {
+                cierra();
+                if (await confirmar({ titulo: "¿Rehacer todas las jornadas?", texto: "Vuelve a procesar también las que ya están (p. ej. tras cambiar algún CSV). Tarda unos minutos por jornada.", aceptar: "Rehacer todo" })) void pide(true);
+              }}
+            >
+              <RefreshCw size={14} className="mt-0.5 shrink-0 text-white/45" aria-hidden />
+              <span>
+                <b className="text-white">Rehacer todo</b>
+                <span className="block text-[11px] text-white/55">También las jornadas que ya están.</span>
+              </span>
+            </button>
+            <p className="border-t border-white/10 px-2.5 pt-1.5 text-[11px] leading-snug text-white/60" role="status">
+              {texto}
+            </p>
+          </div>
+        )}
+      </Desplegable>
+    </span>
   );
 }

@@ -37,7 +37,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Download, Expand, ListChecks, Loader2 } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Crosshair, Download, Expand, Eye, GitCompareArrows, ListChecks, Loader2, MoreHorizontal } from "lucide-react";
 
 import { usePestanaUrl } from "@/components/analisis/Pestanas";
 import { EnlaceVista, PistaMas, useEstrecho } from "@/components/condicional/utiles";
@@ -84,6 +84,7 @@ import {
   posesionPor15,
   resumenEquipo,
   ritmo5,
+  serieTemporadaEquipo,
   suaviza,
   tareaJugador,
   temporadaJugador,
@@ -97,12 +98,14 @@ import {
   type MetaTarea,
   type OptaJugador,
   type Pista,
+  type PuntoTemporada,
   type Sostenido,
   type Tramo5,
 } from "@/lib/condicional-post";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
-import { MIN_REF_JUGADOR, SEMAFORO, TEXTO_ESTADO, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { MIN_REF_JUGADOR, SEMAFORO, TEXTO_ESTADO, refEquipo, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { Segmentos } from "@/components/condicional/kit";
 /* ------------------------------------------------------------------ */
 /*  LÁMINA                                                             */
 /* ------------------------------------------------------------------ */
@@ -232,7 +235,7 @@ function colorVel(v: number, C: Paleta) {
   return `rgb(${ca.map((c, k) => Math.round(c + (cb[k] - c) * f)).join(",")})`;
 }
 
-function Lamina({ children, etiqueta, movil, pie: pieDado }: { children: ReactNode; etiqueta: string; movil: boolean; pie?: string }) {
+function Lamina({ children, etiqueta, movil, pie: pieDado, pieTitulo }: { children: ReactNode; etiqueta: string; movil: boolean; pie?: string; pieTitulo?: string }) {
   const C = usePaleta();
   const sello = useContext(SelloCtx);
   const pie = [pieDado, sello].filter(Boolean).join(" · ");
@@ -257,8 +260,8 @@ function Lamina({ children, etiqueta, movil, pie: pieDado }: { children: ReactNo
     >
       <div style={{ position: "relative", height: movil ? undefined : "100%", display: "flex", flexDirection: "column", gap: movil ? 14 : 24 }}>{children}</div>
       {pie && (
-        /* 16/12/2026 (jueces: «la nota del pie se corta»): hasta dos líneas, en pantalla y en el PDF. */
-        <div style={movil ? { position: "relative", marginTop: 12, fontSize: 14, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 56, right: 56, bottom: 12, fontSize: 14, color: C.tenue, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{pie}</div>
+        /* Rediseño visual (16/12/2026, jueces: «el pie de referencias, en 1 línea pequeña»): una línea; el texto entero, al pasar el ratón. */
+        <div title={[pieTitulo ?? pieDado, sello].filter(Boolean).join(" · ")} style={movil ? { position: "relative", marginTop: 12, fontSize: 12.5, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 56, right: 56, bottom: 14, fontSize: 13, color: C.tenue, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pie}</div>
       )}
     </div>
   );
@@ -397,6 +400,13 @@ type Informe = {
   r: ReturnType<typeof resumenEquipo>;
   cortos: Map<string, string>;
   pie: string;
+  /** El pie entero (con el motivo de cada GPS fuera), para el tooltip. */
+  pieLargo: string;
+  /** La temporada de las tres cifras de la portada (rediseño visual, 16/12/2026): metros/min, carrera rápida/min y xG, con la media de los otros. */
+  serieM: PuntoTemporada[];
+  serieH: PuntoTemporada[];
+  serieXg: PuntoTemporada[];
+  refXg: Referencia | null;
   /** Con la media de menos de 3 jornadas, la frase que lo dice UNA vez, arriba de cada lámina (jueces, 08/12/2026). */
   aviso: string;
   posesion: ReturnType<typeof posesionPor15>;
@@ -426,15 +436,24 @@ function construyeInforme(p: PartidoCondicional, op: Partido | null, todos: Fila
   const conc = conclusionesEquipo({ p, filas, etiquetaMedia: etMedia, nMedia: ref.n, acc, accMedia, sost, refCaida: caida.ref, tramos, cortos, concedido: concedidoPorFase(op), op });
   const titular = titularEquipo({ p, filas, tramos, etiquetaMedia: etMedia, nMedia: ref.n, sost, cortos, lunes: lunes.map((x) => ({ nombre: x.nombre, estado: x.dec.estado, md1: x.dec.md1, md2: x.dec.md2 })) });
   const fuera = p.jugadores.filter((j) => j.jugo && !j.fiable);
-  const pie = [
+  const cortosPie = nombresCortos(p.jugadores.map((j) => j.nombre));
+  const pieLargo = [
     ref.n ? `Referencia de todas las láminas: la media de ${ref.n === 1 ? `la ${etMedia}` : etMedia} (este no entra), la misma que en Equipo` : "primera jornada con GPS: sin media",
     "sin porteros en las cifras del equipo",
     fuera.length ? `fuera por GPS no fiable: ${fuera.map((j) => `${j.nombre}${j.motivo ? `, ${motivoGps(j.motivo)}` : ""}`).join("; ")}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
+  /* Rediseño visual (16/12/2026): el pie en una línea; los motivos de cada GPS fuera, en el tooltip (pieLargo). */
+  const pie = [ref.n ? `Ref.: media de ${ref.n === 1 ? `la ${etMedia}` : etMedia} (este no entra)` : "Primera jornada con GPS: sin media", "sin porteros", fuera.length ? `GPS fuera: ${fuera.map((j) => (cortosPie.get(j.nombre) ?? j.nombre)).join(", ")}` : ""].filter(Boolean).join(" · ");
   const aviso = ref.n && ref.n < MIN_JORNADAS ? `Media de ${ref.n} ${ref.n === 1 ? "partido" : "partidos"} con GPS (${etMedia}): todo es tendencia hasta tener ${MIN_JORNADAS}` : "";
-  return { media, etMedia, nMedia: ref.n, anterior, etAnterior, mismo, filas, tramos, sost, acc, accMedia, lunes, conc, titular, r: resumenEquipo(p, op, todos.filter((f) => f.partido !== p.partido)), cortos, pie, aviso, posesion: posesionPor15(tramos) };
+  const r = resumenEquipo(p, op, todos.filter((f) => f.partido !== p.partido));
+  const total = filas.find((f) => f.k === "total");
+  const serieM = serieTemporadaEquipo(todos, p.partido, (c) => c.momentos?.total?.mMin, total?.este.mMin ?? null, (v) => fmt(v, 0));
+  const serieH = serieTemporadaEquipo(todos, p.partido, (c) => c.momentos?.total?.hsrMin, total?.este.hsrMin ?? null, (v) => fmt(v, 1));
+  const serieXg = serieTemporadaEquipo(todos, p.partido, (c) => c.opta?.xg, r.opta?.nuestro.xg ?? null, (v) => fmt(v, 2));
+  const refXg = refEquipo(todos, p.partido, (c) => c.opta?.xg);
+  return { media, etMedia, nMedia: ref.n, anterior, etAnterior, mismo, filas, tramos, sost, acc, accMedia, lunes, conc, titular, r, cortos, pie, pieLargo, serieM, serieH, serieXg, refXg, aviso, posesion: posesionPor15(tramos) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -501,37 +520,95 @@ function Flechita({ d, puntos = false, grande = false, neutro = false }: { d: nu
   );
 }
 
-/** Una cifra grande de portada: el número, su unidad y, debajo, frente a qué. */
-function Cifra({ titulo, valor, unidad, d, referencia, color, movil, neutro = false }: { titulo: string; valor: string; unidad?: string; d?: number | null; referencia?: string; color?: string; movil: boolean; neutro?: boolean }) {
+/*
+| REDISEÑO VISUAL DE LA PORTADA (16/12/2026, jueces: «la portada es el mejor diseño
+| del área: refuérzala»). Cada cifra héroe lleva su micrográfico de la temporada
+| (la jornada abierta en oro, raya en la media de los otros partidos con GPS) y el
+| rango pasa al tooltip; «A corregir / Va bien», una línea por punto con icono,
+| cifra y, si habla de tiempo, seis barras por cuarto de hora. Colores de la
+| paleta (no clases): la lámina sale igual en pantalla, en el móvil y en el PDF.
+*/
+function MicroLamina({ serie, media, ancho, alto }: { serie: PuntoTemporada[]; media?: number | null; ancho: number; alto: number }) {
+  const C = usePaleta();
+  const vs = serie.map((x) => x.v).filter((v): v is number => v != null && Number.isFinite(v));
+  if (vs.length < 2) return null;
+  const max = Math.max(...vs, media ?? -Infinity) || 1;
+  const w = ancho / serie.length;
+  const y = (v: number) => alto - (Math.max(0, v) / max) * (alto - 3);
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", flex: "none", overflow: "visible" }} role="img" aria-label={`La temporada, ${serie.length} partidos con GPS`}>
+      {serie.map((x, k) =>
+        x.v == null ? null : (
+          <rect key={k} x={k * w + 1.5} y={y(x.v)} width={Math.max(2, w - 3)} height={alto - y(x.v)} rx={1.5} fill={x.actual ? C.oro : `rgba(${C.ink},0.2)`}>
+            <title>{x.titulo}</title>
+          </rect>
+        ),
+      )}
+      {media != null && <line x1={0} x2={ancho} y1={y(media)} y2={y(media)} stroke={`rgba(${C.ink},0.65)`} strokeWidth={1.5} strokeDasharray="5 4" />}
+    </svg>
+  );
+}
+
+/** Una cifra grande de portada: el número, su cambio (neutro: la carga no es buena ni mala), «media N» y la temporada; el rango, en el tooltip. */
+function Cifra({ titulo, valor, unidad, d, media, mediaTxt, rango, serie, movil, neutro = false, lado }: { titulo: string; valor: string; unidad?: string; d?: number | null; media?: number | null; mediaTxt?: string; rango?: string; serie?: PuntoTemporada[]; movil: boolean; neutro?: boolean; lado?: ReactNode }) {
   const C = usePaleta();
   return (
-    <div style={{ minWidth: 0, borderTop: `2px solid ${C.borde}`, paddingTop: movil ? 10 : 18 }}>
-      <div style={{ fontSize: movil ? 13 : 15, letterSpacing: "0.16em", textTransform: "uppercase", color: C.suave, fontWeight: 650 }}>{titulo}</div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}>
-        <span style={{ fontSize: movil ? 46 : 92, fontWeight: 820, lineHeight: 1, letterSpacing: "-0.03em", color: color ?? C.texto, fontVariantNumeric: "tabular-nums" }}>{valor}</span>
-        {unidad && <span style={{ fontSize: movil ? 15 : 22, color: C.suave }}>{unidad}</span>}
+    <div title={rango} style={{ minWidth: 0, borderTop: `2px solid ${C.borde}`, paddingTop: movil ? 10 : 18, display: "flex", flexDirection: "column", gap: movil ? 4 : 8 }}>
+      <div style={{ fontSize: movil ? 12.5 : 15, letterSpacing: "0.16em", textTransform: "uppercase", color: C.suave, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{titulo}</div>
+      <div style={{ display: "flex", alignItems: "baseline", gap: movil ? 6 : 10, flexWrap: "wrap" }}>
+        {/* Con otra cifra al lado (el xG del rival), un punto más pequeñas para que quepan las dos en la columna. */}
+        <span style={{ fontSize: lado ? (movil ? 34 : 70) : movil ? 44 : 88, fontWeight: 820, lineHeight: 1, letterSpacing: "-0.03em", color: C.texto, fontVariantNumeric: "tabular-nums", fontFamily: "var(--font-geist-mono), ui-monospace, monospace" }}>{valor}</span>
+        {unidad && <span style={{ fontSize: movil ? 14 : 20, color: C.suave }}>{unidad}</span>}
+        {lado}
       </div>
-      {(d != null || referencia) && (
-        <div style={{ display: "flex", gap: 10, alignItems: "baseline", marginTop: movil ? 6 : 12, flexWrap: "wrap" }}>
+      {(d != null || mediaTxt) && (
+        <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
           <Flechita d={d} grande={!movil} neutro={neutro} />
-          {referencia && <span style={{ fontSize: movil ? 14 : 17, color: C.tenue }}>{referencia}</span>}
+          {mediaTxt && <span style={{ fontSize: movil ? 13 : 16, color: C.tenue, whiteSpace: "nowrap" }}>{mediaTxt}</span>}
         </div>
       )}
+      {serie && serie.filter((x) => x.v != null).length > 1 && <MicroLamina serie={serie} media={media} ancho={movil ? 190 : 400} alto={movil ? 30 : 58} />}
     </div>
   );
 }
+
+/** Seis barras por cuarto de hora (metros por minuto del equipo); el cuarto del que habla la línea, en su color. */
+function Cuartos({ cuartos, resalta, color, movil }: { cuartos: NonNullable<Conclusion["cuartos"]>; resalta?: number; color: string; movil: boolean }) {
+  const C = usePaleta();
+  const vs = cuartos.map((x) => x.mMin).filter((v): v is number => v != null);
+  if (vs.length < 3) return null;
+  const ancho = movil ? 78 : 150;
+  const alto = movil ? 20 : 32;
+  const lo = Math.min(...vs) * 0.9;
+  const hi = Math.max(...vs);
+  const w = ancho / 6;
+  const h = (v: number) => 3 + ((v - lo) / (hi - lo || 1)) * (alto - 3);
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} style={{ display: "block", flex: "none" }} role="img" aria-label="Metros por minuto del equipo por cuarto de hora">
+      {cuartos.map((x, k) =>
+        x.mMin == null ? null : (
+          <rect key={k} x={k * w + 1.5} y={alto - h(x.mMin)} width={w - 3 - (k === 2 ? 2 : 0)} height={h(x.mMin)} rx={2} fill={k === resalta ? color : `rgba(${C.ink},0.22)`}>
+            <title>{`${x.t}: ${coma(x.mMin)} m/min`}</title>
+          </rect>
+        ),
+      )}
+    </svg>
+  );
+}
+
+const ICONO_ESTADO = { corregir: AlertTriangle, vigilar: Eye, bien: CheckCircle2 } as const;
 
 /* ---------------- EQUIPO · 1: RESUMEN ---------------- */
 
 function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicional; inf: Informe; movil: boolean; entrenar?: boolean }) {
   const C = usePaleta();
   const total = inf.filas.find((f) => f.k === "total");
-  /* 16/12/2026: la base, dicha en la portada (la media de los otros N partidos con GPS, con su rango). */
-  const refTxt = (r: Referencia | null | undefined, dec: number) => (r ? `media ${coma(r.media, dec)} (${r.n === 1 ? inf.etMedia : `${r.n} partidos, de ${coma(r.min, dec)} a ${coma(r.max, dec)}`})` : "");
+  /* El rango de la temporada, al tooltip (jueces, rediseño visual 16/12/2026). */
+  const rango = (r: Referencia | null | undefined, dec: number) => (r ? `Media de ${r.n === 1 ? inf.etMedia : `los otros ${r.n} partidos con GPS`}: ${coma(r.media, dec)}${r.n > 1 ? `; de ${coma(r.min, dec)} a ${coma(r.max, dec)}` : ""}${r.tendencia ? " (tendencia)" : ""}` : "");
   const o = inf.r.opta;
   const fecha = fechaLarga(p.fecha);
   return (
-    <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: resumen`} movil={movil} pie={inf.pie}>
+    <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: resumen`} movil={movil} pie={inf.pie} pieTitulo={inf.pieLargo}>
       <div style={{ flex: "none" }}>
         <div style={{ fontSize: movil ? 12.5 : 15, letterSpacing: "0.24em", textTransform: "uppercase", color: C.oro, fontWeight: 700 }}>
           Post partido{p.jornada ? ` · J${p.jornada}` : ""}
@@ -545,39 +622,62 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
         </div>
       </div>
       {inf.titular && (
-        <div style={{ borderLeft: `6px solid ${C.oro}`, paddingLeft: movil ? 14 : 24, marginTop: movil ? 6 : 26, flex: "none" }}>
+        /* Rediseño visual (16/12/2026, jueces): fuera el subtítulo que repetía las tres cifras de abajo; queda en el tooltip. */
+        <div title={inf.titular.causa || undefined} style={{ borderLeft: `6px solid ${C.oro}`, paddingLeft: movil ? 14 : 24, marginTop: movil ? 6 : 22, flex: "none" }}>
           <div style={{ fontSize: movil ? 21 : 34, fontWeight: 750, lineHeight: 1.18, color: C.texto }}>{inf.titular.principal}</div>
-          {inf.titular.causa && <div style={{ fontSize: movil ? 16 : 23, color: C.suave, marginTop: 8, lineHeight: 1.25 }}>{inf.titular.causa}</div>}
           {/* 16/12/2026 (jueces): la decisión del lunes, en su línea. */}
           {inf.titular.decision && <div style={{ fontSize: movil ? 15.5 : 21, color: C.oro, fontWeight: 700, marginTop: 8, lineHeight: 1.25 }}>{inf.titular.decision}</div>}
         </div>
       )}
       {inf.conc.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: movil ? 6 : 12, marginTop: movil ? 4 : 34, flex: "none" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: movil ? 8 : 14, marginTop: movil ? 4 : 28, flex: "none" }}>
           {inf.conc.map((c) => {
             const e = estadoDe(C)[c.estado];
+            const I = ICONO_ESTADO[c.estado];
             return (
-              <div key={c.clave} style={{ display: "flex", alignItems: "baseline", gap: 14, fontSize: movil ? 15.5 : 21, lineHeight: 1.3 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 999, background: e.c, flex: "none", transform: "translateY(-2px)" }} />
-                <span style={{ color: e.c, fontWeight: 750, whiteSpace: "nowrap", fontSize: movil ? 13 : 15, letterSpacing: "0.12em", textTransform: "uppercase" }}>{e.t}</span>
-                <span style={{ color: C.texto, minWidth: 0 }}>
-                  {c.corto}
+              <div key={c.clave} title={[c.corto, c.extra].filter(Boolean).join(" · ")} style={{ display: "flex", alignItems: "center", gap: movil ? 8 : 14, fontSize: movil ? 15.5 : 23, lineHeight: 1.25, minWidth: 0 }}>
+                <I size={movil ? 17 : 26} color={e.c} strokeWidth={2.4} style={{ flex: "none" }} aria-hidden />
+                <span style={{ color: C.suave, fontWeight: 750, whiteSpace: "nowrap", fontSize: movil ? 11.5 : 14, letterSpacing: "0.12em", textTransform: "uppercase", flex: "none", width: movil ? 74 : 118 }}>{e.t}</span>
+                <span style={{ color: C.texto, fontWeight: 650, minWidth: 0, flex: 1 }}>
+                  {c.linea}
                   {/* 16/12/2026 (jueces: «en “A corregir” de la caída, la tarea que lo mide y el objetivo con dato»). */}
                   {entrenar && c.clave === "final" && c.estado === "corregir" && (
-                    <span style={{ display: "block", fontSize: movil ? 13.5 : 17, color: C.suave, marginTop: 2 }}>
+                    <span style={{ display: "block", fontSize: movil ? 13 : 16, color: C.suave, fontWeight: 500, marginTop: 2 }}>
                       {c.md} · {c.tarea}; objetivo: {c.objetivo}
                     </span>
                   )}
                 </span>
+                {c.cuartos && <Cuartos cuartos={c.cuartos} resalta={c.resalta} color={e.c} movil={movil} />}
               </div>
             );
           })}
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: movil ? "repeat(2, minmax(0,1fr))" : "repeat(3, minmax(0,1fr))", gap: movil ? 16 : 48, marginTop: movil ? 10 : "auto", marginBottom: movil ? 0 : 34 }}>
-        {total && <Cifra movil={movil} titulo="Metros por minuto" valor={coma(total.este.mMin)} d={total.media ? pctDif(total.este.mMin, total.media.mMin) : null} referencia={total.refM ? refTxt(total.refM, 0) : "por jugador de campo"} color={C.oro} neutro />}
-        {total && <Cifra movil={movil} titulo="Carrera rápida" valor={coma(total.este.hsrMin, 1)} unidad="m/min" d={total.refH ? pctDif(total.este.hsrMin, total.refH.media) : null} referencia={total.refH ? `${refTxt(total.refH, 1)} · a más de 19,8 km/h` : "a más de 19,8 km/h"} neutro />}
-        {o && <Cifra movil={movil} titulo="Goles esperados (xG)" valor={coma(o.nuestro.xg, 2)} referencia={`${p.rival}: ${coma(o.suyo.xg, 2)}`} color={C.azul} />}
+      <div style={{ display: "grid", gridTemplateColumns: movil ? "repeat(2, minmax(0,1fr))" : "repeat(3, minmax(0,1fr))", gap: movil ? 16 : 48, marginTop: movil ? 10 : "auto", marginBottom: movil ? 0 : 30 }}>
+        {total && (
+          <Cifra movil={movil} titulo="Metros por minuto" valor={coma(total.este.mMin)} d={total.media ? pctDif(total.este.mMin, total.media.mMin) : null} mediaTxt={total.refM ? `media ${coma(total.refM.media)}` : "por jugador de campo"} rango={rango(total.refM, 0)} serie={inf.serieM} media={total.refM?.media} neutro />
+        )}
+        {total && (
+          <Cifra movil={movil} titulo="Carrera rápida" valor={coma(total.este.hsrMin, 1)} unidad="m/min" d={total.refH ? pctDif(total.este.hsrMin, total.refH.media) : null} mediaTxt={total.refH ? `media ${coma(total.refH.media, 1)} · +19,8 km/h` : "a más de 19,8 km/h"} rango={rango(total.refH, 1)} serie={inf.serieH} media={total.refH?.media} neutro />
+        )}
+        {o && (
+          /* xG en neutro y el del rival al lado, del mismo tamaño (jueces: no es una cifra de carga). */
+          <Cifra
+            movil={movil}
+            titulo="Goles esperados (xG)"
+            valor={coma(o.nuestro.xg, 2)}
+            lado={
+              <>
+                <span style={{ fontSize: movil ? 20 : 36, color: C.tenue, fontWeight: 400 }}>·</span>
+                <span style={{ fontSize: movil ? 34 : 70, fontWeight: 820, lineHeight: 1, letterSpacing: "-0.03em", color: C.texto, fontVariantNumeric: "tabular-nums", fontFamily: "var(--font-geist-mono), ui-monospace, monospace" }}>{coma(o.suyo.xg, 2)}</span>
+              </>
+            }
+            mediaTxt={`Castilla · ${p.rival}`}
+            rango={`xG de Opta. ${rango(inf.refXg, 2)}`}
+            serie={inf.serieXg}
+            media={inf.refXg?.media}
+          />
+        )}
       </div>
       {inf.aviso && !movil && <div style={{ position: "absolute", left: 0, right: 0, bottom: 2, fontSize: 15, color: C.tendencia, fontWeight: 700 }}>{inf.aviso}</div>}
     </Lamina>
@@ -2241,6 +2341,15 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
     });
     return g;
   }, [lista]);
+  /*
+  | REDISEÑO VISUAL (16/12/2026, jueces: «la tira de láminas se corta en el móvil;
+  | agruparla en Resumen, Equipo, Carreras, Jugadores, Cierre con indicador de
+  | posición»). Arriba, las secciones (Segmentos); debajo, sólo las láminas de la
+  | abierta; a la derecha, «3 / 38» con su barra.
+  */
+  const SECCION_DE: Record<string, "resumen" | "equipo" | "carreras" | "cierre"> = { equipo: "resumen", lunes: "resumen", momentos: "equipo", partido: "equipo", ritmo: "equipo", carreras: "carreras", perder: "carreras", entrenamos: "cierre" };
+  type Seccion = "resumen" | "equipo" | "carreras" | "jugadores" | "cierre";
+  const seccionDe = (k: number): Seccion => (lista[k]?.jugador != null ? "jugadores" : (SECCION_DE[lista[k]?.id ?? ""] ?? "resumen"));
   const [diapo, setDiapo] = usePestanaUrl<string>("diapo", ids, "equipo");
   const i = Math.max(0, ids.indexOf(diapo));
   const ve = (k: number) => setDiapo(ids[(k + ids.length) % ids.length]);
@@ -2379,9 +2488,24 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
   const nombreGrupo = (g: (typeof grupos)[number]) => (g.jugador == null ? lista[g.idx[0]].nombre : nombreJugador(g.jugador));
   const jAbierto = lista[i]?.jugador != null ? js[lista[i].jugador!] : null;
   const grupoAbierto = grupos.find((g) => g.idx.includes(i));
+  const seccion = seccionDe(i);
+  const secciones = (
+    [
+      { k: "resumen", t: "Resumen" },
+      { k: "equipo", t: "Equipo" },
+      { k: "carreras", t: "Carreras" },
+      { k: "jugadores", t: "Jugadores" },
+      { k: "cierre", t: "Cierre" },
+    ] as { k: Seccion; t: string }[]
+  )
+    .map((x) => ({ ...x, idx: lista.map((_, k) => k).filter((k) => seccionDe(k) === x.k) }))
+    .filter((x) => x.idx.length > 0);
+  const gruposSeccion = grupos.filter((g) => seccionDe(g.idx[0]) === seccion);
 
   const selloDatos = p.hecho ? `datos del GPS procesados el ${fechaHora(p.hecho)}` : "";
+  /* Rediseño visual (16/12/2026, jueces: «4 estilos de botón»): uno solo; «Presentar», la acción principal (relleno oro). */
   const boton = "inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 px-3 text-sm text-white/85 transition hover:border-white/30 hover:bg-white/[0.04] disabled:opacity-50";
+  const principal = "inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C8A96B] px-4 text-sm font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50";
   const bloqueado = Boolean(exportando) || faltaBase;
   return (
     <PaletaCtx.Provider value={paleta}>
@@ -2390,18 +2514,18 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
       {/* 16/12/2026 (jueces, móvil): «PDF completo» y «Presentar» siempre a la vista, pegados arriba al bajar. */}
       {/* 16/12/2026 (jueces, móvil en modo día: «banda oscura con botones casi invisibles»): el fondo con la clase entera, que globals.css traduce a blanco en modo día (con «max-sm:» delante no la reconocía). */}
       <div className={`flex flex-wrap items-center gap-2 ${estrecho ? "sticky z-20 -mx-4 bg-[#0B0F14]/95 px-4 py-1.5 backdrop-blur" : ""}`} style={{ top: "var(--alto-cabecera, 0px)" }} data-export-hide>
-        <button type="button" className={`${boton} border-[#C8A96B]/60 bg-[#C8A96B]/10 font-semibold text-[#C8A96B]`} onClick={() => void exporta()} disabled={bloqueado}>
+        <button type="button" className={principal} onClick={pantallaCompleta}>
+          <Expand size={16} aria-hidden /> Presentar
+        </button>
+        <button type="button" className={boton} onClick={() => void exporta()} disabled={bloqueado}>
           {exportando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
           {exportando ? `Preparando ${exportando.hecho} de ${exportando.de}…` : `PDF completo (${ids.length})`}
         </button>
         <button type="button" className={boton} onClick={() => void exporta(jAbierto ? grupoAbierto?.idx : lista.map((_, k) => k).filter((k) => k < N_EQ))} disabled={bloqueado}>
           <Download size={16} aria-hidden /> {jAbierto ? `PDF de ${cortos.get(jAbierto.nombre) ?? jAbierto.nombre} (${grupoAbierto?.idx.length ?? 1})` : `PDF del equipo (${N_EQ})`}
         </button>
-        <button type="button" className={`${boton} max-sm:order-2`} aria-expanded={eligiendo} onClick={() => setEligiendo((v) => !v)} disabled={Boolean(exportando)}>
-          <ListChecks size={16} aria-hidden /> Elegir jugadores
-        </button>
-        <button type="button" className={`${boton} max-sm:order-1`} onClick={pantallaCompleta}>
-          <Expand size={16} aria-hidden /> Presentar
+        <button type="button" className={boton} aria-expanded={eligiendo} onClick={() => setEligiendo((v) => !v)} disabled={Boolean(exportando)}>
+          <ListChecks size={16} aria-hidden /> Elegir láminas
         </button>
         <span className="text-xs text-white/50 max-sm:hidden">
           {faltaBase ? "Leyendo las otras jornadas para las medias…" : cargando && !doc ? "Leyendo el evento a evento de Opta…" : !op ? "Sin el evento a evento de Opta de este partido: va sólo el GPS." : "← → para pasar"}
@@ -2430,34 +2554,49 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
               );
             })}
           </div>
-          <button type="button" className={`${boton} mt-3 border-[#C8A96B]/60 bg-[#C8A96B]/10 font-semibold text-[#C8A96B]`} disabled={!marcados.size || bloqueado} onClick={() => void exporta([...marcados])}>
+          <button type="button" className={`${boton} mt-3`} disabled={!marcados.size || bloqueado} onClick={() => void exporta([...marcados])}>
             <Download size={16} aria-hidden /> {marcados.size ? `PDF con ${marcados.size === 1 ? "1 diapositiva" : `${marcados.size} diapositivas`}` : "Marca al menos una"}
           </button>
         </div>
       )}
 
-      {/* La tira: las del equipo y un botón por jugador (sus dos láminas). */}
-      <div className="relative min-w-0">
-      <PistaMas />
-      <nav ref={tira} aria-label="Diapositivas" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 pr-10 sm:pr-1">
-        {grupos.map((g) => {
-          const activo = g.idx.includes(i);
-          return (
-            <button
-              key={g.clave}
-              type="button"
-              aria-current={activo ? "true" : undefined}
-              data-activa={activo ? "" : undefined}
-              onClick={() => ve(g.idx[0])}
-              className={`min-h-[36px] flex-none whitespace-nowrap rounded-full border px-3 text-sm transition ${activo ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/70 hover:border-white/25"}`}
-            >
-              {nombreGrupo(g)}
-              {activo && g.idx.length > 1 ? ` · ${g.idx.indexOf(i) + 1}/${g.idx.length}` : ""}
-            </button>
-          );
-        })}
-      </nav>
+      {/* La tira (rediseño visual, 16/12/2026): las secciones arriba, las láminas de la abierta debajo y la posición siempre a la vista. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <Segmentos<Seccion> etiqueta="Sección del post" valor={seccion} onCambia={(k) => ve(secciones.find((x) => x.k === k)?.idx[0] ?? 0)} opciones={secciones.map((x) => ({ k: x.k, t: x.t, n: x.idx.length }))} />
+        <div className="ml-auto flex min-w-[120px] items-center gap-2" aria-label={`Lámina ${i + 1} de ${ids.length}`}>
+          <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <span className="absolute inset-y-0 left-0 rounded-full bg-[#C8A96B]" style={{ width: `${((i + 1) / ids.length) * 100}%` }} />
+          </span>
+          <span className="font-mono text-xs tabular-nums text-white/70">
+            {i + 1} / {ids.length}
+          </span>
+        </div>
       </div>
+      {gruposSeccion.length > 1 || (gruposSeccion[0]?.idx.length ?? 0) > 1 ? (
+        <div className="relative min-w-0">
+          <PistaMas />
+          <nav ref={tira} aria-label="Diapositivas de la sección" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 pr-10 [scrollbar-width:thin] sm:pr-1">
+            {gruposSeccion.map((g) => {
+              const activo = g.idx.includes(i);
+              const sinGps = g.jugador != null && !js[g.jugador].fiable;
+              return (
+                <button
+                  key={g.clave}
+                  type="button"
+                  aria-current={activo ? "true" : undefined}
+                  data-activa={activo ? "" : undefined}
+                  onClick={() => ve(g.idx[0])}
+                  title={sinGps ? "«*» = GPS fuera de las cuentas en este jugador: se ve lo de Opta" : undefined}
+                  className={`min-h-[34px] flex-none whitespace-nowrap rounded-full border px-3 text-xs transition ${activo ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/70 hover:border-white/25"}`}
+                >
+                  {nombreGrupo(g)}
+                  {activo && g.idx.length > 1 ? ` · ${g.idx.indexOf(i) + 1}/${g.idx.length}` : ""}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      ) : null}
 
       <div ref={marco} className={grande ? "fixed inset-0 z-[80] min-w-0" : "relative min-w-0"} style={completa ? { background: theme === "light" ? paleta.fondo : "#000" } : undefined}>
         {grande && (
@@ -2477,8 +2616,8 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
         <button type="button" aria-label="Anterior" onClick={() => ve(i - 1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white/85">
           <ChevronLeft size={20} aria-hidden />
         </button>
-        <button type="button" onClick={pantallaCompleta} className="min-h-[44px] flex-1 rounded-xl border border-white/15 px-3 text-sm text-white/85">
-          Lámina entera ({i + 1} de {ids.length})
+        <button type="button" onClick={pantallaCompleta} className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 text-sm text-white/85">
+          <Expand size={15} aria-hidden /> Lámina entera <span className="font-mono text-xs tabular-nums text-white/55">{i + 1}/{ids.length}</span>
         </button>
         <button type="button" aria-label="Siguiente" onClick={() => ve(i + 1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white/85">
           <ChevronRight size={20} aria-hidden />
@@ -2488,9 +2627,6 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
       {/* Fuera de la lámina y del PDF: enlaces, vídeo y «Llevar al microciclo». */}
       {jAbierto ? <DebajoJugador p={p} j={jAbierto} inf={inf} todos={indice} /> : <DebajoEquipo p={p} inf={inf} />}
 
-      <p className="text-xs text-white/45">
-        {i + 1} de {ids.length} · «*» = GPS fuera de las cuentas en ese jugador (se ve lo de Opta).
-      </p>
 
       {exportando && (
         <div ref={fuera} aria-hidden style={{ position: "fixed", left: -20000, top: 0, width: W, pointerEvents: "none" }}>
@@ -2507,7 +2643,8 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
   );
 }
 
-const enlace = "inline-flex min-h-[36px] items-center rounded-full border border-white/12 px-3 text-xs text-white/80 hover:border-white/30";
+const enlace = "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 px-3 text-xs text-white/80 hover:border-white/30";
+const enlaceMenu = "flex min-h-[36px] items-center gap-2 rounded-lg px-2.5 text-xs text-white/80 hover:bg-white/[0.06]";
 
 function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
   const entrenar = useTextosEntrenar();
@@ -2529,29 +2666,37 @@ function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
       </ul>
         </>
       )}
-      {/* Jueces, 08/12/2026: el análisis del partido, robos y pérdidas, las jugadas de vídeo y el microciclo, a un toque. */}
-      <div className={`${entrenar && inf.conc.length > 0 ? "mt-3 " : ""}flex flex-wrap gap-2`}>
+      {/* Jueces, 08/12/2026: el análisis del partido, robos y pérdidas, las jugadas de vídeo y el microciclo, a un toque.
+          Rediseño visual (16/12/2026, jueces: «7 botones grises sin icono»): cuatro con icono a la vista y el resto en «Más». */}
+      <div className={`${entrenar && inf.conc.length > 0 ? "mt-3 " : ""}flex flex-wrap items-center gap-2`}>
         <Link prefetch={false} href={urlPostDelPartido(p.fecha, p.rival)} className={enlace}>
-          Análisis del partido
+          <BarChart3 size={14} aria-hidden className="text-[#C8A96B]" /> Análisis del partido
         </Link>
         <EnlaceVista partido={p.partido} params={{ vista: "secuencias" }} className={enlace}>
-          Jugadas de vídeo del partido
+          <Clapperboard size={14} aria-hidden className="text-[#C8A96B]" /> Jugadas en vídeo
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "acciones", familia: "presion" }} className={enlace}>
-          Presión tras pérdida, una a una
+          <Crosshair size={14} aria-hidden className="text-[#C8A96B]" /> Presión tras pérdida
         </EnlaceVista>
-        <Link prefetch={false} href="/laboratorio/transiciones" className={enlace}>
-          Robos y transiciones
-        </Link>
-        <Link prefetch={false} href="/laboratorio/perdidas" className={enlace}>
-          Pérdidas
-        </Link>
-        <Link prefetch={false} href="/laboratorio/microciclo" className={enlace}>
-          Microciclo
-        </Link>
         <EnlaceVista partido={p.partido} params={{ vista: "comparar" }} className={enlace}>
-          Comparar con otra jornada
+          <GitCompareArrows size={14} aria-hidden className="text-[#C8A96B]" /> Comparar
         </EnlaceVista>
+        <details className="relative [&_summary::-webkit-details-marker]:hidden">
+          <summary className={`${enlace} cursor-pointer list-none`} aria-label="Más enlaces">
+            <MoreHorizontal size={14} aria-hidden /> Más
+          </summary>
+          <div className="absolute left-0 z-30 mt-1 flex min-w-[200px] flex-col rounded-xl border border-white/15 bg-[#121820] p-1 shadow-2xl">
+            <Link prefetch={false} href="/laboratorio/transiciones" className={enlaceMenu}>
+              Robos y transiciones
+            </Link>
+            <Link prefetch={false} href="/laboratorio/perdidas" className={enlaceMenu}>
+              Pérdidas
+            </Link>
+            <Link prefetch={false} href="/laboratorio/microciclo" className={enlaceMenu}>
+              Microciclo
+            </Link>
+          </div>
+        </details>
       </div>
     </section>
   );
@@ -2569,13 +2714,13 @@ function DebajoJugador({ p, j, inf, todos }: { p: PartidoCondicional; j: Jugador
       <div className="flex flex-wrap items-center gap-2">
         <EnlacesJugador jugador={{ nombre: j.nombre }} destinos={["ficha", "seguimiento"]} />
         <EnlaceVista partido={p.partido} params={{ vista: "acciones", familia: "rupturas", jugador: j.playerId }} className={enlace}>
-          Sus acciones
+          <Crosshair size={14} aria-hidden className="text-[#C8A96B]" /> Sus acciones
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "secuencias", quien: j.playerId }} className={enlace}>
-          Sus jugadas
+          <Clapperboard size={14} aria-hidden className="text-[#C8A96B]" /> Sus jugadas
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "comparar" }} className={enlace}>
-          Comparar
+          <GitCompareArrows size={14} aria-hidden className="text-[#C8A96B]" /> Comparar
         </EnlaceVista>
         {top && (
           <VideoOpta

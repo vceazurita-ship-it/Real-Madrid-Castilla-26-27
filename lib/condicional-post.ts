@@ -1030,7 +1030,26 @@ const CONTAR_M = "los metros de cada jugador en cada bloque (GPS)";
 /** «corregir» (naranja), «vigilar» (concedimos poco o media de pocas jornadas) o «bien» (verde). */
 export type EstadoConclusion = "corregir" | "vigilar" | "bien";
 /** corto/extra/meta (jueces, 08/12/2026, tarde): la tarjeta de la lámina en tres líneas (la cifra con su base, la tarea y la barra hoy → objetivo); el texto entero va debajo de la lámina. */
-export type Conclusion = { clave: string; t: string; dato: string; base: string; md: string; tarea: string; objetivo: string; contar: string; estado: EstadoConclusion; tendencia: boolean; corto: string; extra?: string; meta: { hoy: number; obj: number; unidad: string; dec: number; nota?: string } };
+export type Conclusion = {
+  clave: string;
+  t: string;
+  dato: string;
+  base: string;
+  md: string;
+  tarea: string;
+  objetivo: string;
+  contar: string;
+  estado: EstadoConclusion;
+  tendencia: boolean;
+  corto: string;
+  extra?: string;
+  meta: { hoy: number; obj: number; unidad: string; dec: number; nota?: string };
+  /** Rediseño visual (16/12/2026): una línea con la cifra para la portada («Último cuarto de hora: 6 de 9 caen ≥ 10 %»); `corto` y `extra`, al tooltip. */
+  linea: string;
+  /** Metros por minuto del equipo por cuarto de hora (6 barras) cuando la lectura es de tiempo; `resalta`, el cuarto del que habla. */
+  cuartos?: CuartoRitmo[];
+  resalta?: number;
+};
 
 const f0 = (n: number) => Math.round(n).toLocaleString("es-ES");
 const f1 = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1164,6 +1183,7 @@ export function conclusionesEquipo(args: {
       tendencia: tendBase,
       corto: `${peor.que === "m" ? "Metros" : "Carrera rápida"} ${sg(peor.d)}: ${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min (${nMedia === 1 ? etiquetaMedia : "media"}: ${peor.que === "m" ? f0(ref) : f1(ref)}) en ${f0(reloj)}′`,
       extra: optaCorto || undefined,
+      linea: `${peor.f.t}: ${peor.que === "m" ? "metros" : "carrera rápida"} ${sg(peor.d)} (${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min)`,
       meta: { hoy, obj: ref, unidad: "m/min", dec: peor.que === "m" ? 0 : 1, nota: `${peor.que === "m" ? f0(ref) : f1(ref)} × 4′ = ${f0(ref * 4)} m${peor.que === "hsr" ? " a más de 19,8 km/h" : ""} por bloque` },
       peso: -peor.d,
     });
@@ -1188,6 +1208,7 @@ export function conclusionesEquipo(args: {
       contar: "en cada pérdida, cuántos están a 8 m del balón a los 5 s (vídeo de la tarea)",
       corto: `${acc.dos} de ${acc.perd} pérdidas con 2 o más encima en 5 s (${f0(pct)} %; más, mejor)${pm != null ? `; ${nMedia === 1 ? etiquetaMedia : "media"}: ${f0(pm)} %` : ""}`,
       extra: `Robamos en 8 s en ${acc.robo8} de ${acc.perd}`,
+      linea: `Tras perder: 2 o más encima en el ${f0(pct)} %${pm != null ? ` (media ${f0(pm)} %)` : ""}`,
       meta: { hoy: pct, obj: bien || pm == null ? pct : pm, unidad: "%", dec: 0, nota: "de pérdidas con 2 encima en 5 s" },
       estado: tendBase || pm == null ? (bien ? "bien" : "vigilar") : bien ? "bien" : d! <= -5 ? "corregir" : "vigilar",
       tendencia: tendBase || pm == null,
@@ -1232,6 +1253,9 @@ export function conclusionesEquipo(args: {
         ? `${caen.length} de ${sost.length} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`
         : `Nadie bajó un ${CAIDA_PCT} % del primer al último cuarto de hora${rc ? ` (media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`,
       extra: caen.length ? `El que más, ${corto(peorS.nombre)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min (${sg(peorS.d)})` : undefined,
+      linea: caen.length ? `Último cuarto de hora: ${caen.length} de ${sost.length} caen ≥ ${CAIDA_PCT} %` : `Último cuarto de hora: nadie cae ≥ ${CAIDA_PCT} %`,
+      cuartos: ritmoPor15(tramos),
+      resalta: 5,
       meta: rc
         ? { hoy: 100 - pctHoy, obj: 100 - rc.media, unidad: "%", dec: 0, nota: `del equipo sin caerse un ${CAIDA_PCT} % (hoy → media de los otros ${rc.n} partidos)` }
         : { hoy: 100 + med, obj: 100 + Math.max(med, mejores[mejores.length - 1].d), unidad: "%", dec: 0, nota: "del ritmo del primer cuarto de hora (mediana hoy → los que más sostuvieron)" },
@@ -1259,6 +1283,7 @@ export function conclusionesEquipo(args: {
       contar: "las carreras de 1 s o más a más de 19,8 km/h hacia delante y a la espalda, y cuántas reciben pase",
       corto: `${acc.R} rupturas (${acc.Rok} buscadas) · ${nMedia === 1 ? etiquetaMedia : "media"}: ${f1(accMedia.media.R * (acc.min / accMedia.media.min))} a los minutos de hoy (${sg(d)})`,
       meta: { hoy: acc.R, obj: accMedia.media.R, unidad: "rupturas", dec: 0 },
+      linea: `Rupturas: ${acc.R} (${acc.Rok} buscadas), ${sg(d)} por minuto`,
       estado: d >= 5 ? "bien" : tendBase ? "vigilar" : "corregir",
       tendencia: tendBase || accMedia.n < MIN_JORNADAS,
       peso: d < 0 ? -d / 2 : 0.5,
@@ -1298,6 +1323,9 @@ export function conclusionesEquipo(args: {
       /* 16/12/2026 (jueces: «"93 m/min (−24 %)" no dice el tramo ni frente a qué»). */
       corto: `${frase}: ${mirar}`,
       extra: paso.length ? "Balón, goles y xG del tramo: Opta" : undefined,
+      linea: `Del ${flojo.t.replace("-", "′ al ")}: ritmo ${sg(d)} (${f0(flojo.mMin!)} m/min)`,
+      cuartos: ritmoPor15(tramos),
+      resalta: flojo.parte === 1 ? Math.min(2, Math.floor(flojo.k / 3)) : 3 + Math.min(2, Math.max(0, Math.floor((flojo.k - 9) / 3))),
       meta: { hoy: flojo.mMin!, obj: media, unidad: "m/min", dec: 0, nota: "en cada bloque de 5′" },
       estado: "corregir",
       tendencia: false,
@@ -1638,4 +1666,48 @@ export function posesionPor15(tramos: Tramo5[]) {
       return { t: g.t, pos: min ? v.reduce((a, x) => a + x.pos! * x.minutos, 0) / min : null };
     })
     .filter((g): g is { t: string; pos: number } => g.pos != null);
+}
+
+/**
+ * El ritmo del equipo por cuartos de hora (rediseño visual, 16/12/2026): los
+ * metros por minuto de los tramos de 5′, pesados por minutos, en los seis
+ * cuartos (0-15′ … 75-90+′; el descuento de cada parte, en su último cuarto).
+ * Para el micrográfico de 6 barras de «A corregir / Va bien».
+ */
+export type CuartoRitmo = { t: string; mMin: number | null };
+export function ritmoPor15(tramos: Tramo5[]): CuartoRitmo[] {
+  const grupos = [
+    { t: "0-15′", f: (x: Tramo5) => x.parte === 1 && x.k < 3 },
+    { t: "15-30′", f: (x: Tramo5) => x.parte === 1 && x.k >= 3 && x.k < 6 },
+    { t: "30-45+′", f: (x: Tramo5) => x.parte === 1 && x.k >= 6 },
+    { t: "45-60′", f: (x: Tramo5) => x.parte === 2 && x.k < 12 },
+    { t: "60-75′", f: (x: Tramo5) => x.parte === 2 && x.k >= 12 && x.k < 15 },
+    { t: "75-90+′", f: (x: Tramo5) => x.parte === 2 && x.k >= 15 },
+  ];
+  return grupos.map((g) => {
+    const v = tramos.filter((x) => g.f(x) && x.mMin != null && x.minutos > 0);
+    const min = v.reduce((a, x) => a + x.minutos, 0);
+    return { t: g.t, mMin: min ? v.reduce((a, x) => a + x.mMin! * x.minutos, 0) / min : null };
+  });
+}
+
+/**
+ * La temporada del equipo en una cifra del resumen del índice (rediseño visual,
+ * 16/12/2026): un punto por partido con GPS, en orden de fecha, con el abierto
+ * marcado. Si el abierto aún no está en el índice, entra con `hoy`.
+ */
+export type PuntoTemporada = { v: number | null; actual: boolean; titulo: string };
+export function serieTemporadaEquipo(todos: FilaIndice[], partido: string, val: (c: ResumenComparativa) => number | null | undefined, hoy: number | null, fmtV: (v: number) => string = (v) => fmt(v, 1)): PuntoTemporada[] {
+  type FilaC = FilaIndice & { comparativa?: ResumenComparativa };
+  const et = (f: { jornada?: number | null; rival?: string | null }) => `${f.jornada != null ? `J${f.jornada}` : ""}${f.rival ? ` · ${f.rival}` : ""}`.trim();
+  const filas = (todos as FilaC[])
+    .filter((f) => f.comparativa || f.partido === partido)
+    .map((f) => {
+      const v = f.partido === partido ? (hoy ?? (f.comparativa ? (val(f.comparativa) ?? null) : null)) : (val(f.comparativa!) ?? null);
+      return { fecha: String(f.fecha ?? ""), v: v != null && Number.isFinite(v) ? v : null, actual: f.partido === partido, titulo: et(f) };
+    });
+  if (!filas.some((f) => f.actual) && hoy != null) filas.push({ fecha: "9999", v: hoy, actual: true, titulo: "este partido" });
+  return filas
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .map((f) => ({ v: f.v, actual: f.actual, titulo: f.v == null ? f.titulo : `${f.titulo}: ${fmtV(f.v)}${f.actual ? " (este)" : ""}` }));
 }

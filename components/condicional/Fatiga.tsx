@@ -13,6 +13,8 @@
 | 12′ de él). Sale del minuto a minuto del GPS de 10 Hz (porMinuto), el mismo que
 | pinta «El pulso del partido», resumido por jugador en lib/condicional-partidos.ts.
 | También la fila de un jugador (SusTramos) para su vista.
+| 16/12/2026 (rediseño visual): titular de una línea, casillas sólo con el % (la cifra,
+| al pasar), filtros con Segmentos y las notas al ⓘ.
 */
 
 import { useState } from "react";
@@ -20,8 +22,8 @@ import { useState } from "react";
 import { deCampo, fmt, nombresCortos, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
 import { TRAMOS_15, type JugadorResumen } from "@/lib/condicional-partidos";
 import { quienSeCae, refJugador, serieJugador, CAIDA_PCT, MIN_REF_JUGADOR, MIN_TRAMO_CAIDA } from "@/lib/condicional-referencia";
-import { Segmented } from "@/components/abp/ui";
 import { MEJOR, PEOR } from "@/components/data/graficas";
+import { Bloque, Segmentos } from "@/components/condicional/kit";
 
 const AZUL = "#4F8FE8";
 /** Una caída de este tamaño o más se marca (criterio de partida del área, el de los jueces: «bajan un 10 % o más»). */
@@ -64,7 +66,7 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
   const [met, setMet] = useState<Metrica>("mMin");
   const [base, setBase] = useState<Base>("primero");
   const js = rs.filter((j) => j.tramos.some(Boolean));
-  if (js.length < 3) return <p className="text-sm text-white/55">Hacen falta 3 jugadores de campo con GPS fiable y minuto a minuto.</p>;
+  if (js.length < 3) return null;
   const nc = nombresCortos(js.map((j) => j.nombre));
   /* El orden: primero los que empezaron (por minutos), luego los que entraron. */
   const orden = [...js].sort((a, b) => Number(Boolean(b.tramos[0])) - Number(Boolean(a.tramos[0])) || b.min - a.min);
@@ -111,39 +113,45 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
     })
     .filter((x): x is number => x != null);
   const caidaTras = tras.length ? Math.round((tras.reduce((a, b) => a + b, 0) / tras.length) * 100) : null;
+  const frase = q.medidos.length
+    ? `${q.caen.length} de ${q.medidos.length} caen un ${CAIDA} % o más al final${q.caen.length ? `: ${q.caen.slice(0, 3).map((x) => nc.get(x.nombre) ?? x.nombre).join(", ")}${q.caen.length > 3 ? "…" : ""}` : ""}`
+    : `Nadie jugó ${MIN_TRAMO_CAIDA}′ o más del primer y del último cuarto`;
   return (
-    <div className="space-y-3">
-      <p className="text-[15px] font-semibold leading-snug text-white">
-        {q.medidos.length ? (
-          <>
-            {q.texto[0].toUpperCase() + q.texto.slice(1)}
-            {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}.
-          </>
-        ) : (
-          <>Nadie jugó {MIN_TRAMO_CAIDA}′ o más del primer y del último cuarto de hora con GPS fiable.</>
-        )}
-        {q.medidos.length ? (
-          <span className="block text-xs font-normal text-white/55">
-            Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora (quien sale o entra con menos no se puede medir). La misma lista que el Post partido.
-            {met === "hsrMin" ? ` En HSR por minuto, con la misma base: ${caenHsr.length ? `${caenHsr.length} de ${enteros.length} bajan un ${CAIDA} % o más (${caenHsr.map((x) => nc.get(x.j.nombre)).join(", ")})` : `nadie baja un ${CAIDA} % o más`}.` : ""}
+    <Bloque
+      id="se-cae"
+      titulo="¿Quién se cae?"
+      frase={frase}
+      info={
+        <>
+          <span className="block">Cada jugador de campo, cuarto de hora a cuarto de hora: su ritmo frente a su primer tramo o frente a lo suyo en ese tramo en la temporada.</span>
+          {q.medidos.length ? (
+            <span className="mt-1.5 block">
+              {q.texto[0].toUpperCase() + q.texto.slice(1)}
+              {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}. Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora (quien sale o entra con menos no se puede medir). La misma lista que el Post partido.
+              {met === "hsrMin" ? ` En HSR por minuto, con la misma base: ${caenHsr.length ? `${caenHsr.length} de ${enteros.length} bajan un ${CAIDA} % o más (${caenHsr.map((x) => nc.get(x.j.nombre)).join(", ")})` : `nadie baja un ${CAIDA} % o más`}.` : ""}
+            </span>
+          ) : null}
+          {jIni != null && jFin != null ? (
+            <span className="mt-1.5 block">
+              Balón en juego: {jIni} % del primer cuarto y {jFin} % del último{jFin < jIni - 10 ? " · hubo menos juego al final: parte de la bajada no es cansancio" : ""}.
+              {caidaTras != null ? ` Tras su minuto más exigente, los 5 siguientes van un ${Math.abs(caidaTras)} % ${caidaTras < 0 ? "por debajo" : "por encima"} de su media del partido (${tras.length} con el partido entero).` : ""}
+            </span>
+          ) : null}
+          <span className="mt-1.5 block">
+            Cada casilla: su % {conTemporada ? `de su media en ese mismo tramo en sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS` : "de su primer tramo jugado (el equipo, de su primer cuarto)"}; al pasar el ratón, {NOMBRE[met]} y sus minutos. Naranja, {CAIDA} % o más por debajo; verde, {CAIDA} % o más por encima. «·», menos de 5′ en el tramo. ◆, entró o salió en él (menos de {PARCIAL}′ jugados). El 30-45′+ y el 75-90′+ llevan el descuento. Más metros no es mejor: un tramo con menos balón en juego baja sin que haya cansancio. Cuartos de hora del minuto a minuto del GPS de 10 Hz.
           </span>
-        ) : null}
-      </p>
-      {jIni != null && jFin != null ? (
-        <p className="-mt-1 text-xs text-white/55">
-          Balón en juego: {jIni} % del primer cuarto y {jFin} % del último{jFin < jIni - 10 ? " · hubo menos juego al final: parte de la bajada no es cansancio" : ""}.
-          {caidaTras != null ? ` Tras su minuto más exigente, los 5 siguientes van un ${Math.abs(caidaTras)} % ${caidaTras < 0 ? "por debajo" : "por encima"} de su media del partido (${tras.length} con el partido entero).` : ""}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented ariaLabel="Qué cifra" value={met} onChange={setMet} options={[{ key: "mMin", label: "Metros/min" }, { key: "hsrMin", label: "HSR/min" }]} />
-        <Segmented ariaLabel="Frente a qué" value={base} onChange={setBase} options={[{ key: "primero", label: "Frente a su primer tramo" }, { key: "temporada", label: "Frente a su temporada" }]} />
+        </>
+      }
+    >
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Segmentos etiqueta="Qué cifra" valor={met} onCambia={setMet} pequeño opciones={[{ k: "mMin", t: "Metros/min" }, { k: "hsrMin", t: "HSR/min" }]} />
+        <Segmentos etiqueta="Frente a qué" valor={base} onCambia={setBase} pequeño opciones={[{ k: "primero", t: "Su primer tramo" }, { k: "temporada", t: "Su temporada" }]} />
       </div>
       <div className="-mx-1 overflow-x-auto px-1">
         <table className="w-full min-w-[560px] border-separate border-spacing-[3px] text-sm">
           <thead>
             <tr className="text-[11px] text-white/45">
-              <th className="sticky left-0 z-[1] bg-[#121820] pr-2 text-left font-medium uppercase tracking-[0.1em]">Jugador</th>
+              <th className="sticky left-0 z-[1] bg-[#0B0F14] pr-2 text-left font-mono font-bold uppercase tracking-[0.12em]">Jugador</th>
               {TRAMOS_15.map((t) => (
                 <th key={t[3]} className="text-center font-medium tabular-nums">
                   {t[3]}
@@ -153,20 +161,19 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
           </thead>
           <tbody>
             <tr>
-              <td className="sticky left-0 z-[1] bg-[#121820] pr-2 text-xs font-semibold uppercase tracking-[0.08em] text-[#C8A96B]">Equipo</td>
+              <td className="sticky left-0 z-[1] bg-[#0B0F14] pr-2 text-xs font-semibold uppercase tracking-[0.08em] text-[#C8A96B]">Equipo</td>
               {equipo.map((v, i) => {
                 const pc = v != null && eq0 ? (v / eq0) * 100 : null;
                 return (
-                  <td key={i} className="rounded-md px-1 py-1.5 text-center tabular-nums" style={{ background: pc != null && !conTemporada ? fondo(pc) : "rgb(var(--rmcf-ink-rgb) / .06)" }} title={`Equipo, ${TRAMOS_15[i][3]}: ${fmt(v, 1)} m/min${pc != null ? ` · ${Math.round(pc)} % del primer tramo` : ""}`}>
-                    <b className="text-[13px] text-white">{conTemporada || pc == null ? fmt(v, met === "mMin" ? 0 : 1) : `${Math.round(pc)} %`}</b>
-                    <span className="block text-[11px] text-white/50">{fmt(v, met === "mMin" ? 0 : 1)}</span>
+                  <td key={i} className="rounded-md px-1 py-1.5 text-center font-mono tabular-nums" style={{ background: pc != null && !conTemporada ? fondo(pc) : "rgb(var(--rmcf-ink-rgb) / .06)" }} title={`Equipo, ${TRAMOS_15[i][3]}: ${fmt(v, 1)} ${met === "mMin" ? "m/min" : "m/min de HSR"}${pc != null ? ` · ${Math.round(pc)} % del primer tramo` : ""}`}>
+                    <b className="text-[12px] text-white">{conTemporada || pc == null ? fmt(v, met === "mMin" ? 0 : 1) : `${Math.round(pc)} %`}</b>
                   </td>
                 );
               })}
             </tr>
             {orden.map((j) => (
               <tr key={j.id}>
-                <td className="sticky left-0 z-[1] bg-[#121820] pr-2">
+                <td className="sticky left-0 z-[1] bg-[#0B0F14] pr-2">
                   <button type="button" onClick={() => abre(j.id)} className="text-left text-[13px] text-white/85 underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B]" title={`Ver a ${j.nombre}`}>
                     {nc.get(j.nombre)}
                   </button>
@@ -183,12 +190,11 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
                   const pc = pctTramo(todos, p.partido, j, i, met, base);
                   const cambio = x.min < PARCIAL;
                   return (
-                    <td key={i} className="rounded-md px-1 py-1.5 text-center tabular-nums" style={{ background: pc != null ? fondo(pc) : "rgb(var(--rmcf-ink-rgb) / .06)" }} title={`${j.nombre}, ${t[3]}: ${fmt(x[met], 1)} m/min en ${fmt(x.min, 1)}′${pc != null ? ` · ${Math.round(pc)} % ${conTemporada ? "de su media en ese tramo" : "de su primer tramo"}` : ""}${cambio ? " · entró o salió en este tramo" : ""}`}>
-                      <b className="text-[13px] text-white">
+                    <td key={i} className="rounded-md px-1 py-1.5 text-center font-mono tabular-nums" style={{ background: pc != null ? fondo(pc) : "rgb(var(--rmcf-ink-rgb) / .06)" }} title={`${j.nombre}, ${t[3]}: ${fmt(x[met], 1)} ${met === "mMin" ? "m/min" : "m/min de HSR"} en ${fmt(x.min, 1)}′${pc != null ? ` · ${Math.round(pc)} % ${conTemporada ? "de su media en ese tramo" : "de su primer tramo"}` : conTemporada ? " · sin su media en ese tramo" : ""}${cambio ? " · entró o salió en este tramo" : ""}`}>
+                      <b className="text-[12px] text-white">
                         {cambio ? <span className="mr-0.5 text-[#C8A96B]">◆</span> : null}
-                        {pc != null ? `${Math.round(pc)} %` : "—"}
+                        {pc != null ? `${Math.round(pc)} %` : fmt(x[met], met === "mMin" ? 0 : 1)}
                       </b>
-                      <span className="block text-[11px] text-white/50">{fmt(x[met], met === "mMin" ? 0 : 1)}</span>
                     </td>
                   );
                 })}
@@ -197,10 +203,7 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
           </tbody>
         </table>
       </div>
-      <p className="text-xs leading-snug text-white/50">
-        Cada casilla: {NOMBRE[met]} en ese cuarto de hora (abajo) y su % {conTemporada ? `de su media en ese mismo tramo en sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS (sin dato, «—»)` : "de su primer tramo jugado (el equipo, de su primer cuarto)"}. <span style={{ color: PEOR }}>Naranja</span>, {CAIDA} % o más por debajo; <span style={{ color: MEJOR }}>verde</span>, {CAIDA} % o más por encima. Gris «·», menos de 5′ en el tramo. ◆, entró o salió en él (menos de {PARCIAL}′ jugados). El 30-45′+ y el 75-90′+ llevan el descuento. Más metros no es mejor: un tramo con menos balón en juego baja sin que haya cansancio. Cuartos de hora del minuto a minuto del GPS de 10 Hz.
-      </p>
-    </div>
+    </Bloque>
   );
 }
 
@@ -232,10 +235,10 @@ export function SusTramos({ j, todos }: { j: JugadorResumen; todos: FilaIndice[]
         </p>
       ) : null}
       {serie.length >= 2 ? (
-        <p className="text-xs text-white/60">
-          Baja un {CAIDA} % o más de metros por minuto en el último cuarto en {seCae.length} de sus {serie.length} partidos con {MIN_TRAMO_CAIDA}′ o más en el primer y en el último cuarto de hora
+        <p className="text-xs text-white/60" title={`Baja un ${CAIDA} % o más de metros por minuto en el último cuarto en ${seCae.length} de sus ${serie.length} partidos con ${MIN_TRAMO_CAIDA}′ o más en el primer y en el último cuarto de hora`}>
+          Se cae en {seCae.length} de {serie.length} partidos
           {seCae.length ? ` (${seCae.map((x) => (x.fila.jornada ? `J${x.fila.jornada}` : x.fila.rival)).join(", ")})` : ""}
-          {serie.length < 3 ? " · tendencia" : ""}.
+          {serie.length < 3 ? " · tendencia" : ""}
         </p>
       ) : null}
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
@@ -256,8 +259,8 @@ export function SusTramos({ j, todos }: { j: JugadorResumen; todos: FilaIndice[]
                   <p className="mt-1 text-xs tabular-nums text-white">
                     {fmt(x.mMin)} <span className="text-white/45">· HSR {fmt(x.hsrMin, 1)}</span>
                   </p>
-                  <p className="text-[11px] font-semibold tabular-nums" style={{ color: pm == null ? undefined : pm <= -CAIDA ? PEOR : undefined }}>
-                    {pm == null ? <span className="font-normal text-white/40">su base</span> : `${signo(pm)} %`}
+                  <p className="font-mono text-[12px] font-semibold tabular-nums text-white">
+                    {pm == null ? <span className="font-normal text-white/40">su base</span> : pm <= -CAIDA ? <span className="rounded px-1" style={{ background: `color-mix(in srgb, ${PEOR} 30%, transparent)` }}>{signo(pm)} %</span> : `${signo(pm)} %`}
                   </p>
                 </>
               ) : (
@@ -267,9 +270,6 @@ export function SusTramos({ j, todos }: { j: JugadorResumen; todos: FilaIndice[]
           );
         })}
       </div>
-      <p className="text-[11px] text-white/45">
-        Barra dorada, metros por minuto; azul, HSR por minuto. El % es de metros frente a su primer tramo jugado; naranja, {CAIDA} % o más por debajo. Gris, menos de 5′ en el tramo. Sale del minuto a minuto del GPS de 10 Hz.
-      </p>
     </div>
   );
 }

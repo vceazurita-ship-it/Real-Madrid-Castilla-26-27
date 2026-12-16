@@ -56,14 +56,27 @@
 |   media y «lo normal» van a la leyenda (no se pintan sobre los puntos).
 | - Nuevo «Cómo llegamos a cada partido»: días de descanso o carga alta del
 |   anterior frente a la caída de los últimos 15′, un punto por partido.
+|
+| Rediseño visual (16/12/2026, jueces: «se lee como un informe, no como un panel»;
+| kit de components/condicional/kit.tsx):
+| - Cabecera: el contador y los filtros en Segmentos, en una barra; el resto, al ⓘ.
+| - Cada bloque, un Bloque: titular de una línea con la cifra héroe (el abierto, su
+|   puesto, su Delta y si está en lo normal; la correlación en «Cómo llegamos») y
+|   las notas al ⓘ. En los gráficos de puntos, sólo la leyenda de los puntos.
+| - La tabla, por defecto, como mapa de calor (calorDe: frente a la media de los
+|   otros, la referencia única), con la cabecera fija, la fila abierta enmarcada en
+|   oro y un menú «⋯» por fila (Abrir · Post · Réplica 2D); «Cifras» deja la de antes.
+| - «Cómo llegamos»: rótulo directo (jornada, rival y caída) en el abierto, el que
+|   más se cayó y el que mejor aguantó; el rival de cada punto, al pasar.
 */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal } from "lucide-react";
 
 import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
 import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
+import { Bloque, Delta, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
 import { fmt as fmtLib, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
 import { FC_MIN_JUGADORES, FC_VALIDA, type ResumenComparativa } from "@/lib/condicional-partidos";
 import { CAIDA_PCT, MIN_TRAMO_CAIDA, quienSeCae as quienSeCaeLista, refEquipo, textoRefEquipo, type Referencia } from "@/lib/condicional-referencia";
@@ -241,16 +254,69 @@ const enlacesDe = (f: FilaIndice) => [
   { href: hrefVista(f.partido, { vista: "post" }), t: "Post", largo: "Post partido (diapositivas de equipo y jugador)" },
   { href: `/laboratorio/replica?partido=${encodeURIComponent(f.partido)}`, t: "Réplica 2D", largo: "Réplica en 2D con el vídeo al lado" },
 ];
-/* unaLinea (16/12/2026, jueces: «Réplica 2D se parte en dos» en la columna Ver): sin saltar de línea, ni entre enlaces ni dentro. */
-function EnlacesPartido({ f, className = "", unaLinea = false }: { f: FilaIndice; className?: string; unaLinea?: boolean }) {
+/*
+| UN MENÚ «⋯» POR FILA (rediseño visual, 16/12/2026, jueces: «45 botones Abrir /
+| Post / Réplica 2D»). Se abre en una capa fija (no la recorta el desplazamiento
+| de la tabla); Esc, tocar fuera o desplazar, lo cierra.
+*/
+function MenuPartido({ f }: { f: FilaIndice }) {
+  const [abierto, setAbierto] = useState<{ x: number; y: number; arriba: boolean } | null>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!caja.current?.contains(t) && !boton.current?.contains(t)) setAbierto(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAbierto(null);
+    };
+    const cierra = () => setAbierto(null);
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", cierra, true);
+    window.addEventListener("resize", cierra);
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", cierra, true);
+      window.removeEventListener("resize", cierra);
+    };
+  }, [abierto]);
+  const alterna = () => {
+    if (abierto) return setAbierto(null);
+    const r = boton.current?.getBoundingClientRect();
+    if (!r) return;
+    const arriba = r.bottom + 150 > window.innerHeight;
+    setAbierto({ x: Math.max(232, Math.min(r.right, window.innerWidth - 8)), y: arriba ? r.top - 4 : r.bottom + 4, arriba });
+  };
   return (
-    <span className={`flex gap-1 ${unaLinea ? "flex-nowrap whitespace-nowrap" : "flex-wrap"} ${className}`}>
-      {enlacesDe(f).map((e) => (
-        <Link key={e.t} href={e.href} title={`${e.largo} · ${etiqueta(f)}`} className="inline-flex min-h-[28px] shrink-0 items-center whitespace-nowrap rounded-md border border-white/10 px-1.5 text-[11px] text-[#C8A96B] hover:border-[#C8A96B]/50 hover:bg-white/[0.05]">
-          {`${e.t}\u00a0›`}
-        </Link>
-      ))}
-    </span>
+    <>
+      <button
+        ref={boton}
+        type="button"
+        onClick={alterna}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(abierto)}
+        aria-label={`Abrir, Post o Réplica 2D de ${etiqueta(f)}`}
+        title="Abrir · Post · Réplica 2D"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/65 hover:border-[#C8A96B]/50 hover:text-white"
+      >
+        <MoreHorizontal size={16} aria-hidden />
+      </button>
+      {abierto && (
+        <div ref={caja} role="menu" className="fixed z-[60] w-56 rounded-xl border border-white/15 bg-[#121820] p-1 shadow-2xl" style={{ left: abierto.x, top: abierto.y, transform: `translate(-100%, ${abierto.arriba ? "-100%" : "0"})` }}>
+          <p className="truncate px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">{etiqueta(f)}</p>
+          {enlacesDe(f).map((e) => (
+            <Link key={e.t} role="menuitem" href={e.href} onClick={() => setAbierto(null)} className="flex min-h-[38px] flex-col justify-center rounded-lg px-2.5 text-xs text-white hover:bg-white/[0.06]">
+              <span className="font-semibold">{e.t} ›</span>
+              <span className="text-[10.5px] text-white/50">{e.largo}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -316,36 +382,26 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">Comparar partidos</p>
-          <p className="mt-1 text-sm text-white/70">
-            {partidos.length} partidos con GPS · {partidos.filter((x) => x.res === "G").length} ganados, {partidos.filter((x) => x.res === "E").length} empatados y {partidos.filter((x) => x.res === "P").length} perdidos
-            {faltan > 0 ? ` · ${faltan} sin resumen todavía` : ""}. El abierto, <b className="text-white">{etiqueta(p)}</b>, va en oro.
-          </p>
-        </div>
-        <div role="radiogroup" aria-label="Qué partidos" className="flex flex-wrap gap-1.5">
-          {FILTROS.map((o) => {
+      {/* Una barra: el contador y los filtros (rediseño visual, 16/12/2026); el resto, al ⓘ. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2 sm:p-2.5">
+        <span className="inline-flex items-baseline gap-1.5 pl-1">
+          <span className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{partidos.length}</span>
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">partidos con GPS</span>
+        </span>
+        <InfoTip etiqueta="Qué partidos hay">
+          {partidos.length} partidos con GPS y su resumen: {partidos.filter((x) => x.res === "G").length} ganados, {partidos.filter((x) => x.res === "E").length} empatados y {partidos.filter((x) => x.res === "P").length} perdidos{faltan > 0 ? `; ${faltan} sin resumen todavía` : ""}. El abierto, {etiqueta(p)}, va en oro. Los filtros cambian qué partidos se ven en el gráfico y en la tabla; la media y lo normal son siempre de toda la temporada.
+        </InfoTip>
+        <Segmentos
+          pequeño
+          valor={filtro}
+          onCambia={setFiltro}
+          etiqueta="Qué partidos"
+          opciones={FILTROS.map((o) => {
             const n = o.k === "todos" ? partidos.length : o.k === "ult5" ? Math.min(5, partidos.length) : o.k === "casa" ? partidos.filter((x) => x.casa === true).length : o.k === "fuera" ? partidos.filter((x) => x.casa === false).length : partidos.filter((x) => x.res === o.k).length;
-            return (
-              <button
-                key={o.k}
-                type="button"
-                role="radio"
-                aria-checked={filtro === o.k}
-                disabled={!n}
-                onClick={() => setFiltro(o.k)}
-                className={`min-h-[34px] rounded-full border px-3 text-xs font-medium disabled:opacity-40 ${filtro === o.k ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
-              >
-                {/* 16/12/2026 (jueces: «Últimos 5 5»): el número, aparte en su pastilla. */}
-                {o.t}
-                <span className="ml-1.5 inline-block rounded-full bg-white/10 px-1.5 text-[10px] tabular-nums text-white/60" aria-label={`${n} partidos`}>
-                  {n}
-                </span>
-              </button>
-            );
+            /* 16/12/2026 (jueces: «Últimos 5 5»): el número, aparte. */
+            return { k: o.k, t: o.t, n, off: !n };
           })}
-        </div>
+        />
       </div>
 
       <Evolucion partidos={vistos} todos={partidos} indice={todos} abierto={p.partido} k={k} setK={setK} refDe={refDe} />
@@ -379,20 +435,17 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
 
 function ElegirMetrica({ valor, onCambia, partidos }: { valor: string; onCambia: (k: string) => void; partidos: Partido[] }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-xs text-white/55">
-      Qué se mira
-      <select value={valor} onChange={(e) => onCambia(e.target.value)} className="min-h-[40px] w-full min-w-0 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white sm:w-72">
-        {GRUPOS.filter((g) => METRICAS.some((m) => m.grupo === g && (m.k === valor || conDato(m, partidos)))).map((g) => (
-          <optgroup key={g} label={g}>
-            {METRICAS.filter((m) => m.grupo === g && (m.k === valor || conDato(m, partidos))).map((m) => (
-              <option key={m.k} value={m.k}>
-                {m.t}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+    <select aria-label="Qué se mira" value={valor} onChange={(e) => onCambia(e.target.value)} className="min-h-[34px] w-[13rem] min-w-0 max-w-full rounded-xl border border-white/10 bg-[#0B0F14] px-2 text-xs text-white">
+      {GRUPOS.filter((g) => METRICAS.some((m) => m.grupo === g && (m.k === valor || conDato(m, partidos)))).map((g) => (
+        <optgroup key={g} label={g}>
+          {METRICAS.filter((m) => m.grupo === g && (m.k === valor || conDato(m, partidos))).map((m) => (
+            <option key={m.k} value={m.k}>
+              {m.t}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }
 
@@ -461,46 +514,67 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
   const dif = ab ? difRef(m, ab.v, ref) : null;
   const cortos = todos.filter((x) => x.descanso != null && x.descanso < DESCANSO_CORTO);
   const decRef = m.dec > 1 ? m.dec : Math.abs(hi - lo) < 10 ? 1 : 0;
+  const fuera = ab && ref ? ab.v < ref.p25 || ab.v > ref.p75 : null;
+
+  /* El titular en una línea (rediseño visual): la cifra héroe del abierto, su puesto, su Delta frente a la media de los otros y si está en lo normal. */
+  const frase =
+    puntos.length < 2 ? null : ab && puesto ? (
+      <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="font-mono text-sm font-bold text-white/60">{ab.x.f.jornada ? `J${ab.x.f.jornada}` : etiqueta(ab.x.f)}</span>
+        <span className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white sm:text-4xl">{num(ab.v, m.dec)}</span>
+        {m.u && m.u !== "%" ? <span className="font-mono text-sm text-white/55">{m.u}</span> : m.u === "%" ? <span className="font-mono text-sm text-white/55">%</span> : null}
+        <span className="font-mono text-sm tabular-nums text-white/80">
+          {puesto}.º de {puntos.length}
+        </span>
+        {dif ? dif.pts ? <Delta puntos={dif.d} sentido={m.sentido} /> : <Delta pct={dif.d} sentido={m.sentido} /> : null}
+        {fuera != null && <Pastilla color={fuera ? ESTADO.alto : ESTADO.bien}>{fuera ? "fuera de lo normal" : "en lo normal"}</Pastilla>}
+      </span>
+    ) : (
+      <>
+        Más alto, {etiqueta(orden[0].x.f)} ({conU(m, orden[0].v)}); más bajo, {etiqueta(orden[orden.length - 1].x.f)} ({conU(m, orden[orden.length - 1].v)})
+      </>
+    );
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-evolucion">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h3 id="cp-evolucion" className="text-base font-bold text-white">
-            La temporada, jornada a jornada
-          </h3>
-          <p className="mt-0.5 text-xs text-white/55">
-            {m.largo}. Cada punto, un partido, del color de su resultado; la raya, la media de los otros partidos (sin el abierto); la franja, lo normal (la mitad central, del percentil 25 al 75).
-          </p>
-        </div>
-        <ElegirMetrica valor={k} onCambia={setK} partidos={todos} />
-      </div>
-      {/* El titular: el abierto frente a la media de los OTROS (la misma cifra que Equipo y Post). */}
-      {puntos.length >= 2 && (
-        <p className="mt-3 text-lg font-bold leading-snug text-white sm:text-xl">
-          {ab && puesto ? (
-            <>
-              <span className="text-[#C8A96B]">{etiqueta(ab.x.f)}</span>: {conU(m, ab.v)}, {puesto}.º de {puntos.length}
-              {dif && ref ? `, ${textoDif(dif)} ${textoRefEquipo(ref)} (${conU(m, ref.media)})` : ""}
-              {ref && (ab.v < ref.p25 || ab.v > ref.p75) ? <span className="text-white/70">: fuera de lo normal ({conU(m, ref.p25)} a {conU(m, ref.p75)})</span> : ref ? <span className="text-white/70">: dentro de lo normal</span> : null}
-            </>
-          ) : (
-            <>
-              El más alto, {etiqueta(orden[0].x.f)} ({conU(m, orden[0].v)}); el más bajo, {etiqueta(orden[orden.length - 1].x.f)} ({conU(m, orden[orden.length - 1].v)})
-            </>
-          )}
-        </p>
-      )}
-      {sinGps.length > 0 && (
-        <p className="mt-1 text-xs text-white/55">
-          {sinGps.map((j) => `J${j}`).join(", ")} no {sinGps.length === 1 ? "entra" : "entran"}: sin GPS ({jMax - jMin + 1 - sinGps.length} de {jMax - jMin + 1} jornadas con GPS).
-        </p>
-      )}
+    <Bloque
+      titulo="La temporada, jornada a jornada"
+      frase={frase}
+      accion={<ElegirMetrica valor={k} onCambia={setK} partidos={todos} />}
+      info={
+        <>
+          <span className="block">{m.largo}.</span>
+          <span className="mt-1.5 block">
+            Cada punto, un partido, del color de su resultado; la raya, la media de los otros partidos (sin el abierto); la franja, lo normal (la mitad central, del percentil 25 al 75). La media y lo normal son de toda la temporada aunque se filtre (la misma referencia que Equipo y el Post).
+            {m.sentido == null && m.grupo !== "Opta" ? " Más no es mejor: depende de lo que pidió el partido (por eso el cambio va en gris)." : ""}
+          </span>
+          {ab && dif && ref ? (
+            <span className="mt-1.5 block">
+              {etiqueta(ab.x.f)}: {conU(m, ab.v)}, {textoDif(dif)} {textoRefEquipo(ref)} ({conU(m, ref.media)}); lo normal, {rango(m, ref.p25, ref.p75)}.
+            </span>
+          ) : null}
+          {puntos.length >= 2 ? (
+            <span className="mt-1.5 block">
+              El más alto, {etiqueta(orden[0].x.f)} ({conU(m, orden[0].v)}); el más bajo, {etiqueta(orden[orden.length - 1].x.f)} ({conU(m, orden[orden.length - 1].v)}).
+            </span>
+          ) : null}
+          {sinGps.length > 0 ? (
+            <span className="mt-1.5 block">
+              {sinGps.map((j) => `J${j}`).join(", ")} no {sinGps.length === 1 ? "entra" : "entran"}: sin GPS ({jMax - jMin + 1 - sinGps.length} de {jMax - jMin + 1} jornadas con GPS).
+            </span>
+          ) : null}
+          {cortos.length > 0 ? (
+            <span className="mt-1.5 block">
+              ◆ Descanso corto (menos de {DESCANSO_CORTO} días): {cortos.map((x) => `J${x.f.jornada}`).join(", ")}.
+            </span>
+          ) : null}
+        </>
+      }
+    >
       {puntos.length < 2 ? (
-        <p className="mt-4 text-sm text-white/60">Con este filtro no hay al menos dos partidos con esta cifra.</p>
+        <p className="text-sm text-white/60">Con este filtro no hay al menos dos partidos con esta cifra.</p>
       ) : (
         <>
-          <div className="relative mt-3">
+          <div className="relative">
             <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" style={estrecho ? { minHeight: 220 } : undefined} role="img" aria-label={`${m.t} en cada partido`}>
               {ref && (
                 <g>
@@ -562,6 +636,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
                 const esAb = q.x.f.partido === abierto;
                 return (
                   <g key={q.x.f.partido} onMouseEnter={() => setSobre(q.x.f.partido)} onMouseLeave={() => setSobre((s) => (s === q.x.f.partido ? null : s))} onClick={() => setSobre(q.x.f.partido)} style={{ cursor: "pointer" }}>
+                    <title>{`${etiqueta(q.x.f)} · ${marcador(q.x.f)} · ${conU(m, q.v)}`}</title>
                     <circle cx={cx} cy={cy} r={R + 10} fill="transparent" />
                     {esAb && <circle cx={cx} cy={cy} r={R + 5} fill="none" stroke={ORO} strokeWidth={3} />}
                     <circle cx={cx} cy={cy} r={R} fill={q.x.res ? COLOR_RES[q.x.res] : tinta(0.6)} stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={2} />
@@ -582,43 +657,44 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
               </div>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/60">
-            {(["G", "E", "P"] as const).map((r) => (
-              <span key={r} className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR_RES[r] }} /> {TEXTO_RES[r]}
-              </span>
-            ))}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-3 w-3 rounded-full border-2" style={{ borderColor: ORO }} /> El abierto
-            </span>
-            {ref && (
-              <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media de los otros {ref.n}: {conU(m, ref.media)}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: tinta(0.12) }} /> Lo normal (p25-p75): {rango(m, ref.p25, ref.p75)}
-                </span>
-              </>
-            )}
+          {/* Sólo la leyenda de los puntos (el máximo y el mínimo ya van rotulados); en el móvil estrecho, también la media y lo normal (no se pintan sobre los puntos). */}
+          <LeyendaPuntos>
             {cortos.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2 w-2 rotate-45" style={{ background: tinta(0.8) }} /> Descanso corto (menos de {DESCANSO_CORTO} días): {cortos.map((x) => `J${x.f.jornada}`).join(", ")}
+                <span className="inline-block h-2 w-2 rotate-45" style={{ background: tinta(0.8) }} /> Descanso corto
               </span>
             )}
-          </div>
-          <p className="mt-3 text-sm leading-relaxed text-white/75">
-            {ab && puesto ? (
+            {ref && muyEstrecho && (
               <>
-                El más alto, <b className="text-white">{etiqueta(orden[0].x.f)}</b> ({conU(m, orden[0].v)}); el más bajo, <b className="text-white">{etiqueta(orden[orden.length - 1].x.f)}</b> ({conU(m, orden[orden.length - 1].v)}).
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media {num(ref.media, m.dec)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: tinta(0.12) }} /> Lo normal {rango(m, ref.p25, ref.p75)}
+                </span>
               </>
-            ) : null}
-            {m.sentido == null && m.grupo !== "Opta" ? <span className="text-white/55"> Más no es mejor: depende de lo que pidió el partido.</span> : null}
-            <span className="text-white/55"> La media y lo normal son de toda la temporada aunque se filtre (la misma referencia que Equipo y el Post).</span>
-          </p>
+            )}
+          </LeyendaPuntos>
         </>
       )}
-    </section>
+    </Bloque>
+  );
+}
+
+/* La leyenda de los puntos (resultado y el abierto), común a los dos gráficos de puntos; lo demás, a su lado. */
+function LeyendaPuntos({ children }: { children?: ReactNode }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
+      {(["G", "E", "P"] as const).map((r) => (
+        <span key={r} className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR_RES[r] }} /> {TEXTO_RES[r]}
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block h-3 w-3 rounded-full border-2" style={{ borderColor: ORO }} /> El abierto
+      </span>
+      {children}
+    </div>
   );
 }
 
@@ -652,8 +728,27 @@ function mideScroll(el: HTMLElement, set: (f: (s: EstadoScroll) => EstadoScroll)
   set((s) => (s.izq === izq && s.der === der ? s : { izq, der }));
 }
 
+/*
+| EL MAPA DE CALOR (rediseño visual, 16/12/2026, jueces: «números iguales que no se
+| leen en 2 segundos»). Cada celda, su fondo según cuánto se separa ese partido de
+| la media de los OTROS (refEquipo, la referencia única): por encima, naranja; por
+| debajo, azul; y verde/naranja de «mejor/peor» sólo donde más es claramente mejor
+| o peor (pérdidas, presión tras pérdida, xG…). Más intenso, más se separa (3, 6 y
+| 12 % o puntos). El texto, siempre en tinta.
+*/
+function calorDe(m: Metrica, v: number | null, r: Referencia | null) {
+  if (v == null || !r) return { bg: undefined as string | undefined, d: null as number | null };
+  const d = m.u === "%" ? v - r.media : r.media ? ((v - r.media) / Math.abs(r.media)) * 100 : null;
+  if (d == null || Math.abs(d) < 3) return { bg: undefined, d };
+  const bueno = m.sentido ? (m.sentido === "mas" ? d > 0 : d < 0) : null;
+  const color = bueno == null ? (d > 0 ? ESTADO.alto : ESTADO.bajo) : bueno ? MEJOR : PEOR;
+  const a = Math.abs(d) >= 12 ? "5C" : Math.abs(d) >= UMBRAL_MARCA ? "38" : "1A";
+  return { bg: `${color}${a}`, d };
+}
+
 function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Partido[]; abierto: string; cara: string[]; alterna: (id: string) => void; k: string; refDe: RefDe }) {
   const [pestana, setPestana] = useState("ritmo");
+  const [modo, setModo] = useState<"calor" | "cifras">("calor");
   const [orden, setOrden] = useState<{ k: string; asc: boolean }>({ k: "jornada", asc: true });
   const estrecho = useEstrecho(640);
   const caja = useRef<HTMLDivElement>(null);
@@ -676,7 +771,8 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
   /* Las tres cifras de la tarjeta del móvil: la de «Qué se mira» y las dos primeras de la pestaña. */
   const elegida = met(k);
   const tres = [elegida, ...columnas.filter((m) => m.k !== elegida.k)].slice(0, 3);
-  /* ▲/▼: cada partido frente a la media de los OTROS (refEquipo), como el titular; en las cifras que ya son un %, más de 3 puntos. */
+  const calor = modo === "calor";
+  /* ▲/▼ (modo «Cifras»): cada partido frente a la media de los OTROS (refEquipo), como el titular; en las cifras que ya son un %, más de 3 puntos. */
   const marca = (m: Metrica, v: number | null, partido: string) => {
     const r = refDe(m, partido);
     const md = r?.media ?? null;
@@ -685,83 +781,98 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
     if (!fuera) return null;
     const bueno = m.sentido ? (m.sentido === "mas" ? dif! > 0 : dif! < 0) : null;
     return (
-      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media de los demás" : "por debajo de la media de los demás"} title={`${dif! > 0 ? "Por encima" : "Por debajo"} de la media de los otros ${r?.n} (${fmt(md, m.dec)})`}>
+      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media de los demás" : "por debajo de la media de los demás"}>
         {dif! > 0 ? "▲" : "▼"}
       </span>
     );
   };
+  /* Lo que dice la celda al pasar: la cifra, su base, quiénes y frente a qué. */
+  const tituloCelda = (m: Metrica, x: Partido, v: number | null, r: Referencia | null, d: number | null) =>
+    [`${m.t} · ${etiqueta(x.f)}: ${conU(m, v)}`, m.base?.(x), m.nombres?.(x), r && d != null ? `${d > 0 ? "+" : d < 0 ? "−" : "±"}${fmt(Math.abs(d))}${m.u === "%" ? " puntos" : " %"} frente a la media de los otros ${r.n} (${conU(m, r.media)})` : null].filter(Boolean).join(" · ");
+  /* La frase: cuántas cifras del abierto se separan de su media (más de UMBRAL_MARCA). */
+  const xAb = partidos.find((x) => x.f.partido === abierto);
+  const separadas = xAb ? columnas.filter((m) => Math.abs(calorDe(m, m.val(xAb), refDe(m, abierto)).d ?? 0) > UMBRAL_MARCA) : [];
+  const nombrePestana = (PESTANAS_TABLA.find((x) => x.k === pestana) ?? PESTANAS_TABLA[0]).t;
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-tabla">
-      <h3 id="cp-tabla" className="text-base font-bold text-white">
-        Todos los partidos, cifra a cifra
-      </h3>
-      <p className="mt-0.5 text-xs text-white/55">
-        Elige el grupo de cifras. Pulsa una columna para ordenar. ▲/▼: más de un {UMBRAL_MARCA} % por encima o por debajo de la media de los otros partidos (sin ese) (en verde o naranja sólo donde más es claramente mejor o peor). Marca la casilla para llevarlo al cara a cara (hasta 4).
-      </p>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Qué cifras se ven en la tabla">
-        {PESTANAS_TABLA.map((x) => (
-          <button
-            key={x.k}
-            type="button"
-            role="radio"
-            aria-checked={pestana === x.k}
-            onClick={() => setPestana(x.k)}
-            className={`min-h-[32px] rounded-full border px-3 text-xs ${pestana === x.k ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
-          >
-            {x.t}
-          </button>
-        ))}
-      </div>
+    <Bloque
+      titulo="Todos los partidos"
+      frase={xAb ? `${xAb.f.jornada ? `J${xAb.f.jornada}` : etiqueta(xAb.f)}: ${separadas.length} de ${columnas.length} cifras se separan más de un ${UMBRAL_MARCA} % de su media` : `${filas.length} partidos · ${nombrePestana}`}
+      accion={
+        <Segmentos
+          pequeño
+          valor={modo}
+          onCambia={setModo}
+          etiqueta="Cómo se ve la tabla"
+          opciones={[
+            { k: "calor", t: "Calor" },
+            { k: "cifras", t: "Cifras" },
+          ]}
+        />
+      }
+      info={
+        <>
+          <span className="block">Elige el grupo de cifras. Pulsa una columna para ordenar. Marca la casilla para llevarlo al cara a cara (hasta 4). En «⋯», abrir el partido, su Post o la Réplica 2D.</span>
+          <span className="mt-1.5 block">
+            Calor: cada celda frente a la media de los otros partidos (sin ese). Naranja, por encima; azul, por debajo; verde o naranja de mejor/peor sólo donde más es claramente mejor o peor. Más intenso, más se separa (3, {UMBRAL_MARCA} y 12 %; en las cifras que ya son un %, puntos). «Cifras»: los números con ▲/▼ si se separan más de un {UMBRAL_MARCA} %.
+          </span>
+          <span className="mt-1.5 block">Metros/min, carrera rápida (HSR), carga alta (HMLD) y pico, en m/min por jugador de campo; las acciones, por cada 10′ de balón en juego (al pasar, el total y los minutos). Con el ratón sobre una columna, qué es; sobre una celda, su base.</span>
+        </>
+      }
+    >
+      <Segmentos pequeño valor={pestana} onCambia={setPestana} etiqueta="Qué cifras se ven en la tabla" opciones={PESTANAS_TABLA.map((x) => ({ k: x.k, t: x.t }))} />
       {estrecho ? (
         <>
-          <p className="mt-3 text-[11px] text-white/50">
-            Primero, la de «Qué se mira» ({elegida.t}); al lado, dos de «{(PESTANAS_TABLA.find((x) => x.k === pestana) ?? PESTANAS_TABLA[0]).t}». Ordenar por:{" "}
-            <button type="button" onClick={() => ordena("jornada")} className="text-[#C8A96B] underline-offset-2 hover:underline">
-              jornada {flecha("jornada")}
-            </button>{" "}
-            ·{" "}
-            <button type="button" onClick={() => ordena(elegida.k)} className="text-[#C8A96B] underline-offset-2 hover:underline">
-              {enFrase(elegida.t)} {flecha(elegida.k)}
-            </button>
-          </p>
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-white/50">
+            Ordenar
+            <Segmentos
+              pequeño
+              valor={orden.k === "jornada" ? "jornada" : orden.k === elegida.k ? elegida.k : ""}
+              onCambia={ordena}
+              etiqueta="Ordenar por"
+              opciones={[
+                { k: "jornada", t: <>Jornada {flecha("jornada")}</> },
+                { k: elegida.k, t: <>{elegida.t} {flecha(elegida.k)}</> },
+              ]}
+            />
+          </div>
           <ul className="mt-2 space-y-2">
             {filas.map((x) => {
               const esAb = x.f.partido === abierto;
               return (
-                <li key={x.f.partido} className={`rounded-xl border p-2.5 ${esAb ? "border-[#C8A96B]/60 bg-[#C8A96B]/10" : "border-white/10 bg-white/[0.02]"}`}>
+                <li key={x.f.partido} className={`rounded-xl border p-2.5 ${esAb ? "border-[#C8A96B]/70 bg-[#C8A96B]/10" : "border-white/10 bg-white/[0.02]"}`}>
                   <div className="flex items-center justify-between gap-2">
                     <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="min-w-0 truncate text-sm font-semibold text-white hover:underline">
                       {etiqueta(x.f)}
                     </Link>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums text-white">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-semibold tabular-nums text-white">
                       {x.res && <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_RES[x.res] }} />}
                       {marcador(x.f)}
-                      <span className="font-normal text-white/45">{x.casa === true ? "casa" : x.casa === false ? "fuera" : ""}</span>
+                      <span className="font-sans font-normal text-white/45">{x.casa === true ? "casa" : x.casa === false ? "fuera" : ""}</span>
                     </span>
                   </div>
                   <dl className="mt-2 grid grid-cols-3 gap-1.5">
                     {tres.map((m) => {
                       const v = m.val(x);
-                      const b = m.base?.(x);
+                      const r = refDe(m, x.f.partido);
+                      const c = calorDe(m, v, r);
                       return (
-                        <div key={m.k} className="min-w-0 rounded-lg bg-white/[0.04] px-2 py-1.5" title={m.nombres?.(x) ?? undefined}>
-                          <dt className="text-[10px] leading-tight text-white/50">{m.t}</dt>
-                          <dd className="mt-0.5 text-sm font-semibold tabular-nums text-white">
+                        <div key={m.k} className="min-w-0 rounded-lg bg-white/[0.04] px-2 py-1.5" style={calor && c.bg ? { background: c.bg } : undefined} title={tituloCelda(m, x, v, r, c.d)}>
+                          <dt className="truncate text-[10px] leading-tight text-white/55">{m.t}</dt>
+                          <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
                             {conU(m, v)}
-                            {marca(m, v, x.f.partido)}
+                            {!calor && marca(m, v, x.f.partido)}
                           </dd>
-                          {b ? <dd className="text-[10px] tabular-nums text-white/45">{b}</dd> : null}
                         </div>
                       );
                     })}
                   </dl>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <EnlacesPartido f={x.f} />
+                  <div className="mt-2 flex items-center justify-between gap-2">
                     <label className="inline-flex min-h-[32px] items-center gap-1.5 text-[11px] text-white/60">
                       <input type="checkbox" checked={cara.includes(x.f.partido)} onChange={() => alterna(x.f.partido)} className="h-4 w-4 accent-[#C8A96B]" />
                       Cara a cara
                     </label>
+                    <MenuPartido f={x.f} />
                   </div>
                 </li>
               );
@@ -770,42 +881,49 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
         </>
       ) : (
         <div className="relative mt-3">
-          <div ref={caja} onScroll={(e) => mideScroll(e.currentTarget, setScroll)} className="overflow-x-auto rounded-xl border border-white/10">
-            <table className="w-full border-collapse text-xs">
+          {/* Con altura tope, la cabecera queda fija al bajar dentro de la tabla. */}
+          <div ref={caja} onScroll={(e) => mideScroll(e.currentTarget, setScroll)} className="max-h-[70vh] overflow-auto rounded-xl border border-white/10">
+            <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
-                <tr className="border-b border-white/10 text-left align-bottom text-white/60">
-                  <th className="sticky left-0 z-10 bg-[#121820] px-2 py-2 font-medium" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined}>
+                <tr className="text-left align-bottom text-white/60">
+                  <th className="sticky left-0 top-0 z-30 border-b border-white/10 bg-[#121820] px-2 py-2 font-medium" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined}>
                     <button type="button" onClick={() => ordena("jornada")} className="whitespace-nowrap hover:text-white">
                       Jornada {flecha("jornada")}
                     </button>
                   </th>
-                  <th className="px-2 py-2 font-medium">Resultado</th>
+                  <th className="sticky top-0 z-20 border-b border-white/10 bg-[#121820] px-2 py-2 font-medium">Resultado</th>
                   {columnas.map((m) => (
-                    <th key={m.k} className="px-2 py-2 text-right font-medium" title={m.largo}>
+                    <th key={m.k} className="sticky top-0 z-20 border-b border-white/10 bg-[#121820] px-2 py-2 text-right font-medium" title={m.largo}>
                       <button type="button" onClick={() => ordena(m.k)} className="max-w-[9rem] text-right leading-tight hover:text-white">
                         {m.t} {flecha(m.k)}
                       </button>
                     </th>
                   ))}
-                  <th className="px-2 py-2 font-medium">Ver</th>
-                  <th className="px-2 py-2 font-medium">Cara a cara</th>
+                  <th className="sticky top-0 z-20 border-b border-white/10 bg-[#121820] px-2 py-2 text-center font-medium" title="Llevar al cara a cara">
+                    Cara a cara
+                  </th>
+                  <th className="sticky top-0 z-20 border-b border-white/10 bg-[#121820] px-2 py-2">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filas.map((x) => {
                   const esAb = x.f.partido === abierto;
                   const enCara = cara.includes(x.f.partido);
+                  /* La fila abierta, enmarcada en oro arriba y abajo (también sobre el calor). */
+                  const marco = esAb ? `inset 0 2px 0 ${ORO}, inset 0 -2px 0 ${ORO}` : "";
                   return (
-                    <tr key={x.f.partido} className={`border-b border-white/5 ${esAb ? "bg-[#C8A96B]/10" : "hover:bg-white/[0.03]"}`}>
-                      <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2" style={{ boxShadow: [esAb ? `inset 4px 0 0 ${ORO}` : "", scroll.izq ? SOMBRA_FIJA : ""].filter(Boolean).join(", ") || undefined }}>
+                    <tr key={x.f.partido} className={esAb ? "bg-[#C8A96B]/10" : "hover:bg-white/[0.03]"}>
+                      <td className="sticky left-0 z-10 border-b border-white/5 bg-[#121820] px-2 py-1.5" style={{ boxShadow: [esAb ? `inset 4px 0 0 ${ORO}` : "", marco, scroll.izq ? SOMBRA_FIJA : ""].filter(Boolean).join(", ") || undefined }}>
                         <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="whitespace-nowrap font-semibold text-white hover:underline" title="Abrir este partido">
                           {etiqueta(x.f)}
                         </Link>
                         <span className="ml-1.5 text-[10px] text-white/45">{x.casa === true ? "casa" : x.casa === false ? "fuera" : ""}</span>
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="border-b border-white/5 px-2 py-1.5" style={marco ? { boxShadow: marco } : undefined}>
                         {x.res ? (
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold tabular-nums text-white">
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono font-semibold tabular-nums text-white">
                             <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_RES[x.res] }} />
                             {marcador(x.f)}
                           </span>
@@ -815,42 +933,42 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
                       </td>
                       {columnas.map((m) => {
                         const v = m.val(x);
+                        const r = refDe(m, x.f.partido);
+                        const c = calorDe(m, v, r);
                         const b = m.base?.(x);
                         return (
-                          <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-white/85" title={m.nombres?.(x) ?? undefined}>
+                          <td key={m.k} className={`whitespace-nowrap border-b border-white/5 px-2 text-right font-mono tabular-nums ${calor ? "py-1.5 text-[11px] text-white/90" : "py-2 text-white/85"}`} style={{ background: calor ? c.bg : undefined, boxShadow: marco || undefined }} title={tituloCelda(m, x, v, r, c.d)}>
                             {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, v)}
-                            {marca(m, v, x.f.partido)}
-                            {b ? <span className="block text-[10px] text-white/45">{b}</span> : null}
+                            {!calor && marca(m, v, x.f.partido)}
+                            {!calor && b ? <span className="block font-sans text-[10px] text-white/45">{b}</span> : null}
                           </td>
                         );
                       })}
-                      <td className="whitespace-nowrap px-2 py-1.5">
-                        <EnlacesPartido f={x.f} unaLinea />
-                      </td>
-                      <td className="px-2 py-2 text-center">
+                      <td className="border-b border-white/5 px-2 py-1.5 text-center" style={marco ? { boxShadow: marco } : undefined}>
                         <input type="checkbox" checked={enCara} onChange={() => alterna(x.f.partido)} aria-label={`Llevar ${etiqueta(x.f)} al cara a cara`} className="h-4 w-4 accent-[#C8A96B]" />
+                      </td>
+                      <td className="border-b border-white/5 px-1.5 py-1" style={marco ? { boxShadow: marco } : undefined}>
+                        <MenuPartido f={x.f} />
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
               <tfoot>
-                <tr className="border-t border-white/15 font-semibold text-white">
-                  <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined}>
+                <tr className="font-semibold text-white">
+                  <td className="sticky left-0 z-10 border-t border-white/15 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined} title="La media de los otros partidos, sin el abierto">
                     <span className="block whitespace-nowrap">Referencia del abierto</span>
-                    <span className="block text-[10px] font-normal text-white/50">media de los otros (sin él)</span>
                   </td>
-                  <td className="px-2 py-2" />
+                  <td className="border-t border-white/15 px-2 py-2" />
                   {columnas.map((m) => {
                     const r = refDe(m, abierto);
                     return (
-                      <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums" title={r ? `${textoRefEquipo(r)}: de ${fmt(r.min, m.dec)} a ${fmt(r.max, m.dec)}` : undefined}>
+                      <td key={m.k} className="whitespace-nowrap border-t border-white/15 px-2 py-2 text-right font-mono tabular-nums" title={r ? `${textoRefEquipo(r)}: de ${fmt(r.min, m.dec)} a ${fmt(r.max, m.dec)} · n = ${r.n}` : undefined}>
                         {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, r?.media ?? null)}
-                        {r ? <span className="block text-[10px] font-normal text-white/45">n = {r.n}</span> : null}
                       </td>
                     );
                   })}
-                  <td className="px-2 py-2" colSpan={2} />
+                  <td className="border-t border-white/15 px-2 py-2" colSpan={2} />
                 </tr>
               </tfoot>
             </table>
@@ -862,11 +980,21 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
           )}
         </div>
       )}
-      <p className="mt-2 text-[11px] text-white/45">
-        Metros/min, carrera rápida (HSR), carga alta (HMLD) y pico, en m/min por jugador de campo; las acciones, por cada 10′ de balón en juego (debajo, el total y los minutos). Con el ratón sobre una columna, qué es.
-        {scroll.der ? " Desliza la tabla a la derecha para ver el resto." : ""}
-      </p>
-    </section>
+      {calor && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-4 rounded-sm" style={{ background: `${ESTADO.alto}5C` }} /> Por encima de su media
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-4 rounded-sm" style={{ background: `${ESTADO.bajo}5C` }} /> Por debajo
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-4 rounded-sm" style={{ background: `${MEJOR}5C` }} />
+            <span className="inline-block h-3 w-4 rounded-sm" style={{ background: `${PEOR}5C` }} /> Mejor / peor
+          </span>
+        </div>
+      )}
+    </Bloque>
   );
 }
 
@@ -948,65 +1076,77 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
     return { q, cx: xDe(q.a) + k * (R * 1.6), cy: yDe(q.b) };
   });
   const hover = sitio.find((s) => s.q.x.f.partido === sobre);
-  const peor = [...pts].sort((x, y) => x.b - y.b)[0];
+  const porCaida = [...pts].sort((x, y) => x.b - y.b);
+  const peor = porCaida[0];
+  const mejor = porCaida[porCaida.length - 1];
   const tendencia = n < N_FIRME_LLEGADA;
-  /* La conclusión: si se ve relación y en qué sentido, con su base; nunca una causa. */
+  /* La conclusión entera (al ⓘ): si se ve relación y en qué sentido, con su base; nunca una causa. */
   const conclusion = (() => {
     if (n < 3 || r == null || pend == null) return null;
     const base = `correlación ${num(r, 2)}, ${n} partidos${tendencia ? ": tendencia" : ""}`;
     if (Math.abs(r) < R_RELACION) return `Con ${n} partidos no se ve relación entre ${ej.frase} y la caída de los últimos 15′ (${base}).`;
-    return `Con ${ej.mas}, el equipo ${pend > 0 ? "se cae menos" : "se cae más"} en los últimos 15′ (${base}). Es una relación, no una causa: en el mismo partido cambian el rival, el marcador y los cambios.`;
+    return `Con ${ej.mas}, el equipo ${pend > 0 ? "se cae menos" : "se cae más"} en los últimos 15′ (${base}).`;
   })();
+  /* El titular en una línea (rediseño visual): «Más descanso, más caída final». */
+  const corta = r == null || pend == null || n < 3 ? null : Math.abs(r) < R_RELACION ? "Sin relación clara con la caída final" : `${eje === "descanso" ? "Más descanso" : "Más carga antes"}, ${pend > 0 ? "menos" : "más"} caída final`;
   /* Con los días: descanso corto frente al resto, si hay de los dos. */
   const cortos = eje === "descanso" ? pts.filter((q) => q.a < DESCANSO_CORTO) : [];
   const largos = eje === "descanso" ? pts.filter((q) => q.a >= DESCANSO_CORTO) : [];
   const med = (xs: { b: number }[]) => xs.reduce((s, q) => s + q.b, 0) / xs.length;
+  /* Rival corto para el rótulo directo de los puntos clave. */
+  const rivalCorto = (t: string) => (t.length > 13 ? `${t.slice(0, 12)}…` : t);
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-llegada">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h3 id="cp-llegada" className="text-base font-bold text-white">
-            Cómo llegamos a cada partido
-          </h3>
-          <p className="mt-0.5 text-xs text-white/55">
-            Cada punto, un partido, del color de su resultado. A lo ancho, {ej.frase}; a lo alto, la caída del equipo en los últimos 15′ frente a los primeros 15′ (m/min; por debajo de 0, se cae). La raya discontinua, la tendencia de los puntos.
-          </p>
-        </div>
-        {ejes.length > 1 && (
-          <div role="radiogroup" aria-label="Qué traíamos" className="flex flex-wrap gap-1.5">
-            {ejes.map((e) => (
-              <button
-                key={e.k}
-                type="button"
-                role="radio"
-                aria-checked={eje === e.k}
-                onClick={() => setEje(e.k)}
-                className={`min-h-[34px] rounded-full border px-3 text-xs font-medium ${eje === e.k ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
-              >
-                {e.t}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      {conclusion && (
-        <p className="mt-3 text-base font-semibold leading-snug text-white sm:text-lg">
-          {tendencia && <span className="mr-1.5 rounded-full border border-white/20 px-1.5 py-px align-middle text-[11px] font-semibold text-white/70">Tendencia</span>}
-          {conclusion}
-        </p>
-      )}
-      {/* Sólo con al menos MIN_GRUPO partidos a cada lado: un partido solo no es una media. */}
-      {cortos.length >= MIN_GRUPO && largos.length >= MIN_GRUPO && (
-        <p className="mt-1 text-sm text-white/70">
-          Con menos de {DESCANSO_CORTO} días, la caída media fue {conU(my, med(cortos))} ({cortos.length} {cortos.length === 1 ? "partido" : "partidos"}: {cortos.map((q) => `J${q.x.f.jornada}`).join(", ")}); con {DESCANSO_CORTO} o más, {conU(my, med(largos))} ({largos.length}).
-        </p>
-      )}
+    <Bloque
+      titulo="Cómo llegamos a cada partido"
+      frase={
+        corta && r != null ? (
+          <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white sm:text-4xl" title="Correlación (de −1 a 1)">
+              {num(r, 2)}
+            </span>
+            <span>{corta}</span>
+            <Pastilla color={ESTADO.neutro}>{`${tendencia ? "tendencia, " : ""}${n} partidos`}</Pastilla>
+          </span>
+        ) : undefined
+      }
+      accion={
+        ejes.length > 1 ? (
+          <Segmentos
+            pequeño
+            valor={eje}
+            onCambia={setEje}
+            etiqueta="Qué traíamos"
+            opciones={ejes.map((e) => ({ k: e.k, t: e.t }))}
+          />
+        ) : undefined
+      }
+      info={
+        <>
+          {conclusion && <span className="block">{conclusion}</span>}
+          <span className="mt-1.5 block">Es una relación, no una causa: en el mismo partido cambian el rival, el marcador y los cambios. La cifra grande es la correlación (de −1 a 1): cuánto se alinean los puntos; con menos de {N_FIRME_LLEGADA} partidos, tendencia.</span>
+          <span className="mt-1.5 block">
+            Cada punto, un partido, del color de su resultado. A lo ancho, {ej.frase}; a lo alto, la caída del equipo en los últimos 15′ frente a los primeros 15′ (m/min; por debajo de 0, se cae). La raya discontinua, la tendencia de los puntos (la recta que mejor se ajusta). Al pasar por un punto, el rival.
+          </span>
+          {cortos.length >= MIN_GRUPO && largos.length >= MIN_GRUPO && (
+            <span className="mt-1.5 block">
+              Con menos de {DESCANSO_CORTO} días, la caída media fue {conU(my, med(cortos))} ({cortos.length} {cortos.length === 1 ? "partido" : "partidos"}: {cortos.map((q) => `J${q.x.f.jornada}`).join(", ")}); con {DESCANSO_CORTO} o más, {conU(my, med(largos))} ({largos.length}).
+            </span>
+          )}
+          {sinAnterior.length + sinCaida.length > 0 && (
+            <span className="mt-1.5 block">
+              {sinAnterior.length > 0 ? `${sinAnterior.map((x) => `J${x.f.jornada}`).join(", ")} no ${sinAnterior.length === 1 ? "entra" : "entran"}: sin la jornada anterior en el índice (sin GPS no sabemos si hubo otro partido entre medias). ` : ""}
+              {sinCaida.length > 0 ? `${sinCaida.map((x) => `J${x.f.jornada}`).join(", ")}: sin la caída de los últimos 15′.` : ""}
+            </span>
+          )}
+        </>
+      }
+    >
       {n < 3 ? (
-        <p className="mt-4 text-sm text-white/60">Hacen falta al menos 3 partidos con el anterior en el índice.</p>
+        <p className="text-sm text-white/60">Hacen falta al menos 3 partidos con el anterior en el índice.</p>
       ) : (
         <>
-          <div className="relative mt-3">
+          <div className="relative">
             <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" style={estrecho ? { minHeight: 220 } : undefined} role="img" aria-label={`${ej.t} frente a la caída de los últimos 15′, un punto por partido`}>
               {marcasY.map((v, i) => (
                 <g key={`y${i}`}>
@@ -1034,20 +1174,24 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
                 </g>
               )}
               {pend != null && (
-                <line x1={xDe(aLo0)} x2={xDe(aHi0)} y1={yDe(mb + pend * (aLo0 - ma))} y2={yDe(mb + pend * (aHi0 - ma))} stroke={tinta(0.55)} strokeWidth={1.5} strokeDasharray="6 5" />
+                <line x1={xDe(aLo0)} x2={xDe(aHi0)} y1={yDe(mb + pend * (aLo0 - ma))} y2={yDe(mb + pend * (aHi0 - ma))} stroke={tinta(0.55)} strokeWidth={1.5} strokeDasharray="6 5">
+                  <title>{`Tendencia de los puntos (correlación ${num(r, 2)}): una relación, no una causa`}</title>
+                </line>
               )}
               {sitio.map(({ q, cx, cy }) => {
                 const esAb = q.x.f.partido === abierto;
-                const rotula = esAb || q === peor;
-                const borde = cx > W - PD - 30 ? "end" : cx < PI + 30 ? "start" : "middle";
+                /* Rótulo directo en los puntos clave: el abierto, el que más se cayó y (en escritorio) el que mejor aguantó. */
+                const rotula = esAb || q === peor || (!estrecho && q === mejor);
+                const borde = cx > W - PD - 60 ? "end" : cx < PI + 60 ? "start" : "middle";
                 return (
                   <g key={q.x.f.partido} onMouseEnter={() => setSobre(q.x.f.partido)} onMouseLeave={() => setSobre((s) => (s === q.x.f.partido ? null : s))} onClick={() => setSobre(q.x.f.partido)} style={{ cursor: "pointer" }}>
+                    <title>{`${etiqueta(q.x.f)} · ${marcador(q.x.f)} · ${conU(mx, q.a)} · últimos 15′ ${conU(my, q.b)}`}</title>
                     <circle cx={cx} cy={cy} r={R + 10} fill="transparent" />
                     {esAb && <circle cx={cx} cy={cy} r={R + 5} fill="none" stroke={ORO} strokeWidth={3} />}
                     <circle cx={cx} cy={cy} r={R} fill={q.x.res ? COLOR_RES[q.x.res] : tinta(0.6)} stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={2} />
                     {rotula && (
-                      <text x={borde === "end" ? cx + R : borde === "start" ? cx - R : cx} y={cy - R - 7} textAnchor={borde} fontSize={FS} fontWeight={800} fill={tinta(0.9)}>
-                        J{q.x.f.jornada} {conU(my, q.b)}
+                      <text x={borde === "end" ? cx + R : borde === "start" ? cx - R : cx} y={q === mejor && !esAb ? cy + R + 16 : cy - R - 7} textAnchor={borde} fontSize={FS} fontWeight={800} fill={tinta(0.9)}>
+                        J{q.x.f.jornada} {rivalCorto(q.x.f.rival)} {conU(my, q.b)}
                       </text>
                     )}
                   </g>
@@ -1061,30 +1205,16 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
               </div>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/60">
-            {(["G", "E", "P"] as const).map((rr) => (
-              <span key={rr} className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR_RES[rr] }} /> {TEXTO_RES[rr]}
-              </span>
-            ))}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-3 w-3 rounded-full border-2" style={{ borderColor: ORO }} /> El abierto
-            </span>
+          <LeyendaPuntos>
             {pend != null && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Tendencia de los puntos
+                <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Tendencia
               </span>
             )}
-          </div>
-          {sinAnterior.length + sinCaida.length > 0 && (
-            <p className="mt-2 text-[11px] text-white/45">
-              {sinAnterior.length > 0 ? `${sinAnterior.map((x) => `J${x.f.jornada}`).join(", ")} no ${sinAnterior.length === 1 ? "entra" : "entran"}: sin la jornada anterior en el índice (sin GPS no sabemos si hubo otro partido entre medias). ` : ""}
-              {sinCaida.length > 0 ? `${sinCaida.map((x) => `J${x.f.jornada}`).join(", ")}: sin la caída de los últimos 15′.` : ""}
-            </p>
-          )}
+          </LeyendaPuntos>
         </>
       )}
-    </section>
+    </Bloque>
   );
 }
 
@@ -1137,14 +1267,38 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
     .filter((m) => sel.some((x) => m.val(x) != null))
     .slice(0, N_CLAVE);
   const filas = todas ? todasFilas.filter((m) => grupo === "Todo" || m.grupo === grupo) : clave;
+  const jCorta = (x: Partido) => (x.f.jornada ? `J${x.f.jornada}` : etiqueta(x.f));
+  const textoSepara = ({ m, max, min }: (typeof separa)[number]) => `${m.t}: ${etiqueta(max.x.f)} ${conU(m, max.v)} frente a ${etiqueta(min.x.f)} ${conU(m, min.v)}${m.u !== "%" && min.v ? ` (${fmt(((max.v - min.v) / Math.abs(min.v)) * 100)} % más)` : ""}`;
+  const s0 = separa[0];
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-cara">
-      <h3 id="cp-cara" className="text-base font-bold text-white">
-        Cara a cara
-      </h3>
-      <p className="mt-0.5 text-xs text-white/55">De 2 a 4 partidos, cifra a cifra. Elígelos aquí o con la casilla de la tabla.</p>
-      <div className="mt-3 flex flex-wrap gap-1.5">
+    <Bloque
+      titulo="Cara a cara"
+      frase={
+        sel.length < 2 ? (
+          "Elige al menos dos partidos"
+        ) : s0 ? (
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{s0.m.t}:</span>
+            <span className="font-mono tabular-nums">
+              {jCorta(s0.max.x)} {conU(s0.m, s0.max.v)} · {jCorta(s0.min.x)} {conU(s0.m, s0.min.v)}
+            </span>
+            {s0.m.u !== "%" && s0.min.v ? <Delta pct={((s0.max.v - s0.min.v) / Math.abs(s0.min.v)) * 100} /> : <Delta puntos={s0.max.v - s0.min.v} />}
+          </span>
+        ) : (
+          "Ninguna cifra los separa más de un 8 %"
+        )
+      }
+      info={
+        <>
+          <span className="block">De 2 a 4 partidos, cifra a cifra. Elígelos aquí o con la casilla de la tabla (el primero, oro).</span>
+          {separa.length > 0 && <span className="mt-1.5 block">Lo que más los separa (ritmo, juego y presión; más de un 8 %): {separa.map(textoSepara).join("; ")}.</span>}
+          <span className="mt-1.5 block">Las 6 cifras clave: primero las que más los separan, luego las de siempre. Al pasar por el nombre de cada cifra, qué es; por cada valor, su base. El reloj de las fases: minutos de balón en juego en cada fase, dónde se fue el partido.</span>
+        </>
+      }
+    >
+      {/* Los partidos: una fila que se desliza (como los Segmentos), con el color de cada uno. */}
+      <div role="group" aria-label="Partidos del cara a cara" className="flex max-w-full gap-1 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
         {partidos.map((x) => {
           const i = cara.indexOf(x.f.partido);
           const on = i >= 0;
@@ -1154,99 +1308,66 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
               type="button"
               aria-pressed={on}
               onClick={() => alterna(x.f.partido)}
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs ${on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/55 hover:border-white/25"}`}
+              title={etiqueta(x.f)}
+              className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-2 text-[11px] ${on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/50 hover:text-white"}`}
             >
               {on && <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SERIE[i] }} />}
-              J{x.f.jornada ?? "?"} {x.f.rival}
+              <span className="font-mono">J{x.f.jornada ?? "?"}</span> {x.f.rival}
             </button>
           );
         })}
       </div>
-      {sel.length < 2 ? (
-        <p className="mt-4 text-sm text-white/60">Elige al menos dos partidos.</p>
-      ) : (
+      {sel.length >= 2 && (
         <>
-          <div className={`mt-4 grid gap-2 ${sel.length === 2 ? "sm:grid-cols-2" : sel.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"}`}>
+          <div className={`mt-3 grid gap-2 ${sel.length === 2 ? "sm:grid-cols-2" : sel.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"}`}>
             {sel.map((x, i) => (
-              <div key={x.f.partido} className="rounded-xl border border-white/10 bg-white/[0.02] p-3" style={{ borderTop: `4px solid ${SERIE[i]}` }}>
-                <p className="text-sm font-bold text-white">{etiqueta(x.f)}</p>
-                <p className="mt-0.5 text-xs text-white/60">
-                  {x.res ? (
-                    <span className="font-semibold" style={{ color: COLOR_RES[x.res] }}>
-                      {TEXTO_RES[x.res]} {marcador(x.f)}
+              <div
+                key={x.f.partido}
+                className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-2.5"
+                style={{ borderLeft: `4px solid ${SERIE[i]}` }}
+                title={`${fmt(x.c.n)} de campo con GPS · ${fmt(x.c.enJuegoMin)}′ en juego${x.c.opta?.xg != null ? ` · goles esperados (xG) ${fmt(x.c.opta.xg, 2)}-${fmt(x.c.opta.xga, 2)}` : ""}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-white">{etiqueta(x.f)}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-white/55">
+                    {x.res ? <Pastilla color={COLOR_RES[x.res]}>{`${TEXTO_RES[x.res]} ${marcador(x.f)}`}</Pastilla> : <span className="font-mono">{marcador(x.f)}</span>}
+                    <span>
+                      {x.casa === true ? "en casa" : x.casa === false ? "fuera" : ""} · {x.f.fecha?.slice(8, 10)}/{x.f.fecha?.slice(5, 7)}
                     </span>
-                  ) : (
-                    marcador(x.f)
-                  )}{" "}
-                  · {x.casa === true ? "en casa" : x.casa === false ? "fuera" : ""} · {x.f.fecha?.slice(8, 10)}/{x.f.fecha?.slice(5, 7)}
-                </p>
-                <p className="mt-1 text-xs text-white/55">
-                  {fmt(x.c.n)} de campo con GPS · {fmt(x.c.enJuegoMin)}′ en juego{x.c.opta?.xg != null ? ` · goles esperados (xG) ${fmt(x.c.opta.xg, 2)}-${fmt(x.c.opta.xga, 2)}` : ""}
-                </p>
-                <EnlacesPartido f={x.f} className="mt-2" />
+                  </p>
+                </div>
+                <MenuPartido f={x.f} />
               </div>
             ))}
           </div>
 
-          {separa.length > 0 && (
-            <div className="mt-4 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#C8A96B]">Lo que más los separa</p>
-              <ul className="mt-1.5 space-y-1 text-sm text-white/85">
-                {separa.map(({ m, max, min }) => (
-                  <li key={m.k}>
-                    <b className="text-white">{m.t}</b>: {etiqueta(max.x.f)} {conU(m, max.v)} frente a {etiqueta(min.x.f)} {conU(m, min.v)}
-                    {m.u !== "%" && min.v ? ` (${fmt(((max.v - min.v) / Math.abs(min.v)) * 100)} % más)` : ""}.
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {todas && (
-          <div className="mt-4 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Qué cifras">
-            {(["Todo", ...GRUPOS.filter((g) => todasFilas.some((m) => m.grupo === g))] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                role="radio"
-                aria-checked={grupo === g}
-                onClick={() => setGrupo(g)}
-                className={`min-h-[32px] rounded-full border px-3 text-xs ${grupo === g ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
-              >
-                {g}
-              </button>
-            ))}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">{todas ? `Todas las cifras (${todasFilas.length})` : `Las ${filas.length} cifras clave`}</p>
+            {todas && <Segmentos pequeño valor={grupo} onCambia={setGrupo} etiqueta="Qué cifras" opciones={(["Todo", ...GRUPOS.filter((g) => todasFilas.some((m) => m.grupo === g))] as (Grupo | "Todo")[]).map((g) => ({ k: g, t: g }))} />}
           </div>
-          )}
-          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">{todas ? `Todas las cifras (${todasFilas.length})` : `Las ${filas.length} cifras clave`}</p>
-          <div className="mt-2 space-y-3">
+          <div className="mt-2 space-y-2.5">
             {filas.map((m) => {
               const vs = sel.map((x) => m.val(x));
               const max = Math.max(...vs.map((v) => Math.abs(v ?? 0)), 0.0001);
               const nums = vs.filter((v): v is number => v != null);
               const top = nums.length ? Math.max(...nums) : null;
               return (
-                <div key={m.k} className="grid gap-1.5 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-center">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white">{m.t}</p>
-                    {/* 16/12/2026 (jueces): el texto entero, en dos líneas si hace falta (antes, cortado). */}
-                    <p className="text-[11px] leading-snug text-white/45">{m.largo}</p>
-                  </div>
+                <div key={m.k} className="grid gap-1 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
+                  <p className="min-w-0 truncate text-sm font-semibold text-white" title={m.largo}>
+                    {m.t}
+                  </p>
                   <div className="space-y-1">
                     {sel.map((x, i) => {
                       const v = vs[i];
                       const anchura = v == null ? 0 : Math.max(2, (Math.abs(v) / max) * 100);
                       const b = v == null ? null : baseBarra(m, x);
                       return (
-                        <div key={x.f.partido} className="flex items-center gap-2">
-                          <span className="w-12 shrink-0 text-right text-[11px] text-white/50">J{x.f.jornada ?? "?"}</span>
-                          <div className="relative h-4 min-w-0 flex-1 rounded-sm bg-white/[0.05]">
+                        <div key={x.f.partido} className="flex items-center gap-2" title={`${etiqueta(x.f)}: ${conU(m, v)}${b ? ` · ${b}` : ""}`}>
+                          <span className="w-10 shrink-0 text-right font-mono text-[11px] text-white/50">J{x.f.jornada ?? "?"}</span>
+                          <div className="relative h-3.5 min-w-0 flex-1 rounded-sm bg-white/[0.05]">
                             {v != null && <div className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${anchura}%`, background: SERIE[i], opacity: v < 0 ? 0.55 : 1 }} />}
                           </div>
-                          <span className={`w-28 shrink-0 text-right text-xs tabular-nums leading-tight sm:w-36 ${v != null && v === top && sel.length > 1 ? "font-bold text-white" : "text-white/75"}`}>
-                            {conU(m, v)}
-                            {b ? <span className="block text-[10px] font-normal text-white/45">{b}</span> : null}
-                          </span>
+                          <span className={`w-24 shrink-0 text-right font-mono text-xs tabular-nums sm:w-28 ${v != null && v === top && sel.length > 1 ? "font-bold text-white" : "text-white/75"}`}>{conU(m, v)}</span>
                         </div>
                       );
                     })}
@@ -1263,21 +1384,22 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
                 setGrupo("Todo");
               }}
               aria-expanded={todas}
-              className="mt-3 inline-flex min-h-[34px] items-center rounded-full border border-[#C8A96B]/50 px-3 text-xs font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10"
+              className="mt-3 inline-flex min-h-[32px] items-center rounded-[10px] border border-white/10 px-3 text-[11px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white"
             >
               {todas ? "Ver sólo las clave ▴" : `Ver todas las cifras (${todasFilas.length}) ▾`}
             </button>
           )}
 
           <div className="mt-5">
-            <p className="text-sm font-semibold text-white">El reloj de las fases</p>
-            <p className="text-[11px] text-white/45">Minutos de balón en juego en cada fase: dónde se fue el partido.</p>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45" title="Minutos de balón en juego en cada fase: dónde se fue el partido">
+              El reloj de las fases
+            </p>
             <div className="mt-2 space-y-1.5">
               {sel.map((x) => {
                 const tot = FASES.reduce((a, f) => a + (x.c.fases[f.k] ?? 0), 0);
                 return (
                   <div key={x.f.partido} className="flex items-center gap-2">
-                    <span className="w-12 shrink-0 text-right text-[11px] text-white/50">J{x.f.jornada ?? "?"}</span>
+                    <span className="w-10 shrink-0 text-right font-mono text-[11px] text-white/50">J{x.f.jornada ?? "?"}</span>
                     <div className="flex h-6 min-w-0 flex-1 overflow-hidden rounded-sm">
                       {FASES.map((f) => {
                         const v = x.c.fases[f.k] ?? 0;
@@ -1288,7 +1410,7 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
                         ) : null;
                       })}
                     </div>
-                    <span className="w-12 shrink-0 text-right text-xs tabular-nums text-white/70">{fmt(tot)}′</span>
+                    <span className="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-white/70">{fmt(tot)}′</span>
                   </div>
                 );
               })}
@@ -1304,7 +1426,7 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
           </div>
         </>
       )}
-    </section>
+    </Bloque>
   );
 }
 
@@ -1367,21 +1489,22 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
   const tend = Boolean(ga && gb && (ga.xs.length < GRUPO_FIRME || gb.xs.length < GRUPO_FIRME));
   const baseGrupos = ga && gb ? `${ga.xs.length} y ${gb.xs.length} partidos` : "";
 
-  /* El titular (16/12/2026, cuarta ronda): primero lo que sí separa, con su base y «tendencia»; luego lo físico que no, con cuánto se apartan. */
+  /* Lo que separa (primero lo físico) y lo físico que no. */
+  const si = firmes && ga && gb ? filas.filter((m) => sepK.has(m.k)).sort((x, y) => Number(FISICAS.some((f) => f.k === y.k)) - Number(FISICAS.some((f) => f.k === x.k))).map((m) => ({ m, a: estDe(m, ga.xs)!, b: estDe(m, gb.xs)! })) : [];
+  const noFis =
+    firmes && ga && gb
+      ? FISICAS.map((x) => {
+          const m = met(x.k);
+          const a = estDe(m, ga.xs);
+          const b = estDe(m, gb.xs);
+          return a && b && !sepK.has(m.k) ? { ...x, m, dif: difMedias(m, a, b) } : null;
+        }).filter((x): x is NonNullable<typeof x> => Boolean(x))
+      : [];
+  /* El titular entero (al ⓘ, 16/12/2026, cuarta ronda): primero lo que sí separa, con su base y «tendencia»; luego lo físico que no, con cuánto se apartan. */
   const titular = (() => {
     if (!firmes || !ga || !gb) return null;
     const ta = ga.t.toLowerCase();
     const tb = gb.t.toLowerCase();
-    const si = filas
-      .filter((m) => sepK.has(m.k))
-      .sort((x, y) => Number(FISICAS.some((f) => f.k === y.k)) - Number(FISICAS.some((f) => f.k === x.k)))
-      .map((m) => ({ m, a: estDe(m, ga.xs)!, b: estDe(m, gb.xs)! }));
-    const noFis = FISICAS.map((x) => {
-      const m = met(x.k);
-      const a = estDe(m, ga.xs);
-      const b = estDe(m, gb.xs);
-      return a && b && !sepK.has(m.k) ? { ...x, m, dif: difMedias(m, a, b) } : null;
-    }).filter((x): x is NonNullable<typeof x> => Boolean(x));
     const partes: string[] = [];
     if (si.length)
       partes.push(
@@ -1400,45 +1523,49 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
     if (!si.length) partes.push(noFis.length ? "ninguna otra cifra los separa con claridad" : `Ninguna cifra separa ${ta} y ${tb} con claridad (${baseGrupos})`);
     return `${partes.join(si.length ? ". " : "; ")}.`;
   })();
+  /* El titular en una línea (rediseño visual): «Separan posesión y xG; el ritmo, no». */
+  const lista = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+  const corta =
+    firmes && ga && gb
+      ? si.length
+        ? `${si.length === 1 ? "Separa" : "Separan"} ${lista(si.slice(0, 2).map((o) => enFrase(o.m.t)))}${noFis.length ? `; ${noFis[0].t.replace(/ \(.*\)$/, "")}, no` : ""}`
+        : `Nada separa ${ga.t.toLowerCase()} y ${gb.t.toLowerCase()} con claridad`
+      : null;
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-grupos">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h3 id="cp-grupos" className="text-base font-bold text-white">
-            Qué cambia según el resultado y el campo
-          </h3>
-          <p className="mt-0.5 text-xs text-white/55">
+    <Bloque
+      titulo={eje === "resultado" ? "Qué cambia según el resultado" : "Qué cambia en casa y fuera"}
+      frase={
+        corta ? (
+          <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span>{corta}</span>
+            <Pastilla color={ESTADO.neutro}>{`${tend ? "tendencia, " : ""}${baseGrupos}`}</Pastilla>
+          </span>
+        ) : undefined
+      }
+      accion={
+        <Segmentos
+          pequeño
+          valor={eje}
+          onCambia={setEje}
+          etiqueta="Agrupar por"
+          opciones={[
+            { k: "resultado", t: "Resultado" },
+            { k: "campo", t: "Casa o fuera" },
+          ]}
+        />
+      }
+      info={
+        <>
+          {titular && <span className="block">{titular} Es una relación, no una causa.</span>}
+          <span className="mt-1.5 block">
             Cada grupo, su media y su rango (del más bajo al más alto): con {MIN_GRUPO}-5 partidos por grupo no se dan diferencias en %. «Separa»: la mitad central de un grupo no se cruza con la del otro y sus medias se apartan un {SEPARA_MIN} % o más ({SEPARA_MIN} puntos si la cifra ya es un %); criterio de partida, ajustable. Con menos de {GRUPO_FIRME} partidos por grupo, lo que separa es tendencia; con menos de {MIN_GRUPO}, la columna se atenúa.
-          </p>
-        </div>
-        <div role="radiogroup" aria-label="Agrupar por" className="flex gap-1.5">
-          {(
-            [
-              ["resultado", "Por resultado"],
-              ["campo", "Casa o fuera"],
-            ] as const
-          ).map(([k, t]) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={eje === k}
-              onClick={() => setEje(k)}
-              className={`min-h-[34px] rounded-full border px-3 text-xs font-medium ${eje === k ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
-      {titular && (
-        <p className="mt-3 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm font-medium text-white">
-          {titular} <span className="font-normal text-white/60">Es una relación, no una causa.</span>
-        </p>
-      )}
-      <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
-        <table className="w-full min-w-[620px] border-collapse text-xs">
+          </span>
+        </>
+      }
+    >
+      <div className="overflow-x-auto rounded-xl border border-white/10">
+        <table className="w-full min-w-[560px] border-collapse text-xs">
           <thead>
             <tr className="border-b border-white/10 text-left text-white/60">
               <th className="sticky left-0 z-10 bg-[#121820] px-3 py-2 font-medium">Cifra</th>
@@ -1458,26 +1585,27 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
               const todos = estDe(m, partidos);
               const sep = sepK.has(m.k);
               return (
-                <tr key={m.k} className="border-b border-white/5">
-                  <td className="sticky left-0 z-10 bg-[#121820] px-3 py-2 text-white/85" title={m.largo}>
-                    {m.t}
-                    {sep && (
-                      <span className="ml-1.5 inline-block whitespace-nowrap rounded-full border border-[#C8A96B]/50 px-1.5 text-[10px] font-semibold text-[#C8A96B]" title={`La mitad central de ${ga?.t.toLowerCase()} y la de ${gb?.t.toLowerCase()} no se cruzan y sus medias se apartan un ${SEPARA_MIN} % o más (${baseGrupos})`}>
-                        separa{tend ? ` · tendencia, ${baseGrupos.replace(" partidos", "")}` : ""}
-                      </span>
-                    )}
+                <tr key={m.k} className={`border-b border-white/5 ${sep ? "bg-[#C8A96B]/[0.07]" : ""}`}>
+                  <td className="sticky left-0 z-10 bg-[#121820] px-3 py-1.5 text-white/85" title={m.largo}>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {m.t}
+                      {sep && (
+                        <Pastilla color={ORO} titulo={`La mitad central de ${ga?.t.toLowerCase()} y la de ${gb?.t.toLowerCase()} no se cruzan y sus medias se apartan un ${SEPARA_MIN} % o más (${baseGrupos})`}>
+                          {tend ? "separa · tendencia" : "separa"}
+                        </Pastilla>
+                      )}
+                    </span>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-white/70">
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums text-white/70" title={todos ? `De ${conU(m, todos.min)} a ${conU(m, todos.max)}` : undefined}>
                     {conU(m, todos?.media ?? null)}
-                    {todos ? <span className="block text-[10px] text-white/40">{rango(m, todos.min, todos.max)}</span> : null}
                   </td>
                   {cols.map((c) => {
                     const e = estDe(m, c.xs);
                     const tenue = c.xs.length < MIN_GRUPO;
                     return (
-                      <td key={c.k} className={`px-3 py-2 text-right tabular-nums ${tenue ? "text-white/40" : "text-white"}`} title={e ? `${c.t}: media ${conU(m, e.media)}, de ${conU(m, e.min)} a ${conU(m, e.max)}; mitad central ${conU(m, e.p25)} a ${conU(m, e.p75)} (${e.n} partidos)` : undefined}>
+                      <td key={c.k} className={`px-3 py-1.5 text-right font-mono tabular-nums ${tenue ? "text-white/40" : "text-white"}`} title={e ? `${c.t}: media ${conU(m, e.media)}, de ${conU(m, e.min)} a ${conU(m, e.max)}; mitad central ${conU(m, e.p25)} a ${conU(m, e.p75)} (${e.n} partidos)${tenue ? " · tendencia" : ""}` : undefined}>
                         {conU(m, e?.media ?? null)}
-                        {e ? <span className="block text-[10px] text-white/45">{tenue ? "tendencia" : rango(m, e.min, e.max)}</span> : null}
+                        {e ? <span className="block font-sans text-[10px] text-white/45">{tenue ? "tendencia" : rango(m, e.min, e.max)}</span> : null}
                       </td>
                     );
                   })}
@@ -1487,6 +1615,6 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </Bloque>
   );
 }

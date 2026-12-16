@@ -10,6 +10,10 @@
 @source "../lib";
 @source "../hooks";
 @source "../context";
+/* 16/12/2026: las cifras «tecnológicas» (font-mono) en Geist Mono, la que ya carga app/layout.tsx. */
+@theme inline {
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 
 /* Las barras de la pizarra solo pueden flotar sobre el césped si hay sitio de
    verdad. La paleta mide unos 400 px de alto, así que no basta con mirar el
