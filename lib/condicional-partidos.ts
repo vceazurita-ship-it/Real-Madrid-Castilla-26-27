@@ -18,8 +18,42 @@
  */
 import { deCampo, mediaEquipo, type ClaveMomento, type PartidoCondicional } from "@/lib/condicional";
 
-/* 2 (16/12/2026, jueces): FC media sólo con pulsómetro válido, y cuántos lo tienen (catapult.nFc / nFcValida). */
-export const VERSION_COMPARATIVA = 2;
+/* 2 (16/12/2026, jueces): FC media sólo con pulsómetro válido, y cuántos lo tienen (catapult.nFc / nFcValida).
+   3 (16/12/2026, jueces: «Plantilla del lunes», «Su temporada», fatiga por tramos): una fila por jugador de campo. */
+export const VERSION_COMPARATIVA = 3;
+
+/**
+ * Un jugador de campo en un partido (v3), para su temporada y su referencia sin bajarse los partidos.
+ * min: minutos con GPS; minOpta: los que jugó según Opta. Por minuto = sus metros entre sus minutos.
+ * Picos: la mejor ventana de 1, 3 y 5 minutos (m/min y m/min a alta intensidad).
+ * tramos: m/min y HSR/min de cada cuarto de hora (0-15, 15-30, 30-45+, 45-60, 60-75, 75-90+); null si estuvo menos de 5′.
+ */
+export type JugadorResumen = {
+  id: string;
+  nombre: string;
+  puesto: string | null;
+  min: number;
+  minOpta: number | null;
+  m: number;
+  mMin: number;
+  hsr: number;
+  hsrMin: number;
+  hmldMin: number;
+  sprints: number;
+  accDec: number;
+  vmax: number | null;
+  pico: { m1: number | null; m3: number | null; m5: number | null; ai1: number | null; ai3: number | null; ai5: number | null; minuto: number | null; parte: number | null };
+  tramos: ({ mMin: number; hsrMin: number; min: number } | null)[];
+};
+/** Los seis cuartos de hora del partido: [parte, desde, hasta) en minutos del partido (la 2.ª parte cuenta desde el 45). */
+export const TRAMOS_15: [number, number, number, string][] = [
+  [1, 0, 15, "0-15′"],
+  [1, 15, 30, "15-30′"],
+  [1, 30, 999, "30-45′+"],
+  [2, 0, 60, "45-60′"],
+  [2, 60, 75, "60-75′"],
+  [2, 75, 999, "75-90′+"],
+];
 
 /*
 | FC MEDIA CREÍBLE (16/12/2026, jueces: «95 lpm de media en un partido no es creíble»).
@@ -75,6 +109,8 @@ export type ResumenComparativa = {
   /** Cifras oficiales de Catapult (Excel de los preparadores), jugadores de campo. */
   catapult: { n: number; min: number; mMin: number; plMin: number; hsr21Min: number; sprint24Min: number; acc10: number; dec10: number; fcMedia: number | null; fcMaxPct: number | null; /** Con pulsómetro (FC > 0) y, de ellos, con FC creíble (≥ FC_VALIDA); v2. */ nFc?: number; nFcValida?: number } | null;
   opta: ContextoOpta | null;
+  /** v3: los jugadores de campo con GPS fiable. */
+  jugadores?: JugadorResumen[];
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -177,6 +213,35 @@ export function resumenComparativa(p: PartidoCondicional & { catapultOficial?: R
     };
   }
 
+  /* v3: cada jugador de campo, con sus picos y sus cuartos de hora. */
+  const jugadores: JugadorResumen[] = campo.map((j) => {
+    const t = j.momentos!.total;
+    const tramos = TRAMOS_15.map(([parte, desde, hasta]) => {
+      const xs = (j.porMinuto ?? []).filter((f) => f[0] === parte && f[1] >= desde && f[1] < hasta);
+      const s = xs.reduce((a, f) => a + (f[6] ?? 60), 0);
+      if (s < 300) return null;
+      return { mMin: r1((xs.reduce((a, f) => a + f[2], 0) / s) * 60), hsrMin: r1((xs.reduce((a, f) => a + f[3], 0) / s) * 60), min: r1(s / 60) };
+    });
+    const pk = j.picos;
+    return {
+      id: j.playerId,
+      nombre: j.nombre,
+      puesto: j.puesto ?? null,
+      min: r1(t.min),
+      minOpta: j.minOpta ?? null,
+      m: Math.round(t.m),
+      mMin: r1(t.mMin),
+      hsr: Math.round(t.hsr),
+      hsrMin: r1(t.hsrMin),
+      hmldMin: r1(t.hmldMin ?? 0),
+      sprints: t.sprints,
+      accDec: t.acc + t.dec,
+      vmax: t.vmax ? r1(t.vmax) : null,
+      pico: { m1: pk?.m1 ?? null, m3: pk?.m3 ?? null, m5: pk?.m5 ?? null, ai1: pk?.ai1 ?? null, ai3: pk?.ai3 ?? null, ai5: pk?.ai5 ?? null, minuto: pk?.donde?.minuto ?? null, parte: pk?.donde?.parte ?? null },
+      tramos,
+    };
+  });
+
   return {
     v: VERSION_COMPARATIVA,
     n: campo.length,
@@ -201,6 +266,7 @@ export function resumenComparativa(p: PartidoCondicional & { catapultOficial?: R
     acciones,
     catapult,
     opta,
+    jugadores,
   };
 }
 

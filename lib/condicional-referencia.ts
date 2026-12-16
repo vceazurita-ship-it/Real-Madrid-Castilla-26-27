@@ -1,0 +1,226 @@
+/**
+ * LA REFERENCIA ÚNICA DEL CONDICIONAL (16/12/2026).
+ *
+ * Los jueces: «el mismo ritmo sale +6 % en Equipo (media de 14), +5 % en Partidos
+ * (media de 15 con este dentro) y +3 % en el Post (10 jornadas): un preparador que
+ * enseñe dos pestañas pierde la credibilidad del dato».
+ *
+ * Desde hoy TODAS las pestañas comparan con lo mismo, y lo escriben igual:
+ *   · Equipo: la media de los OTROS partidos con GPS (el abierto nunca entra en su
+ *     propia referencia), cada partido pesa lo mismo. Con su n, su rango (mín-máx)
+ *     y su banda normal (percentiles 25-75).
+ *   · Jugador: la media de SUS otros partidos de 45′ o más con GPS fiable (las
+ *     entradas de 15′ inflan el m/min y no son la referencia de un titular).
+ *
+ * Sale sólo del índice (fila.comparativa, lib/condicional-partidos.ts): nada de
+ * bajarse los partidos enteros.
+ */
+import type { FilaIndice } from "@/lib/condicional";
+import type { JugadorResumen, ResumenComparativa } from "@/lib/condicional-partidos";
+
+/** Un jugador entra en su propia referencia con 45′ o más en el partido. */
+export const MIN_REF_JUGADOR = 45;
+/** Con menos partidos que esto, la referencia es «tendencia». */
+export const MIN_REF_PARTIDOS = 3;
+
+type FilaC = FilaIndice & { comparativa?: ResumenComparativa };
+
+export type Referencia = {
+  /** Media de los otros partidos (cada uno pesa lo mismo). */
+  media: number;
+  n: number;
+  min: number;
+  max: number;
+  p25: number;
+  p75: number;
+  /** Jornadas que entran (J5, J7…), para escribirlo si hace falta. */
+  jornadas: (number | null)[];
+  tendencia: boolean;
+};
+
+const cuantil = (xs: number[], q: number) => {
+  const v = [...xs].sort((a, b) => a - b);
+  if (!v.length) return NaN;
+  const i = (v.length - 1) * q;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  return v[lo] + (v[hi] - v[lo]) * (i - lo);
+};
+
+function referenciaDe(valores: { v: number | null | undefined; j: number | null }[]): Referencia | null {
+  const ok = valores.filter((x): x is { v: number; j: number | null } => x.v != null && Number.isFinite(x.v));
+  if (!ok.length) return null;
+  const vs = ok.map((x) => x.v);
+  return {
+    media: vs.reduce((a, b) => a + b, 0) / vs.length,
+    n: vs.length,
+    min: Math.min(...vs),
+    max: Math.max(...vs),
+    p25: cuantil(vs, 0.25),
+    p75: cuantil(vs, 0.75),
+    jornadas: ok.map((x) => x.j),
+    tendencia: vs.length < MIN_REF_PARTIDOS,
+  };
+}
+
+/** Las filas del índice con resumen, sin el partido abierto. */
+export const otrosConResumen = (todos: FilaIndice[], partido: string) => (todos as FilaC[]).filter((f) => f.partido !== partido && f.comparativa);
+
+/** La referencia del EQUIPO para una cifra del resumen: los otros partidos con GPS. */
+export function refEquipo(todos: FilaIndice[], partido: string, val: (c: ResumenComparativa) => number | null | undefined): Referencia | null {
+  return referenciaDe(otrosConResumen(todos, partido).map((f) => ({ v: val(f.comparativa!), j: f.jornada ?? null })));
+}
+
+/** Cómo se escribe la referencia del equipo, siempre igual. */
+export const textoRefEquipo = (r: Referencia | null) => (r ? `frente a la media de los otros ${r.n} ${r.n === 1 ? "partido" : "partidos"} con GPS${r.tendencia ? " (tendencia)" : ""}` : "");
+
+/** % de diferencia frente a la referencia (null si no hay). */
+export const difPct = (v: number | null | undefined, r: Referencia | null) => (v == null || !r || !r.media ? null : ((v - r.media) / Math.abs(r.media)) * 100);
+
+/** Un jugador en cada partido del índice (incluido el abierto), en orden de fecha. */
+export function serieJugador(todos: FilaIndice[], id: string): { fila: FilaIndice; j: JugadorResumen }[] {
+  return (todos as FilaC[])
+    .filter((f) => f.comparativa?.jugadores?.some((x) => x.id === id))
+    .map((f) => ({ fila: f as FilaIndice, j: f.comparativa!.jugadores!.find((x) => x.id === id)! }))
+    .sort((a, b) => String(a.fila.fecha).localeCompare(String(b.fila.fecha)));
+}
+
+/** La referencia de un JUGADOR para una cifra: sus otros partidos de 45′ o más. */
+export function refJugador(todos: FilaIndice[], partido: string, id: string, val: (j: JugadorResumen) => number | null | undefined, minimo = MIN_REF_JUGADOR): Referencia | null {
+  return referenciaDe(
+    serieJugador(todos, id)
+      .filter((x) => x.fila.partido !== partido && x.j.min >= minimo)
+      .map((x) => ({ v: val(x.j), j: x.fila.jornada ?? null })),
+  );
+}
+
+/** Su máximo de la temporada (todos sus partidos, también el abierto) y en qué jornada. */
+export function maxJugador(todos: FilaIndice[], id: string, val: (j: JugadorResumen) => number | null | undefined): { v: number; jornada: number | null; partido: string } | null {
+  let mejor: { v: number; jornada: number | null; partido: string } | null = null;
+  for (const x of serieJugador(todos, id)) {
+    const v = val(x.j);
+    if (v != null && (!mejor || v > mejor.v)) mejor = { v, jornada: x.fila.jornada ?? null, partido: x.fila.partido };
+  }
+  return mejor;
+}
+
+export const textoRefJugador = (r: Referencia | null) => (r ? `frente a sus otros ${r.n} ${r.n === 1 ? "partido" : "partidos"} de ${MIN_REF_JUGADOR}′ o más${r.tendencia ? " (tendencia)" : ""}` : "");
+
+/*
+| EL SEMÁFORO DEL LUNES (16/12/2026, jueces: «quién llega justo o sobrado y qué
+| hace en MD+1 y MD+2»). Criterio de partida del área, a la vista en la pantalla y
+| ajustable aquí: la carga del partido (metros y HSR totales) frente a SU media de
+| partidos de 45′ o más.
+|   · Jugó menos de 45′            → compensatorio en MD+1 (le falta carga).
+|   · Metros u HSR > 120 % de lo suyo → sobrecargado: MD+1 recuperación, MD+2 sin alta intensidad.
+|   · Metros y HSR entre 80 y 120 %   → en su nivel: MD+1 recuperación, MD+2 normal.
+|   · Metros u HSR < 80 % (jugó 45′+) → le faltó: MD+1 recuperación, MD+2 con alta intensidad.
+| Sin referencia propia (menos de 1 partido de 45′), sólo por minutos.
+*/
+export const SEMAFORO = { alto: 120, bajo: 80 } as const;
+export type Estado = "compensa" | "sobre" | "nivel" | "falta" | "sinRef";
+export type Decision = { estado: Estado; pctM: number | null; pctHsr: number | null; md1: string; md2: string; ref: Referencia | null };
+
+export function decisionLunes(todos: FilaIndice[], partido: string, j: JugadorResumen): Decision {
+  const refM = refJugador(todos, partido, j.id, (x) => x.m);
+  const refH = refJugador(todos, partido, j.id, (x) => x.hsr);
+  const pctM = refM?.media ? (j.m / refM.media) * 100 : null;
+  const pctHsr = refH?.media ? (j.hsr / refH.media) * 100 : null;
+  if (j.min < MIN_REF_JUGADOR) return { estado: "compensa", pctM, pctHsr, md1: "Compensatorio", md2: "Normal", ref: refM };
+  if (pctM == null || pctHsr == null) return { estado: "sinRef", pctM, pctHsr, md1: "Recuperación", md2: "Normal (sin referencia propia)", ref: refM };
+  if (pctM > SEMAFORO.alto || pctHsr > SEMAFORO.alto) return { estado: "sobre", pctM, pctHsr, md1: "Recuperación", md2: "Sin alta intensidad", ref: refM };
+  if (pctM < SEMAFORO.bajo || pctHsr < SEMAFORO.bajo) return { estado: "falta", pctM, pctHsr, md1: "Recuperación", md2: "Con alta intensidad", ref: refM };
+  return { estado: "nivel", pctM, pctHsr, md1: "Recuperación", md2: "Normal", ref: refM };
+}
+
+export const TEXTO_ESTADO: Record<Estado, string> = {
+  compensa: "Le falta partido",
+  sobre: "Por encima de lo suyo",
+  nivel: "En su nivel",
+  falta: "Por debajo de lo suyo",
+  sinRef: "Sin referencia propia",
+};
+
+/*
+| LO QUE LE FALTA A QUIEN JUGÓ MENOS DE 45′ (16/12/2026, jueces: «dar también los
+| sprints y las aceleraciones + frenadas que les faltan»; «quitar o avisar a quien
+| juega menos de 15′»). Frente a la mediana de los de SU línea que jugaron el
+| partido entero (MIN_ENTERO′ o más) en ESTE partido; si no hay ninguno de su
+| línea, la de todos los de partido entero (y se dice). Con menos de
+| MIN_COMPENSA_AVISO minutos, la cifra es orientativa: le falta casi todo el partido.
+| Criterio de partida del área, ajustable aquí. Lo usan la Plantilla del lunes,
+| la vista Jugador y «Qué miro el lunes» (una sola cuenta).
+*/
+export const MIN_ENTERO = 85;
+export const MIN_COMPENSA_AVISO = 15;
+export type Falta = { hsr: number; sprints: number; accDec: number; ref: { hsr: number; sprints: number; accDec: number }; n: number; deSuLinea: boolean; orientativa: boolean };
+export function faltaCompensa(js: JugadorResumen[], j: JugadorResumen): Falta | null {
+  if (j.min >= MIN_REF_JUGADOR) return null;
+  const enteros = js.filter((x) => x.min >= MIN_ENTERO);
+  const suyos = enteros.filter((x) => x.puesto && x.puesto === j.puesto);
+  const base = suyos.length ? suyos : enteros;
+  if (!base.length) return null;
+  const med = (f: (x: JugadorResumen) => number) => cuantil(base.map(f), 0.5);
+  const ref = { hsr: med((x) => x.hsr), sprints: med((x) => x.sprints), accDec: med((x) => x.accDec) };
+  return {
+    hsr: Math.max(0, ref.hsr - j.hsr),
+    sprints: Math.max(0, Math.round(ref.sprints - j.sprints)),
+    accDec: Math.max(0, Math.round(ref.accDec - j.accDec)),
+    ref,
+    n: base.length,
+    deSuLinea: suyos.length > 0,
+    orientativa: j.min < MIN_COMPENSA_AVISO,
+  };
+}
+
+/*
+| LA REFERENCIA DE SU PUESTO EN LA TEMPORADA (16/12/2026, jueces: «“su línea” es la
+| mediana de 3 defensas de este partido: calcularla con todas las apariciones de
+| 45′ o más de ese puesto en los 15 partidos y dar su percentil»). Las apariciones
+| de 45′ o más de los de ese puesto en los OTROS partidos con GPS (el abierto no
+| entra, como en refEquipo).
+*/
+export type RefPuesto = Referencia & { mediana: number; valores: number[] };
+export function refPuesto(todos: FilaIndice[], partido: string, puesto: string | null | undefined, val: (j: JugadorResumen) => number | null | undefined, minimo = MIN_REF_JUGADOR): RefPuesto | null {
+  if (!puesto) return null;
+  const xs: { v: number | null | undefined; j: number | null }[] = [];
+  for (const f of otrosConResumen(todos, partido)) for (const j of f.comparativa!.jugadores ?? []) if (j.puesto === puesto && j.min >= minimo) xs.push({ v: val(j), j: f.jornada ?? null });
+  const r = referenciaDe(xs);
+  if (!r) return null;
+  const valores = xs.map((x) => x.v).filter((v): v is number => v != null && Number.isFinite(v));
+  return { ...r, tendencia: valores.length < 10, mediana: cuantil(valores, 0.5), valores };
+}
+/** Su percentil (0-100) entre unos valores: los que quedan por debajo, y la mitad de los empates. */
+export function percentilDe(valores: number[], v: number) {
+  if (!valores.length) return null;
+  const debajo = valores.filter((x) => x < v).length;
+  const iguales = valores.filter((x) => x === v).length;
+  return Math.round(((debajo + iguales / 2) / valores.length) * 100);
+}
+export const textoRefPuesto = (r: RefPuesto | null, linea: string) => (r ? `frente a ${r.n} ${r.n === 1 ? "aparición" : "apariciones"} de ${MIN_REF_JUGADOR}′ o más de los ${linea} en los otros partidos con GPS${r.tendencia ? " (tendencia)" : ""}` : "");
+
+/*
+| QUIÉN SE CAE (16/12/2026, jueces: «Equipo dice 8 de 8 y el Post 6 de 9»).
+| UNA sola lista para todas las pestañas: los jugadores de campo con al menos
+| MIN_TRAMO_CAIDA minutos en el primer cuarto de hora (0-15′) Y en el último
+| (75-90′+), y cuánto cambia su ritmo (m/min) del primero al último. Se cae quien
+| baja CAIDA_PCT % o más. Quien sale o entra con menos de esos minutos en uno de los
+| dos cuartos no cuenta (no se le puede medir la caída).
+*/
+export const MIN_TRAMO_CAIDA = 10;
+export const CAIDA_PCT = 10;
+export type Caida = { id: string; nombre: string; primero: number; ultimo: number; pct: number; seCae: boolean };
+export function quienSeCae(jugadores: JugadorResumen[]): { medidos: Caida[]; caen: Caida[]; texto: string } {
+  const medidos: Caida[] = [];
+  for (const j of jugadores) {
+    const a = j.tramos?.[0];
+    const b = j.tramos?.[5];
+    if (!a || !b || a.min < MIN_TRAMO_CAIDA || b.min < MIN_TRAMO_CAIDA || !a.mMin) continue;
+    const pct = ((b.mMin - a.mMin) / a.mMin) * 100;
+    medidos.push({ id: j.id, nombre: j.nombre, primero: a.mMin, ultimo: b.mMin, pct, seCae: pct <= -CAIDA_PCT });
+  }
+  medidos.sort((x, y) => x.pct - y.pct);
+  const caen = medidos.filter((x) => x.seCae);
+  const texto = medidos.length ? `${caen.length} de ${medidos.length} bajan un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+)` : "";
+  return { medidos, caen, texto };
+}

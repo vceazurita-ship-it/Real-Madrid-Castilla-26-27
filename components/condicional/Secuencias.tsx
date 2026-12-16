@@ -30,7 +30,8 @@ import Link from "next/link";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { basePerdidas, hrefPlanRival, useEstrecho, useParametro } from "@/components/condicional/utiles";
 import { enlaceConPartido } from "@/lib/post-partido";
-import { fmt, nombresCortos, type PartidoCondicional } from "@/lib/condicional";
+import { DOC_INDICE_CONDICIONAL, fmt, nombresCortos, type FilaIndice, type IndiceCondicional, type PartidoCondicional } from "@/lib/condicional";
+import { maxJugador, refEquipo, textoRefEquipo } from "@/lib/condicional-referencia";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 type Fase = "ataqueOrg" | "transOf" | "abpOf" | "defensaOrg" | "transDef" | "abpDef";
@@ -539,6 +540,23 @@ function Reproductor({ s, doc, nombres, mueve, grande, setGrande }: { s: Secuenc
         </div>
         <span className="hidden text-xs text-white/40 lg:inline">← → jugada · espacio pausa</span>
       </div>
+      {/* 16/12/2026 (jueces, móvil): los cuatro datos de la jugada debajo del campo, sin bajar a la ficha. */}
+      <div className={`mt-2 grid grid-cols-4 gap-1.5 text-center ${grande ? "" : "sm:hidden"}`}>
+        {[
+          ["Carga alta", fmt(s.equipo.hmldMin, 1), "m/min"],
+          ["Ritmo", fmt(s.equipo.mMin), "m/min"],
+          ["HSR", fmt(s.equipo.hsr), "m"],
+          ["Sprints", fmt(s.equipo.sprints), ""],
+        ].map(([t, v, u]) => (
+          <div key={t} className="rounded-lg border border-white/10 px-1 py-1">
+            <p className="text-[10px] uppercase tracking-[0.1em] text-white/45">{t}</p>
+            <p className="text-base font-semibold tabular-nums text-white">
+              {v}
+              {u ? <span className="ml-0.5 text-[10px] font-normal text-white/45">{u}</span> : null}
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -576,6 +594,9 @@ export function VistaSecuencias({ p, abre, unSolo = false }: { p: PartidoCondici
 
 function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecuencias; abre: (id: string) => void; unSolo: boolean }) {
   const entrenar = useTextosEntrenar();
+  /* 16/12/2026: el índice (el mismo documento que la pantalla, ya en caché) para la referencia única y el pico de cada jugador. */
+  const { docs: [indice] } = useDocsOpta<[IndiceCondicional]>(DOC_INDICE_CONDICIONAL);
+  const todosIdx = useMemo<FilaIndice[]>(() => indice?.partidos ?? [], [indice]);
   /* Empieza por «Tras perder» (lo que más interesa al cuerpo técnico) o, si no hay, por la fase con más jugadas. */
   const [fases, setFases] = useState<Set<Fase>>(() => {
     const n = (f: Fase) => doc.secuencias.filter((x) => x.fase === f).length;
@@ -682,6 +703,67 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   /* La carga alta media de las jugadas a la vista: la referencia del caso más caro (14/12/2026). */
   const cargas = lista.map((x) => x.equipo.hmldMin).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const mediaCarga = cargas.length ? cargas.reduce((a, b) => a + b, 0) / cargas.length : null;
+  const medianaCarga = cargas.length ? [...cargas].sort((a, b) => a - b)[Math.floor((cargas.length - 1) / 2)] : null;
+
+  /*
+  | LA REFERENCIA DEL TITULAR (16/12/2026, jueces: «"7 de 56 acabaron mal" necesita
+  | su referencia»). Cómo acabó cada jugada no se guarda por partido en el índice:
+  | eso no se compara. Lo que sí: las pérdidas y los robos en juego y los minutos de
+  | cada fase, frente a la media de los otros partidos con GPS (refEquipo).
+  */
+  const refFase = (() => {
+    if (!unaFase) return "";
+    const texto = (hoy: number | null | undefined, r: ReturnType<typeof refEquipo>, que: string, unidad: string) =>
+      hoy != null && r ? `${que}: ${fmt(hoy)}${unidad} hoy, ${textoRefEquipo(r)} (${fmt(r.media)}${unidad}; de ${fmt(r.min)} a ${fmt(r.max)})` : "";
+    if (unaFase === "transDef") return texto(p.equipo.perdidasEnJuego, refEquipo(todosIdx, p.partido, (c) => c.perdidas), "Pérdidas en juego", "");
+    if (unaFase === "transOf") return texto(p.equipo.robosEnJuego, refEquipo(todosIdx, p.partido, (c) => c.robos), "Robos en juego", "");
+    return texto(p.equipo.fases?.[unaFase], refEquipo(todosIdx, p.partido, (c) => c.fases?.[unaFase]), `Minutos de ${NOMBRE[unaFase].toLowerCase()}`, "′");
+  })();
+
+  /*
+  | LA CONCLUSIÓN FÍSICA (16/12/2026, jueces: «las más exigentes tras perder, cuántas
+  | en cada parte, y si las caras acaban peor o mejor, con n»). De todas las jugadas
+  | tras perder del partido (sin filtros), dudosas fuera.
+  */
+  const fisica = (() => {
+    const td = todas.filter((x) => x.fase === "transDef" && !x.dudosa);
+    if (td.length < 4) return null;
+    const caras = [...td].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin).slice(0, Math.min(8, td.length));
+    const p1 = caras.filter((x) => x.parte === 1).length;
+    const media = (xs: Secuencia[]) => (xs.length ? xs.reduce((a, x) => a + x.equipo.hmldMin, 0) / xs.length : null);
+    const remate = td.filter((x) => x.desenlace === "remateContra" || x.desenlace === "golContra");
+    const robo = td.filter((x) => x.desenlace === "robo");
+    const mR = media(remate);
+    const mB = media(robo);
+    const corta = remate.length + robo.length < 10;
+    return {
+      t: `Tras perder, las ${caras.length} más exigentes: ${p1} en la 1.ª parte y ${caras.length - p1} en la 2.ª.`,
+      c: mR != null && mB != null ? `Carga alta media de las que acaban en remate en contra, ${fmt(mR, 1)} m/min (n ${remate.length}), frente a ${fmt(mB, 1)} de las que acaban en robo (n ${robo.length})${corta ? ": tendencia, menos de 10 jugadas" : mR > mB ? ": las caras acaban peor" : ": las caras no acaban peor"}.` : "",
+    };
+  })();
+
+  /* El resumen visual por momento sin balón: cuántas, coste medio y el peor final. */
+  const PEOR_ORDEN = ["golContra", "remateContra", "areaContra", "perdida"];
+  const resumenMomentos = (["transDef", "defensaOrg", "abpDef"] as Fase[])
+    .map((f) => {
+      const xs = todas.filter((x) => x.fase === f && !x.dudosa);
+      if (!xs.length) return null;
+      const coste = xs.reduce((a, x) => a + x.equipo.hmldMin, 0) / xs.length;
+      const peor = PEOR_ORDEN.find((d) => xs.some((x) => x.desenlace === d));
+      return { f, n: xs.length, coste, peor: peor ? { t: DESENLACE[peor].t, n: xs.filter((x) => x.desenlace === peor).length } : null };
+    })
+    .filter((x): x is NonNullable<typeof x> => x != null);
+  /* 16/12/2026 (jueces: «"Las 8 primeras de 56" no dice nada»): el título de la galería, con su conclusión. */
+  const enVista = lista.slice(0, cuantas);
+  const malasVista = enVista.filter(malo).length;
+  const tituloGaleria = `${orden === "exigentes" ? `Las ${enVista.length} más exigentes` : orden === "peores" ? `Las ${enVista.length} de peor final` : `${enVista.length} jugadas por minuto`}${lista.length > enVista.length ? ` de ${lista.length}` : ""}: ${malasVista ? `${malasVista} acabaron mal` : "ninguna acabó mal"}`;
+  const maxCoste = Math.max(1, ...resumenMomentos.map((x) => x.coste));
+  const verCaras = () => {
+    setOrden("exigentes");
+    setCuantas(10);
+    setSelPedida(null);
+    document.getElementById("jugadas-galeria")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="space-y-4">
@@ -692,12 +774,47 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
           {/* 14/12/2026 (análisis y marketing): la conclusión con su proporción; el caso más caro, en el detalle, con la media de todas como referencia. */}
           {faseTxt}: {malas ? `${malas} de ${lista.length} acabaron mal (${Math.round((100 * malas) / Math.max(1, lista.length))} %: ${[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()})` : `ninguna de las ${lista.length} acabó mal`}.
         </p>
+        {refFase ? <p className="mt-0.5 text-sm text-white/70">{refFase}.</p> : null}
         {top ? (
           <p className="mt-0.5 text-sm text-white/70">
             La más cara, la del {enMinuto(top)}: {fmt(top.equipo.hmldMin, 1)} m/min de carga alta por jugador
-            {mediaCarga != null ? `, frente a ${fmt(mediaCarga, 1)} de media en las ${lista.length}` : ""}.
+            {mediaCarga != null ? `, frente a ${fmt(mediaCarga, 1)} de media en las ${lista.length} (mediana ${fmt(medianaCarga ?? 0, 1)})` : ""}.
           </p>
         ) : null}
+        {fisica ? (
+          <p className="mt-1.5 border-t border-white/10 pt-1.5 text-sm text-white/80">
+            <b className="text-white">{fisica.t}</b> {fisica.c}
+          </p>
+        ) : null}
+        {resumenMomentos.length > 0 && (
+          <div className="mt-2 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3">
+            {resumenMomentos.map((m) => (
+              <button
+                key={m.f}
+                type="button"
+                onClick={() => {
+                  setFases(new Set([m.f]));
+                  setDesenlace("");
+                  setSelPedida(null);
+                }}
+                aria-pressed={unaFase === m.f}
+                className={`rounded-xl border px-3 py-2 text-left transition hover:bg-white/[0.04] ${unaFase === m.f ? "border-white/30 bg-white/[0.05]" : "border-white/10"}`}
+              >
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: COLOR[m.f] }}>
+                  {NOMBRE[m.f]} · {m.n}
+                </span>
+                <span className="mt-1 flex items-center gap-2">
+                  <span className="h-2 flex-1 rounded-full bg-white/10" aria-hidden>
+                    <span className="block h-2 rounded-full" style={{ width: `${(m.coste / maxCoste) * 100}%`, background: COLOR[m.f] }} />
+                  </span>
+                  <span className="text-xs tabular-nums text-white/75">{fmt(m.coste, 1)} m/min</span>
+                </span>
+                <span className="mt-0.5 block text-xs text-white/60">{m.peor ? `Peor final: ${m.peor.t.toLowerCase()} (${m.peor.n})` : "Ninguna acabó mal"}</span>
+              </button>
+            ))}
+            <p className="text-[11px] text-white/45 min-[480px]:col-span-3">Coste = carga alta media (HMLD por jugador de campo y minuto) de las jugadas de ese momento, dudosas fuera. Toca uno para verlas.</p>
+          </div>
+        )}
         {notaDudosas || notaPresion ? (
           <ul className="mt-1.5 space-y-0.5 border-t border-white/10 pt-1.5 text-xs text-white/55">
             {notaDudosas ? <li>{notaDudosas}.</li> : null}
@@ -716,6 +833,11 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
             </p>
           </details>
         )}
+        <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+          <button type="button" onClick={verCaras} className="inline-flex min-h-[32px] items-center rounded-lg border border-[#C8A96B]/45 px-2.5 font-semibold text-white hover:border-[#C8A96B]">
+            Las 10 más caras →
+          </button>
+        </p>
         {unaFase && (
           <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
             {entrenar && (
@@ -751,9 +873,9 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
                 setDesenlace("");
               }}
               options={[
-                { key: "SIN", label: `Sin balón (${FASE_URL.SIN.reduce((n, f) => n + cuenta(f), 0)})` },
+                { key: "SIN", label: `Lado: sin balón (${FASE_URL.SIN.reduce((n, f) => n + cuenta(f), 0)})` },
                 { key: "CON", label: `Con balón (${FASE_URL.CON.reduce((n, f) => n + cuenta(f), 0)})` },
-                { key: "TODAS", label: `Todo (${todas.length})` },
+                { key: "TODAS", label: `Los dos (${todas.length})` },
               ]}
             />
           </span>
@@ -769,26 +891,26 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
             /* 11/12/2026 (jueces: «el borde rojo permanente parece un error»): borde neutro y el color de la fase en una franja a la izquierda. */
             className="min-h-[40px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white"
             style={{ boxShadow: unaFase ? `inset 4px 0 0 ${COLOR[unaFase]}` : undefined }}
-            aria-label="Fase"
-            title="Todas las de la fase, dudosas incluidas: cuadra con las pérdidas y robos de «Equipo»"
+            aria-label="Fase dentro del lado"
+            title="La fase, dentro del lado elegido: con balón (ataque organizado, tras robar, ABP a favor) o sin balón (defensa organizada, tras perder, ABP en contra)"
           >
             <option value="">
-              {lado === "TODAS" ? "Todas las fases" : `Las ${fasesDelLado.length} ${lado === "CON" ? "con balón" : "sin balón"}`} ({fasesDelLado.reduce((n, f) => n + cuenta(f), 0)})
+              {lado === "TODAS" ? "Fase: todas" : `Fase: las ${fasesDelLado.length} ${lado === "CON" ? "con balón" : "sin balón"}`} ({fasesDelLado.reduce((n, f) => n + cuenta(f), 0)})
             </option>
             {fasesDelLado.map((f) => (
               <option key={f} value={f}>
-                {NOMBRE[f]} ({cuenta(f)})
+                Fase: {NOMBRE[f]} ({cuenta(f)})
               </option>
             ))}
           </select>
           <select value={desenlace} onChange={(e) => {
               setDesenlace(e.target.value);
               setSelPedida(null);
-            }} className="min-h-[40px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Final">
-            <option value="">Cualquier final</option>
+            }} className="min-h-[40px] rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-white" aria-label="Cómo acabó la jugada (filtra)">
+            <option value="">Final: cualquiera</option>
             {desenlaces.map((d) => (
               <option key={d} value={d}>
-                {DESENLACE[d]?.t ?? d}
+                Final: sólo {(DESENLACE[d]?.t ?? d).toLowerCase()}
               </option>
             ))}
           </select>
@@ -813,8 +935,8 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
                 setSelPedida(null);
               }}
               options={[
-                { key: "exigentes", label: "Más exigentes" },
-                { key: "peores", label: "Peor final" },
+                { key: "exigentes", label: "Orden: más exigentes" },
+                { key: "peores", label: "Peor final primero" },
                 { key: "tiempo", label: "Por minuto" },
               ]}
             />
@@ -880,14 +1002,15 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
                   setMapa("viva");
                 }} />}
           </Panel>
-          <Ficha s={s} doc={doc} p={p} nombres={nombres} abre={abre} pos={posEnLista} de={lista.length} />
+          <Ficha s={s} doc={doc} p={p} nombres={nombres} abre={abre} pos={posEnLista} de={lista.length} todos={todosIdx} />
         </div>
       ) : (
         <Notice title="Ninguna jugada con estos filtros">Prueba con otra fase, quita el final o el jugador{nDudosas && !conDudosas ? ", o incluye las dudosas" : ""}.</Notice>
       )}
 
       {/* La galería. */}
-      <Panel title={lista.length > cuantas ? `Las ${cuantas} primeras de ${lista.length} jugadas` : `Las ${lista.length} jugadas`} subtitle="En el orden elegido arriba. Los nuestros al empezar y el recorrido del balón; arriba de cada una, cómo acabó; debajo, el minuto, quién más cargó y su carga alta por minuto. Toca una para verla arriba" icon={Shapes}>
+      <div id="jugadas-galeria" className="scroll-mt-28" />
+      <Panel title={tituloGaleria} subtitle="En el orden elegido arriba. Los nuestros al empezar y el recorrido del balón; arriba de cada una, cómo acabó; debajo, el minuto, quién más cargó y su carga alta por minuto. Toca una para verla arriba" icon={Shapes}>
         {/* La conclusión de la galería (03/12/2026, jueces: «56 miniaturas sin conclusión»): cómo acabaron. */}
         {lista.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
@@ -956,7 +1079,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
 
 const BOTON_FICHA = "inline-flex items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-2.5 py-1 text-[12px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10";
 
-function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSecuencias; p: PartidoCondicional; nombres: Record<string, string>; abre: (id: string) => void; pos: number; de: number }) {
+function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc: DocSecuencias; p: PartidoCondicional; nombres: Record<string, string>; abre: (id: string) => void; pos: number; de: number; todos: FilaIndice[] }) {
   const d = DESENLACE[s.desenlace];
   const [b0, b1] = s.bloque;
   const top = Object.entries(s.carga)
@@ -1043,6 +1166,27 @@ function Ficha({ s, doc, p, nombres, abre, pos, de }: { s: Secuencia; doc: DocSe
               </li>
             ))}
           </ul>
+          {/* 16/12/2026 (jueces): el peor escenario de 1′ de los que más cargan: sus metros en la jugada frente a los de su mejor minuto de la temporada. */}
+          {(() => {
+            const picos = top
+              .slice(0, 3)
+              .map(([id, c]) => {
+                const pid = doc.jugadores[id]?.id ?? id;
+                const mx = maxJugador(todos, pid, (j) => j.pico.m1);
+                return mx && mx.v > 0 ? { id, m: c[0], mx } : null;
+              })
+              .filter((x): x is NonNullable<typeof x> => x != null);
+            if (!picos.length) return null;
+            return (
+              <ul className="mt-2 space-y-0.5 border-t border-white/10 pt-1.5 text-xs text-white/65">
+                {picos.map((x) => (
+                  <li key={x.id}>
+                    <b className="text-white/85">{nombres[x.id]}</b>, {fmt(x.m)} m en {fmt(s.dura)} s: el {fmt((x.m / x.mx.v) * 100)} % de su mejor minuto de la temporada ({fmt(x.mx.v)} m{x.mx.jornada != null ? `, J${x.mx.jornada}` : ""})
+                  </li>
+                ))}
+              </ul>
+            );
+          })()}
         </div>
       )}
     </section>

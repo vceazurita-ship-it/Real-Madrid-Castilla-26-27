@@ -25,6 +25,22 @@
 | Población: jugadores de campo con GPS fiable; por minuto = metros totales entre
 | minutos totales. La media de la temporada es la media de los partidos (cada
 | partido pesa lo mismo). Con menos de 3 partidos en un grupo, «tendencia».
+|
+| Tercera ronda (16/12/2026, jueces: «una sola referencia»):
+| - Titular y ▲/▼: cada partido frente a la media de los OTROS (refEquipo de
+|   lib/condicional-referencia.ts, escrita con textoRefEquipo): el abierto nunca
+|   entra en su propia media. El gráfico lleva esa raya y la banda normal (mitad
+|   central, p25-p75), rotuladas; en el móvil, su propio lienzo (≥ 220 px, rótulos
+|   de 12 px).
+| - «Quién se cae» por partido: de los que estuvieron en el primer y en el último
+|   cuarto de hora (comparativa.jugadores[].tramos), cuántos bajan un 10 % o más
+|   de m/min («6 de 9»), con los nombres al pasar.
+| - «Carga acumulada»: días desde el partido anterior del índice (sólo si es la
+|   jornada anterior: sin GPS no sabemos si hubo otro), minutos y HMLD del
+|   anterior; en el gráfico, las jornadas con menos de 5 días de descanso.
+| - «Qué cambia según el resultado»: con 5-5-5 partidos, cada grupo con su media
+|   y su rango (mín-máx), sin % sueltos; el titular dice qué separa y qué no, con
+|   su base (criterio: las mitades centrales no se cruzan).
 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -34,9 +50,14 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
 import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { fmt as fmtLib, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
-import { FC_MIN_JUGADORES, FC_VALIDA, type ResumenComparativa } from "@/lib/condicional-partidos";
+import { FC_MIN_JUGADORES, FC_VALIDA, TRAMOS_15, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
+import { refEquipo, textoRefEquipo, type Referencia } from "@/lib/condicional-referencia";
 
 const fmt = (n: number | null | undefined, dec = 0) => (n == null || !Number.isFinite(n) ? "—" : fmtLib(n, dec));
+/* Quién se cae: baja un 10 % o más de m/min del primer al último cuarto de hora (la regla del Post y de Equipo; criterio de partida, ajustable). */
+const CAIDA_JUGADOR = -10;
+/* Descanso corto: menos de 5 días desde el partido anterior (jueces de análisis, 16/12/2026; criterio de partida, ajustable). */
+const DESCANSO_CORTO = 5;
 const ORO = "#C8A96B";
 /* Los partidos del cara a cara, en orden fijo (el primero, oro: el partido abierto). */
 const SERIE = [ORO, "#4F8FE8", "#9B7FE6", "#3FB8AF"];
@@ -45,13 +66,26 @@ const MIN_GRUPO = 3;
 const UMBRAL_MARCA = 6;
 
 type Fila = FilaIndice & { comparativa?: ResumenComparativa };
-type Partido = { f: Fila; c: ResumenComparativa; res: "G" | "E" | "P" | null; casa: boolean | null };
+/** descanso: días desde el partido anterior del índice (null si no es la jornada anterior); anterior: ese partido. */
+type Partido = { f: Fila; c: ResumenComparativa; res: "G" | "E" | "P" | null; casa: boolean | null; descanso: number | null; anterior: Partido | null };
+
+/* Quién se cae en un partido: de los que estuvieron en el primer y en el último cuarto de hora, los que bajan un 10 % o más. */
+function quienSeCae(c: ResumenComparativa): { n: number; bajan: JugadorResumen[] } | null {
+  const u = TRAMOS_15.length - 1;
+  const js = (c.jugadores ?? []).filter((j) => j.tramos?.[0]?.mMin && j.tramos?.[u]);
+  if (!js.length) return null;
+  const bajan = js.filter((j) => ((j.tramos[u]!.mMin - j.tramos[0]!.mMin) / j.tramos[0]!.mMin) * 100 <= CAIDA_JUGADOR);
+  return { n: js.length, bajan: bajan.sort((a, b) => a.tramos[u]!.mMin / a.tramos[0]!.mMin - b.tramos[u]!.mMin / b.tramos[0]!.mMin) };
+}
+const caidaJ = (j: JugadorResumen) => Math.round(((j.tramos[TRAMOS_15.length - 1]!.mMin - j.tramos[0]!.mMin) / j.tramos[0]!.mMin) * 100);
+/* Lo que duró el partido para quien lo jugó entero: los minutos con GPS del que más tiene. */
+const duracion = (c: ResumenComparativa) => (c.jugadores?.length ? Math.max(...c.jugadores.map((j) => j.min)) : null);
 
 /* ------------------------------------------------------------------ */
 /*  LAS MÉTRICAS                                                       */
 /* ------------------------------------------------------------------ */
 
-type Grupo = "Ritmo" | "Partes" | "El juego" | "Momentos" | "Presión" | "Acciones" | "Catapult" | "Opta";
+type Grupo = "Ritmo" | "Partes" | "Fatiga" | "Carga acumulada" | "El juego" | "Momentos" | "Presión" | "Acciones" | "Catapult" | "Opta";
 type Metrica = {
   k: string;
   t: string;
@@ -66,6 +100,8 @@ type Metrica = {
   tabla?: boolean;
   /** La base que acompaña a la cifra (16/12/2026, jueces): «52 en 53′», «9 de 14 con banda». */
   base?: (x: Partido) => string | null;
+  /** Al pasar por encima (16/12/2026): quiénes («Rivas −14 %, Cestero −11 %…»). */
+  nombres?: (x: Partido) => string | null;
 };
 const pctDe = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? Math.round((a / b) * 100) : null);
 const sinCon = (c: ResumenComparativa) => {
@@ -98,6 +134,31 @@ const METRICAS: Metrica[] = [
   { k: "p2", t: "2.ª parte", largo: "Metros por minuto y jugador en la 2.ª parte", u: "m/min", dec: 0, grupo: "Partes", sentido: null, val: (x) => x.c.partes[2]?.mMin ?? null },
   { k: "caida2", t: "2.ª frente a 1.ª", largo: "Cuánto cambia el ritmo de la 2.ª parte frente a la 1.ª (negativo = se cae)", u: "%", dec: 0, grupo: "Partes", sentido: "mas", val: (x) => caida2(x.c), tabla: true },
   { k: "caida15", t: "Últimos 15′", largo: "Ritmo de los últimos 15′ frente a los primeros 15′ (negativo = se cae)", u: "%", dec: 0, grupo: "Partes", sentido: "mas", val: (x) => x.c.partes.caida15 },
+  {
+    k: "caen",
+    t: "Quién se cae",
+    largo: `De los que estuvieron en el primer y en el último cuarto de hora, cuántos bajan un ${Math.abs(CAIDA_JUGADOR)} % o más de metros por minuto en el último (75-90′+ frente a 0-15′)`,
+    u: "%",
+    dec: 0,
+    grupo: "Fatiga",
+    sentido: "menos",
+    val: (x) => {
+      const q = quienSeCae(x.c);
+      return q ? Math.round((q.bajan.length / q.n) * 100) : null;
+    },
+    tabla: true,
+    base: (x) => {
+      const q = quienSeCae(x.c);
+      return q ? `${q.bajan.length} de ${q.n}` : null;
+    },
+    nombres: (x) => {
+      const q = quienSeCae(x.c);
+      return q ? (q.bajan.length ? `Bajan un ${Math.abs(CAIDA_JUGADOR)} % o más: ${q.bajan.map((j) => `${j.nombre} ${caidaJ(j)} %`).join(", ")}` : "Nadie baja un 10 % o más") : null;
+    },
+  },
+  { k: "descanso", t: "Días de descanso", largo: `Días desde el partido anterior (sólo si es la jornada anterior y está en el índice; menos de ${DESCANSO_CORTO}, descanso corto)`, u: "días", dec: 0, grupo: "Carga acumulada", sentido: null, val: (x) => x.descanso, tabla: true },
+  { k: "minAnt", t: "Minutos del anterior", largo: "Lo que duró el partido anterior para quien lo jugó entero (minutos con GPS)", u: "′", dec: 0, grupo: "Carga acumulada", sentido: null, val: (x) => (x.anterior ? duracion(x.anterior.c) : null), base: (x) => (x.anterior ? `J${x.anterior.f.jornada ?? "?"}` : null) },
+  { k: "hmldAnt", t: "Carga alta (HMLD) del anterior", largo: "Carga alta (HMLD/min por jugador de campo) del partido anterior", u: "m/min", dec: 1, grupo: "Carga acumulada", sentido: null, val: (x) => x.anterior?.c.hmldMin ?? null },
   { k: "enJuego", t: "Balón en juego", largo: "Minutos con el balón en juego", u: "′", dec: 0, grupo: "El juego", sentido: null, val: (x) => x.c.enJuegoMin, tabla: true },
   { k: "posesion", t: "Posesión", largo: "Parte del tiempo en juego con el balón nuestro", u: "%", dec: 0, grupo: "El juego", sentido: null, val: (x) => x.c.posesion, tabla: true },
   { k: "robos", t: "Robos", largo: "Recuperaciones en juego (posesión nueva de 3 s o más)", u: "", dec: 0, grupo: "El juego", sentido: "mas", val: (x) => x.c.robos },
@@ -136,7 +197,7 @@ const METRICAS: Metrica[] = [
   { k: "xga", t: "Goles esperados en contra (xG)", largo: "Goles esperados en contra (xG del rival, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.xga ?? null, tabla: true },
   { k: "ppda", t: "Pases por acción defensiva (PPDA)", largo: "PPDA: pases que deja dar el rival por cada acción defensiva nuestra (Opta; menos = presión más alta)", u: "", dec: 1, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.ppda ?? null },
 ];
-const GRUPOS: Grupo[] = ["Ritmo", "Partes", "El juego", "Momentos", "Presión", "Acciones", "Catapult", "Opta"];
+const GRUPOS: Grupo[] = ["Ritmo", "Partes", "Fatiga", "Carga acumulada", "El juego", "Momentos", "Presión", "Acciones", "Catapult", "Opta"];
 const met = (k: string) => METRICAS.find((m) => m.k === k)!;
 /* «Goles esperados (xG)» → «goles esperados (xG)»: sólo la primera letra, nunca las siglas (16/12/2026, jueces: «xg»). */
 const enFrase = (t: string) => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
@@ -157,11 +218,6 @@ const COLOR_RES: Record<"G" | "E" | "P", string> = { G: MEJOR, E: "#8A94A3", P: 
 const TEXTO_RES: Record<"G" | "E" | "P", string> = { G: "Ganado", E: "Empatado", P: "Perdido" };
 const etiqueta = (f: { jornada: number | null; rival: string }) => `${f.jornada ? `J${f.jornada} · ` : ""}${f.rival}`;
 const marcador = (f: FilaIndice) => `${f.goles?.nuestros ?? "?"}-${f.goles?.suyos ?? "?"}`;
-const media = (xs: (number | null)[]) => {
-  const v = xs.filter((x): x is number => x != null && Number.isFinite(x));
-  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-};
-
 /*
 | LO QUE COMPLETA CADA PARTIDO (16/12/2026, jueces: «enlace en cada fila y cada
 | tarjeta, con la jornada ya elegida»). Sólo rutas que leen el partido de la
@@ -174,12 +230,13 @@ const enlacesDe = (f: FilaIndice) => [
   { href: hrefVista(f.partido, { vista: "post" }), t: "Post", largo: "Post partido (diapositivas de equipo y jugador)" },
   { href: `/laboratorio/replica?partido=${encodeURIComponent(f.partido)}`, t: "Réplica 2D", largo: "Réplica en 2D con el vídeo al lado" },
 ];
-function EnlacesPartido({ f, className = "" }: { f: FilaIndice; className?: string }) {
+/* unaLinea (16/12/2026, jueces: «Réplica 2D se parte en dos» en la columna Ver): sin saltar de línea, ni entre enlaces ni dentro. */
+function EnlacesPartido({ f, className = "", unaLinea = false }: { f: FilaIndice; className?: string; unaLinea?: boolean }) {
   return (
-    <span className={`flex flex-wrap gap-1 ${className}`}>
+    <span className={`flex gap-1 ${unaLinea ? "flex-nowrap whitespace-nowrap" : "flex-wrap"} ${className}`}>
       {enlacesDe(f).map((e) => (
-        <Link key={e.t} href={e.href} title={`${e.largo} · ${etiqueta(f)}`} className="inline-flex min-h-[28px] items-center whitespace-nowrap rounded-md border border-white/10 px-1.5 text-[11px] text-[#C8A96B] hover:border-[#C8A96B]/50 hover:bg-white/[0.05]">
-          {e.t} ›
+        <Link key={e.t} href={e.href} title={`${e.largo} · ${etiqueta(f)}`} className="inline-flex min-h-[28px] shrink-0 items-center whitespace-nowrap rounded-md border border-white/10 px-1.5 text-[11px] text-[#C8A96B] hover:border-[#C8A96B]/50 hover:bg-white/[0.05]">
+          {`${e.t}\u00a0›`}
         </Link>
       ))}
     </span>
@@ -202,8 +259,17 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
     () =>
       (todos as Fila[])
         .filter((f) => f.comparativa)
-        .map((f) => ({ f, c: f.comparativa!, res: resultado(f), casa: f.campo ? /home|casa|local/i.test(f.campo) : null }))
-        .sort((a, b) => String(a.f.fecha).localeCompare(String(b.f.fecha))),
+        .map((f): Partido => ({ f, c: f.comparativa!, res: resultado(f), casa: f.campo ? /home|casa|local/i.test(f.campo) : null, descanso: null, anterior: null }))
+        .sort((a, b) => String(a.f.fecha).localeCompare(String(b.f.fecha)))
+        .map((x, i, xs) => {
+          /* Carga acumulada: sólo si el anterior del índice es la jornada anterior (sin GPS no sabemos si hubo otro partido entre medias). */
+          const prev = xs[i - 1];
+          const seguido = prev && x.f.jornada != null && prev.f.jornada != null && x.f.jornada - prev.f.jornada === 1;
+          const dias = seguido ? Math.round((Date.parse(`${x.f.fecha.slice(0, 10)}T12:00:00Z`) - Date.parse(`${prev.f.fecha.slice(0, 10)}T12:00:00Z`)) / 86_400_000) : null;
+          x.descanso = dias != null && Number.isFinite(dias) ? dias : null;
+          x.anterior = seguido ? prev : null;
+          return x;
+        }),
     [todos],
   );
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -226,6 +292,9 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
   const faltan = todos.length - partidos.length;
   /* «Qué se mira», compartido por el gráfico y la tabla del móvil (sus tarjetas lo enseñan primero). */
   const [k, setK] = useState("mMin");
+  /* La referencia única (refEquipo): cada partido frente a la media de los OTROS del índice. */
+  const porC = useMemo(() => new Map(partidos.map((x) => [x.c, x] as const)), [partidos]);
+  const refDe: RefDe = (m, id) => refEquipo(todos, id, valDe(m, porC));
 
   if (partidos.length < 2)
     return (
@@ -268,8 +337,8 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
         </div>
       </div>
 
-      <Evolucion partidos={vistos} todos={partidos} indice={todos} abierto={p.partido} k={k} setK={setK} />
-      <Tabla partidos={vistos} abierto={p.partido} cara={cara} alterna={alterna} k={k} />
+      <Evolucion partidos={vistos} todos={partidos} indice={todos} abierto={p.partido} k={k} setK={setK} refDe={refDe} />
+      <Tabla partidos={vistos} abierto={p.partido} cara={cara} alterna={alterna} k={k} refDe={refDe} />
       <CaraACara partidos={partidos} cara={cara} alterna={alterna} />
       <PorGrupos partidos={partidos} />
       <details className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-white/65">
@@ -277,12 +346,14 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed">
           <li>GPS: el 10 Hz de Catapult de cada partido, repartido por momentos del juego con Opta y Hudl (los relojes se comprueban en cada partido; los que no pasan no están). Sólo jugadores de campo con GPS fiable; el portero, aparte.</li>
           <li>Por minuto = metros totales entre minutos totales de todos ellos. Sprints y aceleraciones, por jugador cada 90′ o cada 10′, para que un partido con más cambios no cuente más.</li>
-          <li>La media de la temporada es la media de los partidos (cada partido pesa lo mismo). ▲/▼ en la tabla: la cifra se separa de la media de los partidos que se ven más de un {UMBRAL_MARCA} %. Verde o naranja sólo donde más es claramente mejor o peor (pérdidas, presión tras pérdida, xG…); en ritmo, más no es mejor: depende del partido.</li>
+          <li>Una sola referencia en toda el área: la media de los OTROS partidos con GPS (cada partido pesa lo mismo; el abierto nunca entra en la suya), con su rango y su mitad central (percentiles 25-75), la misma que Equipo y el Post. ▲/▼ en la tabla: la cifra de ese partido se separa más de un {UMBRAL_MARCA} % de la media de los demás (en las cifras que ya son un %, más de 3 puntos). Verde o naranja sólo donde más es claramente mejor o peor (pérdidas, presión tras pérdida, xG…); en ritmo, más no es mejor: depende del partido.</li>
           <li>Pico 5′: la ventana de 5 minutos seguidos de más metros por minuto del equipo. «2.ª frente a 1.ª» y «Últimos 15′»: cuánto cambia el ritmo (negativo = se cae).</li>
           <li>Catapult: las cifras oficiales del Excel por partes de los preparadores (su tiempo en el campo); más de 21 km/h es su zona, no nuestro HSR (19,8). Opta: xG, xG en contra y PPDA de su directo.</li>
           <li>Rupturas, repliegues, presiones, conducciones y llegadas al área, por cada 10′ de balón en juego (un partido con más balón parado no cuenta menos); el total del partido, al lado («52 en 53′»).</li>
           <li>Frecuencia cardiaca media (FC): sólo los jugadores de campo con pulsómetro válido, media del partido de {FC_VALIDA} lpm o más (por debajo, la banda perdió el contacto y Catapult promedia con esos huecos), y sólo si son {FC_MIN_JUGADORES} o más; al lado, cuántos («9 de 14 con banda»).</li>
-          <li>Con menos de {MIN_GRUPO} partidos en un grupo (por ejemplo, empatados), su media es tendencia y se atenúa.</li>
+          <li>Con menos de {MIN_GRUPO} partidos en un grupo (por ejemplo, empatados), su media es tendencia y se atenúa. Con 5 por grupo no se dan diferencias en %: la media y el rango (mín-máx) de cada grupo.</li>
+          <li>Quién se cae: de los de campo que estuvieron en el primer (0-15′) y en el último cuarto de hora (75-90′+, al menos 5′ en cada uno), los que bajan un {Math.abs(CAIDA_JUGADOR)} % o más de metros por minuto; los nombres, al pasar por encima.</li>
+          <li>Carga acumulada: días desde el partido anterior del índice, sólo si es la jornada anterior (si falta, no sabemos si hubo otro partido entre medias y no se calcula); minutos (los del que más jugó) y carga alta de ese partido. Descanso corto: menos de {DESCANSO_CORTO} días (criterio de partida, ajustable).</li>
         </ul>
       </details>
     </div>
@@ -312,17 +383,31 @@ function ElegirMetrica({ valor, onCambia, partidos }: { valor: string; onCambia:
   );
 }
 
-function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Partido[]; todos: Partido[]; indice: FilaIndice[]; abierto: string; k: string; setK: (k: string) => void }) {
+/* La referencia de un partido: la media de los OTROS (refEquipo). `refDe(m, id)`; con su diferencia, en % o en puntos si la cifra ya es un %. */
+type RefDe = (m: Metrica, partido: string) => Referencia | null;
+const valDe = (m: Metrica, porC: Map<ResumenComparativa, Partido>) => (c: ResumenComparativa) => {
+  const x = porC.get(c);
+  return x ? m.val(x) : null;
+};
+const difRef = (m: Metrica, v: number | null, r: Referencia | null) => (v == null || !r ? null : m.u === "%" ? { d: v - r.media, pts: true } : r.media ? { d: ((v - r.media) / Math.abs(r.media)) * 100, pts: false } : null);
+const textoDif = (x: { d: number; pts: boolean }) => `${x.d > 0 ? "+" : x.d < 0 ? "−" : "±"}${fmt(Math.abs(x.d))}${x.pts ? (Math.round(Math.abs(x.d)) === 1 ? " punto" : " puntos") : " %"}`;
+
+function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { partidos: Partido[]; todos: Partido[]; indice: FilaIndice[]; abierto: string; k: string; setK: (k: string) => void; refDe: RefDe }) {
   const [sobre, setSobre] = useState<string | null>(null);
+  const estrecho = useEstrecho(640);
   const m = met(k);
   const puntos = partidos.map((x) => ({ x, v: m.val(x) })).filter((q): q is { x: Partido; v: number } => q.v != null);
-  const med = media(puntos.map((q) => q.v));
-  const W = 1000;
-  const H = 280;
-  const PI = 46;
-  const PD = 18;
+  /* UNA referencia: la media de los otros partidos (sin el abierto), con su banda normal (p25-p75). */
+  const ref = refDe(m, abierto);
+  /* En el móvil, su propio lienzo (jueces: «al menos 220 px de alto y rótulos de 11 px»): a 340 px de ancho, 12 px de rótulo son ≈ 12 px. */
+  const W = estrecho ? 360 : 1000;
+  const H = estrecho ? 260 : 290;
+  const FS = 12;
+  const PI = estrecho ? 38 : 46;
+  const PD = estrecho ? 10 : 18;
   const PA = 22;
-  const PB = 46;
+  const PB = 58;
+  const R = estrecho ? 6 : 8;
   /* Eje x: las jornadas (con hueco para las que no tienen GPS); si no hay jornada, el orden. */
   const js = todos.map((x, i) => x.f.jornada ?? i + 1);
   const jMin = Math.min(...js);
@@ -332,13 +417,15 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
     return PI + (jMax === jMin ? (W - PI - PD) / 2 : ((j - jMin) / (jMax - jMin)) * (W - PI - PD));
   };
   const vs = puntos.map((q) => q.v);
-  const lo0 = Math.min(...vs, med ?? Infinity);
-  const hi0 = Math.max(...vs, med ?? -Infinity);
+  const extra = ref ? [ref.media, ref.p25, ref.p75] : [];
+  const lo0 = Math.min(...vs, ...extra);
+  const hi0 = Math.max(...vs, ...extra);
   const marg = (hi0 - lo0) * 0.15 || Math.abs(hi0) * 0.1 || 1;
   const lo = lo0 - marg;
   const hi = hi0 + marg;
   const yDe = (v: number) => PA + (1 - (v - lo) / (hi - lo)) * (H - PA - PB);
-  const marcas = Array.from({ length: 4 }, (_, i) => lo + ((hi - lo) * (i + 0.5)) / 4);
+  const nMarcas = estrecho ? 3 : 4;
+  const marcas = Array.from({ length: nMarcas }, (_, i) => lo + ((hi - lo) * (i + 0.5)) / nMarcas);
   /* La línea sólo une jornadas seguidas (un hueco de GPS la corta). */
   const tramos: { x: number; y: number }[][] = [];
   let prevJ: number | null = null;
@@ -355,7 +442,9 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
   /* Las jornadas que faltan entre la primera y la última con GPS (no están en el índice): sólo si las hay. */
   const enIndice = new Set(indice.map((f) => f.jornada).filter((j): j is number => j != null));
   const sinGps = Number.isFinite(jMin) && Number.isFinite(jMax) ? Array.from({ length: jMax - jMin + 1 }, (_, i) => jMin + i).filter((j) => !enIndice.has(j)) : [];
-  const difMedia = ab && med != null && med !== 0 ? ((ab.v - med) / Math.abs(med)) * 100 : null;
+  const dif = ab ? difRef(m, ab.v, ref) : null;
+  const cortos = todos.filter((x) => x.descanso != null && x.descanso < DESCANSO_CORTO);
+  const decRef = m.dec > 1 ? m.dec : Math.abs(hi - lo) < 10 ? 1 : 0;
 
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-evolucion">
@@ -364,17 +453,20 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
           <h3 id="cp-evolucion" className="text-base font-bold text-white">
             La temporada, jornada a jornada
           </h3>
-          <p className="mt-0.5 text-xs text-white/55">{m.largo}. Cada punto, un partido, del color de su resultado; la raya, la media.</p>
+          <p className="mt-0.5 text-xs text-white/55">
+            {m.largo}. Cada punto, un partido, del color de su resultado; la raya, la media de los otros partidos (sin el abierto); la franja, lo normal (la mitad central, del percentil 25 al 75).
+          </p>
         </div>
         <ElegirMetrica valor={k} onCambia={setK} partidos={todos} />
       </div>
-      {/* 16/12/2026 (jueces): la conclusión del partido abierto, como titular encima del gráfico. */}
+      {/* El titular: el abierto frente a la media de los OTROS (la misma cifra que Equipo y Post). */}
       {puntos.length >= 2 && (
         <p className="mt-3 text-lg font-bold leading-snug text-white sm:text-xl">
           {ab && puesto ? (
             <>
               <span className="text-[#C8A96B]">{etiqueta(ab.x.f)}</span>: {conU(m, ab.v)}, {puesto}.º de {puntos.length}
-              {difMedia != null ? `, ${difMedia >= 0 ? "+" : ""}${fmt(difMedia)} % ${difMedia >= 0 ? "sobre" : "bajo"} la media` : ""}
+              {dif && ref ? `, ${textoDif(dif)} ${textoRefEquipo(ref)} (${conU(m, ref.media)})` : ""}
+              {ref && (ab.v < ref.p25 || ab.v > ref.p75) ? <span className="text-white/70">: fuera de lo normal ({conU(m, ref.p25)} a {conU(m, ref.p75)})</span> : ref ? <span className="text-white/70">: dentro de lo normal</span> : null}
             </>
           ) : (
             <>
@@ -393,33 +485,55 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
       ) : (
         <>
           <div className="relative mt-3">
-            <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${m.t} en cada partido`}>
+            <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" style={estrecho ? { minHeight: 220 } : undefined} role="img" aria-label={`${m.t} en cada partido`}>
+              {ref && (
+                <g>
+                  <rect x={PI} width={W - PI - PD} y={yDe(ref.p75)} height={Math.max(1, yDe(ref.p25) - yDe(ref.p75))} fill={tinta(0.07)} />
+                  <text x={PI + 4} y={yDe(ref.p75) - 4} fontSize={FS - 1} fill={tinta(0.55)}>
+                    lo normal
+                  </text>
+                </g>
+              )}
               {marcas.map((v, i) => (
                 <g key={i}>
                   <line x1={PI} x2={W - PD} y1={yDe(v)} y2={yDe(v)} stroke={tinta(0.08)} />
-                  <text x={PI - 8} y={yDe(v) + 4} textAnchor="end" fontSize={12} fill={tinta(0.55)}>
-                    {fmt(v, m.dec > 1 ? m.dec : Math.abs(hi - lo) < 10 ? 1 : 0)}
+                  <text x={PI - 6} y={yDe(v) + 4} textAnchor="end" fontSize={FS} fill={tinta(0.55)}>
+                    {fmt(v, decRef)}
                   </text>
                 </g>
               ))}
-              {med != null && (
+              {ref && (
                 <g>
-                  <line x1={PI} x2={W - PD} y1={yDe(med)} y2={yDe(med)} stroke={tinta(0.55)} strokeDasharray="6 5" strokeWidth={1.5} />
-                  <text x={W - PD} y={yDe(med) - 6} textAnchor="end" fontSize={12} fontWeight={700} fill={tinta(0.7)}>
-                    media {conU(m, med)}
+                  <line x1={PI} x2={W - PD} y1={yDe(ref.media)} y2={yDe(ref.media)} stroke={tinta(0.55)} strokeDasharray="6 5" strokeWidth={1.5} />
+                  <text x={W - PD} y={yDe(ref.media) - 6} textAnchor="end" fontSize={FS} fontWeight={700} fill={tinta(0.75)}>
+                    media de los otros {ref.n}: {fmt(ref.media, m.dec)}
                   </text>
                 </g>
               )}
               {tramos.map((t, i) => (
                 <polyline key={i} points={t.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke={tinta(0.35)} strokeWidth={2} />
               ))}
-              {todos.map((x) => {
+              {todos.map((x, i) => {
                 const j = x.f.jornada;
                 if (j == null) return null;
+                const esAb = x.f.partido === abierto;
+                /* En el móvil, una de cada dos jornadas (y siempre la abierta), para que no se pisen. */
+                const rotulo = !estrecho || esAb || i % 2 === 0;
+                const corto = x.descanso != null && x.descanso < DESCANSO_CORTO;
                 return (
-                  <text key={x.f.partido} x={xDe(x)} y={H - PB + 20} textAnchor="middle" fontSize={12} fill={tinta(x.f.partido === abierto ? 0.95 : 0.55)} fontWeight={x.f.partido === abierto ? 800 : 500}>
-                    J{j}
-                  </text>
+                  <g key={x.f.partido}>
+                    {rotulo && (
+                      <text x={xDe(x)} y={H - PB + 18} textAnchor="middle" fontSize={FS} fill={tinta(esAb ? 0.95 : 0.55)} fontWeight={esAb ? 800 : 500}>
+                        J{j}
+                      </text>
+                    )}
+                    {corto && (
+                      <g>
+                        <title>{`J${j}: ${x.descanso} días desde ${x.anterior ? `J${x.anterior.f.jornada}` : "el anterior"} (descanso corto)`}</title>
+                        <path d={`M ${xDe(x)} ${H - PB + 26} l 5 5 l -5 5 l -5 -5 z`} fill={tinta(0.8)} />
+                      </g>
+                    )}
+                  </g>
                 );
               })}
               {puntos.map((q) => {
@@ -428,24 +542,22 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
                 const esAb = q.x.f.partido === abierto;
                 return (
                   <g key={q.x.f.partido} onMouseEnter={() => setSobre(q.x.f.partido)} onMouseLeave={() => setSobre((s) => (s === q.x.f.partido ? null : s))} onClick={() => setSobre(q.x.f.partido)} style={{ cursor: "pointer" }}>
-                    <circle cx={cx} cy={cy} r={18} fill="transparent" />
-                    {esAb && <circle cx={cx} cy={cy} r={13} fill="none" stroke={ORO} strokeWidth={3} />}
-                    <circle cx={cx} cy={cy} r={8} fill={q.x.res ? COLOR_RES[q.x.res] : tinta(0.6)} stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={2} />
+                    <circle cx={cx} cy={cy} r={R + 10} fill="transparent" />
+                    {esAb && <circle cx={cx} cy={cy} r={R + 5} fill="none" stroke={ORO} strokeWidth={3} />}
+                    <circle cx={cx} cy={cy} r={R} fill={q.x.res ? COLOR_RES[q.x.res] : tinta(0.6)} stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={2} />
                     {(esAb || q === orden[0] || q === orden[orden.length - 1]) && (
-                      <text x={cx} y={cy - 16} textAnchor="middle" fontSize={13} fontWeight={800} fill={tinta(0.9)}>
+                      <text x={cx} y={cy - R - 8} textAnchor="middle" fontSize={FS + 1} fontWeight={800} fill={tinta(0.9)}>
                         {fmt(q.v, m.dec)}
                       </text>
                     )}
                   </g>
                 );
               })}
-              <text x={PI} y={H - 6} fontSize={12} fill={tinta(0.5)}>
-                Jornada
-              </text>
             </svg>
             {hover && (
               <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-lg border border-white/15 bg-[#121820]/95 px-3 py-1.5 text-xs text-white shadow-xl">
                 <b>{etiqueta(hover.x.f)}</b> · {marcador(hover.x.f)} {hover.x.casa === true ? "en casa" : hover.x.casa === false ? "fuera" : ""} · <span className="tabular-nums">{conU(m, hover.v)}</span>
+                {hover.x.descanso != null ? ` · ${hover.x.descanso} días de descanso` : ""}
               </div>
             )}
           </div>
@@ -458,6 +570,21 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-full border-2" style={{ borderColor: ORO }} /> El abierto
             </span>
+            {ref && (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media de los otros {ref.n}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: tinta(0.12) }} /> Lo normal (p25-p75)
+                </span>
+              </>
+            )}
+            {cortos.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2 rotate-45" style={{ background: tinta(0.8) }} /> Descanso corto (menos de {DESCANSO_CORTO} días): {cortos.map((x) => `J${x.f.jornada}`).join(", ")}
+              </span>
+            )}
           </div>
           <p className="mt-3 text-sm leading-relaxed text-white/75">
             {ab && puesto ? (
@@ -466,6 +593,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
               </>
             ) : null}
             {m.sentido == null && m.grupo !== "Opta" ? <span className="text-white/55"> Más no es mejor: depende de lo que pidió el partido.</span> : null}
+            <span className="text-white/55"> La media y lo normal son de toda la temporada aunque se filtre (la misma referencia que Equipo y el Post).</span>
           </p>
         </>
       )}
@@ -487,6 +615,8 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Pa
 const PESTANAS_TABLA: { k: string; t: string; ks: string[] }[] = [
   { k: "ritmo", t: "Ritmo", ks: ["mMin", "hsrMin", "hmldMin", "explMin", "sprints90", "accdec", "pico5", "vmax"] },
   { k: "partes", t: "Partes", ks: ["p1", "p2", "caida2", "caida15"] },
+  /* 16/12/2026 (jueces): quién se cae por partido y cómo llegábamos. */
+  { k: "fatiga", t: "Quién se cae y carga acumulada", ks: ["caen", "caida15", "descanso", "minAnt", "hmldAnt"] },
   { k: "juego", t: "Juego y presión", ks: ["enJuego", "posesion", "robos", "perdidas", "sinCon", "dosEncima", "robo8"] },
   { k: "acciones", t: "Acciones por 10′", ks: ["R", "Rok", "P", "Q", "C", "area"] },
   { k: "fuera", t: "Catapult y Opta", ks: ["catM", "catPl", "cat21", "catAcc", "catFc", "xg", "xga", "ppda"] },
@@ -501,14 +631,13 @@ function mideScroll(el: HTMLElement, set: (f: (s: EstadoScroll) => EstadoScroll)
   set((s) => (s.izq === izq && s.der === der ? s : { izq, der }));
 }
 
-function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; abierto: string; cara: string[]; alterna: (id: string) => void; k: string }) {
+function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Partido[]; abierto: string; cara: string[]; alterna: (id: string) => void; k: string; refDe: RefDe }) {
   const [pestana, setPestana] = useState("ritmo");
   const [orden, setOrden] = useState<{ k: string; asc: boolean }>({ k: "jornada", asc: true });
   const estrecho = useEstrecho(640);
   const caja = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState<EstadoScroll>({ izq: false, der: false });
   const columnas = useMemo(() => (PESTANAS_TABLA.find((x) => x.k === pestana) ?? PESTANAS_TABLA[0]).ks.map(met).filter((m) => conDato(m, partidos)), [pestana, partidos]);
-  const medias = useMemo(() => Object.fromEntries(METRICAS.map((m) => [m.k, media(partidos.map((x) => m.val(x)))])), [partidos]);
   const filas = useMemo(() => {
     const v = (x: Partido) => (orden.k === "jornada" ? (x.f.jornada ?? 0) : (met(orden.k).val(x) ?? -Infinity));
     return [...partidos].sort((a, b) => (orden.asc ? v(a) - v(b) : v(b) - v(a)));
@@ -526,14 +655,16 @@ function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; a
   /* Las tres cifras de la tarjeta del móvil: la de «Qué se mira» y las dos primeras de la pestaña. */
   const elegida = met(k);
   const tres = [elegida, ...columnas.filter((m) => m.k !== elegida.k)].slice(0, 3);
-  const marca = (m: Metrica, v: number | null) => {
-    const md = medias[m.k];
+  /* ▲/▼: cada partido frente a la media de los OTROS (refEquipo), como el titular; en las cifras que ya son un %, más de 3 puntos. */
+  const marca = (m: Metrica, v: number | null, partido: string) => {
+    const r = refDe(m, partido);
+    const md = r?.media ?? null;
     const dif = v != null && md != null && md !== 0 ? ((v - md) / Math.abs(md)) * 100 : null;
     const fuera = dif != null && Math.abs(dif) > UMBRAL_MARCA && !(m.u === "%" && Math.abs(v! - md!) < 3);
     if (!fuera) return null;
     const bueno = m.sentido ? (m.sentido === "mas" ? dif! > 0 : dif! < 0) : null;
     return (
-      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media" : "por debajo de la media"}>
+      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media de los demás" : "por debajo de la media de los demás"} title={`${dif! > 0 ? "Por encima" : "Por debajo"} de la media de los otros ${r?.n} (${fmt(md, m.dec)})`}>
         {dif! > 0 ? "▲" : "▼"}
       </span>
     );
@@ -545,7 +676,7 @@ function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; a
         Todos los partidos, cifra a cifra
       </h3>
       <p className="mt-0.5 text-xs text-white/55">
-        Elige el grupo de cifras. Pulsa una columna para ordenar. ▲/▼: más de un {UMBRAL_MARCA} % por encima o por debajo de la media de estos partidos (en verde o naranja sólo donde más es claramente mejor o peor). Marca la casilla para llevarlo al cara a cara (hasta 4).
+        Elige el grupo de cifras. Pulsa una columna para ordenar. ▲/▼: más de un {UMBRAL_MARCA} % por encima o por debajo de la media de los otros partidos (sin ese) (en verde o naranja sólo donde más es claramente mejor o peor). Marca la casilla para llevarlo al cara a cara (hasta 4).
       </p>
       <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Qué cifras se ven en la tabla">
         {PESTANAS_TABLA.map((x) => (
@@ -593,11 +724,11 @@ function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; a
                       const v = m.val(x);
                       const b = m.base?.(x);
                       return (
-                        <div key={m.k} className="min-w-0 rounded-lg bg-white/[0.04] px-2 py-1.5">
+                        <div key={m.k} className="min-w-0 rounded-lg bg-white/[0.04] px-2 py-1.5" title={m.nombres?.(x) ?? undefined}>
                           <dt className="text-[10px] leading-tight text-white/50">{m.t}</dt>
                           <dd className="mt-0.5 text-sm font-semibold tabular-nums text-white">
                             {conU(m, v)}
-                            {marca(m, v)}
+                            {marca(m, v, x.f.partido)}
                           </dd>
                           {b ? <dd className="text-[10px] tabular-nums text-white/45">{b}</dd> : null}
                         </div>
@@ -665,15 +796,15 @@ function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; a
                         const v = m.val(x);
                         const b = m.base?.(x);
                         return (
-                          <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-white/85">
+                          <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-white/85" title={m.nombres?.(x) ?? undefined}>
                             {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, v)}
-                            {marca(m, v)}
+                            {marca(m, v, x.f.partido)}
                             {b ? <span className="block text-[10px] text-white/45">{b}</span> : null}
                           </td>
                         );
                       })}
-                      <td className="px-2 py-1.5">
-                        <EnlacesPartido f={x.f} className="flex-nowrap" />
+                      <td className="whitespace-nowrap px-2 py-1.5">
+                        <EnlacesPartido f={x.f} unaLinea />
                       </td>
                       <td className="px-2 py-2 text-center">
                         <input type="checkbox" checked={enCara} onChange={() => alterna(x.f.partido)} aria-label={`Llevar ${etiqueta(x.f)} al cara a cara`} className="h-4 w-4 accent-[#C8A96B]" />
@@ -685,14 +816,19 @@ function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; a
               <tfoot>
                 <tr className="border-t border-white/15 font-semibold text-white">
                   <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined}>
-                    Media ({partidos.length})
+                    <span className="block whitespace-nowrap">Referencia del abierto</span>
+                    <span className="block text-[10px] font-normal text-white/50">media de los otros (sin él)</span>
                   </td>
                   <td className="px-2 py-2" />
-                  {columnas.map((m) => (
-                    <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
-                      {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, medias[m.k])}
-                    </td>
-                  ))}
+                  {columnas.map((m) => {
+                    const r = refDe(m, abierto);
+                    return (
+                      <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums" title={r ? `${textoRefEquipo(r)}: de ${fmt(r.min, m.dec)} a ${fmt(r.max, m.dec)}` : undefined}>
+                        {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, r?.media ?? null)}
+                        {r ? <span className="block text-[10px] font-normal text-white/45">n = {r.n}</span> : null}
+                      </td>
+                    );
+                  })}
                   <td className="px-2 py-2" colSpan={2} />
                 </tr>
               </tfoot>
@@ -937,33 +1073,79 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
 /*  4. SEGÚN EL RESULTADO Y EL CAMPO                                   */
 /* ------------------------------------------------------------------ */
 
-const GRUPO_METRICAS = ["mMin", "hsrMin", "hmldMin", "sprints90", "pico5", "caida2", "enJuego", "posesion", "sinCon", "dosEncima", "robo8", "R", "xg", "xga"];
+const GRUPO_METRICAS = ["mMin", "hsrMin", "hmldMin", "sprints90", "pico5", "caida2", "caen", "enJuego", "posesion", "sinCon", "dosEncima", "robo8", "R", "xg", "xga"];
+/* Las cifras físicas del titular: si el ritmo y la carrera rápida separan o no los grupos. */
+const FISICAS: { k: string; t: string }[] = [
+  { k: "mMin", t: "el ritmo" },
+  { k: "hsrMin", t: "el HSR" },
+];
+
+type Est = { media: number; min: number; max: number; p25: number; p75: number; n: number };
+function estDe(m: Metrica, xs: Partido[]): Est | null {
+  const v = xs.map((x) => m.val(x)).filter((x): x is number => x != null && Number.isFinite(x)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const q = (p: number) => {
+    const i = (v.length - 1) * p;
+    return v[Math.floor(i)] + (v[Math.ceil(i)] - v[Math.floor(i)]) * (i - Math.floor(i));
+  };
+  return { media: v.reduce((a, b) => a + b, 0) / v.length, min: v[0], max: v[v.length - 1], p25: q(0.25), p75: q(0.75), n: v.length };
+}
+/* Separa: la mitad central de un grupo (p25-p75) no se cruza con la del otro (criterio de partida, ajustable): con 5 partidos por grupo, una diferencia de medias no basta. */
+const separa = (a: Est | null, b: Est | null) => Boolean(a && b && a.n >= MIN_GRUPO && b.n >= MIN_GRUPO && (a.p75 < b.p25 || b.p75 < a.p25));
+const difMedias = (m: Metrica, a: Est, b: Est) => (m.u === "%" ? { d: a.media - b.media, pts: true } : b.media ? { d: ((a.media - b.media) / Math.abs(b.media)) * 100, pts: false } : null);
 
 function PorGrupos({ partidos }: { partidos: Partido[] }) {
   const [eje, setEje] = useState<"resultado" | "campo">("resultado");
   const cols =
     eje === "resultado"
-      ? (["G", "E", "P"] as const).map((r) => ({ k: r, t: `${TEXTO_RES[r]}s`, c: COLOR_RES[r], xs: partidos.filter((x) => x.res === r) }))
+      ? (["G", "E", "P"] as const).map((r) => ({ k: r as string, t: `${TEXTO_RES[r]}s`, c: COLOR_RES[r], xs: partidos.filter((x) => x.res === r) }))
       : [
           { k: "casa", t: "En casa", c: ORO, xs: partidos.filter((x) => x.casa === true) },
           { k: "fuera", t: "Fuera", c: "#4F8FE8", xs: partidos.filter((x) => x.casa === false) },
         ];
-  const filas = GRUPO_METRICAS.map(met);
-  /* La frase: la cifra que más separa ganados de perdidos (o casa de fuera), entre las firmes. */
-  const frase = (() => {
-    const [a, b] = eje === "resultado" ? [cols.find((c) => c.k === "G"), cols.find((c) => c.k === "P")] : [cols[0], cols[1]];
-    if (!a || !b || a.xs.length < MIN_GRUPO || b.xs.length < MIN_GRUPO) return null;
-    const candidatos = filas
+  const filas = GRUPO_METRICAS.map(met).filter((m) => conDato(m, partidos));
+  /* Los dos que se enfrentan en el titular: ganados y perdidos, o casa y fuera. */
+  const [ga, gb] = eje === "resultado" ? [cols.find((c) => c.k === "G"), cols.find((c) => c.k === "P")] : [cols[0], cols[1]];
+  const firmes = Boolean(ga && gb && ga.xs.length >= MIN_GRUPO && gb.xs.length >= MIN_GRUPO);
+  const sepK = new Set(firmes ? filas.filter((m) => separa(estDe(m, ga!.xs), estDe(m, gb!.xs))).map((m) => m.k) : []);
+
+  /* El titular (16/12/2026, jueces): lo que sí separa, con su base; y si el físico no separa, decirlo con cifra. */
+  const titular = (() => {
+    if (!firmes || !ga || !gb) return null;
+    const ta = ga.t.toLowerCase();
+    const tb = gb.t.toLowerCase();
+    const base = `${ga.xs.length} y ${gb.xs.length} partidos`;
+    const fis = FISICAS.map((x) => {
+      const m = met(x.k);
+      const a = estDe(m, ga.xs);
+      const b = estDe(m, gb.xs);
+      return a && b ? { ...x, m, a, b, dif: difMedias(m, a, b), separa: separa(a, b) } : null;
+    }).filter((x): x is NonNullable<typeof x> => Boolean(x));
+    const otras = filas
+      .filter((m) => sepK.has(m.k) && !FISICAS.some((x) => x.k === m.k))
       .map((m) => {
-        const va = media(a.xs.map((x) => m.val(x)));
-        const vb = media(b.xs.map((x) => m.val(x)));
-        if (va == null || vb == null) return null;
-        const rel = m.u === "%" ? Math.abs(va - vb) / 25 : vb ? Math.abs(va - vb) / Math.abs(vb) : 0;
-        return { m, va, vb, rel };
-      })
-      .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .sort((x, y) => y.rel - x.rel);
-    return candidatos[0] && candidatos[0].rel > 0.05 ? { ...candidatos[0], a, b } : null;
+        const a = estDe(m, ga.xs)!;
+        const b = estDe(m, gb.xs)!;
+        return { m, a, b };
+      });
+    const partes: string[] = [];
+    const noSep = fis.filter((x) => !x.separa);
+    const siSep = fis.filter((x) => x.separa);
+    if (noSep.length) {
+      const mx = Math.max(...noSep.map((x) => Math.abs(x.dif?.d ?? 0)));
+      partes.push(`${noSep.length === 2 ? `Ni ${noSep[0].t} ni ${noSep[1].t}` : `${noSep[0].t.charAt(0).toUpperCase()}${noSep[0].t.slice(1)} no`} ${noSep.length === 2 ? "separan" : "separa"} ${ta} y ${tb} (±${fmt(mx)} %, ${base})`);
+    }
+    for (const x of siSep) partes.push(`${x.t.charAt(0).toUpperCase()}${x.t.slice(1)} sí: ${conU(x.m, x.a.media)} frente a ${conU(x.m, x.b.media)} (${fmt(x.a.min, x.m.dec)}-${fmt(x.a.max, x.m.dec)} y ${fmt(x.b.min, x.m.dec)}-${fmt(x.b.max, x.m.dec)}, ${base})`);
+    const lista = otras.length
+      ? `${otras
+          .slice(0, 2)
+          .map((o) => `${enFrase(o.m.t)} (${conU(o.m, o.a.media)} frente a ${conU(o.m, o.b.media)})`)
+          .join(" y ")}`
+      : "";
+    let out = partes.join(". ");
+    if (lista) out += siSep.length ? `. También separa ${lista}` : `${out ? ": " : ""}lo que separa es ${lista}`;
+    else if (!siSep.length) out += `${out ? ": " : ""}ninguna cifra los separa con claridad (sus mitades centrales se cruzan)`;
+    return `${out}.`;
   })();
 
   return (
@@ -973,7 +1155,9 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
           <h3 id="cp-grupos" className="text-base font-bold text-white">
             Qué cambia según el resultado y el campo
           </h3>
-          <p className="mt-0.5 text-xs text-white/55">La media de cada grupo de partidos frente a la de todos ({partidos.length}). Con menos de {MIN_GRUPO} partidos, tendencia (atenuado).</p>
+          <p className="mt-0.5 text-xs text-white/55">
+            Cada grupo, su media y su rango (del más bajo al más alto): con {MIN_GRUPO}-5 partidos por grupo no se dan diferencias en %. «Separa»: la mitad central de un grupo no se cruza con la del otro (criterio de partida, ajustable). Con menos de {MIN_GRUPO} partidos, tendencia (atenuado).
+          </p>
         </div>
         <div role="radiogroup" aria-label="Agrupar por" className="flex gap-1.5">
           {(
@@ -995,17 +1179,16 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
           ))}
         </div>
       </div>
-      {frase && (
-        <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/85">
-          Lo que más separa a los {frase.a.t.toLowerCase()} de los {frase.b.t.toLowerCase()}: <b className="text-white">{enFrase(frase.m.t)}</b>, {conU(frase.m, frase.va)} frente a {conU(frase.m, frase.vb)}.{" "}
-          <span className="text-white/55">Es una relación, no una causa: {frase.a.xs.length} y {frase.b.xs.length} partidos.</span>
+      {titular && (
+        <p className="mt-3 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm font-medium text-white">
+          {titular} <span className="font-normal text-white/60">Es una relación, no una causa.</span>
         </p>
       )}
       <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
         <table className="w-full min-w-[620px] border-collapse text-xs">
           <thead>
             <tr className="border-b border-white/10 text-left text-white/60">
-              <th className="px-3 py-2 font-medium">Cifra</th>
+              <th className="sticky left-0 z-10 bg-[#121820] px-3 py-2 font-medium">Cifra</th>
               <th className="px-3 py-2 text-right font-medium">Todos ({partidos.length})</th>
               {cols.map((c) => (
                 <th key={c.k} className="px-3 py-2 text-right font-medium">
@@ -1019,28 +1202,29 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
           </thead>
           <tbody>
             {filas.map((m) => {
-              const todosV = media(partidos.map((x) => m.val(x)));
+              const todos = estDe(m, partidos);
+              const sep = sepK.has(m.k);
               return (
                 <tr key={m.k} className="border-b border-white/5">
-                  <td className="px-3 py-2 text-white/85" title={m.largo}>
+                  <td className="sticky left-0 z-10 bg-[#121820] px-3 py-2 text-white/85" title={m.largo}>
                     {m.t}
+                    {sep && (
+                      <span className="ml-1.5 rounded-full border border-[#C8A96B]/50 px-1.5 text-[10px] font-semibold text-[#C8A96B]" title={`La mitad central de ${ga?.t.toLowerCase()} y la de ${gb?.t.toLowerCase()} no se cruzan`}>
+                        separa
+                      </span>
+                    )}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-white/70">{conU(m, todosV)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-white/70">
+                    {conU(m, todos?.media ?? null)}
+                    {todos ? <span className="block text-[10px] text-white/40">{`${fmt(todos.min, m.dec)}-${fmt(todos.max, m.dec)}`}</span> : null}
+                  </td>
                   {cols.map((c) => {
-                    const v = media(c.xs.map((x) => m.val(x)));
+                    const e = estDe(m, c.xs);
                     const tenue = c.xs.length < MIN_GRUPO;
-                    const dif = v != null && todosV != null ? (m.u === "%" ? v - todosV : todosV ? ((v - todosV) / Math.abs(todosV)) * 100 : null) : null;
-                    const bueno = dif != null && m.sentido && Math.abs(dif) >= 3 ? (m.sentido === "mas" ? dif > 0 : dif < 0) : null;
                     return (
-                      <td key={c.k} className={`px-3 py-2 text-right tabular-nums ${tenue ? "text-white/40" : "text-white"}`}>
-                        {conU(m, v)}
-                        {dif != null && Math.abs(dif) >= 1 && (
-                          <span className="ml-1.5 text-[10px]" style={{ color: tenue ? tinta(0.4) : bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }}>
-                            {dif > 0 ? "+" : ""}
-                            {fmt(dif)}
-                            {m.u === "%" ? " pt" : " %"}
-                          </span>
-                        )}
+                      <td key={c.k} className={`px-3 py-2 text-right tabular-nums ${tenue ? "text-white/40" : "text-white"}`} title={e ? `${c.t}: media ${conU(m, e.media)}, de ${conU(m, e.min)} a ${conU(m, e.max)}; mitad central ${conU(m, e.p25)} a ${conU(m, e.p75)} (${e.n} partidos)` : undefined}>
+                        {conU(m, e?.media ?? null)}
+                        {e ? <span className="block text-[10px] text-white/45">{tenue ? "tendencia" : `${fmt(e.min, m.dec)}-${fmt(e.max, m.dec)}`}</span> : null}
                       </td>
                     );
                   })}

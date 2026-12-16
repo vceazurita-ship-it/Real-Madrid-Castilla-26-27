@@ -32,6 +32,8 @@ import {
 } from "@/lib/condicional";
 import { calibracion, cifrasEntre, dominio, posesion, ppda, aPuertaDe, type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
 import { esProgresivo, esRecuperacion, esPerdida } from "@/lib/opta-eventos";
+import { decisionLunes, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import type { JugadorResumen, ResumenComparativa } from "@/lib/condicional-partidos";
 
 export const TIROS = new Set(["Goal", "AttemptSaved", "Miss", "Post"]);
 const NO_TOQUE = new Set(["Foul", "Card", "SubstitutionOff", "SubstitutionOn", "OffsidePass", "OffsideProvoked", "Corner", "Error", "Challenge", "AttemptedTackle", "Save", "Claim", "KeeperPickUp", "Punch", "Smother", "End", "Start", "FormationChange", "PlayerOff", "PlayerOn", "DeletedEvent"]);
@@ -562,10 +564,11 @@ export const MOMENTOS_POST: { k: ClaveMomento; t: string; jug: string }[] = [
   { k: "total", t: "Partido", jug: "en todo el partido" },
   { k: "conBalon", t: "Con balón", jug: "con el balón nuestro" },
   { k: "sinBalon", t: "Sin balón", jug: "con el balón suyo" },
-  { k: "ataqueOrg", t: "Ataque organizado", jug: "atacando con calma" },
-  { k: "defensaOrg", t: "Defensa organizada", jug: "defendiendo colocados" },
-  { k: "transOf", t: "Tras robar", jug: "nada más robar" },
-  { k: "transDef", t: "Tras perder", jug: "nada más perder" },
+  /* 16/12/2026 (jueces: «"atacando con calma" no se entiende»): el nombre de la fase, sin jerga. */
+  { k: "ataqueOrg", t: "Ataque organizado", jug: "en ataque organizado" },
+  { k: "defensaOrg", t: "Defensa organizada", jug: "en defensa organizada" },
+  { k: "transOf", t: "Tras robar", jug: "tras robar" },
+  { k: "transDef", t: "Tras perder", jug: "tras perder" },
 ];
 export const nombreMomento = (k: ClaveMomento) => MOMENTOS_POST.find((m) => m.k === k)?.t ?? k;
 
@@ -631,7 +634,57 @@ function cifraEquipo(docs: PartidoCondicional[], k: ClaveMomento): Cifra | null 
   return { mMin: s.m / s.min, hsrMin: s.hsr / s.min, min: s.min, reloj: nReloj ? reloj / nReloj : null, jornadas: docs.length };
 }
 
-export type FilaEquipo = { k: ClaveMomento; t: string; este: Cifra; media: Cifra | null; anterior: Cifra | null; dM: number | null; dH: number | null; dMa: number | null; dHa: number | null; corto: boolean };
+export type FilaEquipo = { k: ClaveMomento; t: string; este: Cifra; media: Cifra | null; anterior: Cifra | null; dM: number | null; dH: number | null; dMa: number | null; dHa: number | null; corto: boolean; refM?: Referencia | null; refH?: Referencia | null };
+
+/*
+| LA REFERENCIA ÚNICA EN EL POST (16/12/2026, jueces: «el Post dice +3 % frente a
+| 10 jornadas (J5-J15) y Equipo +6 % frente a 14 partidos»). La media de cada
+| momento ya no sale de bajarse las 10 últimas jornadas: es refEquipo
+| (lib/condicional-referencia.ts), la media de los OTROS partidos con GPS del
+| índice, la misma que Equipo, Partidos y Acciones. La jornada anterior sigue
+| saliendo de su documento.
+*/
+export function conReferencia(filas: FilaEquipo[], todos: FilaIndice[], partido: string): FilaEquipo[] {
+  return filas.map((f) => {
+    const refM = refEquipo(todos, partido, (c) => c.momentos?.[f.k]?.mMin);
+    const refH = refEquipo(todos, partido, (c) => c.momentos?.[f.k]?.hsrMin);
+    if (!refM) return { ...f, media: null, dM: null, dH: null, refM: null, refH: null, corto: (f.este.reloj ?? 99) < MIN_FIRME };
+    const reloj = f.k === "total" || f.k === "conBalon" || f.k === "sinBalon" ? null : (refEquipo(todos, partido, (c) => c.fases?.[f.k] ?? null)?.media ?? null);
+    const media: Cifra = { mMin: refM.media, hsrMin: refH?.media ?? 0, min: 0, reloj, jornadas: refM.n };
+    return { ...f, media, refM, refH, dM: dif(f.este.mMin, refM.media), dH: refH ? dif(f.este.hsrMin, refH.media) : null, corto: (f.este.reloj ?? 99) < MIN_FIRME || (reloj ?? 99) < MIN_FIRME };
+  });
+}
+
+/** «media de los otros 14 partidos con GPS» o, con uno solo, su jornada («J14»). */
+export function etiquetaReferencia(todos: FilaIndice[], partido: string) {
+  const r = refEquipo(todos, partido, (c) => c.mMin);
+  if (!r) return { n: 0, et: "" };
+  if (r.n === 1) return { n: 1, et: r.jornadas[0] != null ? `J${r.jornadas[0]}` : "la otra jornada" };
+  return { n: r.n, et: `los otros ${r.n} partidos con GPS` };
+}
+
+/** La media de las acciones del equipo con la misma referencia (índice: fila.comparativa.acciones y .tp, sin el partido abierto). */
+export type RefAcciones = { media: AccEquipo; n: number; pctDos: Referencia | null; pctRobo8: Referencia | null };
+export function referenciaAcciones(todos: FilaIndice[], partido: string): RefAcciones | null {
+  const rR = refEquipo(todos, partido, (c) => c.acciones?.R);
+  if (!rR) return null;
+  const m = ACC0();
+  const media = (f: Parameters<typeof refEquipo>[2]) => refEquipo(todos, partido, f)?.media ?? 0;
+  m.R = rR.media;
+  m.Rok = media((c) => c.acciones?.Rok);
+  m.D = media((c) => (c.acciones ? c.acciones.R + c.acciones.A + c.acciones.L + c.acciones.S : null));
+  m.P = media((c) => c.acciones?.P);
+  m.Q = media((c) => c.acciones?.Q);
+  m.C = media((c) => c.acciones?.C);
+  m.area = media((c) => c.acciones?.area);
+  m.min = media((c) => (c.acciones ? c.min : null));
+  m.perd = media((c) => c.tp?.perdidas);
+  m.dos = media((c) => c.tp?.dosEncima);
+  m.robo8 = media((c) => c.tp?.robo8);
+  const pctDos = refEquipo(todos, partido, (c) => (c.tp && c.tp.perdidas ? (c.tp.dosEncima / c.tp.perdidas) * 100 : null));
+  const pctRobo8 = refEquipo(todos, partido, (c) => (c.tp && c.tp.perdidas ? (c.tp.robo8 / c.tp.perdidas) * 100 : null));
+  return { media: m, n: rR.n, pctDos, pctRobo8 };
+}
 
 /** El equipo (de campo, GPS fiable) por momentos: hoy, la media y la jornada anterior. */
 export function momentosEquipo(p: PartidoCondicional, media: PartidoCondicional[], anterior: PartidoCondicional | null): FilaEquipo[] {
@@ -814,6 +867,33 @@ export function sostuvieron(p: PartidoCondicional) {
     .sort((a, b) => b.d - a.d);
 }
 
+
+/*
+| LA PLANTILLA DEL LUNES (16/12/2026, jueces: «el PDF que se manda al cuerpo
+| técnico tiene que servir para decidir: quién llega justo o sobrado y qué hace en
+| MD+1 y MD+2»). Uno por jugador de campo con GPS fiable, con el semáforo de
+| decisionLunes (lib/condicional-referencia.ts: el mismo que Equipo) y su caída
+| de su primer a su último cuarto de hora. Orden: quien más necesita algo distinto
+| primero (le falta partido, por encima de lo suyo, por debajo, en su nivel).
+*/
+export type FilaLunes = { id: string; nombre: string; puesto: string | null; min: number; dec: Decision; caida: number | null };
+const ORDEN_ESTADO: Record<Estado, number> = { compensa: 0, sobre: 1, falta: 2, nivel: 3, sinRef: 4 };
+export function plantillaLunes(p: PartidoCondicional, todos: FilaIndice[], sost: ReturnType<typeof sostuvieron>): FilaLunes[] {
+  const fila = (todos as (FilaIndice & { comparativa?: ResumenComparativa })[]).find((f) => f.partido === p.partido);
+  const delIndice = new Map((fila?.comparativa?.jugadores ?? []).map((j) => [j.id, j]));
+  const caida = new Map(sost.map((s) => [s.id, s.d]));
+  const mas = (d: Decision) => Math.max(d.pctM ?? 0, d.pctHsr ?? 0);
+  return p.jugadores
+    .filter(deCampo)
+    .map((j) => {
+      const t = j.momentos!.total;
+      /* La fila del índice (la misma que lee Equipo); si el partido aún no está en él, la del documento. */
+      const jr = delIndice.get(j.playerId) ?? ({ id: j.playerId, nombre: j.nombre, puesto: j.puesto ?? null, min: t.min, m: Math.round(t.m), hsr: Math.round(t.hsr) } as JugadorResumen);
+      return { id: j.playerId, nombre: j.nombre, puesto: j.puesto ?? null, min: jr.min, dec: decisionLunes(todos, p.partido, jr), caida: caida.get(j.playerId) ?? null };
+    })
+    .sort((a, b) => ORDEN_ESTADO[a.dec.estado] - ORDEN_ESTADO[b.dec.estado] || (a.dec.estado === "falta" ? mas(a.dec) - mas(b.dec) : mas(b.dec) - mas(a.dec)) || a.min - b.min);
+}
+
 /* ------------------------- las acciones del equipo ------------------------- */
 
 export type AccEquipo = { R: number; Rok: number; D: number; Dok: number; P: number; Pdet: number; Q: number; C: number; area: number; perd: number; dos: number; robo8: number; min: number };
@@ -984,7 +1064,7 @@ export function conclusionesEquipo(args: {
   etiquetaMedia: string;
   nMedia: number;
   acc: AccEquipo | null;
-  accMedia: { media: AccEquipo; n: number } | null;
+  accMedia: { media: AccEquipo; n: number; pctDos?: Referencia | null; pctRobo8?: Referencia | null } | null;
   sost: ReturnType<typeof sostuvieron>;
   tramos: Tramo5[];
   cortos: Map<string, string>;
@@ -1050,7 +1130,8 @@ export function conclusionesEquipo(args: {
   /* 2. La presión tras pérdida: % de pérdidas con 2 o más encima en 5 s y robos en 8 s. */
   if (acc && acc.perd >= 15) {
     const pct = (acc.dos / acc.perd) * 100;
-    const pm = accMedia && accMedia.media.perd ? (accMedia.media.dos / accMedia.media.perd) * 100 : null;
+    /* 16/12/2026: la media de los % de cada partido (refEquipo), la misma cifra que Acciones y Método. */
+    const pm = accMedia?.pctDos !== undefined ? (accMedia.pctDos?.media ?? null) : accMedia && accMedia.media.perd ? (accMedia.media.dos / accMedia.media.perd) * 100 : null;
     const d = pm != null ? pct - pm : null;
     const bien = d != null && d >= 5;
     const refEt = nMedia === 1 ? etiquetaMedia : "la media";
@@ -1063,7 +1144,7 @@ export function conclusionesEquipo(args: {
       tarea: "juego reducido con transición tras pérdida: el más cercano presiona y el segundo cierra",
       objetivo: bien || pm == null ? `hoy ${f0(pct)} % → mantener ≥ ${f0(pct)} % de pérdidas con 2 encima en 5 s; lo de hoy` : `hoy ${f0(pct)} % → ≥ ${f0(pm)} % de pérdidas con 2 encima en 5 s; ${refEt}: ${f0(pm)} %`,
       contar: "en cada pérdida, cuántos están a 8 m del balón a los 5 s (vídeo de la tarea)",
-      corto: `${acc.dos} de ${acc.perd} pérdidas con 2+ encima en 5 s (${f0(pct)} %)${pm != null ? `; ${nMedia === 1 ? etiquetaMedia : "media"}: ${f0(pm)} %` : ""}`,
+      corto: `${acc.dos} de ${acc.perd} pérdidas con 2 o más encima en 5 s (${f0(pct)} %; más, mejor)${pm != null ? `; ${nMedia === 1 ? etiquetaMedia : "media"}: ${f0(pm)} %` : ""}`,
       extra: `Robamos en 8 s en ${acc.robo8} de ${acc.perd}`,
       meta: { hoy: pct, obj: bien || pm == null ? pct : pm, unidad: "%", dec: 0, nota: "de pérdidas con 2 encima en 5 s" },
       estado: tendBase || pm == null ? (bien ? "bien" : "vigilar") : bien ? "bien" : d! <= -5 ? "corregir" : "vigilar",
@@ -1089,7 +1170,8 @@ export function conclusionesEquipo(args: {
       tarea: "bloques largos al final de la sesión (3 × 6′) con la misma exigencia que el primero",
       objetivo: `el último bloque ≥ ${f0(100 + Math.max(med, mejores[mejores.length - 1].d))} % de los metros por minuto del primero; lo de ${mejores.map((s) => corto(s.nombre)).join(" y ")} hoy (${mejores.map((s) => sg(s.d)).join(" y ")})`,
       contar: "los metros por minuto de cada jugador en el primer y en el último bloque (GPS)",
-      corto: caen.length ? `${caen.length} de ${sost.length} bajaron un 10 % o más en sus últimos 15′` : `Nadie bajó un 10 % en sus últimos 15′`,
+      /* 16/12/2026 (jueces: «"6 de 9 bajaron un 10 %" tiene que nombrarlos» y decir frente a qué). */
+      corto: caen.length ? `${caen.length} de ${sost.length} bajaron un 10 % o más de su primer a su último cuarto de hora: ${caen.map((s) => corto(s.nombre)).join(", ")}` : `Nadie bajó un 10 % de su primer a su último cuarto de hora`,
       extra: caen.length ? `El que más, ${corto(peorS.nombre)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min (${sg(peorS.d)})` : undefined,
       meta: { hoy: 100 + med, obj: 100 + Math.max(med, mejores[mejores.length - 1].d), unidad: "%", dec: 0, nota: "del ritmo del primer bloque (mediana hoy → los que más sostuvieron)" },
       estado: caen.length ? "corregir" : "bien",
@@ -1130,13 +1212,14 @@ export function conclusionesEquipo(args: {
     cand.push({
       clave: "tramo",
       t: `El tramo ${flojo.t}`,
-      dato: `${f0(flojo.mMin!)} m/min (${sg(d)} sobre la media de los tramos)${flojo.pos != null ? ` con el ${f0(flojo.pos * 100)} % de posesión (Opta)` : ""}`,
+      dato: `${tramoEnPalabras(flojo)}: ${f0(flojo.mMin!)} m/min, ${sg(d)} frente a la media de los tramos de 5′ de hoy (${f0(media)})${flojo.pos != null ? ` con el ${f0(flojo.pos * 100)} % de posesión (Opta)` : ""}`,
       base: "metros por minuto de los que estaban en el campo, tramos de 5′",
       md: "MD-3",
       tarea: "posesión con transición a campo grande cuando se pierde el balón (bloques de 5′)",
       objetivo: `hoy ${f0(flojo.mMin!)} m/min → cada bloque de 5′ ≥ ${f0(media)} m/min; la media de los tramos hoy`,
       contar: CONTAR_M,
-      corto: `${f0(flojo.mMin!)} m/min (${sg(d)} sobre la media de los tramos)`,
+      /* 16/12/2026 (jueces: «"93 m/min (−24 %)" no dice el tramo ni frente a qué»). */
+      corto: `${tramoEnPalabras(flojo).replace(/^./, (c) => c.toUpperCase())}: ${f0(flojo.mMin!)} m/min, ${sg(d)} frente a la media de los tramos de 5′ de hoy (${f0(media)})`,
       extra: flojo.pos != null ? `Con el ${f0(flojo.pos * 100)} % de posesión (Opta)` : undefined,
       meta: { hoy: flojo.mMin!, obj: media, unidad: "m/min", dec: 0, nota: "en cada bloque de 5′" },
       estado: "corregir",
@@ -1367,66 +1450,92 @@ export function fraseJugador(j: JugadorCondicional, filas: FilaJugador[], tarea:
  * largo en que el balón fue del rival (3 tramos de 5′ o más con un 40 % o
  * menos de posesión nuestra).
  */
-export function titularEquipo(args: { p: PartidoCondicional; filas: FilaEquipo[]; tramos: Tramo5[]; etiquetaMedia: string; nMedia: number }) {
-  const { p, filas, tramos, etiquetaMedia, nMedia } = args;
+export type LunesTitular = { nombre: string; estado: string; md1: string; md2: string };
+export function titularEquipo(args: { p: PartidoCondicional; filas: FilaEquipo[]; tramos: Tramo5[]; etiquetaMedia: string; nMedia: number; sost?: ReturnType<typeof sostuvieron>; cortos?: Map<string, string>; lunes?: LunesTitular[] }) {
+  const { p, filas, tramos, etiquetaMedia, nMedia, sost = [], cortos = new Map<string, string>(), lunes = [] } = args;
   const total = filas.find((f) => f.k === "total");
-  const partes: string[] = [];
-  /* Jueces, 08/12/2026 (tarde): el titular en dos alturas, la cifra grande y la causa debajo. */
-  let principal = "";
-  const causa: string[] = [];
-  const marcador = p.goles.nuestros != null && p.goles.suyos != null ? `${p.goles.nuestros}-${p.goles.suyos}` : "";
-  const contra = nMedia === 1 ? `que en la ${etiquetaMedia}` : `que nuestra media (${etiquetaMedia})`;
-  if (total?.dM != null) {
-    const d = total.dM;
-    partes.push(Math.abs(d) < 3 ? `${marcador ? `${marcador} con` : "Con"} el ritmo de siempre (${f0(total.este.mMin)} m/min, como ${nMedia === 1 ? `la ${etiquetaMedia}` : "la media"})` : `${marcador ? `${marcador} con` : "Con"} un ${f0(Math.abs(d))} % ${d > 0 ? "más" : "menos"} de metros por minuto ${contra}`);
-    /* Dónde se separa más, en el sentido del total. */
-    const signo = Math.abs(d) < 3 ? 0 : Math.sign(d);
-    let mejor: { t: string; d: number; que: string } | null = null;
-    for (const f of filas) {
-      if (f.k === "total" || f.corto || f.k === "transOf" || f.k === "transDef") continue;
-      for (const [que, x, umbral] of [
-        ["de carrera rápida", f.dH, 15],
-        ["de metros", f.dM, 8],
-      ] as const) {
-        if (x == null || Math.abs(x) < umbral || (signo && Math.sign(x) !== signo)) continue;
-        if (!mejor || Math.abs(x) > Math.abs(mejor.d)) mejor = { t: MOMENTOS_POST.find((m) => m.k === f.k)!.jug, d: x, que };
-      }
-    }
-    principal = partes[0];
-    if (mejor) {
-      partes[0] += `, sobre todo ${mejor.t} (${sg(mejor.d)} ${mejor.que})`;
-      causa.push(`sobre todo ${mejor.t}: ${sg(mejor.d)} ${mejor.que}`);
+  const corto = (n: string) => (cortos.get(n) ?? n).replace(". ", ".\u00a0");
+  const mayus = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  /*
+  | 16/12/2026 (jueces: «"0-2 con un 3 % más de metros por minuto" celebra un dato
+  | que no explica la derrota»). El patrón: resultado + qué cambió + qué hacemos
+  | («Perdimos 0-2 corriendo más: 6 de 9 se cayeron en sus últimos 15′; Yáñez,
+  | a compensatorio»). Las cifras con su base, en la línea de debajo.
+  */
+  const n = p.goles.nuestros;
+  const s = p.goles.suyos;
+  const resultado = n != null && s != null ? `${n > s ? "Ganamos" : n < s ? "Perdimos" : "Empatamos"} ${n}-${s}` : "";
+  const d = total?.dM ?? null;
+  const ritmo = d == null ? "" : Math.abs(d) < 3 ? "con nuestro ritmo de siempre" : d > 0 ? "corriendo más" : "corriendo menos";
+  const cabeza = [resultado, ritmo].filter(Boolean).join(" ") || (d == null ? "" : Math.abs(d) < 3 ? "Con nuestro ritmo de siempre" : d > 0 ? "Corrimos más" : "Corrimos menos");
+
+  /* Dónde se separa más, en el sentido del total (un momento de 10′ o más). */
+  const signo = d == null || Math.abs(d) < 3 ? 0 : Math.sign(d);
+  let mejor: { t: string; d: number; que: "m" | "hsr"; hoy: number; ref: number; reloj: number | null } | null = null;
+  for (const f of filas) {
+    if (f.k === "total" || f.corto || f.k === "transOf" || f.k === "transDef" || !f.media) continue;
+    for (const [que, x, umbral] of [
+      ["hsr", f.dH, 15],
+      ["m", f.dM, 8],
+    ] as const) {
+      if (x == null || Math.abs(x) < umbral || (signo && Math.sign(x) !== signo)) continue;
+      /* Un % sobre una carrera rápida de referencia de menos de HSR_MIN_REF m/min no es un hecho. */
+      if (que === "hsr" && f.media.hsrMin < HSR_MIN_REF) continue;
+      if (!mejor || Math.abs(x) > Math.abs(mejor.d)) mejor = { t: MOMENTOS_POST.find((m) => m.k === f.k)!.jug, d: x, que, hoy: que === "m" ? f.este.mMin : f.este.hsrMin, ref: que === "m" ? f.media.mMin : f.media.hsrMin, reloj: f.este.reloj };
     }
   }
+  const caen = sost.filter((x) => x.d <= -10);
+  const cambio = caen.length >= 2 && sost.length >= 4 ? `${caen.length} de ${sost.length} se cayeron un 10 % o más en sus últimos 15′` : mejor ? `sobre todo ${mejor.t} (${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${sg(mejor.d)})` : "";
+  const compensa = lunes.filter((x) => x.estado === "compensa");
+  const sobre = lunes.filter((x) => x.estado === "sobre");
+  const lista = (xs: LunesTitular[]) => {
+    const ns = xs.slice(0, 3).map((x) => corto(x.nombre));
+    const resto = xs.length - ns.length;
+    return ns.length > 1 ? `${ns.slice(0, -1).join(", ")} y ${ns[ns.length - 1]}${resto > 0 ? ` (y ${resto} más)` : ""}` : ns[0];
+  };
+  const hacemos = sobre.length ? `${lista(sobre)}, por encima de lo suyo: MD+2 sin alta intensidad` : compensa.length ? `${lista(compensa)}, a compensatorio el MD+1` : "";
+  const principal = cabeza ? `${mayus(cabeza)}${cambio ? `: ${cambio}` : ""}${hacemos ? `; ${hacemos}` : ""}` : "";
+
+  /* La línea de debajo: las cifras con su base. */
+  const causa: string[] = [];
+  if (total?.media && d != null) {
+    causa.push(`Metros por minuto ${f0(total.este.mMin)} frente a ${f0(total.media.mMin)} de media de ${etiquetaMedia} (${sg(d)})${total.dH != null ? `; carrera rápida ${f1(total.este.hsrMin)} frente a ${f1(total.media.hsrMin)} (${sg(total.dH)})` : ""}`);
+  }
+  if (mejor && caen.length >= 2 && sost.length >= 4) causa.push(`sobre todo ${mejor.t}: ${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${mejor.que === "hsr" ? f1(mejor.hoy) : f0(mejor.hoy)} frente a ${mejor.que === "hsr" ? f1(mejor.ref) : f0(mejor.ref)} m/min${mejor.reloj != null ? ` en ${f1(mejor.reloj)}′` : ""} (${sg(mejor.d)})`);
+  else if (mejor) causa.push(`${mejor.t}, ${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${mejor.que === "hsr" ? f1(mejor.hoy) : f0(mejor.hoy)} frente a ${mejor.que === "hsr" ? f1(mejor.ref) : f0(mejor.ref)} m/min${mejor.reloj != null ? ` en ${f1(mejor.reloj)}′` : ""}`);
   /* El tramo largo con el balón del rival. */
   const conPos = tramos.filter((t) => t.pos != null);
   let tramo: { i: number; n: number; media: number } | null = null;
   for (let i = 0; i < conPos.length; i++) {
-    for (let n = 3; i + n <= conPos.length; n++) {
-      const v = conPos.slice(i, i + n);
+    for (let k = 3; i + k <= conPos.length; k++) {
+      const v = conPos.slice(i, i + k);
       if (v.some((t) => t.parte !== v[0].parte)) break;
-      const m = v.reduce((a, t) => a + t.pos!, 0) / n;
+      const m = v.reduce((a, t) => a + t.pos!, 0) / k;
       /* Que empiece y acabe con el balón suyo: un 50-60′ nuestro no cuenta como «desde el 50′». */
-      if (m <= 0.4 && v[0].pos! <= 0.45 && v[n - 1].pos! <= 0.45 && (!tramo || n > tramo.n)) tramo = { i, n, media: m };
+      if (m <= 0.4 && v[0].pos! <= 0.45 && v[k - 1].pos! <= 0.45 && (!tramo || k > tramo.n)) tramo = { i, n: k, media: m };
     }
   }
   if (tramo) {
     const a = conPos[tramo.i];
     const b = conPos[tramo.i + tramo.n - 1];
     const alFinal = b === conPos.filter((t) => t.parte === b.parte).slice(-1)[0];
-    const t = `${alFinal ? `desde el ${a.k * 5}′` : `del ${a.k * 5}′ al ${b.k * 5 + 5}′`} el ${p.rival} tuvo el ${f0((1 - tramo.media) * 100)} % del balón`;
-    partes.push(t);
-    causa.push(t);
+    causa.push(`${alFinal ? `desde el ${a.k * 5}′` : `del ${a.k * 5}′ al ${b.k * 5 + 5}′`} el ${p.rival} tuvo el ${f0((1 - tramo.media) * 100)} % del balón`);
   }
-  if (!partes.length) return null;
-  const texto = partes.length > 1 ? `${partes[0]}; ${partes[1]}.` : `${partes[0]}.`;
-  const mayus = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  if (!principal && !causa.length) return null;
+  const textoCausa = causa.length ? mayus(causa.join("; ")) : "";
   return {
-    texto: mayus(texto),
-    principal: principal ? mayus(principal) : mayus(partes[0]),
-    causa: principal ? mayus(causa.join("; ")) : causa.slice(1).join("; "),
+    texto: principal ? `${principal}.` : `${textoCausa}.`,
+    principal: principal || textoCausa,
+    causa: principal ? textoCausa : "",
     tendencia: nMedia > 0 && nMedia < MIN_JORNADAS,
   };
+}
+
+/** «del 75′ al 80′», «del 85′ al final de la 2.ª parte», «en el descuento de la 1.ª parte». */
+export function tramoEnPalabras(t: Tramo5) {
+  const a = t.k * 5;
+  if ((t.parte === 1 && t.k >= 9) || (t.parte === 2 && t.k >= 18)) return `en el descuento de la ${t.parte}.ª parte`;
+  return t.t.endsWith("+′") ? `del ${a}′ al final de la ${t.parte}.ª parte` : `del ${a}′ al ${a + 5}′`;
 }
 
 /** La posesión oficial de Opta por cuartos de hora (la media de sus tramos de 5′, pesada por minutos), para el contexto del titular. */

@@ -28,10 +28,12 @@ import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Cesped, H, W, sx, sy } from "@/components/condicional/Secuencias";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
-import { EnlaceVista, EnlacesRival, PistaMas, basePerdidas, hrefPlanRival, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
-import { ACC_OPCIONALES, deCampo, fmt, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
+import { EnlaceVista, EnlacesRival, basePerdidas, hrefPlanRival, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
+import { ACC_OPCIONALES, deCampo, fmt, mediana, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
+import { refEquipo, type Referencia } from "@/lib/condicional-referencia";
+import type { ResumenComparativa } from "@/lib/condicional-partidos";
 /* ------------------------------ las acciones ------------------------------ */
 
 type Accion = {
@@ -269,7 +271,10 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
   const tp = p.acciones.presionTrasPerdida;
   const conGps = 1 + otros.filter((o) => o.resumen?.jugadores && Object.values(o.resumen.jugadores).some((x) => x.acc)).length;
   const jornada = p.jornada != null ? `J${p.jornada}` : "Este partido";
-  const medias = mediasEquipo(p, otros);
+  /* Lo de hoy de cada tarjeta, con la misma cuenta que el índice (sin filtrar por GPS: así se cuenta en todas las jornadas). */
+  const perdHoy = p.acciones.presionTrasPerdida.perdidas;
+  const valor = Object.fromEntries(FAMILIAS.map((f) => [f.k, f.k === "presion" ? (perdHoy.length ? (perdHoy.filter((x) => x[5].length >= 2).length / perdHoy.length) * 100 : 0) : delaFamilia(f).length])) as Record<Familia, number>;
+  const medias = mediasEquipo(p, otros, valor);
 
   return (
     /* 04/12/2026 (expertos): en el móvil, el mapa antes que los filtros (orden con flex). */
@@ -288,8 +293,8 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
           {jornada} · {conGps} partidos con GPS en la temporada. Fuente: GPS 10 Hz + Opta (y Hudl en la presión tras pérdida). Velocidades en km/h, la punta del GPS; m/min = metros por minuto.
         </p>
       )}
-      <Titular p={p} fam={fam} lista={delaFamilia(fam)} corto={corto} />
-      <Familias p={p} todas={todas} delaFamilia={delaFamilia} prefs={prefs} medias={medias} jornada={jornada} cambia={(k) => { cambia({ familia: k }); setSel(null); setSelPerdida(null); }} />
+      <Titular p={p} fam={fam} lista={delaFamilia(fam)} corto={corto} refPresion={medias.por.presion?.ref ?? null} />
+      <Familias p={p} todas={todas} delaFamilia={delaFamilia} prefs={prefs} medias={medias} valor={valor} jornada={jornada} cambia={(k) => { cambia({ familia: k }); setSel(null); setSelPerdida(null); }} />
 
       <div className="max-sm:order-2">
         <Ajustes p={p} prefs={prefs} cambia={cambia} reinicia={reinicia} n={visibles.length} />
@@ -316,6 +321,7 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
             <FichaAccion p={p} a={elegida} fija={Boolean(fija && !encima)} destacada={sel == null && encima == null} corto={corto} abre={abre} />
           )}
           <Mejores p={p} otros={otros} prefs={prefs} cambia={cambia} fam={fam} lista={delaFamilia(fam)} corto={corto} abre={abre} tp={tp} />
+          {prefs.familia !== "presion" && <EntrenarUltimos p={p} fam={fam} lista={delaFamilia(fam)} corto={corto} cambia={cambia} />}
         </div>
       </div>
 
@@ -355,55 +361,76 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
 /* ------------------------------ las familias ------------------------------ */
 
 /*
-| La media del equipo por partido con GPS (04/12/2026, jueces 2.ª vuelta), del
-| resumen de cada partido (jugadores de campo con GPS fiable) más este. Sin otro
-| partido no hay media; la presión no tiene (las pérdidas no se guardan por
-| partido) y las llegadas al área sólo cuentan los partidos que traen `areaN`.
+| LA MEDIA DEL EQUIPO, LA ÚNICA DEL ÁREA (16/12/2026, jueces: «la media de cada
+| tarjeta incluye este partido; la presión dice que no tiene media pero Método da
+| 63 %»). Sale del índice (fila.comparativa.acciones y .tp de cada partido) con
+| refEquipo: la media por partido de los OTROS partidos con GPS, su n y su rango.
+| La presión tras pérdida ya tiene serie: % de pérdidas con 2 o más encima en 5 s.
+| Las mini-barras: cada partido por 10′ de balón en juego (minutos de los momentos
+| de Hudl; así no pesa que un partido tenga más juego parado); la presión, en %.
 */
-type Medias = { n: number; por: Partial<Record<Familia, { media: number; partidos: number }>> };
-function mediasEquipo(p: PartidoCondicional, otros: FilaIndice[]): Medias {
-  const partidos: AccTemporada[][] = [Object.values(deEstePartido(p)).map((x) => x.a)];
-  for (const o of otros) {
-    const l = Object.values(o.resumen?.jugadores ?? {}).flatMap((x) => (x.acc ? [x.acc] : []));
-    if (l.length) partidos.push(l);
-  }
+type MediaFam = { ref: Referencia; serie: { v: number; este: boolean; t: string }[] };
+type Medias = { n: number; por: Partial<Record<Familia, MediaFam>> };
+type FilaC = FilaIndice & { comparativa?: ResumenComparativa };
+const VALOR_FAM: Record<Familia, (c: ResumenComparativa) => number | null> = {
+  rupturas: (c) => c.acciones?.R ?? null,
+  desmarques: (c) => (c.acciones ? c.acciones.R + c.acciones.A + c.acciones.L + c.acciones.S : null),
+  repliegues: (c) => c.acciones?.P ?? null,
+  conducciones: (c) => c.acciones?.C ?? null,
+  area: (c) => c.acciones?.area ?? null,
+  presion: (c) => (c.tp && c.tp.perdidas ? (c.tp.dosEncima / c.tp.perdidas) * 100 : null),
+};
+function mediasEquipo(p: PartidoCondicional, otros: FilaIndice[], hoy: Record<Familia, number>): Medias {
   const por: Medias["por"] = {};
-  if (partidos.length < 2) return { n: partidos.length, por };
-  const cuenta: [Familia, (a: AccTemporada) => number | undefined][] = [
-    ["rupturas", (a) => a.R],
-    ["desmarques", (a) => a.R + a.A + a.L + a.S],
-    ["repliegues", (a) => a.P],
-    ["conducciones", (a) => a.C],
-    ["area", (a) => a.areaN],
-  ];
-  for (const [k, f] of cuenta) {
-    const tot = partidos.filter((l) => l.every((a) => f(a) != null)).map((l) => l.reduce((m, a) => m + (f(a) ?? 0), 0));
-    if (tot.length >= 2) por[k] = { media: tot.reduce((m, x) => m + x, 0) / tot.length, partidos: tot.length };
+  let n = 0;
+  for (const k of Object.keys(VALOR_FAM) as Familia[]) {
+    const ref = refEquipo(otros, p.partido, VALOR_FAM[k]);
+    if (!ref) continue;
+    n = Math.max(n, ref.n);
+    const por10 = (v: number, enJuego: number | null | undefined) => (k === "presion" ? v : enJuego ? (v / enJuego) * 10 : null);
+    const filas = (otros as FilaC[])
+      .filter((f) => f.partido !== p.partido && f.comparativa)
+      .map((f) => {
+        const v = VALOR_FAM[k](f.comparativa!);
+        return { fecha: String(f.fecha), v: v == null ? null : por10(v, f.comparativa!.enJuegoMin), este: false, t: `${f.jornada != null ? `J${f.jornada} · ` : ""}${f.rival ?? ""}` };
+      });
+    filas.push({ fecha: String(p.fecha), v: por10(hoy[k], p.equipo.enJuegoMin), este: true, t: `${p.jornada != null ? `J${p.jornada} · ` : ""}${p.rival} (este)` });
+    const serie = filas
+      .filter((x): x is typeof x & { v: number } => x.v != null && Number.isFinite(x.v))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha))
+      .map(({ v, este, t }) => ({ v, este, t }));
+    por[k] = { ref, serie };
   }
-  return { n: partidos.length, por };
+  return { n, por };
 }
 
-function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: PartidoCondicional; todas: Accion[]; delaFamilia: (f: (typeof FAMILIAS)[number]) => Accion[]; prefs: Prefs; cambia: (k: Familia) => void; medias: Medias; jornada: string }) {
-  /*
-  | El pie de cada tarjeta: sólo la media del equipo, cuando la hay (04/12/2026,
-  | expertos: la fuente y la jornada van UNA vez junto a la cinta TENDENCIA; lo
-  | que no tiene media no se nombra).
-  */
-  /* 14/12/2026 (análisis y marketing, 2.ª vuelta): en cada tarjeta, sólo «media X» con su flecha; qué es esa media (por partido,
-     cuántos con GPS, tendencia), UNA vez en el pie de la tira. */
-  const media = (f: (typeof FAMILIAS)[number]) => (medias.n >= 2 && f.k !== "presion" ? medias.por[f.k] : undefined);
-  const partidosMedia = Math.max(0, ...FAMILIAS.map((f) => media(f)?.partidos ?? 0));
+/** Las mini-barras de una tarjeta: un partido por barra, este en el color de la familia. */
+function MiniSerie({ serie, c, pct }: { serie: MediaFam["serie"]; c: string; pct: boolean }) {
+  if (serie.length < 3) return null;
+  const max = Math.max(1e-9, ...serie.map((x) => x.v));
+  const w = 100 / serie.length;
+  return (
+    <svg viewBox="0 0 100 22" preserveAspectRatio="none" className="mt-1.5 block h-5 w-full" role="img" aria-label={`Los ${serie.length} partidos de la temporada${pct ? " en %" : " por 10′ de balón en juego"}`}>
+      {serie.map((x, i) => {
+        const h = Math.max(1.5, (x.v / max) * 20);
+        return (
+          <rect key={i} x={i * w + w * 0.15} y={22 - h} width={w * 0.7} height={h} rx={0.6} fill={x.este ? c : tinta(0.28)}>
+            <title>{`${x.t}: ${fmt(x.v, 1)}${pct ? " %" : " por 10′ de balón en juego"}`}</title>
+          </rect>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Familias({ p, todas, delaFamilia, prefs, cambia, medias, valor }: { p: PartidoCondicional; todas: Accion[]; delaFamilia: (f: (typeof FAMILIAS)[number]) => Accion[]; prefs: Prefs; cambia: (k: Familia) => void; medias: Medias; jornada: string; valor: Record<Familia, number> }) {
   const tp = p.acciones!.presionTrasPerdida;
   const perd = tp.perdidas.length;
   const conDos = tp.perdidas.filter((x) => x[5].length >= 2).length;
-  const robadas = tp.perdidas.filter((x) => x[4] != null).length;
-  const robDos = tp.perdidas.filter((x) => x[5].length >= 2 && x[4] != null).length;
-  const pctP = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
-  /* 14/12/2026 (marketing): el 64 % de aquí y el 42 % de Equipo no son la misma cifra; se dice en la tarjeta. */
-  const piePresion = conDos ? `Ojo: el ${pctP(conDos, perd)} % es cuántas pérdidas tienen 2 o más encima; el ${pctP(robDos, conDos)} % de Equipo, cuántas de esas ${conDos} robamos en 8 s (${robDos}).` : "";
+  const robo8 = tp.perdidas.filter((x) => x[4] != null && x[4] <= 8).length;
+  const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
   const frase = (f: (typeof FAMILIAS)[number]): [string, string] => {
     const l = delaFamilia(f);
-    const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
     switch (f.k) {
       case "rupturas": {
         const top = l.reduce((m, a) => Math.max(m, a.vmax), 0);
@@ -412,8 +439,8 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
       case "desmarques":
         return [String(l.length), `${l.filter((a) => a.tipo === "R").length} rupturas · ${l.filter((a) => a.tipo === "A").length} apoyos · ${l.filter((a) => a.tipo === "L").length} laterales · ${l.filter((a) => a.tipo === "S").length} incorporaciones`];
       case "presion":
-        /* 05/12/2026 (expertos): la ventana (5 s) y los robos separados, con la misma definición que Equipo y Jugadas. */
-        return [`${conDos} de ${perd}`, `pérdidas con 2 o más encima en 5 s (${pct(conDos, perd)} %) · robo en 8 s: ${robDos} de ${conDos} con 2 o más, ${robadas - robDos} de ${perd - conDos} con menos`];
+        /* 16/12/2026 (jueces): una cifra de cabecera (2 o más encima en 5 s) y el robo en 8 s como subdato con su nombre. */
+        return [`${pct(conDos, perd)} %`, `${conDos} de ${perd} pérdidas con 2 o más encima en 5 s · subdato, robo en 8 s: ${robo8} de ${perd} (${pct(robo8, perd)} %)`];
       case "repliegues":
         return [String(l.length), `${l.filter(exito).length} de ${l.length} acaban por detrás del balón (${pct(l.filter(exito).length, l.length)} %)`];
       case "conducciones":
@@ -424,14 +451,18 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
   };
   return (
     <div>
-    {/* 14/12/2026 (marketing, móvil): en el móvil, una tira con desplazamiento (antes, tres filas de tarjetas antes del mapa). */}
-    <div className="relative">
-    <PistaMas />
-    <div className="flex gap-2.5 overflow-x-auto pb-1 pr-8 scrollbar-none sm:grid sm:grid-cols-2 sm:overflow-visible sm:pr-0 md:grid-cols-3 xl:grid-cols-6" role="tablist" aria-label="Familia de acciones">
+    {/* 16/12/2026 (jueces, móvil): rejilla de 2 columnas con cifra y flecha (antes, una tira con desplazamiento que enseñaba tarjeta y media). */}
+    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6" role="tablist" aria-label="Familia de acciones">
       {FAMILIAS.map((f) => {
         const [n, sub] = frase(f);
         const activa = f.k === prefs.familia;
         const I = f.icono;
+        const m = medias.por[f.k];
+        const v = valor[f.k];
+        const esPct = f.k === "presion";
+        /* ▲/▼: más de un 5 % de la media (la presión, 5 puntos). */
+        const flecha = !m ? "" : esPct ? (v > m.ref.media + 5 ? "▲" : v < m.ref.media - 5 ? "▼" : "=") : v > m.ref.media * 1.05 ? "▲" : v < m.ref.media * 0.95 ? "▼" : "=";
+        const dec = esPct ? 0 : 1;
         return (
           <button
             key={f.k}
@@ -439,39 +470,36 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
             role="tab"
             aria-selected={activa}
             onClick={() => cambia(f.k)}
-            className={`group relative w-[46%] shrink-0 overflow-hidden rounded-2xl border p-3.5 text-left transition sm:w-auto ${activa ? "border-white/25 bg-white/[0.07]" : "border-white/10 bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"}`}
+            className={`group relative min-w-0 overflow-hidden rounded-2xl border p-3 text-left transition sm:p-3.5 ${activa ? "border-white/25 bg-white/[0.07]" : "border-white/10 bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"}`}
           >
             <span aria-hidden className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-30 blur-2xl transition group-hover:opacity-50" style={{ background: f.c }} />
             <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: f.c }}>
               <I size={14} aria-hidden />
-              {f.t}
+              <span className="min-w-0 truncate">{f.t}</span>
             </span>
-            <span className="mt-1.5 block font-['Barlow_Condensed_Club',sans-serif] text-4xl font-semibold leading-none text-white tabular-nums">{n}</span>
+            <span className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-['Barlow_Condensed_Club',sans-serif] text-4xl font-semibold leading-none text-white tabular-nums">{n}</span>
+              {flecha && flecha !== "=" ? <span className="text-sm text-white/75" aria-hidden>{flecha}</span> : null}
+            </span>
             <span className="mt-1.5 block text-xs leading-snug text-white/60">{sub}</span>
-            {(() => {
-              const m = media(f);
-              if (f.k === "presion") return piePresion ? <span className="mt-1.5 block border-t border-white/10 pt-1 text-[11px] leading-snug text-white/55">{piePresion}</span> : null;
-              if (!m) return null;
-              const v = Number(n);
-              const flecha = v > m.media * 1.05 ? "▲" : v < m.media * 0.95 ? "▼" : "=";
-              return (
-                <span className="mt-1.5 flex items-center gap-1 border-t border-white/10 pt-1 text-xs tabular-nums text-white/55">
-                  <span aria-hidden className="text-white/70">{flecha}</span>
-                  media {fmt(m.media, 1)}
-                  <span className="sr-only">{flecha === "▲" ? "(por encima)" : flecha === "▼" ? "(por debajo)" : "(en la media)"}</span>
-                </span>
-              );
-            })()}
+            {m && (
+              <span className="mt-1.5 block border-t border-white/10 pt-1 text-xs tabular-nums text-white/55">
+                <span aria-hidden className="text-white/70">{flecha}</span> media {fmt(m.ref.media, dec)}
+                {esPct ? " %" : ""} · de {fmt(m.ref.min, dec)} a {fmt(m.ref.max, dec)}
+                {m.ref.tendencia ? " · tendencia" : ""}
+                <span className="sr-only">{flecha === "▲" ? "(por encima)" : flecha === "▼" ? "(por debajo)" : "(en la media)"}</span>
+              </span>
+            )}
+            {m && <MiniSerie serie={m.serie} c={f.c} pct={esPct} />}
             {activa && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full" style={{ background: f.c }} />}
           </button>
         );
       })}
       <span className="sr-only">{todas.length} acciones en el partido</span>
     </div>
-    </div>
-    {partidosMedia >= 2 && (
+    {medias.n >= 1 && (
       <p className="mt-1.5 text-xs text-white/55">
-        Bajo cada cifra, la media del equipo por partido en los {partidosMedia} partidos con GPS (este incluido){partidosMedia < 5 ? " · tendencia, menos de 5" : ""}; ▲ por encima, ▼ por debajo (más de un 5 %). La presión no tiene media: las pérdidas no se guardan por partido.
+        Bajo cada cifra, la media por partido de los otros {medias.n} {medias.n === 1 ? "partido" : "partidos"} con GPS (este no entra) y su rango{medias.n < 3 ? " · tendencia, menos de 3" : ""}; ▲ por encima, ▼ por debajo (más de un 5 %; en la presión, 5 puntos). Las barras: cada partido de la temporada por 10′ de balón en juego (la presión, en %), en orden de fecha; en color, este.
       </p>
     )}
     </div>
@@ -483,7 +511,7 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias }: { p: Partido
 | ningún gráfico-conclusión»): una frase con la cifra y su base, y una barra.
 | Con la familia elegida y sin filtros (todo el partido).
 */
-function Titular({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string }) {
+function Titular({ p, fam, lista, corto, refPresion }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; refPresion: Referencia | null }) {
   let frase = "";
   let barras: { t: string; a: number; b: number; c: string }[] = [];
   if (fam.k === "presion") {
@@ -492,7 +520,8 @@ function Titular({ p, fam, lista, corto }: { p: PartidoCondicional; fam: (typeof
     const rc = dos.filter((x) => x[4] != null).length;
     const rs = perd.filter((x) => x[5].length < 2 && x[4] != null).length;
     if (!perd.length) return null;
-    frase = `Presión tras pérdida: con 2 o más encima en 5 s robamos en 8 s el ${pctDe(rc, dos.length)} % (${rc} de ${dos.length}); con menos, el ${pctDe(rs, perd.length - dos.length)} % (${rs} de ${perd.length - dos.length})`;
+    /* 16/12/2026 (jueces): la cifra de cabecera (2 o más encima en 5 s) frente a la media de los otros partidos; lo de robar, detrás. */
+    frase = `Presión tras pérdida: ${dos.length} de ${perd.length} pérdidas con 2 o más encima en 5 s (${pctDe(dos.length, perd.length)} %)${refPresion ? `, frente a ${Math.round(refPresion.media)} % de media de los otros ${refPresion.n} partidos con GPS` : ""}. Con 2 o más encima robamos en 8 s el ${pctDe(rc, dos.length)} % (${rc} de ${dos.length}); con menos, el ${pctDe(rs, perd.length - dos.length)} % (${rs} de ${perd.length - dos.length})`;
     barras = [
       { t: "2 o más encima", a: rc, b: dos.length, c: MEJOR },
       { t: "Menos encima", a: rs, b: perd.length - dos.length, c: tinta(0.45) },
@@ -1136,7 +1165,8 @@ function Chip({ c, children }: { c: string; children: ReactNode }) {
 
 /* -------------------------------- los mejores ------------------------------ */
 
-type Fila = { id: string; nombre: string; largo: string; min: number; n: number; ok: number | null; base: number; vmax: number | null; valor: number; sub: string };
+/** coste (16/12/2026, jueces: «quién rompe mucho y a qué precio»): metros a más de 19,8 km/h por ruptura, con n rupturas. */
+type Fila = { id: string; nombre: string; largo: string; min: number; n: number; ok: number | null; base: number; vmax: number | null; valor: number; sub: string; coste?: { m: number; n: number } };
 
 /*
 | Lo que pide cada medida en «Temporada», por familia (04/12/2026, revisión:
@@ -1276,7 +1306,8 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
         const vmax = mias.reduce((m, a) => Math.max(m, a.vmax), 0);
         const min = j.momentos!.total.min;
         const valor = medida === "n" ? n : medida === "p90" ? (min >= 20 ? (n / min) * 90 : 0) : medida === "vmax" ? vmax : n >= 3 ? (ok / n) * 100 : 0;
-        return { id: j.playerId, nombre: corto(ji), largo: j.nombre, min, n, ok, base: n, vmax, valor, sub: `${n} · ${ok} ${EXITO_ES[fam.k]} · punta ${fmt(vmax, 1)} km/h · ${Math.round(min)}′` };
+        const coste = fam.k === "rupturas" && n ? { m: mias.reduce((a, x) => a + x.metros, 0) / n, n } : undefined;
+        return { id: j.playerId, nombre: corto(ji), largo: j.nombre, min, n, ok, base: n, vmax, valor, sub: `${n} · ${ok} ${EXITO_ES[fam.k]} · punta ${fmt(vmax, 1)} km/h · ${Math.round(min)}′`, coste };
       })
       /* 04/12/2026 (expertos): para el % y la punta, 3 acciones y 20′ como mínimo; el resto, «muestra corta» aparte. */
       .filter((x) => x.n > 0 && ((medida !== "exito" && medida !== "vmax") || (x.n >= 3 && x.min >= 20)) && (medida !== "p90" || x.min >= 20));
@@ -1376,6 +1407,11 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
               {/* 05/12/2026 (expertos): la base al lado del % y del «por 90′», no sólo en el pie. */}
               {medida === "exito" && f.base ? <span className="block text-[11px] tabular-nums text-white/50">{presion ? f.n : (f.ok ?? 0)} de {f.base}</span> : null}
               {medida === "p90" && !presion ? <span className="block text-[11px] tabular-nums text-white/50">{f.n} en {Math.round(f.min)}′</span> : null}
+              {f.coste ? (
+                <span className="block text-[11px] tabular-nums text-white/60" title={`Coste: metros a más de 19,8 km/h de media en cada ruptura (GPS), sobre ${f.coste.n}`}>
+                  coste {fmt(f.coste.m)} m/ruptura · n {f.coste.n}
+                </span>
+              ) : null}
             </button>
           </li>
         ))}
@@ -1390,12 +1426,81 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
       <p className="mt-3 text-xs text-white/45">
         {presion
           ? "«Cerca» = a 25 m o menos del balón al perderlo. Presiona = cierra 3 m y llega a 8 m en 5 s (o cierra 5 m a más de 19,8 km/h)."
-          : `Éxito = ${EXITO_ES[fam.k]} (Opta). % de éxito y punta con 3 o más acciones y 20′ o más; por 90′ con 20′ o más.`}{" "}
+          : `Éxito = ${EXITO_ES[fam.k]} (Opta). % de éxito y punta con 3 o más acciones y 20′ o más; por 90′ con 20′ o más.${fam.k === "rupturas" && !temporada ? " Coste = metros a más de 19,8 km/h de media en cada una de sus rupturas (GPS), con su n." : ""}`}{" "}
         Toca un nombre para su ficha individual; la barra o la cifra, para su GPS aquí; «Ver en campo», para sus acciones en el mapa con su vídeo.{" "}
         <Link href={p.rival ? hrefPlanRival(p.rival) : "/match-preparation"} className="text-[#C8A96B] underline-offset-2 hover:underline">
           Plan de partido de la semana ›
         </Link>
       </p>
+    </Panel>
+  );
+}
+
+/*
+| QUÉ ENTRENAMOS CON LOS ÚLTIMOS (16/12/2026, jueces: «para los últimos de cada
+| acción, con 45′ o más: tarea, qué contar y objetivo con la mediana de su línea y
+| su n, con vídeo filtrado»). Por 90′ para que los minutos no pesen; la línea, los
+| de su mismo puesto con 45′ o más hoy (2 o más además de él; si no, no se propone).
+| Sólo con «Qué entrenar» encendido en Ajustes, como el resto de tareas del área.
+*/
+const TAREA_FAM: Record<Exclude<Familia, "presion">, { tarea: string; contar: string }> = {
+  rupturas: { tarea: "ataque en campo grande con ruptura a la espalda a la señal del pasador (bloques de 4′)", contar: "sus carreras de 1 s o más a más de 19,8 km/h hacia la espalda (GPS) y cuántas reciben pase" },
+  desmarques: { tarea: "posesión con apoyo y ruptura obligatorios antes de finalizar (bloques de 4′)", contar: "sus desmarques de 1 s o más a más de 19,8 km/h (GPS)" },
+  repliegues: { tarea: "transición defensiva: al perder, repliegue por detrás del balón a la señal (bloques de 4′)", contar: "sus carreras hacia nuestra portería a más de 19,8 km/h tras perder (GPS)" },
+  conducciones: { tarea: "conducción a alta velocidad tras recepción hasta el área (series de 6 s)", contar: "sus conducciones a más de 19,8 km/h (GPS + Opta)" },
+  area: { tarea: "finalización con llegada desde segunda línea al área (bloques de 4′)", contar: "sus carreras que acaban en el área rival (GPS)" },
+};
+const LINEA_ULTIMOS: Record<string, string> = { Defender: "defensas", Midfielder: "centrocampistas", Attacker: "delanteros" };
+function EntrenarUltimos({ p, fam, lista, corto, cambia }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; cambia: (x: Partial<Prefs>) => void }) {
+  const entrenar = useTextosEntrenar();
+  if (!entrenar || fam.k === "presion") return null;
+  const t = TAREA_FAM[fam.k];
+  const filas = p.jugadores
+    .map((j, ji) => ({ j, ji }))
+    .filter(({ j }) => j.jugo && j.fiable && j.puesto !== "Goalkeeper" && (j.momentos?.total.min ?? 0) >= 45)
+    .map(({ j, ji }) => {
+      const min = j.momentos!.total.min;
+      const n = lista.filter((a) => a.j === ji).length;
+      return { j, ji, n, min, p90: (n / min) * 90 };
+    });
+  const propuestas = filas
+    .map((x) => {
+      const linea = filas.filter((y) => y.j.puesto === x.j.puesto);
+      if (linea.length < 3) return null;
+      const med = mediana(linea.map((y) => y.p90))!;
+      return x.p90 < med ? { ...x, med, nLinea: linea.length } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x != null)
+    .sort((a, b) => a.p90 / (a.med || 1) - b.p90 / (b.med || 1))
+    .slice(0, 2);
+  if (!propuestas.length) return null;
+  return (
+    <Panel title="Qué entrenamos con los últimos" subtitle={`${fam.t}: los dos más lejos de la mediana de su línea (45′ o más hoy), por 90′`} icon={Target}>
+      <ul className="space-y-2.5">
+        {propuestas.map((x) => (
+          <li key={x.j.playerId} className="text-sm text-white/80">
+            <span className="flex flex-wrap items-center gap-2">
+              <b className="text-white">{corto(x.ji)}</b>
+              <span className="tabular-nums text-white/60">
+                {x.n} en {Math.round(x.min)}′ ({fmt(x.p90, 1)} por 90′)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  cambia({ jugador: x.j.playerId });
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="ml-auto inline-flex min-h-[28px] items-center gap-1 rounded-md border border-white/15 px-2 text-[11px] text-[#C8A96B] hover:border-white/30"
+              >
+                <Film size={12} aria-hidden /> Sus acciones con vídeo
+              </button>
+            </span>
+            <span className="mt-0.5 block text-white/70">
+              <b className="text-[#C8A96B]">Tarea:</b> {t.tarea}. <b className="text-[#C8A96B]">Qué contar:</b> {t.contar}. <b className="text-[#C8A96B]">Objetivo:</b> ≥ {fmt(x.med, 1)} por 90′, la mediana de los {x.nLinea} {LINEA_ULTIMOS[x.j.puesto ?? ""] ?? "de su puesto"} con 45′ o más hoy (n {x.nLinea}).
+            </span>
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }
