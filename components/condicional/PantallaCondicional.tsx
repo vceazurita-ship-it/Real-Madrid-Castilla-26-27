@@ -56,6 +56,7 @@ import {
   pct,
   puestoEn,
   mediana,
+  type AccTemporada,
   type ClaveMomento,
   type FilaIndice,
   type IndiceCondicional,
@@ -64,12 +65,12 @@ import {
   type PartidoCondicional,
 } from "@/lib/condicional";
 
-import { Entrenar } from "@/components/ui/textos-analisis";
-import { PlantillaLunes, filasLunes, textoFalta, baseFalta, COLOR_ESTADO, REGLA_LUNES, LINEA_PLURAL, type FilaLunes } from "@/components/condicional/PlantillaLunes";
+import { Entrenar, useTextosEntrenar } from "@/components/ui/textos-analisis";
+import { PlantillaLunes, filasLunes, compensatorios, leFaltan, baseFalta, COLOR_ESTADO, REGLA_LUNES, LINEA_PLURAL, type FilaLunes } from "@/components/condicional/PlantillaLunes";
 import { QuienSeCae, SusTramos } from "@/components/condicional/Fatiga";
 import { SuTemporada, SuPeorEscenario } from "@/components/condicional/SuTemporada";
 import { resumenComparativa, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
-import { difPct, refEquipo, refJugador, refPuesto, percentilDe, textoRefEquipo, textoRefJugador, textoRefPuesto, TEXTO_ESTADO, MIN_ENTERO, type RefPuesto } from "@/lib/condicional-referencia";
+import { accHoy, difPct, refEquipo, refJugador, refPuesto, refPuestoAcc, percentilDe, textoRefEquipo, textoRefJugador, textoRefPuesto, TEXTO_ESTADO, MIN_ENTERO, MIN_REF_JUGADOR, type RefPuesto } from "@/lib/condicional-referencia";
 /* Colores: con balón azul, sin balón naranja, parado gris; las transiciones, más vivas. */
 const AZUL = "#4F8FE8";
 const NARANJA = PEOR;
@@ -254,6 +255,13 @@ function Partido({ id, otros, todos }: { id: string; otros: FilaIndice[]; todos:
     return delIndice?.length ? delIndice : (resumenComparativa(p).jugadores ?? []);
   }, [p, todos]);
   const lunes = useMemo(() => (p ? filasLunes(todos, p.partido, rs) : []), [p, todos, rs]);
+  /* El HSR del equipo frente a la referencia única, para la conclusión del gráfico de la Plantilla (16/12/2026, 2.ª vuelta). */
+  const hsrEquipo = useMemo(() => {
+    if (!p) return null;
+    const r = refEquipo(todos, p.partido, (c) => c.hsrMin);
+    const d = difPct(mediaEquipo(p.jugadores, "total").hsrMin, r);
+    return r && d != null ? { pct: d, n: r.n } : null;
+  }, [p, todos]);
   if (cargando && !p) return <Esperando titulo="el partido" claves={[docPartidoCondicional(id)]} />;
   if (!p) return <EstadoVacio icon={Activity} titulo="No se encuentra este partido" texto="Vuelve a procesar su carpeta de CONDICIONAL." />;
   const fuera = p.jugadores.filter((j) => j.jugo && !j.fiable);
@@ -273,7 +281,7 @@ function Partido({ id, otros, todos }: { id: string; otros: FilaIndice[]; todos:
           {/* 16/12/2026 (los tres jueces): lo primero del lunes, jugador a jugador, encima de las conclusiones. */}
           {lunes.length ? (
             <Panel id="lunes" title="Plantilla del lunes: carga del partido, jugador a jugador" subtitle="Cada jugador de campo con GPS fiable frente a su propia referencia, con el semáforo y lo que toca en MD+1 y MD+2. Ordenada por quién necesita más atención." icon={ClipboardList}>
-              <PlantillaLunes filas={lunes} abre={abre} />
+              <PlantillaLunes filas={lunes} abre={abre} hsrEquipo={hsrEquipo} />
             </Panel>
           ) : null}
           <QueToca p={p} abre={abre} otros={otros} todos={todos} lunes={lunes} />
@@ -588,6 +596,8 @@ function QueToca({ p, abre, otros, todos, lunes }: { p: PartidoCondicional; abre
     const cuenta = (e: FilaLunes["d"]["estado"]) => lunes.filter((f) => f.d.estado === e);
     const sobre = cuenta("sobre");
     const comp = cuenta("compensa");
+    /* 16/12/2026 (2.ª vuelta): los compensatorios de 15′ o más; las entradas cortas, aparte (compensatorios, la misma cuenta que la Plantilla). */
+    const { largos, cortas, primero } = compensatorios(lunes);
     const bajo = cuenta("falta");
     const atencion = sobre.length + comp.length + bajo.length;
     const ncL = nombresCortos(lunes.map((f) => f.j.nombre));
@@ -598,7 +608,6 @@ function QueToca({ p, abre, otros, todos, lunes }: { p: PartidoCondicional; abre
       { e: "nivel" as const, n: cuenta("nivel").length },
       { e: "sinRef" as const, n: cuenta("sinRef").length },
     ].filter((x) => x.n);
-    const primero = comp.find((f) => f.falta && !f.falta.orientativa) ?? comp[0];
     lecturas.push({
       titulo: "Carga del partido",
       cifra: `${atencion} de ${lunes.length}`,
@@ -619,7 +628,8 @@ function QueToca({ p, abre, otros, todos, lunes }: { p: PartidoCondicional; abre
       titular: (
         <>
           {sobre.length ? <>Por encima de lo suyo: {sobre.slice(0, 3).map((f, i) => <span key={f.j.id}>{i ? ", " : ""}<button type="button" onClick={() => abre(f.j.id)} className="underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B]">{ncL.get(f.j.nombre)}</button></span>)}{sobre.length > 3 ? "…" : ""}. </> : null}
-          {primero?.falta ? <>Compensatorio, primero {ncL.get(primero.j.nombre)}: le faltan {textoFalta(primero.falta)}</> : comp.length ? <>{comp.length} con compensatorio</> : !sobre.length ? <>Todos en su nivel o por debajo: recuperación en MD+1</> : null}
+          {primero?.falta ? <>Compensatorio, primero {ncL.get(primero.j.nombre)}: {leFaltan(primero.falta)}</> : largos.length ? <>{largos.length} con compensatorio</> : !sobre.length ? <>Todos en su nivel o por debajo: recuperación en MD+1</> : null}
+          {cortas.length ? <span className="block text-[13px] font-normal text-white/60">Aparte, {cortas.length} {cortas.length === 1 ? "entrada corta" : "entradas cortas"} de menos de 15′ (cifra orientativa).</span> : null}
         </>
       ),
       texto: <>{REGLA_LUNES}{primero?.falta ? ` (${baseFalta(primero.falta, primero.j.puesto)}).` : ""}</>,
@@ -749,13 +759,7 @@ function QueToca({ p, abre, otros, todos, lunes }: { p: PartidoCondicional; abre
           <Link href={enlaceConPartido("/laboratorio/transiciones", { fecha, rival: p.rival })} className={boton}>
             <Film size={13} className="text-[#C8A96B]" aria-hidden /> Robos en vídeo vs {p.rival}
           </Link>
-          {/* 14/12/2026 (análisis): junto a la conclusión de presión, el plan y la ficha con el rival ya elegido. */}
-          <Link href={`/match-preparation?equipo=${encodeURIComponent(p.rival)}`} className={boton}>
-            <Target size={13} className="text-[#C8A96B]" aria-hidden /> Plan de partido
-          </Link>
-          <Link href={`/rivals?equipo=${encodeURIComponent(p.rival)}`} className={boton}>
-            <Users size={13} className="text-[#C8A96B]" aria-hidden /> Ficha del {p.rival}
-          </Link>
+          {/* 16/12/2026 (2.ª vuelta, fútbol: «los enlaces se repiten»): el plan y la ficha del rival, sólo en la fila «Este partido». */}
         </>
       ),
     });
@@ -1765,7 +1769,7 @@ function SuSemana({ p, j, r, fl, todos }: { p: PartidoCondicional; j: JugadorCon
           <span>
             {TEXTO_ESTADO[d.estado]}:{" "}
             {d.estado === "compensa" ? (
-              <>MD+1 compensatorio{fl?.falta ? <>, le faltan {textoFalta(fl.falta)}</> : null}.</>
+              <>MD+1 compensatorio{fl?.falta ? <>, {leFaltan(fl.falta)}</> : null}.</>
             ) : (
               <>
                 MD+1 {d.md1.toLowerCase()}, MD+2 {d.md2.charAt(0).toLowerCase() + d.md2.slice(1)}.
@@ -1774,7 +1778,7 @@ function SuSemana({ p, j, r, fl, todos }: { p: PartidoCondicional; j: JugadorCon
             <span className="block text-xs font-normal text-white/60">
               {d.estado === "compensa"
                 ? fl?.falta
-                  ? `Frente a la ${baseFalta(fl.falta, r.puesto)}${fl.falta.orientativa ? " · jugó menos de 15′: cifra orientativa" : ""}.`
+                  ? `Frente a la ${baseFalta(fl.falta, r.puesto)}${fl.falta.orientativa ? " · entrada corta (menos de 15′): cifra orientativa" : ""}.`
                   : `Jugó menos de 45′.`
                 : d.pctM != null && d.pctHsr != null
                   ? `Metros ${Math.round(d.pctM)} % y HSR ${Math.round(d.pctHsr)} % de su media, ${textoRefJugador(d.ref)}.`
@@ -1791,12 +1795,91 @@ function SuSemana({ p, j, r, fl, todos }: { p: PartidoCondicional; j: JugadorCon
           ))}
         </ul>
       ) : null}
+      <QueEntrenamosJugador p={p} r={r} todos={todos} />
       <p className="mt-2 text-[13px] font-medium text-white">
         <Link href="/microcycles" className="text-[#C8A96B] underline-offset-2 hover:underline">
           Abrir el microciclo →
         </Link>
       </p>
     </section>
+  );
+}
+
+/* El veredicto del semáforo de la Plantilla del lunes, como chip (mismo color y misma decisión). */
+function ChipVeredicto({ fl }: { fl: FilaLunes }) {
+  const { d } = fl;
+  const c = COLOR_ESTADO[d.estado];
+  const corta = d.estado === "compensa" && fl.j.min < 15;
+  const texto = d.estado === "compensa" ? `${corta ? "Entrada corta" : TEXTO_ESTADO[d.estado]} · MD+1 compensatorio` : `${TEXTO_ESTADO[d.estado]} · MD+1 ${d.md1.toLowerCase()} · MD+2 ${d.md2.charAt(0).toLowerCase() + d.md2.slice(1)}`;
+  return (
+    <span className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-snug" style={{ borderColor: c, color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` }}>
+      <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
+      <span className="min-w-0">{texto}</span>
+    </span>
+  );
+}
+
+/*
+| QUÉ ENTRENAMOS, JUGADOR A JUGADOR (16/12/2026, 2.ª vuelta, fútbol: «cuando quede por
+| debajo de la mediana de su línea en presión tras pérdida, repliegues, rupturas o
+| llegadas, por 90′ y con n: la tarea, qué se cuenta, el objetivo y su vídeo»). Su
+| cifra de hoy frente a la mediana de los de su puesto con 45′ o más en los otros
+| partidos con GPS (refPuestoAcc). Sólo con 45′ o más hoy; con menos de 10
+| apariciones en la base, tendencia. Sólo con «Qué entrenar» encendido en Ajustes,
+| como el resto de tareas del área (Acciones).
+*/
+type AccEntrenar = { k: string; t: string; tipo: string; u: string; dec: number; val: (a: AccTemporada, min: number) => number | null; min?: (a: AccTemporada) => boolean; tarea: string; cuenta: string; hoy: (a: AccTemporada, min: number) => string };
+const ACC_ENTRENAR: AccEntrenar[] = [
+  {
+    k: "presion",
+    t: "Presión tras pérdida",
+    tipo: "presion",
+    u: "%",
+    dec: 0,
+    val: (a) => (a.tpCerca >= 3 ? (100 * a.tpPresiona) / a.tpCerca : null),
+    tarea: "rondo de transición 4×4+3 en 30×25 m: al perder, dos al balón en 2 s (6 series de 1′)",
+    cuenta: "pérdidas cerca de él en las que se echa encima en 5 s",
+    hoy: (a) => `${a.tpPresiona} de ${a.tpCerca} cerca (${Math.round((100 * a.tpPresiona) / Math.max(1, a.tpCerca))} %)`,
+  },
+  { k: "repliegues", t: "Repliegues", tipo: "repliegues", u: "por 90′", dec: 1, val: (a, m) => (a.P / m) * 90, tarea: "transición defensiva: al perder, repliegue por detrás del balón a la señal (bloques de 4′)", cuenta: "sus carreras hacia nuestra portería a más de 19,8 km/h tras perder (GPS)", hoy: (a, m) => `${a.P} en ${fmt(m)}′` },
+  { k: "rupturas", t: "Rupturas", tipo: "rupturas", u: "por 90′", dec: 1, val: (a, m) => (a.R / m) * 90, tarea: "ataque en campo grande con ruptura a la espalda a la señal del pasador (bloques de 4′)", cuenta: "sus carreras de 1 s o más a más de 19,8 km/h hacia la espalda (GPS) y cuántas reciben pase", hoy: (a, m) => `${a.R} en ${fmt(m)}′` },
+  { k: "area", t: "Llegadas al área", tipo: "area", u: "por 90′", dec: 1, val: (a, m) => ((a.areaN ?? a.area) / m) * 90, tarea: "finalización con llegada desde segunda línea al área (bloques de 4′)", cuenta: "sus carreras que acaban en el área rival (GPS)", hoy: (a, m) => `${a.areaN ?? a.area} en ${fmt(m)}′` },
+];
+function QueEntrenamosJugador({ p, r, todos }: { p: PartidoCondicional; r: JugadorResumen; todos: FilaIndice[] }) {
+  const entrenar = useTextosEntrenar();
+  if (!entrenar || r.min < MIN_REF_JUGADOR) return null;
+  const hoy = accHoy(todos, p.partido, r.id);
+  if (!hoy) return null;
+  const linea = LINEA_ES[r.puesto ?? ""];
+  if (!linea) return null;
+  const filas = ACC_ENTRENAR.map((x) => {
+    const v = x.val(hoy.acc, hoy.min);
+    const ref = refPuestoAcc(todos, p.partido, r.puesto, x.val);
+    return v != null && ref && v < ref.mediana ? { x, v, ref } : null;
+  }).filter((x): x is NonNullable<typeof x> => x != null);
+  if (!filas.length) return null;
+  return (
+    <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/75">
+      <p className="font-semibold text-[#C8A96B]">Qué entrenamos</p>
+      <ul className="mt-1 space-y-2">
+        {filas.map(({ x, v, ref }) => (
+          <li key={x.k}>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <b className="text-white">{x.t}:</b>
+              <span className="tabular-nums">
+                {x.hoy(hoy.acc, hoy.min)}, {fmt(v, x.dec)} {x.u} frente a {fmt(ref.mediana, x.dec)} {x.u}, la mediana de los {linea} ({ref.n} {ref.n === 1 ? "aparición" : "apariciones"} de 45′ o más en los otros partidos con GPS{ref.tendencia ? ": tendencia" : ""})
+              </span>
+              <EnlaceVista partido={p.partido} params={{ vista: "acciones", jugador: r.id, tipo: x.tipo }} className="ml-auto inline-flex min-h-[28px] items-center gap-1 rounded-md border border-white/15 px-2 text-[11px] text-[#C8A96B] hover:border-white/30">
+                <Film size={12} aria-hidden /> Su vídeo
+              </EnlaceVista>
+            </span>
+            <span className={`mt-0.5 block ${ref.tendencia ? "text-white/50" : ""}`}>
+              <b className="text-white/85">Tarea:</b> {x.tarea}. <b className="text-white/85">Se cuenta:</b> {x.cuenta}. <b className="text-white/85">{ref.tendencia ? "A vigilar" : "Objetivo"}:</b> ≥ {fmt(ref.mediana, x.dec)} {x.u}, la mediana de su línea.
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -1861,13 +1944,17 @@ function VistaJugador({ p, js, id, setId, todos, rs, lunes, ir }: { p: PartidoCo
       </div>
       {js.some((x) => x.fiable && x.momentos!.total.min < 45) && <p className="-mt-3 text-xs text-white/45">* muestra corta (menos de 45′): tendencia</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold text-white">
-          {j.nombre}
-          <span className="ml-2 text-sm font-normal text-white/45">
-            {PUESTO_ES[j.puesto ?? ""] ?? ""}
-            {j.dorsal ? ` · dorsal ${j.dorsal}` : ""}
-          </span>
-        </h2>
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold text-white">
+            {j.nombre}
+            <span className="ml-2 text-sm font-normal text-white/45">
+              {PUESTO_ES[j.puesto ?? ""] ?? ""}
+              {j.dorsal ? ` · dorsal ${j.dorsal}` : ""}
+            </span>
+          </h2>
+          {/* 16/12/2026 (2.ª vuelta, marketing): el veredicto del semáforo, como chip de color arriba de la ficha. */}
+          {fl && j.fiable && j.puesto !== "Goalkeeper" ? <ChipVeredicto fl={fl} /> : null}
+        </div>
         {/* 04/12/2026 (expertos): en el móvil, barra de acciones con botones de 40 px o más. */}
         <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto max-sm:[&_a]:min-h-[40px] max-sm:[&_a]:flex-1 max-sm:[&_a]:justify-center max-sm:[&_button]:min-h-[40px]">
           <EnlacesJugador jugador={{ nombre: j.nombre }} destinos={["ficha", "seguimiento", "videos", "comparativa"]} className="max-sm:w-full" />
@@ -1912,7 +1999,7 @@ function VistaJugador({ p, js, id, setId, todos, rs, lunes, ir }: { p: PartidoCo
         </Panel>
       ) : null}
       {r ? (
-        <Panel title="Su peor escenario" subtitle="Sus mejores 1, 3 y 5 minutos de hoy frente a su máximo de la temporada y a los de su puesto" icon={Target}>
+        <Panel title="Su exigencia máxima" subtitle="Sus mejores 1, 3 y 5 minutos seguidos de hoy (su pico) frente a su máximo de la temporada y a los de su puesto" icon={Target}>
           <SuPeorEscenario j={r} jc={j} todos={todos} partido={p.partido} />
         </Panel>
       ) : null}
@@ -2253,6 +2340,11 @@ function Prueba({ ok, titulo, children, sinDato = false }: { ok: boolean; titulo
   );
 }
 
+/* 16/12/2026 (2.ª vuelta, los tres jueces: «el fallo sale arriba y otra vez abajo como si pasara»): en la lista de «comprobaciones más», sólo las que pasan (o las que aún no se pueden hacer). */
+function PruebaOk(props: { ok: boolean; titulo: string; children: ReactNode; sinDato?: boolean }) {
+  return props.ok || props.sinDato ? <Prueba {...props} /> : null;
+}
+
 /* Una barra con el resultado y la marca del umbral (03/12/2026, jueces: lo primero, visual). */
 function Medidor({ valor, umbral, max, unidad, mejorAbajo = false }: { valor: number; umbral: number; max: number; unidad: string; mejorAbajo?: boolean }) {
   const ok = mejorAbajo ? valor <= umbral : valor >= umbral;
@@ -2331,7 +2423,7 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
     ? `Mide si la distancia del odómetro de cada GPS y la que sale de su velocidad dan lo mismo (tope 3 %, el portero 5 %). ${odoMal.map((x) => `${x.nombre}: desvío ${x.dif > 0 ? "+" : ""}${fmt(x.dif, 1)} %`).join("; ")}. ${
         odoDentro.length
           ? `Afecta a Metros/min, carrera rápida (HSR) y carga alta (HMLD) del equipo, porque ${odoDentro.length === 1 ? "sigue" : "siguen"} en las cuentas: pulsa «Rehacer todo»; si sigue fallando, avisa al analista.`
-          : `Afecta sólo a sus cifras, y ${odoMal.length === 1 ? "está" : "están"} fuera de las cuentas: Metros/min, HSR, HMLD y el resto del equipo valen. No hay que hacer nada.`
+          : `${odoMal.length === 1 ? "Está" : "Están"} fuera de las cuentas: sus cifras no se usan; el resto del equipo (Metros/min, HSR, HMLD) vale.`
       }`
     : undefined;
   /*
@@ -2354,14 +2446,14 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
         })
     : null;
   /* 11/12/2026 (jueces: «el banner no dice cuál falla»): cada comprobación con su nombre corto; 16/12/2026, con qué mide, su valor y su tope. */
-  const pruebas: { ok: boolean; t: string; detalle?: string; resuelta?: boolean; jugador?: boolean }[] = pr
+  const pruebas: { ok: boolean; t: string; detalle?: string; resuelta?: boolean; jugador?: boolean; quien?: { id: string; nombre: string }[] }[] = pr
     ? [
         { ok: pr.centros <= 4 && pr.difLargo <= 4 && pr.difAncho <= 4, t: "las dos partes dan el mismo campo", detalle: `El centro de las dos partes, a ${fmt(pr.centros, 1)} m; el largo y el ancho, a ${fmt(pr.difLargo, 1)} y ${fmt(pr.difAncho, 1)} m (tope 4 m). Afecta a los mapas y a la altura.` },
         ...Object.entries(pr.saque).map(([parte, sq]) => ({ ok: saqueBien(sq), t: `el saque de la ${parte}.ª parte`, detalle: sq.sinGps ? `El inicio de la parte de Catapult cae a ${fmt(Math.abs(sq.inicioCatapult ?? 0), 1)} s del 0:00 (tope 30 s).` : `${sq.enSuMitad} de ${sq.de} en su campo a ${fmt(sq.velMediana, 1)} km/h (en un saque, todos en su campo y parados, menos de 8 km/h).` })),
         ...(pr.coherenciaPosesion != null ? [{ ok: pr.coherenciaPosesion >= 80, t: "Opta y Hudl dicen lo mismo", detalle: `Cuando tocamos el balón, Hudl dice que es nuestro el ${fmt(pr.coherenciaPosesion, 1)} % de las veces (mínimo 80 %). Afecta a con balón y sin balón.` }] : []),
         { ok: !pr.jugadoresFuera.length, t: `jugadores que cuadran con sus acciones (se apartan ${pr.jugadoresFuera.map((x) => x.nombre).join(", ")})`, detalle: pr.jugadoresFuera.length ? `${pr.jugadoresFuera.map((x) => `${x.nombre}, a ${fmt(x.err, 1)} m de sus acciones de Opta`).join("; ")}. Quedan fuera de las cuentas; el resto vale.` : undefined, resuelta: true },
         { ok: Math.sign(pr.sensibilidad.menos2.brecha) === Math.sign(pr.sensibilidad.mas2.brecha), t: "la conclusión no depende de un segundo", detalle: `«Sin balón frente a con balón» va de ${fmt(Math.min(pr.sensibilidad.menos2.brecha, pr.sensibilidad.mas2.brecha), 0)} a ${fmt(Math.max(pr.sensibilidad.menos2.brecha, pr.sensibilidad.mas2.brecha), 0)} % con el vídeo 2 s antes o después: cambia de signo, así que esa cifra no se afirma.` },
-        ...(ct?.odometro ? [{ ok: ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5), t: "los metros cuadran con la velocidad", detalle: odoDetalle, resuelta: !odoDentro.length }] : []),
+        ...(ct?.odometro ? [{ ok: ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5), t: "los metros cuadran con la velocidad", detalle: odoDetalle, resuelta: !odoDentro.length, quien: odoMal.map((x) => ({ id: x.playerId, nombre: x.nombre })) }] : []),
         ...(ct?.cambiosOpta?.pct != null && !ct.cambiosOpta.sinHudl ? [{ ok: ct.cambiosOpta.pct >= 80, t: "robos y pérdidas confirmados por Opta", detalle: `${ct.cambiosOpta.conOpta} de ${ct.cambiosOpta.n} cambios de posesión con acción de Opta (${ct.cambiosOpta.pct} %, mínimo 80 %). Afecta a robos, pérdidas y transiciones.` }] : []),
         ...(hudlAzar != null ? [{ ok: hudlAzar < 20, t: "no cuadran por casualidad", detalle: `Con el vídeo corrido 15 o 30 s coincidirían en el ${hudlAzar} % (máximo 20 %).` }] : []),
         ...(ct?.rango ? [{ ok: !ct.rango.fuera.length, t: `distancias de futbolista (${ct.rango.fuera.map((x) => x.nombre).join(", ")})`, detalle: ct.rango.fuera.length ? `Fuera de 7 a 14 km por 90′: ${ct.rango.fuera.map((x) => `${x.nombre}, ${fmt(x.por90)} m`).join("; ")}. Revisa su GPS en «Jugador».` : undefined }] : []),
@@ -2369,7 +2461,7 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
         /* 16/12/2026 (marketing: «la lista despliega 14 y hay dos ✗, pero dice 13 de 14»): todas las de la lista cuentan. */
         ...(ct?.acciones ? [{ ok: (ct.acciones.conBalonPct ?? 0) >= 80, t: "las acciones tienen el balón al lado", detalle: `El ${ct.acciones.conBalonPct ?? 0} % de ${ct.acciones.carreras} carreras rápidas con una acción de Opta a 2 s o menos (mínimo 80 %). Afecta a rupturas, apoyos y presiones.` }] : []),
         ...(ct?.catapult && ct.catapult.n > 0 ? [ct.catapult.oficial ? { ok: (ct.catapult.mediana ?? 99) <= 2, t: "cuadra con las cifras oficiales de Catapult", detalle: `Diferencia mediana de distancia ${fmt(ct.catapult.mediana ?? 0, 1)} % (máximo 2 %). Afecta a todas las cifras de carrera.` } : { ok: Math.abs(ct.catapult.peor) <= 5, t: "cuadra con el resumen de Catapult", detalle: `La mayor diferencia de distancia, ${fmt(ct.catapult.peor, 1)} % (máximo 5 %).` }] : []),
-        ...(minutosMal ? [{ ok: !minutosMal.length, t: "los minutos en el campo cuadran con Catapult", detalle: minutosMal.length ? minutosMal.map((x) => x.texto).join(" ") : undefined, resuelta: minutosMal.every((x) => x.fuera), jugador: true }] : []),
+        ...(minutosMal ? [{ ok: !minutosMal.length, t: "los minutos en el campo cuadran con Catapult", detalle: minutosMal.length ? minutosMal.map((x) => x.texto).join(" ") : undefined, resuelta: minutosMal.every((x) => x.fuera), jugador: true, quien: (ct?.minutosCatapult?.jugadores ?? []).filter((x) => Math.abs(x.dif) > tolMin).flatMap((x) => { const jj = p.jugadores.find((y) => y.nombre === x.nombre); return jj ? [{ id: jj.playerId, nombre: jj.nombre }] : []; }) }] : []),
       ]
     : [];
   const pasan = pruebas.map((x) => x.ok);
@@ -2385,7 +2477,7 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
   const tono = !fiable || !campoFiable.length ? "baja" : aprobadas === total ? "alta" : "media";
   const AMBAR = "#D9A21B";
   const colorTono = tono === "alta" ? VERDE : tono === "media" ? AMBAR : ROJO;
-  const fallan: { t: string; detalle?: string; resuelta?: boolean }[] = [
+  const fallan: { t: string; detalle?: string; resuelta?: boolean; quien?: { id: string; nombre: string }[] }[] = [
     ...(relojOk ? [] : [{ t: "el GPS a la hora del partido", detalle: `Donde Opta pone una acción, el GPS pone al jugador a ${fmt(Math.max(r1.err, r2.err), 1)} m (tope 8 m). Afecta a mapas, fases y momentos.` }]),
     ...(hudlOk ? [] : [{ t: "el vídeo y los datos a la misma hora", detalle: hudl.length ? `Hudl y Opta coinciden en el ${Math.min(...hudl.map((x) => x.cuadran))} % de las acciones (mínimo 70 %). Afecta a los momentos y al vídeo de cada acción.` : undefined }]),
     ...(campoFiable.length > 0 ? [] : [{ t: "jugadores con GPS fiable" }]),
@@ -2416,10 +2508,20 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
           {fallan.length ? (
             <span className="mt-1 block text-sm font-normal text-white/75">
               {fallan.map((x) => (
-                <span key={x.t} className="block font-semibold" style={{ color: ROJO }}>
+                <span key={x.t} className="block font-semibold" style={{ color: tono === "baja" ? ROJO : colorTono }}>
                   ✗ J{p.jornada ?? "?"} · {x.t}
                   {/* 16/12/2026 (jueces): qué mide, cuánto se desvía, a qué cifra afecta y qué hacer, en el mismo aviso. */}
                   {x.detalle ? <span className="block pl-4 text-[13px] font-normal leading-snug text-white/70">{x.detalle}</span> : null}
+                  {/* 16/12/2026 (2.ª vuelta, análisis): el enlace al jugador al que toca. */}
+                  {x.quien?.length ? (
+                    <span className="block pl-4 text-[13px] font-normal">
+                      {x.quien.map((q) => (
+                        <EnlaceVista key={q.id} partido={p.partido} params={{ vista: "jugador", jugador: q.id }} className="mr-3 text-[#C8A96B] underline-offset-2 hover:underline">
+                          Ver a {q.nombre} →
+                        </EnlaceVista>
+                      ))}
+                    </span>
+                  ) : null}
                 </span>
               ))}
             </span>
@@ -2427,7 +2529,7 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
           {/* 05/12/2026 (expertos): el semáforo, una luz por comprobación (las tres que importan primero). */}
           <span className="mt-1.5 flex flex-wrap gap-1" aria-hidden>
             {[...importantes, ...pasan].map((ok, i) => (
-              <span key={i} className={`h-2.5 w-5 rounded-full ${i === importantes.length - 1 ? "mr-1.5" : ""}`} style={{ background: ok ? VERDE : ROJO }} />
+              <span key={i} className={`h-2.5 w-5 rounded-full ${i === importantes.length - 1 ? "mr-1.5" : ""}`} style={{ background: ok ? VERDE : i < importantes.length || tono === "baja" ? ROJO : colorTono }} />
             ))}
           </span>
         </p>
@@ -2483,95 +2585,95 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
       </p>
       {pr && (
         /* 16/12/2026 (marketing): abierto si alguna falla, para verla sin buscarla. */
-        <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" open={pasan.some((x) => !x) || undefined}>
+        <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-white">
-            <ShieldCheck size={16} className="text-[#C8A96B]" aria-hidden /> {pasan.length} comprobaciones más ({pasan.filter(Boolean).length} pasan; las que no, explicadas arriba)
+            <ShieldCheck size={16} className="text-[#C8A96B]" aria-hidden /> {pasan.filter(Boolean).length} comprobaciones más que pasan{pasan.some((x) => !x) ? ` (las ${pasan.filter((x) => !x).length} que no, arriba con su ✗; en total, ${aprobadas} de ${total})` : ""}
           </summary>
           <ul className="mt-3 space-y-2 text-sm text-white/70">
-            <Prueba ok={pasan[0]} titulo="Las dos partes dan el mismo campo:">
+            <PruebaOk ok={pasan[0]} titulo="Las dos partes dan el mismo campo:">
               el centro sale en el mismo sitio (a {fmt(pr.centros, 1)} m) y el campo mide {fmt(r1.largo, 0)} × {fmt(r1.ancho, 0)} m en las dos (se admiten 4 m).
-            </Prueba>
+            </PruebaOk>
             {Object.entries(pr.saque).map(([parte, sq]) =>
               sq.sinGps ? (
-                <Prueba key={parte} ok={saqueBien(sq)} titulo={`Saque de la ${parte}.ª parte:`}>
+                <PruebaOk key={parte} ok={saqueBien(sq)} titulo={`Saque de la ${parte}.ª parte:`}>
                   el GPS de los preparadores empieza con su botón de la parte, después del pitido, así que no se puede ver el saque; en su lugar, el inicio de la parte que marcó Catapult cae a {fmt(Math.abs(sq.inicioCatapult ?? 0), 1)} s del 0:00 del reloj (se admiten 30 s).
-                </Prueba>
+                </PruebaOk>
               ) : (
-                <Prueba key={parte} ok={saqueBien(sq)} titulo={`Saque de la ${parte}.ª parte:`}>
+                <PruebaOk key={parte} ok={saqueBien(sq)} titulo={`Saque de la ${parte}.ª parte:`}>
                   {sq.enSuMitad} de {sq.de} en su campo y parados ({fmt(sq.velMediana, 1)} km/h), como en un saque de verdad
                   {sq.adelanto ? `, ${fmt(sq.adelanto, 1)} s antes del 0:00 de Opta (su reloj arrancó esos segundos tarde; todo lo de esa parte va con el mismo retraso, por eso los eventos cuadran)` : ""}.
-                </Prueba>
+                </PruebaOk>
               ),
             )}
             {pr.coherenciaPosesion == null ? (
-              <Prueba ok sinDato titulo="Opta y Hudl dicen lo mismo:">
+              <PruebaOk ok sinDato titulo="Opta y Hudl dicen lo mismo:">
                 sin Hudl todavía (la posesión sale de las mismas acciones de Opta); no cuenta como fallo.
-              </Prueba>
+              </PruebaOk>
             ) : (
-              <Prueba ok={pr.coherenciaPosesion >= 80} titulo="Opta y Hudl dicen lo mismo:">
+              <PruebaOk ok={pr.coherenciaPosesion >= 80} titulo="Opta y Hudl dicen lo mismo:">
                 cuando uno de los nuestros toca el balón, Hudl dice que el balón es nuestro el {fmt(pr.coherenciaPosesion, 1)} % de las veces.
-              </Prueba>
+              </PruebaOk>
             )}
-            <Prueba ok={!pr.jugadoresFuera.length} titulo={`${conGps - pr.jugadoresFuera.length} de ${conGps} jugadores cuadran con sus acciones`}>
+            <PruebaOk ok={!pr.jugadoresFuera.length} titulo={`${conGps - pr.jugadoresFuera.length} de ${conGps} jugadores cuadran con sus acciones`}>
               {pr.jugadoresFuera.length ? `(se apartan ${pr.jugadoresFuera.map((x) => `${x.nombre}, ${fmt(x.err, 1)} m`).join("; ")})` : "(ninguno se aparta del resto)"}.
-            </Prueba>
-            <Prueba ok={Math.sign(pr.sensibilidad.menos2.brecha) === Math.sign(pr.sensibilidad.mas2.brecha)} titulo="La conclusión no depende de un segundo:">
+            </PruebaOk>
+            <PruebaOk ok={Math.sign(pr.sensibilidad.menos2.brecha) === Math.sign(pr.sensibilidad.mas2.brecha)} titulo="La conclusión no depende de un segundo:">
               «sin balón corremos más» sale +{fmt(pr.sensibilidad.cero.brecha, 0)} %, y con el vídeo 2 s antes o después, entre +{fmt(Math.min(pr.sensibilidad.menos2.brecha, pr.sensibilidad.mas2.brecha), 0)} y +{fmt(Math.max(pr.sensibilidad.menos2.brecha, pr.sensibilidad.mas2.brecha), 0)} %.
               {ct?.brecha?.ic90 ? ` Jugador a jugador: ${ct.brecha.aFavor} de ${ct.brecha.n}, mediana +${fmt(ct.brecha.mediana, 0)} % (intervalo del 90 %, +${fmt(ct.brecha.ic90[0], 0)} a +${fmt(ct.brecha.ic90[1], 0)} %; si tocara el 0, no se afirmaría).` : ""}
-            </Prueba>
+            </PruebaOk>
             {ct?.odometro && (
-              <Prueba ok={ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5)} titulo="Los metros cuadran con la velocidad:">
+              <PruebaOk ok={ct.odometro.jugadores.every((x) => Math.abs(x.dif) <= 5)} titulo="Los metros cuadran con la velocidad:">
                 el odómetro de cada GPS y su velocidad dan lo mismo con un {fmt(Math.abs(ct.odometro.peor), 1)} % de diferencia en el peor caso (tope: 3 %, el portero 5 %; si no, el jugador queda fuera).
-              </Prueba>
+              </PruebaOk>
             )}
             {ct?.cambiosOpta?.pct != null && !ct.cambiosOpta.sinHudl && (
-              <Prueba ok={ct.cambiosOpta.pct >= 80} titulo="Los robos y pérdidas los confirma Opta:">
+              <PruebaOk ok={ct.cambiosOpta.pct >= 80} titulo="Los robos y pérdidas los confirma Opta:">
                 {ct.cambiosOpta.conOpta} de {ct.cambiosOpta.n} cambios de posesión de Hudl tienen una acción del nuevo dueño en Opta en esos segundos ({ct.cambiosOpta.pct} %; por debajo del 60 % no se publica).
-              </Prueba>
+              </PruebaOk>
             )}
             {hudlAzar != null && (
-              <Prueba ok={hudlAzar < 20} titulo="No cuadran por casualidad:">
+              <PruebaOk ok={hudlAzar < 20} titulo="No cuadran por casualidad:">
                 con el vídeo corrido 15 o 30 s, Opta y Hudl sólo coincidirían en el {hudlAzar} % (con la hora buena, {Math.min(...hudl.map((x) => x.cuadran))} %).
-              </Prueba>
+              </PruebaOk>
             )}
             {ct?.rango && (
-              <Prueba ok={!ct.rango.fuera.length} titulo="Distancias de futbolista:">
+              <PruebaOk ok={!ct.rango.fuera.length} titulo="Distancias de futbolista:">
                 {ct.rango.fuera.length ? `fuera de 7 a 14 km por 90′: ${ct.rango.fuera.map((x) => `${x.nombre} (${fmt(x.por90)} m)`).join(", ")}.` : "todos los de campo con 45′ o más, entre 7 y 14 km por 90′."}
-              </Prueba>
+              </PruebaOk>
             )}
             {ct?.secuencias && (
-              <Prueba ok={ct.secuencias.dudosas / Math.max(1, ct.secuencias.n) < 0.1} titulo="Las jugadas cuadran con Opta:">
+              <PruebaOk ok={ct.secuencias.dudosas / Math.max(1, ct.secuencias.n) < 0.1} titulo="Las jugadas cuadran con Opta:">
                 en {ct.secuencias.dudosas} de {ct.secuencias.n} jugadas la mayoría de acciones con balón son del otro equipo; salen marcadas como dudosas y fuera por defecto.
-              </Prueba>
+              </PruebaOk>
             )}
             {ct?.acciones && (
-              <Prueba ok={(ct.acciones.conBalonPct ?? 0) >= 80} titulo="Las acciones tienen el balón al lado:">
+              <PruebaOk ok={(ct.acciones.conBalonPct ?? 0) >= 80} titulo="Las acciones tienen el balón al lado:">
                 de {ct.acciones.carreras} carreras a más de 19,8 km/h, el {ct.acciones.conBalonPct} % tiene una acción de Opta a 2 s o menos (sin ella no se clasifica como ruptura, apoyo o presión); la presión tras pérdida se mide en {ct.acciones.perdidasConBalon} de {ct.acciones.perdidas} pérdidas{bp.sinMedir ? " (en las demás, Opta no da la posición del balón al perder)" : ""}.
-              </Prueba>
+              </PruebaOk>
             )}
             {ct?.catapult && ct.catapult.n > 0 && (ct.catapult.oficial ? (
-              <Prueba ok={(ct.catapult.mediana ?? 99) <= 2} titulo="Cuadra con las cifras oficiales de Catapult:">
+              <PruebaOk ok={(ct.catapult.mediana ?? 99) <= 2} titulo="Cuadra con las cifras oficiales de Catapult:">
                 {ct.catapult.n} jugadores cruzados con el Excel por partes de los preparadores físicos (su distancia en el campo frente a la nuestra en el partido): diferencia mediana {fmt(ct.catapult.mediana ?? 0, 1)} %, la mayor {String(ct.catapult.peor).replace(".", ",")} %
                 {(() => {
                   const lejos = ct.catapult.jugadores.filter((x) => x.fiable !== false && Math.abs(x.dif) > 3);
                   return lejos.length ? ` (${lejos.map((x) => `${x.nombre}, ${fmt(x.minCatapult ?? 0, 0)}′`).join("; ")}: cambios de pocos minutos, donde unos segundos de entrada pesan)` : "";
                 })()}
                 .
-              </Prueba>
+              </PruebaOk>
             ) : (
-              <Prueba ok={Math.abs(ct.catapult.peor) <= 5} titulo="Cuadra con el resumen de Catapult:">
+              <PruebaOk ok={Math.abs(ct.catapult.peor) <= 5} titulo="Cuadra con el resumen de Catapult:">
                 {ct.catapult.n} jugadores cruzados con el resumen que exporta Catapult; la mayor diferencia de distancia, {String(ct.catapult.peor).replace(".", ",")} % (todo el fichero frente a su total).
-              </Prueba>
+              </PruebaOk>
             ))}
             {ct?.minutosCatapult && (
-              <Prueba ok={ct.minutosCatapult.jugadores.every((x) => Math.abs(x.dif) <= ct.minutosCatapult!.tolerancia)} titulo="Los minutos en el campo cuadran con Catapult:">
+              <PruebaOk ok={ct.minutosCatapult.jugadores.every((x) => Math.abs(x.dif) <= ct.minutosCatapult!.tolerancia)} titulo="Los minutos en el campo cuadran con Catapult:">
                 {(() => {
                   const lejos = ct.minutosCatapult.jugadores.filter((x) => Math.abs(x.dif) > ct.minutosCatapult!.tolerancia);
                   return lejos.length
                     ? `todos a ±${ct.minutosCatapult.tolerancia}′ de lo que marcan los preparadores (campo/banquillo), salvo ${lejos.map((x) => `${x.nombre} (Catapult ${fmt(x.catapult, 0)}′, Opta ${fmt(x.opta, 0)}′)`).join("; ")}: el porqué y a qué afecta, arriba.`
                     : `los ${ct.minutosCatapult.jugadores.length} jugadores, a ±${ct.minutosCatapult.tolerancia}′ de lo que marcan los preparadores (campo/banquillo) frente a los cambios de Opta.`;
                 })()}
-              </Prueba>
+              </PruebaOk>
             )}
           </ul>
         </details>
@@ -2673,8 +2775,7 @@ function QueMiroElLunes({ p, todos, lunes }: { p: PartidoCondicional; todos: Fil
   const conB = mediaEquipo(p.jugadores, "conBalon");
   const sinB = mediaEquipo(p.jugadores, "sinBalon");
   /* 16/12/2026: los compensatorios, de la misma cuenta que la Plantilla del lunes. */
-  const cortos = lunes.filter((f) => f.d.estado === "compensa");
-  const primeroC = cortos.find((f) => f.falta && !f.falta.orientativa) ?? cortos[0];
+  const { largos, cortas, primero: primeroC } = compensatorios(lunes);
   const perd = p.acciones?.presionTrasPerdida.perdidas ?? [];
   const conDos = perd.filter((x) => x[5].length >= 2);
   const robDos = conDos.filter((x) => x[4] != null).length;
@@ -2693,21 +2794,32 @@ function QueMiroElLunes({ p, todos, lunes }: { p: PartidoCondicional; todos: Fil
   const pctDos = perd.length ? Math.round((100 * conDos.length) / perd.length) : 0;
   const signo = (n: number) => `${n > 0 ? "+" : ""}${n}`;
   const tarjetas: { vista: string; cifra: string; lectura: string; linea: string; ref?: string | null; params: Record<string, string>; extra?: ReactNode }[] = [
+    /*
+    | 16/12/2026 (2.ª vuelta, fútbol y marketing: «“+3 %… +14 % de media” no se entiende»): qué
+    | es cada número. Es lo que corremos SIN balón frente a CON balón (m/min), no el ritmo
+    | del equipo (ese va en la cabecera de Equipo).
+    */
     {
       vista: "Equipo",
-      cifra: `${fmt(tot.mMin)} m/min`,
-      lectura: `Sin balón ${signo(br)} %: ${br <= 0 ? "lo ideal" : br <= 10 ? "dentro de lo normal" : "alto"}`,
-      linea: "cuánto más corremos sin balón que con él; lo ideal, cerca de 0 o por debajo",
-      ref: refBr ? `${signo(Math.round(refBr.media))} % de media, ${textoRefEquipo(refBr)} (el abierto no entra)` : null,
+      cifra: `${signo(br)} %`,
+      lectura: refBr
+        ? `Sin balón frente a con balón: hoy ${signo(br)} %; en los otros ${refBr.n} ${refBr.n === 1 ? "partido" : "partidos"}, ${signo(Math.round(refBr.media))} % de media`
+        : `Sin balón frente a con balón: hoy ${signo(br)} %`,
+      linea: refBr
+        ? Math.abs(br - refBr.media) < 2
+          ? "→ hoy corrimos sin balón, frente a con balón, como de costumbre"
+          : `→ hoy corrimos ${br < refBr.media ? "menos" : "más"} sin balón (frente a con balón) que de costumbre`
+        : "cuánto más corremos sin balón que con él; lo ideal, cerca de 0 o por debajo",
+      ref: `m/min sin balón frente a m/min con balón (${fmt(sinB.mMin)} y ${fmt(conB.mMin)} hoy; el ritmo del equipo, ${fmt(tot.mMin)} m/min, es otra cifra)${refBr ? ` · ${textoRefEquipo(refBr)} (el abierto no entra)` : ""}`,
       params: { vista: "equipo" },
     },
   ];
   if (primeroC)
     tarjetas.push({
       vista: "Jugador",
-      cifra: `${cortos.length} de menos de 45′`,
+      cifra: `${largos.length} con compensatorio`,
       lectura: `Compensatorio: primero ${primeroC.j.nombre}`,
-      linea: primeroC.falta ? `le faltan ${textoFalta(primeroC.falta)} (${baseFalta(primeroC.falta, primeroC.j.puesto)}); toda la plantilla, en Equipo` : "los que jugaron menos de 45′, uno a uno",
+      linea: `${primeroC.falta ? `${leFaltan(primeroC.falta)} (${baseFalta(primeroC.falta, primeroC.j.puesto)})` : "jugó menos de 45′"}${cortas.length ? `; aparte, ${cortas.length} ${cortas.length === 1 ? "entrada corta" : "entradas cortas"} de menos de 15′ (cifra orientativa)` : ""}; toda la plantilla, en Equipo`,
       params: { vista: "jugador", jugador: primeroC.j.id },
       extra: (
         <Link href={hrefJugador("seguimiento", { nombre: primeroC.j.nombre })} className="text-xs text-[#C8A96B] underline-offset-2 hover:underline">

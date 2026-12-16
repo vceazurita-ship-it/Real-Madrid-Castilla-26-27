@@ -19,13 +19,13 @@ import { useState } from "react";
 
 import { deCampo, fmt, nombresCortos, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
 import { TRAMOS_15, type JugadorResumen } from "@/lib/condicional-partidos";
-import { refJugador, serieJugador, MIN_REF_JUGADOR } from "@/lib/condicional-referencia";
+import { quienSeCae, refJugador, serieJugador, CAIDA_PCT, MIN_REF_JUGADOR, MIN_TRAMO_CAIDA } from "@/lib/condicional-referencia";
 import { Segmented } from "@/components/abp/ui";
 import { MEJOR, PEOR } from "@/components/data/graficas";
 
 const AZUL = "#4F8FE8";
 /** Una caída de este tamaño o más se marca (criterio de partida del área, el de los jueces: «bajan un 10 % o más»). */
-export const CAIDA = 10;
+export const CAIDA = CAIDA_PCT;
 /** Menos de esto jugado en un tramo: entró o salió en él. */
 const PARCIAL = 12;
 
@@ -68,8 +68,16 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
   const nc = nombresCortos(js.map((j) => j.nombre));
   /* El orden: primero los que empezaron (por minutos), luego los que entraron. */
   const orden = [...js].sort((a, b) => Number(Boolean(b.tramos[0])) - Number(Boolean(a.tramos[0])) || b.min - a.min);
-  const enteros = caidaUltimo(rs);
-  const caen = enteros.filter((x) => (met === "mMin" ? x.m : (x.h ?? 0)) <= -CAIDA).sort((a, b) => (met === "mMin" ? a.m - b.m : (a.h ?? 0) - (b.h ?? 0)));
+  /*
+  | 16/12/2026 (2.ª vuelta, los tres jueces: «Equipo dice 8 de 8 y el Post 6 de 9»): la
+  | lista, de quienSeCae (lib/condicional-referencia.ts), la misma que usa el Post: los
+  | que tienen 10′ o más en el primer y en el último cuarto de hora. En HSR, la
+  | misma base (los mismos medidos), con su propia caída.
+  */
+  const q = quienSeCae(rs);
+  const medidosIds = new Set(q.medidos.map((x) => x.id));
+  const enteros = caidaUltimo(rs).filter((x) => medidosIds.has(x.j.id));
+  const caenHsr = enteros.filter((x) => x.h != null && x.h <= -CAIDA).sort((a, b) => (a.h ?? 0) - (b.h ?? 0));
   /* El equipo en cada tramo: metros entre minutos de todos (no la media de medias). */
   const equipo = TRAMOS_15.map((_, i) => {
     let s = 0;
@@ -106,17 +114,20 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
   return (
     <div className="space-y-3">
       <p className="text-[15px] font-semibold leading-snug text-white">
-        {enteros.length ? (
-          caen.length ? (
-            <>
-              Bajan un {CAIDA} % o más de {met === "mMin" ? "metros por minuto" : "HSR por minuto"} en el último cuarto (75′-90′+) frente al primero: {caen.map((x) => nc.get(x.j.nombre)).join(", ")} ({caen.length} de {enteros.length} con los dos tramos).
-            </>
-          ) : (
-            <>Nadie baja un {CAIDA} % o más de {met === "mMin" ? "metros por minuto" : "HSR por minuto"} en el último cuarto frente al primero ({enteros.length} con los dos tramos).</>
-          )
+        {q.medidos.length ? (
+          <>
+            {q.texto[0].toUpperCase() + q.texto.slice(1)}
+            {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}.
+          </>
         ) : (
-          <>Nadie jugó el primer y el último cuarto de hora con GPS fiable.</>
+          <>Nadie jugó {MIN_TRAMO_CAIDA}′ o más del primer y del último cuarto de hora con GPS fiable.</>
         )}
+        {q.medidos.length ? (
+          <span className="block text-xs font-normal text-white/55">
+            Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora (quien sale o entra con menos no se puede medir). La misma lista que el Post partido.
+            {met === "hsrMin" ? ` En HSR por minuto, con la misma base: ${caenHsr.length ? `${caenHsr.length} de ${enteros.length} bajan un ${CAIDA} % o más (${caenHsr.map((x) => nc.get(x.j.nombre)).join(", ")})` : `nadie baja un ${CAIDA} % o más`}.` : ""}
+          </span>
+        ) : null}
       </p>
       {jIni != null && jFin != null ? (
         <p className="-mt-1 text-xs text-white/55">
@@ -206,8 +217,9 @@ export function SusTramos({ j, todos }: { j: JugadorResumen; todos: FilaIndice[]
   const dm = ultimo && ultimo !== b ? Math.round(((ultimo.mMin - b.mMin) / b.mMin) * 100) : null;
   const dh = ultimo && ultimo !== b && b.hsrMin ? Math.round(((ultimo.hsrMin - b.hsrMin) / b.hsrMin) * 100) : null;
   const iB = j.tramos.indexOf(b);
-  const serie = serieJugador(todos, j.id).filter((x) => x.j.tramos?.[0] && x.j.tramos?.[5]);
-  const seCae = serie.filter((x) => (x.j.tramos[5]!.mMin - x.j.tramos[0]!.mMin) / x.j.tramos[0]!.mMin <= -CAIDA / 100);
+  /* La misma regla que «¿Quién se cae?» y el Post (quienSeCae): 10′ o más en los dos cuartos de hora. */
+  const serie = serieJugador(todos, j.id).filter((x) => quienSeCae([x.j]).medidos.length);
+  const seCae = serie.filter((x) => quienSeCae([x.j]).caen.length);
   const maxM = Math.max(1, ...j.tramos.map((x) => x?.mMin ?? 0));
   const maxH = Math.max(0.1, ...j.tramos.map((x) => x?.hsrMin ?? 0));
   const signo = (n: number) => `${n > 0 ? "+" : ""}${n}`;
@@ -221,7 +233,7 @@ export function SusTramos({ j, todos }: { j: JugadorResumen; todos: FilaIndice[]
       ) : null}
       {serie.length >= 2 ? (
         <p className="text-xs text-white/60">
-          Baja un {CAIDA} % o más de metros en el último cuarto en {seCae.length} de sus {serie.length} partidos con el primer y el último cuarto de hora
+          Baja un {CAIDA} % o más de metros por minuto en el último cuarto en {seCae.length} de sus {serie.length} partidos con {MIN_TRAMO_CAIDA}′ o más en el primer y en el último cuarto de hora
           {seCae.length ? ` (${seCae.map((x) => (x.fila.jornada ? `J${x.fila.jornada}` : x.fila.rival)).join(", ")})` : ""}
           {serie.length < 3 ? " · tendencia" : ""}.
         </p>

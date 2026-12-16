@@ -293,7 +293,7 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
           {jornada} · {conGps} partidos con GPS en la temporada. Fuente: GPS 10 Hz + Opta (y Hudl en la presión tras pérdida). Velocidades en km/h, la punta del GPS; m/min = metros por minuto.
         </p>
       )}
-      <Titular p={p} fam={fam} lista={delaFamilia(fam)} corto={corto} refPresion={medias.por.presion?.ref ?? null} />
+      <Titular p={p} fam={fam} lista={delaFamilia(fam)} corto={corto} refPresion={medias.por.presion?.ref ?? null} refPase={refEquipo(otros, p.partido, (c) => (c.acciones && c.acciones.R ? (c.acciones.Rok / c.acciones.R) * 100 : null))} />
       <Familias p={p} todas={todas} delaFamilia={delaFamilia} prefs={prefs} medias={medias} valor={valor} jornada={jornada} cambia={(k) => { cambia({ familia: k }); setSel(null); setSelPerdida(null); }} />
 
       <div className="max-sm:order-2">
@@ -473,9 +473,10 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias, valor }: { p: 
             className={`group relative min-w-0 overflow-hidden rounded-2xl border p-3 text-left transition sm:p-3.5 ${activa ? "border-white/25 bg-white/[0.07]" : "border-white/10 bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"}`}
           >
             <span aria-hidden className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-30 blur-2xl transition group-hover:opacity-50" style={{ background: f.c }} />
-            <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: f.c }}>
-              <I size={14} aria-hidden />
-              <span className="min-w-0 truncate">{f.t}</span>
+            <span className="flex items-start gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: f.c }}>
+              <I size={14} aria-hidden className="mt-px shrink-0" />
+              {/* 16/12/2026 (jueces: «PRESIÓN TRAS PÉRDI…» cortado): el rótulo pasa a dos líneas. */}
+              <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{f.t}</span>
             </span>
             <span className="mt-1.5 flex items-baseline gap-2">
               <span className="font-['Barlow_Condensed_Club',sans-serif] text-4xl font-semibold leading-none text-white tabular-nums">{n}</span>
@@ -497,6 +498,16 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias, valor }: { p: 
       })}
       <span className="sr-only">{todas.length} acciones en el partido</span>
     </div>
+    {/* 16/12/2026 (jueces: «junto a la conclusión de presión, el plan y la ficha del rival»): a la vista aunque la familia abierta sea otra (con «Presión» abierta, van en su titular). */}
+    {prefs.familia !== "presion" && p.rival && perd > 0 ? (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-white/65">
+        <span>
+          Presión tras pérdida: {pct(conDos, perd)} % ({conDos} de {perd} con 2 o más encima en 5 s)
+          {medias.por.presion ? `; media de los otros ${medias.n}: ${Math.round(medias.por.presion.ref.media)} %` : ""} →
+        </span>
+        <EnlacesRival rival={p.rival} className="flex flex-wrap gap-1.5" />
+      </div>
+    ) : null}
     {medias.n >= 1 && (
       <p className="mt-1.5 text-xs text-white/55">
         Bajo cada cifra, la media por partido de los otros {medias.n} {medias.n === 1 ? "partido" : "partidos"} con GPS (este no entra) y su rango{medias.n < 3 ? " · tendencia, menos de 3" : ""}; ▲ por encima, ▼ por debajo (más de un 5 %; en la presión, 5 puntos). Las barras: cada partido de la temporada por 10′ de balón en juego (la presión, en %), en orden de fecha; en color, este.
@@ -511,8 +522,11 @@ function Familias({ p, todas, delaFamilia, prefs, cambia, medias, valor }: { p: 
 | ningún gráfico-conclusión»): una frase con la cifra y su base, y una barra.
 | Con la familia elegida y sin filtros (todo el partido).
 */
-function Titular({ p, fam, lista, corto, refPresion }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; refPresion: Referencia | null }) {
+function Titular({ p, fam, lista, corto, refPresion, refPase = null }: { p: PartidoCondicional; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; refPresion: Referencia | null; refPase?: Referencia | null }) {
+  /* La conclusión para el lunes es un consejo de entrenamiento: tras el interruptor «Qué entrenar». */
+  const entrenar = useTextosEntrenar();
   let frase = "";
+  let lunes = "";
   let barras: { t: string; a: number; b: number; c: string }[] = [];
   if (fam.k === "presion") {
     const perd = p.acciones!.presionTrasPerdida.perdidas;
@@ -531,11 +545,36 @@ function Titular({ p, fam, lista, corto, refPresion }: { p: PartidoCondicional; 
     const ok = lista.filter(exito).length;
     frase = `${fam.t}: ${ok} de ${lista.length} (${pctDe(ok, lista.length)} %) ${EXITO_ES[fam.k]}; ${quienMas(lista, corto, fam.k)}`;
     barras = [{ t: `Éxito: ${EXITO_ES[fam.k]}`, a: ok, b: lista.length, c: fam.c }];
+    /*
+    | 16/12/2026 (jueces: «el titular de rupturas con una conclusión para el lunes y su
+    | métrica»). Quien más rompe y cuántas le buscan, frente al % del equipo hoy y a la
+    | media de los otros partidos (rupturas buscadas con pase, del índice). Si a él le
+    | buscan menos que al equipo, el pase a su carrera; si es el equipo el que se queda
+    | por debajo de su media, buscar más la ruptura.
+    */
+    if (fam.k === "rupturas" && lista.length >= 10) {
+      const porJ = new Map<number, { n: number; ok: number }>();
+      for (const a of lista) {
+        const x = porJ.get(a.j) ?? { n: 0, ok: 0 };
+        x.n++;
+        if (exito(a)) x.ok++;
+        porJ.set(a.j, x);
+      }
+      const [tj, top] = [...porJ.entries()].sort((a, b) => b[1].n - a[1].n || b[1].ok - a[1].ok)[0] ?? [];
+      const pEq = pctDe(ok, lista.length);
+      const ref = refPase && !refPase.tendencia ? refPase : null;
+      const refTxt = ref ? `; media de los otros ${ref.n} partidos, ${Math.round(ref.media)} %` : "";
+      if (top && tj != null && top.n >= 5 && pctDe(top.ok, top.n) <= pEq - 10)
+        lunes = `Lo que deja: ${corto(tj)} rompe ${top.n} veces y le buscan en ${top.ok} (${pctDe(top.ok, top.n)} %), frente al ${pEq} % del equipo hoy${refTxt}${top.n < 10 ? " (menos de 10 rupturas: tendencia)" : ""}.${entrenar ? ` Para el lunes: el pase a su carrera; objetivo ≥ ${Math.round(ref?.media ?? pEq)} % de sus rupturas con pase.` : ""}`;
+      else if (ref && pEq <= ref.media - 5)
+        lunes = `Lo que deja: hoy ${ok} de ${lista.length} rupturas con pase (${pEq} %)${refTxt}.${entrenar ? ` Para el lunes: buscar más la ruptura; objetivo ≥ ${Math.round(ref.media)} %.` : ""}`;
+    }
   }
   return (
     <section aria-label="La conclusión" className="rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] px-4 py-3">
       <p className="font-['Barlow_Condensed_Club',sans-serif] text-xl font-semibold leading-tight text-white sm:text-2xl">{frase}.</p>
       {/* 14/12/2026 (análisis): junto a la conclusión de presión, el plan y la ficha del rival ya elegido. */}
+      {lunes ? <p className="mt-1 text-sm font-semibold text-[#C8A96B]">{lunes}</p> : null}
       {fam.k === "presion" && p.rival ? <EnlacesRival rival={p.rival} className="mt-2 flex flex-wrap gap-1.5" /> : null}
       <div className="mt-2 space-y-1 text-xs">
         {barras.map((x) => (
@@ -1772,7 +1811,9 @@ export function SusAcciones({ p, playerId, ir }: { p: PartidoCondicional; player
     const v = cuentas.map((c) => p90(c.n, c.min)).sort((a, b) => a - b);
     const h = Math.floor(v.length / 2);
     const med = v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
-    return `${suyo} · ${LINEA_ES[yo.puesto ?? ""] ?? "su línea"} ${fmt(med, 1)} por 90′ · n=${v.length}${v.length < 5 || total < 15 ? ", tendencia" : ""}`;
+    /* 16/12/2026 (jueces: «“n=3, tendencia”: ¿3 qué?»): la base, dicha. */
+    const lineaEs = LINEA_ES[yo.puesto ?? ""] ?? "de su línea";
+    return `${suyo} · ${lineaEs} ${fmt(med, 1)} por 90′ (${v.length} ${lineaEs} con 45′ o más hoy${v.length < 5 || total < 15 ? ": tendencia" : ""})`;
   };
   const area = lista.filter(enArea);
   const cond = de("C");

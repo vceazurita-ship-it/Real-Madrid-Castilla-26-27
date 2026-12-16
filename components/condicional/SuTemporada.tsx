@@ -12,7 +12,8 @@
 | su referencia (sus otros partidos de 45′ o más, refJugador). Y la carga
 | reciente: sus 3 últimos partidos frente a 3 veces su media (sólo partidos).
 |
-| «Su peor escenario»: el pico de 1, 3 y 5′ de hoy (m/min y HSR) frente a su
+| «Su exigencia máxima» (antes «Su peor escenario»; 2.ª vuelta: «se lee como mal
+| rendimiento y es su pico»): el pico de 1, 3 y 5′ de hoy (m/min y HSR) frente a su
 | máximo de la temporada (maxJugador, con su jornada) y a la mediana de su
 | puesto en la temporada (refPuesto), con el minuto, la fase y el enlace a la
 | réplica en 2D (con vídeo) de ese minuto.
@@ -23,7 +24,7 @@ import { Film, Radar } from "lucide-react";
 
 import { fmt, type FilaIndice, type JugadorCondicional } from "@/lib/condicional";
 import type { JugadorResumen } from "@/lib/condicional-partidos";
-import { maxJugador, percentilDe, refJugador, refPuesto, serieJugador, textoRefJugador, MIN_REF_JUGADOR, type Referencia } from "@/lib/condicional-referencia";
+import { cargaReciente, percentilDe, refJugador, refPuesto, serieJugador, textoRefJugador, MIN_REF_JUGADOR, type Referencia } from "@/lib/condicional-referencia";
 import { ORO } from "@/components/data/graficas";
 import { EnlaceVista } from "@/components/condicional/utiles";
 import { LINEA_PLURAL } from "@/components/condicional/PlantillaLunes";
@@ -52,26 +53,19 @@ export function SuTemporada({ j, todos, partido }: { j: JugadorResumen; todos: F
   if (serie.length < 2) return <p className="text-sm text-white/55">Es su único partido con GPS fiable: su temporada sale desde el segundo.</p>;
   const abierto = serie.find((x) => x.fila.partido === partido);
   const fechaAbierto = String(abierto?.fila.fecha ?? "");
-  /* Carga reciente: sus 3 últimos partidos hasta el abierto, frente a 3 veces su media (sus otros partidos de 45′ o más). */
-  const hasta = serie.filter((x) => String(x.fila.fecha) <= fechaAbierto);
-  const ult3 = hasta.slice(-3);
-  const refH = refJugador(todos, partido, j.id, (x) => x.hsr);
-  const refS = refJugador(todos, partido, j.id, (x) => x.sprints);
-  const refMin = refJugador(todos, partido, j.id, (x) => x.min);
-  const sumH = ult3.reduce((a, x) => a + x.j.hsr, 0);
-  const sumS = ult3.reduce((a, x) => a + x.j.sprints, 0);
-  const sumMin = ult3.reduce((a, x) => a + x.j.min, 0);
+  /* Carga reciente: sus 3 últimos partidos hasta el abierto, frente a 3 veces su media (cargaReciente: la misma cuenta que ordena la Plantilla del lunes). */
+  const cr = cargaReciente(todos, partido, j);
   /* Días desde el partido anterior del equipo con GPS (de las fechas del índice). */
   const previo = [...todos].filter((f) => String(f.fecha) < fechaAbierto).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
   const dias = previo && fechaAbierto ? Math.round((Date.parse(fechaAbierto.slice(0, 10)) - Date.parse(String(previo.fecha).slice(0, 10))) / 864e5) : null;
   const jugoPrevio = previo ? serie.find((x) => x.fila.partido === previo.partido) : null;
   return (
     <div className="space-y-3">
-      {ult3.length === 3 && refH?.media ? (
+      {cr ? (
         <p className="text-[15px] font-semibold leading-snug text-white">
-          Carga reciente ({ult3.map((x) => nombreJ(x.fila)).join(", ")}, {fmt(sumMin)}′): {fmt(sumH)} m de HSR y {sumS} sprints, el {Math.round((sumH / (3 * refH.media)) * 100)} % y el {refS?.media ? Math.round((sumS / (3 * refS.media)) * 100) : "—"} % de 3 veces su media
+          Carga reciente ({cr.partidos.map((x) => (x.jornada ? `J${x.jornada}` : x.rival)).join(", ")}, {fmt(cr.min)}′): {fmt(cr.hsr)} m de HSR{cr.pctSprints != null ? ` y ${cr.sprints} sprints, el ${Math.round(cr.pctHsr)} % y el ${Math.round(cr.pctSprints)} %` : `, el ${Math.round(cr.pctHsr)} %`} de 3 veces su media
           <span className="block text-xs font-normal text-white/55">
-            Su media: {textoRefJugador(refH)} ({fmt(refH.media)} m de HSR y {fmt(refS?.media, 1)} sprints{refMin ? ` en ${fmt(refMin.media)}′` : ""} por partido). Sólo partidos; el entrenamiento no está aquí.
+            Su media: {textoRefJugador(cr.refHsr)} ({fmt(cr.refHsr.media)} m de HSR{cr.refSprints ? ` y ${fmt(cr.refSprints.media, 1)} sprints` : ""}{cr.refMin ? ` en ${fmt(cr.refMin.media)}′` : ""} por partido). Es la cifra «Últimos 3» de la Plantilla del lunes. Sólo partidos; el entrenamiento no está aquí.
             {dias != null && previo ? ` ${dias} días desde el partido anterior (${nombreJ(previo)}${jugoPrevio ? `, ${fmt(jugoPrevio.j.min)}′` : ", no jugó o sin GPS fiable"}).` : ""}
           </span>
         </p>
@@ -142,16 +136,31 @@ const VENT: { t: string; m: "m1" | "m3" | "m5"; ai: "ai1" | "ai3" | "ai5" }[] = 
   { t: "5′", m: "m5", ai: "ai5" },
 ];
 
+/*
+| Sus dos mejores de la temporada (16/12/2026, 2.ª vuelta, análisis: «el máximo incluye
+| el partido abierto, así que hoy sale 100 %: mostrar también el segundo mejor»). Todos
+| sus partidos con GPS (también el abierto), el mejor y el segundo, cada uno con su jornada.
+*/
+type Marca = { v: number; jornada: number | null; partido: string };
+function dosMejores(todos: FilaIndice[], id: string, val: (x: JugadorResumen) => number | null): [Marca | null, Marca | null] {
+  const xs = serieJugador(todos, id)
+    .map((x) => ({ v: val(x.j), jornada: x.fila.jornada ?? null, partido: x.fila.partido }))
+    .filter((x): x is Marca => x.v != null && Number.isFinite(x.v))
+    .sort((a, b) => b.v - a.v);
+  return [xs[0] ?? null, xs[1] ?? null];
+}
+const enJ = (m: Marca | null) => (m?.jornada ? `J${m.jornada}` : "otro partido");
+
 export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; jc: JugadorCondicional; todos: FilaIndice[]; partido: string }) {
   const linea = LINEA_PLURAL[j.puesto ?? ""] ?? "de su puesto";
   const filas = VENT.map((w) => {
     const hoyM = j.pico?.[w.m] ?? null;
     const hoyA = j.pico?.[w.ai] ?? null;
-    const maxM = maxJugador(todos, j.id, (x) => x.pico?.[w.m] ?? null);
-    const maxA = maxJugador(todos, j.id, (x) => x.pico?.[w.ai] ?? null);
+    const [maxM, segM] = dosMejores(todos, j.id, (x) => x.pico?.[w.m] ?? null);
+    const [maxA, segA] = dosMejores(todos, j.id, (x) => x.pico?.[w.ai] ?? null);
     const puM = refPuesto(todos, partido, j.puesto, (x) => x.pico?.[w.m] ?? null);
     const puA = refPuesto(todos, partido, j.puesto, (x) => x.pico?.[w.ai] ?? null);
-    return { w, hoyM, hoyA, maxM, maxA, puM, puA };
+    return { w, hoyM, hoyA, maxM, maxA, segM, segA, puM, puA };
   });
   if (!filas.some((f) => f.hoyM != null)) return <p className="text-sm text-white/55">Falta volver a procesar el partido para tener sus ventanas de 1, 3 y 5′.</p>;
   const f3 = filas[1];
@@ -160,15 +169,23 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
   const parte = j.pico?.parte ?? donde?.parte ?? null;
   const minuto = j.pico?.minuto ?? donde?.minuto ?? null;
   const replica = parte && minuto != null ? `/laboratorio/replica?partido=${encodeURIComponent(partido)}&parte=${parte}&s=${Math.max(0, minuto * 60)}` : null;
-  const esMax = (hoy: number | null, mx: { v: number; jornada: number | null; partido: string } | null) => hoy != null && mx != null && (mx.partido === partido || hoy >= mx.v);
+  const esMax = (hoy: number | null, mx: Marca | null) => hoy != null && mx != null && (mx.partido === partido || hoy >= mx.v);
+  /* Su referencia de la temporada SIN hoy: si hoy es su récord, el segundo mejor; si no, su máximo. */
+  const sinHoy = (mx: Marca | null, seg: Marca | null) => (mx && mx.partido === partido ? seg : mx);
   const chip = "inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[#C8A96B]/45 bg-black/20 px-2.5 text-xs font-semibold text-white hover:border-[#C8A96B]";
   return (
     <div className="space-y-3">
       {f3.hoyM != null && f3.maxM ? (
         <p className="text-[15px] font-semibold leading-snug text-white">
-          {esMax(f3.hoyM, f3.maxM) ? `Hoy, sus peores 3′ de la temporada: ${fmt(f3.hoyM)} m/min` : `Hoy llegó al ${Math.round((f3.hoyM / f3.maxM.v) * 100)} % de sus peores 3′ de la temporada (${fmt(f3.maxM.v)} m/min, ${f3.maxM.jornada ? `J${f3.maxM.jornada}` : "otro partido"})`}
+          {esMax(f3.hoyM, f3.maxM)
+            ? `Hoy, récord personal en 3′ seguidos: ${fmt(f3.hoyM)} m/min${f3.segM ? ` (su segundo mejor, ${fmt(f3.segM.v)} en ${enJ(f3.segM)}: +${Math.round(((f3.hoyM - f3.segM.v) / f3.segM.v) * 100)} %)` : ""}`
+            : `Hoy llegó al ${Math.round((f3.hoyM / f3.maxM.v) * 100)} % de su pico de 3′ de la temporada (${fmt(f3.maxM.v)} m/min, ${enJ(f3.maxM)})`}
           {minuto != null ? ` · su minuto más exigente, desde el ${minuto + 1}′${fase ? `, ${fase}` : ""}` : ""}.
-          {f3.maxM ? <span className="block text-xs font-normal text-white/60">Una tarea de 3′ que le pida su peor escenario se mide contra {fmt(f3.maxM.v)} m/min{f3.maxA ? ` y ${fmt(f3.maxA.v, 1)} m/min de HSR` : ""} (su máximo de la temporada).</span> : null}
+          {f3.maxM ? (
+            <span className="block text-xs font-normal text-white/60">
+              Qué pide la tarea: un bloque de 3′ a su exigencia máxima se mide contra {fmt(f3.maxM.v)} m/min{f3.maxA ? ` y ${fmt(f3.maxA.v, 1)} m/min de HSR` : ""} (su pico de la temporada{esMax(f3.hoyM, f3.maxM) ? ", el de hoy" : ""}).
+            </span>
+          ) : null}
         </p>
       ) : null}
       <div className="-mx-1 overflow-x-auto px-1">
@@ -177,20 +194,22 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
             <tr className="text-[11px] uppercase tracking-[0.1em] text-white/45">
               <th className="py-1 text-left font-medium">Ventana</th>
               <th className="py-1 text-right font-medium">Hoy</th>
-              <th className="py-1 text-right font-medium">Su máximo</th>
-              <th className="py-1 text-right font-medium">% de su máximo</th>
+              <th className="py-1 text-right font-medium">Su pico de la temporada</th>
+              <th className="py-1 text-right font-medium">% de su pico</th>
               <th className="py-1 text-right font-medium">Mediana de los {linea}</th>
-              <th className="py-1 text-right font-medium">Percentil</th>
+              <th className="py-1 text-right font-medium" title={`Su percentil frente a las apariciones de ${MIN_REF_JUGADOR}′ o más de los ${linea} en los otros partidos con GPS`}>
+                Percentil · base
+              </th>
             </tr>
           </thead>
           <tbody>
             {filas.flatMap((f) =>
               (
                 [
-                  ["m/min", f.hoyM, f.maxM, f.puM, 0],
-                  ["HSR/min", f.hoyA, f.maxA, f.puA, 1],
+                  ["m/min", f.hoyM, f.maxM, f.segM, f.puM, 0],
+                  ["HSR/min", f.hoyA, f.maxA, f.segA, f.puA, 1],
                 ] as const
-              ).map(([u, hoy, mx, pu, dec]) => (
+              ).map(([u, hoy, mx, seg, pu, dec]) => (
                 <tr key={f.w.t + u} className={u === "m/min" ? "border-t border-white/[0.08]" : ""}>
                   <td className="py-1.5 text-white/75">
                     {u === "m/min" ? <b className="mr-1.5 text-white">{f.w.t}</b> : <span className="mr-1.5 inline-block w-5" />}
@@ -199,23 +218,33 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
                   <td className="py-1.5 text-right font-semibold tabular-nums text-white">{fmt(hoy, dec)}</td>
                   <td className="py-1.5 text-right tabular-nums text-white/75">
                     {mx ? (
-                      <>
-                        {fmt(mx.v, dec)} <span className="text-[11px] text-white/45">{mx.jornada ? `J${mx.jornada}` : ""}</span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
+                      esMax(hoy, mx) ? (
+                        <>
+                          <b className="text-[#C8A96B]">hoy · récord</b>
+                          {seg ? <span className="block text-[11px] text-white/45">2.º: {fmt(seg.v, dec)} {enJ(seg)}</span> : null}
+                        </>
+                      ) : (
+                        <>
+                          {fmt(mx.v, dec)} <span className="text-[11px] text-white/45">{enJ(mx)}</span>
+                        </>
+                      )
+                    ) : null}
                   </td>
-                  <td className="py-1.5 text-right tabular-nums text-white/80">{hoy != null && mx?.v ? `${Math.round((hoy / mx.v) * 100)} %` : "—"}</td>
-                  <td className="py-1.5 text-right tabular-nums text-white/70">{pu ? fmt(pu.mediana, dec) : "—"}</td>
-                  <td className="py-1.5 text-right tabular-nums text-white/70" title={pu ? `${pu.n} apariciones de ${MIN_REF_JUGADOR}′ o más de los ${linea} en los otros partidos` : undefined}>
+                  <td className="py-1.5 text-right tabular-nums text-white/80">
+                    {(() => {
+                      const ref = sinHoy(mx, seg);
+                      if (hoy == null || !ref?.v) return null;
+                      const pc = Math.round((hoy / ref.v) * 100);
+                      return esMax(hoy, mx) ? <span title={`Frente a su segundo mejor (${enJ(ref)})`}>{pc} % del 2.º</span> : `${pc} %`;
+                    })()}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums text-white/70">{pu ? fmt(pu.mediana, dec) : null}</td>
+                  <td className="py-1.5 text-right tabular-nums text-white/70" title={pu ? `${pu.n} apariciones de ${MIN_REF_JUGADOR}′ o más de los ${linea} en los otros partidos con GPS` : undefined}>
                     {pu && hoy != null ? (
                       <>
-                        {percentilDe(pu.valores, hoy)} <span className="text-[11px] text-white/40">de {pu.n}</span>
+                        P{percentilDe(pu.valores, hoy)} <span className="text-[11px] text-white/40">· {pu.n} {pu.n === 1 ? "aparición" : "apariciones"}{pu.tendencia ? " (tendencia)" : ""}</span>
                       </>
-                    ) : (
-                      "—"
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               )),
@@ -234,7 +263,7 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
         </EnlaceVista>
       </div>
       <p className="text-[11px] leading-snug text-white/45">
-        Pico: la mejor ventana de 1, 3 y 5 minutos seguidos dentro de una parte. Su máximo: el más alto de todos sus partidos con GPS (también el de hoy). La mediana y el percentil de los {linea}: sus apariciones de {MIN_REF_JUGADOR}′ o más en los otros partidos con GPS (n dicho; con menos de 10, tendencia). La fase del minuto más exigente: de quién era el balón la mayor parte de ese minuto.
+        Pico: la mejor ventana de 1, 3 y 5 minutos seguidos dentro de una parte. Su pico de la temporada: el más alto de todos sus partidos con GPS (también el de hoy); si hoy es su récord, se dice y el % va frente a su segundo mejor. P80 = por encima del 80 % de las apariciones de la base. La mediana y el percentil de los {linea}: sus apariciones de {MIN_REF_JUGADOR}′ o más en los otros partidos con GPS (n dicho; con menos de 10, tendencia). La fase del minuto más exigente: de quién era el balón la mayor parte de ese minuto.
       </p>
     </div>
   );

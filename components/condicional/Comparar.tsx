@@ -70,6 +70,20 @@
 |   frente a 4,0 en 8′»).
 | - Equipo: la media por defecto, los otros partidos con resumen (refEquipo), sin
 |   el abierto, escrita con textoRefEquipo.
+|
+| Cuarta ronda (16/12/2026, jueces: «HSR 7,9 frente a 5,2 arriba y 5,1 en Métrica a
+| métrica»):
+| - UNA cifra: en «Partido» de «Métrica a métrica», las cifras que también salen en
+|   el titular y en las barras (metros, HSR, HMLD, sprints, punta; en el equipo,
+|   también aceleraciones y frenadas) se toman del MISMO cálculo que ellos (el
+|   índice: cada partido pesa lo mismo, la media de las cifras por minuto de cada
+|   partido). La media de varias jornadas siempre es esa (ya no se dice «metros
+|   entre minutos de todas las jornadas juntas»: no lo era).
+| - El titular, encima del selector de jornadas; HSR dicho la primera vez como
+|   «carrera rápida (HSR)».
+| - La caída del último cuarto: «1 punto menos» y la conclusión («se cae igual que
+|   de costumbre»); medida como «quién se cae» (quienSeCae: 10′ o más en cada tramo).
+| - «El equipo»: también su titular y sus barras de diferencia, arriba.
 */
 
 import { useMemo, useState, type ReactNode } from "react";
@@ -82,7 +96,7 @@ import { EnlaceVista } from "@/components/condicional/utiles";
 import { LlevarAlMicrociclo } from "@/components/microciclo/LlevarAlMicrociclo";
 import { deCampo, docPartidoCondicional, fmt as fmtLib, PUESTO_ES, type ClaveMomento, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 import { TRAMOS_15, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
-import { decisionLunes, MIN_REF_JUGADOR, MIN_REF_PARTIDOS, otrosConResumen, refEquipo, refJugador, SEMAFORO, TEXTO_ESTADO, textoRefEquipo, textoRefJugador } from "@/lib/condicional-referencia";
+import { decisionLunes, MIN_REF_JUGADOR, MIN_REF_PARTIDOS, otrosConResumen, quienSeCae, refEquipo, refJugador, SEMAFORO, TEXTO_ESTADO, textoRefEquipo, textoRefJugador, type Referencia } from "@/lib/condicional-referencia";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
 /* Lo que no tiene dato no se nombra: sin guion en vacío (el fmt de lib/condicional da «—»). */
@@ -215,8 +229,8 @@ function perfilEquipo(docs: PartidoCondicional[]) {
 type Metrica = { k: string; t: string; u: string; dec: number; valor: (s: Suma) => number | null; abs?: (s: Suma) => string };
 const METRICAS: Metrica[] = [
   { k: "mMin", t: "Metros", u: "m/min", dec: 0, valor: (s) => s.m / s.min, abs: (s) => `${fmt(s.m)} m` },
-  { k: "hsrMin", t: "HSR (> 19,8 km/h)", u: "m/min", dec: 1, valor: (s) => s.hsr / s.min, abs: (s) => `${fmt(s.hsr)} m` },
-  { k: "hmldMin", t: "HMLD (carga alta)", u: "m/min", dec: 1, valor: (s) => s.hmld / s.min, abs: (s) => `${fmt(s.hmld)} m` },
+  { k: "hsrMin", t: "Carrera rápida (HSR, > 19,8 km/h)", u: "m/min", dec: 1, valor: (s) => s.hsr / s.min, abs: (s) => `${fmt(s.hsr)} m` },
+  { k: "hmldMin", t: "Carga alta (HMLD)", u: "m/min", dec: 1, valor: (s) => s.hmld / s.min, abs: (s) => `${fmt(s.hmld)} m` },
   { k: "explMin", t: "Explosiva", u: "m/min", dec: 1, valor: (s) => s.expl / s.min, abs: (s) => `${fmt(s.expl)} m` },
   { k: "sprints", t: "Sprints", u: "por 90′", dec: 1, valor: (s) => (s.sprints / s.min) * 90, abs: (s) => `${fmt(s.sprints)}` },
   { k: "esfAI", t: "Esfuerzos a alta intensidad", u: "por 90′", dec: 1, valor: (s) => (s.esfAI / s.min) * 90, abs: (s) => `${fmt(s.esfAI)}` },
@@ -316,27 +330,39 @@ function resumenDoc(todos: FilaIndice[], p: PartidoCondicional, j: JugadorCondic
 }
 
 /* Las cifras del titular y de las barras de diferencia (todas por minuto o por 90′: los minutos no cuentan). */
-type Kpi = { k: string; t: string; u: string; dec: number; v: (j: JugadorResumen) => number | null };
+/* `frase`: cómo se dice en el titular, con la sigla explicada (jueces: «carrera rápida (HSR)», sin siglas sueltas). */
+type Kpi<T = JugadorResumen> = { k: string; t: string; frase: string; u: string; dec: number; v: (j: T) => number | null };
 const por90 = (n: number, j: JugadorResumen) => (j.min > 0 ? (n / j.min) * 90 : null);
 const KPI: Kpi[] = [
-  { k: "mMin", t: "Metros", u: "m/min", dec: 0, v: (j) => j.mMin },
-  { k: "hsrMin", t: "HSR (> 19,8 km/h)", u: "m/min", dec: 1, v: (j) => j.hsrMin },
-  { k: "hmldMin", t: "HMLD (carga alta)", u: "m/min", dec: 1, v: (j) => j.hmldMin },
-  { k: "sprints", t: "Sprints", u: "por 90′", dec: 1, v: (j) => por90(j.sprints, j) },
-  { k: "accDec", t: "Acel.+fren.", u: "por 90′", dec: 1, v: (j) => por90(j.accDec, j) },
-  { k: "vmax", t: "Punta", u: "km/h", dec: 1, v: (j) => j.vmax },
+  { k: "mMin", t: "Metros", frase: "metros", u: "m/min", dec: 0, v: (j) => j.mMin },
+  { k: "hsrMin", t: "Carrera rápida (HSR)", frase: "carrera rápida (HSR, más de 19,8 km/h)", u: "m/min", dec: 1, v: (j) => j.hsrMin },
+  { k: "hmldMin", t: "Carga alta (HMLD)", frase: "carga alta (HMLD)", u: "m/min", dec: 1, v: (j) => j.hmldMin },
+  { k: "sprints", t: "Sprints", frase: "sprints", u: "por 90′", dec: 1, v: (j) => por90(j.sprints, j) },
+  { k: "accDec", t: "Acel.+fren.", frase: "aceleraciones y frenadas", u: "por 90′", dec: 1, v: (j) => por90(j.accDec, j) },
+  { k: "vmax", t: "Punta", frase: "velocidad punta", u: "km/h", dec: 1, v: (j) => j.vmax },
 ];
+/* El equipo, del índice (fila.comparativa): las mismas cifras por jugador de campo. Sin la punta: la del índice es la del más rápido y la de «Métrica a métrica», la media de sus puntas. */
+const KPI_EQ: Kpi<ResumenComparativa>[] = [
+  { k: "mMin", t: "Metros", frase: "metros", u: "m/min", dec: 0, v: (c) => c.mMin },
+  { k: "hsrMin", t: "Carrera rápida (HSR)", frase: "carrera rápida (HSR, más de 19,8 km/h)", u: "m/min", dec: 1, v: (c) => c.hsrMin },
+  { k: "hmldMin", t: "Carga alta (HMLD)", frase: "carga alta (HMLD)", u: "m/min", dec: 1, v: (c) => c.hmldMin },
+  { k: "sprints", t: "Sprints", frase: "sprints", u: "por 90′", dec: 1, v: (c) => c.sprints90 },
+  { k: "accDec", t: "Acel.+fren.", frase: "aceleraciones y frenadas", u: "por 90′", dec: 1, v: (c) => (c.acc10 + c.dec10) * 9 },
+];
+/* Una fila del titular y de las barras: la cifra de A, la de B y su diferencia (un solo cálculo para los tres sitios). */
+type FilaKpi = { k: Pick<Kpi, "k" | "t" | "frase" | "u" | "dec">; va: number | null; vb: number | null; d: number | null; pc?: number | null };
+/* Las cifras de «Partido» en «Métrica a métrica» que salen del mismo cálculo que el titular (clave de METRICAS → A y B). */
+type Fijas = Partial<Record<string, { va: number | null; vb: number | null }>>;
 /* Su peor escenario (jueces: «comparar su peor escenario y su fatiga, no sólo los promedios»). */
 const PICOS: Kpi[] = [
-  { k: "m1", t: "Pico de 1′", u: "m/min", dec: 0, v: (j) => j.pico?.m1 ?? null },
-  { k: "m3", t: "Pico de 3′", u: "m/min", dec: 0, v: (j) => j.pico?.m3 ?? null },
+  { k: "m1", t: "Pico de 1′", frase: "pico de 1′", u: "m/min", dec: 0, v: (j) => j.pico?.m1 ?? null },
+  { k: "m3", t: "Pico de 3′", frase: "pico de 3′", u: "m/min", dec: 0, v: (j) => j.pico?.m3 ?? null },
 ];
+/* Qué cifra de «Métrica a métrica» (METRICAS) es la misma que cada una del titular. */
+const MET_FIJA: Record<string, string> = { mMin: "mMin", hsrMin: "hsrMin", hmldMin: "hmldMin", sprints: "sprints", vmax: "vmax" };
 /** Caída del último cuarto de hora (75-90′+) frente al primero (0-15′), en % de m/min; null si no estuvo en los dos. */
-const caidaUltimo = (j: JugadorResumen) => {
-  const a = j.tramos?.[0];
-  const b = j.tramos?.[TRAMOS_15.length - 1];
-  return a && b && a.mMin ? ((b.mMin - a.mMin) / a.mMin) * 100 : null;
-};
+/* La misma medida que «quién se cae» (lib/condicional-referencia.ts): 10′ o más en cada tramo; si no, no se mide. */
+const caidaUltimo = (j: JugadorResumen) => quienSeCae([j]).medidos[0]?.pct ?? null;
 const mediaDe = (xs: (number | null | undefined)[]) => {
   const v = xs.filter((x): x is number => x != null && Number.isFinite(x));
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
@@ -432,6 +458,19 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
     if (x) refB = refDePoblacion([x], `frente a ${x.nombre} en ${jor(bJornada)} (${fmt(x.min)}′)`, false);
   }
   const decision = resA ? decisionLunes(todos, p.partido, resA) : null;
+  /* UN cálculo para el titular, las barras y «Partido» en «Métrica a métrica» (jueces: «7,9 frente a 5,2 arriba y 5,1 abajo»). */
+  const rb0 = refB as RefB | null;
+  const filasKpi: FilaKpi[] =
+    resA && rb0
+      ? KPI.map((k) => {
+          const va = k.v(resA);
+          const vb = rb0.v(k);
+          return { k, va, vb, d: difPct(va, vb), pc: modo === "puesto" ? percentil(va, rb0.pob.map(k.v).filter((x): x is number => x != null)) : null };
+        })
+      : [];
+  const fijas: Fijas | undefined = filasKpi.length ? Object.fromEntries(filasKpi.filter((f) => MET_FIJA[f.k.k]).map((f) => [MET_FIJA[f.k.k], { va: f.va, vb: f.vb }])) : undefined;
+  /* Cómo se dice B en la conclusión de la caída («se cae igual que de costumbre»). */
+  const comoB = modo === "media" ? "de costumbre" : modo === "puesto" ? `los ${nombrePuesto}s de la temporada` : modo === "jornada" ? `en ${jor(suJ)}` : (porId.get(bJornada)?.jugadores.find((j) => j.playerId === bElegido)?.nombre ?? "B");
 
   const a: Lado = {
     titulo: corto(jA),
@@ -484,12 +523,14 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
             <Barras key={k.k} t={k.t} u={k.u} dec={k.dec} va={k.v(resA)} vb={rb.v(k)} tenue={rb.tendencia} />
           ))}
         </ul>
-        <FilaCaida a={resA} pob={rb.pob} />
+        <FilaCaida a={resA} pob={rb.pob} comoB={comoB} />
       </>
     ) : null;
 
   return (
     <div className="space-y-4">
+      {/* La conclusión, lo primero (jueces: «se ven los 12 botones de las jornadas antes que la conclusión»). */}
+      {resA && refB && <Titular nombre={corto(jA)} min={resA.min} filas={filasKpi} texto={refB.texto} tendencia={refB.tendencia} decision={decision} />}
       <div className="grid min-w-0 gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:grid-cols-2 sm:p-4">
         <label className="flex min-w-0 flex-col gap-1 text-xs text-white/55">
           Jugador A ({etiquetaJ(filaDe(p.partido) ?? p)})
@@ -574,8 +615,7 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
           </p>
         )}
       </div>
-      {resA && refB && <Titular nombre={corto(jA)} a={resA} ref_={refB} decision={decision} />}
-      {resA && refB && <BarrasDiferencia a={resA} ref_={refB} puesto={modo === "puesto"} />}
+      {resA && refB && <BarrasDiferencia titulo="Diferencia de A, cifra a cifra" filas={filasKpi} sinPct={resA.min < MIN_MOMENTO_FIRME} tendencia={refB.tendencia} puesto={modo === "puesto"} />}
       {modo === "puesto" ? (
         resA && refB ? (
           <TablaPuesto a={resA} ref_={refB} nombrePuesto={nombrePuesto} />
@@ -585,7 +625,7 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
           </p>
         )
       ) : (
-        <Comparacion a={a} b={b} quien={corto(jA)} frente={modo === "media" ? "su media" : modo === "jornada" ? "en la otra jornada" : corto(porId.get(bJornada)?.jugadores.find((j) => j.playerId === bElegido))} sinLectura={Boolean(resA && refB)} extra={extra} />
+        <Comparacion a={a} b={b} quien={corto(jA)} frente={modo === "media" ? "su media" : modo === "jornada" ? "en la otra jornada" : corto(porId.get(bJornada)?.jugadores.find((j) => j.playerId === bElegido))} sinLectura={Boolean(resA && refB)} extra={extra} fijas={fijas} />
       )}
     </div>
   );
@@ -598,27 +638,29 @@ function CompararJugador({ p, todos }: { p: PartidoCondicional; todos: FilaIndic
 | que el tablero de Equipo), con su regla. Con menos de 10′ jugados, sin %.
 */
 const signoPct = (d: number) => (Math.abs(d) < 0.5 ? "±0 %" : signo(d));
-function Titular({ nombre, a, ref_, decision }: { nombre: string; a: JugadorResumen; ref_: RefB; decision: ReturnType<typeof decisionLunes> | null }) {
-  const filas = KPI.map((k) => ({ k, va: k.v(a), vb: ref_.v(k) })).map((x) => ({ ...x, d: difPct(x.va, x.vb) }));
-  const metros = filas[0];
+/* La frase del titular: la cifra intensa que más se separa y los metros, con su base (la misma para el jugador y el equipo). */
+function fraseTitular(nombre: string, filas: FilaKpi[], texto: string, min: number | null) {
+  const metros = filas.find((x) => x.k.k === "mMin");
   const intensas = filas.filter((x) => ["hsrMin", "hmldMin", "sprints", "accDec"].includes(x.k.k) && x.d != null).sort((x, y) => Math.abs(y.d!) - Math.abs(x.d!));
   const top = intensas[0];
-  const pocoRato = a.min < MIN_MOMENTO_FIRME;
-  let frase: string;
-  if (pocoRato) {
-    const h = filas.find((x) => x.k.k === "hsrMin")!;
-    frase = `${nombre} jugó ${fmt(a.min)}′: con tan poco, sin porcentajes (metros ${fmt(metros.va)} frente a ${fmt(metros.vb)} m/min; HSR ${fmt(h.va, 1)} frente a ${fmt(h.vb, 1)} m/min) ${ref_.texto}`;
-  } else {
-    const partes: string[] = [];
-    if (top) partes.push(`${top.k.t.replace(/ \(.*\)$/, "")} ${signoPct(top.d!)} (${fmt(top.va, top.k.dec)} frente a ${fmt(top.vb, top.k.dec)} ${top.k.u})`);
-    if (metros.d != null) partes.push(`metros ${signoPct(metros.d)} por minuto`);
-    frase = `${nombre}: ${partes.join(" y ")} ${ref_.texto}`;
+  if (min != null && min < MIN_MOMENTO_FIRME) {
+    const h = filas.find((x) => x.k.k === "hsrMin");
+    return `${nombre} jugó ${fmt(min)}′: con tan poco, sin porcentajes (metros ${fmt(metros?.va)} frente a ${fmt(metros?.vb)} m/min${h ? `; carrera rápida (HSR) ${fmt(h.va, 1)} frente a ${fmt(h.vb, 1)} m/min` : ""}) ${texto}`;
   }
+  const partes: string[] = [];
+  if (top) partes.push(`${top.k.frase} ${signoPct(top.d!)} (${fmt(top.va, top.k.dec)} frente a ${fmt(top.vb, top.k.dec)} ${top.k.u})`);
+  if (metros?.d != null) partes.push(`metros ${signoPct(metros.d)} por minuto`);
+  return `${nombre}: ${partes.join(" y ")} ${texto}`;
+}
+/* Cómo se hace la media (jueces: «explicar por qué la media sale distinta según el bloque, o unificar»): unificada, y dicho. */
+const COMO_MEDIA = "En una media de varios partidos, cada partido pesa lo mismo (la media de las cifras por minuto de cada uno, como en la pestaña Jugador); el titular, las barras y «Partido» en «Métrica a métrica» salen de ese mismo cálculo.";
+function Titular({ nombre, min, filas, texto, tendencia, decision }: { nombre: string; min: number; filas: FilaKpi[]; texto: string; tendencia: boolean; decision: ReturnType<typeof decisionLunes> | null }) {
+  const frase = fraseTitular(nombre, filas, texto, min);
   const lunes = decision ? `${TEXTO_ESTADO[decision.estado].toLowerCase()}: MD+1 ${decision.md1.toLowerCase()}, MD+2 ${decision.md2.toLowerCase()}` : "";
   return (
     <section className="rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2.5 sm:px-4" aria-label="Conclusión">
       <p className="text-base font-semibold leading-snug text-white sm:text-lg">
-        {ref_.tendencia && <span className="mr-1.5 rounded-full border border-white/20 px-1.5 py-px align-middle text-[11px] font-semibold text-white/70">Tendencia</span>}
+        {tendencia && <span className="mr-1.5 rounded-full border border-white/20 px-1.5 py-px align-middle text-[11px] font-semibold text-white/70">Tendencia</span>}
         {frase}
         {lunes ? <span className="text-[#C8A96B]"> → {lunes}</span> : null}.
       </p>
@@ -631,25 +673,44 @@ function Titular({ nombre, a, ref_, decision }: { nombre: string; a: JugadorResu
   );
 }
 
+/* El titular del equipo: la misma frase, y si la cifra que más se separa queda fuera de lo normal (p25-p75 de los otros partidos). */
+function TitularEquipo({ nombre, filas, texto, tendencia, banda }: { nombre: string; filas: FilaKpi[]; texto: string; tendencia: boolean; banda: ((k: string) => Referencia | null) | null }) {
+  const frase = fraseTitular(nombre, filas, texto, null);
+  const top = filas.filter((x) => ["hsrMin", "hmldMin", "sprints", "accDec"].includes(x.k.k) && x.d != null).sort((x, y) => Math.abs(y.d!) - Math.abs(x.d!))[0];
+  const r = top && banda ? banda(top.k.k) : null;
+  const fuera = r && top?.va != null ? top.va < r.p25 || top.va > r.p75 : null;
+  return (
+    <section className="rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2.5 sm:px-4" aria-label="Conclusión">
+      <p className="text-base font-semibold leading-snug text-white sm:text-lg">
+        {tendencia && <span className="mr-1.5 rounded-full border border-white/20 px-1.5 py-px align-middle text-[11px] font-semibold text-white/70">Tendencia</span>}
+        {frase}
+        {r && fuera != null ? (
+          <span className="text-white/70">
+            {" "}
+            → {top.k.frase.replace(/ \(.*\)$/, "")} {fuera ? "fuera de lo normal" : "dentro de lo normal"} (la mitad central de los otros {r.n}: de {fmt(r.p25, top.k.dec)} a {fmt(r.p75, top.k.dec)} {top.k.u})
+          </span>
+        ) : null}
+        .
+      </p>
+      <p className="mt-1 text-xs text-white/60">{COMO_MEDIA}</p>
+    </section>
+  );
+}
+
 /*
 | BARRAS DE DIFERENCIA (16/12/2026, jueces: «arriba un gráfico, no una tabla de
 | porcentajes en gris»). Una barra por cifra, desde el 0: a la derecha A hace más,
 | a la izquierda menos; tinta neutra (más no es siempre mejor). Al lado, las dos
-| cifras. Con menos de 10′ jugados, sin barra: sólo las cifras.
+| cifras. Con menos de 10′ jugados, sin barra: sólo las cifras. Las filas llegan ya
+| calculadas: las mismas del titular.
 */
-function BarrasDiferencia({ a, ref_, puesto }: { a: JugadorResumen; ref_: RefB; puesto: boolean }) {
-  const filas = KPI.map((k) => {
-    const va = k.v(a);
-    const vb = ref_.v(k);
-    return { k, va, vb, d: difPct(va, vb), pc: puesto ? percentil(va, ref_.pob.map(k.v).filter((x): x is number => x != null)) : null };
-  });
-  const sinPct = a.min < MIN_MOMENTO_FIRME;
+function BarrasDiferencia({ titulo, filas, sinPct, tendencia, puesto = false }: { titulo: string; filas: FilaKpi[]; sinPct: boolean; tendencia: boolean; puesto?: boolean }) {
   const tope = Math.max(25, ...filas.map((x) => Math.min(100, Math.abs(x.d ?? 0))));
   return (
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Diferencia, cifra a cifra">
-      <h3 className="text-sm font-semibold text-white">Diferencia de A, cifra a cifra</h3>
+      <h3 className="text-sm font-semibold text-white">{titulo}</h3>
       <p className="mt-0.5 text-xs text-white/55">
-        Barra a la derecha: A hace más; a la izquierda, menos (en % de B; tope ±100 %). Al lado, A frente a B{puesto ? " y su percentil en el puesto" : ""}. Más no es siempre mejor.{ref_.tendencia ? " Tendencia: poca base." : ""}
+        Barra a la derecha: A hace más; a la izquierda, menos (en % de B; tope ±100 %). Al lado, A frente a B{puesto ? " y su percentil en el puesto" : ""}. Más no es siempre mejor.{tendencia ? " Tendencia: poca base." : ""} {COMO_MEDIA}
       </p>
       <ul className="mt-3 space-y-2">
         {filas.map(({ k, va, vb, d, pc }) => {
@@ -659,7 +720,7 @@ function BarrasDiferencia({ a, ref_, puesto }: { a: JugadorResumen; ref_: RefB; 
               <span className="min-w-0 truncate text-white/75">
                 {k.t.replace(/ \(.*\)$/, "")} <span className="text-white/40">{k.u}</span>
               </span>
-              <span className="relative block h-3" style={{ opacity: ref_.tendencia ? 0.6 : 1 }}>
+              <span className="relative block h-3" style={{ opacity: tendencia ? 0.6 : 1 }}>
                 <span aria-hidden className="absolute -inset-y-1 left-1/2 block w-px" style={{ background: "rgb(var(--rmcf-ink-rgb) / .45)" }} />
                 {!sinPct && d != null && <span className="absolute inset-y-0 block rounded-sm" style={{ width: `${w}%`, left: d >= 0 ? "50%" : `${50 - w}%`, background: TINTA_DIF }} />}
               </span>
@@ -739,7 +800,13 @@ function TablaPuesto({ a, ref_, nombrePuesto }: { a: JugadorResumen; ref_: RefB;
 }
 
 /* La caída del último cuarto de hora: la suya hoy frente a la de B (media de los partidos de B en los que estuvo en los dos tramos). */
-function FilaCaida({ a, pob }: { a: JugadorResumen; pob: JugadorResumen[] }) {
+/* Con menos de esto de diferencia, «igual que de costumbre» (criterio de partida del área, ajustable: la mitad del 10 % con el que «se cae» un jugador). */
+const CAIDA_IGUAL_PTS = 5;
+const puntos = (x: number) => {
+  const n = Math.round(Math.abs(x));
+  return `${fmt(n)} ${n === 1 ? "punto" : "puntos"}`;
+};
+function FilaCaida({ a, pob, comoB }: { a: JugadorResumen; pob: JugadorResumen[]; comoB: string }) {
   const ca = caidaUltimo(a);
   const cs = pob.map(caidaUltimo).filter((x): x is number => x != null);
   const cb = mediaDe(cs);
@@ -764,7 +831,14 @@ function FilaCaida({ a, pob }: { a: JugadorResumen; pob: JugadorResumen[] }) {
       ) : (
         "sin los dos tramos"
       )}
-      {ca != null && cb != null ? ` · ${ca - cb >= 0 ? "+" : "−"}${fmt(Math.abs(ca - cb))} puntos` : ""}.
+      {ca != null && cb != null ? ` · ${Math.round(Math.abs(ca - cb)) === 0 ? "la misma" : `${puntos(ca - cb)} ${ca - cb > 0 ? "más" : "menos"}`}` : ""}
+      {ca != null && cb != null ? (
+        <b className="text-white/85" title={`Igual: menos de ${CAIDA_IGUAL_PTS} puntos de diferencia (criterio de partida, ajustable)`}>
+          {" → "}
+          {Math.abs(ca - cb) < CAIDA_IGUAL_PTS ? `${ca < 0 ? "se cae" : "aguanta"} igual que ${comoB}` : ca < cb ? `se cae más que ${comoB}` : `aguanta mejor que ${comoB}`}
+        </b>
+      ) : null}
+      .
     </p>
   );
 }
@@ -782,6 +856,27 @@ function CompararEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice
   const { porId, cargando } = useJornadas(p, modo === "jornada" ? [otra] : media);
   const filaDe = (id: string) => todos.find((f) => f.partido === id);
   const perA = perfilEquipo([p]);
+  /* Titular y barras del equipo, del índice (un cálculo para los dos y para «Partido» en «Métrica a métrica»). */
+  const cA = (filaDe(p.partido) as FilaC | undefined)?.comparativa;
+  const filasB = (modo === "jornada" ? [otra] : media).map((id) => (filaDe(id) as FilaC | undefined)?.comparativa).filter((x): x is ResumenComparativa => Boolean(x));
+  const filasEq: FilaKpi[] =
+    cA && filasB.length
+      ? KPI_EQ.map((k) => {
+          const va = k.v(cA);
+          /* La referencia por defecto, literal de refEquipo (la de Equipo y el Post). */
+          const vb = modo === "media" && esDefecto ? (refEquipo(todos, p.partido, k.v)?.media ?? null) : mediaDe(filasB.map(k.v));
+          return { k, va, vb, d: difPct(va, vb) };
+        })
+      : [];
+  const fijasEq: Fijas | undefined = cA && filasEq.length
+    ? {
+        ...Object.fromEntries(filasEq.filter((f) => f.k.k !== "accDec").map((f) => [f.k.k, { va: f.va, vb: f.vb }])),
+        acc: { va: cA.acc10 * 9, vb: modo === "media" && esDefecto ? (refEquipo(todos, p.partido, (c) => c.acc10 * 9)?.media ?? null) : mediaDe(filasB.map((c) => c.acc10 * 9)) },
+        dec: { va: cA.dec10 * 9, vb: modo === "media" && esDefecto ? (refEquipo(todos, p.partido, (c) => c.dec10 * 9)?.media ?? null) : mediaDe(filasB.map((c) => c.dec10 * 9)) },
+      }
+    : undefined;
+  const textoEq = modo === "jornada" ? `frente a ${etiquetaJ(filaDe(otra) ?? { jornada: null, rival: "la otra jornada" })}` : esDefecto && ref ? textoRefEquipo(ref) : `frente a la media de ${filasB.length} ${filasB.length === 1 ? "partido marcado" : "partidos marcados"}`;
+  const tendEq = modo === "media" && filasB.length < MIN_REF_PARTIDOS;
   const a: Lado = { titulo: `${etiquetaJ(filaDe(p.partido) ?? p)}`, sub: `${fmt(p.equipo.enJuegoMin, 1)}′ en juego · ${p.jugadores.filter(deCampo).length} de campo con GPS fiable`, per: perA };
   let b: Lado;
   let frente = "la otra jornada";
@@ -807,6 +902,8 @@ function CompararEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice
   }
   return (
     <div className="space-y-4">
+      {/* Como en «Un jugador»: la conclusión y sus barras, arriba (jueces, 16/12/2026). */}
+      {filasEq.length > 0 && <TitularEquipo nombre="El equipo" filas={filasEq} texto={textoEq} tendencia={tendEq} banda={modo === "media" && esDefecto ? (k) => refEquipo(todos, p.partido, KPI_EQ.find((x) => x.k === k)!.v) : null} />}
       <div className="grid min-w-0 gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:grid-cols-2 sm:p-4">
         <div className="flex min-w-0 flex-col gap-1 text-xs text-white/55">
           {etiquetaJ(filaDe(p.partido) ?? p)} frente a
@@ -834,7 +931,8 @@ function CompararEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice
           />
         )}
       </div>
-      <Comparacion a={a} b={b} quien="El equipo" frente={frente} equipo />
+      {filasEq.length > 0 && <BarrasDiferencia titulo={`Diferencia de ${etiquetaJ(filaDe(p.partido) ?? p)}, cifra a cifra (por jugador de campo)`} filas={filasEq} sinPct={false} tendencia={tendEq} />}
+      <Comparacion a={a} b={b} quien="El equipo" frente={frente} equipo fijas={fijasEq} sinLectura={filasEq.length > 0} />
       {a.per && b.per && <RepartoFases a={a} b={b} />}
     </div>
   );
@@ -913,7 +1011,7 @@ function LeyendaDif({ className = "" }: { className?: string }) {
   );
 }
 
-function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, extra }: { a: Lado; b: Lado; quien: string; frente: string; equipo?: boolean; sinLectura?: boolean; extra?: ReactNode }) {
+function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, extra, fijas }: { a: Lado; b: Lado; quien: string; frente: string; equipo?: boolean; sinLectura?: boolean; extra?: ReactNode; fijas?: Fijas }) {
   const [mom, setMom] = useState<ClaveMomento>("total");
   const listo = a.per && b.per;
   const sA = a.per?.momentos[mom];
@@ -963,9 +1061,11 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
                   {cortoMom ? ` Menos de ${MIN_MOMENTO_FIRME}′ en un lado (A ${fmt(sA?.min)}′, B ${fmt(sB?.min)}′): sin porcentaje, sólo las cifras de cada lado (tendencia).` : tendenciaB ? ` Tendencia: B es la ${baseB}.` : ""}
                 </p>
                 <ul className="mt-2 space-y-2.5">
-                  {METRICAS.map((m) => (
-                    <Barras key={m.k} t={m.t} u={m.u} dec={m.dec} va={m.valor(sA!)} vb={m.valor(sB!)} pieA={m.abs?.(sA!)} pieB={m.abs?.(sB!)} tenue={tenueMom} sinPct={cortoMom} />
-                  ))}
+                  {METRICAS.map((m) => {
+                    /* En «Partido», las del titular salen de su mismo cálculo: una cifra, un valor. */
+                    const fija = mom === "total" ? fijas?.[m.k] : undefined;
+                    return <Barras key={m.k} t={m.t} u={m.u} dec={m.dec} va={fija ? fija.va : m.valor(sA!)} vb={fija ? fija.vb : m.valor(sB!)} pieA={m.abs?.(sA!)} pieB={m.abs?.(sB!)} tenue={tenueMom} sinPct={cortoMom} />;
+                  })}
                 </ul>
                 {mom === "total" && extra}
               </>
@@ -1015,7 +1115,7 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
             </p>
           )}
           <p className="text-xs text-white/45">
-            Todo por minuto o por 90′ (metros entre minutos de todas las jornadas juntas, no la media de medias); la velocidad punta, la media de sus puntas. Diferencia = (A − B) / B, en gris: el azul y el naranja son sólo A y B.
+            Todo por minuto o por 90′. {COMO_MEDIA} La velocidad punta, la media de sus puntas. Diferencia = (A − B) / B, en gris: el azul y el naranja son sólo A y B.
           </p>
         </>
       )}

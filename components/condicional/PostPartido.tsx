@@ -62,6 +62,7 @@ import {
   baseDelInforme,
   caidaJugador,
   centroHuella,
+  caidaDelPartido,
   conclusionesEquipo,
   concedidoPorFase,
   conReferencia,
@@ -83,7 +84,6 @@ import {
   posesionPor15,
   resumenEquipo,
   ritmo5,
-  sostuvieron,
   suaviza,
   tareaJugador,
   temporadaJugador,
@@ -97,6 +97,7 @@ import {
   type MetaTarea,
   type OptaJugador,
   type Pista,
+  type Sostenido,
   type Tramo5,
 } from "@/lib/condicional-post";
 
@@ -199,6 +200,16 @@ const CLARO: Paleta = {
 };
 const PaletaCtx = createContext<Paleta>(OSCURO);
 const usePaleta = () => useContext(PaletaCtx);
+/*
+| 16/12/2026 (jueces: «la fecha y hora de generación en cada lámina y en el PDF,
+| para saber con qué datos salió el mensaje de WhatsApp»). En pantalla, cuándo se
+| procesó el GPS; en el PDF, además, cuándo se generó (se toma al pulsar).
+*/
+const SelloCtx = createContext<string>("");
+const fechaHora = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${d.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}, ${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}` : "";
+};
 
 /* Los tipos de carrera, con los nombres de la pestaña Acciones (el color, en la paleta). */
 const TIPO_T: Record<string, string> = { R: "ruptura", A: "apoyo", L: "lateral", S: "incorporación", C: "conducción", P: "repliegue", Q: "presión" };
@@ -221,8 +232,10 @@ function colorVel(v: number, C: Paleta) {
   return `rgb(${ca.map((c, k) => Math.round(c + (cb[k] - c) * f)).join(",")})`;
 }
 
-function Lamina({ children, etiqueta, movil, pie }: { children: ReactNode; etiqueta: string; movil: boolean; pie?: string }) {
+function Lamina({ children, etiqueta, movil, pie: pieDado }: { children: ReactNode; etiqueta: string; movil: boolean; pie?: string }) {
   const C = usePaleta();
+  const sello = useContext(SelloCtx);
+  const pie = [pieDado, sello].filter(Boolean).join(" · ");
   return (
     <div
       role="img"
@@ -244,7 +257,8 @@ function Lamina({ children, etiqueta, movil, pie }: { children: ReactNode; etiqu
     >
       <div style={{ position: "relative", height: movil ? undefined : "100%", display: "flex", flexDirection: "column", gap: movil ? 14 : 24 }}>{children}</div>
       {pie && (
-        <div style={movil ? { position: "relative", marginTop: 12, fontSize: 14, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 56, right: 56, bottom: 18, fontSize: 14, color: C.tenue, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pie}</div>
+        /* 16/12/2026 (jueces: «la nota del pie se corta»): hasta dos líneas, en pantalla y en el PDF. */
+        <div style={movil ? { position: "relative", marginTop: 12, fontSize: 14, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 56, right: 56, bottom: 12, fontSize: 14, color: C.tenue, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{pie}</div>
       )}
     </div>
   );
@@ -371,7 +385,8 @@ type Informe = {
   mismo: boolean;
   filas: FilaEquipo[];
   tramos: Tramo5[];
-  sost: ReturnType<typeof sostuvieron>;
+  /** Quién se cae: la lista de quienSeCae (la misma que Equipo), de más a menos sostenido. */
+  sost: Sostenido[];
   acc: AccEquipo | null;
   /** La media de las acciones y de la presión tras pérdida: refEquipo (los otros partidos con GPS del índice). */
   accMedia: RefAcciones | null;
@@ -401,12 +416,14 @@ function construyeInforme(p: PartidoCondicional, op: Partido | null, todos: Fila
   const mismo = Boolean(anterior && ref.n === 1 && etMedia === etAnterior);
   const filas = conReferencia(momentosEquipo(p, media, anterior), todos, p.partido);
   const tramos = ritmo5(p, op);
-  const sost = sostuvieron(p);
+  /* 16/12/2026 (jueces: «Equipo dice 8 de 8 y Post 6 de 9»): una sola lista, quienSeCae. */
+  const caida = caidaDelPartido(p, todos);
+  const sost = caida.sost;
   const acc = accionesEquipo(p);
   const accMedia = referenciaAcciones(todos, p.partido);
   const cortos = nombresCortos(p.jugadores.map((j) => j.nombre));
   const lunes = plantillaLunes(p, todos, sost);
-  const conc = conclusionesEquipo({ p, filas, etiquetaMedia: etMedia, nMedia: ref.n, acc, accMedia, sost, tramos, cortos, concedido: concedidoPorFase(op) });
+  const conc = conclusionesEquipo({ p, filas, etiquetaMedia: etMedia, nMedia: ref.n, acc, accMedia, sost, refCaida: caida.ref, tramos, cortos, concedido: concedidoPorFase(op), op });
   const titular = titularEquipo({ p, filas, tramos, etiquetaMedia: etMedia, nMedia: ref.n, sost, cortos, lunes: lunes.map((x) => ({ nombre: x.nombre, estado: x.dec.estado, md1: x.dec.md1, md2: x.dec.md2 })) });
   const fuera = p.jugadores.filter((j) => j.jugo && !j.fiable);
   const pie = [
@@ -470,13 +487,14 @@ function Panel({ titulo, nota, children, style }: { titulo?: string; nota?: stri
 }
 
 /** Una diferencia en palabras cortas: ▲ 4 % / ▼ 9 % (o puntos). */
-function Flechita({ d, puntos = false, grande = false }: { d: number | null | undefined; puntos?: boolean; grande?: boolean }) {
+/** `neutro` (16/12/2026, jueces: «en las cifras de carga, más no es mejor»): la flecha en tinta, sin verde ni naranja. */
+function Flechita({ d, puntos = false, grande = false, neutro = false }: { d: number | null | undefined; puntos?: boolean; grande?: boolean; neutro?: boolean }) {
   const C = usePaleta();
   if (d == null || !Number.isFinite(d)) return null;
   const r = Math.round(Math.abs(d));
   if (r === 0) return <span style={{ color: C.suave, fontWeight: 700, fontSize: grande ? 20 : 16 }}>= igual</span>;
   return (
-    <span style={{ color: d > 0 ? C.verdeTexto : C.naranja, fontWeight: 750, fontSize: grande ? 20 : 16, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+    <span style={{ color: neutro ? C.texto : d > 0 ? C.verdeTexto : C.naranja, fontWeight: 750, fontSize: grande ? 20 : 16, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
       {d > 0 ? "▲" : "▼"} {r}
       {puntos ? " pt" : " %"}
     </span>
@@ -484,7 +502,7 @@ function Flechita({ d, puntos = false, grande = false }: { d: number | null | un
 }
 
 /** Una cifra grande de portada: el número, su unidad y, debajo, frente a qué. */
-function Cifra({ titulo, valor, unidad, d, referencia, color, movil }: { titulo: string; valor: string; unidad?: string; d?: number | null; referencia?: string; color?: string; movil: boolean }) {
+function Cifra({ titulo, valor, unidad, d, referencia, color, movil, neutro = false }: { titulo: string; valor: string; unidad?: string; d?: number | null; referencia?: string; color?: string; movil: boolean; neutro?: boolean }) {
   const C = usePaleta();
   return (
     <div style={{ minWidth: 0, borderTop: `2px solid ${C.borde}`, paddingTop: movil ? 10 : 18 }}>
@@ -495,7 +513,7 @@ function Cifra({ titulo, valor, unidad, d, referencia, color, movil }: { titulo:
       </div>
       {(d != null || referencia) && (
         <div style={{ display: "flex", gap: 10, alignItems: "baseline", marginTop: movil ? 6 : 12, flexWrap: "wrap" }}>
-          <Flechita d={d} grande={!movil} />
+          <Flechita d={d} grande={!movil} neutro={neutro} />
           {referencia && <span style={{ fontSize: movil ? 14 : 17, color: C.tenue }}>{referencia}</span>}
         </div>
       )}
@@ -505,7 +523,7 @@ function Cifra({ titulo, valor, unidad, d, referencia, color, movil }: { titulo:
 
 /* ---------------- EQUIPO · 1: RESUMEN ---------------- */
 
-function DiapoResumen({ p, inf, movil, generado }: { p: PartidoCondicional; inf: Informe; movil: boolean; generado?: string }) {
+function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicional; inf: Informe; movil: boolean; entrenar?: boolean }) {
   const C = usePaleta();
   const total = inf.filas.find((f) => f.k === "total");
   /* 16/12/2026: la base, dicha en la portada (la media de los otros N partidos con GPS, con su rango). */
@@ -513,7 +531,7 @@ function DiapoResumen({ p, inf, movil, generado }: { p: PartidoCondicional; inf:
   const o = inf.r.opta;
   const fecha = fechaLarga(p.fecha);
   return (
-    <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: resumen`} movil={movil} pie={[inf.pie, generado ? `generado el ${generado}` : ""].filter(Boolean).join(" · ")}>
+    <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: resumen`} movil={movil} pie={inf.pie}>
       <div style={{ flex: "none" }}>
         <div style={{ fontSize: movil ? 12.5 : 15, letterSpacing: "0.24em", textTransform: "uppercase", color: C.oro, fontWeight: 700 }}>
           Post partido{p.jornada ? ` · J${p.jornada}` : ""}
@@ -530,6 +548,8 @@ function DiapoResumen({ p, inf, movil, generado }: { p: PartidoCondicional; inf:
         <div style={{ borderLeft: `6px solid ${C.oro}`, paddingLeft: movil ? 14 : 24, marginTop: movil ? 6 : 26, flex: "none" }}>
           <div style={{ fontSize: movil ? 21 : 34, fontWeight: 750, lineHeight: 1.18, color: C.texto }}>{inf.titular.principal}</div>
           {inf.titular.causa && <div style={{ fontSize: movil ? 16 : 23, color: C.suave, marginTop: 8, lineHeight: 1.25 }}>{inf.titular.causa}</div>}
+          {/* 16/12/2026 (jueces): la decisión del lunes, en su línea. */}
+          {inf.titular.decision && <div style={{ fontSize: movil ? 15.5 : 21, color: C.oro, fontWeight: 700, marginTop: 8, lineHeight: 1.25 }}>{inf.titular.decision}</div>}
         </div>
       )}
       {inf.conc.length > 0 && (
@@ -540,16 +560,24 @@ function DiapoResumen({ p, inf, movil, generado }: { p: PartidoCondicional; inf:
               <div key={c.clave} style={{ display: "flex", alignItems: "baseline", gap: 14, fontSize: movil ? 15.5 : 21, lineHeight: 1.3 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 999, background: e.c, flex: "none", transform: "translateY(-2px)" }} />
                 <span style={{ color: e.c, fontWeight: 750, whiteSpace: "nowrap", fontSize: movil ? 13 : 15, letterSpacing: "0.12em", textTransform: "uppercase" }}>{e.t}</span>
-                <span style={{ color: C.texto, minWidth: 0 }}>{c.corto}</span>
+                <span style={{ color: C.texto, minWidth: 0 }}>
+                  {c.corto}
+                  {/* 16/12/2026 (jueces: «en “A corregir” de la caída, la tarea que lo mide y el objetivo con dato»). */}
+                  {entrenar && c.clave === "final" && c.estado === "corregir" && (
+                    <span style={{ display: "block", fontSize: movil ? 13.5 : 17, color: C.suave, marginTop: 2 }}>
+                      {c.md} · {c.tarea}; objetivo: {c.objetivo}
+                    </span>
+                  )}
+                </span>
               </div>
             );
           })}
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: movil ? "repeat(2, minmax(0,1fr))" : "repeat(3, minmax(0,1fr))", gap: movil ? 16 : 48, marginTop: movil ? 10 : "auto", marginBottom: movil ? 0 : 34 }}>
-        {total && <Cifra movil={movil} titulo="Metros por minuto" valor={coma(total.este.mMin)} d={total.media ? pctDif(total.este.mMin, total.media.mMin) : null} referencia={total.refM ? refTxt(total.refM, 0) : "por jugador de campo"} color={C.oro} />}
-        {total && <Cifra movil={movil} titulo="Carrera rápida" valor={coma(total.este.hsrMin, 1)} unidad="m/min" d={total.refH ? pctDif(total.este.hsrMin, total.refH.media) : null} referencia={total.refH ? `${refTxt(total.refH, 1)} · a más de 19,8 km/h` : "a más de 19,8 km/h"} />}
-        {o && <Cifra movil={movil} titulo="Ocasiones (xG)" valor={coma(o.nuestro.xg, 2)} referencia={`${p.rival}: ${coma(o.suyo.xg, 2)}`} color={C.azul} />}
+        {total && <Cifra movil={movil} titulo="Metros por minuto" valor={coma(total.este.mMin)} d={total.media ? pctDif(total.este.mMin, total.media.mMin) : null} referencia={total.refM ? refTxt(total.refM, 0) : "por jugador de campo"} color={C.oro} neutro />}
+        {total && <Cifra movil={movil} titulo="Carrera rápida" valor={coma(total.este.hsrMin, 1)} unidad="m/min" d={total.refH ? pctDif(total.este.hsrMin, total.refH.media) : null} referencia={total.refH ? `${refTxt(total.refH, 1)} · a más de 19,8 km/h` : "a más de 19,8 km/h"} neutro />}
+        {o && <Cifra movil={movil} titulo="Goles esperados (xG)" valor={coma(o.nuestro.xg, 2)} referencia={`${p.rival}: ${coma(o.suyo.xg, 2)}`} color={C.azul} />}
       </div>
       {inf.aviso && !movil && <div style={{ position: "absolute", left: 0, right: 0, bottom: 2, fontSize: 15, color: C.tendencia, fontWeight: 700 }}>{inf.aviso}</div>}
     </Lamina>
@@ -564,7 +592,8 @@ function BarraDif({ d, max, ancho }: { d: number | null; max: number; ancho: num
   if (d == null || !Number.isFinite(d)) return <span />;
   const mitad = ancho / 2;
   const w = Math.min(1, Math.abs(d) / max) * (mitad - 4);
-  const c = d >= 0 ? C.verde : C.naranja;
+  /* 16/12/2026 (jueces: «más no es mejor»): oro si más, azul si menos, como el ritmo; sin verde ni naranja. */
+  const c = d >= 0 ? C.oro : C.azul;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
       <svg width={ancho} height={16} viewBox={`0 0 ${ancho} 16`} style={{ display: "block", flex: "none" }}>
@@ -573,7 +602,7 @@ function BarraDif({ d, max, ancho }: { d: number | null; max: number; ancho: num
         <rect x={mitad - 1} y={0} width={2} height={16} fill={`rgba(${C.ink},0.35)`} />
       </svg>
       <span style={{ minWidth: 70 }}>
-        <Flechita d={d} />
+        <Flechita d={d} neutro />
       </span>
     </div>
   );
@@ -598,7 +627,7 @@ function DiapoMomentos({ p, inf, movil }: { p: PartidoCondicional; inf: Informe;
         movil={movil}
         seccion="El equipo · por momentos"
         titulo={inf.titular?.causa || "Cuánto corrimos en cada momento del partido"}
-        sub={ref ? `Metros y carrera rápida por minuto en cada momento, frente a ${ref}. Verde: más que la media · naranja: menos.` : "Metros y carrera rápida por minuto en cada momento del partido."}
+        sub={ref ? `Metros y carrera rápida por minuto en cada momento, frente a ${ref}. Oro: más que la media · azul: menos (más no es mejor ni peor: es carga).` : "Metros y carrera rápida por minuto en cada momento del partido."}
         aviso={inf.aviso || undefined}
       />
       <Panel style={movil ? undefined : { flex: 1 }}>
@@ -636,7 +665,7 @@ function DiapoMomentos({ p, inf, movil }: { p: PartidoCondicional; inf: Informe;
 function DiapoPartido({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; movil: boolean }) {
   const o = inf.r.opta;
   const titulo = o ? `xG ${coma(o.nuestro.xg, 2)} a ${coma(o.suyo.xg, 2)} · remates ${o.nuestro.tiros} a ${o.suyo.tiros}` : "Quién sostuvo el esfuerzo";
-  const sub = inf.sost.length >= 3 ? (o ? "A la izquierda, las cifras del partido (Opta). A la derecha, cuánto bajó cada uno de su primer a su último cuarto de hora en el campo (GPS)." : "Cuánto bajó cada uno de su primer a su último cuarto de hora en el campo (GPS).") : "Las cifras del partido, de Opta.";
+  const sub = inf.sost.length >= 3 ? (o ? "A la izquierda, las cifras del partido (Opta). A la derecha, cuánto bajó cada uno del primer cuarto de hora del partido (0-15′) al último (75-90′+), la misma lista que Equipo (GPS)." : "Cuánto bajó cada uno del primer cuarto de hora del partido (0-15′) al último (75-90′+), la misma lista que Equipo (GPS).") : "Las cifras del partido, de Opta.";
   return (
     <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: el partido`} movil={movil}>
       <Cab p={p} movil={movil} seccion="El equipo · el partido" titulo={titulo} sub={sub} />
@@ -647,7 +676,7 @@ function DiapoPartido({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; 
           </Panel>
         )}
         {inf.sost.length >= 3 && (
-          <Panel titulo="Quién sostuvo el esfuerzo" nota="GPS · m/min, sus 15′ primeros y últimos">
+          <Panel titulo="Quién sostuvo el esfuerzo" nota="GPS · m/min, 0-15′ y 75-90′+">
             <Sostuvo sost={inf.sost} cortos={inf.cortos} />
           </Panel>
         )}
@@ -790,7 +819,7 @@ const colorEstado = (e: Estado, C: Paleta) => ({ compensa: C.oro, sobre: C.naran
 const colorPct = (v: number | null, C: Paleta) => (v == null ? C.tenue : v > SEMAFORO.alto ? C.naranja : v < SEMAFORO.bajo ? C.azul : C.texto);
 const REGLA_LUNES = `Criterio de partida del área, ajustable: metros y carrera rápida del partido frente a la media de sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS. Menos de ${MIN_REF_JUGADOR}′: MD+1 compensatorio. Más del ${SEMAFORO.alto} % en una de las dos: MD+2 sin alta intensidad. Menos del ${SEMAFORO.bajo} %: MD+2 con alta intensidad. Entre medias: normal.`;
 
-function DiapoLunes({ p, inf, movil, generado }: { p: PartidoCondicional; inf: Informe; movil: boolean; generado?: string }) {
+function DiapoLunes({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; movil: boolean }) {
   const C = usePaleta();
   const cuenta = (e: Estado) => inf.lunes.filter((x) => x.dec.estado === e).length;
   const partes = [
@@ -804,8 +833,8 @@ function DiapoLunes({ p, inf, movil, generado }: { p: PartidoCondicional; inf: I
   const nombre = (n: string) => inf.cortos.get(n) ?? n;
   const cols = "minmax(0,1.5fr) 70px 120px 120px 130px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr)";
   return (
-    <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: plantilla del lunes`} movil={movil} pie={generado ? `Generado el ${generado}` : undefined}>
-      <Cab p={p} movil={movil} seccion="El equipo · el lunes" titulo={titulo} sub={`Cada uno frente a lo suyo: metros y carrera rápida (más de 19,8 km/h) del partido en % de su media de ${MIN_REF_JUGADOR}′ o más; últimos 15′ = su último cuarto de hora frente al primero.`} />
+    <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: plantilla del lunes`} movil={movil}>
+      <Cab p={p} movil={movil} seccion="El equipo · el lunes" titulo={titulo} sub={`Cada uno frente a lo suyo: metros y carrera rápida (más de 19,8 km/h) del partido en % de su media de ${MIN_REF_JUGADOR}′ o más; últimos 15′ = su ritmo en el 75-90′+ frente al 0-15′ (la misma lista que Equipo).`} />
       {movil ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {inf.lunes.map((x) => (
@@ -926,7 +955,7 @@ function Duelo({ t, a, b, dec = 0, sufijo = "", invertido = false, txtA, txtB }:
   );
 }
 
-/* Quién sostuvo el esfuerzo: sus primeros 15′ (○) frente a sus últimos 15′ (●) en el campo, de más a menos sostenido. */
+/* Quién sostuvo el esfuerzo: el 0-15′ (○) frente al 75-90′+ (●), la lista de quienSeCae (16/12/2026), de más a menos sostenido. */
 function Sostuvo({ sost, cortos }: { sost: Informe["sost"]; cortos: Map<string, string> }) {
   const C = usePaleta();
   const vs = sost.flatMap((s) => [s.inicio, s.final]);
@@ -964,7 +993,7 @@ function Sostuvo({ sost, cortos }: { sost: Informe["sost"]; cortos: Map<string, 
           <b style={{ textAlign: "right", color: col(s.d), fontVariantNumeric: "tabular-nums" }}>{signo(Math.round(s.d))}</b>
         </div>
       ))}
-      <div style={{ fontSize: 14.5, color: C.tenue, marginTop: 10 }}>○ sus primeros 15′ · ● sus últimos 15′ en el campo · 30′ o más con GPS fiable</div>
+      <div style={{ fontSize: 14.5, color: C.tenue, marginTop: 10 }}>○ 0-15′ · ● 75-90′+ · 10′ o más en los dos, con GPS fiable</div>
     </div>
   );
 }
@@ -2279,7 +2308,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
     if (exportando) return;
     const cuales = pedidas?.length ? [...new Set(pedidas)].sort((a, b) => a - b) : ids.map((_, k) => k);
     /* 16/12/2026 (jueces): la fecha de generación en el PDF (se toma al pulsar, no al pintar). */
-    const generado = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+    const generado = fechaHora(new Date().toISOString());
     setExportando({ hecho: 0, de: cuales.length, cuales, generado });
     try {
       await respira(3);
@@ -2323,13 +2352,13 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
     void el.requestFullscreen().catch(() => setGrande(true));
   };
 
-  const lamina = (k: number, enMovil: boolean, generado?: string) => {
+  const lamina = (k: number, enMovil: boolean) => {
     const l = lista[k];
     if (!l) return null;
     if (l.jugador != null) return <DiapoJugador p={p} j={js[l.jugador]} opta={opta} inf={inf} todos={indice} numero={l.jugador + 1} de={js.length} movil={enMovil} parte={l.parte} />;
     switch (l.id) {
       case "lunes":
-        return <DiapoLunes p={p} inf={inf} movil={enMovil} generado={generado} />;
+        return <DiapoLunes p={p} inf={inf} movil={enMovil} />;
       case "momentos":
         return <DiapoMomentos p={p} inf={inf} movil={enMovil} />;
       case "partido":
@@ -2343,7 +2372,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
       case "entrenamos":
         return <DiapoEntrenamos p={p} inf={inf} movil={enMovil} />;
       default:
-        return <DiapoResumen p={p} inf={inf} movil={enMovil} generado={generado} />;
+        return <DiapoResumen p={p} inf={inf} movil={enMovil} entrenar={entrenar} />;
     }
   };
   const nombreJugador = (n: number) => `${js[n].dorsal != null ? `${js[n].dorsal} · ` : ""}${cortos.get(js[n].nombre)}${js[n].fiable ? "" : " *"}`;
@@ -2351,13 +2380,16 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
   const jAbierto = lista[i]?.jugador != null ? js[lista[i].jugador!] : null;
   const grupoAbierto = grupos.find((g) => g.idx.includes(i));
 
+  const selloDatos = p.hecho ? `datos del GPS procesados el ${fechaHora(p.hecho)}` : "";
   const boton = "inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 px-3 text-sm text-white/85 transition hover:border-white/30 hover:bg-white/[0.04] disabled:opacity-50";
   const bloqueado = Boolean(exportando) || faltaBase;
   return (
     <PaletaCtx.Provider value={paleta}>
+    <SelloCtx.Provider value={selloDatos}>
     <div className="min-w-0 space-y-3">
       {/* 16/12/2026 (jueces, móvil): «PDF completo» y «Presentar» siempre a la vista, pegados arriba al bajar. */}
-      <div className="flex flex-wrap items-center gap-2 max-sm:sticky max-sm:z-20 max-sm:-mx-4 max-sm:bg-[#0B0F14]/95 max-sm:px-4 max-sm:py-1.5 max-sm:backdrop-blur" style={{ top: "var(--alto-cabecera, 0px)" }} data-export-hide>
+      {/* 16/12/2026 (jueces, móvil en modo día: «banda oscura con botones casi invisibles»): el fondo con la clase entera, que globals.css traduce a blanco en modo día (con «max-sm:» delante no la reconocía). */}
+      <div className={`flex flex-wrap items-center gap-2 ${estrecho ? "sticky z-20 -mx-4 bg-[#0B0F14]/95 px-4 py-1.5 backdrop-blur" : ""}`} style={{ top: "var(--alto-cabecera, 0px)" }} data-export-hide>
         <button type="button" className={`${boton} border-[#C8A96B]/60 bg-[#C8A96B]/10 font-semibold text-[#C8A96B]`} onClick={() => void exporta()} disabled={bloqueado}>
           {exportando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
           {exportando ? `Preparando ${exportando.hecho} de ${exportando.de}…` : `PDF completo (${ids.length})`}
@@ -2464,12 +2496,13 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
         <div ref={fuera} aria-hidden style={{ position: "fixed", left: -20000, top: 0, width: W, pointerEvents: "none" }}>
           {exportando.cuales.map((k) => (
             <div key={ids[k]} data-post-lamina style={{ width: W, height: H }}>
-              {lamina(k, false, exportando.generado)}
+              <SelloCtx.Provider value={[`generado el ${exportando.generado}`, selloDatos].filter(Boolean).join(" · ")}>{lamina(k, false)}</SelloCtx.Provider>
             </div>
           ))}
         </div>
       )}
     </div>
+    </SelloCtx.Provider>
     </PaletaCtx.Provider>
   );
 }

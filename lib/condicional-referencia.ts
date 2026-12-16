@@ -15,7 +15,7 @@
  * Sale sólo del índice (fila.comparativa, lib/condicional-partidos.ts): nada de
  * bajarse los partidos enteros.
  */
-import type { FilaIndice } from "@/lib/condicional";
+import type { AccTemporada, FilaIndice } from "@/lib/condicional";
 import type { JugadorResumen, ResumenComparativa } from "@/lib/condicional-partidos";
 
 /** Un jugador entra en su propia referencia con 45′ o más en el partido. */
@@ -224,3 +224,105 @@ export function quienSeCae(jugadores: JugadorResumen[]): { medidos: Caida[]; cae
   const texto = medidos.length ? `${caen.length} de ${medidos.length} bajan un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+)` : "";
   return { medidos, caen, texto };
 }
+
+/*
+| EL COMPENSATORIO CON UNA BASE DE VERDAD (16/12/2026, 2.ª vuelta, jueces: «“mediana
+| de 1 delanteros con 85′ o más” no es una base»). Lo que le falta a quien jugó
+| menos de 45′ frente a la mediana de su línea con el partido entero:
+|   · con 3 o más de su línea con MIN_ENTERO′ o más en ESTE partido, la de hoy;
+|   · si no, la de su línea en la temporada: sus apariciones de MIN_ENTERO′ o más
+|     en los OTROS partidos con GPS (refPuesto, n dicho);
+|   · sin eso, la de todos los de campo con el partido entero hoy (y se dice).
+| Con n < MIN_COMPENSA_N, «tendencia»: el texto va atenuado y sin orden firme.
+*/
+export const MIN_COMPENSA_LINEA = 3;
+export const MIN_COMPENSA_N = 4;
+export type FaltaRef = Falta & { origen: "partido" | "temporada" | "equipo"; tendencia: boolean };
+export function faltaCompensaRef(todos: FilaIndice[], partido: string, js: JugadorResumen[], j: JugadorResumen): FaltaRef | null {
+  if (j.min >= MIN_REF_JUGADOR) return null;
+  const enteros = js.filter((x) => x.min >= MIN_ENTERO);
+  const suyos = enteros.filter((x) => x.puesto && x.puesto === j.puesto);
+  const hecho = (ref: Falta["ref"], n: number, origen: FaltaRef["origen"]): FaltaRef => ({
+    hsr: Math.max(0, ref.hsr - j.hsr),
+    sprints: Math.max(0, Math.round(ref.sprints - j.sprints)),
+    accDec: Math.max(0, Math.round(ref.accDec - j.accDec)),
+    ref,
+    n,
+    deSuLinea: origen !== "equipo",
+    orientativa: j.min < MIN_COMPENSA_AVISO,
+    origen,
+    tendencia: n < MIN_COMPENSA_N,
+  });
+  const med = (base: JugadorResumen[], f: (x: JugadorResumen) => number) => cuantil(base.map(f), 0.5);
+  if (suyos.length >= MIN_COMPENSA_LINEA) return hecho({ hsr: med(suyos, (x) => x.hsr), sprints: med(suyos, (x) => x.sprints), accDec: med(suyos, (x) => x.accDec) }, suyos.length, "partido");
+  const tH = refPuesto(todos, partido, j.puesto, (x) => x.hsr, MIN_ENTERO);
+  const tS = refPuesto(todos, partido, j.puesto, (x) => x.sprints, MIN_ENTERO);
+  const tA = refPuesto(todos, partido, j.puesto, (x) => x.accDec, MIN_ENTERO);
+  if (tH && tS && tA) return hecho({ hsr: tH.mediana, sprints: tS.mediana, accDec: tA.mediana }, tH.n, "temporada");
+  if (suyos.length) return hecho({ hsr: med(suyos, (x) => x.hsr), sprints: med(suyos, (x) => x.sprints), accDec: med(suyos, (x) => x.accDec) }, suyos.length, "partido");
+  if (enteros.length) return hecho({ hsr: med(enteros, (x) => x.hsr), sprints: med(enteros, (x) => x.sprints), accDec: med(enteros, (x) => x.accDec) }, enteros.length, "equipo");
+  return null;
+}
+
+/*
+| LA CARGA RECIENTE (16/12/2026, 2.ª vuelta, análisis: «7 de 7 “por encima de lo suyo”:
+| el semáforo no prioriza»). Sus 3 últimos partidos con GPS fiable hasta el abierto
+| (incluido) frente a 3 veces su media (sus otros partidos de 45′ o más). Una sola
+| cuenta: la usan la Plantilla del lunes (orden dentro de cada grupo y la cifra de
+| la fila) y «Su temporada» en la vista Jugador. Sólo partidos.
+*/
+export type CargaReciente = { partidos: { jornada: number | null; rival: string; min: number }[]; min: number; hsr: number; sprints: number; pctHsr: number; pctSprints: number | null; refHsr: Referencia; refSprints: Referencia | null; refMin: Referencia | null };
+export function cargaReciente(todos: FilaIndice[], partido: string, j: JugadorResumen): CargaReciente | null {
+  const serie = serieJugador(todos, j.id);
+  const fila = todos.find((f) => f.partido === partido);
+  if (!serie.some((x) => x.fila.partido === partido) && fila) {
+    serie.push({ fila, j });
+    serie.sort((a, b) => String(a.fila.fecha).localeCompare(String(b.fila.fecha)));
+  }
+  const fecha = String(fila?.fecha ?? "");
+  const ult3 = serie.filter((x) => String(x.fila.fecha) <= fecha).slice(-3);
+  const refHsr = refJugador(todos, partido, j.id, (x) => x.hsr);
+  if (ult3.length < 3 || !refHsr?.media) return null;
+  const refSprints = refJugador(todos, partido, j.id, (x) => x.sprints);
+  const refMin = refJugador(todos, partido, j.id, (x) => x.min);
+  const hsr = ult3.reduce((a, x) => a + x.j.hsr, 0);
+  const sprints = ult3.reduce((a, x) => a + x.j.sprints, 0);
+  return {
+    partidos: ult3.map((x) => ({ jornada: x.fila.jornada ?? null, rival: x.fila.rival, min: x.j.min })),
+    min: ult3.reduce((a, x) => a + x.j.min, 0),
+    hsr,
+    sprints,
+    pctHsr: (hsr / (3 * refHsr.media)) * 100,
+    pctSprints: refSprints?.media ? (sprints / (3 * refSprints.media)) * 100 : null,
+    refHsr,
+    refSprints,
+    refMin,
+  };
+}
+
+/*
+| SUS ACCIONES FRENTE A SU LÍNEA EN LA TEMPORADA (16/12/2026, 2.ª vuelta, fútbol:
+| «“Qué entrenamos” cuando quede por debajo de la mediana de su línea en presión
+| tras pérdida, repliegues, rupturas o llegadas, por 90′ y con n»). Las acciones
+| por jugador del índice (resumen.jugadores[id].acc) de los de su puesto con 45′ o
+| más en los OTROS partidos con GPS; el puesto, del resumen comparativo. Lo suyo de
+| hoy, de la fila del índice del partido abierto (la misma cuenta).
+*/
+export function refPuestoAcc(todos: FilaIndice[], partido: string, puesto: string | null | undefined, val: (a: AccTemporada, min: number) => number | null, minimo = MIN_REF_JUGADOR): RefPuesto | null {
+  if (!puesto) return null;
+  const xs: { v: number | null; j: number | null }[] = [];
+  for (const f of otrosConResumen(todos, partido))
+    for (const j of f.comparativa!.jugadores ?? []) {
+      const r = f.resumen?.jugadores?.[j.id];
+      if (j.puesto === puesto && j.min >= minimo && r?.acc && r.min) xs.push({ v: val(r.acc, r.min), j: f.jornada ?? null });
+    }
+  const r = referenciaDe(xs);
+  if (!r) return null;
+  const valores = xs.map((x) => x.v).filter((v): v is number => v != null && Number.isFinite(v));
+  return { ...r, tendencia: valores.length < 10, mediana: cuantil(valores, 0.5), valores };
+}
+/** Sus acciones de hoy, de la fila del índice del partido abierto. */
+export const accHoy = (todos: FilaIndice[], partido: string, id: string) => {
+  const r = todos.find((f) => f.partido === partido)?.resumen?.jugadores?.[id];
+  return r?.acc && r.min ? { acc: r.acc, min: r.min } : null;
+};
