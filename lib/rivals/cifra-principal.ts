@@ -139,10 +139,31 @@ export function aspectosConCifraPrincipal(
             lecturaDePuesto(f.puesto ?? 0, f.de ?? equipos, false) === (a.desviacion >= 0 ? "fuerte" : "flojo"),
         );
 
+      /*
+      | 16/12/2026 (jueces de fútbol): «Destaca en balón parado en contra» se
+      | sostenía sólo con los córners que concede, que no miden cómo defiende
+      | el balón parado. Si no hay otra cifra (córners rematados, remates o
+      | goles en contra a balón parado), el rasgo dice lo que mide.
+      */
+      const soloCorners =
+        a.desviacion >= 0 && /bal[oó]n parado en contra/i.test(a.aspecto) && filas.length > 0 && filas.every((f) => /^c[oó]rners(\s+concedidos)?$/i.test(f.nombre.trim()));
+
+      if (soloCorners)
+        return {
+          ...a,
+          aspecto: "Concede pocos córners",
+          explica: "Los córners que le sacan sus rivales por partido: cuánto le llegan hasta su línea de fondo, no cómo defiende el balón parado.",
+          filas,
+        };
+
       return { ...a, filas };
     })
     .filter((a) => a.filas.length > 0);
 }
+
+/** «Huesca destaca en presión alta» o, si el rasgo ya es un verbo, «Huesca concede pocos córners» (16/12/2026). */
+export const fraseDeAspecto = (aspecto: string, lado: "fuerte" | "flojo") =>
+  /^concede /i.test(aspecto) ? aspecto.toLowerCase() : `${lado === "fuerte" ? "destaca en" : "flojea en"} ${aspecto.toLowerCase()}`;
 
 /** Por si alguien sólo tiene la lista de valores (sin tablas de Opta): la misma cuenta. */
 export { puestoEnLiga };

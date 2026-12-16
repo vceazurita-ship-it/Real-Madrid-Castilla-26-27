@@ -623,8 +623,15 @@ export function controlCastigo(a: Analisis) {
 
 /* --------------------------------- el gol --------------------------------- */
 
-export type Nota = { k: string; nombre: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number }[] };
-export type Explicacion = { notas: Nota[]; frases: { t: number; texto: string }[]; claves: { pase: EventoGol | null; remate: EventoGol | null; perdida: EventoGol | null } };
+/** Cada motivo, con el segundo (del corte del gol) en que pasa, si se sabe: la lista salta a él (16/12/2026, expertos). */
+export type Nota = { k: string; nombre: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number; s?: number }[] };
+export type Explicacion = {
+  notas: Nota[];
+  frases: { t: number; texto: string }[];
+  claves: { pase: EventoGol | null; remate: EventoGol | null; perdida: EventoGol | null };
+  /** Los de campo por detrás del balón a los 5 s de nuestra pérdida (la cifra del relato); null sin pérdida nuestra. */
+  detras5: number | null;
+};
 
 const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada", Cross: "centro", FreeKick: "falta", ThrowIn: "saque de banda" };
 export const tipoEs = (t: string) => TIPO_ES[t] ?? t;
@@ -673,6 +680,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
   const perdida = delOtro.length ? delOtro[delOtro.length - 1] : null;
   const frases: { t: number; texto: string }[] = [];
   const notas: Nota[] = [];
+  let detras5: number | null = null;
 
   if (!g.aFavor) {
     /* Sólo puntúan los que pasaron a menos de 25 m del balón en los 15 s previos. */
@@ -685,8 +693,8 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
       }
       return false;
     });
-    const motivos = new Map<string, { t: string; d: number }[]>(implicados.map((k) => [k, []]));
-    const suma = (k: string, d: number, t: string) => motivos.get(k)?.push({ t, d });
+    const motivos = new Map<string, { t: string; d: number; s?: number }[]>(implicados.map((k) => [k, []]));
+    const suma = (k: string, d: number, t: string, s?: number) => motivos.get(k)?.push({ t, d, s });
     const puesto = (k: string) => doc.jugadores[k]?.puesto ?? null;
 
     if (pase) {
@@ -696,9 +704,9 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         const p = en(k, pase[0]);
         if (!p) continue;
         const delante = (p[0] - bp[0]) * L;
-        if ((puesto(k) === "Defender" || puesto(k) === "Midfielder") && delante > 5) suma(k, -1, `por delante del balón en el pase clave (${m1(delante)})`);
+        if ((puesto(k) === "Defender" || puesto(k) === "Midfielder") && delante > 5) suma(k, -1, `por delante del balón en el pase clave (${m1(delante)})`, pase[0]);
         const pasador = en(k, Math.max(0, pase[0] - 2));
-        if (pasador && dist(pasador, bp) <= 4) suma(k, 1, "presiona al pasador");
+        if (pasador && dist(pasador, bp) <= 4) suma(k, 1, "presiona al pasador", pase[0] - 2);
       }
       if (fin) {
         const cerca = implicados
@@ -706,8 +714,8 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
           .filter((x): x is { k: string; p: Punto } => Boolean(x.p))
           .map((x) => ({ k: x.k, d: aSegmento(x.p, bp, fin, L, A) }))
           .sort((a, b) => a.d - b.d);
-        for (const c of cerca) if (c.d <= 3) suma(c.k, 1, `cierra la línea de pase (${m1(c.d)})`);
-        if (cerca[0] && cerca[0].d > 8) suma(cerca[0].k, -1, `el más cercano a la línea de pase, a ${m1(cerca[0].d)}`);
+        for (const c of cerca) if (c.d <= 3) suma(c.k, 1, `cierra la línea de pase (${m1(c.d)})`, pase[0]);
+        if (cerca[0] && cerca[0].d > 8) suma(cerca[0].k, -1, `el más cercano a la línea de pase, a ${m1(cerca[0].d)}`, pase[0]);
       }
       /* Habilita: el último, más de 3 m por detrás del resto de su línea, con el remate por detrás de esa línea. */
       const defs = implicados.map((k) => ({ k, p: en(k, pase[0]) })).filter((x): x is { k: string; p: Punto } => Boolean(x.p) && puesto(x.k) !== "Goalkeeper");
@@ -715,7 +723,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         const xs = defs.sort((a, b) => a.p[0] - b.p[0]);
         const ultimo = xs[0];
         const linea = (xs[1].p[0] + (xs[2]?.p[0] ?? xs[1].p[0])) / 2;
-        if ((linea - ultimo.p[0]) * L > 3 && remate[1]! < linea) suma(ultimo.k, -1, `habilita: ${m1((linea - ultimo.p[0]) * L)} por detrás de su línea`);
+        if ((linea - ultimo.p[0]) * L > 3 && remate[1]! < linea) suma(ultimo.k, -1, `habilita: ${m1((linea - ultimo.p[0]) * L)} por detrás de su línea`, pase[0]);
       }
     }
     if (remate) {
@@ -726,7 +734,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         .map((x) => ({ k: x.k, d: dist(x.p, br) }))
         .sort((a, b) => a.d - b.d);
       const c = cercanos[0];
-      if (c) suma(c.k, c.d <= 3 ? 1 : c.d <= 6 ? 0 : -2, `el más cercano al rematador, a ${m1(c.d)}`);
+      if (c) suma(c.k, c.d <= 3 ? 1 : c.d <= 6 ? 0 : -2, `el más cercano al rematador, a ${m1(c.d)}`, remate[0]);
     }
     if (perdida && perdida[4] === 1 && perdida[5]) {
       const k = perdida[5];
@@ -735,15 +743,15 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
       const p0 = en(k, t0);
       const p3 = en(k, t0 + 3);
       const b3 = bEn(t0 + 3);
-      if (motivos.has(k) && p0 && p3 && b3 && dist(p0, b0) - dist(p3, b3) < 5) suma(k, -1, "pierde el balón y no recorta 5 m en 3 s");
+      if (motivos.has(k) && p0 && p3 && b3 && dist(p0, b0) - dist(p3, b3) < 5) suma(k, -1, "pierde el balón y no recorta 5 m en 3 s", t0);
       for (const j of implicados) {
         const p = en(j, t0);
         if (!p || p[0] <= b0[0]) continue;
         const vs = (g.vel[j] ?? []).slice(Math.round(t0 * hz), Math.round((t0 + 5) * hz)).filter((v): v is number => v != null);
         const vmax = vs.length ? Math.max(...vs) : null;
         if (vmax == null) continue;
-        if (vmax < 19.8) suma(j, -1, `repliegue lento tras la pérdida (${Math.round(vmax)} km/h)`);
-        else if (vmax > 25) suma(j, 1, `repliegue a ${Math.round(vmax)} km/h`);
+        if (vmax < 19.8) suma(j, -1, `repliegue lento tras la pérdida (${Math.round(vmax)} km/h)`, t0);
+        else if (vmax > 25) suma(j, 1, `repliegue a ${Math.round(vmax)} km/h`, t0);
       }
     }
     for (const k of implicados) {
@@ -755,11 +763,15 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
 
     /* El relato, atado al tiempo de la réplica. */
     const primero = ev.find((e) => e[4] === 2 && e[0] >= desde) ?? ev.find((e) => e[4] === 2);
-    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol de ${g.autor || "el rival"}${g.xG != null ? `, con un remate de ${g.xG.toFixed(2).replace(".", ",")} de xG` : ""}.` });
+    /* 16/12/2026 (expertos): «goles esperados (xG)» la primera vez; la cifra de los 5 s con su base, la misma que la tarjeta. */
+    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol de ${g.autor || "el rival"}${g.xG != null ? `, con un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
     if (perdida && perdida[4] === 1 && perdida[5]) {
       const b = bEn(perdida[0] + 5);
-      const detras = b ? Object.keys(pos).filter((k) => puesto(k) !== "Goalkeeper" && (en(k, perdida[0] + 5)?.[0] ?? 999) < b[0]).length : null;
-      frases.push({ t: perdida[0], texto: `Empieza con una pérdida nuestra: ${tipoEs(perdida[3])} de ${corto(perdida[5])} ${zona(perdida[1]!, perdida[2]!)}.${detras != null ? ` A los cinco segundos, ${detras} de los nuestros estaban por detrás del balón${detras < 8 ? " (el mínimo son 8)" : ""}.` : ""}` });
+      const deCampo = Object.keys(pos).filter((k) => puesto(k) !== "Goalkeeper");
+      const detras = b ? deCampo.filter((k) => (en(k, perdida[0] + 5)?.[0] ?? 999) < b[0]).length : null;
+      detras5 = detras;
+      const base = deCampo.length >= 10 ? "de los 10 de campo" : `de los ${deCampo.length} de campo con GPS`;
+      frases.push({ t: perdida[0], texto: `Empieza con una pérdida nuestra: ${tipoEs(perdida[3])} de ${corto(perdida[5])} ${zona(perdida[1]!, perdida[2]!)}.${detras != null ? ` A los cinco segundos, ${detras} ${base} estaban por detrás del balón${detras < 8 ? " (el analista pide 8 como mínimo)" : ""}.` : ""}` });
     } else if (primero) {
       frases.push({ t: primero[0], texto: `Empieza con un ${tipoEs(primero[3])} de ${primero[9] || "ellos"} ${zona(primero[1]!, primero[2]!)}.` });
     }
@@ -783,7 +795,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     /* A favor: quién la hizo y cómo quedamos atrás (vigilancias). */
     const nuestros = ev.filter((e) => e[4] === 1 && e[5]);
     const ultimos = nuestros.slice(-4);
-    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol nuestro de ${g.autor}${g.xG != null ? `, ${g.xG.toFixed(2).replace(".", ",")} de xG` : ""}.` });
+    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol nuestro de ${g.autor}${g.xG != null ? `, ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
     for (const e of ultimos) frases.push({ t: e[0], texto: `${tipoEs(e[3])[0].toUpperCase()}${tipoEs(e[3]).slice(1)} de ${corto(e[5])} ${zona(e[1]!, e[2]!)}.` });
     if (remate) {
       const b: Punto = [remate[1]!, remate[2]!];
@@ -794,7 +806,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     for (const e of nuestros) prot.set(e[5], (prot.get(e[5]) ?? 0) + 1);
     for (const [k, n] of prot) notas.push({ k, nombre: nombre(k), nota: 6 + Math.min(3, n), etiqueta: "clave", motivos: [{ t: `${n} ${n === 1 ? "acción" : "acciones"} con balón en la jugada`, d: Math.min(3, n) }] });
   }
-  return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida } };
+  return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida }, detras5 };
 }
 
 /* ------------------- acciones por fase y en qué terminan (14/12/2026) ------------------- */

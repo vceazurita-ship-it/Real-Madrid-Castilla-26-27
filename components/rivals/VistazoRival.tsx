@@ -11,7 +11,7 @@ import { ArrowUpRight, Goal, Trophy, UserX } from "lucide-react";
 import { chipInk } from "@/lib/theme";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import type { TablasOpta } from "@/lib/cifras-equipo";
-import { aspectosConCifraPrincipal } from "@/lib/rivals/cifra-principal";
+import { aspectosConCifraPrincipal, fraseDeAspecto } from "@/lib/rivals/cifra-principal";
 import type { AspectoDestacado } from "@/lib/rivals/destacados-rival";
 import type { JornadaDeEquipo } from "@/lib/rivals/orden-calendario";
 import { balanceDe, baseGoleadores, fraseDelVistazo, MUESTRA_TENDENCIA, type ResultadoForma, type Vistazo } from "@/lib/rivals/vistazo";
@@ -63,7 +63,7 @@ function Casilla({
   ancha?: boolean;
 }) {
   return (
-    <div className={`min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 ${ancha ? "col-span-2 md:col-span-1" : ""}`}>
+    <div className={`min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 ${ancha ? "col-span-2 lg:col-span-1" : ""}`}>
       <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-white/55">
         {titulo}
         {tendencia && (
@@ -118,6 +118,8 @@ function porPartido(nombre: string, unidad: string) {
 | remate %» lo que le rematan. Con su nombre de Wyscout se leía como suyo.
 */
 function nombreDeFila(aspecto: string, nombre: string) {
+  /* 16/12/2026: «Concede pocos córners» (el balón parado en contra con sólo córners) sigue diciendo «concedidos». */
+  if (/^concede .*c[oó]rners/i.test(aspecto) && /^c[oó]rners$/i.test(nombre.trim())) return "Córners concedidos";
   if (!/en contra/i.test(aspecto)) return nombre;
   if (/^córners con remate/i.test(nombre)) return "Córners rematados";
   if (/^córners$/i.test(nombre)) return "Córners concedidos";
@@ -183,11 +185,11 @@ export function fuerteYFlojoDelRival(equipo: string, aspectosEntrada: AspectoDes
     `${nombreDeFila(x.a.aspecto, x.f.nombre).replace(/ %$/, "")} ${cifraAspecto(x.f.valor, x.f.unidad)}, ${x.puesto}.º de ${x.f.de ?? equipos}`;
   const conDato =
     fuerte && flojo
-      ? `${equipo} destaca en ${fuerte.a.aspecto.toLowerCase()}, pero flojea en ${flojo.a.aspecto.toLowerCase()} (${cifra(flojo)})`
+      ? `${equipo} ${fraseDeAspecto(fuerte.a.aspecto, "fuerte")}, pero ${fraseDeAspecto(flojo.a.aspecto, "flojo")} (${cifra(flojo)})`
       : fuerte
-        ? `${equipo} destaca en ${fuerte.a.aspecto.toLowerCase()} (${cifra(fuerte)})`
+        ? `${equipo} ${fraseDeAspecto(fuerte.a.aspecto, "fuerte")} (${cifra(fuerte)})`
         : flojo
-          ? `${equipo} flojea en ${flojo.a.aspecto.toLowerCase()} (${cifra(flojo)})`
+          ? `${equipo} ${fraseDeAspecto(flojo.a.aspecto, "flojo")} (${cifra(flojo)})`
           : "";
   /* Su presión, con la misma cifra y el mismo puesto que esta franja (la fila de PPDA, si la hay). */
   const filaPpda = aspectos.flatMap((a) => a.filas).find((f) => /ppda/i.test(f.nombre));
@@ -197,6 +199,9 @@ export function fuerteYFlojoDelRival(equipo: string, aspectosEntrada: AspectoDes
       : null;
   return { conDato, fuerte: fuerte ? dato(fuerte) : "", flojo: flojo ? dato(flojo) : "", ppda };
 }
+
+/* Las columnas de «Cómo llega» desde 1024 px: tantas como tarjetas (16/12/2026). */
+const COLUMNAS_COMO_LLEGA: Record<number, string> = { 1: "lg:grid-cols-1", 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
 
 /* Tres bloques a la vista; el resto, plegado (16/11/2026, jueces de marketing). */
 const BLOQUES_A_LA_VISTA = 3;
@@ -238,7 +243,7 @@ function DosLineas({ children, className = "" }: { children: React.ReactNode; cl
 }
 
 /* El chip del duelo, en palabras, y su explicación en dos renglones. */
-function ChipDuelo({ d, equipo, decide }: { d: NonNullable<Dano["duelo"]>; equipo: string; decide?: boolean }) {
+function ChipDuelo({ d, equipo, decide, explicacion = true }: { d: NonNullable<Dano["duelo"]>; equipo: string; decide?: boolean; explicacion?: boolean }) {
   if (d.conBalon == null && d.sinBalon == null) return null;
 
   return (
@@ -276,9 +281,20 @@ function ChipDuelo({ d, equipo, decide }: { d: NonNullable<Dano["duelo"]>; equip
                 .join(" · ")}
         </span>
       </p>
-      <DosLineas className="mt-0.5 text-[13px] text-white/60">
-        Duelo «{d.titulo.toLowerCase()}»: quién lo gana sale de comparar a cada uno con los de su puesto en la categoría (Wyscout), los nuestros contra los de {equipo}; «claramente», cuando uno está muy por encima del otro.
-      </DosLineas>
+      {explicacion && (
+        <DosLineas className="mt-0.5 text-[13px] text-white/60">
+          <ComoSeLeeElDuelo d={d} equipo={equipo} />
+        </DosLineas>
+      )}
+    </>
+  );
+}
+
+/* Cómo se lee el chip del duelo (sacado el 16/12/2026 para ir plegado en «Dónde nos hacen daño»). */
+function ComoSeLeeElDuelo({ d, equipo }: { d: NonNullable<Dano["duelo"]>; equipo: string }) {
+  return (
+    <>
+      Duelo «{d.titulo.toLowerCase()}»: quién lo gana sale de comparar a cada uno con los de su puesto en la categoría (Wyscout), los nuestros contra los de {equipo}; «claramente», cuando uno está muy por encima del otro.
     </>
   );
 }
@@ -361,9 +377,55 @@ function EnlacesTarjeta({ equipo, rivalId, jugador, enContra, soloComunes = fals
   );
 }
 
-function TarjetaDano({ uno, color, equipo, abre, rivalId = "" }: { uno: Dano; color: string; equipo: string; abre: (() => void) | null; rivalId?: string }) {
+function TarjetaDano({ uno, color, equipo, abre, rivalId = "", breve = false }: { uno: Dano; color: string; equipo: string; abre: (() => void) | null; rivalId?: string; breve?: boolean }) {
   const accion = uno.accion ? uno.accion.charAt(0).toUpperCase() + uno.accion.slice(1) : "";
   const d = uno.duelo;
+
+  /*
+  | 16/12/2026 (jueces de marketing): en «Dónde nos hacen daño», orden + dato +
+  | enlace; la explicación del duelo, la base, la tarea y el objetivo, plegados
+  | en «De dónde sale».
+  */
+  if (breve)
+    return (
+      <li className="min-w-0 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: `${color}44`, background: `${color}0f` }}>
+        <p className="min-w-0">
+          {abre ? (
+            <button type="button" onClick={abre} title={`Abrir la ficha de ${uno.nombre}`} className="font-semibold text-white underline decoration-white/25 underline-offset-2 hover:decoration-[#C8A96B]">
+              {uno.nombre}
+            </button>
+          ) : (
+            <b className="font-semibold text-white">{uno.nombre}</b>
+          )}
+          {uno.puesto ? <span className="text-white/55"> · {uno.puesto}</span> : null}
+        </p>
+        {accion && <p className="mt-1 font-medium text-white">{accion}.</p>}
+        {d ? <ChipDuelo d={d} equipo={equipo} decide={uno.decide} explicacion={false} /> : uno.cifra ? <p className="mt-0.5 text-[13px] tabular-nums text-white/75">{uno.cifra}</p> : null}
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          {d ? (
+            <Link href={conRivalEnUrl(`/duelos?${new URLSearchParams({ jugador: uno.nombre }).toString()}`, { equipo, id: rivalId })} className="inline-flex min-h-7 items-center gap-1 text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
+              Ver el duelo <ArrowUpRight size={12} aria-hidden />
+            </Link>
+          ) : (
+            <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={uno.nombre} enContra={Boolean(uno.enContra)} />
+          )}
+        </div>
+        {(d || uno.rasgos.length > 0 || uno.base || uno.contraste) && (
+          <details className="mt-1 min-w-0">
+            <summary className="cursor-pointer text-[13px] font-semibold text-white/60 hover:text-white">De dónde sale</summary>
+            <div className="mt-1 space-y-0.5 text-[13px] text-white/65">
+              {uno.rasgos.length > 0 && <p>{uno.rasgos.join(" y ").replace(/^./, (c) => c.toUpperCase())}.</p>}
+              {d && <p><ComoSeLeeElDuelo d={d} equipo={equipo} /></p>}
+              {d?.tarea && <p><b className="font-semibold text-white/85">Tarea:</b> {d.tarea}.</p>}
+              {d?.objetivo && <p><b className="font-semibold text-white/85">Objetivo:</b> {d.objetivo}.</p>}
+              {uno.base ? <p className="tabular-nums">Base: {uno.base}{(uno.minutos ?? 0) > 0 && (uno.minutos ?? 0) < MUESTRA_CORTA ? " · muestra corta" : ""}</p> : null}
+              {d?.base && <p className="text-white/55">{d.base}.</p>}
+              {uno.contraste ? <p style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>{uno.contraste}</p> : null}
+            </div>
+          </details>
+        )}
+      </li>
+    );
 
   return (
     <li className="min-w-0 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: `${color}44`, background: `${color}0f` }}>
@@ -523,6 +585,11 @@ export function VistazoRival({
   if (!vistazo && aspectos.length === 0) return null;
 
   const { tabla = null, enEseCampo = null, forma = [], goleadores = [] } = vistazo ?? {};
+  /* Cuántas tarjetas lleva «Cómo llega» y cuál de las de media fila queda sola en el móvil (16/12/2026). */
+  const sueltas = [tabla ? "tabla" : "", enEseCampo ? "campo" : "", forma.length > 0 ? "forma" : ""].filter(Boolean);
+  const casillasSueltas = sueltas.length;
+  const ultimaSuelta = sueltas[sueltas.length - 1] ?? "";
+  const casillasComoLlega = casillasSueltas + (goleadores.length > 0 ? 1 : 0);
   /* 07/12/2026 (jueces): la fuente de los goles, la de hoy y con fecha. BeSoccer está bloqueado desde el 02/12 y lo de después lo pone Opta. */
   /*
   | 07/12/2026, 2.ª ronda («se queda en "BeSoccer, hasta el 28/11"»): el informe ya
@@ -577,10 +644,16 @@ export function VistazoRival({
       })()}
 
       {vistazo && (
-      <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+      /*
+      | 16/12/2026 (jueces de marketing): «Cómo llega deja huecos a la derecha
+      | de las cuatro tarjetas». Desde 1024 px, tantas columnas como tarjetas;
+      | por debajo, de dos en dos y la que queda sola, a lo ancho.
+      */
+      <div className={`grid min-w-0 grid-cols-2 gap-2 ${COLUMNAS_COMO_LLEGA[casillasComoLlega] ?? "lg:grid-cols-4"}`}>
         {tabla && (
           <Casilla
             titulo="Clasificación"
+            ancha={casillasSueltas % 2 === 1 && ultimaSuelta === "tabla"}
             /* Con la referencia del grupo (30/10/2026, análisis). */
             pie={`${balanceDe(tabla)} · ${tabla.favor}-${tabla.contra} en goles${
               tabla.medianaFavor != null && tabla.medianaContra != null
@@ -603,6 +676,7 @@ export function VistazoRival({
         {enEseCampo && (
           <Casilla
             titulo={enEseCampo.donde === "fuera" ? "Lejos de casa" : "En su campo"}
+            ancha={casillasSueltas % 2 === 1 && ultimaSuelta === "campo"}
             /* 14/12/2026 (2.ª vuelta, análisis): 8 partidos o menos, tendencia. */
             tendencia={enEseCampo.fila.jugados <= Math.max(MUESTRA_TENDENCIA, 8)}
             pie={`${enEseCampo.fila.favor}-${enEseCampo.fila.contra} en goles · ${enEseCampo.fila.jugados} ${enEseCampo.fila.jugados === 1 ? "partido" : "partidos"}${
@@ -621,6 +695,7 @@ export function VistazoRival({
         {forma.length > 0 && (
           <Casilla
             titulo={`Últimos ${forma.length} · el más reciente, a la derecha`}
+            ancha={casillasSueltas % 2 === 1 && ultimaSuelta === "forma"}
             tendencia
             pie={`El último: ${forma[0].marcador} ${forma[0].enCasa ? "en casa" : "fuera"} con ${forma[0].rival}`}
           >
@@ -737,6 +812,8 @@ export function VistazoRival({
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/50">
             {/* Una sola fórmula de población, como la portada (18/11/2026, ronda 23): «grupo de 20 equipos». */}
             Lo que le hace distinto · frente a su {equipos > 0 ? `grupo de ${equipos} equipos` : "grupo"}
+            {/* 16/12/2026 (jueces de análisis): cada bloque, con su población en el título. */}
+            {partidosWyscout > 0 ? ` · sus ${partidosWyscout} ${partidosWyscout === 1 ? "partido" : "partidos"}` : ""}
           </p>
 
           {/*
@@ -949,6 +1026,17 @@ export function VistazoRival({
                 <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: chipInk(bloque.color) }}>
                   {bloque.titulo}
                   <span className="text-[13px] font-medium normal-case tracking-normal text-white/55">{bloque.sub}</span>
+                  {/* 16/12/2026 (jueces de análisis): la población del bloque, una, en el título (de qué fuente y qué ventana salen sus cifras). */}
+                  {(() => {
+                    const textos = [...bloque.amenazas.flatMap((p) => [p.dato, p.base ?? ""]), ...bloque.lista.flatMap((d) => [d.base ?? "", d.cifra ?? "", d.duelo?.base ?? ""])].join(" ");
+                    const fuentes = ["Wyscout", "Opta"].filter((f) => textos.includes(f));
+                    if (!fuentes.length) return null;
+                    return (
+                      <span className="rounded-full border border-white/15 px-2 py-px text-[12px] font-semibold normal-case tracking-normal text-white/60">
+                        {fuentes.join(" y ")}, temporada{fuentes.includes("Wyscout") && partidosWyscout > 0 ? ` · ${partidosWyscout} partidos` : ""}
+                      </span>
+                    );
+                  })()}
                 </p>
                 <ul className="grid min-w-0 gap-2">
                   {bloque.amenazas.map((p) => {
@@ -957,13 +1045,26 @@ export function VistazoRival({
                     return (
                       <li key={p.clave} className="min-w-0 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: `${bloque.color}44`, background: `${bloque.color}0f` }}>
                         <p className="font-medium text-white">{p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.</p>
-                        {delDuelo && <ChipDuelo d={delDuelo} equipo={equipo} decide />}
-                        {/* 20/11/2026 (ronda 7, marketing): el dato en dos renglones, el resto con «Ver más». */}
-                        {p.barras && p.barras.length > 0 && <MiniBarras barras={p.barras} color={bloque.color} />}
-                        <DosLineas className="mt-0.5 text-[13px] tabular-nums text-white/70">{p.dato}.</DosLineas>
-                        {/* La base en el mismo formato que «Dónde hacerles daño» (27/11/2026, ronda 10, análisis). */}
-                        {p.base && <p className="mt-0.5 text-[13px] tabular-nums text-white/60">Base: {p.base}</p>}
+                        {delDuelo && <ChipDuelo d={delDuelo} equipo={equipo} decide explicacion={false} />}
+                        {/* 20/11/2026 (ronda 7, marketing): el dato en dos renglones, el resto con «Ver más».
+                            16/12/2026 (jueces de marketing): orden + dato + enlace; con barras, el párrafo y la base van plegados en «De dónde sale». */}
+                        {p.barras && p.barras.length > 0 ? (
+                          <MiniBarras barras={p.barras} color={bloque.color} />
+                        ) : (
+                          <DosLineas className="mt-0.5 text-[13px] tabular-nums text-white/70">{p.dato}.</DosLineas>
+                        )}
                         <EnlacesAmenaza punto={p} equipo={equipo} rivalId={rivalId} />
+                        {((p.barras && p.barras.length > 0) || p.base || delDuelo) && (
+                          <details className="mt-1 min-w-0">
+                            <summary className="cursor-pointer text-[13px] font-semibold text-white/60 hover:text-white">De dónde sale</summary>
+                            <div className="mt-1 space-y-0.5 text-[13px] tabular-nums text-white/65">
+                              {p.barras && p.barras.length > 0 && <p>{p.dato}.</p>}
+                              {/* La base en el mismo formato que «Dónde hacerles daño» (27/11/2026, ronda 10, análisis). */}
+                              {p.base && <p>Base: {p.base}</p>}
+                              {delDuelo && <p><ComoSeLeeElDuelo d={delDuelo} equipo={equipo} /></p>}
+                            </div>
+                          </details>
+                        )}
                         {/* Su duelo (ya elegido), sus goles en vídeo y su ABP, a un toque (27/11/2026, ronda 11, marketing). */}
                         {/* Con el duelo en la tarjeta, «Su duelo» sobra: lo lleva el chip (15/12/2026, jueces). */}
                         {!delDuelo && <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={p.jugador} enContra />}
@@ -971,13 +1072,17 @@ export function VistazoRival({
                     );
                   })}
                   {bloque.lista.map((uno) => (
-                    <TarjetaDano key={uno.nombre} uno={uno} color={bloque.color} equipo={equipo} abre={abreJugador?.(uno.nombre) ?? null} rivalId={rivalId} />
+                    <TarjetaDano key={uno.nombre} uno={uno} color={bloque.color} equipo={equipo} abre={abreJugador?.(uno.nombre) ?? null} rivalId={rivalId} breve={bloque.clave === "defensa"} />
                   ))}
                 </ul>
                 {/* Una vez por bloque (15/12/2026, jueces): sus goles en vídeo (o cómo le marcan) y su balón parado. */}
                 <EnlacesTarjeta equipo={equipo} rivalId={rivalId} enContra={bloque.clave === "defensa"} soloComunes />
               </div>
             ))}
+          {/* 16/12/2026 (jueces de análisis): por qué no coinciden las bases de un bloque a otro. */}
+          <p className="text-[12px] leading-snug text-white/55 lg:col-span-2">
+            Las bases cambian de un bloque a otro porque cada uno cuenta con su fuente y su ventana (la de cada título): «Lo que le hace distinto» compara sus partidos con los equipos del grupo; aquí cuentan sus centros de la temporada y los duelos, por minutos de cada jugador.
+          </p>
         </div>
       )}
 

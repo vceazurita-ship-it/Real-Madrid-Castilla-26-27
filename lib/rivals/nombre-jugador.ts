@@ -95,6 +95,21 @@ export function nombreDeRival(otro: string, nombres: FichaNombre[]): string {
   if (directo !== otro || !otro.trim()) return directo;
 
   const suyas = llano(otro);
+  /*
+  | 16/12/2026 (jueces de fútbol): Opta escribe a algunos con una sola palabra
+  | («Jimmy») y la plantilla, «Jimmy Suárez»: la amenaza decía «Jimmy» y el
+  | once, «Jimmy Suárez». Una palabra de cuatro letras o más que es el nombre
+  | de pila de UNA sola ficha (y no el apellido de otra) toma el de la ficha.
+  */
+  if (suyas.length === 1 && suyas[0].length >= 4) {
+    const lista = unicos(nombres);
+    const dePila = lista.filter((f) => {
+      const palabras = llano(deportivo(f));
+      return palabras.length >= 2 && palabras[0] === suyas[0];
+    });
+    const enOtroSitio = lista.some((f) => llano(deportivo(f)).slice(1).includes(suyas[0]));
+    return dePila.length === 1 && !enOtroSitio ? deportivo(dePila[0]) : otro;
+  }
   if (suyas.length < 2 || suyas[0].length < 4) return otro;
 
   const casan = unicos(nombres).filter((f) => {

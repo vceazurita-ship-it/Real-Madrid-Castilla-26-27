@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Clapperboard, ClipboardList, Film, Gauge, Pause, Play, SkipBack, SkipForward, Swords, Target, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clapperboard, ClipboardList, Film, Gauge, Pause, Play, SkipBack, SkipForward, Swords, Target, Users } from "lucide-react";
 
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { AccionesPorFase } from "@/components/laboratorio/AccionesPorFase";
@@ -20,6 +20,7 @@ import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { AvisoTV, ChuletaTeclas, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
 import { lecturaReplica, type MomentoTV } from "@/lib/laboratorio/gps-sala";
+import { hrefVista } from "@/components/condicional/utiles";
 import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
@@ -28,7 +29,6 @@ import {
   FASES,
   balonEn,
   NOMBRE_FASE,
-  OBJETIVO,
   UMBRAL,
   analizaPartido,
   clavePatron,
@@ -88,18 +88,73 @@ export function SelectorPartido({ partidos, valor, cambia, etiqueta, fila }: { p
   );
 }
 
+/*
+| SELECTOR DE JORNADA COMPACTO (16/12/2026, expertos: «dos filas de chips»).
+| Flechas y un desplegable, como en el Condicional. La lista llega de la más
+| reciente a la más antigua: ‹ va a la jornada anterior y › a la siguiente.
+*/
+export function SelectorJornada({ partidos, valor, cambia, etiqueta, color }: { partidos: PartidoIndice[]; valor: string; cambia: (p: string) => void; etiqueta: (p: PartidoIndice) => string; /** El color del punto (resultado o goles), si lo hay. */ color?: (p: PartidoIndice) => string | null }) {
+  const i = partidos.findIndex((p) => p.partido === valor);
+  const antes = i >= 0 ? partidos[i + 1] : undefined;
+  const despues = i > 0 ? partidos[i - 1] : undefined;
+  const actual = i >= 0 ? partidos[i] : null;
+  const punto = actual && color ? color(actual) : null;
+  const flecha = "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 text-white/80 hover:bg-white/10 disabled:opacity-30";
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <button type="button" aria-label={antes ? `Jornada anterior: ${etiqueta(antes)}` : "No hay jornada anterior"} title={antes ? etiqueta(antes) : undefined} disabled={!antes} onClick={() => antes && cambia(antes.partido)} className={flecha}>
+        <ChevronLeft size={16} aria-hidden />
+      </button>
+      {punto && <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: punto }} aria-hidden />}
+      <select aria-label="Jornada" value={valor} onChange={(e) => cambia(e.target.value)} className="min-h-[36px] min-w-0 max-w-full rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white">
+        {partidos.map((p) => (
+          <option key={p.partido} value={p.partido}>
+            {etiqueta(p)}
+          </option>
+        ))}
+      </select>
+      <button type="button" aria-label={despues ? `Jornada siguiente: ${etiqueta(despues)}` : "No hay jornada siguiente"} title={despues ? etiqueta(despues) : undefined} disabled={!despues} onClick={() => despues && cambia(despues.partido)} className={flecha}>
+        <ChevronRight size={16} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Lo que pide la dirección: ?partido=ID o ?j=NN, y el momento (?parte=&s= en segundos de partido, o ?min=). */
+export type PedidoDireccion = { id: string | null; j: number | null; parte: number | null; s: number | null };
+export function leeDireccion(): PedidoDireccion {
+  if (typeof window === "undefined") return { id: null, j: null, parte: null, s: null };
+  const q = new URLSearchParams(window.location.search);
+  const num = (k: string) => {
+    const v = q.get(k);
+    return v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+  };
+  const min = num("min");
+  return { id: q.get("partido"), j: num("j"), parte: num("parte"), s: num("s") ?? (min != null ? Math.max(0, (min - 1) * 60) : null) };
+}
+/** El partido que pide la dirección, entre los de la lista. */
+export const partidoPedido = (d: PedidoDireccion, partidos: PartidoIndice[]) => (d.id ? (partidos.find((p) => p.partido === d.id)?.partido ?? null) : d.j != null ? (partidos.find((p) => p.jornada === d.j)?.partido ?? null) : null);
+
+/** La dirección de la réplica con el partido y el momento puestos (segundos de partido). */
+export const hrefReplica = (partido: string, parte?: number, s?: number) => `/laboratorio/replica?partido=${encodeURIComponent(partido)}${parte ? `&parte=${parte}` : ""}${s != null ? `&s=${Math.max(0, Math.round(s))}` : ""}`;
+
 export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
-  /* ?partido= (desde el Condicional) elige el partido; si no, el último. Se monta tras cargar el índice: sin desajuste al hidratar. */
+  /* ?partido= (desde el Condicional) o ?j= eligen el partido; si no, el último. Se monta tras cargar el índice: sin desajuste al hidratar. */
+  const [pedido] = useState<PedidoDireccion>(leeDireccion);
   /* Lo elegido (o lo pedido en la dirección); si aún no está en la lista (llega tarde), el último. */
-  const [elegido, setPartido] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("partido")));
-  const partido = partidos.find((p) => p.partido === elegido)?.partido ?? partidos[0]?.partido ?? "";
+  const [elegido, setPartido] = useState<string | null>(null);
+  const deLaDireccion = partidoPedido(pedido, partidos);
+  const partido = partidos.find((p) => p.partido === (elegido ?? deLaDireccion))?.partido ?? partidos[0]?.partido ?? "";
   const meta = partidos.find((p) => p.partido === partido) ?? null;
   const { docs, cargando } = useDocsOpta<[DocReplica]>(...(partido ? [`condicional:replica:${partido}`] : []));
   const doc = docs[0] ?? null;
   if (!partido) return <p className="text-white/60">Todavía no hay partidos con GPS procesado.</p>;
   return (
     <div className="space-y-5">
-      <SelectorPartido fila partidos={partidos} valor={partido} cambia={setPartido} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival}`} />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <SelectorJornada partidos={partidos} valor={partido} cambia={setPartido} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival}${p.goles ? ` (${p.goles.nuestros}-${p.goles.suyos})` : ""}`} />
+        {meta && <EnlacesVisibles p={meta} />}
+      </div>
       {meta && <EstePartido p={meta} />}
       {cargando && !doc ? (
         <p className="text-white/60">Leyendo el partido entero (unos 500 KB)…</p>
@@ -107,7 +162,7 @@ export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
         <p className="text-white/60">Este partido aún no tiene réplica: se crea la próxima vez que se procese en el Condicional.</p>
       ) : (
         [1, 2].some((p) => (doc.partes?.[String(p)]?.pasos ?? 0) > 0) ? (
-          <Replica key={partido} doc={doc} fecha={meta?.fecha ?? doc.fecha} partidos={partidos} />
+          <Replica key={partido} doc={doc} fecha={meta?.fecha ?? doc.fecha} partidos={partidos} momento={!elegido && deLaDireccion === partido ? pedido : null} />
         ) : (
           <p className="text-white/60">Este partido no tiene posiciones guardadas.</p>
         )
@@ -118,16 +173,38 @@ export function ReplicaPartido({ partidos }: { partidos: PartidoIndice[] }) {
 
 /* ----------- este partido en el resto de la app (14/12/2026, los tres expertos) ----------- */
 
+/*
+| 16/12/2026 (expertos): lo que completa la réplica, a la vista y con la
+| jornada elegida: Condicional, Informe post y Vídeo del partido. El resto,
+| plegado en «Ir a…».
+*/
+function EnlacesVisibles({ p }: { p: PartidoIndice }) {
+  const j = p.jornada != null ? ` J${p.jornada}` : "";
+  return (
+    <nav aria-label="Lo que completa la réplica" className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <Link href={hrefVista(p.partido, { vista: "equipo" })} className={ENLACE}>
+        <Gauge size={13} className="text-[#C8A96B]" aria-hidden />
+        Condicional{j}
+      </Link>
+      <Link href="/microcycles?informe=post" className={ENLACE} title={`El informe post del último partido, en Microciclos`}>
+        <ClipboardList size={13} className="text-[#C8A96B]" aria-hidden />
+        Informe post{j}
+      </Link>
+      <Link href="/match-plans" className={ENLACE} title={`El vídeo del partido contra el ${p.rival}, en Vídeos de partidos`}>
+        <Film size={13} className="text-[#C8A96B]" aria-hidden />
+        Vídeo del partido{j}
+      </Link>
+    </nav>
+  );
+}
+
 const ENLACE = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white";
 
 function EstePartido({ p }: { p: PartidoIndice }) {
   const rival = encodeURIComponent(p.rival);
   const j = p.jornada != null ? ` J${p.jornada}` : "";
   const enlaces: { href: string; texto: string; icono: ReactNode }[] = [
-    { href: "/microcycles?informe=post", texto: `Informe post${j}`, icono: <ClipboardList size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: enlaceConPartido("/laboratorio/transiciones", { fecha: String(p.fecha).slice(0, 10), rival: p.rival }), texto: `Robos, pérdidas y faltas${j}`, icono: <Swords size={13} className="text-[#C8A96B]" aria-hidden /> },
-    { href: `/condicional?partido=${encodeURIComponent(p.partido)}`, texto: "Condicional (GPS) del partido", icono: <Gauge size={13} className="text-[#C8A96B]" aria-hidden /> },
-    { href: "/match-plans", texto: "Vídeo del partido", icono: <Film size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/rivals?equipo=${rival}`, texto: `Ficha del ${p.rival}`, icono: <Users size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/scout-rival-abp?equipo=${rival}`, texto: `ABP del ${p.rival}`, icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
     /* 14/12/2026 (2.ª vuelta, marketing y análisis): el coding de la misma jornada, por su día. */
@@ -137,7 +214,7 @@ function EstePartido({ p }: { p: PartidoIndice }) {
     /* 15/12/2026 (expertos): los enlaces empujaban el 2D fuera de pantalla; plegados en «Ir a…». */
     <details className="min-w-0">
       <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 hover:bg-white/[0.06]">
-        Ir a… este partido en el resto de la plataforma
+        Más de este partido: robos, ficha y ABP del rival, coding y sus goles
       </summary>
     <nav aria-label="Este partido en el resto de la plataforma" className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
       {enlaces.map((e) => (
@@ -395,14 +472,16 @@ type RefFases = Map<number, Partial<Record<"lineas" | "longitud" | "anchura" | "
 
 /*
 | 14/12/2026 (experto de fútbol): lo primero, un gráfico con su conclusión. Barras con
-| la marca del objetivo (oro) y la de los partidos anteriores (tinta) cuando se piden.
+| la marca del umbral (oro) y la de los partidos anteriores (tinta) cuando se piden.
+| 16/12/2026 (expertos: «≤ 12, ≤ 35, ≤ 10 sin fuente»): fuera los objetivos, que no
+| tenían quien los respaldara; la raya es el umbral de rotura del entrenador.
 */
 function BarrasObjetivo({ resumen, referencia, nombres, partidosRef }: { resumen: ResumenFila[]; referencia: RefFases | null; nombres: string; partidosRef: number }) {
   const filas = BARRAS.flatMap((b) => {
     const r = resumen.find((x) => x.fase === b.fase);
     const v = r?.[b.m] ?? null;
     if (v == null) return [];
-    return [{ ...b, v, o: OBJETIVO[b.m], antes: referencia?.get(b.fase)?.[b.m] ?? null }];
+    return [{ ...b, v, o: UMBRAL[b.m], antes: referencia?.get(b.fase)?.[b.m] ?? null }];
   });
   if (!filas.length) return null;
   const tope = Math.max(...filas.map((f) => Math.max(f.v, f.o, f.antes ?? 0))) * 1.15;
@@ -411,13 +490,13 @@ function BarrasObjetivo({ resumen, referencia, nombres, partidosRef }: { resumen
     <div>
       <p className="text-[15px] font-semibold leading-snug text-white">
         {peor.v > peor.o
-          ? `Sin balón, lo que más se aleja: ${NOMBRE_METRICA[peor.m]} en ${NOMBRE_FASE[FASES[peor.fase]].toLowerCase()}, ${Math.round(peor.v)} m (objetivo ≤ ${peor.o}, +${Math.round(peor.v - peor.o)} m).`
-          : "Sin balón, todas las medianas dentro del objetivo."}
+          ? `Sin balón, lo que más pasa del umbral: ${NOMBRE_METRICA[peor.m]} en ${NOMBRE_FASE[FASES[peor.fase]].toLowerCase()}, ${Math.round(peor.v)} m (rota si pasa de ${peor.o}, +${Math.round(peor.v - peor.o)} m).`
+          : "Sin balón, ninguna mediana pasa del umbral de rotura."}
       </p>
       {/* 14/12/2026 (2.ª vuelta, análisis): la leyenda a la vista, con el sentido de la escala. */}
       <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
         <span className="font-semibold text-white/75">↓ menos es mejor</span>
-        <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-[3px] rounded bg-[#C8A96B]" aria-hidden />objetivo</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-[3px] rounded bg-[#C8A96B]" aria-hidden />umbral de rotura (del entrenador)</span>
         {referencia && (
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-3 w-[3px] rounded" style={{ background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} aria-hidden />
@@ -436,12 +515,12 @@ function BarrasObjetivo({ resumen, referencia, nombres, partidosRef }: { resumen
               </span>
               <span className="relative h-3 rounded-full bg-white/10">
                 <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(100 * f.v) / tope}%`, background: mal ? "#E5484D" : "#2FBF71", opacity: 0.8 }} />
-                <span className="absolute -top-1 h-5 w-[3px] rounded bg-[#C8A96B]" style={{ left: `calc(${(100 * f.o) / tope}% - 1px)` }} title={`Objetivo ≤ ${f.o} m`} />
+                <span className="absolute -top-1 h-5 w-[3px] rounded bg-[#C8A96B]" style={{ left: `calc(${(100 * f.o) / tope}% - 1px)` }} title={`Rota si pasa de ${f.o} m`} />
                 {f.antes != null && <span className="absolute -top-1 h-5 w-[3px] rounded" style={{ left: `calc(${(100 * f.antes) / tope}% - 1px)`, background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} title={`${nombres}: ${Math.round(f.antes)} m`} />}
               </span>
               <span className="whitespace-nowrap tabular-nums">
                 <b className={mal ? "text-red-300" : "text-emerald-300"}>{Math.round(f.v)} m</b>
-                <span className="text-white/50"> / ≤ {f.o}</span>
+                <span className="text-white/50"> / roto &gt; {f.o}</span>
                 {f.antes != null && (
                   <span className="text-white/50">
                     {" "}· {nombres}: {Math.round(f.antes)} {f.v < f.antes - 0.5 ? "↓ mejor" : f.v > f.antes + 0.5 ? "↑ peor" : "="}
@@ -453,7 +532,7 @@ function BarrasObjetivo({ resumen, referencia, nombres, partidosRef }: { resumen
         })}
       </ul>
       <p className="mt-2 text-[11px] text-white/50">
-        Medianas del partido con el balón en juego; menos es mejor. Raya dorada: el objetivo
+        Medianas del partido con el balón en juego; menos es mejor. Raya dorada: el umbral de rotura del entrenador
         {referencia ? `; raya oscura: ${nombres}, mediana de ${partidosRef} partido${partidosRef === 1 ? "" : "s"} anterior${partidosRef === 1 ? "" : "es"}${partidosRef < 3 ? " (tendencia)" : ""}` : ""}.
       </p>
     </div>
@@ -507,7 +586,21 @@ function rivalesEn(m: Map<string, ToqueRival[]> | undefined, s: number) {
   return out;
 }
 
-function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; partidos: PartidoIndice[] }) {
+/** El paso (décima) y la parte que pide la dirección (?parte=&s=), si es de este partido. */
+function momentoPedido(doc: DocReplica, m: PedidoDireccion | null) {
+  if (!m || m.s == null) return null;
+  const s = m.s;
+  const dentro = (p: number) => {
+    const P = doc.partes[String(p)];
+    return Boolean(P && P.pasos > 0 && s >= P.ini - 60 && s <= P.ini + P.pasos / doc.hz);
+  };
+  const parte = m.parte && doc.partes[String(m.parte)]?.pasos ? m.parte : ([1, 2].find(dentro) ?? null);
+  if (!parte) return null;
+  const P = doc.partes[String(parte)];
+  return { parte, n: Math.max(0, Math.min(P.pasos - 1, Math.round((s - 2 - P.ini) * doc.hz))) };
+}
+
+function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: string; partidos: PartidoIndice[]; /** 16/12/2026: el momento que pide la dirección (desde Gol explicado o Rompe líneas). */ momento: PedidoDireccion | null }) {
   const an = useMemo(() => analizaPartido(doc), [doc]);
   const { prep, rots, info } = an;
   /* 15/12/2026 (expertos): el GPS del partido entero — altura de los centrales, repliegue y presión tras perder, centrales separados, quién tarda en volver. */
@@ -543,11 +636,12 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
   }, [prevDocs]);
   /* Sólo las partes con posiciones (si falta una, no se ofrece). */
   const conDatos = [1, 2].filter((p) => (doc.partes[String(p)]?.pasos ?? 0) > 0);
-  const [parte, setParte] = useState(conDatos[0] ?? 1);
-  const [n, setN] = useState(0);
+  const [pedido] = useState(() => momentoPedido(doc, momento));
+  const [parte, setParte] = useState(pedido?.parte ?? conDatos[0] ?? 1);
+  const [n, setN] = useState(pedido?.n ?? 0);
   const [juega, setJuega] = useState(false);
   /* 14/12/2026 (experto de fútbol): parado y sin tocar, las tarjetas dan el resumen del partido, no el 0:00. */
-  const [vivo, setVivo] = useState(false);
+  const [vivo, setVivo] = useState(Boolean(pedido));
   const [sel, setSel] = useState<string | null>(null);
   const [vel, setVel] = useState(4);
   const [filtro, setFiltro] = useState(0);
@@ -703,20 +797,34 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
       {(t4 || rots.length > 0) && (
         /* En tarjetas, una cifra cada una (expertos: el párrafo era demasiado denso). */
         <section className="space-y-2">
+          {/* 16/12/2026 (expertos): rejilla de 4 (4 + 4), cada una con su lectura y su sentido. */}
           <FranjaCifras
+            cuatro
             cifras={[
               ...(t4 && t4.segundos > 0
-                ? [{ etiqueta: "Forma rota · def. organizada", valor: `${pct(t4.rotos, t4.segundos)} %`, nota: `de ${Math.round(t4.segundos / 60)}′${r4?.lineas != null ? ` · entre líneas ${Math.round(r4.lineas)} m (objetivo ≤ ${OBJETIVO.lineas})` : ""}` }]
+                ? [{ etiqueta: "Forma rota · def. organizada", valor: `${pct(t4.rotos, t4.segundos)} %`, nota: `del tiempo, de ${Math.round(t4.segundos / 60)}′ defendiendo colocados${r4?.lineas != null ? ` · entre líneas ${Math.round(r4.lineas)} m (${r4.lineas > UMBRAL.lineas ? "rota" : "no rota"}: el umbral del entrenador es más de ${UMBRAL.lineas})` : ""}`, sentido: "↓ menos es mejor" }]
                 : []),
-              ...(rots.length > 0 ? [{ etiqueta: "Roturas castigadas", valor: `${castTotal} de ${rots.length}`, nota: castTotal > 0 ? "el rival llegó a nuestra área o remató" : "el rival no castigó ninguna" }] : []),
-              ...(rots.length > 0 && top && baseQuien > 0 ? [{ etiqueta: "Quien más abre la forma", valor: nombreCorto(top[0]), nota: `en ${top[1]} de ${baseQuien}` }] : []),
+              ...(rots.length > 0 ? [{ etiqueta: "Roturas castigadas", valor: `${castTotal} de ${rots.length}`, nota: castTotal > 0 ? "el rival llegó a nuestro último tercio, recibió entre líneas, tocó en el área, remató o marcó" : "el rival no castigó ninguna", sentido: "↓ menos es mejor" }] : []),
+              ...(rots.length > 0 && top && baseQuien > 0 ? [{ etiqueta: "Quien más abre la forma", valor: nombreCorto(top[0]), nota: `en ${top[1]} de ${baseQuien} roturas castigadas (sin bloque largo ni riesgo asumido)`, sentido: "↓ cuantas menos, mejor" }] : []),
               ...gpsPartido.cifras,
-              ...(gpsPartido.lentos.length
-                ? [{ etiqueta: "Tardan en volver", valor: gpsPartido.lentos.map((x) => `${doc.jugadores[x.k]?.dorsal ?? ""}`).join(" · "), nota: gpsPartido.lentos.map((x) => `${(doc.jugadores[x.k]?.nombre ?? x.k).split(" ").slice(-1)[0]} ${x.s.toFixed(1).replace(".", ",")} s (${x.n})`).join(", ") + " · mediana hasta correr hacia atrás tras perder, estimado" }]
-                : []),
+              ...(() => {
+                /* 16/12/2026 (expertos: «6 · 17 · 40» no se entendía): el que más tarda, con nombre y tiempo; los demás debajo. Sólo los que tardan más de 2 s. */
+                const [primero, ...resto] = gpsPartido.lentos;
+                if (!primero) return [];
+                const nom = (k: string) => (doc.jugadores[k]?.nombre ?? k).split(" ").slice(-1)[0];
+                const seg = (v: number) => `${v.toFixed(1).replace(".", ",")} s`;
+                return [
+                  {
+                    etiqueta: "El que más tarda en volver",
+                    valor: `${nom(primero.k)} ${seg(primero.s)}`,
+                    nota: `${resto.length ? `Luego ${resto.map((x) => `${nom(x.k)} ${seg(x.s)} (${x.n} pérdidas)`).join(", ")}. ` : ""}Mediana de ${primero.n} pérdidas hasta correr hacia atrás (más de 19,8 km/h), estimada; sólo los que pasan de 2 s`,
+                    sentido: "↓ menos es mejor",
+                  },
+                ];
+              })(),
             ]}
           />
-          <p className="text-xs text-white/50">Este partido · GPS de los nuestros (±4 m) y Opta · un solo partido: tendencia, no regla. El rival sólo donde toca el balón (Opta).</p>
+          <p className="text-xs text-white/50">Este partido · GPS de los nuestros (±4 m) y Opta · un solo partido: tendencia, no regla. El rival sólo donde toca el balón (Opta). «Encima del balón a los 3 s» no es la presión tras perder del Condicional: ésa cuenta a los que llegan a 8 m en algún momento de los 5 s, ésta sólo a los que están a menos de 5 m justo a los 3 s, y por eso sale más baja.</p>
         </section>
       )}
 
@@ -821,36 +929,37 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
           </div>
           {!vivo && r4 ? (
             <div className="grid grid-cols-2 gap-2">
-              {tarjeta("Entre líneas", r4.lineas, UMBRAL.lineas, "m", OBJETIVO.lineas, false, { pie: base4 })}
-              {tarjeta("Largo del bloque", r4.longitud, UMBRAL.longitud, "m", OBJETIVO.longitud, false, { pie: base4 })}
-              {tarjeta("Basculación", r4.basculacion, UMBRAL.basculacion, "m", OBJETIVO.basculacion, false, { pie: base4 })}
+              {tarjeta("Entre líneas", r4.lineas, UMBRAL.lineas, "m", undefined, false, { pie: base4 })}
+              {tarjeta("Largo del bloque", r4.longitud, UMBRAL.longitud, "m", undefined, false, { pie: base4 })}
+              {tarjeta("Basculación", r4.basculacion, UMBRAL.basculacion, "m", undefined, false, { pie: base4 })}
               {perd && perd.n > 0
                 ? tarjeta("Por detrás del balón", null, null, "", undefined, true, { texto: `${perd.n - perd.rotas} de ${perd.n}`, pie: `pérdidas con ${UMBRAL.detras} o más por detrás a los 5 s` })
                 : tarjeta("Por detrás del balón", null, null, "")}
               {tarjeta("Ancho", r4.anchura, null, "m", undefined, false, { pie: base4 })}
-              {tarjeta("Altura defensiva", r4.altura, null, "m", undefined, false, { pie: `desde nuestra portería · ${base4 ?? ""}` })}
+              {tarjeta("Altura de la línea", r4.altura, null, "m", undefined, false, { pie: `los 4 más retrasados de campo (no sólo los 2 centrales), desde nuestra portería · ${base4 ?? ""}` })}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              {tarjeta("Entre líneas", F?.lineas ?? null, UMBRAL.lineas, "m", OBJETIVO.lineas)}
-              {tarjeta("Largo del bloque", F?.longitud ?? null, it.fase === 4 ? UMBRAL.longitud : null, "m", OBJETIVO.longitud)}
-              {tarjeta("Basculación", F?.basculacion ?? null, it.fase === 4 || it.fase === 5 ? UMBRAL.basculacion : null, "m", OBJETIVO.basculacion)}
+              {tarjeta("Entre líneas", F?.lineas ?? null, UMBRAL.lineas, "m")}
+              {tarjeta("Largo del bloque", F?.longitud ?? null, it.fase === 4 ? UMBRAL.longitud : null, "m")}
+              {tarjeta("Basculación", F?.basculacion ?? null, it.fase === 4 || it.fase === 5 ? UMBRAL.basculacion : null, "m")}
               {tarjeta("Por detrás del balón", F?.detras ?? null, it.fase === 5 ? UMBRAL.detras : null, "", undefined, true, F?.detras != null ? { texto: `${F.detras} de ${F.n}` } : undefined)}
               {tarjeta("Ancho", F?.anchura ?? null, null)}
-              {tarjeta("Altura defensiva", F?.altura ?? null, null, "m", undefined, false, { pie: "desde nuestra portería" })}
+              {tarjeta("Altura de la línea", F?.altura ?? null, null, "m", undefined, false, { pie: "los 4 más retrasados de campo, desde nuestra portería" })}
             </div>
           )}
           <p className="text-[11px] leading-snug text-white/50">
             {vivo || !r4 ? "El instante del reproductor; con balón parado, la forma no se juzga. " : "Medianas del partido en defensa organizada; al reproducir o saltar, pasan al instante. "}
-            Objetivo: lo que buscamos; roto: el umbral en que se cuenta como rotura (entre medias, aceptable). Basculación: lo que el centro del bloque se aleja del balón a lo ancho.
+            Roto: el umbral del entrenador a partir del cual se cuenta como rotura; menos es mejor. Basculación: lo que el centro del bloque se aleja del balón a lo ancho. Altura de la línea: los 4 más retrasados; la «Altura de los 2 centrales» de arriba sólo mide a los dos defensas más centrados.
           </p>
         </aside>
       </div>
 
+      {/* 16/12/2026 (expertos): «Para el vídeo del lunes» antes de las barras de fases. */}
+      <Patrones doc={doc} fecha={fecha} an={an} prev={prev} nombreCorto={nombreCorto} ve={ve} />
+
       {/* 14/12/2026 (el analista): cuántas acciones hay en cada fase y en qué terminan, con la mediana de los anteriores. */}
       <AccionesPorFase doc={doc} fecha={fecha} previos={docsPrevios} nombres={nombres} irA={irA} />
-
-      <Patrones doc={doc} fecha={fecha} an={an} prev={prev} nombreCorto={nombreCorto} ve={ve} />
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -929,7 +1038,7 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="mr-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/60">Lo que buscábamos y lo que hicimos, sin balón</h3>
+          <h3 className="mr-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/60">Sin balón: cada medida frente al umbral de rotura</h3>
           {previos.length > 0 && !verAnt && (
             <button type="button" onClick={() => setVerAnt(true)} className="ml-auto rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/75 hover:bg-white/10">
               Frente a los anteriores ({nombres})
@@ -948,11 +1057,11 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
                 <tr>
                   <th className="py-1.5">Fase</th>
                   <th>Tiempo</th>
-                  <th>Entre líneas (≤ {OBJETIVO.lineas})</th>
-                  <th>Largo (≤ {OBJETIVO.longitud})</th>
+                  <th>Entre líneas (roto &gt; {UMBRAL.lineas})</th>
+                  <th>Largo (roto &gt; {UMBRAL.longitud})</th>
                   <th>Ancho</th>
-                  <th>Altura (desde nuestra portería)</th>
-                  <th>Basculación (≤ {OBJETIVO.basculacion})</th>
+                  <th>Altura de la línea (desde nuestra portería)</th>
+                  <th>Basculación (roto &gt; {UMBRAL.basculacion})</th>
                 </tr>
               </thead>
               <tbody>
@@ -977,11 +1086,11 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
                         {NOMBRE_FASE[FASES[r.fase]]}
                       </td>
                       <td className="tabular-nums text-white/60">{Math.round(r.segundos / 60)}′</td>
-                      {c("lineas", sinBalon ? OBJETIVO.lineas : undefined)}
-                      {c("longitud", r.fase === 4 ? OBJETIVO.longitud : undefined)}
+                      {c("lineas", sinBalon ? UMBRAL.lineas : undefined)}
+                      {c("longitud", r.fase === 4 ? UMBRAL.longitud : undefined)}
                       {c("anchura")}
                       {c("altura")}
-                      {c("basculacion", r.fase === 4 || r.fase === 5 ? OBJETIVO.basculacion : undefined)}
+                      {c("basculacion", r.fase === 4 || r.fase === 5 ? UMBRAL.basculacion : undefined)}
                     </tr>
                   );
                 })}
@@ -989,7 +1098,7 @@ function Replica({ doc, fecha, partidos }: { doc: DocReplica; fecha: string; par
             </table>
           </div>
           <p className="mt-2 text-xs text-white/50">
-            Medianas, segundo a segundo, con el balón en juego. Los objetivos son de las fases sin balón; en rojo, peor que el objetivo. El objetivo es más exigente que el umbral de rotura: 14 m entre líneas pasa del objetivo (≤ {OBJETIVO.lineas}) sin contar como rotura (más de {UMBRAL.lineas}). Con balón, en gris: ahí se busca ocupar entre líneas.
+            Medianas, segundo a segundo, con el balón en juego. Los umbrales de rotura (del entrenador) son de las fases sin balón; en rojo, la mediana pasa del umbral. Con balón, en gris: ahí se busca ocupar entre líneas.
             {refFases ? ` Entre paréntesis, ${nombres} (mediana de sus medianas); flecha: ↓ mejor, ↑ peor (menos es mejor).` : ""}
           </p>
         </details>
@@ -1154,12 +1263,12 @@ function Pizarra({
     const detras = campo.filter((j) => j.p[0] < balon[0]).length;
     let ini2 = paso;
     while (ini2 > 0 && Number(fases[ini2 - 1] ?? 0) === 5) ini2--;
-    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Tras perder", cifra: `${detras} de ${campo.length}`, nota: `por detrás del balón (mínimo 8) · ${Math.max(0, (paso - ini2) / doc.hz).toFixed(0)} s`, acento: detras >= 8 ? "#2FBF71" : "#F2A93B" };
+    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Tras perder", cifra: `${detras} de ${campo.length}`, nota: `por detrás del balón (mínimo 8, criterio del analista) · ${Math.max(0, (paso - ini2) / doc.hz).toFixed(0)} s`, acento: detras >= 8 ? "#2FBF71" : "#F2A93B" };
   } else if (fase === 4 && xDef != null && xMed != null) {
     const m = Math.abs(xMed - xDef) * (doc.campo.largo / 100);
     let ini2 = paso;
     while (ini2 > 0 && Number(fases[ini2 - 1] ?? 0) === 4) ini2--;
-    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Entre líneas", cifra: `${Math.round(m)} m`, nota: `objetivo ≤ ${OBJETIVO.lineas} m`, acento: m <= OBJETIVO.lineas ? "#2FBF71" : "#F2A93B" };
+    fichaVivo = { t: ini + ini2 / doc.hz, dur: 99, nombre: "Entre líneas", cifra: `${Math.round(m)} m`, nota: `rota si pasa de ${UMBRAL.lineas} m`, acento: m <= UMBRAL.lineas ? "#2FBF71" : "#F2A93B" };
   }
 
   const pizarra = (

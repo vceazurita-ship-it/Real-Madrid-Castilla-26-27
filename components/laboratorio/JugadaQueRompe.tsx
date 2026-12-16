@@ -16,12 +16,14 @@
 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Maximize2,
   Pause,
   Play,
   RotateCcw,
   Snail,
+  UserRound,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -52,6 +54,7 @@ import {
   type Punto,
 } from "@/lib/laboratorio/replica";
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { hrefReplica, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
 import { lecturaRuptura, rotuloEn, type LecturaRuptura } from "@/lib/laboratorio/gps-sala";
@@ -104,12 +107,28 @@ const conSigno = (v: number, d = 2) =>
   `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}`;
 const CLAVE_CHARLA = "ruptura:charla";
 const corto = (n: string) => n.split(/\s+/).slice(-1)[0] || n;
+/** 2026-12-12 → 12/12/2026 (16/12/2026, expertos: como el resto de la app). */
+const fechaEs = (f: string) => String(f ?? "").slice(0, 10).split("-").reverse().join("/");
+/** Con 5 jugadas o menos de un jugador, lo suyo es tendencia (16/12/2026, expertos). */
+const TENDENCIA_JUGADAS = 5;
+/** La ficha en Individual (resuelve por nombre, apellido + inicial). */
+const fichaDe = (nombre: string) => `/individual?nombre=${encodeURIComponent(nombre)}`;
+/** Índice del Condicional: jornada y rival de cada partido del Castilla (por el id de Opta). */
+type Indice = Map<string, PartidoIndice>;
+/** «12/12/2026 · J16 · Real Zaragoza» (nosotros) o «12/12/2026 · Huesca vs X» (rival). */
+function rotuloPartido(j: { partido: string; fecha: string; equipo: string; rival: string }, indice: Indice, modo: Modo) {
+  const p = modo === "nosotros" ? indice.get(j.partido) : undefined;
+  return p ? `${fechaEs(j.fecha)} · J${p.jornada ?? "?"} · ${p.rival}` : `${fechaEs(j.fecha)} · ${j.equipo} vs ${j.rival}`;
+}
 
 export function JugadaQueRompe() {
   const { docs, cargando } = useDocsOpta<[Archivo]>("opta:directo:archivo");
   const archivo = docs[0];
   const proximo = useProximoRival();
   const [modo, setModo] = useState<Modo>("nosotros");
+  /* 16/12/2026: la jornada y el rival de cada partido nuestro, del índice del Condicional (pesa poco y ya está en caché). */
+  const { docs: dIndice } = useDocsOpta<[{ partidos?: PartidoIndice[] }]>("condicional:indice");
+  const indice = useMemo<Indice>(() => new Map((dIndice[0]?.partidos ?? []).map((p) => [String(p.partido), p])), [dIndice]);
 
   const plan = useMemo(() => {
     const partidos = (archivo?.partidos ?? []).filter(
@@ -186,11 +205,14 @@ export function JugadaQueRompe() {
           modo={modo}
           equipo={equipo}
           partidos={elegidos}
+          indice={indice}
         />
       )}
-      <p className="text-[11px] text-white/45">
-        Estimado con eventos de Opta · trayectoria aproximada entre eventos (no
-        hay tracking).
+      {/* 16/12/2026 (expertos): el pie decía «no hay tracking» encima del bloque con GPS. */}
+      <p className="text-[11px] text-white/55">
+        {modo === "nosotros"
+          ? "Los nuestros, con GPS (±4 m, 2 posiciones por segundo); el balón y el rival, con los eventos de Opta (entre dos eventos la trayectoria es aproximada)."
+          : "El rival, con los eventos de Opta: de él no hay GPS ni tracking, así que entre dos eventos la trayectoria es aproximada."}
       </p>
     </div>
   );
@@ -203,6 +225,9 @@ function Criterio({ modo }: { modo: Modo }) {
         Qué jugadas entran y cómo se cuentan
       </summary>
       <span className="mt-1.5 block">
+        <b className="text-white/80">Amenaza esperada (xT)</b>: cuánto sube la
+        probabilidad de que el equipo marque con cada pase o conducción, según
+        desde dónde y hacia dónde va el balón. «xT suyo» suma sólo los suyos.{" "}
         {modo === "rival"
           ? `Del próximo rival, sus 3 jugadores con más xT en sus últimos ${PARTIDOS_RIVAL} partidos con evento a evento y, de cada uno, hasta 5 jugadas.`
           : "De los nuestros, la mejor jugada de cada jugador en la última jornada."}{" "}
@@ -222,10 +247,12 @@ function Calculo({
   modo,
   equipo,
   partidos,
+  indice,
 }: {
   modo: Modo;
   equipo: string;
   partidos: PartidoArchivo[];
+  indice: Indice;
 }) {
   const ids = useMemo(() => partidos.map((p) => String(p.partido)), [partidos]);
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(
@@ -315,6 +342,9 @@ function Calculo({
     };
   }, []);
   const alternaMarca = (id: string) => {
+    /* 16/12/2026 (expertos): el botón dice lo que hace y se confirma con aviso propio. */
+    if (charla.includes(id)) aviso.info("Quitada de la charla");
+    else aviso.exito("Guardada para la charla en este aparato: «Copiar las guardadas» las lleva al portapapeles");
     setCharla((c) => {
       const n = c.includes(id) ? c.filter((x) => x !== id) : [...c, id];
       try {
@@ -359,15 +389,39 @@ function Calculo({
       </p>
     );
 
+  const nJugadores = grupos!.length;
   return (
     <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="order-2 min-w-0 space-y-3 lg:order-1 lg:max-h-[80vh] lg:overflow-y-auto lg:pr-1">
+      {/* 16/12/2026 (expertos): en el móvil, la lista quedaba al final; arriba, un selector. */}
+      <label className="order-0 flex min-w-0 flex-col gap-1 text-xs text-white/60 lg:hidden">
+        {modo === "nosotros" && jugada ? `${rotuloPartido(jugada, indice, modo)} · ` : ""}
+        {lista.length} jugadas: elige una
+        <select
+          aria-label="Jugada"
+          value={jugada?.id ?? ""}
+          onChange={(e) => elige(e.target.value)}
+          className="min-h-[40px] w-full min-w-0 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white"
+        >
+          {lista.map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.jugador} · {minutoTexto(j.minuto, j.parte)}
+              {modo === "rival" ? ` · vs ${j.rival}` : ""} · {Math.round(j.metros)} m · xT {conSigno(j.xtSuyo)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* Con altura propia y la barra a la vista (expertos: el último se cortaba sin aviso). */}
+      <aside className="order-2 min-w-0 space-y-3 lg:order-1 lg:max-h-[min(78vh,760px)] lg:overflow-y-scroll lg:rounded-2xl lg:border lg:border-white/10 lg:p-2 lg:[scrollbar-gutter:stable]">
         {modo === "nosotros" && (
           <p className="text-xs text-white/55">
-            {partidos[0].equipos?.join(" – ")} ·{" "}
-            {String(partidos[0].fecha ?? "").slice(0, 10)}
+            {jugada ? rotuloPartido(jugada, indice, modo) : fechaEs(String(partidos[0].fecha ?? ""))}
           </p>
         )}
+        <p className="text-[11px] text-white/50">
+          {nJugadores} {nJugadores === 1 ? "jugador" : "jugadores"}
+          {nJugadores > 5 ? " · desliza para ver todos" : ""} · xT = amenaza
+          esperada (lo que la jugada sube la probabilidad de gol)
+        </p>
         {grupos!.map((g) => (
           <div
             key={g.jugadorId}
@@ -384,21 +438,22 @@ function Calculo({
                   {g.jugador}
                 </p>
                 <p className="text-[11px] text-white/55">
-                  xT {conSigno(g.xtPartidos ?? 0)} en sus {g.partidos} partidos
+                  amenaza esperada (xT) {conSigno(g.xtPartidos ?? 0)} en sus {g.partidos} partidos
                   ·{" "}
                   {g.total
-                    ? `mejores ${g.jugadas.length} de ${g.total} jugadas`
+                    ? `mejores ${g.jugadas.length} de ${g.total} jugadas${g.total <= TENDENCIA_JUGADAS ? " (tendencia)" : ""}`
                     : "ninguna jugada entra"}
                 </p>
               </div>
             )}
             <ul className="space-y-1">
               {g.jugadas.map((j) => (
-                <li key={j.id}>
+                <li key={j.id} className="flex items-stretch gap-1">
                   <button
                     type="button"
                     onClick={() => elige(j.id)}
-                    className={`w-full rounded-xl border px-2.5 py-2 text-left text-sm ${jugada?.id === j.id ? "border-white/40 bg-white/10" : "border-transparent hover:border-white/20"}`}
+                    title="Ver esta jugada en el vídeo"
+                    className={`min-w-0 flex-1 rounded-xl border px-2.5 py-2 text-left text-sm ${jugada?.id === j.id ? "border-white/40 bg-white/10" : "border-transparent hover:border-white/20"}`}
                   >
                     <span className="flex items-baseline gap-2">
                       <span
@@ -430,15 +485,26 @@ function Calculo({
                     <span className="mt-0.5 block text-xs tabular-nums text-white/60">
                       {modo === "rival" &&
                         `${j.fecha.slice(8, 10)}/${j.fecha.slice(5, 7)} · `}
-                      {Math.round(j.metros)} m · xT suyo {conSigno(j.xtSuyo)}
+                      {Math.round(j.metros)} m · amenaza (xT) suya {conSigno(j.xtSuyo)}
                       {j.final.remate
                         ? ` · ${j.final.resultado.toLowerCase()}`
                         : j.entraArea
                           ? " · pisa el área"
                           : ""}
-                      {modo === "nosotros" && ` · mejor de ${g.total}`}
+                      {modo === "nosotros" &&
+                        ` · mejor de ${g.total}${g.total <= TENDENCIA_JUGADAS ? " (tendencia)" : ""}`}
                     </span>
                   </button>
+                  {modo === "nosotros" && (
+                    <Link
+                      href={fichaDe(j.jugador)}
+                      aria-label={`La ficha de ${j.jugador} en Individual`}
+                      title={`La ficha de ${j.jugador} en Individual`}
+                      className="grid w-8 shrink-0 place-items-center rounded-xl border border-transparent text-white/55 hover:border-white/20 hover:text-white"
+                    >
+                      <UserRound size={14} aria-hidden />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -475,6 +541,7 @@ function Calculo({
                     base={calculo!.base}
                     partidosBase={calculo!.partidos}
                     modo={modo}
+                    indice={indice}
                     navega={lista.length > 1 ? navega : undefined}
                     marcada={charla.includes(jugada.id)}
                     alternaMarca={() => alternaMarca(jugada.id)}
@@ -485,11 +552,11 @@ function Calculo({
                       type="button"
                       onClick={() => alternaMarca(jugada.id)}
                       className={`rounded-full border px-3 py-1 ${charla.includes(jugada.id) ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/15 text-white/70"}`}
-                      title="Tecla M"
+                      title="Guarda la jugada en este aparato para la charla (tecla M)"
                     >
                       {charla.includes(jugada.id)
-                        ? "★ Para la charla"
-                        : "☆ Marcar para la charla"}
+                        ? "★ Guardada para la charla · quitar"
+                        : "☆ Guardar para la charla"}
                     </button>
                     {marcadas.length > 0 && (
                       <button
@@ -497,7 +564,7 @@ function Calculo({
                         onClick={copiaCharla}
                         className="rounded-full border border-white/15 px-3 py-1 text-white/70 hover:bg-white/10"
                       >
-                        Copiar las {marcadas.length} marcadas
+                        Copiar las {marcadas.length} guardadas al portapapeles
                       </button>
                     )}
                     <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60">
@@ -611,6 +678,7 @@ function Detalle({
   base,
   partidosBase,
   modo,
+  indice,
   navega,
   marcada = false,
   alternaMarca,
@@ -621,6 +689,7 @@ function Detalle({
   base: Jugada[];
   partidosBase: number;
   modo: Modo;
+  indice: Indice;
   /** Jugada anterior (-1) o siguiente (+1) de la lista (teclas J/K y la cuenta atrás). */
   navega?: (d: number) => void;
   marcada?: boolean;
@@ -912,7 +981,7 @@ function Detalle({
             ? "Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): la jugada se reproduce sobre el campo con el reloj de Opta."
             : ""}
         {grupo &&
-          ` ${puesto > 0 ? `La ${puesto + 1}.ª` : "La mejor"} de ${grupo.total} jugadas de ${corto(jugada.jugador)}${grupo.partidos > 1 ? ` en ${grupo.partidos} partidos` : ""}.`}
+          ` ${puesto > 0 ? `La ${puesto + 1}.ª` : "La mejor"} de ${grupo.total} jugadas de ${jugada.jugador}${grupo.partidos > 1 ? ` en ${grupo.partidos} partidos` : ""}${grupo.total <= TENDENCIA_JUGADAS ? " (pocas: tendencia)" : ""}.`}
       </p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button
@@ -933,7 +1002,7 @@ function Detalle({
         </span>
       </div>
       {gps && <SalaGps jugada={jugada} gps={gps} t={t} salta={salta} />}
-      <Tarjeta jugada={jugada} cuerpo={cuerpo} notas={notas} />
+      <Tarjeta jugada={jugada} cuerpo={cuerpo} notas={notas} rotulo={rotuloPartido(jugada, indice, modo)} modo={modo} />
       <div className="flex flex-wrap items-center gap-2">
         <VideoOpta
           evento={{
@@ -942,7 +1011,7 @@ function Detalle({
             parte: remate ? remate.parte : jugada.parte,
             segundo: remate ? remate.segundo : jugada.segundo,
           }}
-          etiqueta="Abrir en Opta"
+          etiqueta="Abrir la jugada en el vídeo de Opta"
           descripcion={`${jugada.jugador}, ${minutoTexto(jugada.minuto, jugada.parte)} vs ${jugada.rival}`}
         />
       </div>
@@ -951,6 +1020,25 @@ function Detalle({
 }
 
 type Lectura = ReturnType<typeof lecturaEn>;
+
+/*
+| 16/12/2026 (expertos: «5 s» en el vídeo y «≈ 10 s» en la tarjeta parecían dos
+| tiempos): uno solo, con el mismo rótulo en el vídeo y en la tarjeta. En el
+| vídeo corre desde que el balón pasa el medio campo y se para en el área (o
+| en el remate) con la misma cifra que la tarjeta.
+*/
+function etiquetaTiempo(j: Jugada) {
+  if (!j.desde) return "";
+  const hasta = j.desde.hasta === "remate" ? "remate" : "área";
+  return j.desde.desdeMedio ? `Medio campo → ${hasta}` : `Campo rival → ${hasta}`;
+}
+function definicionTiempo(j: Jugada) {
+  if (!j.desde) return "";
+  const hasta = j.desde.hasta === "remate" ? "el remate" : "que el balón entra en el área";
+  return j.desde.desdeMedio
+    ? `segundos desde que el balón pasa el medio campo hasta ${hasta} (reloj de Opta)`
+    : `segundos desde que arranca, ya en campo rival, hasta ${hasta} (reloj de Opta)`;
+}
 
 /** Los contadores que corren con la jugada (encima del vídeo; en el móvil, debajo). */
 function cifrasDe(jugada: Jugada, l: Lectura, t: number) {
@@ -963,7 +1051,7 @@ function cifrasDe(jugada: Jugada, l: Lectura, t: number) {
   ];
   if (jugada.desde)
     cifras.push({
-      k: jugada.desde.desdeMedio ? "Desde medio campo" : "En campo rival",
+      k: etiquetaTiempo(jugada),
       /* A segundos enteros: el reloj de Opta no da décimas (experto de análisis). */
       v: l.reloj ? `${Math.round(l.reloj.s)} s` : "—",
       marca: "≈",
@@ -1532,6 +1620,8 @@ type Notas = {
 };
 
 const pTexto = (p: number | null) => (p == null ? "" : `P${p}`);
+/** Los enlaces de la tarjeta (pieza de tele: colores fijos, igual en día y en noche). */
+const ENLACE_TV = { background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.18)", color: "rgba(255,255,255,.85)" } as const;
 const kmh = (v: number | null) => (v == null ? "—" : `≈ ${Math.round(v)} km/h`);
 
 /*
@@ -1633,7 +1723,7 @@ function Huella({
   const gat = [
     h.gatillo.robo ? `${h.gatillo.robo} tras robo` : "",
     h.gatillo.pase
-      ? `${h.gatillo.pase} de un pase${h.leDa ? ` (${h.leDa.veces} de ${corto(h.leDa.nombre)})` : ""}`
+      ? `${h.gatillo.pase} de un pase${h.leDa ? ` (${h.leDa.veces} de ${h.leDa.nombre})` : ""}`
       : "",
     h.gatillo.propia ? `${h.gatillo.propia} la gana él` : "",
   ].filter(Boolean);
@@ -1665,7 +1755,7 @@ function Huella({
           {frases.join("; ")}
           {gat.length ? ` · ${gat.join(" · ")}` : ""}
           {h.socio
-            ? ` · socio: ${corto(h.socio.nombre)} (${h.socio.veces} de ${n})`
+            ? ` · socio: ${h.socio.nombre} (${h.socio.veces} de ${n})`
             : ""}
         </span>
         <span className="ml-auto shrink-0 text-xs" style={{ color: AMARILLO }}>
@@ -1805,7 +1895,7 @@ function Huella({
               className="text-[11px]"
               style={{ color: "rgba(255,255,255,.5)" }}
             >
-              Muestra corta ({n} jugadas): léelo como tendencia.
+              Muestra corta ({n} jugadas): tendencia, no regla.
             </p>
           )}
         </div>
@@ -1819,13 +1909,18 @@ function Tarjeta({
   jugada,
   cuerpo,
   notas,
+  rotulo,
+  modo,
 }: {
   jugada: Jugada;
   cuerpo: string | null;
   notas: Notas;
+  /** «12/12/2026 · J16 · Real Zaragoza». */
+  rotulo: string;
+  modo: Modo;
 }) {
   const f = jugada.final;
-  const datos: { k: string; v: string; nota: string }[] = [
+  const datos: { k: string; v: string; nota: string; def?: string }[] = [
     {
       k: "Metros ganados",
       v: `${Math.round(jugada.metros)} m`,
@@ -1836,15 +1931,19 @@ function Tarjeta({
       v: kmh(jugada.ritmo),
       nota: pTexto(notas.ritmo),
     },
-    { k: "xT suyo", v: conSigno(jugada.xtSuyo), nota: pTexto(notas.xt) },
+    {
+      k: "Amenaza esperada (xT) suya",
+      v: conSigno(jugada.xtSuyo),
+      nota: pTexto(notas.xt),
+      def: "lo que sube la probabilidad de gol con sus pases y conducciones",
+    },
   ];
   if (jugada.desde)
     datos.push({
-      k: jugada.desde.desdeMedio
-        ? `Del medio campo al ${jugada.desde.hasta}`
-        : `En campo rival hasta el ${jugada.desde.hasta}`,
+      k: etiquetaTiempo(jugada),
       v: `≈ ${jugada.desde.s} s`,
       nota: "",
+      def: definicionTiempo(jugada),
     });
   datos.push({
     k: "Líneas cruzadas por el balón (est.)",
@@ -1893,13 +1992,37 @@ function Tarjeta({
             {jugada.jugador}
           </p>
           <p className="text-xs" style={{ color: "rgba(255,255,255,0.65)" }}>
-            {jugada.equipo} · vs {jugada.rival} ·{" "}
-            {minutoTexto(jugada.minuto, jugada.parte)} ·{" "}
-            {jugada.fecha.split("-").reverse().join("/")} ·{" "}
+            {rotulo} · {minutoTexto(jugada.minuto, jugada.parte)} ·{" "}
             {jugada.gatillo.texto}
             {jugada.socio
               ? ` · ${jugada.socio.como === "remata" ? "remata" : "se la da a"} ${jugada.socio.nombre}`
               : ""}
+          </p>
+          {/* 16/12/2026 (expertos): a un toque, con el jugador y el partido ya elegidos. */}
+          <p className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+            {modo === "nosotros" && (
+              <>
+                <Link href={fichaDe(jugada.jugador)} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`La ficha de ${jugada.jugador} en Individual`}>
+                  Su ficha ›
+                </Link>
+                <Link href={`${fichaDe(jugada.jugador)}&pestana=seguimiento`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`El seguimiento de ${jugada.jugador}`}>
+                  Su seguimiento ›
+                </Link>
+                <Link href={hrefReplica(jugada.partido, jugada.parte, jugada.t0 - 1)} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title="La réplica 2D del partido, en el minuto de la jugada">
+                  Este partido en la Réplica 2D ({minutoTexto(jugada.minuto, jugada.parte)}) ›
+                </Link>
+                {f.remate && f.gol && (
+                  <Link href={`/laboratorio/gol-explicado?partido=${encodeURIComponent(jugada.partido)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV}>
+                    Gol explicado ›
+                  </Link>
+                )}
+              </>
+            )}
+            {modo === "rival" && (
+              <Link href={`/rivals?equipo=${encodeURIComponent(jugada.equipo)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`La ficha del ${jugada.equipo} en Plantillas rivales`}>
+                Ficha del {jugada.equipo} ›
+              </Link>
+            )}
           </p>
         </div>
       </div>
@@ -1934,9 +2057,22 @@ function Tarjeta({
                 </span>
               )}
             </p>
+            {d.def && (
+              <p className="mt-0.5 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.6)" }}>
+                {d.def}
+              </p>
+            )}
           </div>
         ))}
       </div>
+      {/* 16/12/2026 (expertos): contra qué es el percentil, a la vista, y si es poca base, tendencia. */}
+      {(notas.xt != null || notas.metros != null) && (
+        <p className="px-4 pt-2 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.7)" }}>
+          P70 = percentil 70: mejor que el 70 % de las {notas.n} jugadas que entran de los dos equipos en{" "}
+          {notas.partidos === 1 ? `ese partido (${rotulo})` : `esos ${notas.partidos} partidos`}; más es mejor.
+          {notas.n < 30 ? ` Con ${notas.n} jugadas, tendencia.` : ""}
+        </p>
+      )}
       <div
         className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3"
         style={{ borderTop: `3px solid ${AMARILLO}` }}

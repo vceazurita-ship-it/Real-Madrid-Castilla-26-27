@@ -207,25 +207,37 @@ export function enQue(r: Pick<RasgoWyscout, "nombre"> & { columna?: string }): s
 export function jerarquiaDelOnce<T extends { id: string; fuerte?: { percentil: number }; flojo?: { percentil: number } }>(
   jugadores: T[],
 ): Map<string, "peligro" | "explotable"> {
-  const lado = new Map<string, { tipo: "peligro" | "explotable"; fuerza: number }>();
+  const lado = new Map<string, { tipo: "peligro" | "explotable"; fuerza: number; explotable: number }>();
 
   for (const j of jugadores) {
     const p = j.fuerte && j.fuerte.percentil >= UMBRAL_PELIGRO ? j.fuerte.percentil - 50 : -1;
     const e = j.flojo && j.flojo.percentil <= UMBRAL_EXPLOTABLE ? 50 - j.flojo.percentil : -1;
 
     if (p < 0 && e < 0) continue;
-    lado.set(j.id, p >= e ? { tipo: "peligro", fuerza: p } : { tipo: "explotable", fuerza: e });
+    lado.set(j.id, p >= e ? { tipo: "peligro", fuerza: p, explotable: e } : { tipo: "explotable", fuerza: e, explotable: e });
   }
 
   const resultado = new Map<string, "peligro" | "explotable">();
+  const orden = (a: [string, { fuerza: number }], b: [string, { fuerza: number }]) => b[1].fuerza - a[1].fuerza || a[0].localeCompare(b[0]);
 
-  for (const tipo of ["peligro", "explotable"] as const) {
-    [...lado.entries()]
-      .filter(([, v]) => v.tipo === tipo)
-      .sort((a, b) => b[1].fuerza - a[1].fuerza || a[0].localeCompare(b[0]))
-      .slice(0, CUANTOS_POR_LADO)
-      .forEach(([id]) => resultado.set(id, tipo));
-  }
+  [...lado.entries()]
+    .filter(([, v]) => v.tipo === "peligro")
+    .sort(orden)
+    .slice(0, CUANTOS_POR_LADO)
+    .forEach(([id]) => resultado.set(id, "peligro"));
+
+  /*
+  | 16/12/2026 (jueces de fútbol): «El once de un vistazo sólo enseña
+  | peligros». Quien queda fuera de los 3 peligros pero también baja de 2 de
+  | cada 10 en una métrica de su puesto entra como explotable: sigue siendo un
+  | jugador, un veredicto.
+  */
+  [...lado.entries()]
+    .filter(([id, v]) => !resultado.has(id) && v.explotable >= 0)
+    .map(([id, v]): [string, { fuerza: number }] => [id, { fuerza: v.explotable }])
+    .sort(orden)
+    .slice(0, CUANTOS_POR_LADO)
+    .forEach(([id]) => resultado.set(id, "explotable"));
 
   return resultado;
 }

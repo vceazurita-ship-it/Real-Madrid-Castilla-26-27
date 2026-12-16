@@ -123,6 +123,8 @@ import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
 import { normalizePlayerName } from "@/lib/playerImages";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
+import { ConclusionDelRival, type ClaveDelRival } from "@/components/rivals/ConclusionDelRival";
+import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
 import { useDuelosClaveConEstado } from "@/hooks/useDuelosClave";
 import { useRivalPerfilesEstado } from "@/hooks/useRivalPerfiles";
@@ -3745,6 +3747,53 @@ export default function RivalPlayersPage() {
   }, [perfilesRival, selectedTeam, vistazoRival, tablasOpta]);
 
   /*
+  | EL RIVAL EN UNA LÍNEA (16/12/2026, jueces de fútbol, análisis y
+  | marketing): antes del campograma, cómo llega, su arma y dónde hacerle
+  | daño, cada una con su cifra. Los mismos datos que los bloques de abajo:
+  | «Cómo llega» (tabla y racha), «Dónde nos hacen daño» (`useAmenazaDelRival`,
+  | la misma llamada que VistazoRival), «Lo que le hace distinto» (lo flojo,
+  | `fuerteYFlojoDelRival`) y el primer explotable de «El once de un vistazo».
+  */
+  const amenazaDelRival = useAmenazaDelRival(selectedTeam, [], titularesSuyosDuelos);
+  const clavesDelRival = useMemo((): ClaveDelRival[] => {
+    if (!selectedTeam) return [];
+    const claves: ClaveDelRival[] = [];
+    const coma = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+
+    const tabla = vistazoRival?.tabla;
+    const forma = vistazoRival?.forma ?? [];
+    if (tabla) {
+      const ganados = forma.filter((r) => r.resultado === "G").length;
+      claves.push({
+        rotulo: "Cómo llega",
+        texto: `${tabla.puesto}.º con ${tabla.puntos} ${tabla.puntos === 1 ? "punto" : "puntos"}${forma.length >= 3 ? `, ${ganados === 0 ? "ninguna victoria" : `${ganados} ${ganados === 1 ? "victoria" : "victorias"}`} en sus últimos ${forma.length}` : ""}`,
+        ancla: "#como-llega",
+        color: "var(--rmcf-gold-ink, #C8A96B)",
+      });
+    }
+
+    const arma = amenazaDelRival[0];
+    if (arma) {
+      const barra = arma.barras?.[0];
+      const texto =
+        arma.clave === "centros" && barra
+          ? `el centro${arma.jugador ? `, con ${arma.jugador}` : ""}: ${coma(barra.valor)} ${barra.nombre.toLowerCase()} (mediana del grupo ${coma(barra.mediana)})`
+          : arma.dato.replace(/\s*\([^()]*\)\s*$/, "");
+      claves.push({ rotulo: "Su arma", texto, fuente: arma.clave === "xg" ? "Opta, temporada" : "Wyscout, temporada", color: chipInk("#F87171") });
+    }
+
+    const flojo = perfilesRival ? fuerteYFlojoDelRival(selectedTeam, perfilesRival.aspectos ?? [], perfilesRival.equipos ?? 0, tablasOpta).flojo : "";
+    const explotable = resumenDelOnce.flatMap((l) => l.fichas).find((f) => f.veredicto?.tipo === "explotable" && !f.muestraCorta);
+    const partes = [
+      flojo ? `su ${flojo.replace(/^(.)/, (c) => c.toLowerCase())}` : "",
+      explotable?.veredicto ? `${explotable.nombre}, ${explotable.puesto} (${explotable.veredicto.corto ?? explotable.veredicto.porque})` : "",
+    ].filter(Boolean);
+    if (partes.length) claves.push({ rotulo: "Dónde hacerle daño", texto: partes.join(" y "), fuente: "Wyscout", color: chipInk("#34D399") });
+
+    return claves;
+  }, [selectedTeam, vistazoRival, amenazaDelRival, perfilesRival, tablasOpta, resumenDelOnce]);
+
+  /*
   | Bajas y apercibidos (21/10/2026), lo primero que se mira para cerrar el
   | once probable. Lo pidió el experto de fútbol.
   |
@@ -3800,6 +3849,34 @@ export default function RivalPlayersPage() {
   */
   const plantillaDelRival = useMemo(() => players.filter((p) => p.NOMBRE_EQUIPO === selectedTeam), [players, selectedTeam]);
   const carasNuevasDatos = useCarasNuevas(selectedTeam, plantillaDelRival, idDeJugador);
+
+  /*
+  | EL ONCE A MANO, CONTRA LO HABITUAL (16/12/2026, jueces de fútbol): «va
+  | marcado a mano en 3-4-3, pero su sistema más usado es el 4-2-3-1 (7 de 15)
+  | y deja fuera a Víctor García (10 de 12) y a Pascu (12 de 12)». Con el once
+  | entero marcado a mano, se avisa arriba del campograma si el dibujo no es su
+  | más usado (salvo que lo espere el analista tras un cambio de entrenador) o
+  | si se queda fuera alguien titular en 8 de cada 10 de sus últimos partidos
+  | (Opta, la base de «Su once probable · quién juega siempre»), con un toque
+  | al «Once probable sugerido».
+  */
+  const onceAManoContraLoHabitual = (() => {
+    if (pitchTeam !== selectedTeam || onceSugeridoVivo || onceResumen.titulares < ONCE_COMPLETO) return null;
+    const otroDibujo = Boolean(once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && !casaConAnalista);
+    const fijosFuera = carasNuevasDatos.fijos
+      .filter((f) => f.de >= 5 && f.titular / f.de >= 0.8 && !titularesClavesFicha.has(f.clave))
+      .map((f) => {
+        const ficha = plantillaDelRival.find((p) => idDeJugador(p) === f.clave);
+        const nombre = ficha ? conTildes(nombrePropio(String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim())) : f.jugador;
+        return `${nombre} (titular en ${f.titular} de ${f.de})`;
+      });
+    if (!otroDibujo && fijosFuera.length === 0) return null;
+    const partes = [
+      otroDibujo ? `va en ${once.doc.dibujo} y su sistema más usado es el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}` : "",
+      fijosFuera.length ? `deja fuera a ${fijosFuera.length === 1 ? fijosFuera[0] : `${fijosFuera.slice(0, -1).join(", ")} y ${fijosFuera[fijosFuera.length - 1]}`}, en sus últimos partidos según Opta` : "",
+    ].filter(Boolean);
+    return `Once marcado a mano distinto de lo habitual: ${partes.join("; ")}. Revisar.`;
+  })();
   const nuevoDe = useCallback(
     (player: RivalPlayer) => {
       const c = carasNuevasDatos.porFicha.get(idDeJugador(player));
@@ -4703,7 +4780,7 @@ export default function RivalPlayersPage() {
                     | el primero y no es una casualidad del alfabeto.
                     */}
                     {fijo && (
-                      <span className="rounded-full bg-[#C8A96B] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-black">
+                      <span className="rounded-full bg-[#C8A96B] px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-black">
                         Próximo
                       </span>
                     )}
@@ -4816,7 +4893,7 @@ export default function RivalPlayersPage() {
                     }`}
                   >
                     <EquipoConEscudo nombre={team.name} escudo={escudoDe(team.name)} lado={16} />
-                    <span className="rounded-full border border-white/15 px-1.5 text-[11px] tabular-nums text-white/55">J{jornada}</span>
+                    <span className="rounded-full border border-white/15 px-1.5 text-[12px] tabular-nums text-white/55">J{jornada}</span>
                   </button>
                 ))}
               </div>
@@ -4847,7 +4924,8 @@ export default function RivalPlayersPage() {
                   15/12/2026 (jueces, marketing): a la vista sólo «Informe» y «Plan de partido Jnn»;
                   «Sus goles en vídeo», «Cómo le marcan», «Su último partido», Duelos y el resto, en «Más».
                 */
-                principales={["/match-preparation"]}
+                /* 16/12/2026 (jueces): en la Ficha, el Plan va junto a la conclusión del rival (justo debajo), con sus goles, su ABP y Duelos. */
+                principales={view === "plantilla" ? [] : ["/match-preparation"]}
                 todoEnMas
                 accion={
                   <button
@@ -4866,6 +4944,19 @@ export default function RivalPlayersPage() {
 
             {view === "plantilla" && (
               <>
+              {/* EL RIVAL EN UNA LÍNEA — cómo llega, su arma y dónde hacerle daño, con sus enlaces (16/12/2026, jueces). */}
+              {selectedTeam && !loading && (
+                <ConclusionDelRival
+                  className="mt-4"
+                  equipo={selectedTeam}
+                  rivalId={enfrentamientoDe(ordenRivales, selectedTeam)?.id ?? ""}
+                  jornada={(() => {
+                    const partido = enfrentamientoDe(ordenRivales, selectedTeam);
+                    return partido?.jornada && partido.grupo !== JUGADO ? `J${partido.jornada}` : "";
+                  })()}
+                  claves={clavesDelRival}
+                />
+              )}
               {columnasPerdidas.length > 0 && (
                 <div className="mt-6">
                   <ColumnasPerdidas columnas={columnasPerdidas} />
@@ -4929,7 +5020,7 @@ export default function RivalPlayersPage() {
                           type="button"
                           onClick={() => setEtiquetasAbiertas((abierto) => !abierto)}
                           aria-expanded={etiquetasAbiertas}
-                          className="flex shrink-0 items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-[#C8A96B] transition hover:text-white"
+                          className="flex shrink-0 items-center gap-2 text-[12px] uppercase tracking-[0.25em] text-[#C8A96B] transition hover:text-white"
                         >
                           <Tags size={14} />
                           Etiquetas
@@ -4962,7 +5053,7 @@ export default function RivalPlayersPage() {
                           </div>
                         )}
 
-                        <span className="ml-auto shrink-0 text-[11px] text-white/30">
+                        <span className="ml-auto shrink-0 text-[12px] text-white/30">
                           {activeTags.length > 0
                             ? "Se atenúan en el campo los que no las cumplen"
                             : etiquetasAbiertas
@@ -4977,7 +5068,7 @@ export default function RivalPlayersPage() {
                       >
                         {gruposDeFiltro.map((group) => (
                           <div key={group.tone} className="min-w-0">
-                            <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
+                            <span className="mb-1.5 block text-[12px] uppercase tracking-[0.2em] text-white/25">
                               {group.label}
                             </span>
 
@@ -5009,7 +5100,7 @@ export default function RivalPlayersPage() {
                         {activeTags.length > 0 && (
                           <button
                             onClick={() => setActiveTags([])}
-                            className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/50 transition hover:border-white/30 hover:text-white"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[12px] text-white/50 transition hover:border-white/30 hover:text-white"
                           >
                             <X size={11} />
                             Quitar filtro
@@ -5125,7 +5216,7 @@ export default function RivalPlayersPage() {
                                      desaparecía. */
                                   <div className="flex min-w-0 items-center gap-2 border-y border-white/5 bg-[#181F27] px-4 py-1.5">
                                     <span
-                                      className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wider"
+                                      className="shrink-0 rounded px-1.5 py-0.5 text-[12px] font-bold tracking-wider"
                                       style={{
                                         background: `${line.color}26`,
                                         color: chipInk(line.color),
@@ -5134,11 +5225,11 @@ export default function RivalPlayersPage() {
                                       {group.slot.code}
                                     </span>
 
-                                    <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.18em] text-white/40">
+                                    <span className="min-w-0 truncate text-[12px] uppercase tracking-[0.18em] text-white/40">
                                       {group.slot.label}
                                     </span>
 
-                                    <span className="ml-auto shrink-0 text-[11px] text-white/25">
+                                    <span className="ml-auto shrink-0 text-[12px] text-white/25">
                                       {group.players.length}
                                     </span>
                                   </div>
@@ -5203,7 +5294,7 @@ export default function RivalPlayersPage() {
                           </h2>
 
                           {/* 07/12/2026 (jueces): el número junto a la foto es su dorsal; se dice. */}
-                          <span className="min-w-0 text-xs text-white/30">salieron del club · no cuentan · el número, su dorsal</span>
+                          <span className="min-w-0 text-[12px] text-white/55">salieron del club · no cuentan · el número, su dorsal</span>
                         </div>
 
                         <div className="grid min-w-0 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-1">
@@ -5338,6 +5429,28 @@ export default function RivalPlayersPage() {
                           </div>
                         )}
 
+
+                        {/* 16/12/2026 (jueces de fútbol): el once a mano contra lo habitual, arriba del campo y con el sugerido a un toque. */}
+                        {pitchPlayers.length > 0 && onceAManoContraLoHabitual && (
+                          <p role="status" className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-[13px] leading-snug" style={{ borderColor: "color-mix(in srgb, #F59E0B 45%, transparent)", color: chipInk("#F59E0B") }}>
+                            <AlertTriangle size={13} aria-hidden className="shrink-0" />
+                            <span className="min-w-0 flex-1 basis-60">{onceAManoContraLoHabitual}</span>
+                            <button
+                              type="button"
+                              data-export-hide
+                              disabled={sugiriendo || exportando}
+                              onClick={async () => {
+                                if (!(await confirmar("Ya hay un once marcado. ¿Sustituirlo por el que se propone con los últimos onces del rival?"))) return;
+                                void sugerirOnce();
+                              }}
+                              title={`Proponer el once de ${equipoDelOnce} con los últimos onces que ha sacado (se pregunta antes de sustituir el marcado; después se cambia a mano)`}
+                              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-current px-2.5 py-0.5 text-[12px] font-semibold transition hover:bg-amber-400/10 disabled:opacity-50"
+                            >
+                              {sugiriendo ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Wand2 size={12} aria-hidden />}
+                              Once probable sugerido
+                            </button>
+                          </p>
+                        )}
 
                         {/* Un titular por hueco: lo que no cuadra se dice, con el arreglo a un toque. */}
                         {/* Quien juega en un hueco que no es el suyo, dicho como dato (como Duelos con fueraDeSitioEn). */}
@@ -6374,7 +6487,7 @@ export default function RivalPlayersPage() {
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     {slotDelJugador && (
                       <span
-                        className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wider"
+                        className="shrink-0 rounded-md px-2 py-0.5 text-[12px] font-bold tracking-wider"
                         style={{
                           background: `${slotDelJugador.line.color}26`,
                           color: chipInk(slotDelJugador.line.color),
@@ -6392,13 +6505,13 @@ export default function RivalPlayersPage() {
 
                     {editForm["2º POSICIÓN"] &&
                       editForm["2º POSICIÓN"] !== "." && (
-                        <span className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[11px] text-white/40">
+                        <span className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[12px] text-white/40">
                           2ª {editForm["2º POSICIÓN"]}
                         </span>
                       )}
 
                     {editForm.ROL && (
-                      <span className="shrink-0 rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#E4C977]">
+                      <span className="shrink-0 rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2.5 py-0.5 text-[12px] font-semibold text-[#E4C977]">
                         {editForm.ROL}
                       </span>
                     )}
@@ -6417,7 +6530,7 @@ export default function RivalPlayersPage() {
                         key={dato.label}
                         className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5"
                       >
-                        <dt className="text-[9px] uppercase tracking-[0.16em] text-white/35">
+                        <dt className="text-[12px] uppercase tracking-[0.16em] text-white/35">
                           {dato.label}
                         </dt>
 
@@ -6435,7 +6548,7 @@ export default function RivalPlayersPage() {
                 <div className="flex shrink-0 flex-col gap-3 md:w-52">
                   {onceDelJugador && (
                     <div className="rounded-2xl border border-white/10 bg-[#0B0F14] p-3">
-                      <p className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/35">
+                      <p className="mb-2 text-[12px] uppercase tracking-[0.18em] text-white/35">
                         Once probable
                       </p>
 
@@ -6463,7 +6576,7 @@ export default function RivalPlayersPage() {
                               type="button"
                               {...(activo ? {} : { "data-export-hide": "" })}
                               onClick={() => onceDelJugador.marcar(opcion.valor)}
-                              className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                              className={`flex-1 rounded-lg border px-2 py-1.5 text-[12px] font-semibold transition ${
                                 activo
                                   ? ""
                                   : "border-white/10 text-white/40 hover:border-white/30 hover:text-white/70"
@@ -6597,7 +6710,7 @@ export default function RivalPlayersPage() {
                   data-export-hide
                   className="min-w-0 border-b border-white/10 bg-[#0B0F14]/60 p-3 sm:p-4 md:p-6"
                 >
-                  <p className="mb-4 text-[11px] uppercase tracking-[0.2em] text-white/35">
+                  <p className="mb-4 text-[12px] uppercase tracking-[0.2em] text-white/35">
                     Datos del jugador
                   </p>
 
@@ -6940,7 +7053,7 @@ export default function RivalPlayersPage() {
                           Cortes del coding
                         </h4>
 
-                        <p className="text-[11px] text-white/35">
+                        <p className="text-[12px] text-white/35">
                           Lo marcado en los vídeos de este rival
                         </p>
                       </div>
@@ -7146,7 +7259,7 @@ function EtiquetasDialog({
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{nombre}</p>
 
-            <p className="truncate text-[11px] text-white/40">
+            <p className="truncate text-[12px] text-white/40">
               {player.DORSAL ? `${player.DORSAL} · ` : ""}
               {slotEntry?.slot.label || player["POSICIÓN"] || ""}
             </p>
@@ -7174,7 +7287,7 @@ function EtiquetasDialog({
         {/* LO ELEGIDO */}
 
         <div className="min-w-0 overflow-y-auto p-4">
-          <span className="mb-2 block text-[11px] uppercase tracking-[0.2em] text-white/25">
+          <span className="mb-2 block text-[12px] uppercase tracking-[0.2em] text-white/25">
             Puestas
           </span>
 
@@ -7190,13 +7303,13 @@ function EtiquetasDialog({
               ))}
             </div>
           ) : (
-            <p className="text-[11px] text-white/30">
+            <p className="text-[12px] text-white/30">
               Ninguna todavía. Elígelas del catálogo de abajo.
             </p>
           )}
 
           {parsed.extra.length > 0 && (
-            <p className="mt-2 text-[11px] text-white/40">
+            <p className="mt-2 text-[12px] text-white/40">
               Texto libre conservado:{" "}
               <span className="text-white/60">{parsed.extra.join(", ")}</span>
             </p>
@@ -7207,7 +7320,7 @@ function EtiquetasDialog({
           <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
             {catalogo.map((group) => (
               <div key={group.key}>
-                <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
+                <span className="mb-1.5 block text-[12px] uppercase tracking-[0.2em] text-white/25">
                   {group.label}
                 </span>
 
@@ -7236,7 +7349,7 @@ function EtiquetasDialog({
             className="sm:hidden"
           />
 
-          <span className="hidden text-[11px] text-white/30 sm:inline">
+          <span className="hidden text-[12px] text-white/30 sm:inline">
             Se guarda solo.
           </span>
 
@@ -7530,7 +7643,7 @@ function PlayerRow({
         >
           {conTildes(player["NOMBRE DEPORTIVO"] || player.JUGADOR)}
           {conDorsal && player.DORSAL !== "" && player.DORSAL !== undefined && (
-            <span className="ml-1.5 text-[11px] font-normal tabular-nums text-white/55">dorsal {player.DORSAL}</span>
+            <span className="ml-1.5 text-[12px] font-normal tabular-nums text-white/55">dorsal {player.DORSAL}</span>
           )}
         </p>
 
@@ -7544,7 +7657,7 @@ function PlayerRow({
         <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {slotEntry ? (
             <span
-              className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider"
+              className="shrink-0 rounded-md px-1.5 py-0.5 text-[12px] font-bold tracking-wider"
               style={{
                 background: `${slotEntry.line.color}26`,
                 color: chipInk(slotEntry.line.color),
@@ -7554,7 +7667,7 @@ function PlayerRow({
             </span>
           ) : (
             player["POSICIÓN"] && (
-              <span className="min-w-0 shrink truncate text-[11px] text-white/45">
+              <span className="min-w-0 shrink truncate text-[12px] text-white/45">
                 {player["POSICIÓN"]}
               </span>
             )
@@ -7563,7 +7676,7 @@ function PlayerRow({
           {secondSlot && (
             <span
               title={player["2º POSICIÓN"]}
-              className="shrink-0 rounded-md border border-white/10 px-1 py-0.5 text-[11px] text-white/50"
+              className="shrink-0 rounded-md border border-white/10 px-1 py-0.5 text-[12px] text-white/50"
             >
               2ª {secondSlot.slot.code}
             </span>
@@ -7575,7 +7688,7 @@ function PlayerRow({
           {temporada && temporada.minutos > 0 && (
             <span
               /* Dos líneas antes que «810′ · titular…» cortado (07/11/2026, jueces). */
-              className="min-w-0 break-words text-[11px] tabular-nums text-white/55"
+              className="min-w-0 break-words text-[12px] tabular-nums text-white/55"
               title={`${temporada.temporada}:${temporada.partidos} partidos, titular en ${temporada.titular}, ${temporada.minutos} minutos (BeSoccer)`}
             >
               <span className="font-semibold text-white/75">{temporada.minutos.toLocaleString("es-ES")}′</span>
@@ -7596,7 +7709,7 @@ function PlayerRow({
               }}
               title="Poner etiquetas a este jugador"
               aria-label="Poner etiquetas a este jugador"
-              className="ml-auto flex shrink-0 items-center rounded-full border border-dashed border-white/15 px-1.5 py-0.5 text-[11px] text-white/35 opacity-40 transition hover:border-[#C8A96B] hover:text-[#C8A96B] focus-visible:opacity-100 group-hover:opacity-100"
+              className="ml-auto flex shrink-0 items-center rounded-full border border-dashed border-white/15 px-1.5 py-0.5 text-[12px] text-white/35 opacity-40 transition hover:border-[#C8A96B] hover:text-[#C8A96B] focus-visible:opacity-100 group-hover:opacity-100"
             >
               <Plus size={9} className="shrink-0" />
             </button>
@@ -7604,7 +7717,7 @@ function PlayerRow({
         </div>
 
         {showTeam && (
-          <p className="mt-0.5 min-w-0 truncate text-[11px] text-white/30">
+          <p className="mt-0.5 min-w-0 truncate text-[12px] text-white/30">
             {player.NOMBRE_EQUIPO}
           </p>
         )}
@@ -7627,7 +7740,7 @@ function PlayerRow({
                 <span
                   key={tag.key}
                   title={`${tag.label}${baseEtiquetas ? ` · ${baseEtiquetas}` : ""}`}
-                  className="flex min-w-0 max-w-[50%] shrink items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium"
+                  className="flex min-w-0 max-w-[50%] shrink items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[12px] font-medium"
                   style={{
                     background: `${tag.color}1F`,
                     color: chipInk(tag.color),
@@ -7642,7 +7755,7 @@ function PlayerRow({
             {tags.length > 2 && (
               <span
                 title={tags.slice(2).map((tag) => tag.label).join(" · ")}
-                className="shrink-0 rounded-full border border-white/15 px-1.5 py-0.5 text-[11px] font-semibold text-white/60"
+                className="shrink-0 rounded-full border border-white/15 px-1.5 py-0.5 text-[12px] font-semibold text-white/60"
               >
                 +{tags.length - 2}
               </span>
@@ -7651,7 +7764,7 @@ function PlayerRow({
             {baseEtiquetas && (
               <span
                 title="Sobre cuántos partidos suyos de esta temporada se han puesto las etiquetas (BeSoccer)"
-                className="shrink-0 whitespace-nowrap text-[11px] text-white/45"
+                className="shrink-0 whitespace-nowrap text-[12px] text-white/45"
               >
                 {baseEtiquetas}
               </span>
@@ -7669,7 +7782,7 @@ function PlayerRow({
                 }}
                 title="Añadir o quitar etiquetas"
                 aria-label="Añadir o quitar etiquetas"
-                className="flex items-center gap-1 rounded-full border border-dashed border-white/15 px-1.5 py-0.5 text-[11px] text-white/35 transition hover:border-[#C8A96B] hover:text-[#C8A96B]"
+                className="flex items-center gap-1 rounded-full border border-dashed border-white/15 px-1.5 py-0.5 text-[12px] text-white/35 transition hover:border-[#C8A96B] hover:text-[#C8A96B]"
               >
                 <Plus size={9} className="shrink-0" />
               </button>
@@ -7682,7 +7795,7 @@ function PlayerRow({
 
       {player.ROL && (
         <div className="hidden min-w-0 shrink-0 text-right 2xl:block">
-          <p className="text-[11px] uppercase tracking-wider text-white/30">
+          <p className="text-[12px] uppercase tracking-wider text-white/30">
             Rol
           </p>
 
@@ -7711,7 +7824,7 @@ function PlayerRow({
           aria-label={`Once probable de ${
             player["NOMBRE DEPORTIVO"] || player.JUGADOR
           }: ${onceEstado ? ONCE_ETIQUETA[onceEstado] : "sin marcar"}`}
-          className={`flex h-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition ${onceEstado === "titular" || onceEstado === "duda" ? "px-2" : "w-7"}`}
+          className={`flex h-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-bold transition ${onceEstado === "titular" || onceEstado === "duda" ? "px-2" : "w-7"}`}
           style={
             onceColor
               ? {
@@ -8843,7 +8956,7 @@ function TagChip({
   const Icon = tag.icon;
 
   const className = `flex shrink-0 items-center gap-1.5 rounded-full border transition ${
-    size === "sm" ? "px-1.5 py-0.5 text-[9px]" : "px-2.5 py-1 text-[11px]"
+    size === "sm" ? "px-1.5 py-0.5 text-[12px]" : "px-2.5 py-1 text-[12px]"
   } ${
     active
       ? ""
@@ -8966,7 +9079,7 @@ function TagPicker({
   if (compacto) {
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/10 bg-[#0B0F14] px-3 py-2">
-        <span className="flex shrink-0 items-center gap-2 text-[11px] uppercase tracking-wider text-white/40">
+        <span className="flex shrink-0 items-center gap-2 text-[12px] uppercase tracking-wider text-white/40">
           <Tags size={13} className="text-[#C8A96B]" />
           Etiquetas
         </span>
@@ -8985,7 +9098,7 @@ function TagPicker({
             ))}
           </span>
         ) : (
-          <span className="flex-1 text-[11px] text-white/30">
+          <span className="flex-1 text-[12px] text-white/30">
             Sin etiquetas.
           </span>
         )}
@@ -8994,7 +9107,7 @@ function TagPicker({
           type="button"
           data-export-hide
           onClick={() => setEditando((abierto) => !abierto)}
-          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition ${
             editando
               ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]"
               : "border-white/15 text-white/55 hover:border-[#C8A96B] hover:text-white"
@@ -9013,7 +9126,7 @@ function TagPicker({
           >
             {catalogo.map((group) => (
               <div key={group.key}>
-                <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
+                <span className="mb-1.5 block text-[12px] uppercase tracking-[0.2em] text-white/25">
                   {group.label}
                 </span>
 
@@ -9031,7 +9144,7 @@ function TagPicker({
             ))}
 
             <label className="block pt-1">
-              <span className="mb-2 block text-[11px] uppercase tracking-wider text-white/30">
+              <span className="mb-2 block text-[12px] uppercase tracking-wider text-white/30">
                 Texto que se guarda
               </span>
 
@@ -9046,7 +9159,7 @@ function TagPicker({
         )}
 
         {parsed.extra.length > 0 && (
-          <p className="w-full text-[11px] text-white/40">
+          <p className="w-full text-[12px] text-white/40">
             Texto libre conservado:{" "}
             <span className="text-white/60">{parsed.extra.join(", ")}</span>
           </p>
@@ -9063,7 +9176,7 @@ function TagPicker({
           Etiquetas
 
           {parsed.tags.length > 0 && (
-            <span className="rounded-full bg-white/[0.06] px-1.5 text-[11px] text-white/40">
+            <span className="rounded-full bg-white/[0.06] px-1.5 text-[12px] text-white/40">
               {parsed.tags.length}
             </span>
           )}
@@ -9073,7 +9186,7 @@ function TagPicker({
           type="button"
           data-export-hide
           onClick={() => setEditando((abierto) => !abierto)}
-          className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${
+          className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition ${
             editando
               ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]"
               : "border-white/15 text-white/55 hover:border-[#C8A96B] hover:text-white"
@@ -9090,7 +9203,7 @@ function TagPicker({
         <div className="space-y-2.5">
           {elegidasPorGrupo.map((group) => (
             <div key={group.tone}>
-              <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
+              <span className="mb-1.5 block text-[12px] uppercase tracking-[0.2em] text-white/25">
                 {group.label}
               </span>
 
@@ -9114,7 +9227,7 @@ function TagPicker({
           ))}
         </div>
       ) : (
-        <p className="text-[11px] text-white/30">
+        <p className="text-[12px] text-white/30">
           Sin etiquetas.{" "}
           {!editando && "Pulsa «Editar» para elegirlas del catálogo."}
         </p>
@@ -9129,7 +9242,7 @@ function TagPicker({
         >
           {catalogo.map((group) => (
             <div key={group.key}>
-              <span className="mb-1.5 block text-[11px] uppercase tracking-[0.2em] text-white/25">
+              <span className="mb-1.5 block text-[12px] uppercase tracking-[0.2em] text-white/25">
                 {group.label}
               </span>
 
@@ -9147,7 +9260,7 @@ function TagPicker({
           ))}
 
           <label className="block pt-1">
-            <span className="mb-2 block text-[11px] uppercase tracking-wider text-white/30">
+            <span className="mb-2 block text-[12px] uppercase tracking-wider text-white/30">
               Texto que se guarda
             </span>
 
@@ -9162,7 +9275,7 @@ function TagPicker({
       )}
 
       {parsed.extra.length > 0 && (
-        <p className="mt-3 text-[11px] text-white/40">
+        <p className="mt-3 text-[12px] text-white/40">
           Texto libre conservado:{" "}
           <span className="text-white/60">{parsed.extra.join(", ")}</span>
         </p>
@@ -9274,9 +9387,10 @@ function cardMetrics(avatar: number, compact: boolean) {
     ? Math.max(9, Math.min(14, Math.round(avatar * 0.32)))
     : Math.max(11, Math.min(19, Math.round(avatar * 0.32)));
 
+  /* 16/12/2026 (jueces de análisis y marketing): en el escritorio el nombre no baja de 12 px (antes, 9 con fotos pequeñas). */
   const nameFont = compact
     ? Math.max(8, Math.min(11, Math.round(avatar * 0.21)))
-    : Math.max(9, Math.min(12, Math.round(avatar * 0.21)));
+    : Math.max(12, Math.min(13, Math.round(avatar * 0.21)));
 
   return { badge, nameFont };
 }
@@ -10481,7 +10595,9 @@ function TacticalPitch({
               const enDos = false;
               const cuerpo = enDos
                 ? Math.max(8, cuerpoQueCabe(texto.slice(0, Math.ceil(texto.length / 2) + 1), nameWidth, nameFont, 8))
-                : cuerpoQueCabe(texto, nameWidth, nameFont, compact ? 8 : 12);
+                : compact
+                  ? cuerpoQueCabe(texto, nameWidth, nameFont, 8)
+                  : /* 16/12/2026 (jueces): 12 px como mínimo en el escritorio; el nombre ya llega acortado al apellido si no cabe. */ Math.max(12, cuerpoQueCabe(texto, nameWidth, nameFont, 12));
 
               return (
                 <span

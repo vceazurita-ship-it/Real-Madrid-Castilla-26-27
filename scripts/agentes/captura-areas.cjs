@@ -63,7 +63,7 @@ const GRUPOS = {
   /* Ronda 21 (17/11/2026): las cinco pantallas a +1 (portada, plantillas, scout individual, data y apuestas). */
   cinco: ["/", "/rivals", "/scout-rival-individual", "/data-analisis", "/laboratorio/apuestas"],
   /* 03/12/2026: Condicional (GPS por momentos), a +1. */
-  condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=acciones", "/condicional?vista=secuencias", "/condicional?vista=metodo"],
+  condicional: ["/condicional", "/condicional?vista=jugador", "/condicional?vista=comparar", "/condicional?vista=partidos", "/condicional?vista=acciones", "/condicional?vista=secuencias", "/condicional?vista=post", "/condicional?vista=metodo"],
   /* 04/12/2026: revisión de lo hecho ayer y hoy (buscador, acciones del condicional, estructura en la sala y en el scout del rival), a +0,5. */
   hoy: ["/buscador", "/condicional?vista=acciones", "/directo", "/scout-rival-collective"],
   /* 07/12/2026: lo hecho el 06 y el 07/12 (tramo de minutos, posesión, informe de ABP, Comparar del Condicional; quiniela, directo, rivales, ficha y valoraciones sin BeSoccer). */

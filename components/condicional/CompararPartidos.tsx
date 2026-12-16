@@ -27,14 +27,14 @@
 | partido pesa lo mismo). Con menos de 3 partidos en un grupo, «tendencia».
 */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
-import { hrefVista } from "@/components/condicional/utiles";
+import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { fmt as fmtLib, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
-import type { ResumenComparativa } from "@/lib/condicional-partidos";
+import { FC_MIN_JUGADORES, FC_VALIDA, type ResumenComparativa } from "@/lib/condicional-partidos";
 
 const fmt = (n: number | null | undefined, dec = 0) => (n == null || !Number.isFinite(n) ? "—" : fmtLib(n, dec));
 const ORO = "#C8A96B";
@@ -62,8 +62,10 @@ type Metrica = {
   /** "mas": más es mejor · "menos": menos es mejor · null: depende del partido (no se colorea como bueno o malo). */
   sentido: "mas" | "menos" | null;
   val: (x: Partido) => number | null;
-  /** Va en la tabla (las demás, sólo en el gráfico y en el cara a cara). */
+  /** Va en la pestaña «Las de siempre» de la tabla (las demás, en su pestaña de grupo). */
   tabla?: boolean;
+  /** La base que acompaña a la cifra (16/12/2026, jueces): «52 en 53′», «9 de 14 con banda». */
+  base?: (x: Partido) => string | null;
 };
 const pctDe = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? Math.round((a / b) * 100) : null);
 const sinCon = (c: ResumenComparativa) => {
@@ -71,13 +73,23 @@ const sinCon = (c: ResumenComparativa) => {
   const k = c.momentos.conBalon?.mMin;
   return s != null && k ? Math.round(((s - k) / k) * 100) : null;
 };
+/*
+| ACCIONES POR 10′ DE BALÓN EN JUEGO (16/12/2026, jueces: «comparar totales de
+| partidos con distinto tiempo de juego engaña»). La cifra es por 10′ de balón en
+| juego (equipo.enJuegoMin); el total va de apoyo («52 en 53′»).
+*/
+const por10 = (n: number | null | undefined, x: Partido) => (n == null || !x.c.enJuegoMin ? null : (n / x.c.enJuegoMin) * 10);
+const baseAcc = (n: number | null | undefined, x: Partido) => (n == null || !x.c.enJuegoMin ? null : `${fmt(n)} en ${fmt(x.c.enJuegoMin)}′`);
+/* FC media: sólo con FC_MIN_JUGADORES o más pulsómetros válidos (lib/condicional-partidos.ts, v2). */
+const fcValida = (x: Partido) => (x.c.catapult?.fcMedia != null && (x.c.catapult.nFcValida ?? 0) >= FC_MIN_JUGADORES ? x.c.catapult.fcMedia : null);
 const caida2 = (c: ResumenComparativa) => (c.partes[1] && c.partes[2] && c.partes[1].mMin ? Math.round(((c.partes[2].mMin - c.partes[1].mMin) / c.partes[1].mMin) * 100) : null);
 
 const METRICAS: Metrica[] = [
   { k: "mMin", t: "Metros/min", largo: "Metros por minuto y jugador de campo", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.mMin, tabla: true },
-  { k: "hsrMin", t: "HSR/min", largo: "HSR: metros por minuto a más de 19,8 km/h", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hsrMin, tabla: true },
-  { k: "hmldMin", t: "HMLD/min", largo: "HMLD: metros por minuto con potencia metabólica de más de 25,5 W/kg", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hmldMin, tabla: true },
-  { k: "explMin", t: "Explosiva/min", largo: "Distancia explosiva: HMLD por debajo de 19,8 km/h (arrancar, cambiar de ritmo)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.explMin },
+  /* Siglas con su nombre en castellano (16/12/2026, jueces). */
+  { k: "hsrMin", t: "Carrera rápida (HSR)", largo: "Carrera rápida (HSR): metros por minuto a más de 19,8 km/h", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hsrMin, tabla: true },
+  { k: "hmldMin", t: "Carga alta (HMLD)", largo: "Carga alta (HMLD): metros por minuto con potencia metabólica de más de 25,5 W/kg (correr rápido, acelerar o frenar fuerte)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hmldMin, tabla: true },
+  { k: "explMin", t: "Explosiva/min", largo: "Distancia explosiva: carga alta (HMLD) por debajo de 19,8 km/h (arrancar, cambiar de ritmo)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.explMin },
   { k: "sprints90", t: "Sprints/90′", largo: "Sprints (más de 25,2 km/h 1 s o más) por jugador cada 90′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.sprints90, tabla: true },
   { k: "accdec", t: "Acel.+fren./10′", largo: "Aceleraciones y frenadas de más de 3 m/s² por jugador cada 10′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.acc10 + x.c.dec10, tabla: true },
   { k: "pico5", t: "Pico 5′", largo: "Los 5 minutos de más ritmo del equipo (m/min por jugador)", u: "m/min", dec: 0, grupo: "Ritmo", sentido: null, val: (x) => x.c.pico5?.mMin ?? null, tabla: true },
@@ -97,25 +109,39 @@ const METRICAS: Metrica[] = [
   { k: "transOf", t: "Tras robar", largo: "Metros por minuto en los 10 s tras robar", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.transOf?.mMin ?? null },
   { k: "ataqueOrg", t: "Ataque organizado", largo: "Metros por minuto en ataque organizado", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.ataqueOrg?.mMin ?? null },
   { k: "defensaOrg", t: "Defensa organizada", largo: "Metros por minuto en defensa organizada", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.defensaOrg?.mMin ?? null },
-  { k: "dosEncima", t: "2+ encima", largo: "Pérdidas con 2 o más de los nuestros encima en 5 s", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.dosEncima, x.c.tp?.perdidas), tabla: true },
-  { k: "robo8", t: "Robo en 8 s", largo: "Pérdidas que recuperamos en 8 s o menos", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.robo8, x.c.tp?.perdidas), tabla: true },
-  { k: "R", t: "Rupturas", largo: "Carreras a más de 19,8 km/h hacia delante, a la espalda", u: "", dec: 0, grupo: "Acciones", sentido: null, val: (x) => x.c.acciones?.R ?? null, tabla: true },
-  { k: "Rok", t: "Rupturas con pase", largo: "Rupturas en las que le buscan o recibe", u: "", dec: 0, grupo: "Acciones", sentido: "mas", val: (x) => x.c.acciones?.Rok ?? null },
-  { k: "P", t: "Repliegues", largo: "Carreras a más de 19,8 km/h hacia nuestra portería sin balón", u: "", dec: 0, grupo: "Acciones", sentido: null, val: (x) => x.c.acciones?.P ?? null, tabla: true },
-  { k: "Q", t: "Presiones", largo: "Carreras a más de 19,8 km/h hacia el que tiene el balón", u: "", dec: 0, grupo: "Acciones", sentido: null, val: (x) => x.c.acciones?.Q ?? null },
-  { k: "C", t: "Conducciones", largo: "Carreras a más de 19,8 km/h con el balón", u: "", dec: 0, grupo: "Acciones", sentido: null, val: (x) => x.c.acciones?.C ?? null },
-  { k: "area", t: "Llegadas al área", largo: "Carreras a alta intensidad que acaban en el área rival", u: "", dec: 0, grupo: "Acciones", sentido: "mas", val: (x) => x.c.acciones?.area ?? null },
+  { k: "dosEncima", t: "2+ encima", largo: "Pérdidas con 2 o más de los nuestros encima en 5 s", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.dosEncima, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.dosEncima} de ${x.c.tp.perdidas}` : null) },
+  { k: "robo8", t: "Robo en 8 s", largo: "Pérdidas que recuperamos en 8 s o menos", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.robo8, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.robo8} de ${x.c.tp.perdidas}` : null) },
+  { k: "R", t: "Rupturas por 10′", largo: "Rupturas por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia delante, a la espalda", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.R, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.R, x) },
+  { k: "Rok", t: "Rupturas con pase por 10′", largo: "Rupturas en las que le buscan o recibe, por cada 10′ de balón en juego", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.Rok, x), base: (x) => baseAcc(x.c.acciones?.Rok, x) },
+  { k: "P", t: "Repliegues por 10′", largo: "Repliegues por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia nuestra portería sin balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.P, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.P, x) },
+  { k: "Q", t: "Presiones por 10′", largo: "Presiones por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia el que tiene el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.Q, x), base: (x) => baseAcc(x.c.acciones?.Q, x) },
+  { k: "C", t: "Conducciones por 10′", largo: "Conducciones por cada 10′ de balón en juego: carreras a más de 19,8 km/h con el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.C, x), base: (x) => baseAcc(x.c.acciones?.C, x) },
+  { k: "area", t: "Llegadas al área por 10′", largo: "Llegadas al área por cada 10′ de balón en juego: carreras a alta intensidad que acaban en el área rival", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.area, x), base: (x) => baseAcc(x.c.acciones?.area, x) },
   { k: "catM", t: "Metros/min (Catapult)", largo: "Distancia oficial de Catapult por minuto y jugador de campo (Excel de los preparadores)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.mMin ?? null },
   { k: "catPl", t: "Player Load/min", largo: "Player Load oficial de Catapult por minuto y jugador", u: "", dec: 2, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.plMin ?? null, tabla: true },
   { k: "cat21", t: "Más de 21 km/h", largo: "Metros por minuto a más de 21 km/h (zonas de Catapult)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.hsr21Min ?? null },
   { k: "catAcc", t: "Acel.+fren. >3 (Catapult)", largo: "Aceleraciones y frenadas de más de 3 m/s² cada 10′ por jugador (Catapult)", u: "", dec: 1, grupo: "Catapult", sentido: null, val: (x) => (x.c.catapult ? x.c.catapult.acc10 + x.c.catapult.dec10 : null) },
-  { k: "catFc", t: "FC media", largo: "Frecuencia cardiaca media (Catapult), ponderada por minutos", u: "lpm", dec: 0, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.fcMedia ?? null },
-  { k: "xg", t: "xG", largo: "Goles esperados a favor (Opta)", u: "", dec: 2, grupo: "Opta", sentido: "mas", val: (x) => x.c.opta?.xg ?? null, tabla: true },
-  { k: "xga", t: "xG en contra", largo: "Goles esperados en contra (Opta)", u: "", dec: 2, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.xga ?? null, tabla: true },
-  { k: "ppda", t: "PPDA", largo: "Pases que deja dar el rival por cada acción defensiva nuestra (Opta; menos = presión más alta)", u: "", dec: 1, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.ppda ?? null },
+  {
+    k: "catFc",
+    t: "Frecuencia cardiaca media (FC)",
+    largo: `Frecuencia cardiaca media (Catapult), ponderada por minutos, de los jugadores de campo con pulsómetro válido (${FC_VALIDA} lpm o más); sólo con ${FC_MIN_JUGADORES} o más`,
+    u: "lpm",
+    dec: 0,
+    grupo: "Catapult",
+    sentido: null,
+    val: fcValida,
+    base: (x) => (fcValida(x) != null && x.c.catapult ? `${x.c.catapult.nFcValida} de ${x.c.catapult.n} con banda` : null),
+  },
+  { k: "xg", t: "Goles esperados (xG)", largo: "Goles esperados a favor (xG, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "mas", val: (x) => x.c.opta?.xg ?? null, tabla: true },
+  { k: "xga", t: "Goles esperados en contra (xG)", largo: "Goles esperados en contra (xG del rival, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.xga ?? null, tabla: true },
+  { k: "ppda", t: "Pases por acción defensiva (PPDA)", largo: "PPDA: pases que deja dar el rival por cada acción defensiva nuestra (Opta; menos = presión más alta)", u: "", dec: 1, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.ppda ?? null },
 ];
 const GRUPOS: Grupo[] = ["Ritmo", "Partes", "El juego", "Momentos", "Presión", "Acciones", "Catapult", "Opta"];
 const met = (k: string) => METRICAS.find((m) => m.k === k)!;
+/* «Goles esperados (xG)» → «goles esperados (xG)»: sólo la primera letra, nunca las siglas (16/12/2026, jueces: «xg»). */
+const enFrase = (t: string) => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/* Una métrica con dato en al menos dos partidos (la que no lo tiene no se ofrece). */
+const conDato = (m: Metrica, xs: Partido[]) => xs.filter((x) => m.val(x) != null).length >= 2;
 const conU = (m: Metrica, v: number | null) => (v == null ? "—" : `${m.k === "caida2" || m.k === "caida15" || m.k === "sinCon" ? (v > 0 ? "+" : "") : ""}${fmt(v, m.dec)}${m.u === "%" ? " %" : m.u === "′" ? "′" : m.u ? ` ${m.u}` : ""}`);
 
 /* ------------------------------------------------------------------ */
@@ -135,6 +161,30 @@ const media = (xs: (number | null)[]) => {
   const v = xs.filter((x): x is number => x != null && Number.isFinite(x));
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
+
+/*
+| LO QUE COMPLETA CADA PARTIDO (16/12/2026, jueces: «enlace en cada fila y cada
+| tarjeta, con la jornada ya elegida»). Sólo rutas que leen el partido de la
+| dirección: el Condicional (?partido=, ?vista=) y la Réplica (?partido=, la lee
+| components/laboratorio/ReplicaPartido.tsx). El «Gol explicado» no lee ningún
+| parámetro (se elige dentro), así que no se enlaza desde aquí.
+*/
+const enlacesDe = (f: FilaIndice) => [
+  { href: hrefVista(f.partido, { vista: "equipo" }), t: "Abrir", largo: "Abrir el partido en el Condicional" },
+  { href: hrefVista(f.partido, { vista: "post" }), t: "Post", largo: "Post partido (diapositivas de equipo y jugador)" },
+  { href: `/laboratorio/replica?partido=${encodeURIComponent(f.partido)}`, t: "Réplica 2D", largo: "Réplica en 2D con el vídeo al lado" },
+];
+function EnlacesPartido({ f, className = "" }: { f: FilaIndice; className?: string }) {
+  return (
+    <span className={`flex flex-wrap gap-1 ${className}`}>
+      {enlacesDe(f).map((e) => (
+        <Link key={e.t} href={e.href} title={`${e.largo} · ${etiqueta(f)}`} className="inline-flex min-h-[28px] items-center whitespace-nowrap rounded-md border border-white/10 px-1.5 text-[11px] text-[#C8A96B] hover:border-[#C8A96B]/50 hover:bg-white/[0.05]">
+          {e.t} ›
+        </Link>
+      ))}
+    </span>
+  );
+}
 
 type Filtro = "todos" | "casa" | "fuera" | "G" | "E" | "P" | "ult5";
 const FILTROS: { k: Filtro; t: string }[] = [
@@ -174,6 +224,8 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
     else setElegidos(cara.length >= 4 ? [...cara.slice(1), id] : [...cara, id]);
   };
   const faltan = todos.length - partidos.length;
+  /* «Qué se mira», compartido por el gráfico y la tabla del móvil (sus tarjetas lo enseñan primero). */
+  const [k, setK] = useState("mMin");
 
   if (partidos.length < 2)
     return (
@@ -205,15 +257,19 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
                 onClick={() => setFiltro(o.k)}
                 className={`min-h-[34px] rounded-full border px-3 text-xs font-medium disabled:opacity-40 ${filtro === o.k ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
               >
-                {o.t} <span className="tabular-nums text-white/45">{n}</span>
+                {/* 16/12/2026 (jueces: «Últimos 5 5»): el número, aparte en su pastilla. */}
+                {o.t}
+                <span className="ml-1.5 inline-block rounded-full bg-white/10 px-1.5 text-[10px] tabular-nums text-white/60" aria-label={`${n} partidos`}>
+                  {n}
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <Evolucion partidos={vistos} todos={partidos} abierto={p.partido} />
-      <Tabla partidos={vistos} abierto={p.partido} cara={cara} alterna={alterna} />
+      <Evolucion partidos={vistos} todos={partidos} indice={todos} abierto={p.partido} k={k} setK={setK} />
+      <Tabla partidos={vistos} abierto={p.partido} cara={cara} alterna={alterna} k={k} />
       <CaraACara partidos={partidos} cara={cara} alterna={alterna} />
       <PorGrupos partidos={partidos} />
       <details className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-white/65">
@@ -224,6 +280,8 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
           <li>La media de la temporada es la media de los partidos (cada partido pesa lo mismo). ▲/▼ en la tabla: la cifra se separa de la media de los partidos que se ven más de un {UMBRAL_MARCA} %. Verde o naranja sólo donde más es claramente mejor o peor (pérdidas, presión tras pérdida, xG…); en ritmo, más no es mejor: depende del partido.</li>
           <li>Pico 5′: la ventana de 5 minutos seguidos de más metros por minuto del equipo. «2.ª frente a 1.ª» y «Últimos 15′»: cuánto cambia el ritmo (negativo = se cae).</li>
           <li>Catapult: las cifras oficiales del Excel por partes de los preparadores (su tiempo en el campo); más de 21 km/h es su zona, no nuestro HSR (19,8). Opta: xG, xG en contra y PPDA de su directo.</li>
+          <li>Rupturas, repliegues, presiones, conducciones y llegadas al área, por cada 10′ de balón en juego (un partido con más balón parado no cuenta menos); el total del partido, al lado («52 en 53′»).</li>
+          <li>Frecuencia cardiaca media (FC): sólo los jugadores de campo con pulsómetro válido, media del partido de {FC_VALIDA} lpm o más (por debajo, la banda perdió el contacto y Catapult promedia con esos huecos), y sólo si son {FC_MIN_JUGADORES} o más; al lado, cuántos («9 de 14 con banda»).</li>
           <li>Con menos de {MIN_GRUPO} partidos en un grupo (por ejemplo, empatados), su media es tendencia y se atenúa.</li>
         </ul>
       </details>
@@ -235,14 +293,14 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
 /*  1. LA TEMPORADA, JORNADA A JORNADA                                 */
 /* ------------------------------------------------------------------ */
 
-function ElegirMetrica({ valor, onCambia, solo }: { valor: string; onCambia: (k: string) => void; solo?: (m: Metrica) => boolean }) {
+function ElegirMetrica({ valor, onCambia, partidos }: { valor: string; onCambia: (k: string) => void; partidos: Partido[] }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs text-white/55">
       Qué se mira
       <select value={valor} onChange={(e) => onCambia(e.target.value)} className="min-h-[40px] w-full min-w-0 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white sm:w-72">
-        {GRUPOS.map((g) => (
+        {GRUPOS.filter((g) => METRICAS.some((m) => m.grupo === g && (m.k === valor || conDato(m, partidos)))).map((g) => (
           <optgroup key={g} label={g}>
-            {METRICAS.filter((m) => m.grupo === g && (!solo || solo(m))).map((m) => (
+            {METRICAS.filter((m) => m.grupo === g && (m.k === valor || conDato(m, partidos))).map((m) => (
               <option key={m.k} value={m.k}>
                 {m.t}
               </option>
@@ -254,8 +312,7 @@ function ElegirMetrica({ valor, onCambia, solo }: { valor: string; onCambia: (k:
   );
 }
 
-function Evolucion({ partidos, todos, abierto }: { partidos: Partido[]; todos: Partido[]; abierto: string }) {
-  const [k, setK] = useState("mMin");
+function Evolucion({ partidos, todos, indice, abierto, k, setK }: { partidos: Partido[]; todos: Partido[]; indice: FilaIndice[]; abierto: string; k: string; setK: (k: string) => void }) {
   const [sobre, setSobre] = useState<string | null>(null);
   const m = met(k);
   const puntos = partidos.map((x) => ({ x, v: m.val(x) })).filter((q): q is { x: Partido; v: number } => q.v != null);
@@ -295,6 +352,10 @@ function Evolucion({ partidos, todos, abierto }: { partidos: Partido[]; todos: P
   const ab = puntos.find((q) => q.x.f.partido === abierto);
   const puesto = ab ? orden.indexOf(ab) + 1 : null;
   const hover = puntos.find((q) => q.x.f.partido === sobre);
+  /* Las jornadas que faltan entre la primera y la última con GPS (no están en el índice): sólo si las hay. */
+  const enIndice = new Set(indice.map((f) => f.jornada).filter((j): j is number => j != null));
+  const sinGps = Number.isFinite(jMin) && Number.isFinite(jMax) ? Array.from({ length: jMax - jMin + 1 }, (_, i) => jMin + i).filter((j) => !enIndice.has(j)) : [];
+  const difMedia = ab && med != null && med !== 0 ? ((ab.v - med) / Math.abs(med)) * 100 : null;
 
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-evolucion">
@@ -305,8 +366,28 @@ function Evolucion({ partidos, todos, abierto }: { partidos: Partido[]; todos: P
           </h3>
           <p className="mt-0.5 text-xs text-white/55">{m.largo}. Cada punto, un partido, del color de su resultado; la raya, la media.</p>
         </div>
-        <ElegirMetrica valor={k} onCambia={setK} />
+        <ElegirMetrica valor={k} onCambia={setK} partidos={todos} />
       </div>
+      {/* 16/12/2026 (jueces): la conclusión del partido abierto, como titular encima del gráfico. */}
+      {puntos.length >= 2 && (
+        <p className="mt-3 text-lg font-bold leading-snug text-white sm:text-xl">
+          {ab && puesto ? (
+            <>
+              <span className="text-[#C8A96B]">{etiqueta(ab.x.f)}</span>: {conU(m, ab.v)}, {puesto}.º de {puntos.length}
+              {difMedia != null ? `, ${difMedia >= 0 ? "+" : ""}${fmt(difMedia)} % ${difMedia >= 0 ? "sobre" : "bajo"} la media` : ""}
+            </>
+          ) : (
+            <>
+              El más alto, {etiqueta(orden[0].x.f)} ({conU(m, orden[0].v)}); el más bajo, {etiqueta(orden[orden.length - 1].x.f)} ({conU(m, orden[orden.length - 1].v)})
+            </>
+          )}
+        </p>
+      )}
+      {sinGps.length > 0 && (
+        <p className="mt-1 text-xs text-white/55">
+          {sinGps.map((j) => `J${j}`).join(", ")} no {sinGps.length === 1 ? "entra" : "entran"}: sin GPS ({jMax - jMin + 1 - sinGps.length} de {jMax - jMin + 1} jornadas con GPS).
+        </p>
+      )}
       {puntos.length < 2 ? (
         <p className="mt-4 text-sm text-white/60">Con este filtro no hay al menos dos partidos con esta cifra.</p>
       ) : (
@@ -378,13 +459,10 @@ function Evolucion({ partidos, todos, abierto }: { partidos: Partido[]; todos: P
               <span className="inline-block h-3 w-3 rounded-full border-2" style={{ borderColor: ORO }} /> El abierto
             </span>
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-white/80">
-            El más alto, <b className="text-white">{etiqueta(orden[0].x.f)}</b> ({conU(m, orden[0].v)}); el más bajo, <b className="text-white">{etiqueta(orden[orden.length - 1].x.f)}</b> ({conU(m, orden[orden.length - 1].v)}).
+          <p className="mt-3 text-sm leading-relaxed text-white/75">
             {ab && puesto ? (
               <>
-                {" "}
-                {etiqueta(ab.x.f)}: {conU(m, ab.v)}, el {puesto}.º de {puntos.length}
-                {med != null && med !== 0 ? ` (${ab.v >= med ? "+" : ""}${fmt(((ab.v - med) / Math.abs(med)) * 100)} % frente a la media)` : ""}.
+                El más alto, <b className="text-white">{etiqueta(orden[0].x.f)}</b> ({conU(m, orden[0].v)}); el más bajo, <b className="text-white">{etiqueta(orden[orden.length - 1].x.f)}</b> ({conU(m, orden[orden.length - 1].v)}).
               </>
             ) : null}
             {m.sentido == null && m.grupo !== "Opta" ? <span className="text-white/55"> Más no es mejor: depende de lo que pidió el partido.</span> : null}
@@ -399,18 +477,67 @@ function Evolucion({ partidos, todos, abierto }: { partidos: Partido[]; todos: P
 /*  2. LA TABLA                                                        */
 /* ------------------------------------------------------------------ */
 
-const COLUMNAS = METRICAS.filter((m) => m.tabla);
+/*
+| LA TABLA POR PESTAÑAS (16/12/2026, jueces: «la columna Presión y las siguientes
+| quedan cortadas sin aviso; en el móvil sólo se ven Jornada y Resultado»). Cada
+| pestaña, un grupo de cifras que cabe; la columna Jornada, fija, con sombra al
+| desplazar, y un degradado a la derecha mientras quede tabla por ver. En el móvil,
+| una tarjeta por partido: la cifra de «Qué se mira» y dos más de la pestaña.
+*/
+const PESTANAS_TABLA: { k: string; t: string; ks: string[] }[] = [
+  { k: "ritmo", t: "Ritmo", ks: ["mMin", "hsrMin", "hmldMin", "explMin", "sprints90", "accdec", "pico5", "vmax"] },
+  { k: "partes", t: "Partes", ks: ["p1", "p2", "caida2", "caida15"] },
+  { k: "juego", t: "Juego y presión", ks: ["enJuego", "posesion", "robos", "perdidas", "sinCon", "dosEncima", "robo8"] },
+  { k: "acciones", t: "Acciones por 10′", ks: ["R", "Rok", "P", "Q", "C", "area"] },
+  { k: "fuera", t: "Catapult y Opta", ks: ["catM", "catPl", "cat21", "catAcc", "catFc", "xg", "xga", "ppda"] },
+  { k: "resumen", t: "Resumen de todo", ks: METRICAS.filter((m) => m.tabla).map((m) => m.k) },
+];
+const SOMBRA_FIJA = "6px 0 8px -4px rgba(0,0,0,0.45)";
+/* La sombra de la columna fija y el aviso de «hay más a la derecha», según dónde esté el desplazamiento. */
+type EstadoScroll = { izq: boolean; der: boolean };
+function mideScroll(el: HTMLElement, set: (f: (s: EstadoScroll) => EstadoScroll) => void) {
+  const izq = el.scrollLeft > 2;
+  const der = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+  set((s) => (s.izq === izq && s.der === der ? s : { izq, der }));
+}
 
-function Tabla({ partidos, abierto, cara, alterna }: { partidos: Partido[]; abierto: string; cara: string[]; alterna: (id: string) => void }) {
+function Tabla({ partidos, abierto, cara, alterna, k }: { partidos: Partido[]; abierto: string; cara: string[]; alterna: (id: string) => void; k: string }) {
+  const [pestana, setPestana] = useState("ritmo");
   const [orden, setOrden] = useState<{ k: string; asc: boolean }>({ k: "jornada", asc: true });
-  const medias = useMemo(() => Object.fromEntries(COLUMNAS.map((m) => [m.k, media(partidos.map((x) => m.val(x)))])), [partidos]);
+  const estrecho = useEstrecho(640);
+  const caja = useRef<HTMLDivElement>(null);
+  const [scroll, setScroll] = useState<EstadoScroll>({ izq: false, der: false });
+  const columnas = useMemo(() => (PESTANAS_TABLA.find((x) => x.k === pestana) ?? PESTANAS_TABLA[0]).ks.map(met).filter((m) => conDato(m, partidos)), [pestana, partidos]);
+  const medias = useMemo(() => Object.fromEntries(METRICAS.map((m) => [m.k, media(partidos.map((x) => m.val(x)))])), [partidos]);
   const filas = useMemo(() => {
     const v = (x: Partido) => (orden.k === "jornada" ? (x.f.jornada ?? 0) : (met(orden.k).val(x) ?? -Infinity));
     return [...partidos].sort((a, b) => (orden.asc ? v(a) - v(b) : v(b) - v(a)));
   }, [partidos, orden]);
-  const ordena = (k: string) => setOrden((o) => (o.k === k ? { k, asc: !o.asc } : { k, asc: k === "jornada" }));
-  const grupos = GRUPOS.map((g) => ({ g, n: COLUMNAS.filter((m) => m.grupo === g).length })).filter((x) => x.n);
-  const flecha = (k: string) => (orden.k === k ? orden.asc ? <ArrowUp size={11} className="inline" /> : <ArrowDown size={11} className="inline" /> : null);
+  const ordena = (c: string) => setOrden((o) => (o.k === c ? { k: c, asc: !o.asc } : { k: c, asc: c === "jornada" }));
+  const flecha = (c: string) => (orden.k === c ? orden.asc ? <ArrowUp size={11} className="inline" /> : <ArrowDown size={11} className="inline" /> : null);
+  useEffect(() => {
+    const el = caja.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => mideScroll(el, setScroll));
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [estrecho, pestana]);
+  /* Las tres cifras de la tarjeta del móvil: la de «Qué se mira» y las dos primeras de la pestaña. */
+  const elegida = met(k);
+  const tres = [elegida, ...columnas.filter((m) => m.k !== elegida.k)].slice(0, 3);
+  const marca = (m: Metrica, v: number | null) => {
+    const md = medias[m.k];
+    const dif = v != null && md != null && md !== 0 ? ((v - md) / Math.abs(md)) * 100 : null;
+    const fuera = dif != null && Math.abs(dif) > UMBRAL_MARCA && !(m.u === "%" && Math.abs(v! - md!) < 3);
+    if (!fuera) return null;
+    const bueno = m.sentido ? (m.sentido === "mas" ? dif! > 0 : dif! < 0) : null;
+    return (
+      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media" : "por debajo de la media"}>
+        {dif! > 0 ? "▲" : "▼"}
+      </span>
+    );
+  };
 
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-tabla">
@@ -418,99 +545,170 @@ function Tabla({ partidos, abierto, cara, alterna }: { partidos: Partido[]; abie
         Todos los partidos, cifra a cifra
       </h3>
       <p className="mt-0.5 text-xs text-white/55">
-        Pulsa una columna para ordenar. ▲/▼: más de un {UMBRAL_MARCA} % por encima o por debajo de la media de estos partidos (en verde o naranja sólo donde más es claramente mejor o peor). Marca la casilla para llevarlo al cara a cara (hasta 4).
+        Elige el grupo de cifras. Pulsa una columna para ordenar. ▲/▼: más de un {UMBRAL_MARCA} % por encima o por debajo de la media de estos partidos (en verde o naranja sólo donde más es claramente mejor o peor). Marca la casilla para llevarlo al cara a cara (hasta 4).
       </p>
-      <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
-        <table className="w-full min-w-[1180px] border-collapse text-xs">
-          <thead>
-            <tr className="text-[10px] uppercase tracking-[0.15em] text-white/45">
-              <th className="sticky left-0 z-10 bg-[#121820] px-2 py-1.5 text-left" colSpan={1} />
-              <th className="px-2 py-1.5 text-left" colSpan={2}>
-                Partido
-              </th>
-              {grupos.map(({ g, n }) => (
-                <th key={g} colSpan={n} className="border-l border-white/10 px-2 py-1.5 text-center">
-                  {g}
-                </th>
-              ))}
-            </tr>
-            <tr className="border-b border-white/10 text-left text-white/60">
-              <th className="sticky left-0 z-10 bg-[#121820] px-2 py-2 font-medium">
-                <button type="button" onClick={() => ordena("jornada")} className="whitespace-nowrap hover:text-white">
-                  Jornada {flecha("jornada")}
-                </button>
-              </th>
-              <th className="px-2 py-2 font-medium">Resultado</th>
-              <th className="px-2 py-2 font-medium">Cara a cara</th>
-              {COLUMNAS.map((m, i) => (
-                <th key={m.k} className={`px-2 py-2 text-right font-medium ${i === 0 || COLUMNAS[i - 1].grupo !== m.grupo ? "border-l border-white/10" : ""}`} title={m.largo}>
-                  <button type="button" onClick={() => ordena(m.k)} className="whitespace-nowrap hover:text-white">
-                    {m.t} {flecha(m.k)}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Qué cifras se ven en la tabla">
+        {PESTANAS_TABLA.map((x) => (
+          <button
+            key={x.k}
+            type="button"
+            role="radio"
+            aria-checked={pestana === x.k}
+            onClick={() => setPestana(x.k)}
+            className={`min-h-[32px] rounded-full border px-3 text-xs ${pestana === x.k ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/60 hover:border-white/25"}`}
+          >
+            {x.t}
+          </button>
+        ))}
+      </div>
+      {estrecho ? (
+        <>
+          <p className="mt-3 text-[11px] text-white/50">
+            Primero, la de «Qué se mira» ({elegida.t}); al lado, dos de «{(PESTANAS_TABLA.find((x) => x.k === pestana) ?? PESTANAS_TABLA[0]).t}». Ordenar por:{" "}
+            <button type="button" onClick={() => ordena("jornada")} className="text-[#C8A96B] underline-offset-2 hover:underline">
+              jornada {flecha("jornada")}
+            </button>{" "}
+            ·{" "}
+            <button type="button" onClick={() => ordena(elegida.k)} className="text-[#C8A96B] underline-offset-2 hover:underline">
+              {enFrase(elegida.t)} {flecha(elegida.k)}
+            </button>
+          </p>
+          <ul className="mt-2 space-y-2">
             {filas.map((x) => {
               const esAb = x.f.partido === abierto;
-              const enCara = cara.includes(x.f.partido);
               return (
-                <tr key={x.f.partido} className={`border-b border-white/5 ${esAb ? "bg-[#C8A96B]/10" : "hover:bg-white/[0.03]"}`}>
-                  <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2" style={esAb ? { boxShadow: `inset 4px 0 0 ${ORO}` } : undefined}>
-                    <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="whitespace-nowrap font-semibold text-white hover:underline" title="Abrir este partido">
+                <li key={x.f.partido} className={`rounded-xl border p-2.5 ${esAb ? "border-[#C8A96B]/60 bg-[#C8A96B]/10" : "border-white/10 bg-white/[0.02]"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="min-w-0 truncate text-sm font-semibold text-white hover:underline">
                       {etiqueta(x.f)}
                     </Link>
-                    <span className="ml-1.5 text-[10px] text-white/45">{x.casa === true ? "casa" : x.casa === false ? "fuera" : ""}</span>
-                  </td>
-                  <td className="px-2 py-2">
-                    {x.res ? (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold tabular-nums text-white">
-                        <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_RES[x.res] }} />
-                        {marcador(x.f)}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-2 py-2">
-                    <input type="checkbox" checked={enCara} onChange={() => alterna(x.f.partido)} aria-label={`Llevar ${etiqueta(x.f)} al cara a cara`} className="h-4 w-4 accent-[#C8A96B]" />
-                  </td>
-                  {COLUMNAS.map((m, i) => {
-                    const v = m.val(x);
-                    const md = medias[m.k];
-                    const dif = v != null && md != null && md !== 0 ? ((v - md) / Math.abs(md)) * 100 : null;
-                    const fuera = dif != null && Math.abs(dif) > UMBRAL_MARCA && !(m.u === "%" && Math.abs(v! - md!) < 3);
-                    const bueno = fuera && m.sentido ? (m.sentido === "mas" ? dif! > 0 : dif! < 0) : null;
-                    return (
-                      <td key={m.k} className={`px-2 py-2 text-right tabular-nums text-white/85 ${i === 0 || COLUMNAS[i - 1].grupo !== m.grupo ? "border-l border-white/10" : ""}`}>
-                        {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, v)}
-                        {fuera && (
-                          <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media" : "por debajo de la media"}>
-                            {dif! > 0 ? "▲" : "▼"}
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums text-white">
+                      {x.res && <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_RES[x.res] }} />}
+                      {marcador(x.f)}
+                      <span className="font-normal text-white/45">{x.casa === true ? "casa" : x.casa === false ? "fuera" : ""}</span>
+                    </span>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-3 gap-1.5">
+                    {tres.map((m) => {
+                      const v = m.val(x);
+                      const b = m.base?.(x);
+                      return (
+                        <div key={m.k} className="min-w-0 rounded-lg bg-white/[0.04] px-2 py-1.5">
+                          <dt className="text-[10px] leading-tight text-white/50">{m.t}</dt>
+                          <dd className="mt-0.5 text-sm font-semibold tabular-nums text-white">
+                            {conU(m, v)}
+                            {marca(m, v)}
+                          </dd>
+                          {b ? <dd className="text-[10px] tabular-nums text-white/45">{b}</dd> : null}
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <EnlacesPartido f={x.f} />
+                    <label className="inline-flex min-h-[32px] items-center gap-1.5 text-[11px] text-white/60">
+                      <input type="checkbox" checked={cara.includes(x.f.partido)} onChange={() => alterna(x.f.partido)} className="h-4 w-4 accent-[#C8A96B]" />
+                      Cara a cara
+                    </label>
+                  </div>
+                </li>
               );
             })}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-white/15 font-semibold text-white">
-              <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2">Media ({partidos.length})</td>
-              <td className="px-2 py-2" colSpan={2} />
-              {COLUMNAS.map((m, i) => (
-                <td key={m.k} className={`px-2 py-2 text-right tabular-nums ${i === 0 || COLUMNAS[i - 1].grupo !== m.grupo ? "border-l border-white/10" : ""}`}>
-                  {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, medias[m.k])}
-                </td>
-              ))}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <p className="mt-2 text-[11px] text-white/45">Metros/min, HSR, HMLD y pico, en m/min por jugador de campo. Con el ratón sobre una columna, qué es.</p>
+          </ul>
+        </>
+      ) : (
+        <div className="relative mt-3">
+          <div ref={caja} onScroll={(e) => mideScroll(e.currentTarget, setScroll)} className="overflow-x-auto rounded-xl border border-white/10">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-white/10 text-left align-bottom text-white/60">
+                  <th className="sticky left-0 z-10 bg-[#121820] px-2 py-2 font-medium" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined}>
+                    <button type="button" onClick={() => ordena("jornada")} className="whitespace-nowrap hover:text-white">
+                      Jornada {flecha("jornada")}
+                    </button>
+                  </th>
+                  <th className="px-2 py-2 font-medium">Resultado</th>
+                  {columnas.map((m) => (
+                    <th key={m.k} className="px-2 py-2 text-right font-medium" title={m.largo}>
+                      <button type="button" onClick={() => ordena(m.k)} className="max-w-[9rem] text-right leading-tight hover:text-white">
+                        {m.t} {flecha(m.k)}
+                      </button>
+                    </th>
+                  ))}
+                  <th className="px-2 py-2 font-medium">Ver</th>
+                  <th className="px-2 py-2 font-medium">Cara a cara</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((x) => {
+                  const esAb = x.f.partido === abierto;
+                  const enCara = cara.includes(x.f.partido);
+                  return (
+                    <tr key={x.f.partido} className={`border-b border-white/5 ${esAb ? "bg-[#C8A96B]/10" : "hover:bg-white/[0.03]"}`}>
+                      <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2" style={{ boxShadow: [esAb ? `inset 4px 0 0 ${ORO}` : "", scroll.izq ? SOMBRA_FIJA : ""].filter(Boolean).join(", ") || undefined }}>
+                        <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="whitespace-nowrap font-semibold text-white hover:underline" title="Abrir este partido">
+                          {etiqueta(x.f)}
+                        </Link>
+                        <span className="ml-1.5 text-[10px] text-white/45">{x.casa === true ? "casa" : x.casa === false ? "fuera" : ""}</span>
+                      </td>
+                      <td className="px-2 py-2">
+                        {x.res ? (
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold tabular-nums text-white">
+                            <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_RES[x.res] }} />
+                            {marcador(x.f)}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      {columnas.map((m) => {
+                        const v = m.val(x);
+                        const b = m.base?.(x);
+                        return (
+                          <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-white/85">
+                            {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, v)}
+                            {marca(m, v)}
+                            {b ? <span className="block text-[10px] text-white/45">{b}</span> : null}
+                          </td>
+                        );
+                      })}
+                      <td className="px-2 py-1.5">
+                        <EnlacesPartido f={x.f} className="flex-nowrap" />
+                      </td>
+                      <td className="px-2 py-2 text-center">
+                        <input type="checkbox" checked={enCara} onChange={() => alterna(x.f.partido)} aria-label={`Llevar ${etiqueta(x.f)} al cara a cara`} className="h-4 w-4 accent-[#C8A96B]" />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-white/15 font-semibold text-white">
+                  <td className="sticky left-0 z-10 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined}>
+                    Media ({partidos.length})
+                  </td>
+                  <td className="px-2 py-2" />
+                  {columnas.map((m) => (
+                    <td key={m.k} className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                      {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, medias[m.k])}
+                    </td>
+                  ))}
+                  <td className="px-2 py-2" colSpan={2} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {scroll.der && (
+            <span aria-hidden className="pointer-events-none absolute inset-y-px right-px flex w-12 items-center justify-end rounded-r-xl bg-gradient-to-l from-[#121820] to-transparent pr-1.5 text-base font-bold text-[#C8A96B]">
+              ›
+            </span>
+          )}
+        </div>
+      )}
+      <p className="mt-2 text-[11px] text-white/45">
+        Metros/min, carrera rápida (HSR), carga alta (HMLD) y pico, en m/min por jugador de campo; las acciones, por cada 10′ de balón en juego (debajo, el total y los minutos). Con el ratón sobre una columna, qué es.
+        {scroll.der ? " Desliza la tabla a la derecha para ver el resto." : ""}
+      </p>
     </section>
   );
 }
@@ -529,10 +727,18 @@ const FASES: { k: "ataqueOrg" | "transOf" | "abpOf" | "defensaOrg" | "transDef" 
   { k: "abpDef", t: "ABP en contra", c: "#C77DBA" },
 ];
 
+/* Las cifras clave del cara a cara (16/12/2026, jueces: «15 barras alejan la conclusión»): 6, con «Ver todas». */
+const CARA_CLAVE = ["mMin", "hsrMin", "hmldMin", "sprints90", "sinCon", "dosEncima"];
+const N_CLAVE = 6;
+/* La base de cada barra: la de la cifra (acciones, presión, FC) o, en las de GPS, cuántos de campo con GPS. */
+const GRUPOS_GPS: Grupo[] = ["Ritmo", "Partes", "Momentos"];
+const baseBarra = (m: Metrica, x: Partido) => m.base?.(x) ?? (GRUPOS_GPS.includes(m.grupo) ? `${fmt(x.c.n)} de campo con GPS` : null);
+
 function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: string[]; alterna: (id: string) => void }) {
   const sel = cara.map((id) => partidos.find((x) => x.f.partido === id)).filter((x): x is Partido => Boolean(x));
   const [grupo, setGrupo] = useState<Grupo | "Todo">("Todo");
-  const filas = CARA_METRICAS.map(met).filter((m) => (grupo === "Todo" || m.grupo === grupo) && sel.some((x) => m.val(x) != null));
+  const [todas, setTodas] = useState(false);
+  const todasFilas = CARA_METRICAS.map(met).filter((m) => sel.some((x) => m.val(x) != null));
   /* Lo que más los separa: la métrica (de ritmo, juego o presión) con más distancia relativa entre el mayor y el menor. */
   const separa = (() => {
     if (sel.length < 2) return [];
@@ -550,6 +756,12 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
       .sort((a, b) => b.rel - a.rel)
       .slice(0, 3);
   })();
+  /* Las clave: primero las que más los separan, luego las de siempre, hasta 6. */
+  const clave = [...new Set([...separa.map((x) => x.m.k), ...CARA_CLAVE])]
+    .map(met)
+    .filter((m) => sel.some((x) => m.val(x) != null))
+    .slice(0, N_CLAVE);
+  const filas = todas ? todasFilas.filter((m) => grupo === "Todo" || m.grupo === grupo) : clave;
 
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="cp-cara">
@@ -594,11 +806,9 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
                   · {x.casa === true ? "en casa" : x.casa === false ? "fuera" : ""} · {x.f.fecha?.slice(8, 10)}/{x.f.fecha?.slice(5, 7)}
                 </p>
                 <p className="mt-1 text-xs text-white/55">
-                  {fmt(x.c.n)} de campo con GPS · {fmt(x.c.enJuegoMin)}′ en juego{x.c.opta?.xg != null ? ` · xG ${fmt(x.c.opta.xg, 2)}-${fmt(x.c.opta.xga, 2)}` : ""}
+                  {fmt(x.c.n)} de campo con GPS · {fmt(x.c.enJuegoMin)}′ en juego{x.c.opta?.xg != null ? ` · goles esperados (xG) ${fmt(x.c.opta.xg, 2)}-${fmt(x.c.opta.xga, 2)}` : ""}
                 </p>
-                <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="mt-1.5 inline-block text-xs text-[#C8A96B] hover:underline">
-                  Abrir el partido →
-                </Link>
+                <EnlacesPartido f={x.f} className="mt-2" />
               </div>
             ))}
           </div>
@@ -617,8 +827,9 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
             </div>
           )}
 
+          {todas && (
           <div className="mt-4 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Qué cifras">
-            {(["Todo", ...GRUPOS] as const).map((g) => (
+            {(["Todo", ...GRUPOS.filter((g) => todasFilas.some((m) => m.grupo === g))] as const).map((g) => (
               <button
                 key={g}
                 type="button"
@@ -631,31 +842,36 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
               </button>
             ))}
           </div>
-          <div className="mt-3 space-y-3">
+          )}
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">{todas ? `Todas las cifras (${todasFilas.length})` : `Las ${filas.length} cifras clave`}</p>
+          <div className="mt-2 space-y-3">
             {filas.map((m) => {
               const vs = sel.map((x) => m.val(x));
               const max = Math.max(...vs.map((v) => Math.abs(v ?? 0)), 0.0001);
               const nums = vs.filter((v): v is number => v != null);
               const top = nums.length ? Math.max(...nums) : null;
               return (
-                <div key={m.k} className="grid gap-1.5 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
+                <div key={m.k} className="grid gap-1.5 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-center">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">{m.t}</p>
-                    <p className="truncate text-[11px] text-white/45" title={m.largo}>
-                      {m.largo}
-                    </p>
+                    {/* 16/12/2026 (jueces): el texto entero, en dos líneas si hace falta (antes, cortado). */}
+                    <p className="text-[11px] leading-snug text-white/45">{m.largo}</p>
                   </div>
                   <div className="space-y-1">
                     {sel.map((x, i) => {
                       const v = vs[i];
                       const anchura = v == null ? 0 : Math.max(2, (Math.abs(v) / max) * 100);
+                      const b = v == null ? null : baseBarra(m, x);
                       return (
                         <div key={x.f.partido} className="flex items-center gap-2">
                           <span className="w-12 shrink-0 text-right text-[11px] text-white/50">J{x.f.jornada ?? "?"}</span>
                           <div className="relative h-4 min-w-0 flex-1 rounded-sm bg-white/[0.05]">
                             {v != null && <div className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${anchura}%`, background: SERIE[i], opacity: v < 0 ? 0.55 : 1 }} />}
                           </div>
-                          <span className={`w-24 shrink-0 text-right text-xs tabular-nums ${v != null && v === top && sel.length > 1 ? "font-bold text-white" : "text-white/75"}`}>{conU(m, v)}</span>
+                          <span className={`w-28 shrink-0 text-right text-xs tabular-nums leading-tight sm:w-36 ${v != null && v === top && sel.length > 1 ? "font-bold text-white" : "text-white/75"}`}>
+                            {conU(m, v)}
+                            {b ? <span className="block text-[10px] font-normal text-white/45">{b}</span> : null}
+                          </span>
                         </div>
                       );
                     })}
@@ -664,6 +880,19 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
               );
             })}
           </div>
+          {todasFilas.length > clave.length && (
+            <button
+              type="button"
+              onClick={() => {
+                setTodas((t) => !t);
+                setGrupo("Todo");
+              }}
+              aria-expanded={todas}
+              className="mt-3 inline-flex min-h-[34px] items-center rounded-full border border-[#C8A96B]/50 px-3 text-xs font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10"
+            >
+              {todas ? "Ver sólo las clave ▴" : `Ver todas las cifras (${todasFilas.length}) ▾`}
+            </button>
+          )}
 
           <div className="mt-5">
             <p className="text-sm font-semibold text-white">El reloj de las fases</p>
@@ -768,7 +997,7 @@ function PorGrupos({ partidos }: { partidos: Partido[] }) {
       </div>
       {frase && (
         <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/85">
-          Lo que más separa a los {frase.a.t.toLowerCase()} de los {frase.b.t.toLowerCase()}: <b className="text-white">{frase.m.t.toLowerCase()}</b>, {conU(frase.m, frase.va)} frente a {conU(frase.m, frase.vb)}.{" "}
+          Lo que más separa a los {frase.a.t.toLowerCase()} de los {frase.b.t.toLowerCase()}: <b className="text-white">{enFrase(frase.m.t)}</b>, {conU(frase.m, frase.va)} frente a {conU(frase.m, frase.vb)}.{" "}
           <span className="text-white/55">Es una relación, no una causa: {frase.a.xs.length} y {frase.b.xs.length} partidos.</span>
         </p>
       )}

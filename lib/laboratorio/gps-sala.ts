@@ -127,7 +127,7 @@ export function enCola(ms: MomentoTV[]): MomentoTV[] {
 }
 export const rotuloEn = (ms: MomentoTV[], t: number) => ms.find((m) => t >= m.t - 0.4 && t < m.t - 0.4 + m.dur) ?? null;
 
-export type CifraSala = { etiqueta: string; valor: string; nota?: string };
+export type CifraSala = { etiqueta: string; valor: string; nota?: string; sentido?: string };
 
 /* ================================ GOL EXPLICADO ================================ */
 
@@ -142,6 +142,9 @@ export type LecturaGol = {
   /** El nuestro más cercano al que remata (en contra). */
   marca: { k: string; d: number } | null;
 };
+
+/** La base de «por detrás del balón»: los 10 de campo, como en la Réplica; si alguno no lleva GPS, se dice. */
+export const baseCampo = (n: number) => (n >= 10 ? "de los 10 de campo" : `de los ${n} de campo con GPS (${10 - n} sin GPS)`);
 
 export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
   const hz = doc.hz;
@@ -197,15 +200,21 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
       const total = reaccion.size;
       if (total) {
         const rapidos = [...reaccion.values()].filter((s) => s != null && s <= 2).length;
-        cifras.push({ etiqueta: "Reacción tras perder", valor: `${rapidos} de ${total}`, nota: "corren hacia atrás en 2 s" });
+        /* 16/12/2026 (expertos): cada cifra dice su momento y su base. */
+        cifras.push({ etiqueta: "Al perder · corren hacia atrás", valor: `${rapidos} de ${total}`, nota: `de los ${total} que estaban por delante del balón, a más de 19,8 km/h en 2 s` });
         momentos.push({ t: t0, dur: 4, cifra: `${rapidos} de ${total}`, nombre: "Pérdida", nota: "corren hacia atrás en 2 s", acento: rapidos * 2 >= total ? "#2FBF71" : "#E5484D" });
       }
+    }
+    /* 16/12/2026 (expertos): la misma cifra que el relato («a los cinco segundos…»), con su base. */
+    if (perdida && perdida[4] === 1 && perdida[1] != null && ex.detras5 != null) {
+      const n5 = ex.detras5;
+      cifras.push({ etiqueta: "5 s tras perder · por detrás del balón", valor: `${n5} de ${deCampo.length}`, nota: `${baseCampo(deCampo.length)} · mínimo 8, criterio del analista${n5 < 8 ? ` (faltan ${8 - n5})` : ""}` });
     }
     if (pase) {
       const n = porDetras(pase);
       if (n != null) {
-        /* Objetivo del analista (15/12/2026): 8 como mínimo por detrás del balón. */
-        cifras.push({ etiqueta: "Por detrás del balón", valor: `${n} de ${deCampo.length}`, nota: `en el pase clave · mínimo 8${n < 8 ? `, faltan ${8 - n}` : ""}` });
+        /* Objetivo del analista (15/12/2026): 8 como mínimo por detrás del balón (el mismo umbral que la Réplica). */
+        cifras.push({ etiqueta: "Pase clave · por detrás del balón", valor: `${n} de ${deCampo.length}`, nota: `${baseCampo(deCampo.length)} · mínimo 8, criterio del analista${n < 8 ? ` (faltan ${8 - n})` : ""}` });
         momentos.push({ t: pase[0], dur: 3.5, cifra: `${n} de ${deCampo.length}`, nombre: "Pase clave", nota: `por detrás del balón · mínimo 8`, acento: n >= 8 ? "#2FBF71" : "#E5484D" });
       }
       /* La línea en el pase clave: el hueco mayor entre defensores vecinos. */
@@ -219,7 +228,8 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
         const d = dist(defs[i - 1].p, defs[i].p);
         if (!hueco || d > hueco.d) hueco = { a: defs[i - 1].k, b: defs[i].k, d };
       }
-      if (hueco && defs.length >= 3) cifras.push({ etiqueta: "Hueco en la línea", valor: `${Math.round(hueco.d)} m`, nota: `${apellido(hueco.a)}–${apellido(hueco.b)} en el pase clave${hueco.d > 12 ? " · más de 12" : ""}` });
+      /* 16/12/2026 (expertos): sin el «más de 12», que no tenía fuente. */
+      if (hueco && defs.length >= 3) cifras.push({ etiqueta: "Pase clave · hueco en la línea", valor: `${Math.round(hueco.d)} m`, nota: `entre ${apellido(hueco.a)} y ${apellido(hueco.b)}, el mayor entre ${defs.length} defensas con GPS` });
     }
     if (remate && remate[1] != null && remate[2] != null) {
       const br: Punto = [remate[1], remate[2]];
@@ -232,7 +242,7 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
         marca = c;
         const v = vel[c.k]?.[paso(remate[0])] ?? null;
         const tarde = c.d > 3;
-        cifras.push({ etiqueta: "Al que remata", valor: `${Math.round(c.d)} m`, nota: `${apellido(c.k)}${v != null ? ` · llega a ${Math.round(v)} km/h` : ""}` });
+        cifras.push({ etiqueta: "Remate · el nuestro más cerca", valor: `${Math.round(c.d)} m`, nota: `${apellido(c.k)}${v != null ? ` · llega a ${Math.round(v)} km/h` : ""}` });
         momentos.push({ t: remate[0], dur: 4, dorsal: dorsal(c.k), nombre: apellido(c.k), cifra: `a ${Math.round(c.d)} m`, unidad: "del que remata", nota: v != null ? `${Math.round(v)} km/h${tarde ? " · tarde" : ""}` : undefined, acento: tarde ? "#E5484D" : "#2FBF71" });
       }
     }
@@ -259,7 +269,7 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
     }
     momentos.push({ t, dur: 3.5, cifra: String(enArea.length), nombre: "En el área", nota: enArea.length ? enArea.map(apellido).join(" · ") : undefined });
   }
-  return { cifras: cifras.slice(0, 4), momentos: enCola(momentos), vel, reaccion, tPerdida, marca };
+  return { cifras: cifras.slice(0, 5), momentos: enCola(momentos), vel, reaccion, tPerdida, marca };
 }
 
 /* ================================== RUPTURA ================================== */
@@ -457,13 +467,23 @@ export function lecturaReplica(doc: DocReplica, pos: Record<string, Record<strin
   const md = (xs: number[]) => mediana(xs);
   const a4 = md(alturas[4]);
   const a5 = md(alturas[5]);
-  if (a4 != null) cifras.push({ etiqueta: "Altura de los centrales", valor: `${Math.round(a4)} m`, nota: `defensa organizada${a5 != null ? ` · tras perder ${Math.round(a5)} m` : ""} · desde nuestra portería` });
-  if (repliegues.length) cifras.push({ etiqueta: "Repliegue tras perder", valor: `${md(repliegues)!.toFixed(1).replace(".", ",")} s`, nota: `hasta tener 8 por detrás del balón · mediana de ${repliegues.length} pérdidas en que faltaban (en ${yaColocados} ya estaban)` });
-  if (perdidas) cifras.push({ etiqueta: "Presión tras perder", valor: `${conPresion} de ${perdidas}`, nota: "pérdidas con 2 o más a menos de 5 m del balón a los 3 s" });
-  if (mitad >= 20) cifras.push({ etiqueta: "Centrales separados", valor: `${Math.round((huecoCentrales / mitad) * 100)} %`, nota: "a más de 15 m, con el balón en nuestra mitad (defensa organizada)" });
+  /* 16/12/2026 (expertos): se confundía con «Altura de la línea» (los 4 más retrasados): aquí sólo los 2 centrales. */
+  if (a4 != null) cifras.push({ etiqueta: "Altura de los 2 centrales", valor: `${Math.round(a4)} m`, nota: `media de los dos defensas más centrados, desde nuestra portería · defensa organizada${a5 != null ? `; tras perder ${Math.round(a5)} m` : ""} (la «altura de la línea» de la derecha mide los 4 más retrasados)`, sentido: "↑ más alta = bloque más adelantado (ni bien ni mal por sí sola)" });
+  if (repliegues.length) cifras.push({ etiqueta: "Repliegue tras perder", valor: `${md(repliegues)!.toFixed(1).replace(".", ",")} s`, nota: `hasta tener 8 por detrás del balón · mediana de ${repliegues.length} pérdidas en que faltaban (en ${yaColocados} ya estaban)`, sentido: "↓ menos es mejor" });
+  /*
+  | 16/12/2026 (expertos): no es la «presión tras perder» del Condicional y no
+  | debe llamarse igual. Aquí, una foto a los 3 s: 2 o más a menos de 5 m del
+  | balón. El Condicional cuenta a los que, estando a 25 m o menos, se acercan
+  | 3 m o más y llegan a 8 m o menos en cualquier momento de los 5 s: es más
+  | amplia, por eso sale bastante más alta.
+  */
+  if (perdidas) cifras.push({ etiqueta: "Encima del balón a los 3 s", valor: `${conPresion} de ${perdidas}`, nota: "pérdidas con 2 o más a menos de 5 m del balón justo a los 3 s. No es la presión tras perder del Condicional (2 o más que llegan a 8 m en algún momento de los 5 s): ésta es más estricta y sale más baja", sentido: "↑ más es mejor" });
+  if (mitad >= 20) cifras.push({ etiqueta: "Centrales separados", valor: `${Math.round((huecoCentrales / mitad) * 100)} %`, nota: "del tiempo a más de 15 m, con el balón en nuestra mitad (defensa organizada)", sentido: "↓ menos es mejor" });
+  /* 16/12/2026 (expertos): sólo los que tardan (más de 2 s, el mismo corte que «corren hacia atrás en 2 s» de Gol explicado). */
   const lentos = [...porJugador.entries()]
     .filter(([, xs]) => xs.length >= 3)
     .map(([k, xs]) => ({ k, s: md(xs)!, n: xs.length }))
+    .filter((x) => x.s > 2)
     .sort((a, b) => b.s - a.s)
     .slice(0, 3);
   return { cifras, lentos, vel };

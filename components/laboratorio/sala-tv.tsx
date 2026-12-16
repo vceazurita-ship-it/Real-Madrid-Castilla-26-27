@@ -415,18 +415,18 @@ export function useTeclasSala(
 }
 
 /** La chuleta de teclas, pequeña, debajo del reproductor. */
+/*
+| 16/12/2026 (expertos, contraste 1,07:1 en la Réplica): la chuleta iba en
+| blanco al 45 % fijo y, fuera de la sala oscura, en el modo día quedaba
+| blanco sobre blanco. Ahora con clases del tema: en la sala (siempre-oscuro)
+| sigue clara; fuera, el modo día la pasa a tinta legible.
+*/
 export function ChuletaTeclas({ teclas }: { teclas: [string, string][] }) {
   return (
-    <p
-      className="hidden flex-wrap gap-x-3 gap-y-1 px-3 pb-2 text-[11px] sm:flex"
-      style={{ color: "rgba(255,255,255,.45)" }}
-    >
+    <p className="hidden flex-wrap gap-x-3 gap-y-1 px-3 pb-2 text-[11px] text-white/70 sm:flex">
       {teclas.map(([k, q]) => (
         <span key={k}>
-          <kbd
-            className="rounded border px-1 font-mono text-[10px]"
-            style={{ borderColor: "rgba(255,255,255,.25)" }}
-          >
+          <kbd className="rounded border border-white/25 px-1 font-mono text-[10px] text-white/85">
             {k}
           </kbd>{" "}
           {q}
@@ -786,17 +786,21 @@ export function LeyendaVel({ estimada = false }: { estimada?: boolean }) {
 }
 
 /** La franja de cifras común: etiqueta pequeña, valor grande, contexto debajo. */
-export function FranjaCifras({ cifras }: { cifras: { etiqueta: string; valor: string; nota?: string }[] }) {
+/** Una cifra de la franja: `sentido` es la lectura de la escala («↓ menos es mejor»), en su propia línea. */
+export type CifraFranja = { etiqueta: string; valor: string; nota?: string; sentido?: string };
+
+export function FranjaCifras({ cifras, cuatro = false }: { cifras: CifraFranja[]; /** Rejilla fija de 4 columnas (4 + 4, sin huérfanas; Réplica 16/12/2026). */ cuatro?: boolean }) {
   if (!cifras.length) return null;
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]" style={{ background: "rgba(255,255,255,.08)" }}>
+    <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl ${cuatro ? "lg:grid-cols-4" : "sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]"}`} style={{ background: "rgba(255,255,255,.08)" }}>
       {cifras.map((c) => (
         <div key={c.etiqueta} className="min-w-0 px-3 py-2.5" style={{ background: "#0B0F14", color: "#FFFFFF" }}>
           <p className="line-clamp-2 text-[10px] font-bold uppercase leading-tight tracking-[0.14em]" style={{ color: "rgba(255,255,255,.55)" }}>
             {c.etiqueta}
           </p>
           <p className="fuente-club mt-0.5 text-2xl font-black tabular-nums leading-none sm:text-[28px]">{c.valor}</p>
-          {c.nota && <p className="mt-1 line-clamp-2 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,.62)" }}>{c.nota}</p>}
+          {c.nota && <p className={`mt-1 text-[11px] leading-snug ${cuatro ? "" : "line-clamp-2"}`} style={{ color: "rgba(255,255,255,.62)" }}>{c.nota}</p>}
+          {c.sentido && <p className="mt-1 text-[11px] font-semibold leading-snug" style={{ color: "rgba(255,255,255,.8)" }}>{c.sentido}</p>}
         </div>
       ))}
     </div>

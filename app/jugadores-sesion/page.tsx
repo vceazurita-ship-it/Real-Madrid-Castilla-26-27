@@ -290,7 +290,8 @@ function Chip({
       style={{ touchAction: "pan-y", ...(color ? { borderLeftColor: color, borderLeftWidth: 3 } : {}) }}
       /* 17/11/2026 (r20, jueces): el nombre ya no se corta («AIMAR …»): salta de línea y
          las chapas (puesto, RMC) pasan debajo si no caben. */
-      className={`js-ficha group flex min-w-0 cursor-grab select-none flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-left text-[12px] font-semibold uppercase tracking-wide outline-none transition focus-visible:ring-2 focus-visible:ring-[#C8A96B] active:cursor-grabbing ${
+      /* 16/12/2026 (jueces): una fila limpia: nombre a la izquierda y Ficha, Seg. y × alineados a la derecha, nunca en otra línea. */
+      className={`js-ficha group flex w-full min-w-0 cursor-grab select-none items-center gap-x-1.5 rounded-lg border px-2.5 py-1.5 text-left text-[12px] font-semibold uppercase tracking-wide outline-none transition focus-visible:ring-2 focus-visible:ring-[#C8A96B] active:cursor-grabbing ${
         arrastrando
           ? "opacity-35"
           : encima
@@ -305,7 +306,7 @@ function Chip({
       ) : (
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "rgba(255,255,255,0.25)" }} />
       )}
-      <span className="min-w-0 flex-1 basis-[7rem] break-words leading-tight">{jugador.nombre}</span>
+      <span className="min-w-0 flex-1 break-words leading-tight">{jugador.nombre}</span>
       {/* 28/11/2026 (jueces, estilo): un solo rótulo de puesto; si hay demarcación aprendida o fijada («EI»), manda ella y la línea va en su título. */}
       {puesto && !(aprendido?.corto && onCorrige && puesto !== "POR") && (
         <span
@@ -361,8 +362,12 @@ function Chip({
       {/*
       | Su ficha a un toque (16/11/2026, jueces), sin romper el arrastre: el
       | icono no empieza a arrastrar y abre /individual en otra pestaña, para
-      | no perder el reparto.
+      | no perder el reparto. 16/12/2026: las tres acciones en un grupo a la
+      | derecha; la palabra sólo si la caja es ancha (consulta de contenedor),
+      | si no, el icono con su título.
       */}
+      {(enlaceFicha || enlaceSeguimiento || onQuitar) && (
+      <span className="ml-auto flex shrink-0 items-center gap-1">
       {enlaceFicha && (
         <a
           href={enlaceFicha}
@@ -374,10 +379,10 @@ function Chip({
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           /* 17/11/2026 (r20, jueces): con su palabra, no un icono sin destino claro. */
-          className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/15 px-1 text-[11px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
+          className="relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded border border-white/15 px-1 text-[11px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
         >
-          <UserRound size={11} aria-hidden />
-          Ficha
+          <UserRound size={12} aria-hidden />
+          <span className="hidden @[30rem]:inline">Ficha</span>
         </a>
       )}
       {enlaceSeguimiento && (
@@ -390,10 +395,10 @@ function Chip({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/15 px-1 text-[11px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
+          className="relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded border border-white/15 px-1 text-[11px] font-bold normal-case tracking-normal text-white/60 transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/15 hover:text-[#C8A96B] max-md:h-6 max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-['']"
         >
-          <Activity size={11} aria-hidden />
-          Seg.
+          <Activity size={12} aria-hidden />
+          <span className="hidden @[30rem]:inline">Seg.</span>
         </a>
       )}
       {onQuitar && (
@@ -408,10 +413,12 @@ function Chip({
             onQuitar();
           }}
           /* 10/11/2026: en el móvil el toque abarca 44 px (un ::after invisible) sin agrandar la ficha. */
-          className="relative -mr-1 ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-white/35 transition hover:bg-red-400/20 hover:text-red-300 max-md:h-6 max-md:w-6 max-md:after:absolute max-md:after:-inset-2.5 max-md:after:content-['']"
+          className="relative -mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded text-white/35 transition hover:bg-red-400/20 hover:text-red-300 max-md:h-6 max-md:w-6 max-md:after:absolute max-md:after:-inset-2.5 max-md:after:content-['']"
         >
           <X size={12} />
         </span>
+      )}
+      </span>
       )}
     </div>
   );
@@ -517,7 +524,8 @@ function Caja({
       {resumen}
 
       <div
-        className={`flex flex-1 flex-wrap content-start gap-1.5 ${compacta ? (cuenta === 0 && !activa ? "hidden" : "min-h-[36px] px-2 py-1.5") : "min-h-[64px] p-2"}`}
+        /* 16/12/2026 (jueces): rejilla de columnas iguales (una en un equipo, varias en una caja ancha): todas las fichas del mismo ancho en todos los equipos. */
+        className={`@container grid flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] content-start gap-1.5 ${compacta ? (cuenta === 0 && !activa ? "hidden" : "min-h-[36px] px-2 py-1.5") : "min-h-[64px] p-2"}`}
         onClick={(e) => {
           if (activa && e.target === e.currentTarget) onSoltar();
         }}
@@ -525,7 +533,7 @@ function Caja({
         {children}
         {/* Vacía y plegada, sin el texto de ayuda salvo con alguien en la mano (21/10/2026): dos cajas con un cero eran ruido. */}
         {cuenta === 0 && (!compacta || activa) && (
-          <span className="pointer-events-none self-center px-1 text-[11px] text-white/40">{vacio}</span>
+          <span className="pointer-events-none col-span-full self-center px-1 text-[12px] text-white/50">{vacio}</span>
         )}
       </div>
     </div>
@@ -982,7 +990,7 @@ function EstructuraEquipo({
   const cuentaCreado = creando ? creando.lineas.reduce((s, n) => s + n, 0) + (creando.portero ? 1 : 0) : 0;
 
   return (
-    <div className="min-w-0 max-w-full basis-full space-y-2" onClick={(e) => e.stopPropagation()}>
+    <div className="col-span-full min-w-0 max-w-full basis-full space-y-2" onClick={(e) => e.stopPropagation()}>
       {/* 29/10/2026: con tres equipos y comodines a 1440 px se cortaban «6/6 huecos» y
           «Recolocar según el dibujo»: el desplegable tiene un ancho base y, si no cabe,
           «Crear» y el contador bajan a otra línea enteros; el pie va en dos renglones. */}
@@ -1722,6 +1730,20 @@ export default function JugadoresSesionPage() {
     (fechaPedida ? null : ultimaGuardada);
 
   const fichasPlantilla = useMemo(() => plantilla.map((p) => ({ nombre: p.nombre, apodo: p.apodo, posicion: p.posicion })), [plantilla]);
+  /*
+  | 16/12/2026 (jueces): el nombre como en la plantilla. La lista del delegado
+  | llega sin tildes («JESUS FORTEA», «DANIEL YAÑEZ»); si casa letra a letra
+  | (sin contar tildes ni mayúsculas) con uno solo de la plantilla, se escribe
+  | como allí («JESÚS FORTEA», «DANIEL YÁÑEZ»). Sólo se pinta: lo guardado no cambia.
+  */
+  const nombreDePlantilla = useMemo(() => {
+    const mapa = new Map<string, string | null>();
+    for (const p of plantilla) {
+      const k = claveNombre(p.nombre ?? "");
+      if (k) mapa.set(k, mapa.has(k) ? null : String(p.nombre).toUpperCase());
+    }
+    return mapa;
+  }, [plantilla]);
 
   /* Lo aprendido de todas las sesiones (dónde coloca el cuerpo técnico a cada uno y lo que se le ha puesto a mano). */
   const aprendido = useMemo(() => aprendePosiciones(almacen), [almacen]);
@@ -1868,6 +1890,8 @@ export default function JugadoresSesionPage() {
   | los equipos, una barra fija con lo de siempre se queda encima de ellos.
   */
   const [ajustesEl, setAjustesEl] = useState<HTMLDivElement | null>(null);
+  /* 16/12/2026 (jueces): la columna propia del panel de herramientas en portátil (antes flotaba fijo encima de la página). */
+  const [slotPanel, setSlotPanel] = useState<HTMLDivElement | null>(null);
 
   /* Las estructuras creadas por el cuerpo técnico: viajan en el documento, las ve todo el mundo. */
   const misEstructuras = useMemo(() => almacen.estructuras ?? [], [almacen.estructuras]);
@@ -3083,11 +3107,37 @@ export default function JugadoresSesionPage() {
   | si en la tarea hay 20, o sobran tres o son comodines. Lo pidió el entrenador:
   | la diapositiva ya trae el formato de la hoja y no puede decir otra cosa.
   */
+  /*
+  | 16/12/2026 (jueces): el formato de la hoja leído para proponer. «8v8+1»
+  | → equipos [8, 8] y 1 comodín; con la lista del día de 20, los equipos van
+  | de 8 y los 4 restantes (el comodín y los 3 que sobran) son comodines. La
+  | propuesta inicial cumple la tarea en vez de proponer 10 contra 10 (o lo
+  | que hubiera) y avisar después.
+  */
+  const formatoDe = (i: number) => {
+    const m = (detalles[i]?.formato ?? "").match(/\d+(?:\s*v\s*\d+)+(?:\s*\+\s*\d+)?/i);
+    if (!m) return null;
+    const [lados, extra = "0"] = m[0].split("+");
+    const porEquipo = lados.split(/v/i).map((n) => Number(n.trim()));
+    return { texto: m[0].replace(/\s+/g, ""), porEquipo, comodines: Number(extra.trim()) || 0 };
+  };
+  /** La tarea ajustada al formato de la hoja (equipos del tamaño pedido y el resto, comodines), con los que la hacen. */
+  const aFormato = (t: TareaEquipos, f: ReturnType<typeof formatoDe>) => {
+    if (!sesion || !f || f.porEquipo.length !== t.equipos.length) return null;
+    const juegan = sesion.jugadores.filter((j) => t.sitio[j.id] !== FUERA).length;
+    const enEquipos = f.porEquipo.reduce((s, n) => s + n, 0);
+    const comodines = juegan - enEquipos;
+    /* Sólo si cabe y sin pisar a quien ha puesto más comodines a mano; el contador llega a 8. */
+    if (comodines < Math.max(0, t.comodines) || comodines > 8) return null;
+    return { tarea: comodines === t.comodines ? t : { ...t, comodines }, cupos: f.porEquipo, comodines, enEquipos };
+  };
+
   const avisoDeFormato = ((): Aviso[] => {
     const formato = detalles[activa]?.formato ?? "";
     /* «10v10», «8v8+1» y también «6v6v6+2» (29/10/2026). */
     const m = formato.match(/\d+(?:\s*v\s*\d+)+(?:\s*\+\s*\d+)?/i);
     if (!m || !reparto || !tarea) return [];
+    const pedido = formatoDe(activa);
     /*
     | 29/10/2026: si la tarea se ha cambiado en la sesión —renombrada (el
     | «Juego de Posesión 10v10» que pasó a REDUCIDOS) o con otro número de
@@ -3127,6 +3177,9 @@ export default function JugadoresSesionPage() {
     const descuadre = [...tamanos].sort((a, b) => a - b).join() !== [...porEquipo].sort((a, b) => a - b).join();
     const deLaHoja = renombrada && tarea.plan ? ` (tarea «${tarea.plan.nombre.trim()}» de la hoja)` : "";
     if (!hay || (hay === esperados && !descuadre)) return [];
+    /* 16/12/2026 (jueces): los equipos ya son del tamaño pedido y los que sobran van de comodín: cumple la tarea, no hay aviso. */
+    const ajuste = aFormato(tarea, pedido);
+    if (!descuadre && ajuste && reparto.comodines.length === hay - ajuste.enEquipos && hay - ajuste.enEquipos >= Number(extra.trim())) return [];
     if (hay === esperados) {
       const texto = `La hoja${deLaHoja} dice ${formato.trim()} y los equipos son de ${tarea.equipos.map((e, i) => `${tamanos[i]} (${e.nombre || `equipo ${i + 1}`})`).join(" y ")}: pasa uno para que cuadren.`;
 
@@ -3158,7 +3211,7 @@ export default function JugadoresSesionPage() {
            parecía que había tres sin colocar con los 11 ya dentro. */
         titular:
           hay > esperados
-            ? `La tarea pide ${esperados} (${formato.trim()}) y hay ${hay} colocados: ${dif === 1 ? "sobra 1 o es comodín" : `sobran ${dif} o son comodines`}`
+            ? `La tarea pide ${esperados} (${formato.trim()}) y hay ${hay}: ${dif === 1 ? "sobra 1" : `sobran ${dif}`}`
             : /* 17/11/2026 (jueces): si ni con todos los disponibles se llega, se dice. */
               `La tarea pide ${esperados} (${formato.trim()}) y hay ${hay} colocados${
                 sesion && sesion.jugadores.filter((j) => !j.baja).length < esperados
@@ -3166,6 +3219,17 @@ export default function JugadoresSesionPage() {
                   : ""
               }`,
         mete,
+        /* 16/12/2026 (jueces): sobran jugadores → la propuesta que cumple la tarea, en un toque y con su efecto en una línea. */
+        ...(hay > esperados && ajuste
+          ? {
+              ajustaFormato: {
+                equipos: porEquipo.length,
+                comodines: ajuste.comodines,
+                texto: "Aplicar propuesta",
+                efecto: `${porEquipo.join(" contra ")} y ${ajuste.comodines} ${ajuste.comodines === 1 ? "comodín" : "comodines"}`,
+              },
+            }
+          : {}),
       },
     ];
   })();
@@ -3326,11 +3390,15 @@ export default function JugadoresSesionPage() {
     c === "parcial" ? `Mezcla parcial ${mezcla} %` : c === "perfiles" ? `Por perfiles (${modoPerfiles === "juntos" ? "juntos los parecidos" : "repartidos"})` : (CRITERIOS.find((x) => x.clave === c)?.rotulo ?? "");
 
   /** El reparto con el criterio elegido. Si los datos de Wyscout aún no han llegado, se dice y va por líneas. */
-  const proponCon = (t: TareaEquipos) => {
-    if (!sesion) return { tarea: t, lineas: [] as LineaExplicada[], aviso: undefined as string | undefined };
+  const proponCon = (t0: TareaEquipos, formato?: ReturnType<typeof formatoDe>) => {
+    if (!sesion) return { tarea: t0, lineas: [] as LineaExplicada[], aviso: undefined as string | undefined };
 
+    /* 16/12/2026 (jueces): con el formato de la hoja, los equipos del tamaño que pide la tarea y los sobrantes de comodín. */
+    const ajuste = formato ? aFormato(t0, formato) : null;
+    const t = ajuste?.tarea ?? t0;
     const esperaWyscout = necesitaWyscout && !datosWyscout;
     const cruda = proponeConCriterio(t, sesion.jugadores, {
+      cupos: ajuste?.cupos,
       criterio: esperaWyscout ? "lineas" : criterio,
       puestoDe,
       vecesComodin,
@@ -3353,7 +3421,7 @@ export default function JugadoresSesionPage() {
     if (!sesion || !tarea) return;
 
     const habia = enTareaAhora();
-    const p = proponCon(tarea);
+    const p = proponCon(tarea, formatoDe(activa));
 
     cambiaTarea(() => p.tarea);
     setExplicacion({ tarea: tarea.id, fase, criterio: rotuloCriterio(criterio), lineas: p.lineas, aviso: p.aviso });
@@ -3373,7 +3441,7 @@ export default function JugadoresSesionPage() {
   const proponFaltan = () => {
     if (!sesion || !tareasSinEquipos.length) return;
 
-    const nuevas = new Map(tareasSinEquipos.map((t) => [t.id, proponCon(t).tarea]));
+    const nuevas = new Map(tareasSinEquipos.map((t) => [t.id, proponCon(t, formatoDe(sesion.tareas.indexOf(t))).tarea]));
     const cuantas = nuevas.size;
 
     cambiaSesion(sesion.id, (s) => ({ ...s, tareas: s.tareas.map((t) => nuevas.get(t.id) ?? t) }));
@@ -3718,10 +3786,12 @@ export default function JugadoresSesionPage() {
     const donde = tarea?.sitio[j.id];
     const enEquipo = Boolean(donde && donde !== FUERA);
 
+    const comoEnPlantilla = nombreDePlantilla.get(claveNombre(limpiaJugador(j).nombre));
+
     return (
       <Chip
         key={j.id}
-        jugador={j}
+        jugador={comoEnPlantilla ? { ...j, nombre: comoEnPlantilla } : j}
         color={colorDe(donde)}
         puesto={puestoDe(j)}
         seleccionado={elegido === j.id}
@@ -3794,23 +3864,8 @@ export default function JugadoresSesionPage() {
                   : "Sesión de hoy"
               }
               /* 28/11/2026 (jueces, estilo): el titular en dos niveles; el día y la tarea en grande, y el estado en una píldora. */
-              lead={
-                sesion && tarea ? (
-                  <>
-                    <span
-                      className={`mr-2 inline-flex items-center rounded-full border px-2.5 py-0.5 align-middle text-[12px] font-semibold tabular-nums ${
-                        enTarea === 0 ? "border-amber-400/40 bg-amber-400/10 text-amber-300" : "border-emerald-400/35 bg-emerald-400/10 text-emerald-200"
-                      }`}
-                    >
-                      {sesion.jugadores.filter((j) => !j.baja).length} disponibles
-                      {enTarea === 0 ? " · sin equipos" : ` · ${tarea.equipos.length} ${tarea.equipos.length === 1 ? "equipo" : "equipos"}`}
-                    </span>
-                    Pega la lista del día y haz los equipos de cada tarea. Una diapositiva por tarea, lista para proyectar o mandar en imagen.
-                  </>
-                ) : (
-                  "Pega la lista del día y haz los equipos de cada tarea. Una diapositiva por tarea, lista para proyectar o mandar en imagen."
-                )
-              }
+              /* 16/12/2026 (jueces): sin la píldora «20 disponibles · 2 equipos»: los disponibles ya van en la cifra de abajo y los equipos, en su panel. */
+              lead="Pega la lista del día y haz los equipos de cada tarea. Una diapositiva por tarea, lista para proyectar o mandar en imagen."
               aside={<SaveState status={status} localOnly={localOnly} savedAt={lastSavedAt} sinGuardar={sinGuardar} onGuardar={() => void guardaYa()} />}
             />
 
@@ -4151,6 +4206,25 @@ export default function JugadoresSesionPage() {
                     <span className="text-white/55">{` · ${planSesion.length} ${planSesion.length === 1 ? "tarea planificada" : "tareas planificadas"}`}</span>
                   </p>
                 ) : null}
+                {/* 16/12/2026 (jueces): el rival del microciclo a un toque: su ficha y el plan de partido contra él. */}
+                {contexto?.rival ? (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={`/rivals?equipo=${encodeURIComponent(contexto.rival)}`}
+                      className="inline-flex min-h-8 items-center rounded-lg border border-[#C8A96B]/40 px-2.5 text-[12px] font-semibold text-[var(--rmcf-gold-ink)] transition hover:bg-[#C8A96B]/10 max-md:min-h-10"
+                      title={`La ficha del rival de esta semana: ${contexto.rival}`}
+                    >
+                      Ficha de {contexto.rival} ›
+                    </a>
+                    <a
+                      href={`/match-preparation?equipo=${encodeURIComponent(contexto.rival)}`}
+                      className="inline-flex min-h-8 items-center rounded-lg border border-[#C8A96B]/40 px-2.5 text-[12px] font-semibold text-[var(--rmcf-gold-ink)] transition hover:bg-[#C8A96B]/10 max-md:min-h-10"
+                      title={`El plan de partido contra ${contexto.rival}`}
+                    >
+                      Plan de partido ›
+                    </a>
+                  </span>
+                ) : null}
                 <span className="flex-1" />
                 <EnlacesDia fecha={sesion.fecha} micro={contexto?.micro} actual="sesion" />
                 </div>
@@ -4391,7 +4465,13 @@ export default function JugadoresSesionPage() {
                 {/* grid-cols-1 (30/10/2026): sin columnas declaradas, la pista implícita
                     crecía al ancho mínimo del campo y a 390 px se salía por la derecha
                     (POL FORTUNY y «Crear» cortados). minmax(0,1fr) la ata al ancho. */}
-                <div className={`mt-4 grid min-w-0 grid-cols-1 gap-5 ${vista === "equipos" ? "2xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" : ""}`}>
+                <div className={`mt-4 grid min-w-0 grid-cols-1 gap-5 ${vista === "equipos" ? "xl:grid-cols-[minmax(0,1fr)_15rem] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)_15rem]" : ""}`}>
+                  {/*
+                  | 16/12/2026 (jueces): el panel de herramientas en su columna, a la
+                  | derecha de los equipos y pegado al bajar; ya no flota encima de la
+                  | página. Colocado a mano en la rejilla: el orden no importa.
+                  */}
+                  {vista === "equipos" && <div ref={setSlotPanel} className="hidden min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:block 2xl:col-start-3" />}
                   {/* ================= EDITOR ================= */}
                   {vista === "equipos" && (
                   <div className="flex min-w-0 flex-col gap-4">
@@ -4585,7 +4665,8 @@ export default function JugadoresSesionPage() {
                         );
                       })()}
 
-                      <div>
+                      {/* 16/12/2026 (jueces): en portátil, el número de equipos sólo en el panel de su columna; aquí no se repite. */}
+                      <div className="xl:hidden">
                         <span className="mb-1.5 block text-[12px] uppercase tracking-[0.14em] text-white/55">Equipos</span>
                         <Segmented
                           ariaLabel="Número de equipos"
@@ -4773,24 +4854,8 @@ export default function JugadoresSesionPage() {
                       | alguien colocado y alguien pendiente) y lo demás —vaciar, copiar,
                       | duplicar, mover y quitar la tarea— plegado en «Más».
                       */}
+                      {/* 16/12/2026 (jueces): «Proponer / Otra propuesta» y «Completar» van sólo en el panel de herramientas (columna en portátil, barra en móvil); aquí no se repiten. */}
                       <div className="js-acciones flex flex-wrap items-center gap-2">
-                        <Button
-                          tone="primary"
-                          icon={Shuffle}
-                          onClick={propon}
-                          title={`${rotuloCriterio(criterio)}: con todos los que hacen la tarea; cada vez, una propuesta distinta (P). El criterio se elige en «En un toque».`}
-                        >
-                          {enTarea > 0 ? "Otra propuesta" : "Proponer equipos"}
-                        </Button>
-                        {enTarea > 0 && reparto.sinSitio.length > 0 && (
-                          <Button
-                            icon={Wand2}
-                            onClick={() => cambiaTarea((t) => completaReparto(t, sesion.jugadores, opcionesReparto))}
-                            title="Coloca a los que faltan en el equipo más corto, sin mover a los demás"
-                          >
-                            Completar
-                          </Button>
-                        )}
                         <details ref={menuTarea} className="relative" onToggle={(e) => ajustaMenu(e.currentTarget)}>
                           <summary
                             className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-medium text-white/75 max-md:h-10 transition hover:border-white/25 hover:text-white [&::-webkit-details-marker]:hidden"
@@ -4938,7 +5003,7 @@ export default function JugadoresSesionPage() {
                         <div
                           role="status"
                           /* En el móvil el aviso va DEBAJO de los campos (order-last): encima ocupaba media pantalla antes de ver los equipos. */
-                          className={`flex min-w-0 items-start gap-2 rounded-xl border px-3 py-2 text-[12px] leading-snug max-md:order-last ${
+                          className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border px-3 py-2 text-[12px] leading-snug max-md:order-last ${
                             grave
                               ? "border-red-400/30 bg-red-500/[0.06] text-red-200"
                               : problemas.length || pendientes.length
@@ -4947,7 +5012,7 @@ export default function JugadoresSesionPage() {
                           }`}
                         >
                           {grave ? ICONO_AVISO.error : problemas.length || pendientes.length ? ICONO_AVISO.aviso : ICONO_AVISO.ok}
-                          <span className="min-w-0">
+                          <span className="min-w-0 flex-1 basis-60">
                             {vacia && aColocar > 0 && <span className="mb-0.5 block text-white/70">Coloca a los {aColocar} o pulsa «Proponer equipos».</span>}
                             {/* 10/11/2026: una línea de titular («Faltan 3 jugadores») y el
                                 detalle plegado; las acciones siguen a la vista debajo. */}
@@ -5004,29 +5069,6 @@ export default function JugadoresSesionPage() {
                                   ))}
                               </span>
                             )}
-                            {/* 28/11/2026 (jueces, estilo): la tarea no cabe con los de hoy: ajustarla en un toque (y proponer el reparto). */}
-                            {problemas.some((a) => a.ajustaFormato) && (
-                              <span className="mt-1.5 flex flex-wrap gap-1.5">
-                                {problemas
-                                  .filter((a) => a.ajustaFormato)
-                                  .map((a) => (
-                                    <button
-                                      key={a.ajustaFormato!.texto}
-                                      type="button"
-                                      onClick={() => {
-                                        if (!tarea) return;
-                                        const p = proponCon(conFormato(tarea, a.ajustaFormato!.equipos, a.ajustaFormato!.comodines));
-                                        cambiaTarea(() => p.tarea);
-                                        setExplicacion({ tarea: tarea.id, fase, criterio: rotuloCriterio(criterio), lineas: p.lineas, aviso: p.aviso });
-                                        toast.success(`${a.ajustaFormato!.texto}: equipos propuestos`, { action: { label: "Deshacer", onClick: deshazPropuesta } });
-                                      }}
-                                      className="inline-flex min-h-9 items-center rounded-lg bg-[#C8A96B] px-3 py-1.5 text-[13px] font-semibold text-black transition hover:bg-[#d8bc80]"
-                                    >
-                                      {a.ajustaFormato!.texto}
-                                    </button>
-                                  ))}
-                              </span>
-                            )}
                             {/* Segunda vuelta (16/11/2026): «falta 1» con su solución en un toque. */}
                             {problemas.some((a) => a.mete) && (
                               <span className="mt-1.5 flex flex-wrap gap-1.5">
@@ -5068,6 +5110,33 @@ export default function JugadoresSesionPage() {
                               </span>
                             )}
                           </span>
+                          {/* 28/11/2026 (jueces, estilo): la tarea no cabe con los de hoy: ajustarla en un toque (y proponer el reparto).
+                              16/12/2026 (jueces): a la derecha del titular, en la misma línea, con su efecto: «Aplicar propuesta · 8 contra 8 y 4 comodines». */}
+                          {problemas.some((a) => a.ajustaFormato) && (
+                            <span className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+                              {problemas
+                                .filter((a) => a.ajustaFormato)
+                                .map((a) => (
+                                  <button
+                                    key={a.ajustaFormato!.texto}
+                                    type="button"
+                                    onClick={() => {
+                                      if (!tarea) return;
+                                      const p = proponCon(conFormato(tarea, a.ajustaFormato!.equipos, a.ajustaFormato!.comodines), formatoDe(activa));
+                                      cambiaTarea(() => p.tarea);
+                                      setExplicacion({ tarea: tarea.id, fase, criterio: rotuloCriterio(criterio), lineas: p.lineas, aviso: p.aviso });
+                                      toast.success(`${a.ajustaFormato!.efecto ?? a.ajustaFormato!.texto}: equipos propuestos`, { action: { label: "Deshacer", onClick: deshazPropuesta } });
+                                    }}
+                                    title={a.ajustaFormato!.efecto ? `${a.ajustaFormato!.efecto}, con el criterio «${rotuloCriterio(criterio)}». Se deshace en un paso.` : undefined}
+                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3 py-1.5 text-[13px] font-semibold text-black transition hover:bg-[#d8bc80]"
+                                    style={{ color: "#0B0F14" }}
+                                  >
+                                    {a.ajustaFormato!.texto}
+                                    {a.ajustaFormato!.efecto ? <span className="font-normal">· {a.ajustaFormato!.efecto}</span> : null}
+                                  </button>
+                                ))}
+                            </span>
+                          )}
                         </div>
                       );
                     })()}
@@ -5239,7 +5308,7 @@ export default function JugadoresSesionPage() {
                     | flotante abajo con lo esencial y «Más». Va por portal al body: ningún padre con transform
                     | lo arrastra. Sustituye a la barra fija que sólo salía al bajar. ---
                     */}
-                    <PanelSesion>
+                    <PanelSesion slot={slotPanel}>
                       {(compacto, mas, setMas) => {
                         const boton = (
                           <Button tone="primary" icon={Shuffle} onClick={propon} title={`${rotuloCriterio(criterio)}: una propuesta distinta cada vez (P)`}>
@@ -5342,13 +5411,7 @@ export default function JugadoresSesionPage() {
                         if (compacto)
                           return (
                             <>
-                              {mas && (
-                                <div className="mb-2 space-y-2 rounded-2xl border border-white/10 bg-[#121820]/95 p-3 shadow-2xl backdrop-blur">
-                                  {criterioSel}
-                                  {resto}
-                                </div>
-                              )}
-                              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#121820]/95 p-1.5 shadow-2xl backdrop-blur" role="toolbar" aria-label="Herramientas de la tarea">
+                              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#121820]/95 p-1.5 shadow-xl backdrop-blur" role="toolbar" aria-label="Herramientas de la tarea">
                                 {equipos}
                                 <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer" />
                                 {proponer}
@@ -5356,6 +5419,12 @@ export default function JugadoresSesionPage() {
                                   {mas ? "Menos" : "Más"}
                                 </button>
                               </div>
+                              {mas && (
+                                <div className="mt-2 space-y-2 rounded-2xl border border-white/10 bg-[#121820]/95 p-3 shadow-xl backdrop-blur">
+                                  {criterioSel}
+                                  {resto}
+                                </div>
+                              )}
                             </>
                           );
                         return (
@@ -5365,13 +5434,18 @@ export default function JugadoresSesionPage() {
                               <p className="truncate text-[15px] font-bold leading-tight text-white" title={tarea.nombre}>
                                 {tarea.nombre || `Tarea ${activa + 1}`}
                               </p>
-                              <p className="mt-1 flex flex-wrap gap-1 text-[11px] tabular-nums">
-                                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white/70">{enTarea} en la tarea</span>
-                                {reparto.sinSitio.length ? <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-300">{reparto.sinSitio.length} sin colocar</span> : null}
-                              </p>
+                              {/* 16/12/2026 (jueces): sin «20 en la tarea», que ya dicen la barra del reparto y el contador de cada equipo. */}
+                              {reparto.sinSitio.length ? (
+                                <p className="mt-1 flex flex-wrap gap-1 text-[11px] tabular-nums">
+                                  <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-300">{reparto.sinSitio.length} sin colocar</span>
+                                </p>
+                              ) : null}
                             </div>
                             {equipos}
-                            {criterioSel}
+                            {/* 16/12/2026 (jueces): el criterio, en un solo sitio («En un toque»); aquí se dice cuál propone. */}
+                            <p className="text-[11px] leading-snug text-white/55">
+                              Criterio: <b className="font-semibold text-[var(--rmcf-gold-ink)]">{rotuloCriterio(criterio)}</b>
+                            </p>
                             <div className="space-y-1.5 border-t border-white/10 pt-2.5">
                               {proponer}
                               <div className="grid [&>button]:w-full [&>button]:justify-center">
@@ -6179,16 +6253,14 @@ export default function JugadoresSesionPage() {
 /* ------------------------------------------------------------------ */
 
 /*
-| El panel de herramientas de la tarea (15/12/2026): lateral fijo en portátil
-| (desde 1280 px), barra flotante abajo en móvil y tableta. Mientras está
-| montado, la página deja sitio a la derecha (clase en <html>, globals.css).
+| El panel de herramientas de la tarea (15/12/2026): lateral en portátil
+| (desde 1280 px), barra abajo en móvil y tableta.
+| 16/12/2026 (jueces): en portátil va en su propia columna de la rejilla
+| (`slot`), pegado arriba al bajar, sin tapar nada; en móvil y tableta, la
+| barra va en su sitio, entre los ajustes y los equipos, y se pega arriba al
+| bajar: ya no flota encima de los avisos ni de la tarjeta del microciclo.
 */
-function PanelSesion({ children }: { children: (compacto: boolean, mas: boolean, setMas: (v: boolean) => void) => ReactNode }) {
-  const montado = useSyncExternalStore(
-    () => () => undefined,
-    () => true,
-    () => false,
-  );
+function PanelSesion({ slot, children }: { slot: HTMLElement | null; children: (compacto: boolean, mas: boolean, setMas: (v: boolean) => void) => ReactNode }) {
   const [mas, setMas] = useState(false);
   const ancho = useSyncExternalStore(
     (cb) => {
@@ -6196,26 +6268,25 @@ function PanelSesion({ children }: { children: (compacto: boolean, mas: boolean,
       return () => window.removeEventListener("resize", cb);
     },
     () => window.innerWidth >= 1280,
-    () => true,
+    () => false,
   );
-  useEffect(() => {
-    document.documentElement.classList.add("con-panel-sesion");
-    return () => document.documentElement.classList.remove("con-panel-sesion");
-  }, []);
-  if (!montado) return null;
-  return createPortal(
-    ancho ? (
+  if (ancho) {
+    if (!slot) return null;
+    return createPortal(
       <aside
-        className="fixed right-3 z-40 w-60 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#121820]/95 p-3.5 text-white shadow-2xl backdrop-blur"
-        style={{ top: "calc(var(--alto-cabecera, 97px) + 12px)", maxHeight: "calc(100vh - var(--alto-cabecera, 97px) - 170px)" }}
+        className="sticky w-full overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#121820]/95 p-3.5 text-white shadow-xl"
+        style={{ top: "calc(var(--alto-cabecera, 97px) + 12px)", maxHeight: "calc(100vh - var(--alto-cabecera, 97px) - 24px)" }}
         aria-label="Herramientas de la tarea"
       >
         {children(false, mas, setMas)}
-      </aside>
-    ) : (
-      <div className="fixed inset-x-3 bottom-[7.5rem] z-40 text-white sm:inset-x-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-140px))] sm:-translate-x-1/2">{children(true, mas, setMas)}</div>
-    ),
-    document.body,
+      </aside>,
+      slot,
+    );
+  }
+  return (
+    <div className="sticky z-30 text-white" style={{ top: "calc(var(--alto-cabecera, 0px) + 8px)" }}>
+      {children(true, mas, setMas)}
+    </div>
   );
 }
 

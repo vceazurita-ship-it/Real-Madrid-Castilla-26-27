@@ -12,10 +12,12 @@
 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import Link from "next/link";
+import { ClipboardList, Copy, Film, Gauge, Pause, Play, RotateCcw, Target, Users, Volume2, VolumeX } from "lucide-react";
 
 import { Cesped, aMedioCampo } from "@/components/condicional/Secuencias";
-import { SelectorPartido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
+import { hrefFichaRival, hrefVista } from "@/components/condicional/utiles";
+import { SelectorJornada, hrefReplica, leeDireccion, partidoPedido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
 import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
 import { lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
 import { VideoOpta } from "@/components/opta/VideoOpta";
@@ -62,11 +64,27 @@ function jugadaDelGol(g: Gol) {
   };
 }
 
+/* 16/12/2026 (expertos): el recuento de goles de la jornada, a favor y en contra, para el desplegable. */
+const recuento = (p: PartidoIndice) => {
+  const a = p.goles?.nuestros ?? 0;
+  const c = p.goles?.suyos ?? 0;
+  return [a ? `${a} a favor` : "", c ? `${c} en contra` : ""].filter(Boolean).join(", ");
+};
+/** Verde si ganamos, rojo si perdimos, oro si empate. */
+const colorResultado = (p: PartidoIndice) => {
+  const a = p.goles?.nuestros ?? 0;
+  const c = p.goles?.suyos ?? 0;
+  return a > c ? "#2FBF71" : a < c ? "#E5484D" : "#C8A96B";
+};
+const ENLACE = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white";
+
 export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
+  /* Sólo las jornadas con goles: las que no tienen ninguno no se nombran. */
   const conGoles = partidos.filter((p) => (p.goles?.nuestros ?? 0) + (p.goles?.suyos ?? 0) > 0);
-  /* Si la lista llega tarde, el primero con goles (no se queda vacío). */
+  /* ?partido= o ?j= (16/12/2026) eligen la jornada; si la lista llega tarde, el primero con goles (no se queda vacío). */
+  const [pedido] = useState(leeDireccion);
   const [elegido, setPartido] = useState("");
-  const partido = conGoles.find((p) => p.partido === elegido)?.partido ?? conGoles[0]?.partido ?? "";
+  const partido = conGoles.find((p) => p.partido === (elegido || partidoPedido(pedido, conGoles)))?.partido ?? conGoles[0]?.partido ?? "";
   const meta = conGoles.find((p) => p.partido === partido) ?? null;
   const { docs, cargando } = useDocsOpta<[DocGoles]>(...(partido ? [`condicional:goles:${partido}`] : []));
   const doc = docs[0] ?? null;
@@ -76,8 +94,9 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
   return (
     <div className="space-y-4">
       {/* 15/12/2026 (expertos): partido y gol en una sola franja, para que el reproductor suba. */}
+      {/* 16/12/2026 (expertos): un desplegable con el resultado y el recuento, y los goles como fichas. */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <SelectorPartido partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival} (${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0})`} />
+        <SelectorJornada partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} color={colorResultado} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival} (${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0}) · ${recuento(p)}`} />
         {goles.length > 0 && <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />}
         {goles.map((g, k) => (
           <button key={k} type="button" onClick={() => setI(k)} className={`rounded-full border px-3 py-1 text-left text-sm ${i === k ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
@@ -91,11 +110,49 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
       ) : !doc?.goles?.length ? (
         <p className="text-white/60">Este partido aún no tiene los goles preparados: se crean la próxima vez que se procese en el Condicional.</p>
       ) : (
-        <Explicador key={`${partido}-${i}`} doc={doc} g={doc.goles[Math.min(i, doc.goles.length - 1)]} fecha={meta?.fecha ?? doc.fecha} otroGol={(d) => setI((k) => Math.max(0, Math.min(doc.goles.length - 1, k + d)))} />
+        <>
+          {meta && <EnlacesDelGol p={meta} g={doc.goles[Math.min(i, doc.goles.length - 1)]} />}
+          <Explicador key={`${partido}-${i}`} doc={doc} g={doc.goles[Math.min(i, doc.goles.length - 1)]} fecha={meta?.fecha ?? doc.fecha} otroGol={(d) => setI((k) => Math.max(0, Math.min(doc.goles.length - 1, k + d)))} />
+        </>
       )}
     </div>
   );
 }
+
+/*
+| ENLACES CON EL PARTIDO Y EL RIVAL YA ELEGIDOS (16/12/2026, expertos): la
+| réplica de esta jugada (con el momento puesto), el Condicional de la jornada,
+| el informe post, la ficha y el ABP del rival.
+*/
+function EnlacesDelGol({ p, g }: { p: PartidoIndice; g: Gol }) {
+  const j = p.jornada != null ? ` J${p.jornada}` : "";
+  return (
+    <nav aria-label="Este gol en el resto de la plataforma" className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <Link href={hrefReplica(p.partido, g.parte, g.segundo - 15)} className={ENLACE} title={`La réplica del partido 15 s antes del gol del ${g.minuto + 1}′`}>
+        <Film size={13} className="text-[#C8A96B]" aria-hidden />
+        Réplica de esta jugada ({g.minuto + 1}′)
+      </Link>
+      <Link href={hrefVista(p.partido, { vista: "equipo" })} className={ENLACE}>
+        <Gauge size={13} className="text-[#C8A96B]" aria-hidden />
+        Condicional{j}
+      </Link>
+      <Link href="/microcycles?informe=post" className={ENLACE} title="El informe post del último partido, en Microciclos">
+        <ClipboardList size={13} className="text-[#C8A96B]" aria-hidden />
+        Informe post{j}
+      </Link>
+      <Link href={hrefFichaRival(p.rival)} className={ENLACE}>
+        <Users size={13} className="text-[#C8A96B]" aria-hidden />
+        Ficha del {p.rival}
+      </Link>
+      <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(p.rival)}`} className={ENLACE}>
+        <Target size={13} className="text-[#C8A96B]" aria-hidden />
+        ABP del {p.rival}
+      </Link>
+    </nav>
+  );
+}
+
+const fichaDe = (nombre: string) => `/individual?nombre=${encodeURIComponent(nombre)}`;
 
 function enMedio(ps: (Punto | null)[], f: number): Punto | null {
   const a = ps[Math.floor(f)];
@@ -274,6 +331,64 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const verVideo = reloj.conVideo && vista !== "2d";
   const ver2d = !reloj.conVideo || vista !== "video";
   const enCurso = juega && !hablando;
+
+  /*
+  | 16/12/2026 (expertos): por nota (en contra, el más responsable arriba; a
+  | favor, el que más hizo), los «Correcto» plegados, cada nombre a su ficha y
+  | su seguimiento y cada motivo con su segundo, al vídeo.
+  */
+  const ordenadas = [...ex.notas].sort((a, b2) => (g.aFavor ? b2.nota - a.nota : a.nota - b2.nota));
+  const correctos = g.aFavor ? [] : ordenadas.filter((x) => x.etiqueta === "correcto");
+  const arriba = g.aFavor ? ordenadas : ordenadas.filter((x) => x.etiqueta !== "correcto");
+  const relojDe = (s2: number) => {
+    const v = g.ini + s2;
+    return `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, "0")}`;
+  };
+  const filaNota = (x: (typeof ex.notas)[number]) => (
+    <li key={x.k} className={`rounded-xl border p-2.5 ${sel === x.k ? "border-[#C8A96B]/70 bg-[#C8A96B]/10" : "border-white/10"}`}>
+      <span className="flex items-center gap-2">
+        <button type="button" onClick={() => setSel((v) => (v === x.k ? null : x.k))} aria-pressed={sel === x.k} title="Resaltarlo en el 2D" className="min-w-0 truncate text-left font-semibold hover:underline">
+          {x.nombre}
+        </button>
+        <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${x.etiqueta === "correcto" ? "bg-white/10 text-white/80" : ""}`} style={x.etiqueta === "correcto" ? undefined : { background: `${COLOR_ETQ[x.etiqueta]}22`, color: x.etiqueta === "clave" ? "#A88540" : "#E5484D" }}>
+          {vistaJugador ? TEXTO_ETQ[x.etiqueta] : `${x.nota} · ${TEXTO_ETQ[x.etiqueta]}`}
+        </span>
+      </span>
+      <span className="mt-0.5 flex gap-2 text-[11px]">
+        <Link href={fichaDe(x.nombre)} className="text-white/55 underline decoration-white/30 underline-offset-2 hover:text-white" title={`La ficha de ${x.nombre} en Individual`}>
+          ficha
+        </Link>
+        <Link href={`${fichaDe(x.nombre)}&pestana=seguimiento`} className="text-white/55 underline decoration-white/30 underline-offset-2 hover:text-white" title={`El seguimiento de ${x.nombre}`}>
+          seguimiento
+        </Link>
+      </span>
+      {x.motivos.length > 0 && (
+        <span className="mt-1 block space-y-0.5 text-xs text-white/65">
+          {x.motivos.map((m, k) => {
+            const signo = <span className={m.d > 0 ? "text-emerald-300" : m.d < 0 ? "text-red-300" : "text-white/50"}>{vistaJugador ? (m.d > 0 ? "+" : m.d < 0 ? "−" : "·") : m.d > 0 ? `+${m.d}` : m.d < 0 ? `${m.d}` : "0"}</span>;
+            return m.s != null ? (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  setSel(x.k);
+                  callaYVe(Math.max(0, m.s! - 1), false);
+                }}
+                className="block w-full rounded text-left hover:bg-white/[0.06]"
+                title="Ir a ese momento del vídeo y del 2D"
+              >
+                {signo} {m.t} <span className="whitespace-nowrap text-white/50 underline decoration-white/25 underline-offset-2">▶ {relojDe(m.s)}</span>
+              </button>
+            ) : (
+              <span key={k} className="block">
+                {signo} {m.t}
+              </span>
+            );
+          })}
+        </span>
+      )}
+    </li>
+  );
 
   const campo2d = (
     <div className="relative overflow-hidden">
@@ -499,7 +614,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
             invertida
           />
           <div className="px-3 pb-2 pt-1">
-            <FranjaCifras cifras={[{ etiqueta: "xG del remate", valor: g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—", nota: jg ? `${Math.round(jg.segundos)} s · ${jg.pases} pases` : undefined }, ...lec.cifras]} />
+            <FranjaCifras cifras={[{ etiqueta: "Goles esperados (xG) del remate", valor: g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—", nota: jg ? `${Math.round(jg.segundos)} s · ${jg.pases} pases` : undefined }, ...lec.cifras]} />
             <div className="mt-2">
               <LeyendaVel />
             </div>
@@ -536,36 +651,32 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
               Vista jugador
             </label>
           </div>
+          {/* 16/12/2026 (expertos): la escala a la vista, sin desplegar; con un solo gol, tendencia. */}
+          {ex.notas.length > 0 && (
+            <p className="mt-2 text-xs leading-snug text-white/65">
+              {g.aFavor ? (
+                <>Nota sobre 10: 6 más una por cada acción con balón en la jugada (hasta 9); todos salen como <b className="text-white/85">Clave</b>.</>
+              ) : (
+                <>
+                  Nota sobre 10: se parte de 6 y cada motivo suma o resta. <b className="text-white/85">7 o más, Clave</b> · <b className="text-white/85">6, Correcto</b> · <b className="text-white/85">5 o menos, Mejorable</b>. Arriba, el más responsable.
+                </>
+              )}{" "}
+              <span className="rounded-full border border-white/20 px-1.5 text-[11px] text-white/60">tendencia · un solo gol</span>
+            </p>
+          )}
           {!ex.notas.length && <p className="mt-2 text-sm text-white/55">Ninguno de los nuestros con GPS pasó a menos de 25 m del balón en los 15 s previos.</p>}
-          <ul className="mt-3 space-y-2">
-            {/* Los mejorables primero (experto de comunicación); al tocar uno, se resalta en el 2D. */}
-            {[...ex.notas]
-              .sort((a, b2) => (a.etiqueta === "mejorable" ? 0 : a.etiqueta === "clave" ? 1 : 2) - (b2.etiqueta === "mejorable" ? 0 : b2.etiqueta === "clave" ? 1 : 2) || a.nota - b2.nota)
-              .map((x) => (
-                <li key={x.k}>
-                  <button type="button" onClick={() => setSel((v) => (v === x.k ? null : x.k))} className={`w-full rounded-xl border p-2.5 text-left ${sel === x.k ? "border-[#C8A96B]/70 bg-[#C8A96B]/10" : "border-white/10 hover:border-white/25"}`}>
-                    <span className="flex items-center gap-2">
-                      <span className="font-semibold">{x.nombre}</span>
-                      <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${x.etiqueta === "correcto" ? "bg-white/10 text-white/80" : ""}`} style={x.etiqueta === "correcto" ? undefined : { background: `${COLOR_ETQ[x.etiqueta]}22`, color: x.etiqueta === "clave" ? "#A88540" : "#E5484D" }}>
-                        {vistaJugador ? TEXTO_ETQ[x.etiqueta] : `${x.nota} · ${TEXTO_ETQ[x.etiqueta]}`}
-                      </span>
-                    </span>
-                    {x.motivos.length > 0 && (
-                      <span className="mt-1 block space-y-0.5 text-xs text-white/65">
-                        {x.motivos.map((m, k) => (
-                          <span key={k} className="block">
-                            <span className={m.d > 0 ? "text-emerald-300" : m.d < 0 ? "text-red-300" : "text-white/50"}>{vistaJugador ? (m.d > 0 ? "+" : m.d < 0 ? "−" : "·") : m.d > 0 ? `+${m.d}` : m.d < 0 ? `${m.d}` : "0"}</span> {m.t}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-          </ul>
+          <ul className="mt-3 space-y-2">{arriba.map(filaNota)}</ul>
+          {correctos.length > 0 && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-white/60 hover:text-white/80">
+                Ver {correctos.length === 1 ? "el correcto" : `los ${correctos.length} correctos`}
+              </summary>
+              <ul className="mt-2 space-y-2">{correctos.map(filaNota)}</ul>
+            </details>
+          )}
           <details className="mt-3 text-[11px] leading-snug text-white/45">
             <summary className="cursor-pointer">Cómo se puntúa</summary>
-            <p className="mt-1">{g.aFavor ? "A favor: quién intervino con balón y cuántos vigilaban atrás." : "Se parte de 6 (de 0 a 10). Sólo cuentan los que pasaron a menos de 25 m del balón en los 15 s previos. Reglas del experto de fútbol; el GPS se equivoca unos 4 m, así que las distancias cortas son orientativas. La nota es interna: en «vista jugador», sólo clave, correcto o mejorable."}</p>
+            <p className="mt-1">{g.aFavor ? "A favor: quién intervino con balón y cuántos vigilaban atrás." : "Se parte de 6 (de 0 a 10). Sólo cuentan los que pasaron a menos de 25 m del balón en los 15 s previos. Reglas del experto de fútbol; el GPS se equivoca unos 4 m, así que las distancias cortas son orientativas. La nota es interna: en «vista jugador», sólo clave, correcto o mejorable. Cada motivo con su minuto lleva al vídeo un segundo antes."}</p>
           </details>
         </div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">

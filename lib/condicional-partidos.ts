@@ -18,7 +18,21 @@
  */
 import { deCampo, mediaEquipo, type ClaveMomento, type PartidoCondicional } from "@/lib/condicional";
 
-export const VERSION_COMPARATIVA = 1;
+/* 2 (16/12/2026, jueces): FC media sólo con pulsómetro válido, y cuántos lo tienen (catapult.nFc / nFcValida). */
+export const VERSION_COMPARATIVA = 2;
+
+/*
+| FC MEDIA CREÍBLE (16/12/2026, jueces: «95 lpm de media en un partido no es creíble»).
+| Revisado el Excel por partes de los preparadores (15 partidos): la «FC Media» de
+| Catapult de un jugador que juega entero sale de 58 a 100 lpm en la mayoría (y su
+| FC máxima, de 102 a 130): la banda pierde el contacto y Catapult promedia con esos
+| huecos. No es nuestro cálculo: es el dato de origen. Por eso sólo cuenta un
+| pulsómetro válido: FC media del partido de FC_VALIDA lpm o más (un jugador de campo
+| corriendo 100 m/min no baja de ahí). Con menos de FC_MIN_JUGADORES válidos, la FC
+| del partido no se pinta.
+*/
+export const FC_VALIDA = 120;
+export const FC_MIN_JUGADORES = 8;
 
 /** Momentos que se comparan, en el orden de la pantalla. */
 export const MOMENTOS_COMPARA: ClaveMomento[] = ["total", "enJuego", "parado", "conBalon", "sinBalon", "ataqueOrg", "defensaOrg", "transOf", "transDef", "abpOf", "abpDef"];
@@ -59,7 +73,7 @@ export type ResumenComparativa = {
   /** Acciones del equipo (cuentas): rupturas (con pase), apoyos, laterales, se suma, conducciones, repliegues, presiones, llegadas al área. */
   acciones: { R: number; Rok: number; A: number; L: number; S: number; C: number; P: number; Q: number; area: number } | null;
   /** Cifras oficiales de Catapult (Excel de los preparadores), jugadores de campo. */
-  catapult: { n: number; min: number; mMin: number; plMin: number; hsr21Min: number; sprint24Min: number; acc10: number; dec10: number; fcMedia: number | null; fcMaxPct: number | null } | null;
+  catapult: { n: number; min: number; mMin: number; plMin: number; hsr21Min: number; sprint24Min: number; acc10: number; dec10: number; fcMedia: number | null; fcMaxPct: number | null; /** Con pulsómetro (FC > 0) y, de ellos, con FC creíble (≥ FC_VALIDA); v2. */ nFc?: number; nFcValida?: number } | null;
   opta: ContextoOpta | null;
 };
 
@@ -142,9 +156,11 @@ export function resumenComparativa(p: PartidoCondicional & { catapultOficial?: R
   if (of.length) {
     const m = of.reduce((a, x) => a + (x.min ?? 0), 0);
     const suma = (f: (x: Oficial) => number | null | undefined) => of.reduce((a, x) => a + (f(x) ?? 0), 0);
-    const conFc = of.filter((x) => x.fcMedia != null);
+    /* Sin banda (nula o 0) no cuenta; con banda que no llega a FC_VALIDA, tampoco (perdió el contacto). */
+    const conBanda = of.filter((x) => (x.fcMedia ?? 0) > 0);
+    const conFc = conBanda.filter((x) => (x.fcMedia ?? 0) >= FC_VALIDA);
     const mFc = conFc.reduce((a, x) => a + (x.min ?? 0), 0);
-    const conMax = of.filter((x) => x.fcMaxPct != null);
+    const conMax = conFc.filter((x) => x.fcMaxPct != null);
     catapult = {
       n: of.length,
       min: r1(m),
@@ -156,6 +172,8 @@ export function resumenComparativa(p: PartidoCondicional & { catapultOficial?: R
       dec10: r2((suma((x) => (x.dec3 ?? 0) + (x.dec4 ?? 0)) / m) * 10),
       fcMedia: mFc ? Math.round(conFc.reduce((a, x) => a + (x.fcMedia ?? 0) * (x.min ?? 0), 0) / mFc) : null,
       fcMaxPct: conMax.length ? r1(Math.max(...conMax.map((x) => x.fcMaxPct ?? 0))) : null,
+      nFc: conBanda.length,
+      nFcValida: conFc.length,
     };
   }
 

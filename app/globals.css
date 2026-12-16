@@ -2865,14 +2865,3 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
 /* El morado del Castilla como texto en el buscador (ficha de equipo), legible en modo día. */
 :root[data-theme="light"] [class~="text-[#8E7CF0]"] { color: #5B47C9; }
 
-/* Sesión de hoy (15/12/2026): con el panel de herramientas a la derecha, la página le deja sitio. */
-@media (min-width: 1280px) {
-  html.con-panel-sesion .js-pagina-sesion {
-    padding-right: 17rem;
-  }
-}
-@media (max-width: 1279.98px) {
-  html.con-panel-sesion .js-pagina-sesion {
-    padding-bottom: 14rem;
-  }
-}

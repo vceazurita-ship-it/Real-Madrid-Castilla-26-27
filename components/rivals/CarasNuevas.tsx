@@ -47,7 +47,7 @@ export type CarasNuevasDatos = {
   /** playerId de Opta → clave de su ficha. */
   fichaDe: Map<string, string>;
   /** Los fijos de sus últimos partidos de Opta, con la clave de su ficha si casa (14/12/2026). */
-  fijos: { clave: string; jugador: string; minutos: number; jugados: number; de: number }[];
+  fijos: { clave: string; jugador: string; minutos: number; jugados: number; de: number; /** Veces titular en esos partidos (16/12/2026). */ titular: number }[];
 };
 
 /** La cuenta, para la franja y para la etiqueta «NUEVO» del campograma. */
@@ -81,7 +81,7 @@ export function useCarasNuevas<T extends FichaHoja>(equipo: string, plantilla: T
     /* Los fijos de sus últimos partidos, con su ficha (para decir quién se queda fuera del once probable). */
     const listaFijos = fijosRecientes(teamId, aObjetos(tPartidos), aObjetos(tJugPartidos));
     const fichaFijo = asignaPerfiles(plantilla, listaFijos.map((f) => ({ jugador: f.jugador, f })), claveDe);
-    const fijos = [...fichaFijo].map(([clave, p]) => ({ clave, jugador: p.f.jugador, minutos: p.f.minutos, jugados: p.f.jugados, de: p.f.de }));
+    const fijos = [...fichaFijo].map(([clave, p]) => ({ clave, jugador: p.f.jugador, minutos: p.f.minutos, jugados: p.f.jugados, de: p.f.de, titular: p.f.titular }));
     return { lectura, cargando: false, porFicha, fichaDe, fijos };
   }, [equipo, tEquipos, tJugadores, tJugPartidos, tPartidos, plantilla, claveDe, cargando]);
 }

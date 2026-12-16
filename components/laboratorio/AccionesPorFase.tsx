@@ -107,7 +107,7 @@ export function AccionesPorFase({
         )}
       </p>
       <p className="mt-1 text-xs text-white/55">
-        {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional. Toca un final para ver sus acciones e ir a cada una.
+        {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional. Abre una fase y toca un final para ver sus acciones e ir a cada una.
       </p>
 
       <ul className="mt-4 space-y-4">
@@ -119,23 +119,35 @@ export function AccionesPorFase({
             const mRem = medianaDe(f.fase, (x) => (x.n ? pct(x.acciones.filter(remata).length, x.n) : 0));
             const mPier = medianaDe(f.fase, (x) => (x.n ? pct(x.porFin.get("pierde") ?? 0, x.n) : 0));
             const abierta = sel?.fase === f.fase;
+            /* 16/12/2026 (expertos: «seis barras con 6 a 8 etiquetas, demasiado denso»): arriba, la conclusión de la fase en una línea; la barra y los finales, plegados. */
+            const cb = conBalon(f.fase);
+            const total = cb ? con.length : sin.length;
+            const rem = f.acciones.filter(remata).length;
+            const goles = f.porFin.get("gol") ?? 0;
+            const cambia = f.porFin.get("pierde") ?? 0;
+            const conclusion = cb
+              ? `${rem} ${rem === 1 ? "acaba" : "acaban"} en remate (${pct(rem, f.n)} %)${goles ? `, ${goles} en gol` : ""} y ${cambia} en pérdida en juego (${pct(cambia, f.n)} %)`
+              : `el rival remata en ${rem} (${pct(rem, f.n)} %)${goles ? `, ${goles} ${goles === 1 ? "gol" : "goles"} en contra` : ""} y le robamos en juego en ${cambia} (${pct(cambia, f.n)} %)`;
             return (
               <li key={f.fase} className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
-                  <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR_FASE[f.fase] }} aria-hidden />
-                  <button type="button" onClick={() => setSel(abierta && !sel?.fin ? null : { fase: f.fase, fin: null })} className="font-semibold text-white/90 underline decoration-white/25 underline-offset-2 hover:decoration-current">
-                    {NOMBRE_FASE[FASES[f.fase]]}
-                  </button>
-                  <span className="tabular-nums text-white/85">
-                    <b>{f.n}</b> {f.n === 1 ? "acción" : "acciones"}
-                  </span>
-                  <span className="text-xs text-white/50">{conBalon(f.fase) ? "con balón" : "sin balón"}</span>
+                <p className="text-sm leading-snug text-white/85">
+                  <span className="mr-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR_FASE[f.fase] }} aria-hidden />
+                  <b className="text-white/90">{NOMBRE_FASE[FASES[f.fase]]}</b> · <span className="tabular-nums">{f.n} de {total} acciones {cb ? "con balón" : "sin balón"}</span>: {conclusion}.
                   {mN != null && (
                     <span className="text-xs tabular-nums text-white/55">
-                      · {nombres}: mediana {Math.round(mN)}, {mRem} % {conBalon(f.fase) ? "remate" : "remate en contra"}, {mPier} % {conBalon(f.fase) ? "pérdida" : "robo"}
+                      {" "}
+                      {nombres}: mediana {Math.round(mN)}, {mRem} % {cb ? "remate" : "remate en contra"}, {mPier} % {cb ? "pérdida" : "robo"}.
                     </span>
                   )}
-                </div>
+                </p>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs text-white/60 hover:text-white/80">Ver cómo acaban las {f.n} y cada acción</summary>
+                <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">
+                  {NOMBRE_FASE[FASES[f.fase]]}: {f.n} de {total} acciones {cb ? "con balón" : "sin balón"}
+                  <button type="button" onClick={() => setSel(abierta && !sel?.fin ? null : { fase: f.fase, fin: null })} aria-pressed={abierta && !sel?.fin} className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-normal normal-case tracking-normal text-white/75 hover:bg-white/[0.06]">
+                    {abierta && !sel?.fin ? "Ocultar la lista" : `Listar las ${f.n}`}
+                  </button>
+                </p>
                 {/* Barra apilada: cada final, su parte de las acciones de la fase. */}
                 <div className="mt-1.5 flex h-3.5 w-full overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${NOMBRE_FASE[FASES[f.fase]]}: ${finales.map((k) => `${nombreFin(f.fase, k)} ${f.porFin.get(k)}`).join(", ")}`}>
                   {finales.map((k) => (
@@ -180,6 +192,7 @@ export function AccionesPorFase({
                   </ol>
                 )}
                 {abierta && lista.length > 40 && <p className="mt-1 text-[11px] text-white/50">Se ven las 40 primeras, por minuto.</p>}
+                </details>
               </li>
             );
           })}

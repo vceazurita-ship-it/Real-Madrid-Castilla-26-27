@@ -74,6 +74,12 @@ export type OpcionesCriterio = {
   rasgos?: Record<string, RasgoSesion>;
   /** «Por perfiles»: repartir cada rasgo entre los equipos o juntar a los parecidos. */
   modoPerfiles?: "repartidos" | "juntos";
+  /**
+   * 16/12/2026 (jueces): cuántos van en cada equipo, en el orden de los
+   * equipos, cuando la tarea lo pide («10v8» → [10, 8]). Sólo se usa si suman
+   * justo los que quedan para los equipos; si no, todos parejos.
+   */
+  cupos?: number[];
 };
 
 export type LineaExplicada = { equipo: string; nombre: string; color: string; texto: string };
@@ -352,7 +358,9 @@ export function proponeConCriterio(tarea: TareaEquipos, jugadores: JugadorSesion
   if (!equipos.length) return { tarea: { ...tarea, sitio, equipos }, lineas: [], aviso };
 
   const ids = equipos.map((e) => e.id);
-  const medidas = tamanos(cola.length, ids.length);
+  const pedidos = opciones.cupos;
+  const medidas =
+    pedidos && pedidos.length === ids.length && pedidos.reduce((s, n) => s + n, 0) === cola.length ? [...pedidos] : tamanos(cola.length, ids.length);
   const cupo: Record<string, number> = Object.fromEntries(ids.map((id, i) => [id, medidas[i]]));
   const linea = (j: JugadorSesion) => lineaDe(j, puestoDe);
   const grupo = (j: JugadorSesion) => puestoDe.grupo?.(j) ?? linea(j);
