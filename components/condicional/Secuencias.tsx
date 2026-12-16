@@ -152,15 +152,28 @@ const sentidoFin = (t: string) => {
 
 /* --------------------------------- el campo -------------------------------- */
 
-/** `mitad`: sólo esa mitad del campo (balón parado), con más detalle; centrado y sin pasar de `altoMax`. */
+/** Para dibujar a medio campo girado (`mitad` de Cesped): de (x, y) de Opta a la lámina, con la portería arriba. */
+export function aMedioCampo(mitad: "derecha" | "izquierda" | undefined | null) {
+  return (x: number, y: number): [number, number] => {
+    const ux = sx(x);
+    const uy = sy(y);
+    return mitad === "derecha" ? [uy, W - ux] : mitad === "izquierda" ? [H - uy, ux] : [ux, uy];
+  };
+}
+
+/** `mitad` (balón parado, 16/12/2026): sólo esa mitad, girada en horizontal con la portería
+    arriba y a todo lo ancho. Los hijos ya llegan en esas coordenadas (aMedioCampo). */
 export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }: { children: ReactNode; etiqueta: string; compacto?: boolean; mitad?: "derecha" | "izquierda"; altoMax?: string }) {
-  const linea = { stroke: "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : 2, fill: "none" };
+  const linea = { stroke: mitad ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : mitad ? 2.5 : 2, fill: "none" };
+  const giro = mitad === "derecha" ? `matrix(0 -1 1 0 0 ${W})` : mitad === "izquierda" ? `matrix(0 1 -1 0 ${H} 0)` : undefined;
+  /* Punto de penalti y la media luna (fuera del área), en las dos porterías. */
+  const dyArco = Math.sqrt(91.5 * 91.5 - 55 * 55);
   return (
     <svg
-      viewBox={mitad === "derecha" ? `${W / 2 - 20} -20 ${W / 2 + 40} ${H + 40}` : mitad === "izquierda" ? `-20 -20 ${W / 2 + 40} ${H + 40}` : `-20 -20 ${W + 40} ${H + 40}`}
-      className={mitad ? "mx-auto block" : "block w-full"}
-      /* A medio campo, la caja del SVG con la proporción de esa mitad: si no, lo de fuera del encuadre se ve igual. */
-      style={mitad ? { aspectRatio: `${W / 2 + 40} / ${H + 40}`, height: altoMax ?? "auto", width: altoMax ? "auto" : "100%", maxWidth: "100%" } : altoMax ? { maxHeight: altoMax } : undefined}
+      viewBox={mitad ? `-20 -20 ${H + 40} ${W / 2 + 40}` : `-20 -20 ${W + 40} ${H + 40}`}
+      className={mitad ? "mx-auto block w-full" : "block w-full"}
+      /* Girado, la caja con su proporción y sin pasar de `altoMax` de alto (el ancho se ajusta). */
+      style={mitad ? { aspectRatio: `${H + 40} / ${W / 2 + 40}`, maxWidth: altoMax ? `calc(${altoMax} * ${(H + 40) / (W / 2 + 40)})` : "100%" } : altoMax ? { maxHeight: altoMax } : undefined}
       role="img"
       aria-label={etiqueta}
     >
@@ -170,17 +183,30 @@ export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }:
           <stop offset="1" stopColor="#0A2C20" />
         </linearGradient>
       </defs>
-      <rect x={-20} y={-20} width={W + 40} height={H + 40} rx={18} fill="#08241A" />
-      <rect x={0} y={0} width={W} height={H} fill="url(#cesped-sec)" />
-      {!compacto && Array.from({ length: 10 }, (_, i) => (i % 2 ? <rect key={i} x={(i * W) / 10} y={0} width={W / 10} height={H} fill="rgba(255,255,255,0.025)" /> : null))}
-      <rect x={0} y={0} width={W} height={H} {...linea} />
-      <line x1={W / 2} x2={W / 2} y1={0} y2={H} {...linea} />
-      <circle cx={W / 2} cy={H / 2} r={91.5} {...linea} />
-      <rect x={0} y={H / 2 - 201.6} width={165} height={403.2} {...linea} />
-      <rect x={W - 165} y={H / 2 - 201.6} width={165} height={403.2} {...linea} />
-      <rect x={0} y={H / 2 - 91.6} width={55} height={183.2} {...linea} />
-      <rect x={W - 55} y={H / 2 - 91.6} width={55} height={183.2} {...linea} />
-      {!compacto && (
+      <g transform={giro}>
+        <rect x={-20} y={-20} width={W + 40} height={H + 40} rx={18} fill="#08241A" />
+        <rect x={0} y={0} width={W} height={H} fill="url(#cesped-sec)" />
+        {!compacto && Array.from({ length: 10 }, (_, i) => (i % 2 ? <rect key={i} x={(i * W) / 10} y={0} width={W / 10} height={H} fill="rgba(255,255,255,0.025)" /> : null))}
+        <rect x={0} y={0} width={W} height={H} {...linea} />
+        <line x1={W / 2} x2={W / 2} y1={0} y2={H} {...linea} />
+        <circle cx={W / 2} cy={H / 2} r={91.5} {...linea} />
+        <rect x={0} y={H / 2 - 201.6} width={165} height={403.2} {...linea} />
+        <rect x={W - 165} y={H / 2 - 201.6} width={165} height={403.2} {...linea} />
+        <rect x={0} y={H / 2 - 91.6} width={55} height={183.2} {...linea} />
+        <rect x={W - 55} y={H / 2 - 91.6} width={55} height={183.2} {...linea} />
+        {mitad && (
+          <>
+            <circle cx={110} cy={H / 2} r={4} fill="rgba(255,255,255,0.5)" />
+            <circle cx={W - 110} cy={H / 2} r={4} fill="rgba(255,255,255,0.5)" />
+            <path d={`M165,${H / 2 - dyArco} A91.5,91.5 0 0 1 165,${H / 2 + dyArco}`} {...linea} />
+            <path d={`M${W - 165},${H / 2 - dyArco} A91.5,91.5 0 0 0 ${W - 165},${H / 2 + dyArco}`} {...linea} />
+            {/* La portería, fuera de la línea. */}
+            <rect x={-12} y={H / 2 - 36.6} width={12} height={73.2} fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.6)" strokeWidth={2} />
+            <rect x={W} y={H / 2 - 36.6} width={12} height={73.2} fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.6)" strokeWidth={2} />
+          </>
+        )}
+      </g>
+      {!compacto && !mitad && (
         <text x={W - 10} y={-6} fontSize={14} textAnchor="end" fill="rgba(255,255,255,0.45)">
           atacamos →
         </text>

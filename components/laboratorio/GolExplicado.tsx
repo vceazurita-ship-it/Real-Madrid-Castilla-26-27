@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
-import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
+import { Cesped, aMedioCampo } from "@/components/condicional/Secuencias";
 import { SelectorPartido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
 import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
 import { lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
@@ -238,6 +238,8 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   }, [g]);
   const [encuadre, setEncuadre] = useState<{ gol: Gol; medio: boolean } | null>(null);
   const medio = encuadre?.gol === g ? encuadre.medio : Boolean(saqueAbp);
+  /* De (x, y) de Opta a la lámina: a medio campo, girado con la portería arriba. */
+  const P = aMedioCampo(medio ? (g.aFavor ? "derecha" : "izquierda") : null);
   const hechos = g.balon.filter((e) => e[0] <= t && e[1] != null && e[2] != null);
   const relato = ex.frases.map((f) => f.texto).join(" ");
   const copia = async () => {
@@ -275,23 +277,23 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
 
   const campo2d = (
     <div className="relative overflow-hidden">
-      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`} mitad={medio ? (g.aFavor ? "derecha" : "izquierda") : undefined} altoMax={medio ? "min(72vh, 620px, 120vw)" : undefined}>
+      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`} mitad={medio ? (g.aFavor ? "derecha" : "izquierda") : undefined} altoMax={medio ? "78vh" : undefined}>
         {/* Lo que ya pasó con el balón: pases con flecha, remates hacia la portería. */}
         {hechos.map((e, k) => {
           const nos = e[4] === 1;
           const col = nos ? "#7FB3F0" : "#FF8A8A";
-          const x1 = sx(e[1]!);
-          const y1 = sy(e[2]!);
+          const [x1, y1] = P(e[1]!, e[2]!);
           const tiro = /Goal|AttemptSaved|Miss|Post/.test(e[3]);
           const fx = tiro ? (g.aFavor ? 100 : 0) : e[6];
           const fy = tiro ? 50 : e[7];
           const reciente = t - e[0] < 3;
+          const [x2, y2] = fx != null && fy != null ? P(fx, fy) : [0, 0];
           return (
             <g key={k} opacity={reciente ? 1 : 0.45}>
               {fx != null && fy != null && (e[3] === "Pass" || tiro) && (
                 <>
-                  <line x1={x1} y1={y1} x2={sx(fx)} y2={sy(fy)} stroke={col} strokeWidth={tiro ? 5 : 3} strokeDasharray={tiro ? undefined : "10 6"} />
-                  <path d={flecha(x1, y1, sx(fx), sy(fy), tiro ? 5 : 3)} fill={col} />
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={tiro ? 5 : 3} strokeDasharray={tiro ? undefined : "10 6"} />
+                  <path d={flecha(x1, y1, x2, y2, tiro ? 5 : 3)} fill={col} />
                 </>
               )}
               <circle cx={x1} cy={y1} r={6} fill={col} />
@@ -312,10 +314,11 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           const vEst: (number | null)[] = [];
           for (let j = Math.max(0, ni - 2 * doc.hz); j <= ni; j++)
             if (ps[j]) {
-              estela.push([sx(ps[j]![0]), sy(ps[j]![1])]);
+              estela.push(P(ps[j]![0], ps[j]![1]));
               vEst.push(lec.vel[k]?.[j] ?? null);
             }
-          estela.push([sx(p[0]), sy(p[1])]);
+          const [cx0, cy0] = P(p[0], p[1]);
+          estela.push([cx0, cy0]);
           vEst.push(lec.vel[k]?.[ni] ?? null);
           const nt = notaDe.get(k);
           const col = nt ? COLOR_ETQ[nt.etiqueta] : "rgba(244,241,234,0.55)";
@@ -330,27 +333,27 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           return (
             <g key={k} opacity={sel && !marcado ? 0.45 : 1} onClick={() => setSel((x) => (x === k ? null : k))} style={{ cursor: "pointer" }}>
               {estela.length > 1 && <EstelaVel pts={estela} vs={vEst} ancho={marcado ? 6 : 4} />}
-              <circle cx={sx(p[0])} cy={sy(p[1])} r={marcado ? 20 : 16} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
-              <text x={sx(p[0])} y={sy(p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
+              <circle cx={cx0} cy={cy0} r={marcado ? 20 : 16} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={cx0} y={cy0 + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
                 {J?.dorsal ?? ""}
               </text>
               {/* Nombre sólo del que importa (elegido, el que marca al que remata, los mejorables): antes se pisaban todos. */}
               {clave && (
-                <text x={sx(p[0])} y={sy(p[1]) - 24} textAnchor="middle" fontSize={16} fontWeight={800} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={cx0} y={cy0 - 24} textAnchor="middle" fontSize={16} fontWeight={800} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J?.nombre.split(" ").slice(-1)[0]}
                   {marcado && v != null && v >= 19.8 ? ` · ${Math.round(v)} km/h` : ""}
                 </text>
               )}
               {/* Tras la pérdida: cuánto tarda en correr hacia atrás (rojo si más de 2 s o no corre). */}
               {reac !== undefined && (
-                <text x={sx(p[0])} y={sy(p[1]) + 36} textAnchor="middle" fontSize={15} fontWeight={800} fill={reac == null || reac > 2 ? "#FF8A8A" : "#FFFFFF"} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={cx0} y={cy0 + 36} textAnchor="middle" fontSize={15} fontWeight={800} fill={reac == null || reac > 2 ? "#FF8A8A" : "#FFFFFF"} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {reac == null ? "no corre" : `${reac.toFixed(1).replace(".", ",")} s`}
                 </text>
               )}
             </g>
           );
         })}
-        {b && <circle cx={sx(b[0])} cy={sy(b[1])} r={9} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
+        {b && <circle cx={P(b[0], b[1])[0]} cy={P(b[0], b[1])[1]} r={9} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
       </Cesped>
       {frase && !verVideo && (
         <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-xl bg-black/70 px-4 py-2.5 text-center text-[15px] font-semibold leading-snug text-white backdrop-blur sm:text-lg">{frase.texto}</div>
