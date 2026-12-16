@@ -2251,6 +2251,9 @@ function MomentosDeOpta({ className = "" }: { className?: string }) {
   );
 }
 
+/* El saque, o, sin GPS en él (10 Hz de los preparadores), el inicio de la parte de Catapult a ±30 s (16/12/2026). */
+const saqueBien = (sq: { enSuMitad: number; de: number; velMediana: number; sinGps?: boolean; ok?: boolean; adelanto?: number }) => (sq.sinGps ? Boolean(sq.ok) : sq.enSuMitad >= sq.de - 1 && sq.velMediana < 8);
+
 function Prueba({ ok, titulo, children, sinDato = false }: { ok: boolean; titulo: string; children: ReactNode; sinDato?: boolean }) {
   return (
     <li className="flex gap-2">
@@ -2331,7 +2334,7 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
   const pruebas: { ok: boolean; t: string }[] = pr
     ? [
         { ok: pr.centros <= 4 && pr.difLargo <= 4 && pr.difAncho <= 4, t: "las dos partes dan el mismo campo" },
-        ...Object.entries(pr.saque).map(([parte, sq]) => ({ ok: sq.enSuMitad >= sq.de - 1 && sq.velMediana < 8, t: `el saque de la ${parte}.ª parte` })),
+        ...Object.entries(pr.saque).map(([parte, sq]) => ({ ok: saqueBien(sq), t: `el saque de la ${parte}.ª parte` })),
         ...(pr.coherenciaPosesion != null ? [{ ok: pr.coherenciaPosesion >= 80, t: "Opta y Hudl dicen lo mismo" }] : []),
         { ok: !pr.jugadoresFuera.length, t: `jugadores que cuadran con sus acciones (se apartan ${pr.jugadoresFuera.map((x) => x.nombre).join(", ")})` },
         { ok: Math.sign(pr.sensibilidad.menos2.brecha) === Math.sign(pr.sensibilidad.mas2.brecha), t: "la conclusión no depende de un segundo" },
@@ -2451,11 +2454,18 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
             <Prueba ok={pasan[0]} titulo="Las dos partes dan el mismo campo:">
               el centro sale en el mismo sitio (a {fmt(pr.centros, 1)} m) y el campo mide {fmt(r1.largo, 0)} × {fmt(r1.ancho, 0)} m en las dos (se admiten 4 m).
             </Prueba>
-            {Object.entries(pr.saque).map(([parte, sq]) => (
-              <Prueba key={parte} ok={sq.enSuMitad >= sq.de - 1 && sq.velMediana < 8} titulo={`Saque de la ${parte}.ª parte:`}>
-                {sq.enSuMitad} de {sq.de} en su campo y parados ({fmt(sq.velMediana, 1)} km/h), como en un saque de verdad.
-              </Prueba>
-            ))}
+            {Object.entries(pr.saque).map(([parte, sq]) =>
+              sq.sinGps ? (
+                <Prueba key={parte} ok={saqueBien(sq)} titulo={`Saque de la ${parte}.ª parte:`}>
+                  el GPS de los preparadores empieza con su botón de la parte, después del pitido, así que no se puede ver el saque; en su lugar, el inicio de la parte que marcó Catapult cae a {fmt(Math.abs(sq.inicioCatapult ?? 0), 1)} s del 0:00 del reloj (se admiten 30 s).
+                </Prueba>
+              ) : (
+                <Prueba key={parte} ok={saqueBien(sq)} titulo={`Saque de la ${parte}.ª parte:`}>
+                  {sq.enSuMitad} de {sq.de} en su campo y parados ({fmt(sq.velMediana, 1)} km/h), como en un saque de verdad
+                  {sq.adelanto ? `, ${fmt(sq.adelanto, 1)} s antes del 0:00 de Opta (su reloj arrancó esos segundos tarde; todo lo de esa parte va con el mismo retraso, por eso los eventos cuadran)` : ""}.
+                </Prueba>
+              ),
+            )}
             {pr.coherenciaPosesion == null ? (
               <Prueba ok sinDato titulo="Opta y Hudl dicen lo mismo:">
                 sin Hudl todavía (la posesión sale de las mismas acciones de Opta); no cuenta como fallo.
@@ -2502,9 +2512,28 @@ function VistaMetodo({ p, ir }: { p: PartidoCondicional; ir: (v: Vista) => void 
                 de {ct.acciones.carreras} carreras a más de 19,8 km/h, el {ct.acciones.conBalonPct} % tiene una acción de Opta a 2 s o menos (sin ella no se clasifica como ruptura, apoyo o presión); la presión tras pérdida se mide en {ct.acciones.perdidasConBalon} de {ct.acciones.perdidas} pérdidas{bp.sinMedir ? " (en las demás, Opta no da la posición del balón al perder)" : ""}.
               </Prueba>
             )}
-            {ct?.catapult && ct.catapult.n > 0 && (
+            {ct?.catapult && ct.catapult.n > 0 && (ct.catapult.oficial ? (
+              <Prueba ok={(ct.catapult.mediana ?? 99) <= 2} titulo="Cuadra con las cifras oficiales de Catapult:">
+                {ct.catapult.n} jugadores cruzados con el Excel por partes de los preparadores físicos (su distancia en el campo frente a la nuestra en el partido): diferencia mediana {fmt(ct.catapult.mediana ?? 0, 1)} %, la mayor {String(ct.catapult.peor).replace(".", ",")} %
+                {(() => {
+                  const lejos = ct.catapult.jugadores.filter((x) => x.fiable !== false && Math.abs(x.dif) > 3);
+                  return lejos.length ? ` (${lejos.map((x) => `${x.nombre}, ${fmt(x.minCatapult ?? 0, 0)}′`).join("; ")}: cambios de pocos minutos, donde unos segundos de entrada pesan)` : "";
+                })()}
+                .
+              </Prueba>
+            ) : (
               <Prueba ok={Math.abs(ct.catapult.peor) <= 5} titulo="Cuadra con el resumen de Catapult:">
                 {ct.catapult.n} jugadores cruzados con el resumen que exporta Catapult; la mayor diferencia de distancia, {String(ct.catapult.peor).replace(".", ",")} % (todo el fichero frente a su total).
+              </Prueba>
+            ))}
+            {ct?.minutosCatapult && (
+              <Prueba ok={ct.minutosCatapult.jugadores.every((x) => Math.abs(x.dif) <= ct.minutosCatapult!.tolerancia)} titulo="Los minutos en el campo cuadran con Catapult:">
+                {(() => {
+                  const lejos = ct.minutosCatapult.jugadores.filter((x) => Math.abs(x.dif) > ct.minutosCatapult!.tolerancia);
+                  return lejos.length
+                    ? `todos a ±${ct.minutosCatapult.tolerancia}′ de lo que marcan los preparadores (campo/banquillo), salvo ${lejos.map((x) => `${x.nombre} (Catapult ${fmt(x.catapult, 0)}′, Opta ${fmt(x.opta, 0)}′)`).join("; ")}.`
+                    : `los ${ct.minutosCatapult.jugadores.length} jugadores, a ±${ct.minutosCatapult.tolerancia}′ de lo que marcan los preparadores (campo/banquillo) frente a los cambios de Opta.`;
+                })()}
               </Prueba>
             )}
           </ul>

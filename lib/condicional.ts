@@ -84,7 +84,8 @@ export type PruebasReloj = {
   centros: number;
   difLargo: number;
   difAncho: number;
-  saque: Record<string, { enSuMitad: number; de: number; velMediana: number }>;
+  /** sinGps (16/12/2026): el 10 Hz de los preparadores arranca con el botón de la parte, después del pitido; se cuadra el inicio de Catapult con el reloj (±30 s). */
+  saque: Record<string, { enSuMitad: number; de: number; velMediana: number; sinGps?: boolean; inicioCatapult?: number; ok?: boolean; adelanto?: number }>;
   jugadoresFuera: { parte: number; nombre: string; err: number; n: number }[];
   /** null sin Hudl (07/12/2026): la posesión sale de Opta y compararla consigo misma no prueba nada. */
   coherenciaPosesion: number | null;
@@ -99,7 +100,10 @@ export type Controles = {
   brecha?: { n: number; mediana: number | null; ic90: [number, number] | null; aFavor: number };
   secuencias?: { n: number; dudosas: number; videoExacto: number };
   acciones?: { carreras: number; conBalonPct: number | null; clasificadas: number; perdidasConBalon: number; perdidas: number };
-  catapult?: { n: number; peor: number; jugadores: { nombre: string; catapult: number; nuestra: number; dif: number }[] };
+  /** oficial (16/12/2026): con el Excel por partes de los preparadores; distancia en el campo, jugador a jugador. */
+  catapult?: { n: number; peor: number; oficial?: boolean; mediana?: number; jugadores: { nombre: string; catapult: number; nuestra: number; dif: number; minCatapult?: number; minNuestros?: number; fiable?: boolean }[] };
+  /** Minutos en el campo: Catapult (campo/banquillo del 10 Hz) frente a los cambios de Opta (16/12/2026). */
+  minutosCatapult?: { tolerancia: number; peor: number; jugadores: { nombre: string; catapult: number; opta: number; dif: number }[] };
 };
 
 /**

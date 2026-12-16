@@ -22,6 +22,17 @@
  *   --carpeta: sólo esa jornada (el nombre de la carpeta, o «J15» / «15»). Lo usa
  *   el botón «Procesar ahora» de /condicional.
  *
+ * 16/12/2026 · FORMATO DE LOS PREPARADORES FÍSICOS. Mandan, por partido, un zip con el
+ * 10 Hz de todo el equipo («<fecha>_J01CAST_RIVAL_L.zip», un CSV con campo/banquillo
+ * en cada muestra) y un Excel por partes («…por_partes.xlsx», cifras oficiales de
+ * Catapult). Se dejan donde sea dentro de CONDICIONAL (p. ej. raw_liga_…/10hz/). Cada
+ * zip es una jornada: su fecha sale del nombre y la jornada, del orden del calendario
+ * de Opta (su «J15» puede estar mal: el del Zaragoza venía como J15). Si un partido
+ * está a la vez en carpeta de OpenField y en zip, manda el zip. El Excel se pasa a
+ * JSON (catapult-partes.py) y el motor cuadra con él distancias y minutos.
+ *
+ *   --sin-correo: no manda los avisos por jornada (para una carga de muchas de golpe).
+ *
  * Lo llama scripts/clips-al-dia.cmd (cada 2 h). Termina con «RESUMEN: …».
  */
 import fs from "node:fs";
@@ -42,6 +53,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
 const REHACER = process.argv.includes("--rehacer");
 const VER = process.argv.includes("--ver");
+const SIN_CORREO = process.argv.includes("--sin-correo");
 const SOLO = (() => {
   const i = process.argv.indexOf("--carpeta");
   return i > 0 ? process.argv[i + 1] : null;
@@ -63,16 +75,47 @@ const csvsDe = (dir) => {
   }
   return out;
 };
-const carpetas = fs
-  .readdirSync(RAIZ, { withFileTypes: true })
-  .filter((e) => e.isDirectory() && /^J\s*\d+/i.test(e.name))
-  .map((e) => path.join(RAIZ, e.name))
-  .filter((c) => {
-    if (!SOLO) return true;
-    const nombre = path.basename(c);
-    const n = String(SOLO).match(/^\s*J?\s*(\d+)\s*$/i)?.[1];
-    return n ? Number(nombre.match(/^J\s*(\d+)/i)?.[1]) === Number(n) : llano(nombre).trim() === llano(SOLO).trim();
-  });
+/* Los zip de 10 Hz de los preparadores, donde estén (16/12/2026), y su Excel por partes. */
+const ZIP_10HZ = /^(\d{4}-\d{2}-\d{2})_(.+?)(?:_10hz)?\.(zip|csv)$/i;
+const buscaFicheros = (dir, prueba, out = []) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) buscaFicheros(p, prueba, out);
+    else if (prueba(e.name)) out.push(p);
+  }
+  return out;
+};
+const zips = buscaFicheros(RAIZ, (n) => ZIP_10HZ.test(n) && (/\.zip$/i.test(n) || /_10hz\.csv$/i.test(n)));
+/* Su rival en el nombre: «J10MDCAST_CARTAGENA_L» → «cartagena». */
+const rivalDelZip = (f) => llano(path.basename(f).match(ZIP_10HZ)?.[2] ?? "").replace(/^j\d+[a-z]*cast_/, "").replace(/_(l|v|md|n)$/, "").replace(/_/g, " ");
+const fechaDelZip = (f) => path.basename(f).match(ZIP_10HZ)?.[1] ?? "";
+/* El Excel por partes más reciente, a JSON si el JSON es más viejo. */
+const excel = buscaFicheros(RAIZ, (n) => /por_partes\.xlsx$/i.test(n) && !n.startsWith("~$")).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+const catapultJson = [];
+for (const x of excel) {
+  const j = x.replace(/\.xlsx$/i, ".json");
+  if (!fs.existsSync(j) || fs.statSync(j).mtimeMs < fs.statSync(x).mtimeMs) {
+    const py = spawnSync(process.platform === "win32" ? "python" : "python3", ["-I", path.join(REPO, "scripts", "condicional", "catapult-partes.py"), x], { encoding: "utf8" });
+    console.log((py.stdout || py.stderr || "").trim().split(/\r?\n/).pop());
+  }
+  if (fs.existsSync(j)) catapultJson.push(j);
+}
+const nombreDe = (c) => path.basename(c);
+const entradas = [
+  ...fs
+    .readdirSync(RAIZ, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && /^J\s*\d+/i.test(e.name))
+    .map((e) => ({ ruta: path.join(RAIZ, e.name), zip: false })),
+  ...zips.map((z) => ({ ruta: z, zip: true })),
+];
+const carpetas = entradas.filter(({ ruta, zip }) => {
+  if (!SOLO) return true;
+  const nombre = nombreDe(ruta);
+  const n = String(SOLO).match(/^\s*J?\s*(\d+)\s*$/i)?.[1];
+  /* Un zip con «J16» se decide luego, con la jornada del calendario (su nombre puede traerla mal). */
+  if (zip) return n ? true : llano(nombre).includes(llano(SOLO).trim()) || fechaDelZip(ruta) === String(SOLO).trim();
+  return n ? Number(nombre.match(/^J\s*(\d+)/i)?.[1]) === Number(n) : llano(nombre).trim() === llano(SOLO).trim();
+});
 if (!carpetas.length) fin(SOLO ? `no hay ninguna carpeta de jornada que sea «${SOLO}» en CONDICIONAL` : "no hay carpetas de jornada en CONDICIONAL");
 
 const docs = await leeDocs(["opta:partidos", "condicional:indice", "opta:directo:archivo"]);
@@ -91,22 +134,32 @@ for (const p of docs["opta:directo:archivo"]?.partidos ?? []) {
   nuestros.push({ partido: p.partido, fecha: p.fecha, teamId: CASTILLA });
   rivalDirecto.set(p.partido, eq.find((e) => e !== "Real Madrid II") ?? "");
 }
+/* La jornada: el orden del partido en el calendario de Opta (los nuestros, por fecha). */
+const jornadaDe = (id) => {
+  const orden = [...nuestros].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const i = orden.findIndex((p) => p.partido === id);
+  return i >= 0 ? i + 1 : null;
+};
 const rivalDe = (id) => partidos.find((p) => p.partido === id && p.teamId !== CASTILLA)?.equipo ?? rivalDirecto.get(id) ?? "";
 const hechos = new Map((docs["condicional:indice"]?.partidos ?? []).map((p) => [p.partido, p]));
 
 const resumen = [];
-for (const carpeta of carpetas) {
+/* Partidos que ya tienen zip de los preparadores: su carpeta de OpenField se deja (manda el zip). */
+const conZip = new Set();
+for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(a.zip))) {
+  const carpeta = ruta;
   const nombre = path.basename(carpeta);
-  const csvs = csvsDe(carpeta);
-  if (csvs.length < 8) {
+  const csvs = zip ? [carpeta] : csvsDe(carpeta);
+  if (!zip && csvs.length < 8) {
     resumen.push(`${nombre}: ${csvs.length} CSV (se esperan los de todo el equipo), se espera`);
     continue;
   }
-  /* La fecha del GPS: la «Reference time» del primer CSV. */
-  const cab = fs.readFileSync(csvs[0], "utf8").slice(0, 600);
-  const m = cab.match(/Reference time\s*:\s*(\d+)\/(\d+)\/(\d+)/);
+  /* La fecha del GPS: la del nombre del zip, o la «Reference time» del primer CSV. */
+  /* m = [_, día, mes, año] en los dos casos. */
+  const iso = zip ? fechaDelZip(carpeta).match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+  const m = zip ? (iso ? [iso[0], iso[3], iso[2], iso[1]] : null) : fs.readFileSync(csvs[0], "utf8").slice(0, 600).match(/Reference time\s*:\s*(\d+)\/(\d+)\/(\d+)/);
   if (!m) {
-    resumen.push(`${nombre}: el CSV no trae «Reference time» (¿es la exportación en bruto de OpenField?)`);
+    resumen.push(`${nombre}: ${zip ? "el nombre no empieza por la fecha (AAAA-MM-DD_…)" : "el CSV no trae «Reference time» (¿es la exportación en bruto de OpenField?)"}`);
     continue;
   }
   const fechaGps = Date.UTC(+m[3], +m[2] - 1, +m[1]);
@@ -117,12 +170,21 @@ for (const carpeta of carpetas) {
   }
   const partido = candidatos[0].partido;
   const rival = rivalDe(partido);
-  const palabras = llano(nombre).replace(/^j\s*\d+\s*-\s*/, "").split(/[^a-z]+/).filter((w) => w.length >= 4 && !["rmcf", "castilla", "real", "madrid", "local", "visitante"].includes(w));
-  const cuadraRival = !palabras.length || palabras.some((w) => llano(rival).includes(w));
+  if (!zip && conZip.has(partido)) {
+    resumen.push(`${nombre}: el partido ya va con el 10 Hz de los preparadores (zip); esta carpeta se deja`);
+    continue;
+  }
+  const palabras = (zip ? rivalDelZip(carpeta) : llano(nombre).replace(/^j\s*\d+\s*-\s*/, "")).split(/[^a-z]+/).filter((w) => w.length >= 4 && !["rmcf", "castilla", "real", "madrid", "local", "visitante"].includes(w));
+  /* Sin espacios también: «santandreu» es «Sant Andreu»; «nastic», «Gimnàstic». */
+  const cuadraRival = !palabras.length || palabras.some((w) => llano(rival).includes(w) || llano(rival).replace(/[^a-z]/g, "").includes(w));
   if (!cuadraRival) {
     resumen.push(`${nombre}: la fecha del GPS da el partido contra ${rival}, que no es el de la carpeta; no se procesa`);
     continue;
   }
+  if (zip) conZip.add(partido);
+  const jornada = jornadaDe(partido);
+  const soloN = SOLO && String(SOLO).match(/^\s*J?\s*(\d+)\s*$/i)?.[1];
+  if (zip && soloN && Number(soloN) !== jornada) continue;
   /* ¿Ya está y no ha cambiado nada? */
   const ultimoCsv = Math.max(...csvs.map((f) => fs.statSync(f).mtimeMs));
   const previo = hechos.get(partido);
@@ -154,12 +216,16 @@ for (const carpeta of carpetas) {
     resumen.push(`${nombre}: ya está con momentos de Opta (vs ${rival}); Hudl aún no tiene el timeline, se reintenta`);
     continue;
   }
-  const r = spawnSync(process.execPath, ["scripts/condicional/gps-partido.mjs", "--carpeta", carpeta, "--partido", partido, ...(conHudl ? ["--hudl", hudl] : ["--sin-hudl"])], { cwd: REPO, encoding: "utf8" });
+  const r = spawnSync(
+    process.execPath,
+    ["--max-old-space-size=4096", "scripts/condicional/gps-partido.mjs", "--carpeta", carpeta, "--partido", partido, ...(jornada ? ["--jornada", String(jornada)] : []), ...(zip && catapultJson.length ? ["--catapult", catapultJson.join(";")] : []), ...(conHudl ? ["--hudl", hudl] : ["--sin-hudl"])],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
   process.stdout.write(r.stdout ?? "");
   const linea = (r.stdout ?? "").match(/RESUMEN: (.*)/)?.[1] ?? `terminó con código ${r.status}`;
   resumen.push(`${nombre}: ${r.status === 0 ? (conHudl ? "publicado" : "publicado con momentos de Opta (pendiente de Hudl)") : r.status === 3 ? "SIN CERTEZA, no se publica" : "falló"} · ${linea}`);
   /* Rehecha con Hudl tras salir con Opta: un aviso propio. */
-  if (r.status === 0 && conHudl && deOpta) {
+  if (r.status === 0 && conHudl && deOpta && !SIN_CORREO) {
     const web = process.env.WEB_PUBLICA || "https://rmcf-castilla.onrender.com";
     const texto = [
       `El GPS de la jornada (${nombre}, contra ${rival}) se había publicado con los momentos del juego sacados de Opta; Hudl ya tiene el partido y se ha rehecho con su timeline (balón en juego, posesiones y ABP).`,
@@ -170,7 +236,7 @@ for (const carpeta of carpetas) {
     spawnSync(process.execPath, ["scripts/aviso-correo.mjs", para, `Condicional: ${nombre} actualizado con Hudl`, texto], { cwd: REPO, stdio: "inherit" });
   }
   /* Cada jornada nueva, un aviso con los enlaces (03/12/2026): lo que hay que mirar sin entrar a buscarlo. */
-  if (r.status === 0 && !previo) {
+  if (r.status === 0 && !previo && !SIN_CORREO) {
     const salida = r.stdout ?? "";
     const acc = salida.match(/Acciones: (.*)/)?.[1] ?? "";
     const web = process.env.WEB_PUBLICA || "https://rmcf-castilla.onrender.com";

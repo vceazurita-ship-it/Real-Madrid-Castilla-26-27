@@ -150,8 +150,22 @@ function leeGps(fichero) {
   return { recorte, fichero, atleta: cab.Athlete ?? "", periodo: cab.Period ?? "", device: cab.DeviceId ?? "", refMs, unidades: cab["Speed Units"], n: k, ...g };
 }
 
-const ficheros = csvs(CARPETA);
-if (!ficheros.length) fin(1, `no hay CSV en ${CARPETA}`);
+/*
+| 16/12/2026: los preparadores mandan un zip por partido con el 10 Hz de todo el equipo
+| (gps-10hz.mjs). --carpeta puede ser ese zip (o su CSV); el resto del motor no cambia.
+| Los que no pisan el campo en ninguna parte según Catapult (banquillo entero o
+| readaptación, «No convocado (RTP)») se apartan: no están en el partido de Opta.
+*/
+const { esGps10Hz, leeGps10Hz } = await import("./gps-10hz.mjs");
+/* El JSON del Excel por partes (catapult-partes.py), si viene: se elige el partido por su nombre de actividad. */
+const CATAPULT_JSON = arg("catapult");
+let CATAPULT_PARTIDO = null;
+/* Inicio y fin de cada parte según Catapult (sólo en el 10 Hz de los preparadores). */
+let PARTES_CATAPULT = null;
+if (!fs.existsSync(CARPETA)) fin(1, `no existe ${CARPETA}`);
+const DE_PREPARADORES = fs.statSync(CARPETA).isFile() && esGps10Hz(CARPETA);
+const ficheros = DE_PREPARADORES ? [] : csvs(CARPETA);
+if (!DE_PREPARADORES && !ficheros.length) fin(1, `no hay CSV en ${CARPETA}`);
 /*
 | Cada jornada (03/12/2026): en la carpeta puede ir, además del bruto, otro CSV de
 | Catapult (el resumen por jugador). No rompe nada: lo que no es bruto a 10 Hz se
@@ -169,9 +183,23 @@ for (const f of ficheros) {
     console.log(`  (se aparta ${path.basename(f)}: ${iCab >= 0 ? "resumen de Catapult, se usará para cuadrar" : e.message})`);
   }
 }
-if (gps.length < 8) fin(1, `sólo ${gps.length} CSV en bruto de 10 Hz en ${CARPETA}`);
+if (DE_PREPARADORES) {
+  const leido = await leeGps10Hz(CARPETA);
+  PARTES_CATAPULT = leido.partes;
+  for (const g of leido.jugadores) {
+    if (g.catapult.min1 + g.catapult.min2 < 0.5) console.log(`  (se aparta ${g.nombre}: Catapult no lo tiene en el campo en ninguna parte)`);
+    else gps.push(g);
+  }
+  /* Pueden ser varios (separados por «;», el más nuevo primero): vale el primero que traiga la actividad. */
+  for (const j of (CATAPULT_JSON ?? "").split(";").filter((x) => x && fs.existsSync(x))) {
+    CATAPULT_PARTIDO ??= JSON.parse(fs.readFileSync(j, "utf8")).partidos?.[leido.actividad] ?? null;
+  }
+  if (CATAPULT_JSON && !CATAPULT_PARTIDO) console.log(`  (el Excel de Catapult no trae la actividad ${leido.actividad})`);
+  console.log(`GPS de los preparadores: ${leido.actividad} (${leido.fecha}) · ${leido.jugadores.length} jugadores en el fichero, ${gps.length} pisan el campo`);
+}
+if (gps.length < 8) fin(1, `sólo ${gps.length} jugadores con 10 Hz en ${CARPETA}`);
 const nombreFichero = (f) => (path.basename(f).match(/Export for (.+?) \d+\.csv$/i)?.[1] ?? "").trim();
-for (const g of gps) g.nombre = nombreFichero(g.fichero) || g.atleta;
+for (const g of gps) g.nombre = (DE_PREPARADORES ? g.nombre : nombreFichero(g.fichero)) || g.atleta;
 
 /* Todos en la misma rejilla de tiempo (misma referencia y 10 Hz), o no se sigue. */
 const ref0 = gps[0].refMs;
@@ -392,9 +420,15 @@ function sincroniza(parte, desde, hasta) {
   };
 }
 
-/* Con el fichero entero (13/12/2026): un GPS que dejó de grabar en el descanso no acorta la búsqueda del reloj. */
-const finGps = Math.min(...gps.map((g) => g.desde + g.n / HZ + g.recorte.colaS));
-const iniGps = Math.max(...gps.map((g) => g.desde - g.recorte.cabezaS));
+/*
+| Con el fichero entero (13/12/2026): un GPS que dejó de grabar en el descanso no acorta la búsqueda del reloj.
+| 16/12/2026: en el 10 Hz de los preparadores el que sale en el descanso no tiene filas
+| después (J2: Cestero acaba a las 12:54), y con el mínimo la 2.ª parte quedaba sin
+| horas que probar. La ventana va del primero que empieza al último que acaba; cada
+| hora candidata sólo usa a quien tiene muestra en ella.
+*/
+const finGps = Math.max(...gps.map((g) => g.desde + g.n / HZ + g.recorte.colaS));
+const iniGps = Math.min(...gps.map((g) => g.desde - g.recorte.cabezaS));
 const s1 = sincroniza(1, iniGps - 600, finGps - 2700);
 if (s1.t0 == null) fin(3, s1.motivo ?? "parte 1: no se puede fijar el reloj");
 const reloj1 = `${new Date(ref0 + s1.t0 * 1000).toISOString().slice(11, 21)} UTC`;
@@ -429,7 +463,8 @@ const aCampo = (A, x, y) => {
   const dy = y - A.ay[2];
   return [(A.ay[1] * dx - A.ax[1] * dy) / det, (-A.ay[0] * dx + A.ax[0] * dy) / det];
 };
-for (const [parte, r] of [[1, s1], [2, s2]]) {
+/* La formación del saque a una hora tRef: cuántos de los nuestros de campo están en su mitad y cómo de quietos. */
+function saqueEn(parte, r, tRef) {
   let enSuMitad = 0;
   let total = 0;
   const vel = [];
@@ -442,7 +477,7 @@ for (const [parte, r] of [[1, s1], [2, s2]]) {
     const salio = cambiosNuestros.find((m) => m.jugadorId === g.opta.playerId);
     const titular = !entro && Number(g.opta.Min) > 0;
     if (!((titular || (entro && antes(entro))) && !(salio && antes(salio)))) continue;
-    const k = muestra(g, r.t0);
+    const k = muestra(g, tRef);
     if (k < 0) continue;
     const [u] = aCampo(r.A, g.x[k], g.y[k]);
     if (u < -5 || u > 105) continue; /* en el banquillo */
@@ -457,25 +492,65 @@ for (const [parte, r] of [[1, s1], [2, s2]]) {
     */
     let uMin = u;
     for (let d = -HZ; d < 0; d++) {
-      const j = muestra(g, r.t0 + d / HZ);
+      const j = muestra(g, tRef + d / HZ);
       if (j >= 0) uMin = Math.min(uMin, aCampo(r.A, g.x[j], g.y[j])[0]);
     }
-    if (uMin <= 52) enSuMitad++;
+    /*
+    | Margen sobre la línea (16/12/2026, J12): 2 m, o el error mediano del propio reloj
+    | de esa parte si es mayor (con 3,4 m de error no se puede pedir 2: Yáñez y Leiva,
+    | en la línea en el saque, salían a 2,3 y 3 m). En unidades de Opta (100 = el largo).
+    */
+    if (uMin <= 50 + (Math.max(2, r.err) * 100) / r.largo) enSuMitad++;
     for (let d = -20; d < 0; d++) {
-      const j = muestra(g, r.t0 + d / HZ);
+      const j = muestra(g, tRef + d / HZ);
       if (j >= 0) vel.push(g.v[j]);
     }
   }
-  pruebas.saque[parte] = { enSuMitad, de: total, velMediana: Math.round(mediana(vel) * 10) / 10 };
+  return { enSuMitad, de: total, velMediana: Math.round(mediana(vel) * 10) / 10 };
+}
+const saqueValido = (x) => x.de >= 8 && x.enSuMitad >= x.de - 1 && x.velMediana < 8;
+for (const [parte, r] of [[1, s1], [2, s2]]) {
+  pruebas.saque[parte] = saqueEn(parte, r, r.t0);
+  /*
+  | El reloj de Opta que arranca tarde (16/12/2026, J7 2.ª parte con el 10 Hz de los
+  | preparadores): los eventos casan con el GPS a 3,7 m, pero en su 45:00 los nuestros
+  | ya corrían a 11 km/h y los delanteros estaban 10 m pasada la línea: el operador de
+  | Opta puso en marcha su reloj unos segundos después del pitido, y todo lo de esa
+  | parte va con ese mismo retraso (por eso cuadra). Si en el 0:00 no hay formación de
+  | saque, se busca en los 6 s anteriores, medio segundo a medio segundo, la más cercana
+  | que lo sea: se da por buena y se apunta cuánto antes fue (adelanto, en s).
+  */
+  if (!saqueValido(pruebas.saque[parte]) && pruebas.saque[parte].de > 0) {
+    for (let d = 0.5; d <= 6; d += 0.5) {
+      const x = saqueEn(parte, r, r.t0 - d);
+      if (saqueValido(x)) {
+        pruebas.saque[parte] = { ...x, adelanto: d };
+        break;
+      }
+    }
+  }
+  const { de: total } = pruebas.saque[parte];
+
+  /*
+  | Sin GPS en el saque (16/12/2026, J1 en el 10 Hz de los preparadores: su fichero
+  | arranca con el botón de «Primera Parte», 5 s después del pitido): esta prueba no se
+  | puede hacer. La sustituye otra igual de independiente: el inicio de la parte que
+  | marcó Catapult cae a ±30 s del 0:00 que da el reloj (nada de eso entra en el ajuste).
+  */
+  if (total === 0 && PARTES_CATAPULT?.[parte]) {
+    const dif = Math.round((PARTES_CATAPULT[parte].ini - r.t0) * 10) / 10;
+    pruebas.saque[parte] = { ...pruebas.saque[parte], sinGps: true, inicioCatapult: dif, ok: Math.abs(dif) <= 30 };
+  }
 }
 for (const r of [s1, s2]) {
   for (const [id, x] of Object.entries(r.errJugador)) if (x.n >= 10 && x.err > Math.max(8, r.err * 2.5)) pruebas.jugadoresFuera.push({ parte: r.parte, playerId: id, nombre: visible(porId.get(id).opta.jugador), err: x.err, n: x.n });
 }
-const saqueOk = [1, 2].every((p) => pruebas.saque[p].de >= 8 && pruebas.saque[p].enSuMitad >= pruebas.saque[p].de - 1 && pruebas.saque[p].velMediana < 8);
+const saqueOk = [1, 2].every((p) => (pruebas.saque[p].sinGps ? pruebas.saque[p].ok : saqueValido(pruebas.saque[p])));
+const textoSaque = (p) => (pruebas.saque[p].sinGps ? `sin GPS en el saque; el inicio de Catapult a ${pruebas.saque[p].inicioCatapult} s del reloj` : `${pruebas.saque[p].enSuMitad}/${pruebas.saque[p].de} en su mitad a ${pruebas.saque[p].velMediana} km/h${pruebas.saque[p].adelanto ? ` (${pruebas.saque[p].adelanto} s antes del 0:00 de Opta)` : ""}`);
 const geometriaOk = pruebas.centros <= 4 && pruebas.difLargo <= 4 && pruebas.difAncho <= 4;
 pruebas.ok = saqueOk && geometriaOk;
 console.log(
-  `Pruebas del reloj: centros de las dos partes a ${pruebas.centros} m, medidas ±${pruebas.difLargo}/${pruebas.difAncho} m · saque 1.ª: ${pruebas.saque[1].enSuMitad}/${pruebas.saque[1].de} en su mitad a ${pruebas.saque[1].velMediana} km/h · saque 2.ª: ${pruebas.saque[2].enSuMitad}/${pruebas.saque[2].de} a ${pruebas.saque[2].velMediana} km/h · ancho de la curva ${s1.anchoS}/${s2.anchoS} s · ${pruebas.jugadoresFuera.length ? `se van: ${pruebas.jugadoresFuera.map((x) => `${x.nombre} (${x.err} m)`).join(", ")}` : "ningún jugador se va"} · ${pruebas.ok ? "VALE" : "NO VALE"}`,
+  `Pruebas del reloj: centros de las dos partes a ${pruebas.centros} m, medidas ±${pruebas.difLargo}/${pruebas.difAncho} m · saque 1.ª: ${textoSaque(1)} · saque 2.ª: ${textoSaque(2)} · ancho de la curva ${s1.anchoS}/${s2.anchoS} s · ${pruebas.jugadoresFuera.length ? `se van: ${pruebas.jugadoresFuera.map((x) => `${x.nombre} (${x.err} m)`).join(", ")}` : "ningún jugador se va"} · ${pruebas.ok ? "VALE" : "NO VALE"}`,
 );
 if (!pruebas.ok) fin(3, "las pruebas independientes del reloj no pasan; no se calcula nada");
 
@@ -706,6 +781,26 @@ for (const g of gps) {
   }
   if (a2 - a > 60 || b - b2 > 60) cortes.set(id, { desde: minutoReloj(a2), hasta: minutoReloj(b2), jugadoDesde: minutoReloj(a), jugadoHasta: minutoReloj(b) });
   enCampo.set(id, [a2, b2]);
+}
+/*
+| Minutos en el campo: Catapult (estado Campo, 10 Hz de los preparadores) frente a los
+| cambios de Opta (16/12/2026). No bloquea: avisa si alguno se va más de 3 minutos.
+*/
+const cuadreMinutos = DE_PREPARADORES
+  ? gps
+      .map((g) => {
+        const w = enCampo.get(g.opta.playerId);
+        /* Sólo dentro de las partes (el descanso no cuenta), como Catapult. */
+        const solapa = (a, b) => (w ? Math.max(0, Math.min(w[1], b) - Math.max(w[0], a)) : 0);
+        const opta = Math.round(((solapa(T0[1], finParte[1]) + solapa(T0[2], finParte[2])) / 60) * 10) / 10;
+        const cat = Math.round((g.catapult.min1 + g.catapult.min2) * 10) / 10;
+        return { nombre: visible(g.opta.jugador), catapult: cat, opta, dif: Math.round((opta - cat) * 10) / 10 };
+      })
+      .sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif))
+  : null;
+if (cuadreMinutos) {
+  const lejos = cuadreMinutos.filter((x) => Math.abs(x.dif) > 3);
+  console.log(`Minutos en el campo, Catapult frente a Opta: ${lejos.length ? lejos.map((x) => `${x.nombre} ${x.catapult} / ${x.opta}`).join(" · ") : `todos a ±3 min (peor ${cuadreMinutos[0]?.dif ?? 0})`}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1206,6 +1301,24 @@ const controles = {};
     controles.catapult = { n: cruces.length, peor: cruces.reduce((m, x) => (Math.abs(x.dif) > Math.abs(m) ? x.dif : m), 0), jugadores: cruces };
     console.log(`Resumen de Catapult: ${cruces.length} jugadores cruzados · diferencia máxima ${controles.catapult.peor} % (todo el fichero frente a su total)`);
   }
+  /*
+  | El Excel por partes de los preparadores (16/12/2026, catapult-partes.py → JSON,
+  | --catapult): su distancia oficial EN EL CAMPO frente a la nuestra en el partido,
+  | jugador a jugador por su id de Catapult. Sustituye al cruce de arriba (que era todo
+  | el fichero) y deja las cifras oficiales de cada uno en el informe (catapultOficial).
+  */
+  if (CATAPULT_PARTIDO) {
+    const cruces = [];
+    for (const r of res.filter((x) => x.jugo)) {
+      const g = porId.get(r.playerId);
+      const of = CATAPULT_PARTIDO.jugadores[g?.idCatapult]?.total;
+      if (!of?.dist || !(of.min > 0)) continue;
+      cruces.push({ nombre: r.nombre, catapult: Math.round(of.dist), nuestra: Math.round(r.momentos.total.m), dif: Math.round(((r.momentos.total.m - of.dist) / of.dist) * 1000) / 10, minCatapult: Math.round(of.min * 10) / 10, minNuestros: r.momentos.total.min, fiable: r.fiable !== false });
+    }
+    const cuentan = cruces.filter((x) => x.fiable);
+    controles.catapult = { n: cuentan.length, oficial: true, peor: cuentan.reduce((m, x) => (Math.abs(x.dif) > Math.abs(m) ? x.dif : m), 0), mediana: Math.round(mediana(cuentan.map((x) => Math.abs(x.dif))) * 10) / 10, jugadores: cruces };
+    console.log(`Excel de Catapult: ${cuentan.length} jugadores fiables cruzados · diferencia mediana ${controles.catapult.mediana} %, la mayor ${controles.catapult.peor} % (distancia en el campo)`);
+  }
   controles.rango = {
     fuera: res
       .filter((r) => r.jugo && r.fiable && r.puesto !== "Goalkeeper" && r.momentos.total.min >= 45)
@@ -1251,7 +1364,9 @@ for (let k = 0; k < N; k++) {
 
 const equiposOpta = tabla(directo.equipos);
 const rival = equiposOpta.find((e) => e.teamId !== CASTILLA);
-const jornada = Number(path.basename(CARPETA).match(/^J\s*(\d+)/i)?.[1]) || null;
+/* La jornada: --jornada (al-dia la saca del orden del calendario de Opta) o el nombre de la carpeta. */
+const jornada = Number(arg("jornada")) || Number(path.basename(CARPETA).match(/^J\s*(\d+)/i)?.[1]) || null;
+if (cuadreMinutos) controles.minutosCatapult = { tolerancia: 3, peor: cuadreMinutos[0]?.dif ?? 0, jugadores: cuadreMinutos };
 const informe = {
   partido: PARTIDO,
   carpeta: path.basename(CARPETA),
@@ -1264,7 +1379,7 @@ const informe = {
   hecho: new Date().toISOString(),
   version: 1,
   /* momentos: de dónde salen balón en juego, posesiones y ABP ("hudl" o, mientras Hudl no tenga el partido, "opta"). */
-  fuentes: { gps: "Catapult OpenField, 10 Hz", opta: `opta:directo:${PARTIDO}`, hudl: SIN_HUDL ? "pendiente" : "timeline-hudl.json", momentos: FUENTE_MOMENTOS },
+  fuentes: { gps: DE_PREPARADORES ? "Catapult, 10 Hz de los preparadores físicos (con campo/banquillo)" : "Catapult OpenField, 10 Hz", opta: `opta:directo:${PARTIDO}`, hudl: SIN_HUDL ? "pendiente" : "timeline-hudl.json", momentos: FUENTE_MOMENTOS },
   momentosDe: FUENTE_MOMENTOS,
   relojes: {
     gpsOpta: [s1, s2].map(({ A: _A, ...r }) => ({ ...r, hora: new Date(ref0 + r.t0 * 1000).toISOString() })),
@@ -1274,6 +1389,17 @@ const informe = {
   reglas: { bandas: BANDAS, hsr: HSR, sprint: SPRINT, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: 1, accMinS: 0.5, potenciaAlta: POT_ALTA },
   momentos: MOMENTOS,
   controles,
+  /* Las cifras oficiales de Catapult de cada uno (Excel de los preparadores), por id de Opta: total del partido y estado de cada parte. */
+  ...(CATAPULT_PARTIDO
+    ? {
+        catapultOficial: Object.fromEntries(
+          gps
+            .map((g) => [g.opta.playerId, CATAPULT_PARTIDO.jugadores[g.idCatapult]])
+            .filter(([, j]) => j?.total?.min > 0)
+            .map(([id, j]) => [id, { ...j.total, estados: j.estados, posicion: j.posicion }]),
+        ),
+      }
+    : {}),
   equipo: {
     enJuegoMin: Math.round((enJuegoTicks / HZ / 60) * 10) / 10,
     sinDuenoPct: Math.round((sinDueno / enJuegoTicks) * 100),
