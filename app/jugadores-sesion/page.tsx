@@ -1051,7 +1051,7 @@ function EstructuraEquipo({
         <button
           type="button"
           onClick={() => (creando ? setCreando(null) : abreCreador())}
-          className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[12px] font-semibold transition ${creando ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/10 text-white/70 hover:bg-white/[0.06]"}`}
+          className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[12px] font-semibold transition ${creando ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#C8A96B]" : "border-white/10 text-white/70 hover:bg-white/[0.06]"}`}
           title="Crear o retocar la estructura línea a línea"
         >
           {creando ? "Cerrar" : "Crear"}
@@ -5257,8 +5257,7 @@ export default function JugadoresSesionPage() {
                                 cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, n), usoEstructuras, t));
                               }}
                               aria-label="Número de equipos"
-                              className="h-10 rounded-lg border border-white/12 px-2 text-[15px] font-bold"
-                              style={{ background: "#0B0F14", color: "#FFFFFF" }}
+                              className="h-10 rounded-lg border border-white/12 bg-[#0B0F14] px-2 text-[15px] font-bold text-white"
                             >
                               {[1, 2, 3, 4, 5, 6].map((n) => (
                                 <option key={n} value={n}>
@@ -5268,8 +5267,8 @@ export default function JugadoresSesionPage() {
                             </select>
                           </label>
                         ) : (
-                          <span className={`${compacto ? "inline-flex shrink-0 items-center" : "grid grid-cols-6"} gap-0.5 rounded-xl border border-white/10 p-0.5`} role="group" aria-label="Número de equipos">
-                            {!compacto && <span className="col-span-6 px-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Equipos</span>}
+                          <span className="grid grid-cols-6 gap-1" role="group" aria-label="Número de equipos">
+                            <span className="col-span-6 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Equipos</span>
                             {[1, 2, 3, 4, 5, 6].map((n) => (
                               <button
                                 key={n}
@@ -5277,7 +5276,7 @@ export default function JugadoresSesionPage() {
                                 aria-pressed={tarea.equipos.length === n}
                                 aria-label={`${n} ${n === 1 ? "equipo" : "equipos"}`}
                                 onClick={() => cambiaTarea((t) => conEstructurasPreferidas(conEquipos(t, n), usoEstructuras, t))}
-                                className={`h-9 rounded-lg text-[13px] font-bold tabular-nums transition ${compacto ? "min-w-9 px-1.5" : "min-w-0"} ${tarea.equipos.length === n ? "text-[#0B0F14]" : "text-white/70 hover:bg-white/[0.08]"}`}
+                                className={`h-9 min-w-0 rounded-lg border text-[13px] font-bold tabular-nums transition ${tarea.equipos.length === n ? "border-transparent text-[#0B0F14] shadow-sm" : "border-white/10 bg-white/[0.03] text-white/70 hover:border-white/25 hover:bg-white/[0.08]"}`}
                                 style={tarea.equipos.length === n ? { background: "#C8A96B" } : undefined}
                               >
                                 {n}
@@ -5291,8 +5290,7 @@ export default function JugadoresSesionPage() {
                             <select
                               value={criterio}
                               onChange={(e) => esCriterio(e.target.value) && recuerdaCriterio({ criterio: e.target.value })}
-                              className="h-9 w-full rounded-lg border border-white/12 px-2 text-[13px] font-semibold normal-case tracking-normal text-white"
-                              style={{ background: "#0B0F14", color: "#FFFFFF" }}
+                              className="h-9 w-full rounded-lg border border-white/12 bg-[#0B0F14] px-2 text-[13px] font-semibold normal-case tracking-normal text-white"
                             >
                               {CRITERIOS.map((c) => (
                                 <option key={c.clave} value={c.clave} disabled={(c.clave === "titulares" || c.clave === "parcial") && sinOnce}>
@@ -5317,7 +5315,7 @@ export default function JugadoresSesionPage() {
                                 aria-pressed={Boolean(tarea.conEstructura)}
                                 onClick={() => cambiaTarea((t) => conEstructurasPreferidas({ ...t, conEstructura: !t.conEstructura }, usoEstructuras, t))}
                                 title="Cada equipo con su dibujo (el que más usáis con los jugadores que tiene) o sólo los equipos"
-                                className={`h-10 rounded-xl border px-2 text-[12px] font-semibold transition ${tarea.conEstructura ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#E9D5A8]" : "border-white/12 text-white/70 hover:border-white/25"}`}
+                                className={`h-10 rounded-xl border px-2 text-[12px] font-semibold transition ${tarea.conEstructura ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#C8A96B]" : "border-white/12 text-white/70 hover:border-white/25"}`}
                               >
                                 Estructura
                               </button>
@@ -5345,12 +5343,12 @@ export default function JugadoresSesionPage() {
                           return (
                             <>
                               {mas && (
-                                <div className="mb-2 space-y-2 rounded-2xl border border-white/12 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.45)]" style={{ background: "#11161C" }}>
+                                <div className="mb-2 space-y-2 rounded-2xl border border-white/10 bg-[#121820]/95 p-3 shadow-2xl backdrop-blur">
                                   {criterioSel}
                                   {resto}
                                 </div>
                               )}
-                              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/12 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)]" style={{ background: "#11161C" }} role="toolbar" aria-label="Herramientas de la tarea">
+                              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#121820]/95 p-1.5 shadow-2xl backdrop-blur" role="toolbar" aria-label="Herramientas de la tarea">
                                 {equipos}
                                 <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)" aria-label="Deshacer" />
                                 {proponer}
@@ -5362,25 +5360,33 @@ export default function JugadoresSesionPage() {
                           );
                         return (
                           <div className="flex flex-col gap-2.5" role="toolbar" aria-label="Herramientas de la tarea" aria-orientation="vertical">
-                            <div className="min-w-0">
-                              <p className="truncate text-[13px] font-semibold text-white" title={tarea.nombre}>
+                            <div className="min-w-0 border-b border-white/10 pb-2.5">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C8A96B]">Tarea {activa + 1}</p>
+                              <p className="truncate text-[15px] font-bold leading-tight text-white" title={tarea.nombre}>
                                 {tarea.nombre || `Tarea ${activa + 1}`}
                               </p>
-                              <p className="text-[11px] tabular-nums text-white/55">
-                                {enTarea} en la tarea
-                                {reparto.sinSitio.length ? <span className="text-amber-300/90"> · {reparto.sinSitio.length} sin colocar</span> : null}
+                              <p className="mt-1 flex flex-wrap gap-1 text-[11px] tabular-nums">
+                                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white/70">{enTarea} en la tarea</span>
+                                {reparto.sinSitio.length ? <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-300">{reparto.sinSitio.length} sin colocar</span> : null}
                               </p>
                             </div>
                             {equipos}
                             {criterioSel}
-                            {proponer}
-                            <div className="grid [&>button]:w-full [&>button]:justify-center">
-                              <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)">
-                                Deshacer
-                              </Button>
+                            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                              {proponer}
+                              <div className="grid [&>button]:w-full [&>button]:justify-center">
+                                <Button icon={Undo2} disabled={pasos.atras === 0} onClick={deshaz} title="Deshacer el último cambio (Ctrl+Z)">
+                                  Deshacer
+                                </Button>
+                              </div>
                             </div>
-                            {resto}
-                            <p className="text-[10.5px] leading-snug text-white/40">Atajos: P propone, Ctrl+Z deshace.</p>
+                            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Vista</p>
+                              {resto}
+                            </div>
+                            <p className="flex flex-wrap items-center gap-1 text-[10.5px] leading-snug text-white/45">
+                              Atajos <kbd className="rounded border border-white/15 bg-white/[0.05] px-1 font-mono text-[10px]">P</kbd> propone · <kbd className="rounded border border-white/15 bg-white/[0.05] px-1 font-mono text-[10px]">Ctrl+Z</kbd> deshace
+                            </p>
                           </div>
                         );
                       }}
@@ -6200,14 +6206,14 @@ function PanelSesion({ children }: { children: (compacto: boolean, mas: boolean,
   return createPortal(
     ancho ? (
       <aside
-        className="siempre-oscuro fixed right-3 z-40 w-60 overflow-y-auto overscroll-contain rounded-2xl border border-white/12 p-3 text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
-        style={{ top: "calc(var(--alto-cabecera, 97px) + 12px)", maxHeight: "calc(100vh - var(--alto-cabecera, 97px) - 170px)", background: "#11161C" }}
+        className="fixed right-3 z-40 w-60 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#121820]/95 p-3.5 text-white shadow-2xl backdrop-blur"
+        style={{ top: "calc(var(--alto-cabecera, 97px) + 12px)", maxHeight: "calc(100vh - var(--alto-cabecera, 97px) - 170px)" }}
         aria-label="Herramientas de la tarea"
       >
         {children(false, mas, setMas)}
       </aside>
     ) : (
-      <div className="siempre-oscuro fixed inset-x-3 bottom-[7.5rem] z-40 text-white sm:inset-x-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-140px))] sm:-translate-x-1/2">{children(true, mas, setMas)}</div>
+      <div className="fixed inset-x-3 bottom-[7.5rem] z-40 text-white sm:inset-x-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-140px))] sm:-translate-x-1/2">{children(true, mas, setMas)}</div>
     ),
     document.body,
   );

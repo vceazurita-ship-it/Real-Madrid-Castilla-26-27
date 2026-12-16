@@ -12,8 +12,8 @@
 | dicen algo (o de todos si son pocos).
 */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, Download, ScatterChart, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as EventoPuntero, type RefObject } from "react";
+import { BarChart3, Download, GripVertical, Pencil, ScatterChart, Trash2, Type, X } from "lucide-react";
 
 import { fotografia, nombreFichero } from "@/lib/export/elige-zona";
 import { descarga } from "@/lib/export/lienzos";
@@ -25,48 +25,131 @@ const SUAVE = "#5B6675";
 const BARRA = "#2E4A6B";
 const NUESTRO = "#C8A96B";
 const FUENTE = '"Barlow Condensed Club", "Barlow Condensed", "Arial Narrow", sans-serif';
-const esNuestro = (n: string) => /castilla|real madrid|rm castilla/i.test(n);
+const esNuestroBase = (n: string) => /castilla|real madrid|rm castilla/i.test(n);
+const esNuestro = esNuestroBase;
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(Math.abs(v) < 10 ? 2 : 1).replace(".", ","));
+const SEL = "rounded-md border border-white/15 px-2 py-1";
+const FONDO_SEL = { background: "#0B0F14", color: "#FFFFFF" } as const;
 const mediana = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-function Barras({ datos, col, ordenar }: { datos: DatosSencillos; col: number; ordenar: boolean }) {
-  const filas = datos.filas.map((f) => ({ nombre: f.nombre, v: f.valores[col] ?? NaN })).filter((f) => Number.isFinite(f.v));
-  if (ordenar) filas.sort((a, b) => b.v - a.v);
+/*
+| HERRAMIENTAS PARA LEERLO FÁCIL (16/12/2026, el analista: «todas las que se
+| te pasen por la cabeza»): cuántos se ven, al revés si menos es mejor, raya
+| de la media, color por encima/debajo de la media o los tres mejores,
+| destacar a quien se toque (los demás en gris), quitar filas, decimales,
+| unidad y letra más grande. Todo sale tal cual en el PNG HD.
+*/
+export type Ajustes = {
+  ordenar: boolean;
+  menosEsMejor: boolean;
+  top: number;
+  media: boolean;
+  color: "uno" | "media" | "mejores";
+  cifras: boolean;
+  decimales: -1 | 0 | 1 | 2;
+  unidad: string;
+  grande: boolean;
+  destacados: string[];
+  ocultos: string[];
+};
+const VERDE = "#2E7D4F";
+const ROJO = "#C0392B";
+const GRIS = "#C9CED6";
+const conFormato = (v: number, aj: Ajustes) => {
+  const t = aj.decimales < 0 ? fmt(v) : v.toFixed(aj.decimales).replace(".", ",");
+  return aj.unidad ? `${t}${/^%/.test(aj.unidad) ? "" : " "}${aj.unidad}` : t;
+};
+type FilaLista = { nombre: string; v: number; color: string; negrita: boolean };
+/** Las filas tal y como se dibujan: sin las quitadas, ordenadas, recortadas y con su color. */
+function preparaFilas(datos: DatosSencillos, col: number, aj: Ajustes): { filas: FilaLista[]; media: number | null } {
+  const base = datos.filas.map((f) => ({ nombre: f.nombre, v: f.valores[col] ?? NaN })).filter((f) => Number.isFinite(f.v) && !aj.ocultos.includes(f.nombre));
+  const media = base.length ? base.reduce((a, f) => a + f.v, 0) / base.length : null;
+  const mejorPrimero = [...base].sort((a, b) => (aj.menosEsMejor ? a.v - b.v : b.v - a.v));
+  const tres = new Set(mejorPrimero.slice(0, 3).map((f) => f.nombre));
+  let filas = aj.ordenar ? mejorPrimero : base;
+  if (aj.top > 0) {
+    const quedan = new Set(mejorPrimero.slice(0, aj.top).map((f) => f.nombre));
+    filas = filas.filter((f) => quedan.has(f.nombre) || aj.destacados.includes(f.nombre));
+  }
+  const hayFoco = aj.destacados.length > 0;
+  return {
+    media,
+    filas: filas.map((f) => {
+      const foco = aj.destacados.includes(f.nombre);
+      const nuestro = esNuestro(f.nombre);
+      const bueno = media != null && (aj.menosEsMejor ? f.v <= media : f.v >= media);
+      const color = hayFoco
+        ? foco
+          ? NUESTRO
+          : GRIS
+        : aj.color === "media"
+          ? bueno
+            ? VERDE
+            : ROJO
+          : aj.color === "mejores"
+            ? tres.has(f.nombre)
+              ? VERDE
+              : GRIS
+            : nuestro
+              ? NUESTRO
+              : BARRA;
+      return { nombre: f.nombre, v: f.v, color, negrita: foco || nuestro };
+    }),
+  };
+}
+
+function Barras({ datos, col, aj, toca }: { datos: DatosSencillos; col: number; aj: Ajustes; toca: (n: string) => void }) {
+  const { filas, media } = preparaFilas(datos, col, aj);
+  if (!filas.length) return null;
+  const k = aj.grande ? 1.25 : 1;
   const W = 1600;
-  const FILA = 52;
-  const IZQ = 420;
-  const DCHA = 140;
-  const H = filas.length * FILA + 40;
+  const FILA = 52 * k;
+  const IZQ = 420 * k;
+  const DCHA = 160 * k;
+  const ARR = aj.media && media != null ? 50 : 20;
+  const H = filas.length * FILA + ARR + 20;
   const min = Math.min(0, ...filas.map((f) => f.v));
-  const max = Math.max(0, ...filas.map((f) => f.v)) || 1;
+  const max = Math.max(0, ...filas.map((f) => f.v), aj.media && media != null ? media : 0) || 1;
   /* Con negativos, hueco a la izquierda para su cifra (no pisa el nombre). */
-  const ini = IZQ + (min < 0 ? 130 : 0);
+  const ini = IZQ + (min < 0 ? 130 * k : 0);
   const esc = (v: number) => ini + ((v - min) / (max - min || 1)) * (W - ini - DCHA);
   const cero = esc(0);
+  const letra = 28 * k;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${datos.titulo}: barras`} style={{ fontFamily: FUENTE }}>
       {filas.map((f, i) => {
-        const y = 20 + i * FILA;
+        const y = ARR + i * FILA;
         const x0 = Math.min(cero, esc(f.v));
         const ancho = Math.max(3, Math.abs(esc(f.v) - cero));
-        const nuestro = esNuestro(f.nombre);
         return (
-          <g key={`${f.nombre}-${i}`}>
-            <text x={IZQ - 18} y={y + FILA / 2 + 9} textAnchor="end" fontSize={28} fontWeight={nuestro ? 800 : 600} fill={TINTA}>
+          <g key={`${f.nombre}-${i}`} onClick={() => toca(f.nombre)} style={{ cursor: "pointer" }}>
+            <title>Tócalo para destacarlo</title>
+            <rect x={0} y={y} width={W} height={FILA} fill="transparent" />
+            <text x={IZQ - 18} y={y + FILA / 2 + letra / 3} textAnchor="end" fontSize={letra} fontWeight={f.negrita ? 800 : 600} fill={TINTA}>
               {f.nombre.length > 26 ? `${f.nombre.slice(0, 25)}…` : f.nombre}
             </text>
-            <rect x={x0} y={y + 8} width={ancho} height={FILA - 16} rx={4} fill={nuestro ? NUESTRO : BARRA} />
-            <text x={f.v >= 0 ? x0 + ancho + 12 : x0 - 12} y={y + FILA / 2 + 9} textAnchor={f.v >= 0 ? "start" : "end"} fontSize={28} fontWeight={800} fill={TINTA}>
-              {fmt(f.v)}
-            </text>
+            <rect x={x0} y={y + 8 * k} width={ancho} height={FILA - 16 * k} rx={4} fill={f.color} />
+            {aj.cifras && (
+              <text x={f.v >= 0 ? x0 + ancho + 12 : x0 - 12} y={y + FILA / 2 + letra / 3} textAnchor={f.v >= 0 ? "start" : "end"} fontSize={letra} fontWeight={800} fill={TINTA}>
+                {conFormato(f.v, aj)}
+              </text>
+            )}
           </g>
         );
       })}
       {min < 0 && <line x1={cero} x2={cero} y1={10} y2={H - 10} stroke={SUAVE} strokeWidth={2} />}
+      {aj.media && media != null && (
+        <g pointerEvents="none">
+          <line x1={esc(media)} x2={esc(media)} y1={ARR - 8} y2={H - 10} stroke={TINTA} strokeWidth={2.5} strokeDasharray="10 8" />
+          <text x={esc(media)} y={ARR - 16} textAnchor="middle" fontSize={24 * k} fontWeight={800} fill={TINTA}>
+            Media {conFormato(media, aj)}
+          </text>
+        </g>
+      )}
     </svg>
   );
 }
@@ -77,30 +160,31 @@ function Barras({ datos, col, ordenar }: { datos: DatosSencillos; col: number; o
 | X, y cada barra sube con su cifra encima. Con muchos o con nombres largos,
 | el nombre va inclinado. Las horizontales siguen a mano («Horizontales»).
 */
-function Columnas({ datos, col, ordenar }: { datos: DatosSencillos; col: number; ordenar: boolean }) {
-  const filas = datos.filas.map((f) => ({ nombre: f.nombre, v: f.valores[col] ?? NaN })).filter((f) => Number.isFinite(f.v));
-  if (ordenar) filas.sort((a, b) => b.v - a.v);
+function Columnas({ datos, col, aj, toca }: { datos: DatosSencillos; col: number; aj: Ajustes; toca: (n: string) => void }) {
+  const { filas, media } = preparaFilas(datos, col, aj);
   if (!filas.length) return null;
+  const k = aj.grande ? 1.25 : 1;
   const W = 1600;
   const largo = Math.max(...filas.map((f) => f.nombre.length));
   /* Cabe recto si el nombre más largo entra en su hueco (≈13 px por letra a 26 px). */
-  const inclinado = largo * 13 > (W - 80) / Math.max(1, filas.length) - 8;
+  const inclinado = largo * 13 * k > (W - 80) / Math.max(1, filas.length) - 8;
   /* Inclinados, los nombres se van hacia la izquierda: margen para el primero; y más cortos y pequeños si son muchos. */
   const tope = filas.length > 24 ? 14 : 22;
   const cortar = (n: string) => (n.length > tope ? `${n.slice(0, tope - 1)}…` : n);
-  const IZQ = inclinado ? Math.min(240, Math.min(tope, largo) * 10) : 40;
-  const paso = (W - IZQ - 40) / Math.max(1, filas.length);
-  const letraNombre = inclinado ? Math.max(16, Math.min(26, paso * 0.62)) : 26;
-  const ABAJO = (inclinado ? Math.min(240, 40 + Math.min(tope, largo) * 10) : 60) + (Math.min(0, ...filas.map((f) => f.v)) < 0 ? 40 : 0);
-  const ARRIBA = 56;
+  const IZQ = inclinado ? Math.min(240, Math.min(tope, largo) * 10 * k) : 40;
+  const DCHA = aj.media && media != null ? 170 * k : 40;
+  const paso = (W - IZQ - DCHA) / Math.max(1, filas.length);
+  const letraNombre = inclinado ? Math.max(16, Math.min(26 * k, paso * 0.62)) : 26 * k;
+  const ABAJO = (inclinado ? Math.min(260, 40 + Math.min(tope, largo) * 10 * k) : 60 * k) + (Math.min(0, ...filas.map((f) => f.v)) < 0 ? 40 : 0);
+  const ARRIBA = 56 * k;
   const ALTO = 560;
   const H = ARRIBA + ALTO + ABAJO;
   const min = Math.min(0, ...filas.map((f) => f.v));
-  const max = Math.max(0, ...filas.map((f) => f.v)) || 1;
+  const max = Math.max(0, ...filas.map((f) => f.v), aj.media && media != null ? media : 0) || 1;
   const esc = (v: number) => ARRIBA + ALTO - ((v - min) / (max - min || 1)) * ALTO;
   const cero = esc(0);
   const anchoBarra = Math.max(8, Math.min(120, paso * 0.62));
-  const letra = Math.max(18, Math.min(30, paso * 0.42));
+  const letra = Math.max(18, Math.min(30 * k, paso * 0.42 * k));
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${datos.titulo}: columnas`} style={{ fontFamily: FUENTE }}>
       <line x1={30} x2={W - 30} y1={cero} y2={cero} stroke={SUAVE} strokeWidth={2} />
@@ -108,36 +192,54 @@ function Columnas({ datos, col, ordenar }: { datos: DatosSencillos; col: number;
         const cx = IZQ + paso * (i + 0.5);
         const y0 = Math.min(cero, esc(f.v));
         const alto = Math.max(3, Math.abs(esc(f.v) - cero));
-        const nuestro = esNuestro(f.nombre);
         /* Con negativos, la cifra va bajo su barra: el nombre, más abajo. */
-        const yNombre = ARRIBA + ALTO + 34 + (min < 0 ? 40 : 0);
+        const yNombre = ARRIBA + ALTO + 34 * k + (min < 0 ? 40 : 0);
         return (
-          <g key={`${f.nombre}-${i}`}>
-            <rect x={cx - anchoBarra / 2} y={y0} width={anchoBarra} height={alto} rx={4} fill={nuestro ? NUESTRO : BARRA} />
-            <text x={cx} y={f.v >= 0 ? y0 - 12 : y0 + alto + letra + 4} textAnchor="middle" fontSize={letra} fontWeight={800} fill={TINTA}>
-              {fmt(f.v)}
-            </text>
+          <g key={`${f.nombre}-${i}`} onClick={() => toca(f.nombre)} style={{ cursor: "pointer" }}>
+            <title>Tócalo para destacarlo</title>
+            <rect x={cx - paso / 2} y={0} width={paso} height={H} fill="transparent" />
+            <rect x={cx - anchoBarra / 2} y={y0} width={anchoBarra} height={alto} rx={4} fill={f.color} />
+            {aj.cifras && (
+              <text x={cx} y={f.v >= 0 ? y0 - 12 : y0 + alto + letra + 4} textAnchor="middle" fontSize={letra} fontWeight={800} fill={TINTA}>
+                {conFormato(f.v, aj)}
+              </text>
+            )}
             {inclinado ? (
-              <text x={cx} y={yNombre - 10} textAnchor="end" fontSize={letraNombre} fontWeight={nuestro ? 800 : 600} fill={TINTA} transform={`rotate(-40 ${cx} ${yNombre - 10})`}>
+              <text x={cx} y={yNombre - 10} textAnchor="end" fontSize={letraNombre} fontWeight={f.negrita ? 800 : 600} fill={TINTA} transform={`rotate(-40 ${cx} ${yNombre - 10})`}>
                 {cortar(f.nombre)}
               </text>
             ) : (
-              <text x={cx} y={yNombre} textAnchor="middle" fontSize={26} fontWeight={nuestro ? 800 : 600} fill={TINTA}>
+              <text x={cx} y={yNombre} textAnchor="middle" fontSize={26 * k} fontWeight={f.negrita ? 800 : 600} fill={TINTA}>
                 {cortar(f.nombre)}
               </text>
             )}
           </g>
         );
       })}
+      {aj.media && media != null && (
+        <g pointerEvents="none">
+          <line x1={30} x2={W - DCHA + 10} y1={esc(media)} y2={esc(media)} stroke={TINTA} strokeWidth={2.5} strokeDasharray="10 8" />
+          <text x={W - DCHA + 18} y={esc(media) - 4} fontSize={24 * k} fontWeight={800} fill={TINTA}>
+            Media
+          </text>
+          <text x={W - DCHA + 18} y={esc(media) + 24 * k} fontSize={24 * k} fontWeight={800} fill={TINTA}>
+            {conFormato(media, aj)}
+          </text>
+        </g>
+      )}
     </svg>
   );
 }
 
-function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: number; cy: number; todos: boolean }) {
+function Dispersion({ datos, cx, cy, todos, aj, cuadrantes, toca }: { datos: DatosSencillos; cx: number; cy: number; todos: boolean; aj: Ajustes; cuadrantes: boolean; toca: (n: string) => void }) {
+  const foco = (n: string) => aj.destacados.includes(n);
+  const hayFoco = aj.destacados.length > 0;
+  const esNuestro = (n: string) => foco(n) || (!hayFoco && esNuestroBase(n));
   const W = 1600;
   const H = 1000;
   const M = { izq: 120, dcha: 60, arr: 40, abj: 110 };
-  const ps = datos.filas.map((f) => ({ nombre: f.nombre, x: f.valores[cx] ?? NaN, y: f.valores[cy] ?? NaN })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  const ps = datos.filas.map((f) => ({ nombre: f.nombre, x: f.valores[cx] ?? NaN, y: f.valores[cy] ?? NaN })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && !aj.ocultos.includes(p.nombre));
+  if (!ps.length) return null;
   const xs = ps.map((p) => p.x);
   const ys = ps.map((p) => p.y);
   const pad = (a: number, b: number) => (b - a || Math.abs(a) || 1) * 0.08;
@@ -149,6 +251,7 @@ function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: numbe
   const my = mediana(ys);
   /* Nombres: todos si son pocos; si no, lo nuestro y los tres mejores en cada eje. */
   const conNombre = new Set<string>();
+  ps.filter((p) => foco(p.nombre)).forEach((p) => conNombre.add(p.nombre));
   if (todos || ps.length <= 14) ps.forEach((p) => conNombre.add(p.nombre));
   else {
     ps.filter((p) => esNuestro(p.nombre)).forEach((p) => conNombre.add(p.nombre));
@@ -185,6 +288,19 @@ function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: numbe
       <line x1={M.izq} x2={M.izq} y1={M.arr} y2={H - M.abj} stroke={SUAVE} strokeWidth={2} />
       <line x1={sx(mx)} x2={sx(mx)} y1={M.arr} y2={H - M.abj} stroke={SUAVE} strokeOpacity={0.5} strokeWidth={2} strokeDasharray="8 8" />
       <line x1={M.izq} x2={W - M.dcha} y1={sy(my)} y2={sy(my)} stroke={SUAVE} strokeOpacity={0.5} strokeWidth={2} strokeDasharray="8 8" />
+      {cuadrantes &&
+        (
+          [
+            [W - M.dcha - 12, M.arr + 30, "end", `Más ${datos.columnas[cx]} y más ${datos.columnas[cy]}`],
+            [M.izq + 12, M.arr + 30, "start", `Menos ${datos.columnas[cx]}, más ${datos.columnas[cy]}`],
+            [W - M.dcha - 12, H - M.abj - 16, "end", `Más ${datos.columnas[cx]}, menos ${datos.columnas[cy]}`],
+            [M.izq + 12, H - M.abj - 16, "start", `Menos ${datos.columnas[cx]} y menos ${datos.columnas[cy]}`],
+          ] as const
+        ).map(([x, y, a, t]) => (
+          <text key={t} x={x} y={y} textAnchor={a} fontSize={24} fontWeight={700} fill={SUAVE} fillOpacity={0.75} pointerEvents="none">
+            {t.length > 60 ? `${t.slice(0, 59)}…` : t}
+          </text>
+        ))}
       <text x={M.izq} y={H - M.abj + 40} fontSize={26} fill={SUAVE}>
         {fmt(Math.round(x0 * 10) / 10)}
       </text>
@@ -209,8 +325,10 @@ function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: numbe
         .map((p, i) => {
           const nuestro = esNuestro(p.nombre);
           return (
-            <g key={`${p.nombre}-${i}`}>
-              <circle cx={sx(p.x)} cy={sy(p.y)} r={nuestro ? 16 : 11} fill={nuestro ? NUESTRO : BARRA} stroke="#FEFEFE" strokeWidth={3} />
+            <g key={`${p.nombre}-${i}`} onClick={() => toca(p.nombre)} style={{ cursor: "pointer" }}>
+              <title>{p.nombre} · tócalo para destacarlo</title>
+              <circle cx={sx(p.x)} cy={sy(p.y)} r={22} fill="transparent" />
+              <circle cx={sx(p.x)} cy={sy(p.y)} r={nuestro ? 16 : 11} fill={nuestro ? NUESTRO : hayFoco ? GRIS : BARRA} stroke="#FEFEFE" strokeWidth={3} />
               {rotulos.has(p.nombre) && (
                 <text x={rotulos.get(p.nombre)!.x} y={rotulos.get(p.nombre)!.y} textAnchor={rotulos.get(p.nombre)!.ancla} fontSize={nuestro ? 30 : 26} fontWeight={nuestro ? 800 : 600} fill={TINTA} stroke="#FEFEFE" strokeWidth={6} paintOrder="stroke">
                   {p.nombre.length > 22 ? `${p.nombre.slice(0, 21)}…` : p.nombre}
@@ -223,6 +341,71 @@ function Dispersion({ datos, cx, cy, todos }: { datos: DatosSencillos; cx: numbe
   );
 }
 
+/* Texto explicativo sobre la lámina: lo escribe el analista, lo pone donde
+   quiere (arrastrando el asa) y del tamaño que quiere. Posición en % de la
+   lámina, así sale igual en el PNG HD. */
+type Nota = { id: number; texto: string; x: number; y: number; letra: number; ancho: number; caja: boolean };
+
+function NotaLamina({ nota, elegida, lamina, elige, cambia }: { nota: Nota; elegida: boolean; lamina: RefObject<HTMLDivElement | null>; elige: () => void; cambia: (n: Partial<Nota>) => void }) {
+  const arrastre = useRef<{ dx: number; dy: number } | null>(null);
+  /* El texto no lo pinta React (es editable): se pone una vez al montarse. */
+  const caja = useRef<HTMLDivElement>(null);
+  const inicial = useRef(nota.texto);
+  useEffect(() => {
+    if (caja.current) caja.current.innerText = inicial.current;
+  }, []);
+  const mueve = (e: EventoPuntero) => {
+    const r = lamina.current?.getBoundingClientRect();
+    if (!arrastre.current || !r) return;
+    const x = ((e.clientX - r.left - arrastre.current.dx) / r.width) * 100;
+    const y = ((e.clientY - r.top - arrastre.current.dy) / r.height) * 100;
+    cambia({ x: Math.min(96, Math.max(0, x)), y: Math.min(96, Math.max(0, y)) });
+  };
+  return (
+    <div
+      className="absolute"
+      style={{ left: `${nota.x}%`, top: `${nota.y}%`, width: `${nota.ancho}%`, zIndex: elegida ? 3 : 2 }}
+      onPointerDown={elige}
+    >
+      <span
+        data-export-hide
+        title="Arrastra para moverlo"
+        className="absolute -left-6 top-0 flex h-7 w-6 cursor-grab touch-none items-center justify-center rounded-l-md active:cursor-grabbing"
+        style={{ background: elegida ? "#C8A96B" : "rgba(20,32,46,.25)", color: "#FFFFFF" }}
+        onPointerDown={(e) => {
+          const caja = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+          arrastre.current = { dx: e.clientX - caja.left, dy: e.clientY - caja.top };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={mueve}
+        onPointerUp={() => (arrastre.current = null)}
+        onPointerCancel={() => (arrastre.current = null)}
+      >
+        <GripVertical size={14} />
+      </span>
+      <div
+        ref={caja}
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        aria-label="Texto explicativo (se puede escribir)"
+        onBlur={(e) => cambia({ texto: e.currentTarget.innerText })}
+        className="whitespace-pre-wrap break-words rounded-md outline-none"
+        style={{
+          fontSize: nota.letra,
+          lineHeight: 1.25,
+          color: TINTA,
+          fontFamily: FUENTE,
+          padding: nota.caja ? "8px 12px" : "2px 4px",
+          background: nota.caja ? "rgba(200,169,107,.14)" : "transparent",
+          borderLeft: nota.caja ? `4px solid ${NUESTRO}` : "none",
+          boxShadow: elegida ? "0 0 0 2px rgba(200,169,107,.55)" : "none",
+        }}
+      />
+    </div>
+  );
+}
+
 export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos | null; zona: HTMLElement; cierra: () => void }) {
   const dos = (datos?.columnas.length ?? 0) >= 2;
   const [tipo, setTipo] = useState<"barras" | "horizontal" | "dispersion">(datos?.origen === "puntos" ? "dispersion" : "barras");
@@ -231,10 +414,23 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
   const [cyElegido, setCy] = useState(1);
   const n = datos?.columnas.length ?? 1;
   const cy = cyElegido === cx ? (cx + 1) % Math.max(1, n) : cyElegido;
-  const [ordenar, setOrdenar] = useState(true);
+  const [aj, setAj] = useState<Ajustes>({ ordenar: true, menosEsMejor: false, top: 0, media: false, color: "uno", cifras: true, decimales: -1, unidad: "", grande: false, destacados: [], ocultos: [] });
+  const pon = (c: Partial<Ajustes>) => setAj((a) => ({ ...a, ...c }));
+  const toca = (n: string) => setAj((a) => ({ ...a, destacados: a.destacados.includes(n) ? a.destacados.filter((x) => x !== n) : [...a.destacados, n] }));
+  const [cuadrantes, setCuadrantes] = useState(false);
   const [todos, setTodos] = useState(false);
   const [titulo, setTitulo] = useState(datos?.titulo ?? "");
+  const [vezTitulo, setVezTitulo] = useState(0);
+  const [notas, setNotas] = useState<Nota[]>([]);
+  const [notaElegida, setNotaElegida] = useState<number | null>(null);
   const [bajando, setBajando] = useState(false);
+  const nota = notas.find((n) => n.id === notaElegida) ?? null;
+  const cambiaNota = (id: number, c: Partial<Nota>) => setNotas((ns) => ns.map((n) => (n.id === id ? { ...n, ...c } : n)));
+  const nuevaNota = () => {
+    const id = Math.max(0, ...notas.map((n) => n.id)) + 1;
+    setNotas((ns) => [...ns, { id, texto: "Escribe aquí la explicación", x: 52 + ((id - 1) % 3) * 4, y: 18 + ((id - 1) % 3) * 8, letra: 18, ancho: 36, caja: true }]);
+    setNotaElegida(id);
+  };
   const lamina = useRef<HTMLDivElement>(null);
   const nombre = useMemo(() => nombreFichero(zona).replace(/\.png$/i, ""), [zona]);
 
@@ -247,6 +443,9 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
   const baja = async () => {
     if (!lamina.current || bajando) return;
     setBajando(true);
+    setNotaElegida(null);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
     try {
       const blob = await fotografia(lamina.current, 3200, 0);
       descarga(blob, `${nombre}-sencillo.png`);
@@ -286,8 +485,8 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
         {datos && tipo !== "dispersion" && dos && elige(col, setCol, "Cifra")}
         {datos && tipo !== "dispersion" && (
           <label className="flex items-center gap-1.5 text-sm text-white/70">
-            <input type="checkbox" checked={ordenar} onChange={(e) => setOrdenar(e.target.checked)} className="accent-[#C8A96B]" />
-            De mayor a menor
+            <input type="checkbox" checked={aj.ordenar} onChange={(e) => pon({ ordenar: e.target.checked })} className="accent-[#C8A96B]" />
+            Ordenar
           </label>
         )}
         {datos && tipo === "dispersion" && (
@@ -298,9 +497,18 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
               <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} className="accent-[#C8A96B]" />
               Todos los nombres
             </label>
+            <label className="flex items-center gap-1.5 text-sm text-white/70" title="Rotula las cuatro esquinas: quién tiene más o menos de cada cifra">
+              <input type="checkbox" checked={cuadrantes} onChange={(e) => setCuadrantes(e.target.checked)} className="accent-[#C8A96B]" />
+              Cuadrantes
+            </label>
           </>
         )}
         <span className="ml-auto flex items-center gap-2">
+          {datos && (
+            <button type="button" className={mando(false)} onClick={nuevaNota} title="Añade un texto explicativo a la lámina: se escribe encima, se arrastra por el asa y se cambia de tamaño">
+              <Type size={15} /> Texto
+            </button>
+          )}
           {datos && (
             <button type="button" onClick={() => void baja()} disabled={bajando} className="flex items-center gap-1.5 rounded-full bg-[#C8A96B] px-4 py-1.5 text-sm font-bold text-[#0B0F14] disabled:opacity-60">
               <Download size={15} /> {bajando ? "Haciendo la imagen…" : "PNG HD"}
@@ -311,38 +519,183 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
           </button>
         </span>
       </div>
+      {datos && (
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 pb-3">
+          <label className="flex min-w-[240px] flex-1 items-center gap-1.5 text-sm text-white/70">
+            <Pencil size={14} /> Título
+            <input
+              value={titulo}
+              onChange={(e) => {
+                setTitulo(e.target.value);
+                setVezTitulo((v) => v + 1);
+              }}
+              placeholder="Título de la lámina"
+              className="min-w-0 flex-1 rounded-md border border-white/15 px-2 py-1"
+              style={{ background: "#0B0F14", color: "#FFFFFF" }}
+            />
+          </label>
+          {nota && (
+            <span className="flex flex-wrap items-center gap-2 rounded-full border border-[#C8A96B]/40 px-3 py-1 text-sm text-white/75">
+              <span className="text-[#C8A96B]">Texto</span>
+              <label className="flex items-center gap-1">
+                Letra
+                <input type="range" min={11} max={64} value={nota.letra} onChange={(e) => cambiaNota(nota.id, { letra: Number(e.target.value) })} className="w-24 accent-[#C8A96B]" />
+              </label>
+              <label className="flex items-center gap-1">
+                Ancho
+                <input type="range" min={12} max={95} value={nota.ancho} onChange={(e) => cambiaNota(nota.id, { ancho: Number(e.target.value) })} className="w-24 accent-[#C8A96B]" />
+              </label>
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={nota.caja} onChange={(e) => cambiaNota(nota.id, { caja: e.target.checked })} className="accent-[#C8A96B]" />
+                Recuadro
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotas((ns) => ns.filter((n) => n.id !== nota.id));
+                  setNotaElegida(null);
+                }}
+                className="flex items-center gap-1 rounded-full px-2 py-0.5 hover:bg-white/10"
+                title="Quitar este texto"
+              >
+                <Trash2 size={14} /> Quitar
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+      {datos && (
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 pb-3 text-sm text-white/70">
+          {tipo !== "dispersion" && (
+            <>
+              <label className="flex items-center gap-1.5" title="Sólo los primeros (los destacados se ven siempre)">
+                Ver
+                <select value={aj.top} onChange={(e) => pon({ top: Number(e.target.value) })} className={SEL} style={FONDO_SEL}>
+                  <option value={0}>todos</option>
+                  {[3, 5, 8, 10, 15, 20].map((n) => (
+                    <option key={n} value={n}>
+                      los {n} mejores
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5" title="Si menos es mejor (pérdidas, goles en contra, tiempo…), el orden, los mejores y los colores se dan la vuelta">
+                <input type="checkbox" checked={aj.menosEsMejor} onChange={(e) => pon({ menosEsMejor: e.target.checked })} className="accent-[#C8A96B]" />
+                Menos es mejor
+              </label>
+              <label className="flex items-center gap-1.5" title="Una raya a trazos con la media de los que se ven">
+                <input type="checkbox" checked={aj.media} onChange={(e) => pon({ media: e.target.checked })} className="accent-[#C8A96B]" />
+                Raya de la media
+              </label>
+              <label className="flex items-center gap-1.5">
+                Color
+                <select value={aj.color} onChange={(e) => pon({ color: e.target.value as Ajustes["color"] })} className={SEL} style={FONDO_SEL}>
+                  <option value="uno">uno solo (lo nuestro en dorado)</option>
+                  <option value="media">verde/rojo según la media</option>
+                  <option value="mejores">los 3 mejores en verde</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={aj.cifras} onChange={(e) => pon({ cifras: e.target.checked })} className="accent-[#C8A96B]" />
+                Cifras
+              </label>
+              <label className="flex items-center gap-1.5">
+                Decimales
+                <select value={aj.decimales} onChange={(e) => pon({ decimales: Number(e.target.value) as Ajustes["decimales"] })} className={SEL} style={FONDO_SEL}>
+                  <option value={-1}>auto</option>
+                  <option value={0}>0</option>
+                  <option value={1}>1</option>
+                  <option value={2}>2</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5" title="Lo que va detrás de cada cifra: %, km/h, m, goles…">
+                Unidad
+                <input value={aj.unidad} onChange={(e) => pon({ unidad: e.target.value.slice(0, 12) })} placeholder="%, km/h…" className={`w-20 ${SEL}`} style={FONDO_SEL} />
+              </label>
+            </>
+          )}
+          <label className="flex items-center gap-1.5" title="Letra y barras más grandes, para verlo de lejos">
+            <input type="checkbox" checked={aj.grande} onChange={(e) => pon({ grande: e.target.checked })} className="accent-[#C8A96B]" />
+            Letra grande
+          </label>
+          <details className="relative">
+            <summary className="cursor-pointer list-none rounded-full border border-white/15 px-3 py-1 hover:bg-white/10">Quitar filas{aj.ocultos.length ? ` (${aj.ocultos.length})` : ""}</summary>
+            <div className="absolute left-0 z-10 mt-2 max-h-72 w-64 overflow-auto rounded-xl border border-white/15 p-2" style={{ background: "#0B0F14" }}>
+              {datos.filas.map((f, i) => (
+                <label key={`${f.nombre}-${i}`} className="flex items-center gap-2 rounded px-1.5 py-1 hover:bg-white/10">
+                  <input type="checkbox" checked={!aj.ocultos.includes(f.nombre)} onChange={(e) => pon({ ocultos: e.target.checked ? aj.ocultos.filter((x) => x !== f.nombre) : [...aj.ocultos, f.nombre] })} className="accent-[#C8A96B]" />
+                  <span className="truncate">{f.nombre}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+          {aj.destacados.length > 0 ? (
+            <button type="button" onClick={() => pon({ destacados: [] })} className="rounded-full border border-[#C8A96B]/50 px-3 py-1 text-[#C8A96B] hover:bg-[#C8A96B]/10">
+              Quitar destacados ({aj.destacados.length})
+            </button>
+          ) : (
+            <span className="text-xs text-white/45">Toca una barra o un punto para destacarlo</span>
+          )}
+        </div>
+      )}
       <div className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-auto rounded-2xl">
         {!datos ? (
           <div className="grid h-full min-h-[200px] place-items-center rounded-2xl p-8 text-center" style={{ background: "#11161C", color: "rgba(255,255,255,.8)" }}>
             <p className="max-w-md">De este gráfico no se pueden leer las cifras con garantías (no lleva rótulos con números, ni tabla, ni ejes con marcas), así que no hay vista sencilla: se usa «PNG HD» del original.</p>
           </div>
         ) : (
-          <div ref={lamina} className="px-8 pb-6 pt-7 sm:px-12" style={{ background: "#FFFFFF", color: TINTA, fontFamily: FUENTE }}>
+          <div
+            ref={lamina}
+            className="relative px-8 pb-6 pt-7 sm:px-12"
+            onPointerDown={(e) => e.target === e.currentTarget && setNotaElegida(null)}
+            style={{ background: "#FFFFFF", color: TINTA, fontFamily: FUENTE }}>
             {/* El título se puede reescribir; con varias líneas si es largo. */}
             <h2
+              key={vezTitulo}
               contentEditable
               suppressContentEditableWarning
               spellCheck={false}
               aria-label="Título de la lámina (se puede cambiar)"
-              onBlur={(e) => setTitulo(e.currentTarget.textContent ?? "")}
+              onBlur={(e) => {
+                const t = (e.currentTarget.textContent ?? "").trim();
+                setTitulo(t === "Pon aquí el título" ? "" : t);
+                setVezTitulo((v) => v + 1);
+              }}
               className="m-0 break-words text-[clamp(22px,3vw,40px)] font-extrabold uppercase leading-tight outline-none focus:ring-2 focus:ring-[#C8A96B]/50"
               style={{ color: TINTA, fontFamily: FUENTE }}
             >
-              {titulo}
+              {titulo || (bajando ? "" : "Pon aquí el título")}
             </h2>
             <p className="mb-4 text-[clamp(14px,1.4vw,20px)]" style={{ color: SUAVE }}>
               {tipo !== "dispersion" ? (dos ? datos.columnas[col] : datos.columnas[0] === "Valor" ? "" : datos.columnas[0]) : `${datos.columnas[cy]} frente a ${datos.columnas[cx]} · a trazos, la mediana`}
             </p>
             {tipo === "dispersion" && dos ? (
-              <Dispersion datos={datos} cx={cx} cy={cy} todos={todos} />
+              <Dispersion datos={datos} cx={cx} cy={cy} todos={todos} aj={aj} cuadrantes={cuadrantes} toca={toca} />
             ) : tipo === "horizontal" ? (
-              <Barras datos={datos} col={dos ? col : 0} ordenar={ordenar} />
+              <Barras datos={datos} col={dos ? col : 0} aj={aj} toca={toca} />
             ) : (
-              <Columnas datos={datos} col={dos ? col : 0} ordenar={ordenar} />
+              <Columnas datos={datos} col={dos ? col : 0} aj={aj} toca={toca} />
+            )}
+            {tipo !== "dispersion" && (aj.color !== "uno" || aj.destacados.length > 0) && (
+              <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[clamp(13px,1.2vw,18px)]" style={{ color: SUAVE }}>
+                {aj.destacados.length > 0 ? (
+                  <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm" style={{ background: NUESTRO }} /> Destacados</span>
+                ) : aj.color === "media" ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm" style={{ background: VERDE }} /> {aj.menosEsMejor ? "Por debajo de la media (mejor)" : "Por encima de la media"}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm" style={{ background: ROJO }} /> {aj.menosEsMejor ? "Por encima de la media" : "Por debajo de la media"}</span>
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm" style={{ background: VERDE }} /> Los 3 mejores{aj.menosEsMejor ? " (menos es mejor)" : ""}</span>
+                )}
+              </p>
             )}
             <p className="mt-3 text-right text-xs" style={{ color: SUAVE }}>
               Real Madrid Castilla · {datos.origen === "puntos" ? "cifras leídas de los ejes del gráfico original" : datos.origen === "componente" ? "las cifras con las que se dibuja el gráfico original" : "datos del gráfico original"}
             </p>
+            {notas.map((n) => (
+              <NotaLamina key={n.id} nota={n} elegida={n.id === notaElegida} lamina={lamina} elige={() => setNotaElegida(n.id)} cambia={(c) => cambiaNota(n.id, c)} />
+            ))}
           </div>
         )}
       </div>

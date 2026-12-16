@@ -254,6 +254,9 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const rotulo = rotuloEn(lec.momentos, t);
   const enReaccion = lec.tPerdida != null && t >= lec.tPerdida && t <= lec.tPerdida + 8;
   const claveDestello = [ex.claves.pase, ex.claves.remate, ex.claves.perdida].filter((e): e is NonNullable<typeof e> => e != null).find((e) => t >= e[0] && t - e[0] < 0.9);
+  /* Hay vídeo aunque ahora se vea sólo el 2D (en «2D» el reloj no lo usa):
+     sin esto, al elegir «2D» desaparecían los botones para volver. */
+  const hayVideo = reloj.conVideo || (vista === "2d" && fuente.listo && Boolean(fuente.url));
   const verVideo = reloj.conVideo && vista !== "2d";
   const ver2d = !reloj.conVideo || vista !== "video";
   const enCurso = juega && !hablando;
@@ -404,7 +407,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
             <button type="button" onClick={() => setVoz((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/80 hover:bg-white/10" title="La voz del relato: para el vídeo en cada frase">
               {voz ? <Volume2 size={14} /> : <VolumeX size={14} />} {voz ? "Con voz" : "Sin voz"}
             </button>
-            {reloj.conVideo && (
+            {hayVideo && (
               <span className="inline-flex overflow-hidden rounded-full border border-white/15 text-xs">
                 {(
                   [
@@ -448,7 +451,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
                     <p>Si el 2D y el vídeo no van a la par, ajusta la sincronía (se recuerda en este aparato).</p>
                   </>
                 )}
-                {!reloj.conVideo && fuente.listo && <p>Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h).</p>}
+                {!hayVideo && fuente.listo && <p>Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h).</p>}
                 <VideoOpta evento={{ partido: doc.partido, fecha, parte: g.parte, segundo: g.segundo }} etiqueta="Abrir en Opta" descripcion={`Gol del ${g.minuto + 1}′`} />
               </div>
             </details>

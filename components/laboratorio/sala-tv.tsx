@@ -15,7 +15,7 @@
 |   en un hito y la curva que va sumando con el cursor del vídeo.
 */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { traeOpta } from "@/lib/opta";
 import { ALTA, ESCALA_VEL, SPRINT, colorVel, type MomentoTV } from "@/lib/laboratorio/gps-sala";
@@ -692,11 +692,20 @@ export function di(texto: string) {
 | (ni el marcador de la tele, arriba a la izquierda, ni el logo, ni el
 | centro, donde suele ir el balón). Uno a la vez (cola en gps-sala.ts).
 */
+/** El acabado común de los rótulos sobre el vídeo (16/12/2026): cristal oscuro, borde fino y sombra. */
+export const PANEL_TV: CSSProperties = {
+  background: "linear-gradient(180deg, rgba(18,24,31,.92) 0%, rgba(6,9,12,.9) 100%)",
+  border: "1px solid rgba(255,255,255,.09)",
+  boxShadow: "0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+};
+
 export function FichaDatoTV({ m }: { m: MomentoTV }) {
   const acento = m.acento ?? AMARILLO;
   return (
     <div className="pointer-events-none absolute right-[3%] top-[22%] flex max-w-[42%] justify-end" style={{ color: "#FFFFFF" }}>
-      <div key={`${m.t}-${m.nombre ?? ""}`} className="relative flex items-stretch overflow-hidden rounded-md" style={{ background: "rgba(11,15,13,.88)" }}>
+      <div key={`${m.t}-${m.nombre ?? ""}`} className="relative flex items-stretch overflow-hidden rounded-lg" style={PANEL_TV}>
         <span className="sala-ficha-barra w-1 shrink-0" style={{ background: acento }} />
         <div className="sala-ficha flex items-center gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-3.5 sm:py-2">
           {m.dorsal && (
@@ -721,10 +730,10 @@ export function FichaDatoTV({ m }: { m: MomentoTV }) {
 }
 
 /** Velocímetro en barra (más legible en el móvil que un arco): 0-36 km/h, con alta intensidad y sprint marcados y su punta. */
-export function VelocimetroTV({ v, punta, dorsal, nombre, donde = "bottom-[8%] right-[3%]" }: { v: number | null; punta?: number | null; dorsal?: string; nombre?: string; donde?: string }) {
+export function VelocimetroTV({ v, punta, dorsal, nombre, donde = "bottom-[8%] right-[3%]", enLinea = false }: { v: number | null; punta?: number | null; dorsal?: string; nombre?: string; donde?: string; enLinea?: boolean }) {
   const pc = (x: number) => `${(Math.max(0, Math.min(36, x)) / 36) * 100}%`;
   return (
-    <div className={`pointer-events-none absolute ${donde} w-[34%] min-w-[130px] rounded-md px-2.5 py-1.5`} style={{ background: "rgba(11,15,13,.85)", color: "#FFFFFF" }}>
+    <div className={`pointer-events-none ${enLinea ? "relative w-full" : `absolute ${donde} w-[34%]`} min-w-[130px] rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2`} style={{ ...PANEL_TV, color: "#FFFFFF" }}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="fuente-club truncate text-[10px] font-bold uppercase tracking-wide sm:text-xs">
           {dorsal ? `${dorsal} · ` : ""}

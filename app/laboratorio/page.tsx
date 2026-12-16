@@ -232,7 +232,7 @@ export default function LaboratorioPage() {
                 <Route size={18} className="shrink-0 text-[#C8A96B]" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">
-                    Ruptura
+                    Rompe líneas
                     <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
                       Sólo administrador
                     </span>

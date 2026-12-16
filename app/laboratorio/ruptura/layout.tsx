@@ -13,7 +13,7 @@ export default async function RupturaLayout({
   const almacen = await cookies();
 
   if (!esAdmin(almacen.get(COOKIE_ADMIN)?.value))
-    return <PuertaJugadoresRival titulo="Ruptura" />;
+    return <PuertaJugadoresRival titulo="Rompe líneas" />;
 
   return children;
 }

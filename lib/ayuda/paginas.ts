@@ -6882,7 +6882,7 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-15",
+    revisada: "2026-12-16",
     bloques: [
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
@@ -7029,7 +7029,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "En el móvil", es: "Las tarjetas dejan libre a la derecha el carril del botón ⋮ de herramientas, para que no tape su canto" },
           { que: "Descargar un gráfico o una zona en HD (todas las pantallas)", es: "Herramientas → Exportar → «Elegir una zona · PNG HD»: al pasar el ratón se resalta la tarjeta o el gráfico de debajo y al pinchar se fija (en el móvil, tocándola). «Más grande» y «Más pequeña» (o ↑ ↓) pasan de la gráfica a su tarjeta o a la sección entera; «Descargar PNG HD» la baja y «Copiar» la deja para pegarla en PowerPoint, el correo o WhatsApp. Intro descarga, Esc sale. Mientras se elige, pinchar no abre nada de la página", cuenta: "La foto sale con el lado largo de unos 3.000 px (de ×3 a ×6 según el tamaño, recortado a lo que pinta el aparato), con un margen del color del fondo; la etiqueta dorada dice el tamaño final. Si la zona tiene scroll propio, sale entera. Lo de las herramientas no sale nunca" },
           { que: "PNG HD con el gráfico entero (18/11/2026)", es: "Algunos gráficos salían vacíos o a medias en el PNG HD (la radiografía, barras y puntos que aparecen con animación): ahora la foto sale siempre con el gráfico ya dibujado del todo, en el PNG HD, en «Elegir una zona», en el vídeo por jornadas y en los PDF", cuenta: "La foto copiaba el primer instante de cada animación, cuando aún no se ve nada. Mientras se hace la foto, cada animación se da por terminada y se quitan las transiciones (lib/export/captura.ts → sinAnimar y la regla [data-capturando] de globals.css)" },
-          { que: "Sencillo: barras o dispersión para los jugadores (15/12/2026, todas las pantallas)", es: "En los botones de cada gráfico, «Sencillo» abre el mismo dato como barras (columnas con los nombres en el eje X y la cifra encima; «Horizontales» las tumba para listas largas) o como dispersión (dos cifras de cada uno, medianas a trazos), en lámina blanca y letra grande para presentar a los jugadores. Lo nuestro, en dorado. El título se puede cambiar antes de bajar el «PNG HD» (3200 px)", cuenta: "Las cifras salen del propio gráfico, por este orden: las que declara el gráfico (los de recharts con vistas y los mapas de dos ejes), una tabla, un rótulo con su cifra en la misma línea o columna, puntos con nombre leídos con las marcas de sus ejes o, si nada de eso hay, las cifras con las que se dibuja el gráfico (los datos que recibe el componente, sin leer la imagen: así funciona también en los gráficos sin rótulos, tabla ni ejes). Si no hay cifras que leer con garantías lo dice y no dibuja nada. La dispersión sólo cuando hay dos cifras por fila. lib/export/vista-sencilla.ts" },
+          { que: "Sencillo: barras o dispersión para los jugadores (15/12/2026, todas las pantallas)", es: "En los botones de cada gráfico, «Sencillo» abre el mismo dato como barras (columnas con los nombres en el eje X y la cifra encima; «Horizontales» las tumba para listas largas) o como dispersión (dos cifras de cada uno, medianas a trazos), en lámina blanca y letra grande para presentar a los jugadores. Lo nuestro, en dorado. El título sale arriba y se cambia en la casilla «Título» o escribiendo encima. «Texto» añade explicaciones a la lámina: se escribe encima, se mueven arrastrando su asa dorada a donde se quiera y en la barra se elige la letra, el ancho y si llevan recuadro (o se quitan). Todo sale tal cual en el «PNG HD» (3200 px), sin asas ni marcas. Herramientas para leerlo fácil (16/12/2026): «Ver» los 3, 5, 8, 10, 15 o 20 mejores; «Menos es mejor» (pérdidas, goles en contra…) da la vuelta al orden, a los mejores y a los colores; «Raya de la media»; «Color» uno solo, verde/rojo según la media o los 3 mejores en verde (con su leyenda); cifras sí o no, decimales, unidad (%, km/h…), «Letra grande» y «Quitar filas». Al tocar una barra o un punto se destaca en dorado y el resto pasa a gris (se ve aunque no entre en los mejores). En la dispersión, «Cuadrantes» rotula las cuatro esquinas", cuenta: "Las cifras salen del propio gráfico, por este orden: las que declara el gráfico (los de recharts con vistas y los mapas de dos ejes), una tabla, un rótulo con su cifra en la misma línea o columna, puntos con nombre leídos con las marcas de sus ejes o, si nada de eso hay, las cifras con las que se dibuja el gráfico (los datos que recibe el componente, sin leer la imagen: así funciona también en los gráficos sin rótulos, tabla ni ejes). Si no hay cifras que leer con garantías lo dice y no dibuja nada. La dispersión sólo cuando hay dos cifras por fila. lib/export/vista-sencilla.ts" },
           { que: "Botones de cada gráfico (todas las pantallas)", es: "Al pasar el ratón por una tarjeta con un gráfico sale arriba a la derecha «PNG HD» (la tarjeta en alta resolución), «Pantalla completa» (la tarjeta sola, con el gráfico a todo el alto; Esc o «Salir» vuelve) y, si la tarjeta tiene un selector de jornada, «Vídeo por jornadas»: un MP4 que pasa el selector de la primera jornada a la última y enseña cómo cambia el gráfico, con la jornada rotulada. En el móvil salen al tocar la tarjeta", cuenta: "El vídeo es el mismo gráfico de la pantalla: mientras se monta, el selector se mueve solo y al acabar vuelve a donde estaba (los enlaces esperan a que termine). 0,75 s por jornada con un fundido corto y la última, 2,5 s. No salen en las pizarras ni en los editores" },
           { que: "Gráficos que caben en la pantalla (18/11/2026)", es: "Los gráficos que crecían con el ancho (en 1440 px, alguno pasaba de 550 px de alto y con su título no se veía sin bajar) tienen un tope de alto y se centran: «Si le dejamos tocar», «¿Se le rompe la salida?», nuestra salida contra la presión, cambio de modelo, evolución comparada, por dónde ataca, los mapas de dos ejes, la red de parecidos, el campo de saques de banda, la radiografía de percentiles y la tendencia de la ficha, entre otros" },
           { que: "Preparar el partido · lo de hoy (MD-n), primero", es: "UNA sola botonera bajo el botón azul (18/11/2026: antes los botones del partido y «Del rival» iban aparte y repetían destinos). Primero, con una raya dorada a la izquierda, lo que toca hoy: MD y MD-1, En directo (el día de partido), PDF y vídeo ABP por jugador, Plan de partido, Duelos; MD+1 y MD+2, Informe post, Análisis de datos, Histórico; MD-2 a MD-4, Scout colectivo, ABP rival y Microciclo ABP. Después, lo demás con el rival puesto: Plan de partido, Microciclo ABP, Pizarra táctica (a pantalla completa con los dos onces), Desplazamiento (sólo fuera), Scout colectivo, ABP rival, Pizarra ABP, Duelos, Sus jugadores (los vídeos de sus jugadores) y Coding (admin). Cada destino sale una sola vez", cuenta: "Duelos y Sus jugadores llevan las dos llaves del rival: ?rival=ID de la hoja RIVALES y ?equipo=nombre" },
@@ -7120,7 +7120,7 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los equipos de cada tarea del día, a partir de la lista del delegado, listos para proyectar o mandar.",
     origen:
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
-    revisada: "2026-12-15",
+    revisada: "2026-12-16",
     bloques: [
       {
         titulo: "Lo nuevo (15/12/2026): la estructura que más usáis y los mandos a la vista",
@@ -7128,6 +7128,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Estructura por defecto: la que más usáis", es: "Al encender «Con estructura», al cambiar el número de equipos o al proponer equipos, cada equipo recibe el dibujo que más se ha usado con los jugadores que tiene. El que ya cuadra con su equipo, o el de un equipo que sigue con los mismos jugadores, se respeta. Si nunca se usó ninguno con ese número, el de la lista que cuadra con sus huecos", cuenta: "Todo lo guardado: cada equipo de cada tarea «con estructura» y sus jugadores; empate, el usado más recientemente. lib/sesion-equipos/estructuras-usadas.ts" },
           { que: "Las que más usáis con N", es: "En el desplegable de cada equipo, arriba, hasta cuatro dibujos con las veces que se han usado con ese número de jugadores" },
           { que: "Cuadran por huecos de campo", es: "«Para N (los que tiene)» da los dibujos con N huecos de campo; el «1» del portero no cuenta, porque los porteros van aparte. Con 10, el 1-4-2-3-1 y no el 1-4-3-2, que tiene nueve huecos y dejaba el contador en rojo" },
+          { que: "Panel con el estilo de la app (16/12/2026)", es: "El panel de la derecha y la barra del móvil ya no van siempre en oscuro: siguen el modo día o noche, como el menú flotante (cristal translúcido con sombra). Por bloques: la tarea (con cuántos están y cuántos quedan sin colocar), equipos y criterio, proponer y deshacer, y la vista" },
           { que: "Panel de herramientas (15/12/2026, 2.ª vuelta)", es: "En portátil (desde 1280 px), un panel fijo a la derecha, siempre a mano mientras se colocan jugadores: la tarea con cuántos hay y cuántos faltan por colocar, el número de equipos, el criterio, Proponer / Otra propuesta, Deshacer, Completar, Estructura, Campo grande y un salto a todos los ajustes de la tarea; la página le deja sitio y no tapa ningún campo. En móvil y tableta, una barra flotante abajo con equipos, Deshacer y Proponer; «Más» abre el criterio y el resto. Sustituye a la barra que sólo salía al bajar", cuenta: "Componente PanelSesion de app/jugadores-sesion/page.tsx (por portal al body; la clase con-panel-sesion en <html> deja el hueco, globals.css)" },
         ],
       },
@@ -8902,8 +8903,9 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs, apartado 10): para cada gol de Opta, las posiciones a 5 por segundo y la velocidad de los nuestros con GPS fiable desde 20 s antes hasta 2 después, y los eventos de Opta de ese rato (con el final del pase, el xG y el nombre). Inspirado en el gol explicado de Astra (X, 12/12/2026)",
     bloques: [
       {
-        titulo: "Lo nuevo (15/12/2026): con vídeo y rótulos, como Ruptura",
+        titulo: "Lo nuevo (15/12/2026): con vídeo y rótulos, como Rompe líneas",
         filas: [
+          { que: "Corregido (16/12/2026)", es: "Al elegir «2D» ya no desaparecen los botones «Vídeo + 2D», «Vídeo» y «2D»: se puede volver al vídeo sin recargar" },
           { que: "Vídeo y 2D", es: "Encima del 2D, el vídeo de Opta del gol siguiendo al relato: avanza con él, se para mientras habla la voz y salta con la barra y las frases. «Vídeo y 2D», «Sólo vídeo» o «Sólo 2D»; «Sonido del vídeo» y «Sincronía» (el mismo ajuste que Ruptura)", cuenta: "opta:video-partes (HLS de la parte, renovado cada 6 h); sin vídeo vigente, sólo el 2D" },
           { que: "Rótulo y portada", es: "Abajo, el minuto (amarillo a favor, rojo en contra), «Gol explicado» y el autor. Al reproducir desde el principio, 2,5 s de portada con el dorsal del autor (si es nuestro), xG, segundos y pases" },
           { que: "Destello", es: "El borde amarillo un instante en la pérdida, el pase clave y el remate" },
@@ -8927,16 +8929,23 @@ export const AYUDAS: AyudaDePagina[] = [
         ],
       },
     ],
-    revisada: "2026-12-15",
+    revisada: "2026-12-16",
   },
 
   /* ==================== LA JUGADA QUE ROMPE (15/12/2026, sólo admin) ==================== */
   {
     ruta: "/laboratorio/ruptura",
-    titulo: "Ruptura",
-    resumen: "Antes «La jugada que rompe» (nombre nuevo el 15/12/2026, a propuesta de los expertos). Quién rompe líneas hacia el área: arriba, la huella del jugador (todas sus jugadas en un campo, por dónde arranca, dónde la deja, cómo le llega y con quién conecta); debajo, la sala con el vídeo de Opta y rótulos de tele (portada de entrada, contadores, aviso y destello en cada hito, campo pequeño con la estela), la curva de amenaza que va sumando con el vídeo y la tarjeta con el percentil de cada cifra. Del próximo rival o de los nuestros en la última jornada. La dirección vieja /laboratorio/jugada-que-rompe lleva aquí.",
+    titulo: "Rompe líneas",
+    resumen: "Antes «La jugada que rompe» y luego «Ruptura» (nombre actual desde el 16/12/2026). Quién rompe líneas hacia el área: arriba, la huella del jugador (todas sus jugadas en un campo, por dónde arranca, dónde la deja, cómo le llega y con quién conecta); debajo, la sala con el vídeo de Opta y rótulos de tele (portada de entrada, contadores, aviso y destello en cada hito, campo pequeño con la estela), la curva de amenaza que va sumando con el vídeo y la tarjeta con el percentil de cada cifra. Del próximo rival o de los nuestros en la última jornada. La dirección vieja /laboratorio/jugada-que-rompe lleva aquí.",
     origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
     bloques: [
+      {
+        titulo: "Lo nuevo (16/12/2026): Rompe líneas",
+        filas: [
+          { que: "Se abre con los nuestros", es: "Por defecto sale «Nosotros (última jornada)»; «Próximo rival» es la segunda opción, para verlo cuando se quiera" },
+          { que: "Rótulos sobre el vídeo", es: "Todos con el mismo acabado de tele (cristal oscuro, borde fino y sombra). El velocímetro del GPS va ahora encima del rótulo del jugador, abajo a la izquierda, en vez de suelto a media altura a la derecha: así la derecha queda para el dato del GPS (arriba) y el campo pequeño (abajo), sin pisarse" },
+        ]
+      },
       {
         titulo: "Lo nuevo (15/12/2026): Ruptura",
         filas: [
@@ -8996,7 +9005,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Estimado con eventos de Opta: la trayectoria entre eventos es aproximada (no hay tracking) y las líneas del rival son una altura media del partido, no su posición en esa jugada.",
       "Un partido que aún no tiene evento a evento no entra; si el próximo rival no sale en el calendario o en el directo de Opta, se dice.",
     ],
-    revisada: "2026-12-15",
+    revisada: "2026-12-16",
   },
 
   /* ==================== ROBOS Y TRANSICIONES (12/11/2026) ==================== */

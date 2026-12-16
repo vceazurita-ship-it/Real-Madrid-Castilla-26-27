@@ -38,6 +38,7 @@ import {
   ChuletaTeclas,
   CurvaTV,
   Destello,
+  PANEL_TV,
   PortadaTV,
   di,
   useRelojSala,
@@ -108,7 +109,7 @@ export function JugadaQueRompe() {
   const { docs, cargando } = useDocsOpta<[Archivo]>("opta:directo:archivo");
   const archivo = docs[0];
   const proximo = useProximoRival();
-  const [modo, setModo] = useState<Modo>("rival");
+  const [modo, setModo] = useState<Modo>("nosotros");
 
   const plan = useMemo(() => {
     const partidos = (archivo?.partidos ?? []).filter(
@@ -148,8 +149,8 @@ export function JugadaQueRompe() {
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            ["rival", `Próximo rival${plan.rival ? ` · ${plan.rival}` : ""}`],
             ["nosotros", "Nosotros (última jornada)"],
+            ["rival", `Próximo rival${plan.rival ? ` · ${plan.rival}` : ""}`],
           ] as [Modo, string][]
         ).map(([m, t]) => (
           <button
@@ -1033,12 +1034,18 @@ function Rotulo({
 
       {/* Abajo a la izquierda, como un rótulo de tele: el jugador y, debajo, los contadores que corren. El marcador de la retransmisión (arriba) queda a la vista. */}
       {dato && <FichaDatoTV m={dato} />}
-      {corriendo && conVideo && <VelocimetroTV v={gps!.velEn(t)} punta={gps!.punta} dorsal={jugada.dorsal} nombre={jugada.jugador.split(" ").slice(-1)[0]} donde="top-[46%] right-[3%]" />}
-      {/* Subido del borde (editor de vídeo): margen de seguridad del 5 % y dos cifras como mucho. */}
+      {/* Subido del borde (editor de vídeo): margen de seguridad del 5 % y dos cifras como mucho.
+          El velocímetro va en el mismo bloque, encima del nombre (16/12/2026): suelto a la
+          derecha se apilaba con la ficha del GPS y el campo pequeño. */}
       <div className="absolute bottom-[5%] left-[3%] max-w-[62%] space-y-1 sm:max-w-[64%] sm:space-y-1.5">
+        {corriendo && conVideo && (
+          <div className="w-[min(340px,100%)]">
+            <VelocimetroTV enLinea v={gps!.velEn(t)} punta={gps!.punta} dorsal={jugada.dorsal} nombre={jugada.jugador.split(" ").slice(-1)[0]} />
+          </div>
+        )}
         <div
-          className="flex w-fit max-w-full items-stretch overflow-hidden rounded-md"
-          style={{ background: "rgba(5,8,11,.86)" }}
+          className="flex w-fit max-w-full items-stretch overflow-hidden rounded-lg"
+          style={PANEL_TV}
         >
           <div
             className="flex items-center px-2 text-sm font-black tabular-nums sm:px-3 sm:text-2xl"
@@ -1051,7 +1058,7 @@ function Rotulo({
               className="truncate text-[8px] font-bold uppercase tracking-[0.2em] sm:text-[10px]"
               style={{ color: AMARILLO }}
             >
-              Ruptura{" "}
+              Rompe líneas{" "}
               <span style={{ color: "rgba(255,255,255,.6)" }}>
                 · {relojPartido(Math.max(0, t))} · vs {jugada.rival}
               </span>
@@ -1065,9 +1072,9 @@ function Rotulo({
           {cifras.map((c, i) => (
             <div
               key={c.k}
-              className={`${i >= 2 ? "hidden" : ""} min-w-[64px] rounded-md px-2 py-1 sm:min-w-[104px] sm:px-3 sm:py-1.5`}
+              className={`${i >= 2 ? "hidden" : ""} min-w-[64px] rounded-lg px-2 py-1 sm:min-w-[104px] sm:px-3 sm:py-1.5`}
               style={{
-                background: "rgba(5,8,11,.85)",
+                ...PANEL_TV,
                 borderBottom: `3px solid ${c.vivo ? AMARILLO : "rgba(255,255,255,.18)"}`,
               }}
             >
@@ -1089,10 +1096,10 @@ function Rotulo({
       {/* Abajo a la derecha: el campo pequeño con la estela (con vídeo; sin él, el campo es la pantalla). */}
       {conVideo && (
         <div
-          className="absolute bottom-[5%] right-[3%] hidden w-[24%] overflow-hidden rounded-md sm:block"
+          className="absolute bottom-[5%] right-[3%] hidden w-[24%] overflow-hidden rounded-lg sm:block"
           style={{
-            border: "1px solid rgba(255,255,255,.18)",
-            boxShadow: "0 6px 24px rgba(0,0,0,.5)",
+            border: "1px solid rgba(255,255,255,.14)",
+            boxShadow: "0 10px 30px rgba(0,0,0,.5)",
           }}
         >
           <Campo jugada={jugada} t={t} />
@@ -1535,7 +1542,7 @@ const kmh = (v: number | null) => (v == null ? "—" : `≈ ${Math.round(v)} km/
 function Portada({ jugada, notas }: { jugada: Jugada; notas: Notas }) {
   return (
     <PortadaTV
-      antetitulo={`Ruptura · ${jugada.equipo} vs ${jugada.rival} · ${minutoTexto(jugada.minuto, jugada.parte)}`}
+      antetitulo={`Rompe líneas · ${jugada.equipo} vs ${jugada.rival} · ${minutoTexto(jugada.minuto, jugada.parte)}`}
       dorsal={jugada.dorsal}
       nombre={jugada.jugador}
       cifras={[

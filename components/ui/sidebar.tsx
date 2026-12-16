@@ -400,7 +400,7 @@ export const SECCIONES: Seccion[] = [
       /* 13/12/2026: idea de X (el gol explicado de Astra), «secciones privadas sólo para mí». */
       { href: "/laboratorio/gol-explicado", label: "Gol explicado", icon: Goal, soloAdmin: true, claves: ["gol explicado", "nota por jugador", "relato", "voz en off", "Astra"] },
       /* 15/12/2026: los rótulos Astra de LaLiga TV (estela de la conducción y «desde medio campo»), sólo para el admin. */
-      { href: "/laboratorio/ruptura", label: "Ruptura", icon: Route, soloAdmin: true, claves: ["ruptura", "rompelíneas", "jugada que rompe", "huella", "km/h", "conducción", "metros ganados", "líneas superadas", "desde medio campo", "xT", "Astra"] },
+      { href: "/laboratorio/ruptura", label: "Rompe líneas", icon: Route, soloAdmin: true, claves: ["ruptura", "rompelíneas", "jugada que rompe", "huella", "km/h", "conducción", "metros ganados", "líneas superadas", "desde medio campo", "xT", "Astra"] },
       { href: "/data-center", label: "Subir CSV", icon: Upload, soloAdmin: true, claves: ["Centro de Datos", "CSV"] },
     ],
   },

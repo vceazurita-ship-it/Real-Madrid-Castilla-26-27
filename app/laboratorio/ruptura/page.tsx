@@ -21,7 +21,7 @@ export default function RupturaPage() {
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
             <AbpHeader
               area="Laboratorio · Sólo administrador"
-              title="Ruptura"
+              title="Rompe líneas"
               lead="Quién rompe líneas hacia el área: su huella, cómo le llega el balón y cada jugada en vídeo con los datos encima, como en la tele."
             />
             <div className="mt-6">
