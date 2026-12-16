@@ -1289,22 +1289,21 @@ export function conclusionesEquipo(args: {
 
   /* 4. Rupturas: cuántas y cuántas buscadas con pase, frente a la media. */
   if (acc && accMedia && accMedia.media.R > 0) {
-    const r90 = acc.R / acc.min;
-    const rm = accMedia.media.R / accMedia.media.min;
-    const d = ((r90 - rm) / rm) * 100;
+    /* Misma cuenta que la tarjeta de Acciones: rupturas del partido frente a la media por partido (16/12/2026: el Post decía +68 % por minuto y Acciones +58 %). */
+    const d = ((acc.R - accMedia.media.R) / accMedia.media.R) * 100;
     const refEt = nMedia === 1 ? etiquetaMedia : "la media";
     cand.push({
       clave: "rupturas",
       t: "Rupturas",
-      dato: `${acc.R} rupturas (${acc.Rok} buscadas con pase) frente a ${f0(accMedia.media.R)} de ${nMedia === 1 ? `la ${etiquetaMedia}` : "media"}: ${sg(d)} por minuto jugado`,
+      dato: `${acc.R} rupturas (${acc.Rok} buscadas con pase) frente a ${f0(accMedia.media.R)} de ${nMedia === 1 ? `la ${etiquetaMedia}` : "media"}: ${sg(d)}`,
       base: `${f0(acc.min)}′ de jugador hoy · ${nMedia === 1 ? etiquetaMedia : `media de ${etiquetaMedia}`}`,
       md: "MD-3",
       tarea: "ataque en campo grande con rupturas a la espalda de la defensa",
       objetivo: `hoy ${acc.R} (${acc.Rok} buscadas) → ≥ ${f0(accMedia.media.R)} rupturas por partido con ${f0(accMedia.media.Rok)} buscadas; ${refEt}`,
       contar: "las carreras de 1 s o más a más de 19,8 km/h hacia delante y a la espalda, y cuántas reciben pase",
-      corto: `${acc.R} rupturas (${acc.Rok} buscadas) · ${nMedia === 1 ? etiquetaMedia : "media"}: ${f1(accMedia.media.R * (acc.min / accMedia.media.min))} a los minutos de hoy (${sg(d)})`,
+      corto: `${acc.R} rupturas (${acc.Rok} buscadas) · ${nMedia === 1 ? etiquetaMedia : "media"}: ${f1(accMedia.media.R)} por partido (${sg(d)})`,
       meta: { hoy: acc.R, obj: accMedia.media.R, unidad: "rupturas", dec: 0 },
-      linea: `Rupturas: ${acc.R} (${acc.Rok} buscadas), ${sg(d)} por minuto`,
+      linea: `Rupturas: ${acc.R} (${acc.Rok} buscadas), ${sg(d)}`,
       estado: d >= 5 ? "bien" : tendBase ? "vigilar" : "corregir",
       tendencia: tendBase || accMedia.n < MIN_JORNADAS,
       peso: d < 0 ? -d / 2 : 0.5,

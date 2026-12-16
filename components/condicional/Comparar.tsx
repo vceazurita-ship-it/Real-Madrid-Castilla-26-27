@@ -102,7 +102,7 @@
 |
 | Segunda vuelta visual (16/12/2026, los tres jueces):
 | - Acciones por 90′: cada fila con su base («A 3 en 99′ · B 11 en 826′»); con
-|   menos de MIN_ACC_FIRME entre los dos, el % en Pastilla gris con «tendencia»
+|   menos de MIN_ACC_FIRME en un lado, el % en Pastilla gris con «tendencia»
 |   (también en el titular); la columna del cambio, más ancha (el «+128 %» no se parte).
 | - UNA barra de selectores: «Un jugador / El equipo», A, «frente a» y las jornadas
 |   de la media en un Desplegable (el botón dice el atajo y «9/12»).
@@ -1193,7 +1193,7 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
         const kb = b.per!.acciones[k];
         const va = a.per!.minAcc ? (ka / a.per!.minAcc) * 90 : null;
         const vb = b.per!.minAcc ? (kb / b.per!.minAcc) * 90 : null;
-        return { k, ka, kb, va, vb, d: difPct(va, vb), sinPct: ka + kb < MIN_ACCIONES, tend: ka + kb < MIN_ACC_FIRME };
+        return { k, ka, kb, va, vb, d: difPct(va, vb), sinPct: ka + kb < MIN_ACCIONES, tend: Math.min(ka, kb) < MIN_ACC_FIRME };
       }).sort((x, y) => Number(x.sinPct) - Number(y.sinPct) || Number(x.tend) - Number(y.tend) || Math.abs(y.d ?? 0) - Math.abs(x.d ?? 0))
     : [];
   const accTop = filasAcc.find((x) => !x.sinPct && x.d != null);
@@ -1295,7 +1295,7 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
             }
             info={
               <>
-                Ordenadas por cuánto se separan. Al pasar por cada fila, cuántas hizo cada uno{b.media && nB > 1 ? " (B, sumadas sus jornadas)" : ""}. Debajo de cada nombre, su base: cuántas hizo cada uno y en cuántos minutos («A 3 en 99′»). Con menos de {MIN_ACC_FIRME} entre los dos, el % va en una pastilla gris con «tendencia» (no es un hallazgo); con menos de {MIN_ACCIONES}, sin porcentaje (al final). Desmarques: suma de rupturas, apoyos y desmarques laterales. Minutos: A {fmt(a.per!.minAcc)}′ · B {fmt(b.per!.minAcc)}′{baseB ? ` (${baseB})` : ""}.{tendenciaB ? ` Tendencia: B es la ${baseB}.` : ""}
+                Ordenadas por cuánto se separan. Al pasar por cada fila, cuántas hizo cada uno{b.media && nB > 1 ? " (B, sumadas sus jornadas)" : ""}. Debajo de cada nombre, su base: cuántas hizo cada uno y en cuántos minutos («A 3 en 99′»). Si uno de los dos tiene menos de {MIN_ACC_FIRME}, el % va en una pastilla gris con «tendencia» (no es un hallazgo); con menos de {MIN_ACCIONES}, sin porcentaje (al final). Desmarques: suma de rupturas, apoyos y desmarques laterales. Minutos: A {fmt(a.per!.minAcc)}′ · B {fmt(b.per!.minAcc)}′{baseB ? ` (${baseB})` : ""}.{tendenciaB ? ` Tendencia: B es la ${baseB}.` : ""}
               </>
             }
           >
