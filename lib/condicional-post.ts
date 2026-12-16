@@ -32,7 +32,7 @@ import {
 } from "@/lib/condicional";
 import { calibracion, cifrasEntre, dominio, posesion, ppda, aPuertaDe, type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
 import { esProgresivo, esRecuperacion, esPerdida } from "@/lib/opta-eventos";
-import { CAIDA_PCT, MIN_TRAMO_CAIDA, decisionLunes, quienSeCae, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { CAIDA_PCT, MIN_ENTERO, decisionLunes, quienSeCae, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
 import { resumenComparativa, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
 
 export const TIROS = new Set(["Goal", "AttemptSaved", "Miss", "Post"]);
@@ -878,7 +878,7 @@ export function sostuvieron(p: PartidoCondicional) {
 | `ref`: el % del equipo que se cae en cada uno de los OTROS partidos con GPS
 | (refEquipo, con 4 o más medidos), para el objetivo de «A corregir».
 */
-export type Sostenido = { id: string; nombre: string; puesto: string | null | undefined; min: number; inicio: number; final: number; d: number; aiInicio: number; aiFinal: number };
+export type Sostenido = { id: string; nombre: string; puesto: string | null | undefined; min: number; inicio: number; final: number; d: number; aiInicio: number; aiFinal: number; /** La base de quienSeCae (q.base), la misma que Equipo. */ base?: string };
 export type CaidaPartido = { sost: Sostenido[]; caen: number; medidos: number; ref: Referencia | null };
 const pctCaen = (js: JugadorResumen[] | undefined) => {
   const q = quienSeCae(js ?? []);
@@ -899,7 +899,7 @@ export function caidaDelPartido(p: PartidoCondicional, todos: FilaIndice[]): Cai
   const sost = q.medidos
     .map((c) => {
       const j = porId.get(c.id)!;
-      return { id: c.id, nombre: c.nombre, puesto: j.puesto, min: j.min, inicio: c.primero, final: c.ultimo, d: c.pct, aiInicio: j.tramos[0]?.hsrMin ?? 0, aiFinal: j.tramos[5]?.hsrMin ?? 0 };
+      return { id: c.id, nombre: c.nombre, puesto: j.puesto, min: j.min, inicio: c.primero, final: c.ultimo, d: c.pct, aiInicio: j.tramos[0]?.hsrMin ?? 0, aiFinal: j.tramos[5]?.hsrMin ?? 0, base: q.base };
     })
     .sort((a, b) => b.d - a.d);
   return { sost, caen: q.caen.length, medidos: q.medidos.length, ref: refEquipo(todos, p.partido, (c) => pctCaen(c.jugadores)) };
@@ -1058,9 +1058,21 @@ const f1 = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 1, 
 | «“6 de 6 se cayeron” tiene que decir quiénes son los 6»). Los medidos de
 | quienSeCae: los de campo con MIN_TRAMO_CAIDA′ o más en el 0-15′ Y en el 75-90′+.
 */
-export const BASE_CAIDA = `con ${MIN_TRAMO_CAIDA}′ o más en el 0-15′ y en el 75-90′`;
-export function cuantosCaen(caen: number, medidos: number) {
-  return caen === medidos ? `los ${medidos} ${BASE_CAIDA}` : `${caen} de los ${medidos} ${BASE_CAIDA}`;
+/*
+| 3.ª vuelta (16/12/2026): la base NO se escribe a mano (la regla de quienSeCae
+| puede cambiar: 10′+ en los dos cuartos, 10′+ del último o el partido entero). Se
+| lee de quienSeCae (q.base, guardada en cada Sostenido por caidaDelPartido): «que
+| jugaron el partido entero» o «con 10′ o más en el primer y el último cuarto».
+*/
+export function baseCaida(medidos: readonly { min: number; base?: string }[]) {
+  /* La de quienSeCae (q.base, la misma frase que Equipo); sin ella, de los minutos de los medidos. */
+  const q = medidos.find((s) => s.base)?.base;
+  if (q) return q;
+  return medidos.length > 0 && medidos.every((s) => s.min >= MIN_ENTERO) ? "que jugaron el partido entero" : "medidos";
+}
+export function cuantosCaen(caen: number, medidos: readonly { min: number; base?: string }[]) {
+  const n = medidos.length;
+  return caen === n ? `los ${n} ${baseCaida(medidos)}` : `${caen} de los ${n} ${baseCaida(medidos)}`;
 }
 const sg = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${f0(Math.abs(d))} %`;
 
@@ -1249,9 +1261,9 @@ export function conclusionesEquipo(args: {
       clave: "final",
       t: "El tramo final",
       dato: caen.length
-        ? `${cuantosCaen(caen.length, sost.length)} bajaron un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+): ${listaCaen}; el que más, ${corto(peorS.nombre)} (${sg(peorS.d)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min)${refTxt ? `; ${refTxt}` : ""}`
+        ? `${cuantosCaen(caen.length, sost)} bajaron un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+): ${listaCaen}; el que más, ${corto(peorS.nombre)} (${sg(peorS.d)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min)${refTxt ? `; ${refTxt}` : ""}`
         : `Nadie bajó un ${CAIDA_PCT} % del primer cuarto de hora al último (${sost.length} medidos)${refTxt ? `; ${refTxt}` : ""}`,
-      base: `${sost.length} jugadores de campo con 10′ o más en el 0-15′ y en el 75-90′+ (la misma lista que Equipo)`,
+      base: `${sost.length} jugadores de campo medidos en el primer y en el último cuarto de hora (quienSeCae: la misma lista y la misma base que Equipo)`,
       md: "MD-3",
       tarea: "bloques largos al final de la sesión (3 × 6′) con la misma exigencia que el primero",
       objetivo: rc
@@ -1259,10 +1271,10 @@ export function conclusionesEquipo(args: {
         : `el último bloque ≥ ${f0(100 + Math.max(med, mejores[mejores.length - 1].d))} % de los metros por minuto del primero; lo de ${mejores.map((s) => corto(s.nombre)).join(" y ")} hoy (${mejores.map((s) => sg(s.d)).join(" y ")})`,
       contar: "los metros por minuto de cada jugador en el primer y en el último bloque (GPS)",
       corto: caen.length
-        ? `${cuantosCaen(caen.length, sost.length)} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`
+        ? `${cuantosCaen(caen.length, sost)} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`
         : `Nadie bajó un ${CAIDA_PCT} % del primer al último cuarto de hora${rc ? ` (media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`,
       extra: caen.length ? `El que más, ${corto(peorS.nombre)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min (${sg(peorS.d)})` : undefined,
-      linea: caen.length ? `Último cuarto de hora: caen ≥ ${CAIDA_PCT} % ${caen.length === sost.length ? `los ${sost.length}` : `${caen.length} de ${sost.length}`} con ${MIN_TRAMO_CAIDA}′+ en el 0-15′ y el 75-90′` : `Último cuarto de hora: nadie cae ≥ ${CAIDA_PCT} % (de ${sost.length} ${BASE_CAIDA})`,
+      linea: caen.length ? `Último cuarto de hora: caen ≥ ${CAIDA_PCT} % ${cuantosCaen(caen.length, sost)}` : `Último cuarto de hora: nadie cae ≥ ${CAIDA_PCT} % (de los ${sost.length} ${baseCaida(sost)})`,
       cuartos: ritmoPor15(tramos),
       resalta: 5,
       meta: rc
@@ -1602,7 +1614,13 @@ export function titularEquipo(args: { p: PartidoCondicional; filas: FilaEquipo[]
   }
   /* 16/12/2026: la lista de quienSeCae (la misma que Equipo): primer cuarto de hora frente al último. */
   const caen = sost.filter((x) => x.d <= -CAIDA_PCT);
-  const cambio = caen.length >= 2 && sost.length >= 4 ? `se cayeron un ${CAIDA_PCT} % o más al final ${cuantosCaen(caen.length, sost.length)}` : mejor ? `sobre todo ${mejor.t} (${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${sg(mejor.d)})` : "";
+  /*
+  | 3.ª vuelta (16/12/2026, jueces: «el titular, una idea: “Perdimos 0-2 corriendo
+  | más (+6 %), pero los 6 que jugaron entero se cayeron al final”»). El 10 % ya
+  | está en «A corregir»; la base, la de los medidos de quienSeCae (baseCaida).
+  */
+  const seCaen = caen.length >= 2 && sost.length >= 4;
+  const cambio = seCaen ? `${cuantosCaen(caen.length, sost)} se cayeron al final` : mejor ? `sobre todo ${mejor.t} (${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${sg(mejor.d)})` : "";
   const compensa = lunes.filter((x) => x.estado === "compensa");
   const sobre = lunes.filter((x) => x.estado === "sobre");
   const lista = (xs: LunesTitular[]) => {
@@ -1612,7 +1630,9 @@ export function titularEquipo(args: { p: PartidoCondicional; filas: FilaEquipo[]
   };
   /* 16/12/2026 (jueces: «acortar el titular y la decisión de MD+2 en una línea aparte»). */
   const hacemos = sobre.length ? `${lista(sobre)}, por encima de lo suyo: MD+2 sin alta intensidad` : compensa.length ? `${lista(compensa)}, a compensatorio el MD+1` : "";
-  const principal = cabeza ? `${mayus(cabeza)}${cambio ? `: ${cambio}` : ""}` : "";
+  const conDif = cabeza && d != null && Math.abs(d) >= 3 ? `${cabeza} (${sg(d)})` : cabeza;
+  const une = seCaen ? (d != null && d <= -3 ? " y " : ", pero ") : ": ";
+  const principal = conDif ? `${mayus(conDif)}${cambio ? `${une}${cambio}` : ""}` : "";
 
   /* La línea de debajo: las cifras con su base. */
   const causa: string[] = [];

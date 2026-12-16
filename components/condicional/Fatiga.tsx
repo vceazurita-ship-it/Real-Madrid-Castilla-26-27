@@ -28,8 +28,8 @@ import { Bloque, ESTADO, Pastilla, Segmentos } from "@/components/condicional/ki
 const AZUL = "#4F8FE8";
 /** Una caída de este tamaño o más se marca (criterio de partida del área, el de los jueces: «bajan un 10 % o más»). */
 export const CAIDA = CAIDA_PCT;
-/** Menos de esto jugado en un tramo: entró o salió en él. */
-const PARCIAL = 12;
+/** Menos de esto jugado en un tramo: entró o salió en él. 16/12/2026 (3.ª vuelta, fútbol: «un solo umbral»): el mismo que cuenta en «¿Quién se cae?» (MIN_TRAMO_CAIDA). */
+const PARCIAL = MIN_TRAMO_CAIDA;
 
 type Metrica = "mMin" | "hsrMin";
 type Base = "primero" | "temporada";
@@ -65,6 +65,8 @@ const fondo = (v: number) => {
 export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: JugadorResumen[]; todos: FilaIndice[]; abre: (id: string) => void }) {
   const [met, setMet] = useState<Metrica>("mMin");
   const [base, setBase] = useState<Base>("primero");
+  /* 16/12/2026 (3.ª vuelta, análisis: «plegar la tabla de 17 filas tras “Ver tabla”»): a la vista, el equipo y los que caen. */
+  const [verTodo, setVerTodo] = useState(false);
   const js = rs.filter((j) => j.tramos.some(Boolean));
   if (js.length < 3) return null;
   const nc = nombresCortos(js.map((j) => j.nombre));
@@ -113,11 +115,19 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
     })
     .filter((x): x is number => x != null);
   const caidaTras = tras.length ? Math.round((tras.reduce((a, b) => a + b, 0) / tras.length) * 100) : null;
-  /* 16/12/2026 (rediseño, 2.ª vuelta, fútbol: «6 de 6 sin base: la tabla enseña 9 con 77′ o más»): la base, escrita en el titular; los nombres, en la tabla. */
-  const frase = q.medidos.length
-    ? `${q.caen.length} de los ${q.medidos.length} con ${MIN_TRAMO_CAIDA}′+ en el primer y el último cuarto caen un ${CAIDA} % o más`
-    : `Nadie jugó ${MIN_TRAMO_CAIDA}′ o más del primer y del último cuarto`;
+  /*
+  | 16/12/2026 (rediseño, 2.ª vuelta, fútbol: «6 de 6 sin base»; 3.ª vuelta: «Ciria y Martín
+  | caen y no cuentan»): la base real en el titular (q.base: «que jugaron el partido entero»
+  | cuando lo es) y los ◆ que no cuentan, nombrados bajo la tabla.
+  */
+  const frase = q.medidos.length ? `${q.caen.length} de los ${q.medidos.length} ${q.base} caen un ${CAIDA} % o más` : `Nadie jugó ${MIN_TRAMO_CAIDA}′ o más del primer y del último cuarto`;
   const caenIds = new Set(q.caen.map((x) => x.id));
+  const fueraIds = new Set(q.fuera.map((x) => x.id));
+  const visibles = verTodo ? orden : orden.filter((j) => caenIds.has(j.id));
+  const ocultos = orden.length - visibles.length;
+  /* En qué cuarto les faltan los 10′ (el último, si salieron; el primero, si entraron). */
+  const cuartosFuera = new Set(q.fuera.map((x) => ((rs.find((y) => y.id === x.id)?.tramos[5]?.min ?? 0) < MIN_TRAMO_CAIDA ? "último" : "primer")));
+  const cuartoFuera = cuartosFuera.size === 1 ? `el ${[...cuartosFuera][0]} cuarto` : "el primer o el último cuarto";
   return (
     <Bloque
       id="se-cae"
@@ -129,7 +139,7 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
           {q.medidos.length ? (
             <span className="mt-1.5 block">
               {q.texto[0].toUpperCase() + q.texto.slice(1)}
-              {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}. Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora (quien sale o entra con menos no se puede medir; en la tabla, atenuado). ▼, los que caen. La misma lista que el Post partido.
+              {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}. Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora{q.base.startsWith("que") ? ", y los " + q.medidos.length + " jugaron el partido entero" : ""} (quien sale o entra con menos no se puede medir; en la tabla, atenuado y con ◆).{q.fuera.length ? ` No cuentan: ${q.fuera.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${fmt(x.min)}′, ${Math.round(100 + x.pct)} % en el último cuarto)`).join(", ")}, con menos de ${MIN_TRAMO_CAIDA}′ en él según el GPS.` : ""} ▼, los que caen. La misma lista que el Post partido.
               {met === "hsrMin" ? ` En HSR por minuto, con la misma base: ${caenHsr.length ? `${caenHsr.length} de ${enteros.length} bajan un ${CAIDA} % o más (${caenHsr.map((x) => nc.get(x.j.nombre)).join(", ")})` : `nadie baja un ${CAIDA} % o más`}.` : ""}
             </span>
           ) : null}
@@ -140,7 +150,7 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
             </span>
           ) : null}
           <span className="mt-1.5 block">
-            Cada casilla: su % {conTemporada ? `de su media en ese mismo tramo en sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS` : "de su primer tramo jugado (el equipo, de su primer cuarto)"}; al pasar el ratón, {NOMBRE[met]} y sus minutos. Naranja, {CAIDA} % o más por debajo; verde, {CAIDA} % o más por encima. «·», menos de 5′ en el tramo. ◆, entró o salió en él (menos de {PARCIAL}′ jugados). El 30-45′+ y el 75-90′+ llevan el descuento. Más metros no es mejor: un tramo con menos balón en juego baja sin que haya cansancio. Cuartos de hora del minuto a minuto del GPS de 10 Hz.
+            Cada casilla: su % {conTemporada ? `de su media en ese mismo tramo en sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS` : "de su primer tramo jugado (el equipo, de su primer cuarto)"}; al pasar el ratón, {NOMBRE[met]} y sus minutos. Naranja, {CAIDA} % o más por debajo; verde, {CAIDA} % o más por encima. «·», menos de 5′ en el tramo. ◆, entró o salió en él (menos de {PARCIAL}′ jugados; en el primer o el último cuarto, no cuenta). El 30-45′+ y el 75-90′+ llevan el descuento. Más metros no es mejor: un tramo con menos balón en juego baja sin que haya cansancio. Cuartos de hora del minuto a minuto del GPS de 10 Hz.
           </span>
         </>
       }
@@ -173,14 +183,14 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
                 );
               })}
             </tr>
-            {orden.map((j) => (
+            {visibles.map((j) => (
               <tr key={j.id}>
                 <td className="sticky left-0 z-[1] whitespace-nowrap bg-[#0B0F14] pr-2">
                   {/* La marca de la cuenta del titular: ▼ se cae; los que no entran en la base (menos de 10′ en el primer o el último cuarto), atenuados. */}
                   <span className="mr-1 inline-block w-2.5 text-[10px]" style={{ color: PEOR }} aria-hidden>
                     {caenIds.has(j.id) ? "▼" : ""}
                   </span>
-                  <button type="button" onClick={() => abre(j.id)} className={`text-left text-[13px] underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B] ${medidosIds.has(j.id) ? "text-white" : "text-white/50"}`} title={`Ver a ${j.nombre}${caenIds.has(j.id) ? ` · se cae (entra en la cuenta del titular)` : medidosIds.has(j.id) ? " · entra en la cuenta del titular y no se cae" : ` · no entra en la cuenta: menos de ${MIN_TRAMO_CAIDA}′ en el primer o el último cuarto de hora`}`}>
+                  <button type="button" onClick={() => abre(j.id)} className={`text-left text-[13px] underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B] ${medidosIds.has(j.id) ? "text-white" : "text-white/50"}`} title={`Ver a ${j.nombre}${caenIds.has(j.id) ? ` · se cae (entra en la cuenta del titular)` : medidosIds.has(j.id) ? " · entra en la cuenta del titular y no se cae" : fueraIds.has(j.id) ? ` · ◆ no cuenta: salió o entró en el primer o el último cuarto (menos de ${MIN_TRAMO_CAIDA}′ en él)` : ` · no entra en la cuenta: no estuvo en el primer o en el último cuarto de hora`}`}>
                     {nc.get(j.nombre)}
                   </button>
                   <span className="ml-1 text-[11px] tabular-nums text-white/40">{fmt(j.min)}′</span>
@@ -209,6 +219,20 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
           </tbody>
         </table>
       </div>
+      {/* La leyenda de lo que no cuenta, a la vista (3.ª vuelta, fútbol). */}
+      {q.fuera.length ? (
+        <p className="mt-2 text-[12px] text-white/70">
+          <span className="mr-1 text-[#C8A96B]" aria-hidden>
+            ◆
+          </span>
+          {q.fuera.map((x) => nc.get(x.nombre) ?? x.nombre).join(" y ")}: {cuartoFuera === "el último cuarto" ? (q.fuera.length === 1 ? "salió" : "salieron") : q.fuera.length === 1 ? "entró o salió" : "entraron o salieron"} en {cuartoFuera} (menos de {MIN_TRAMO_CAIDA}′ en él), no {q.fuera.length === 1 ? "cuenta" : "cuentan"}.
+        </p>
+      ) : null}
+      {ocultos > 0 || verTodo ? (
+        <button type="button" onClick={() => setVerTodo((v) => !v)} aria-expanded={verTodo} className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-semibold text-white/80 hover:border-[#C8A96B]/60 hover:text-white">
+          {verTodo ? "Ocultar tabla ▴" : `Ver tabla (${ocultos} más) ▾`}
+        </button>
+      ) : null}
     </Bloque>
   );
 }

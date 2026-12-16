@@ -29,7 +29,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { MEJOR, ORO, PEOR } from "@/components/data/graficas";
 import Link from "next/link";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
-import { PistaMas, basePerdidas, hrefPlanRival, useEstrecho, useParametro } from "@/components/condicional/utiles";
+import { basePerdidas, hrefPlanRival, useEstrecho, useParametro } from "@/components/condicional/utiles";
 import { enlaceConPartido } from "@/lib/post-partido";
 import { DOC_INDICE_CONDICIONAL, fmt, nombresCortos, type FilaIndice, type IndiceCondicional, type PartidoCondicional } from "@/lib/condicional";
 import { maxJugador, otrosConResumen, refEquipo, textoRefEquipo } from "@/lib/condicional-referencia";
@@ -406,23 +406,21 @@ const Miniatura = memo(function Miniatura({ s }: { s: Secuencia }) {
 /* ----------------------------- la línea del partido ----------------------------- */
 
 function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; visibles: Set<number>; sel: number | null; elige: (i: number) => void }) {
+  /*
+  | 3.ª vuelta (16/12/2026, jueces: «en el móvil sólo se ven los primeros 30′ y se
+  | desplaza»): por debajo de 640 px, las dos partes apiladas, cada una a todo el
+  | ancho, con la misma escala; se ven los 90′ sin desplazar.
+  */
+  const estrecho = useEstrecho(640);
   const fin1 = Math.max(2700, ...todas.filter((s) => s.parte === 1).map((s) => s.seg + s.dura));
   const fin2 = Math.max(5400, ...todas.filter((s) => s.parte === 2).map((s) => s.seg + s.dura));
-  const fin = fin1 + 60 + (fin2 - 2700);
-  /* La 2.ª parte empieza un minuto después de acabar la 1.ª (con su descuento). */
-  const enEje = (parte: number, seg: number) => (parte === 1 ? seg : fin1 + 60 + (seg - 2700));
-  const X0 = 52;
-  const X1 = 992;
-  const X = (seg: number, parte = seg >= 2700 ? 2 : 1) => X0 + (enEje(parte, seg) / fin) * (X1 - X0);
-  const BASE = 122;
-  const ALTO = 84;
   /*
   | REHECHA (2.ª vuelta, 16/12/2026, jueces: «250 marcas finas, sólo 3 rotuladas y el
   | eje sin escala»). Una barra por MINUTO (≥ 4 px en cualquier pantalla): la jugada
   | más cargada de las elegidas en ese minuto, con el color de cómo acabó (mal rojo,
   | bien verde, ni una cosa ni otra gris). Tocar un minuto abre esa jugada; volver a
   | tocarlo pasa a la siguiente de ese minuto. Eje con escala redonda desde 0, las
-  | dos partes rotuladas en su banda y sólo las 8 más cargadas con su cifra.
+  | dos partes rotuladas en su banda y sólo las más cargadas con su cifra.
   */
   const grupos = new Map<string, Secuencia[]>();
   for (const s of todas) {
@@ -431,96 +429,132 @@ function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; vis
     g.push(s);
     grupos.set(k, g);
   }
-  const barras = [...grupos.values()].map((g) => {
+  const barrasTodas = [...grupos.values()].map((g) => {
     const orden = [...g].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin);
     const vis = orden.filter((s) => visibles.has(s.i));
     const conSel = vis.find((s) => s.i === sel);
     const rep = conSel ?? vis[0] ?? orden[0];
-    const minuto = Math.floor(rep.seg / 60);
-    return { rep, vis, todas: orden, x: X(minuto * 60, rep.parte), activa: vis.length > 0, conSel: Boolean(conSel) };
+    return { rep, vis, todas: orden, minuto: Math.floor(rep.seg / 60), activa: vis.length > 0, conSel: Boolean(conSel) };
   });
-  const ancho = Math.max(5, (60 / fin) * (X1 - X0) - 1.5);
-  const max = Math.max(1, ...barras.filter((b) => b.activa).map((b) => b.rep.equipo.hmldMin), ...(barras.some((b) => b.activa) ? [] : todas.map((s) => s.equipo.hmldMin)));
+  /* La misma escala para las dos partes (apiladas o no). */
+  const max = Math.max(1, ...barrasTodas.filter((b) => b.activa).map((b) => b.rep.equipo.hmldMin), ...(barrasTodas.some((b) => b.activa) ? [] : todas.map((s) => s.equipo.hmldMin)));
   const paso = [10, 20, 25, 50, 100, 200, 500].find((p) => Math.ceil(max / p) <= 4) ?? 1000;
   const techo = Math.ceil(max / paso) * paso;
-  const Yv = (v: number) => BASE - (Math.max(0, v) / techo) * ALTO;
   const ticks = Array.from({ length: Math.round(techo / paso) + 1 }, (_, k) => k * paso);
-  /* Las 8 más cargadas, sin pisarse los rótulos. */
-  const rotulos: typeof barras = [];
-  for (const b of [...barras].filter((x) => x.activa).sort((a, c) => c.rep.equipo.hmldMin - a.rep.equipo.hmldMin)) {
-    if (rotulos.length >= 8) break;
-    if (rotulos.some((r) => Math.abs(r.x - b.x) < 58 && Math.abs(Yv(r.rep.equipo.hmldMin) - Yv(b.rep.equipo.hmldMin)) < 14)) continue;
-    rotulos.push(b);
-  }
-  const partes = [
-    { t: "1.ª parte", a: X(0, 1), b: X(fin1, 1) },
-    { t: "2.ª parte", a: X(2700, 2), b: X(fin2, 2) },
-  ];
-  const tocar = (b: (typeof barras)[number]) => {
+  const tocar = (b: (typeof barrasTodas)[number]) => {
     if (!b.activa) return;
     if (b.conSel && b.vis.length > 1) {
       const k = b.vis.findIndex((s) => s.i === sel);
       elige(b.vis[(k + 1) % b.vis.length].i);
     } else elige(b.rep.i);
   };
-  return (
-    <div className="relative -mx-1 px-1">
-      <PistaMas />
-      <div className="overflow-x-auto">
-        <svg viewBox="0 0 1000 150" className="w-full min-w-[820px] sm:min-w-[640px]" role="img" aria-label="Las jugadas a lo largo del partido, una barra por minuto: el alto, la carga alta por minuto de la jugada más cargada de ese minuto; el color, cómo acabó">
-          {partes.map((p) => (
-            <g key={p.t}>
-              <rect x={p.a} y={BASE - ALTO - 20} width={Math.max(0, p.b - p.a)} height={ALTO + 20} rx={4} fill="rgb(var(--rmcf-ink-rgb) / .04)" />
-              <text x={p.a + 6} y={BASE - ALTO - 7} fontSize={11} fontWeight={700} letterSpacing={1.2} fill="rgb(var(--rmcf-ink-rgb) / .6)">
-                {p.t.toUpperCase()}
-              </text>
-            </g>
-          ))}
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={X0} x2={X1} y1={Yv(t)} y2={Yv(t)} stroke={`rgb(var(--rmcf-ink-rgb) / ${t === 0 ? ".3" : ".1"})`} strokeDasharray={t === 0 ? undefined : "2 4"} />
-              <text x={X0 - 6} y={Yv(t) + 4} fontSize={11} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .6)">
-                {t}
-              </text>
-            </g>
-          ))}
-          <text x={X0 - 6} y={BASE - ALTO - 20} fontSize={10} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .55)">
-            m/min
-          </text>
-          {[0, 15, 30, 45, 60, 75, 90].map((m) => (
-            <text key={m} x={X(m * 60, m < 45 ? 1 : 2)} y={142} fontSize={11} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .6)">{`${m}′`}</text>
-          ))}
-          {barras.map((b) => {
-            const v = b.rep.equipo.hmldMin;
-            const y = Yv(v);
-            const otras = b.vis.length > 1 ? ` · ${b.vis.length} jugadas en este minuto (toca otra vez para pasar): ${b.vis.map((s) => `${fmt(s.equipo.hmldMin, 0)} ${textoFin(s).toLowerCase()}`).join(", ")}` : "";
-            return (
-              <rect
-                key={b.rep.i}
-                x={b.x}
-                y={y}
-                width={ancho}
-                height={Math.max(2.5, BASE - y)}
-                rx={1.5}
-                fill={b.activa ? COLOR_FIN[claseFin(b.rep)] : "rgb(var(--rmcf-ink-rgb) / .5)"}
-                opacity={!b.activa ? 0.12 : b.conSel ? 1 : 0.85}
-                stroke={b.conSel ? "rgb(var(--rmcf-ink-rgb) / .95)" : "none"}
-                strokeWidth={2}
-                className={b.activa ? "cursor-pointer" : undefined}
-                onClick={() => tocar(b)}
-              >
-                <title>{`${enMinuto(b.rep)} · ${NOMBRE[b.rep.fase]} · ${fmt(v, 1)} m/min de carga alta · ${textoFin(b.rep)}${otras}`}</title>
-              </rect>
-            );
-          })}
-          {rotulos.map((b) => (
-            <text key={`r${b.rep.i}`} x={b.x + ancho / 2} y={Yv(b.rep.equipo.hmldMin) - 4} fontSize={10.5} fontWeight={700} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .85)" pointerEvents="none">
+
+  /* Un gráfico: el partido entero (escritorio) o una parte (móvil). */
+  const grafico = (cual: 0 | 1 | 2) => {
+    const AN = cual ? 420 : 1000;
+    const AL = cual ? 128 : 150;
+    const X0 = cual ? 34 : 52;
+    const X1 = AN - 8;
+    const BASE = AL - 28;
+    const ALTO = cual ? 70 : 84;
+    const fin = cual === 1 ? fin1 : cual === 2 ? fin2 - 2700 : fin1 + 60 + (fin2 - 2700);
+    /* La 2.ª parte empieza un minuto después de acabar la 1.ª (con su descuento). */
+    const enEje = (parte: number, seg: number) => (cual ? (parte === 1 ? seg : seg - 2700) : parte === 1 ? seg : fin1 + 60 + (seg - 2700));
+    const X = (seg: number, parte = seg >= 2700 ? 2 : 1) => X0 + (enEje(parte, seg) / fin) * (X1 - X0);
+    const Yv = (v: number) => BASE - (Math.max(0, v) / techo) * ALTO;
+    const barras = barrasTodas.filter((b) => !cual || b.rep.parte === cual).map((b) => ({ ...b, x: X(b.minuto * 60, b.rep.parte) }));
+    const ancho = Math.max(cual ? 3 : 5, (60 / fin) * (X1 - X0) - (cual ? 1 : 1.5));
+    const fs = cual ? 10 : 11;
+    /* Las más cargadas (8 en el partido, 5 por parte), sin pisarse los rótulos. */
+    const rotulos: typeof barras = [];
+    const sep = cual ? 50 : 58;
+    for (const b of [...barras].filter((x) => x.activa).sort((a, c) => c.rep.equipo.hmldMin - a.rep.equipo.hmldMin)) {
+      if (rotulos.length >= (cual ? 5 : 8)) break;
+      if (rotulos.some((r) => Math.abs(r.x - b.x) < sep && Math.abs(Yv(r.rep.equipo.hmldMin) - Yv(b.rep.equipo.hmldMin)) < 14)) continue;
+      rotulos.push(b);
+    }
+    const partes = (cual ? [cual] : [1, 2]).map((k) => (k === 1 ? { t: "1.ª parte", a: X(0, 1), b: X(fin1, 1) } : { t: "2.ª parte", a: X(2700, 2), b: X(fin2, 2) }));
+    const minutos = cual === 1 ? [0, 15, 30, 45] : cual === 2 ? [45, 60, 75, 90] : [0, 15, 30, 45, 60, 75, 90];
+    return (
+      <svg viewBox={`0 0 ${AN} ${AL}`} className="block w-full" role="img" aria-label={`${cual ? `${cual}.ª parte: ` : ""}las jugadas, una barra por minuto: el alto, la carga alta por minuto de la jugada más cargada de ese minuto; el color, cómo acabó`}>
+        {partes.map((p) => (
+          <g key={p.t}>
+            <rect x={p.a} y={BASE - ALTO - 20} width={Math.max(0, p.b - p.a)} height={ALTO + 20} rx={4} fill="rgb(var(--rmcf-ink-rgb) / .04)" />
+            <text x={p.a + 6} y={BASE - ALTO - 7} fontSize={fs} fontWeight={700} letterSpacing={1.2} fill="rgb(var(--rmcf-ink-rgb) / .6)">
+              {p.t.toUpperCase()}
+            </text>
+          </g>
+        ))}
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={X0} x2={X1} y1={Yv(t)} y2={Yv(t)} stroke={`rgb(var(--rmcf-ink-rgb) / ${t === 0 ? ".3" : ".1"})`} strokeDasharray={t === 0 ? undefined : "2 4"} />
+            <text x={X0 - 5} y={Yv(t) + 4} fontSize={fs} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .6)">
+              {t}
+            </text>
+          </g>
+        ))}
+        <text x={X0 - 5} y={BASE - ALTO - 20} fontSize={fs - 1} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .55)">
+          m/min
+        </text>
+        {minutos.map((m) => {
+          const x = X(m * 60, m < 45 || (cual === 1 && m === 45) ? 1 : 2);
+          return (
+            <text key={m} x={x} y={AL - 8} fontSize={fs} textAnchor={x > X1 - 14 ? "end" : "middle"} fill="rgb(var(--rmcf-ink-rgb) / .6)">{`${m}′`}</text>
+          );
+        })}
+        {barras.map((b) => {
+          const v = b.rep.equipo.hmldMin;
+          const y = Yv(v);
+          const otras = b.vis.length > 1 ? ` · ${b.vis.length} jugadas en este minuto (toca otra vez para pasar): ${b.vis.map((s) => `${fmt(s.equipo.hmldMin, 0)} ${textoFin(s).toLowerCase()}`).join(", ")}` : "";
+          return (
+            <rect
+              key={b.rep.i}
+              x={b.x}
+              y={y}
+              width={ancho}
+              height={Math.max(2.5, BASE - y)}
+              rx={1.5}
+              fill={b.activa ? COLOR_FIN[claseFin(b.rep)] : "rgb(var(--rmcf-ink-rgb) / .5)"}
+              opacity={!b.activa ? 0.12 : b.conSel ? 1 : 0.85}
+              stroke={b.conSel ? "rgb(var(--rmcf-ink-rgb) / .95)" : "none"}
+              strokeWidth={2}
+              className={b.activa ? "cursor-pointer" : undefined}
+              onClick={() => tocar(b)}
+            >
+              <title>{`${enMinuto(b.rep)} · ${NOMBRE[b.rep.fase]} · ${fmt(v, 1)} m/min de carga alta · ${textoFin(b.rep)}${otras}`}</title>
+            </rect>
+          );
+        })}
+        {rotulos.map((b) => {
+          /* 3.ª vuelta (16/12/2026, jueces: «“96′ · 1” cortado en el borde»): a menos de 40 del borde, anclado a la derecha de su barra (el texto crece hacia la izquierda); cerca del eje, a la izquierda. */
+          const cx = b.x + ancho / 2;
+          const derecha = X1 - cx < 40;
+          const izquierda = cx - X0 < 24;
+          return (
+            <text
+              key={`r${b.rep.i}`}
+              x={derecha ? b.x + ancho : izquierda ? b.x : cx}
+              y={Yv(b.rep.equipo.hmldMin) - 4}
+              fontSize={cual ? 9.5 : 10.5}
+              fontWeight={700}
+              textAnchor={derecha ? "end" : izquierda ? "start" : "middle"}
+              fill="rgb(var(--rmcf-ink-rgb) / .85)"
+              pointerEvents="none"
+            >
               {`${enMinuto(b.rep)} · ${fmt(b.rep.equipo.hmldMin, 0)}`}
             </text>
-          ))}
-        </svg>
-      </div>
+          );
+        })}
+      </svg>
+    );
+  };
+  return estrecho ? (
+    <div className="space-y-1">
+      {grafico(1)}
+      {grafico(2)}
     </div>
+  ) : (
+    grafico(0)
   );
 }
 
@@ -880,7 +914,11 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
       */}
       <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Jugadas · {todas.length}</p>
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+            Jugadas · {todas.length}
+            {/* 3.ª vuelta (16/12/2026, jueces: «“m/min de carga alta” repetido en las tres tarjetas»): la unidad, una sola vez en el título del bloque. */}
+            {resumenMomentos.length > 0 && <span className="ml-2 normal-case tracking-normal text-white/60">· cifras en m/min de carga alta</span>}
+          </p>
           <InfoTip etiqueta="Cómo se leen las jugadas">
             <span className="block">{todas.length} tramos de balón en juego con el GPS de los nuestros.</span>
             {malas ? <span className="mt-1.5 block">Cómo acabaron mal: {[...new Set(lista.filter(malo).map(textoFin))].join(", ").toLowerCase()}.</span> : null}
@@ -949,7 +987,6 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
                     <Anillo pct={pctMal} color={ESTADO.mal} tam={54} grosor={6} dentro={<span className="text-xs">{pctMal} %</span>} etiqueta={`${m.malas} de ${m.n} acabaron mal`} />
                     <span className="min-w-0">
                       <span className="block font-mono text-3xl font-bold leading-none tabular-nums text-white">{fmt(m.coste, 1)}</span>
-                      <span className="font-mono text-[11px] text-white/55">m/min de carga alta</span>
                     </span>
                   </span>
                   {m.hoyFase != null && m.ref ? (
@@ -990,7 +1027,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
           <span className="font-mono text-xs tabular-nums text-white/55">{lista.length}</span>
           <span className="text-white/50">{filtrosMovil ? "▾" : "▸"}</span>
         </button>
-        {/* 2.ª vuelta (16/12/2026, jueces: «quitar un nivel de filtros: 2 filas»): arriba, lado y fase con su contador; abajo, el orden y «Más filtros» (final, jugador y dudosas). */}
+        {/* 2.ª vuelta (16/12/2026, jueces: «quitar un nivel de filtros»); 3.ª vuelta: lado, fase, orden y «Más filtros» (final, jugador y dudosas) en un solo renglón que salta si no cabe. */}
         <div className={`${filtrosMovil ? "flex" : "hidden"} flex-col gap-2 pt-1 sm:flex sm:pt-0`}>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Segmentos<"CON" | "SIN" | "TODAS">
@@ -1032,8 +1069,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               })),
             ]}
           />
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {/* 3.ª vuelta (16/12/2026, jueces: «los filtros en tres filas»): el orden, en el mismo renglón que el lado y la fase. */}
           <Segmentos<Orden>
             etiqueta="Orden"
             pequeño
@@ -1127,7 +1163,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-white/60">
           <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Jugada a jugada</span>
           <InfoTip etiqueta="Cómo se lee la línea del partido">
-            Una barra por minuto: la jugada más cargada de las elegidas en ese minuto. El alto, su carga alta por minuto (m/min, eje de la izquierda, desde 0); el color, cómo acabó; las bandas, la 1.ª y la 2.ª parte; rotuladas, las 8 más cargadas. Toca una barra para ver su jugada; si en ese minuto hay más, vuelve a tocarla para pasar a la siguiente. En el móvil, desliza a la derecha para ver todo el partido.
+            Una barra por minuto: la jugada más cargada de las elegidas en ese minuto. El alto, su carga alta por minuto (m/min, eje de la izquierda, desde 0); el color, cómo acabó; las bandas, la 1.ª y la 2.ª parte; rotuladas, las más cargadas (8 en el partido; 5 por parte en el móvil). Toca una barra para ver su jugada; si en ese minuto hay más, vuelve a tocarla para pasar a la siguiente. En el móvil, las dos partes van una encima de la otra, con la misma escala.
           </InfoTip>
           {(["mal", "bien", "ni"] as ClaseFin[]).map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5">

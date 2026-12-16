@@ -116,7 +116,7 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
-import { Bloque, Delta, Desplegable, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
+import { Bloque, Delta, Desplegable, ESTADO, FilaConFundido, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
 import { EnlacesJugador, type JugadorEnlazable } from "@/components/individual/EnlacesJugador";
 import { EnlaceVista } from "@/components/condicional/utiles";
 import { LlevarAlMicrociclo } from "@/components/microciclo/LlevarAlMicrociclo";
@@ -586,7 +586,7 @@ function CompararJugador({ p, todos, selector }: { p: PartidoCondicional; todos:
     <div className="space-y-4">
       {/* La conclusión, lo primero, en una línea (jueces, rediseño visual). */}
       {resA && refB && <Titular nombre={corto(jA)} min={resA.min} filas={filasKpi} texto={refB.texto} tendencia={refB.tendencia} decision={decision} />}
-      <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2 sm:p-2.5">
+      <div className={`flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2 sm:p-2.5 ${modo === "otro" ? "" : "xl:flex-nowrap"}`}>
         {selector}
         <span aria-hidden className="hidden h-5 w-px bg-white/10 sm:inline-block" />
         <select
@@ -672,7 +672,7 @@ function CompararJugador({ p, todos, selector }: { p: PartidoCondicional; todos:
         resA && refB ? (
           <>
             <CabeceraAB a={a} b={b} cifraA={a.cifra ?? { m: null, hsr: null }} cifraB={b.cifra ?? { m: null, hsr: null }} avisoB={refB.tendencia ? `tendencia · ${refB.n}` : undefined} />
-            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               <BloqueRadar ejes={ejes} tenue={refB.tendencia} />
               <BloquePuesto a={resA} ref_={refB} nombrePuesto={nombrePuesto} />
             </div>
@@ -799,7 +799,7 @@ function Radar({ ejes }: { ejes: EjeOk[] }) {
   const poli = (vals: number[]) => vals.map((v, i) => xy(i, v).map((n) => n.toFixed(1)).join(",")).join(" ");
   const anillos = [50, 100, 150, 200].filter((x) => x <= tope);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto block h-auto w-full max-w-[440px]" role="img" aria-label={`Perfil de A en % de B: ${ejes.map((e, i) => `${e.t} ${fmt(pcts[i])} %`).join(", ")}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" className="mx-auto block h-auto w-full max-w-full overflow-visible sm:max-w-[440px]" role="img" aria-label={`Perfil de A en % de B: ${ejes.map((e, i) => `${e.t} ${fmt(pcts[i])} %`).join(", ")}`}>
       {anillos.map((x) => (
         <polygon key={x} points={poli(ejes.map(() => x))} fill="none" stroke={tinta(0.1)} />
       ))}
@@ -849,6 +849,7 @@ function BloqueRadar({ ejes, tenue = false }: { ejes: EjeRadar[]; tenue?: boolea
   const mas = ok.filter((e) => e.a > e.b * 1.005).length;
   return (
     <Bloque
+      className="w-full min-w-0"
       titulo="Perfil · A en % de B"
       frase={`A por encima de B en ${mas} de ${ok.length}`}
       info={
@@ -858,7 +859,7 @@ function BloqueRadar({ ejes, tenue = false }: { ejes: EjeRadar[]; tenue?: boolea
         </>
       }
     >
-      <div style={tenue ? { opacity: 0.7 } : undefined}>
+      <div className="mx-auto w-full min-w-0 max-w-full" style={tenue ? { opacity: 0.7 } : undefined}>
         <Radar ejes={ok} />
       </div>
       <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-white/60">
@@ -886,6 +887,7 @@ function BloquePuesto({ a, ref_, nombrePuesto }: { a: JugadorResumen; ref_: RefB
   const pcM = filas.find((f) => f.k.k === "mMin")?.pc;
   return (
     <Bloque
+      className="w-full min-w-0"
       titulo={`Frente a los ${nombrePuesto}s`}
       frase={pcH != null && pcM != null ? `Percentil ${pcH} en HSR y ${pcM} en metros` : undefined}
       info={
@@ -1151,6 +1153,8 @@ const TINTA_DIF = "rgb(var(--rmcf-ink-rgb) / .85)";
 const fondoDif = (d: number | null, tenue = false) => (d == null || tenue ? "transparent" : `rgb(var(--rmcf-ink-rgb) / ${(0.05 + Math.min(0.2, Math.abs(d) / 250)).toFixed(3)})`);
 /* Las barras divergentes, de −TOPE_DIF a +TOPE_DIF % (lo que pasa, a tope con una marca): la misma escala en todas las filas. */
 const TOPE_DIF = 60;
+/* La pista de las barras divergentes, con el mismo ancho máximo en «Métrica a métrica» y en «Acciones por 90′» (tercera vuelta visual, 16/12/2026, jueces: «la misma escala visual en los dos bloques»): cada lado, como mucho la mitad de esa pista. */
+const PISTA = "mx-auto w-full min-w-0 max-w-[18rem]";
 
 function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, extra, fijas, ejes }: { a: Lado; b: Lado; quien: string; frente: string; equipo?: boolean; sinLectura?: boolean; extra?: ReactNode; fijas?: Fijas; ejes?: EjeRadar[] }) {
   const [mom, setMom] = useState<ClaveMomento>("total");
@@ -1204,7 +1208,7 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
     <div className="space-y-4">
       {/* A y B, con su color: la leyenda de todo lo de abajo (jueces: «que el color se entienda sin leer»). */}
       <CabeceraAB a={a} b={b} cifraA={cifra(a, "va")} cifraB={cifra(b, "vb")} avisoB={tendenciaB ? `tendencia · ${nB} ${nB === 1 ? "jornada" : "jornadas"}` : undefined} />
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {ejes && <BloqueRadar ejes={ejes} tenue={tendenciaB} />}
         {!listo ? (
           <p className={`self-start rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/65 ${ejes ? "" : "lg:col-span-2"}`}>{a.vacio ?? b.vacio ?? "Cargando…"}</p>
@@ -1212,7 +1216,7 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
           <Bloque
             titulo={`Métrica a métrica · ${nombreMomento(mom)}`}
             frase={masSepara ? `${sinParentesis(masSepara.m.t)}, la que más se separa: ${signoPct(masSepara.d!)}` : cortoMom ? `Menos de ${MIN_MOMENTO_FIRME}′ en un lado: sólo las cifras` : undefined}
-            className={ejes ? "" : "lg:col-span-2"}
+            className={`w-full min-w-0 ${ejes ? "" : "lg:col-span-2"}`}
             accion={
               <span className="font-mono text-[11px] tabular-nums text-white/50">
                 A {fmt(sA?.min)}′ · B {fmt(sB?.min)}′
@@ -1226,7 +1230,12 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
               </>
             }
           >
-            <Segmentos pequeño valor={mom} onCambia={setMom} etiqueta="Momento" opciones={MOMENTOS.map((m) => ({ k: m.k, t: m.t, off: !(conMuestra(a.per!.momentos[m.k]) && conMuestra(b.per!.momentos[m.k])) && m.k !== mom }))} />
+            {/* Tercera vuelta visual (16/12/2026): en el móvil la fila se desliza con fundido (antes se cortaba sin aviso). */}
+            <FilaConFundido etiqueta="Momentos">
+              <div className="shrink-0">
+                <Segmentos pequeño valor={mom} onCambia={setMom} etiqueta="Momento" opciones={MOMENTOS.map((m) => ({ k: m.k, t: m.t, off: !(conMuestra(a.per!.momentos[m.k]) && conMuestra(b.per!.momentos[m.k])) && m.k !== mom }))} />
+              </div>
+            </FilaConFundido>
             {conMuestra(sA) && conMuestra(sB) ? (
               <>
                 <CabezaDif />
@@ -1269,6 +1278,7 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
           </details>
           <QueHacemos a={a.per!} b={b.per!} quien={quien} tendenciaB={tendenciaB} baseB={baseB} />
           <Bloque
+            className="w-full min-w-0"
             titulo={`Acciones por 90′${equipo ? " · por jugador de campo" : ""}`}
             frase={
               accTop ? (
@@ -1399,8 +1409,11 @@ function CabezaDif() {
   return (
     <div className="mt-3 grid grid-cols-[2.8rem_minmax(0,1fr)_2.8rem_5.6rem] items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-white/45 sm:grid-cols-[10rem_3.2rem_minmax(0,1fr)_3.2rem_6rem]">
       <span className="hidden sm:block" />
-      <span className="text-right">A</span>
-      <span className="flex items-center justify-between">
+      <span className="inline-flex items-center justify-end gap-1">
+        <span className="inline-block h-2 w-2 rounded-full sm:hidden" style={{ background: MAS }} aria-hidden />A
+      </span>
+      {/* Tercera vuelta visual (16/12/2026): en el móvil, sólo «A · B» con sus puntos (la cabecera se partía en tres líneas). */}
+      <span className={`${PISTA} hidden items-center justify-between sm:flex`}>
         <span className="inline-flex items-center gap-1">
           <span className="inline-block h-2 w-2 rounded-full" style={{ background: MAS }} aria-hidden />‹ A más
         </span>
@@ -1408,7 +1421,10 @@ function CabezaDif() {
           B más ›<span className="inline-block h-2 w-2 rounded-full" style={{ background: MENOS }} aria-hidden />
         </span>
       </span>
-      <span>B</span>
+      <span aria-hidden className="text-center sm:hidden">·</span>
+      <span className="inline-flex items-center gap-1">
+        B<span className="inline-block h-2 w-2 rounded-full sm:hidden" style={{ background: MENOS }} aria-hidden />
+      </span>
       <span />
     </div>
   );
@@ -1434,7 +1450,7 @@ function FilaDif({ t, u, dec, va, vb, tenue = false, sinPct = false, titulo, bas
         {base && <span className="block truncate font-mono text-[10px] tabular-nums text-white/45">{base}</span>}
       </span>
       <span className="text-right font-mono font-semibold tabular-nums text-white">{fmt(va, dec)}</span>
-      <span className="relative block h-3 rounded-full bg-white/[0.05]">
+      <span className={`${PISTA} relative block h-3 rounded-full bg-white/[0.05]`}>
         <span aria-hidden className="absolute -inset-y-1 left-1/2 block w-px" style={{ background: tinta(0.45) }} />
         {w > 0 && <span className="absolute inset-y-0 block" style={{ width: `${w}%`, ...(d! > 0 ? { right: "50%", borderRadius: "999px 0 0 999px" } : { left: "50%", borderRadius: "0 999px 999px 0" }), background: d! > 0 ? MAS : MENOS }} />}
         {pasa && (

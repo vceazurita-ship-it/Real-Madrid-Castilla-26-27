@@ -51,6 +51,7 @@ import { capturaNodo, fuentesIncrustadas, fuentesListas, respira } from "@/lib/e
 import { apodo, descarga, esperaFotos } from "@/lib/export/lienzos";
 import { getPlayerImage } from "@/lib/playerImages";
 import { urlPostDelPartido } from "@/lib/post-partido";
+import { equipoCorto } from "@/lib/clips-consigna";
 import { partidoDe, type DocPartido, type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
 import { HX, HY, PUESTO_ES, deCampo, docPartidoCondicional, fmt, nombresCortos, type ClaveMomento, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 import {
@@ -59,6 +60,7 @@ import {
   accionesEquipo,
   accionesFrente,
   accionesJugador,
+  baseCaida,
   baseDelInforme,
   caidaJugador,
   centroHuella,
@@ -260,8 +262,21 @@ function Lamina({ children, etiqueta, movil, pie: pieDado, pieTitulo }: { childr
     >
       <div style={{ position: "relative", height: movil ? undefined : "100%", display: "flex", flexDirection: "column", gap: movil ? 14 : 24 }}>{children}</div>
       {pie && (
-        /* Rediseño visual (16/12/2026, jueces: «el pie de referencias, en 1 línea pequeña»): una línea; el texto entero, al pasar el ratón. */
-        <div title={[pieTitulo ?? pieDado, sello].filter(Boolean).join(" · ")} style={movil ? { position: "relative", marginTop: 12, fontSize: 12.5, color: C.tenue, lineHeight: 1.35 } : { position: "absolute", left: 56, right: 56, bottom: 14, fontSize: 13, color: C.tenue, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pie}</div>
+        /*
+        | Rediseño visual (16/12/2026, jueces: «el pie de referencias, pequeño»); 3.ª vuelta
+        | (jueces: «contraste ≥ 4,5 y en dos líneas cortas»): en el color secundario (≥ 7:1
+        | en modo día) y partido por «\n» en dos líneas; el texto entero, al pasar el ratón.
+        */
+        <div
+          title={[pieTitulo ?? pieDado, sello].filter(Boolean).join(" · ").replace(/\n/g, " · ")}
+          style={movil ? { position: "relative", marginTop: 12, fontSize: 12.5, color: C.suave, lineHeight: 1.4 } : { position: "absolute", left: 56, right: 56, bottom: 10, fontSize: 15, color: C.suave, lineHeight: 1.35 }}
+        >
+          {pie.split("\n").map((l, k) => (
+            <div key={k} style={movil ? undefined : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {l}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -445,7 +460,8 @@ function construyeInforme(p: PartidoCondicional, op: Partido | null, todos: Fila
     .filter(Boolean)
     .join(" · ");
   /* Rediseño visual (16/12/2026): el pie en una línea; los motivos de cada GPS fuera, en el tooltip (pieLargo). */
-  const pie = [ref.n ? `Ref.: media de ${ref.n === 1 ? `la ${etMedia}` : etMedia} (este no entra)` : "Primera jornada con GPS: sin media", "sin porteros", fuera.length ? `GPS fuera: ${fuera.map((j) => (cortosPie.get(j.nombre) ?? j.nombre)).join(", ")}` : ""].filter(Boolean).join(" · ");
+  /* 3.ª vuelta (16/12/2026, jueces): en dos líneas cortas: la referencia arriba; lo que no entra (y el sello), debajo. */
+  const pie = `${ref.n ? `Ref.: media de ${ref.n === 1 ? `la ${etMedia}` : etMedia} (este no entra)` : "Primera jornada con GPS: sin media"}\n${["Sin porteros", fuera.length ? `GPS fuera: ${fuera.map((j) => (cortosPie.get(j.nombre) ?? j.nombre)).join(", ")}` : ""].filter(Boolean).join(" · ")}`;
   const aviso = ref.n && ref.n < MIN_JORNADAS ? `Media de ${ref.n} ${ref.n === 1 ? "partido" : "partidos"} con GPS (${etMedia}): todo es tendencia hasta tener ${MIN_JORNADAS}` : "";
   const r = resumenEquipo(p, op, todos.filter((f) => f.partido !== p.partido));
   const total = filas.find((f) => f.k === "total");
@@ -627,33 +643,60 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
           <div style={{ fontSize: movil ? 21 : 34, fontWeight: 750, lineHeight: 1.18, color: C.texto }}>{inf.titular.principal}</div>
           {/* 16/12/2026 (jueces): la decisión del lunes, en su línea. */}
           {/* Rediseño visual, 2.ª vuelta (16/12/2026, jueces: «el subtítulo compite con el titular»): una sola línea, con el peso de los puntos de abajo; entera, al pasar el ratón. */}
+          {/* 3.ª vuelta (16/12/2026, jueces: «“El lunes” cortado en el móvil»): en el móvil, la etiqueta encima y la frase en hasta dos líneas, sin cortar; en el escritorio, una línea. */}
           {inf.titular.decision && (
-            <div title={inf.titular.decision} style={{ display: "flex", alignItems: "baseline", gap: movil ? 8 : 12, marginTop: movil ? 6 : 10, minWidth: 0 }}>
+            <div title={inf.titular.decision} style={{ display: "flex", flexDirection: movil ? "column" : "row", alignItems: movil ? "flex-start" : "baseline", gap: movil ? 2 : 12, marginTop: movil ? 6 : 10, minWidth: 0 }}>
               <span style={{ color: C.oro, fontWeight: 750, fontSize: movil ? 11.5 : 14, letterSpacing: "0.12em", textTransform: "uppercase", flex: "none" }}>El lunes</span>
-              <span style={{ fontSize: movil ? 14 : 20, color: C.suave, fontWeight: 600, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{inf.titular.decision}</span>
+              <span style={movil ? { fontSize: 14, color: C.suave, fontWeight: 600, lineHeight: 1.3, minWidth: 0 } : { fontSize: 20, color: C.suave, fontWeight: 600, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{inf.titular.decision}</span>
             </div>
           )}
         </div>
       )}
       {inf.conc.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: movil ? 8 : 14, marginTop: movil ? 4 : 28, flex: "none" }}>
-          {inf.conc.map((c) => {
-            const e = estadoDe(C)[c.estado];
-            const I = ICONO_ESTADO[c.estado];
+        /*
+        | 3.ª vuelta (16/12/2026, jueces: «las dos “A corregir” en un bloque con un solo
+        | icono por tipo; en el móvil, la etiqueta encima de su frase, no montada»). Se
+        | agrupan por estado (en el orden en que salen): un icono y una etiqueta por
+        | grupo; «A corregir», en su bloque con fondo suave de su color.
+        */
+        <div style={{ display: "flex", flexDirection: "column", gap: movil ? 8 : 12, marginTop: movil ? 4 : 24, flex: "none" }}>
+          {[...new Set(inf.conc.map((c) => c.estado))].map((estado) => {
+            const e = estadoDe(C)[estado];
+            const I = ICONO_ESTADO[estado];
+            const del = inf.conc.filter((c) => c.estado === estado);
+            const bloque = estado === "corregir";
             return (
-              <div key={c.clave} title={[c.corto, c.extra].filter(Boolean).join(" · ")} style={{ display: "flex", alignItems: "center", gap: movil ? 8 : 14, fontSize: movil ? 15.5 : 23, lineHeight: 1.25, minWidth: 0 }}>
-                <I size={movil ? 17 : 26} color={e.c} strokeWidth={2.4} style={{ flex: "none" }} aria-hidden />
-                <span style={{ color: C.suave, fontWeight: 750, whiteSpace: "nowrap", fontSize: movil ? 11.5 : 14, letterSpacing: "0.12em", textTransform: "uppercase", flex: "none", width: movil ? 74 : 118 }}>{e.t}</span>
-                <span style={{ color: C.texto, fontWeight: 650, minWidth: 0, flex: 1 }}>
-                  {c.linea}
-                  {/* 16/12/2026 (jueces: «en “A corregir” de la caída, la tarea que lo mide y el objetivo con dato»). */}
-                  {entrenar && c.clave === "final" && c.estado === "corregir" && (
-                    <span style={{ display: "block", fontSize: movil ? 13 : 16, color: C.suave, fontWeight: 500, marginTop: 2 }}>
-                      {c.md} · {c.tarea}; objetivo: {c.objetivo}
-                    </span>
-                  )}
-                </span>
-                {c.cuartos && <Cuartos cuartos={c.cuartos} resalta={c.resalta} color={e.c} movil={movil} />}
+              <div
+                key={estado}
+                style={{
+                  display: "flex",
+                  flexDirection: movil ? "column" : "row",
+                  alignItems: movil ? "stretch" : "flex-start",
+                  gap: movil ? 4 : 14,
+                  minWidth: 0,
+                  ...(bloque ? { background: `${e.c}17`, borderLeft: `${movil ? 4 : 5}px solid ${e.c}`, borderRadius: movil ? 10 : 14, padding: movil ? "8px 10px" : "12px 18px" } : { padding: movil ? "0 10px" : "0 18px" }),
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: movil ? 6 : 10, flex: "none", width: movil ? undefined : 190, paddingTop: movil ? 0 : 3 }}>
+                  <I size={movil ? 16 : 24} color={e.c} strokeWidth={2.4} style={{ flex: "none" }} aria-hidden />
+                  <span style={{ color: C.suave, fontWeight: 750, whiteSpace: "nowrap", fontSize: movil ? 11.5 : 14, letterSpacing: "0.12em", textTransform: "uppercase" }}>{e.t}</span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: movil ? 6 : 8, minWidth: 0, flex: 1 }}>
+                  {del.map((c) => (
+                    <div key={c.clave} title={[c.corto, c.extra].filter(Boolean).join(" · ")} style={{ display: "flex", alignItems: "center", gap: movil ? 8 : 14, fontSize: movil ? 15.5 : 23, lineHeight: 1.25, minWidth: 0 }}>
+                      <span style={{ color: C.texto, fontWeight: 650, minWidth: 0, flex: 1 }}>
+                        {c.linea}
+                        {/* 16/12/2026 (jueces: «en “A corregir” de la caída, la tarea que lo mide y el objetivo con dato»). */}
+                        {entrenar && c.clave === "final" && c.estado === "corregir" && (
+                          <span style={{ display: "block", fontSize: movil ? 13 : 16, color: C.suave, fontWeight: 500, marginTop: 2 }}>
+                            {c.md} · {c.tarea}; objetivo: {c.objetivo}
+                          </span>
+                        )}
+                      </span>
+                      {c.cuartos && <Cuartos cuartos={c.cuartos} resalta={c.resalta} color={e.c} movil={movil} />}
+                    </div>
+                  ))}
+                </div>
               </div>
             );
           })}
@@ -675,10 +718,11 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
             valor={
               <span style={{ display: "inline-flex", alignItems: "flex-end", gap: movil ? 12 : 28 }}>
                 {[
-                  { n: "Castilla", v: o.nuestro.xg, c: C.oro },
-                  { n: p.rival, v: o.suyo.xg, c: C.suave },
+                  { n: "Castilla", largo: "Real Madrid Castilla", v: o.nuestro.xg, c: C.oro },
+                  /* 3.ª vuelta (16/12/2026, jueces: «“Real Zarago…” cortado»): el nombre corto del rival («Zaragoza»); el largo, al pasar el ratón. */
+                  { n: equipoCorto(p.rival) || p.rival, largo: p.rival, v: o.suyo.xg, c: C.suave },
                 ].map((x) => (
-                  <span key={x.n} style={{ display: "inline-flex", flexDirection: "column", gap: movil ? 3 : 6, minWidth: 0 }}>
+                  <span key={x.n} title={x.largo} style={{ display: "inline-flex", flexDirection: "column", gap: movil ? 3 : 6, minWidth: 0 }}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: movil ? 11.5 : 15, fontWeight: 700, letterSpacing: "0.02em", color: C.texto, fontFamily: "var(--font-geist-sans), system-ui, sans-serif", whiteSpace: "nowrap", maxWidth: movil ? 80 : 190, overflow: "hidden", textOverflow: "ellipsis" }}>
                       <span aria-hidden style={{ width: movil ? 7 : 10, height: movil ? 7 : 10, borderRadius: 99, background: x.c, flex: "none" }} />
                       {x.n}
@@ -1108,7 +1152,7 @@ function Sostuvo({ sost, cortos }: { sost: Informe["sost"]; cortos: Map<string, 
           <b style={{ textAlign: "right", color: col(s.d), fontVariantNumeric: "tabular-nums" }}>{signo(Math.round(s.d))}</b>
         </div>
       ))}
-      <div style={{ fontSize: 14.5, color: C.tenue, marginTop: 10 }}>○ 0-15′ · ● 75-90′+ · 10′ o más en los dos, con GPS fiable</div>
+      <div style={{ fontSize: 14.5, color: C.tenue, marginTop: 10 }}>○ 0-15′ · ● 75-90′+ · los {sost.length} {baseCaida(sost)} (la lista de Equipo), con GPS fiable</div>
     </div>
   );
 }
@@ -2272,7 +2316,8 @@ function Escalada({ children, completa }: { children: ReactNode; completa: boole
   return (
     <div ref={caja} style={completa ? { position: "absolute", inset: 0, display: "grid", placeItems: "center" } : { width: "100%", height: escala ? H * escala : undefined, aspectRatio: escala ? undefined : "16 / 9" }}>
       {escala > 0 && (
-        <div style={{ width: W * escala, height: H * escala, overflow: "hidden", borderRadius: completa ? 0 : 16 }}>
+        /* 3.ª vuelta (16/12/2026, jueces: «la barra de enlaces, pegada a la lámina»): abajo sin redondear, la barra sigue debajo. */
+        <div style={{ width: W * escala, height: H * escala, overflow: "hidden", borderRadius: completa ? 0 : "16px 16px 0 0" }}>
           <div style={{ width: W, height: H, transform: `scale(${escala})`, transformOrigin: "top left" }}>{children}</div>
         </div>
       )}
@@ -2632,7 +2677,7 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
         </div>
       ) : null}
 
-      <div ref={marco} className={grande ? "fixed inset-0 z-[80] min-w-0" : "relative min-w-0"} style={completa ? { background: theme === "light" ? paleta.fondo : "#000" } : undefined}>
+      <div ref={marco} className={grande ? "fixed inset-0 z-[80] min-w-0" : "relative min-w-0 sm:!mb-0"} style={completa ? { background: theme === "light" ? paleta.fondo : "#000" } : undefined}>
         {grande && (
           <button type="button" onClick={() => setGrande(false)} className="absolute right-3 top-3 z-10 min-h-[44px] rounded-full bg-black/70 px-4 text-sm font-semibold text-white">
             Cerrar ✕
@@ -2696,7 +2741,7 @@ function IconoSeccion({ I, c }: { I: LucideIcon; c: string }) {
 function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
   const entrenar = useTextosEntrenar();
   return (
-    <section className="rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-3 sm:p-4" data-export-hide aria-label={entrenar ? "Qué hacemos" : "Más de este partido"}>
+    <section className="rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-3 sm:rounded-t-none sm:border-t-0 sm:p-4" data-export-hide aria-label={entrenar ? "Qué hacemos" : "Más de este partido"}>
       {entrenar && inf.conc.length > 0 && (
         <>
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Qué hacemos esta semana</p>
@@ -2757,7 +2802,7 @@ function DebajoJugador({ p, j, inf, todos }: { p: PartidoCondicional; j: Jugador
   const nombreTipo = top ? (TIPO_T[top[0]] ?? "carrera") : "";
   const minuto = top ? `${Math.floor(top[3] / 60) + 1}′` : "";
   return (
-    <section className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" data-export-hide aria-label={`Más de ${j.nombre}`}>
+    <section className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:rounded-t-none sm:border-t-0 sm:p-4" data-export-hide aria-label={`Más de ${j.nombre}`}>
       <div className="flex flex-wrap items-center gap-2">
         <EnlacesJugador jugador={{ nombre: j.nombre }} destinos={["ficha", "seguimiento"]} />
         <EnlaceVista partido={p.partido} params={{ vista: "acciones", familia: "rupturas", jugador: j.playerId }} className={enlace}>

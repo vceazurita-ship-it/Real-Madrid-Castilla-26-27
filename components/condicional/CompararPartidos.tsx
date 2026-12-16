@@ -91,6 +91,7 @@ import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
 import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { Bloque, Delta, ESTADO, FilaConFundido, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
 import { fmt as fmtLib, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
+import { equipoCorto } from "@/lib/clips-consigna";
 import { FC_MIN_JUGADORES, FC_VALIDA, type ResumenComparativa } from "@/lib/condicional-partidos";
 import { CAIDA_PCT, MIN_TRAMO_CAIDA, quienSeCae as quienSeCaeLista, refEquipo, textoRefEquipo, type Referencia } from "@/lib/condicional-referencia";
 
@@ -499,8 +500,6 @@ const textoDif = (x: { d: number; pts: boolean }) => `${x.d > 0 ? "+" : x.d < 0 
 function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { partidos: Partido[]; todos: Partido[]; indice: FilaIndice[]; abierto: string; k: string; setK: (k: string) => void; refDe: RefDe }) {
   const [sobre, setSobre] = useState<string | null>(null);
   const estrecho = useEstrecho(640);
-  /* Por debajo de 480 px, la media y «lo normal» se rotulan en la leyenda, no sobre los puntos (jueces, 16/12/2026). */
-  const muyEstrecho = useEstrecho(480);
   const m = met(k);
   const puntos = partidos.map((x) => ({ x, v: m.val(x) })).filter((q): q is { x: Partido; v: number } => q.v != null);
   /* UNA referencia: la media de los otros partidos (sin el abierto), con su banda normal (p25-p75). */
@@ -616,12 +615,10 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
             <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" style={estrecho ? { minHeight: 220 } : undefined} role="img" aria-label={`${m.t} en cada partido`}>
               {ref && (
                 <g>
-                  <rect x={PI} width={W - PI - PD} y={yDe(ref.p75)} height={Math.max(1, yDe(ref.p25) - yDe(ref.p75))} fill={tinta(0.07)} />
-                  {!muyEstrecho && (
-                    <text x={PI + 4} y={yDe(ref.p75) - 4} fontSize={FS - 1} fill={tinta(0.55)}>
-                      lo normal
-                    </text>
-                  )}
+                  {/* Tercera vuelta visual (16/12/2026, jueces: «lo normal» y «media de los otros 14» se pisaban con J12/J13): la banda y la raya, sin texto; su cifra, en la leyenda. */}
+                  <rect x={PI} width={W - PI - PD} y={yDe(ref.p75)} height={Math.max(1, yDe(ref.p25) - yDe(ref.p75))} fill={tinta(0.07)}>
+                    <title>{`Lo normal: ${rango(m, ref.p25, ref.p75)}`}</title>
+                  </rect>
                 </g>
               )}
               {marcas.map((v, i) => (
@@ -634,12 +631,9 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
               ))}
               {ref && (
                 <g>
-                  <line x1={PI} x2={W - PD} y1={yDe(ref.media)} y2={yDe(ref.media)} stroke={tinta(0.55)} strokeDasharray="6 5" strokeWidth={1.5} />
-                  {!muyEstrecho && (
-                    <text x={W - PD} y={yDe(ref.media) - 6} textAnchor="end" fontSize={FS} fontWeight={700} fill={tinta(0.75)}>
-                      media de los otros {ref.n}: {num(ref.media, m.dec)}
-                    </text>
-                  )}
+                  <line x1={PI} x2={W - PD} y1={yDe(ref.media)} y2={yDe(ref.media)} stroke={tinta(0.55)} strokeDasharray="6 5" strokeWidth={1.5}>
+                    <title>{`Media de los otros ${ref.n}: ${num(ref.media, m.dec)}`}</title>
+                  </line>
                 </g>
               )}
               {tramos.map((t, i) => (
@@ -695,17 +689,17 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
               </div>
             )}
           </div>
-          {/* Sólo la leyenda de los puntos (el máximo y el mínimo ya van rotulados); en el móvil estrecho, también la media y lo normal (no se pintan sobre los puntos). */}
+          {/* La leyenda de los puntos (el máximo y el mínimo ya van rotulados), la media y lo normal (no se pintan sobre los puntos). */}
           <LeyendaPuntos>
             {cortos.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2 w-2 rotate-45" style={{ background: tinta(0.8) }} /> Descanso corto
               </span>
             )}
-            {ref && muyEstrecho && (
+            {ref && (
               <>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media {num(ref.media, m.dec)}
+                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media de los otros {ref.n}: {num(ref.media, m.dec)}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: tinta(0.12) }} /> Lo normal {rango(m, ref.p25, ref.p75)}
@@ -935,8 +929,8 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
         </>
       ) : (
         <div className="relative mt-3">
-          {/* Con altura tope, la cabecera queda fija al bajar dentro de la tabla. */}
-          <div ref={caja} onScroll={(e) => mideScroll(e.currentTarget, setScroll)} className="max-h-[70vh] overflow-auto rounded-xl border border-white/10">
+          {/* Con altura tope, la cabecera queda fija al bajar dentro de la tabla. Tercera vuelta visual (16/12/2026): tope más bajo (con 15 filas la tabla no llegaba al 70 % de la pantalla y la cabecera nunca se fijaba) y la referencia pegada al pie. */}
+          <div ref={caja} onScroll={(e) => mideScroll(e.currentTarget, setScroll)} className="max-h-[min(70vh,26rem)] overflow-auto rounded-xl border border-white/10">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
                 <tr className="text-left align-bottom text-white/60">
@@ -1005,19 +999,19 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
               </tbody>
               <tfoot>
                 <tr className="font-semibold text-white">
-                  <td className="sticky left-0 z-10 border-t border-white/15 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined} title="La media de los otros partidos, sin el abierto">
+                  <td className="sticky bottom-0 left-0 z-30 border-t border-white/15 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined} title="La media de los otros partidos, sin el abierto">
                     <span className="block whitespace-nowrap">Referencia del abierto</span>
                   </td>
-                  <td className="border-t border-white/15 px-2 py-2" />
+                  <td className="sticky bottom-0 z-20 border-t border-white/15 bg-[#121820] px-2 py-2" />
                   {columnas.map((m) => {
                     const r = refDe(m, abierto);
                     return (
-                      <td key={m.k} className="whitespace-nowrap border-t border-white/15 px-2 py-2 text-right font-mono tabular-nums" title={r ? `${textoRefEquipo(r)}: de ${fmt(r.min, m.dec)} a ${fmt(r.max, m.dec)} · n = ${r.n}` : undefined}>
+                      <td key={m.k} className="sticky bottom-0 z-20 whitespace-nowrap border-t border-white/15 bg-[#121820] px-2 py-2 text-right font-mono tabular-nums" title={r ? `${textoRefEquipo(r)}: de ${fmt(r.min, m.dec)} a ${fmt(r.max, m.dec)} · n = ${r.n}` : undefined}>
                         {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, r?.media ?? null)}
                       </td>
                     );
                   })}
-                  <td className="border-t border-white/15 px-2 py-2" />
+                  <td className="sticky bottom-0 z-20 border-t border-white/15 bg-[#121820] px-2 py-2" />
                 </tr>
               </tfoot>
             </table>
@@ -1138,12 +1132,8 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
   })();
   /* El titular en una línea (rediseño visual): «Más descanso, más caída final». */
   const corta = r == null || pend == null || n < 3 ? null : Math.abs(r) < R_RELACION ? "Sin relación clara con la caída final" : `${eje === "descanso" ? "Más descanso" : "Más carga antes"}, ${pend > 0 ? "menos" : "más"} caída final`;
-  /* Con los días: descanso corto frente al resto, si hay de los dos. */
-  const cortos = eje === "descanso" ? pts.filter((q) => q.a < DESCANSO_CORTO) : [];
-  const largos = eje === "descanso" ? pts.filter((q) => q.a >= DESCANSO_CORTO) : [];
+  /* Tercera vuelta visual (16/12/2026): fuera el corte de «descanso corto» (menos de DESCANSO_CORTO días) en este bloque: una sola frontera, la del titular. El rombo de descanso corto sigue en «La temporada». */
   const med = (xs: { b: number }[]) => xs.reduce((s, q) => s + q.b, 0) / xs.length;
-  /* Rival corto para el rótulo directo de los puntos clave. */
-  const rivalCorto = (t: string) => (t.length > 13 ? `${t.slice(0, 12)}…` : t);
   /*
   | LA LECTURA EN % (segunda vuelta visual, 16/12/2026, jueces: «el −0,72 es un
   | coeficiente que un entrenador no sabe leer»): de los MISMOS puntos, los de más
@@ -1169,6 +1159,61 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
   const etqAlto = lectura ? `${vX(lectura.hi)}${uX} o más` : "";
   const etqBajo = lectura ? (lectura.dos ? `menos de ${vX(lectura.lo)}` : `${vX(lectura.lo)} o menos`) : "";
   const pocos = lectura ? Math.min(lectura.alto.length, lectura.bajo.length) < MIN_GRUPO : false;
+  /*
+  | UNA SOLA FRONTERA (tercera vuelta visual, 16/12/2026, jueces: «la línea de
+  | descanso corto en ~4,5 días no cuadra con "7 o más / 6 o menos"»): la raya
+  | vertical va en el MISMO corte que el titular, entre el último del grupo de menos
+  | y el primero del de más. Si entre los dos tercios quedan partidos (no entran en
+  | ninguna de las dos cifras), esa franja se sombrea sin raya.
+  */
+  const frontera = (() => {
+    if (!lectura || !lectura.bajo.length || !lectura.alto.length) return null;
+    const maxBajo = Math.max(...lectura.bajo.map((q) => q.a));
+    const minAlto = Math.min(...lectura.alto.map((q) => q.a));
+    const medio = pts.filter((q) => q.a > maxBajo && q.a < minAlto).map((q) => q.a);
+    if (!medio.length) return { x0: (maxBajo + minAlto) / 2, x1: null as number | null };
+    return { x0: (maxBajo + Math.min(...medio)) / 2, x1: (Math.max(...medio) + minAlto) / 2 };
+  })();
+  /*
+  | LOS RÓTULOS DE LOS EXTREMOS (tercera vuelta visual): el abierto, el que más se
+  | cayó y el que mejor aguantó, siempre, con el rival en corto («Majadahonda», no
+  | «Rayo Majadah…»; en el móvil sin rival). Cada rótulo se mide (aprox.), se
+  | mete dentro del lienzo y, si pisa a otro ya puesto, cambia de lado o se aparta.
+  */
+  const rotulos = (() => {
+    const fuera = new Map<string, { x: number; y: number; t: string }>();
+    const puestos: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    /* Los rótulos de la frontera (arriba), ya puestos: los de los puntos no los pisan. */
+    if (frontera) {
+      const wB = (etqBajo.length + 2) * (FS - 1) * 0.6;
+      const wA = (etqAlto.length + 2) * (FS - 1) * 0.6;
+      const xb = xDe(frontera.x0) - 5;
+      const xa = xDe(frontera.x1 ?? frontera.x0) + 5;
+      puestos.push({ x0: xb - wB, x1: xb, y0: PA, y1: PA + 13 }, { x0: xa, x1: xa + wA, y0: PA, y1: PA + 13 });
+    }
+    const orden = [...sitio].sort((u, v) => {
+      const p = (s: (typeof sitio)[number]) => (s.q.x.f.partido === abierto ? 0 : s.q === peor ? 1 : s.q === mejor ? 2 : 3);
+      return p(u) - p(v);
+    });
+    for (const { q, cx, cy } of orden) {
+      const esAb = q.x.f.partido === abierto;
+      const extremo = esAb || q === peor || q === mejor;
+      const señalado = sobre === q.x.f.partido;
+      if (!extremo && !señalado) continue;
+      const t = `J${q.x.f.jornada}${!estrecho || (señalado && !extremo) ? ` ${equipoCorto(q.x.f.rival)}` : ""} ${conU(my, q.b)}`;
+      const w = t.length * FS * 0.62;
+      const x = Math.max(2, Math.min(W - 2 - w, cx - w / 2));
+      const arriba = cy - R - 7;
+      const abajo = cy + R + 16;
+      const prefiere = q === mejor && !esAb ? [abajo, arriba] : [arriba, abajo];
+      const candidatos = [...prefiere, prefiere[0] - 16, prefiere[1] + 16, prefiere[0] - 32, prefiere[1] + 32].map((y) => Math.max(PA + FS - 4, Math.min(H - PB - 4, y)));
+      const choca = (y: number) => puestos.some((b) => x < b.x1 + 4 && x + w > b.x0 - 4 && y - FS < b.y1 && y + 3 > b.y0);
+      const y = candidatos.find((c) => !choca(c)) ?? candidatos[0];
+      puestos.push({ x0: x, x1: x + w, y0: y - FS, y1: y + 3 });
+      fuera.set(q.x.f.partido, { x, y, t });
+    }
+    return fuera;
+  })();
   const textoLectura = lectura
     ? `Con ${etqAlto}${eje === "descanso" ? "" : " de carga alta en el anterior"}, la caída final es de ${conU(my, med(lectura.alto))} de media (${lectura.alto.length} ${lectura.alto.length === 1 ? "partido" : "partidos"}); con ${etqBajo}, de ${conU(my, med(lectura.bajo))} (${lectura.bajo.length})${pocos || tendencia ? ": tendencia" : ""}.`
     : null;
@@ -1213,10 +1258,8 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
           <span className="mt-1.5 block">
             Cada punto, un partido, del color de su resultado. A lo ancho, {ej.frase}; a lo alto, la caída del equipo en los últimos 15′ frente a los primeros 15′ (m/min; por debajo de 0, se cae). La raya discontinua, la tendencia de los puntos (la recta que mejor se ajusta). Siempre rotulados el abierto, el que más se cayó y el que mejor aguantó; el rival de los demás, al pasar el ratón o al tocar el punto (en el móvil).
           </span>
-          {cortos.length >= MIN_GRUPO && largos.length >= MIN_GRUPO && (
-            <span className="mt-1.5 block">
-              Con menos de {DESCANSO_CORTO} días, la caída media fue {conU(my, med(cortos))} ({cortos.length} {cortos.length === 1 ? "partido" : "partidos"}: {cortos.map((q) => `J${q.x.f.jornada}`).join(", ")}); con {DESCANSO_CORTO} o más, {conU(my, med(largos))} ({largos.length}).
-            </span>
+          {frontera && (
+            <span className="mt-1.5 block">La raya vertical del gráfico, el mismo corte que las dos cifras grandes{frontera.x1 != null ? "; la franja sombreada, los partidos de en medio, que no entran en ninguna" : ""}.</span>
           )}
           {sinAnterior.length + sinCaida.length > 0 && (
             <span className="mt-1.5 block">
@@ -1250,11 +1293,19 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
               <text x={(PI + W - PD) / 2} y={H - 8} textAnchor="middle" fontSize={FS} fill={tinta(0.7)}>
                 {eje === "descanso" ? "días desde el partido anterior" : "carga alta del anterior (m/min)"}
               </text>
-              {eje === "descanso" && DESCANSO_CORTO > aLo && DESCANSO_CORTO < aHi && (
+              {frontera && lectura && (
                 <g>
-                  <line x1={xDe(DESCANSO_CORTO - 0.5)} x2={xDe(DESCANSO_CORTO - 0.5)} y1={PA} y2={H - PB} stroke={tinta(0.25)} strokeDasharray="2 4" />
-                  <text x={xDe(DESCANSO_CORTO - 0.5) - 4} y={PA + 10} textAnchor="end" fontSize={FS - 1} fill={tinta(0.55)}>
-                    descanso corto
+                  <title>{`El corte del titular: ${etqBajo} a la izquierda, ${etqAlto} a la derecha${frontera.x1 != null ? "; los de en medio no entran en ninguna de las dos cifras" : ""}`}</title>
+                  {frontera.x1 != null ? (
+                    <rect x={xDe(frontera.x0)} width={Math.max(1, xDe(frontera.x1) - xDe(frontera.x0))} y={PA} height={H - PB - PA} fill={tinta(0.05)} />
+                  ) : (
+                    <line x1={xDe(frontera.x0)} x2={xDe(frontera.x0)} y1={PA} y2={H - PB} stroke={tinta(0.35)} strokeDasharray="3 4" strokeWidth={1.25} />
+                  )}
+                  <text x={xDe(frontera.x0) - 5} y={PA + 10} textAnchor="end" fontSize={FS - 1} fill={tinta(0.6)}>
+                    ‹ {etqBajo}
+                  </text>
+                  <text x={xDe(frontera.x1 ?? frontera.x0) + 5} y={PA + 10} textAnchor="start" fontSize={FS - 1} fill={tinta(0.6)}>
+                    {etqAlto} ›
                   </text>
                 </g>
               )}
@@ -1267,10 +1318,8 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
                 const esAb = q.x.f.partido === abierto;
                 /* Rótulo directo en los puntos clave: el abierto, el que más se cayó y (en escritorio) el que mejor aguantó. */
                 /* Segunda vuelta (jueces): los tres extremos siempre rotulados, también en el móvil (allí sin el rival, que va al tocar). */
-                const extremo = esAb || q === peor || q === mejor;
                 const señalado = sobre === q.x.f.partido;
-                const rotula = extremo || señalado;
-                const borde = cx > W - PD - 60 ? "end" : cx < PI + 60 ? "start" : "middle";
+                const rot = rotulos.get(q.x.f.partido);
                 const id = q.x.f.partido;
                 return (
                   <g
@@ -1285,10 +1334,9 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
                     {esAb && <circle cx={cx} cy={cy} r={R + 5} fill="none" stroke={ORO} strokeWidth={3} />}
                     {señalado && !esAb && <circle cx={cx} cy={cy} r={R + 4} fill="none" stroke={tinta(0.8)} strokeWidth={2} />}
                     <circle cx={cx} cy={cy} r={R} fill={q.x.res ? COLOR_RES[q.x.res] : tinta(0.6)} stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={2} />
-                    {rotula && (
-                      <text x={borde === "end" ? cx + R : borde === "start" ? cx - R : cx} y={q === mejor && !esAb ? cy + R + 16 : cy - R - 7} textAnchor={borde} fontSize={FS} fontWeight={800} fill={tinta(0.9)}>
-                        J{q.x.f.jornada}
-                        {!estrecho || (señalado && !extremo) ? ` ${rivalCorto(q.x.f.rival)}` : ""} {conU(my, q.b)}
+                    {rot && (
+                      <text x={rot.x} y={rot.y} textAnchor="start" fontSize={FS} fontWeight={800} fill={tinta(0.9)} paintOrder="stroke" stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={3} strokeLinejoin="round">
+                        {rot.t}
                       </text>
                     )}
                   </g>
@@ -1340,6 +1388,9 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
   const sel = cara.map((id) => partidos.find((x) => x.f.partido === id)).filter((x): x is Partido => Boolean(x));
   const [grupo, setGrupo] = useState<Grupo | "Todo">("Todo");
   const [todas, setTodas] = useState(false);
+  /* Tercera vuelta visual (16/12/2026, jueces: «la zona más densa de la página»): plegado por defecto, con una línea de resumen (las jornadas elegidas); con menos de dos elegidas, abierto para elegir. */
+  const [despliega, setDespliega] = useState(false);
+  const abierto = despliega || sel.length < 2;
   const todasFilas = CARA_METRICAS.map(met).filter((m) => sel.some((x) => m.val(x) != null));
   /* Lo que más los separa: la métrica (de ritmo, juego o presión) con más distancia relativa entre el mayor y el menor. */
   const separa = (() => {
@@ -1394,7 +1445,30 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
         </>
       }
     >
-      {/* Los partidos: una fila que se desliza con fundido en el borde (segunda vuelta visual: se cortaban sin aviso), con el color de cada uno. */}
+      {!abierto ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+          {sel.map((x, i) => (
+            <span key={x.f.partido} className="inline-flex min-w-0 items-center gap-1.5 text-xs text-white/80" title={etiqueta(x.f)}>
+              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SERIE[i] }} aria-hidden />
+              <span className="font-mono">J{x.f.jornada ?? "?"}</span>
+              <span className="truncate">{equipoCorto(x.f.rival)}</span>
+              {x.res ? <span className="font-mono text-white/55">{marcador(x.f)}</span> : null}
+            </span>
+          ))}
+          <button type="button" onClick={() => setDespliega(true)} aria-expanded={false} className="ml-auto inline-flex min-h-[32px] items-center rounded-[10px] border border-white/10 px-3 text-[11px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white">
+            Ver todas ▾
+          </button>
+        </div>
+      ) : (
+      <>
+      {sel.length >= 2 && (
+        <div className="mb-2 flex justify-end">
+          <button type="button" onClick={() => setDespliega(false)} aria-expanded className="inline-flex min-h-[30px] items-center rounded-[10px] border border-white/10 px-2.5 text-[11px] font-semibold text-white/70 hover:text-white">
+            Plegar ▴
+          </button>
+        </div>
+      )}
+      {/* Los partidos: una fila que se desliza con fundido en el borde (segunda vuelta visual: se cortaban sin aviso), con el color de cada uno; tercera vuelta: el rival en corto («Murcia», no «Real Murc…»), el nombre entero al pasar. */}
       <FilaConFundido etiqueta="Partidos del cara a cara">
         {partidos.map((x) => {
           const i = cara.indexOf(x.f.partido);
@@ -1409,7 +1483,7 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
               className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-2 text-[11px] ${on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/50 hover:text-white"}`}
             >
               {on && <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SERIE[i] }} />}
-              <span className="font-mono">J{x.f.jornada ?? "?"}</span> {x.f.rival}
+              <span className="font-mono">J{x.f.jornada ?? "?"}</span> {equipoCorto(x.f.rival)}
             </button>
           );
         })}
@@ -1522,6 +1596,8 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
             </div>
           </div>
         </>
+      )}
+      </>
       )}
     </Bloque>
   );

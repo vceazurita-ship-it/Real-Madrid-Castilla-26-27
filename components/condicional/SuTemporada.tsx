@@ -80,7 +80,8 @@ export function SuTemporada({ j, todos, partido }: { j: JugadorResumen; todos: F
         </>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {/* 16/12/2026 (3.ª vuelta, análisis: «en el móvil, a 2 columnas y no una columna larga»). */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3">
         {METS.map((m) => {
           const vals = serie.map((x) => m.v(x.j));
           const max = Math.max(1e-9, ...vals.map((v) => v ?? 0));
@@ -88,32 +89,33 @@ export function SuTemporada({ j, todos, partido }: { j: JugadorResumen; todos: F
           const hoy = m.v(j);
           const d = pctDe(hoy, r);
           return (
-            <div key={m.k} className="rounded-xl border border-white/10 bg-white/[0.02] p-3" title={r ? `raya: su media, ${fmt(r.media, m.d)} (${textoRefJugador(r)})` : m.k === "min" ? `${serie.filter((x) => x.j.min >= MIN_REF_JUGADOR).length} de ${serie.length} partidos con ${MIN_REF_JUGADOR}′ o más` : "sin partidos suyos de 45′ o más para comparar"}>
-              <p className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{m.t}</p>
+            <div key={m.k} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-2 sm:p-3" title={r ? `raya: su media, ${fmt(r.media, m.d)} (${textoRefJugador(r)})` : m.k === "min" ? `${serie.filter((x) => x.j.min >= MIN_REF_JUGADOR).length} de ${serie.length} partidos con ${MIN_REF_JUGADOR}′ o más` : "sin partidos suyos de 45′ o más para comparar"}>
+              <p className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-white/50 sm:tracking-[0.2em]" title={m.t}>{m.t}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-mono text-3xl font-bold leading-none tracking-tight text-white tabular-nums">
+                <span className="font-mono text-2xl font-bold leading-none tracking-tight text-white tabular-nums sm:text-3xl">
                   {fmt(hoy, m.d)}
                   {/* 16/12/2026 (2.ª vuelta, fútbol: «el punto suelto tras 99»): el ′ de los minutos, pegado y del mismo tamaño. */}
                   {m.u === "′" ? "′" : m.u ? <span className="ml-1 text-xs font-normal text-white/50">{m.u}</span> : null}
                 </span>
                 {d != null ? <Delta pct={d} /> : null}
               </p>
-              <div className="relative mt-2 flex h-16 items-end gap-[3px]">
+              <div className="relative mt-2 flex h-16 items-end gap-px sm:gap-[3px]">
                 {r ? <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-white/40" style={{ bottom: `${(r.media / max) * 100}%` }} /> : null}
                 {serie.map((x, i) => {
                   const v = vals[i];
                   const esta = x.fila.partido === partido;
                   const corto = x.j.min < MIN_REF_JUGADOR;
                   return (
-                    <span key={x.fila.partido} className="relative flex h-full min-w-[8px] flex-1 items-end" title={`${nombreJ(x.fila)} · ${x.fila.rival}: ${fmt(v, m.d)}${m.u ? ` ${m.u}` : ""} en ${fmt(x.j.min)}′${corto ? " (menos de 45′: no entra en su media)" : ""}`}>
+                    <span key={x.fila.partido} className="relative flex h-full min-w-[4px] flex-1 items-end sm:min-w-[8px]" title={`${nombreJ(x.fila)} · ${x.fila.rival}: ${fmt(v, m.d)}${m.u ? ` ${m.u}` : ""} en ${fmt(x.j.min)}′${corto ? " (menos de 45′: no entra en su media)" : ""}`}>
                       <span className="w-full rounded-t-sm" style={{ height: `${v == null ? 0 : (v / max) * 100}%`, background: esta ? ORO : corto ? "rgb(var(--rmcf-ink-rgb) / 0.1)" : "rgb(var(--rmcf-ink-rgb) / 0.3)" }} />
                     </span>
                   );
                 })}
               </div>
-              <div className="mt-0.5 flex gap-[3px]" aria-hidden>
-                {serie.map((x) => (
-                  <span key={x.fila.partido} className={`min-w-[8px] flex-1 truncate text-center text-[9px] tabular-nums ${x.fila.partido === partido ? "font-semibold text-[#C8A96B]" : "text-white/40"}`}>
+              {/* En el móvil, sólo la primera, la abierta y la última jornada (las demás no caben). */}
+              <div className="mt-0.5 flex gap-px sm:gap-[3px]" aria-hidden>
+                {serie.map((x, i) => (
+                  <span key={x.fila.partido} className={`min-w-[4px] flex-1 overflow-visible whitespace-nowrap text-center text-[9px] tabular-nums sm:min-w-[8px] sm:truncate ${x.fila.partido === partido ? "font-semibold text-[#C8A96B]" : `text-white/40 ${i && i < serie.length - 1 ? "max-sm:invisible" : ""}`}`}>
                     {x.fila.jornada ?? "·"}
                   </span>
                 ))}

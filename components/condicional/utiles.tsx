@@ -121,14 +121,14 @@ export function IndiceFijo({ secciones }: { secciones: [string, string][] }) {
     <PistaMas />
     <nav
       aria-label="En esta vista"
-      className="flex gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 pr-8 text-xs backdrop-blur scrollbar-none sm:px-6 lg:px-10"
+      className="flex snap-x snap-mandatory scroll-px-4 gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 pr-10 text-xs backdrop-blur scrollbar-none sm:snap-none sm:px-6 lg:px-10"
     >
       {secciones.map(([id, t]) => (
         <a
           key={id}
           href={`#${id}`}
           aria-current={activa === id ? "location" : undefined}
-          className={`inline-flex min-h-[32px] shrink-0 items-center rounded-full border px-2.5 transition ${activa === id ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/65 hover:border-white/25 hover:text-white"}`}
+          className={`inline-flex min-h-[32px] shrink-0 snap-start items-center rounded-full border px-2.5 transition ${activa === id ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/65 hover:border-white/25 hover:text-white"}`}
         >
           {t}
         </a>

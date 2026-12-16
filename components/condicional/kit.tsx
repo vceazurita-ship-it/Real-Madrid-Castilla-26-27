@@ -136,9 +136,11 @@ export function Micro({ serie, media, alto = 30, ancho = 120, etiqueta }: { seri
   const y = (v: number) => alto - ((v - min) / span) * (alto - 2);
   return (
     <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} className="block max-w-full" role="img" aria-label={etiqueta ?? "La temporada, partido a partido"}>
+      {/* 16/12/2026 (3.ª vuelta, análisis: «en “Sin vs con” las barras negativas no se entienden»): con valores negativos, cada barra sale de la raya del cero (hacia abajo, las negativas). */}
+      {min < 0 && <line x1={0} x2={ancho} y1={y(0)} y2={y(0)} stroke={tinta(0.35)} strokeWidth={1} />}
       {serie.map((s, i) =>
         s.v == null ? null : (
-          <rect key={i} x={i * w + 1} y={y(s.v)} width={Math.max(1.5, w - 2)} height={alto - y(s.v)} rx={1} fill={s.color ?? (s.actual ? ORO_CP : tinta(0.22))}>
+          <rect key={i} x={i * w + 1} y={min < 0 ? Math.min(y(s.v), y(0)) : y(s.v)} width={Math.max(1.5, w - 2)} height={min < 0 ? Math.max(1, Math.abs(y(0) - y(s.v))) : alto - y(s.v)} rx={1} fill={s.color ?? (s.actual ? ORO_CP : tinta(0.22))}>
             {s.titulo && <title>{s.titulo}</title>}
           </rect>
         ),

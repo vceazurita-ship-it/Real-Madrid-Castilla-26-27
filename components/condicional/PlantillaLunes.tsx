@@ -135,6 +135,11 @@ export function decisionCorta(f: FilaLunes) {
   if (d.estado === "falta") return "MD+2 con AI";
   return "MD+2 normal";
 }
+/** La decisión en una palabra, para las fichas en el móvil (16/12/2026, 3.ª vuelta, marketing: «“MD+2 nor…”, “Comp. −59…” se cortan»). Lo que toca en MD+2; el compensatorio, en MD+1. */
+export function decisionMinima(f: FilaLunes) {
+  const e = f.d.estado;
+  return e === "compensa" ? "Comp." : e === "sobre" ? "Sin AI" : e === "falta" ? "Con AI" : "Normal";
+}
 /** La decisión entera, para el tooltip de la pastilla. */
 function decisionLarga(f: FilaLunes) {
   const { d, falta } = f;
@@ -198,7 +203,7 @@ export function PlantillaLunes({ filas, abre, hsrEquipo }: { filas: FilaLunes[];
           <span className="mt-1.5 block">
             Mapa: cada punto, un jugador con {MIN_REF_JUGADOR}′ o más; metros (→) y HSR (↑) en % de su media (sus otros partidos de {MIN_REF_JUGADOR}′ o más con GPS). La caja, su nivel ({SEMAFORO.bajo}-{SEMAFORO.alto} % en los dos). Más no es mejor ni peor: dice cuánta carga lleva a la semana.
           </span>
-          <span className="mt-1.5 block">Fichas: el aro, del color de su semáforo, con la mayor de sus dos cifras (metros u HSR en % de su media; con menos de {MIN_REF_JUGADOR}′, sus minutos); debajo, lo que toca. Las entradas cortas, juntas en una ficha.</span>
+          <span className="mt-1.5 block">Fichas: el aro, del color de su semáforo, con la mayor de sus dos cifras (metros u HSR en % de su media; con menos de {MIN_REF_JUGADOR}′, sus minutos); debajo, lo que toca (en el móvil, en corto: «Sin AI», «Con AI» o «Normal» es MD+2; «Comp.», MD+1 compensatorio; AI = alta intensidad). Las entradas cortas, juntas en una ficha.</span>
           <span className="mt-1.5 block">Tabla («Ver tabla»): cada celda, en % de su media (al pasar, la cifra y la base); «Últ. 3», el HSR de sus 3 últimos partidos frente a 3 veces su media. Con menos de {MIN_REF_JUGADOR}′ no hay % (la celda va en gris; la cifra, al pasar) y las entradas cortas comparten la decisión.</span>
           <span className="mt-1.5 block">
             <b className="text-white">La regla:</b> {REGLA_LUNES} Compensatorio: lo que le falta de HSR, sprints y aceleraciones + frenadas frente a la mediana de los de su línea con el partido entero ({MIN_ENTERO}′ o más): la de este partido si jugaron entero {MIN_COMPENSA_LINEA} o más de su línea; si no, la de su línea en la temporada. Con menos de {MIN_COMPENSA_N} en la base, tendencia. Sólo partidos: el entrenamiento de la semana no está aquí.
@@ -334,7 +339,10 @@ function FichasLunes({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, 
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="truncate text-[13px] font-semibold text-white">{nc.get(f.j.nombre) ?? f.j.nombre}</span>
                 <span className="min-w-0">
-                  <Pastilla color={COLOR_ESTADO[f.d.estado]}>{decisionCorta(f)}</Pastilla>
+                  <Pastilla color={COLOR_ESTADO[f.d.estado]}>
+                    <span className="sm:hidden">{decisionMinima(f)}</span>
+                    <span className="hidden sm:inline">{decisionCorta(f)}</span>
+                  </Pastilla>
                 </span>
               </span>
             </button>

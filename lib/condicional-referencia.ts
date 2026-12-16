@@ -209,20 +209,36 @@ export const textoRefPuesto = (r: RefPuesto | null, linea: string) => (r ? `fren
 */
 export const MIN_TRAMO_CAIDA = 10;
 export const CAIDA_PCT = 10;
-export type Caida = { id: string; nombre: string; primero: number; ultimo: number; pct: number; seCae: boolean };
-export function quienSeCae(jugadores: JugadorResumen[]): { medidos: Caida[]; caen: Caida[]; texto: string } {
+/*
+| LA BASE, DICHA COMO ES (16/12/2026, 3.ª vuelta, fútbol: «Ciria (86′, 84 %) y Martín
+| (86′, 82 %) caen más de un 10 % y no cuentan»). El GPS les da 7,8′ del 75-90′+ (no
+| 11′: el descuento cuenta minutos con señal), por debajo de MIN_TRAMO_CAIDA. Bajar el
+| umbral a su medida sería hacerlo a la carta: se queda en 10′ y se dice la base real.
+|   · `base`: «que jugaron el partido entero» si todos los medidos tienen MIN_ENTERO′
+|     o más; si no, «con 10′+ en el primer y el último cuarto».
+|   · `fuera`: los que estuvieron en los dos cuartos pero con menos de 10′ en uno
+|     (salieron o entraron en él), con su % para la tabla (◆, «no cuenta»).
+| `texto` y `medidos` siguen con el mismo nombre (los usan Post y Partidos).
+*/
+export type Caida = { id: string; nombre: string; min: number; primero: number; ultimo: number; pct: number; seCae: boolean };
+export function quienSeCae(jugadores: JugadorResumen[]): { medidos: Caida[]; caen: Caida[]; fuera: Caida[]; base: string; texto: string } {
   const medidos: Caida[] = [];
+  const fuera: Caida[] = [];
   for (const j of jugadores) {
     const a = j.tramos?.[0];
     const b = j.tramos?.[5];
-    if (!a || !b || a.min < MIN_TRAMO_CAIDA || b.min < MIN_TRAMO_CAIDA || !a.mMin) continue;
+    if (!a || !b || !a.mMin) continue;
     const pct = ((b.mMin - a.mMin) / a.mMin) * 100;
-    medidos.push({ id: j.id, nombre: j.nombre, primero: a.mMin, ultimo: b.mMin, pct, seCae: pct <= -CAIDA_PCT });
+    const c = { id: j.id, nombre: j.nombre, min: j.min, primero: a.mMin, ultimo: b.mMin, pct, seCae: pct <= -CAIDA_PCT };
+    if (a.min < MIN_TRAMO_CAIDA || b.min < MIN_TRAMO_CAIDA) fuera.push({ ...c, seCae: false });
+    else medidos.push(c);
   }
   medidos.sort((x, y) => x.pct - y.pct);
+  fuera.sort((x, y) => x.pct - y.pct);
   const caen = medidos.filter((x) => x.seCae);
-  const texto = medidos.length ? `${caen.length} de ${medidos.length} bajan un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+)` : "";
-  return { medidos, caen, texto };
+  const base = medidos.length && medidos.every((x) => x.min >= MIN_ENTERO) ? "que jugaron el partido entero" : `con ${MIN_TRAMO_CAIDA}′ o más en el primer y el último cuarto`;
+  const texto = medidos.length ? `${caen.length} de los ${medidos.length} ${base} bajan un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+)` : "";
+  return { medidos, caen, fuera, base, texto };
 }
 
 /*

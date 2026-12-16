@@ -93,6 +93,20 @@ const EXITO_ES: Record<Familia, string> = {
   repliegues: "acaba por detrás del balón",
   area: "le buscan o recibe",
 };
+/* La cabecera corta de la columna del % en «Los mejores» (3.ª vuelta, 16/12/2026). */
+const EXITO_CORTO: Record<Familia, string> = {
+  rupturas: "con pase",
+  desmarques: "con pase",
+  conducciones: "área/remate",
+  presion: "presiona",
+  repliegues: "por detrás",
+  area: "con pase",
+};
+/* Un solo corte de tendencia en «Los mejores»: menos de 15 intentos, punto gris. */
+const TEND_MEJORES = 15;
+/* Las columnas de «Los mejores»: #, barra, %, (coste), cuántas, ▶. Coste y cuántas, del mismo ancho. */
+const GRID_SIN = "grid-cols-[18px_minmax(0,1fr)_64px_68px_28px]";
+const GRID_COSTE = "grid-cols-[18px_minmax(0,1fr)_64px_68px_28px] sm:grid-cols-[18px_minmax(0,1fr)_64px_68px_68px_28px]";
 
 /*
 | QUIÉN HACE MÁS, CON SUS EMPATES (11/12/2026, jueces: «el titular elige a Ciria
@@ -389,23 +403,31 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
                   ) : undefined
                 }
               >
-                <Cuando lista={visibles} colorDe={colorDeCuando} sel={selEf} elige={setSel} setEncima={setEncima} corto={corto} />
-                {/* La leyenda corta de las franjas y del eje (jueces: «las franjas no se explican en pantalla; ¿por qué empieza en 20?»). */}
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
+                {/*
+                | 3.ª vuelta (16/12/2026, jueces: «las etiquetas de franja son lo único que se
+                | lee»): la leyenda en una línea ENCIMA del gráfico, qué es el número que
+                | corona cada columna, el fondo y el punto (mismo color), y la franja en oro.
+                */}
+                <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/65">
                   <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-4 rounded-sm bg-white/10" /> franja = acciones en ese cuarto de hora
+                    <span className="font-mono font-bold tabular-nums text-white">10</span> = acciones en el cuarto de hora
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-4 rounded-sm bg-white/10" />
+                    <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: tinta(0.55) }} /> fondo = cuántas · punto = cada una, a su punta (km/h)
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span aria-hidden className="h-3 w-4 rounded-sm" style={{ background: `${ORO}33`, boxShadow: `inset 0 0 0 1px ${ORO}` }} /> la franja con más
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    eje: km/h desde 19,8
-                    <InfoTip etiqueta="Por qué el eje empieza en 19,8 km/h" lado="arriba">
+                    eje desde 19,8
+                    <InfoTip etiqueta="Por qué el eje empieza en 19,8 km/h" lado="abajo">
                       Sólo cuentan las carreras de 1 s o más a más de 19,8 km/h (alta intensidad, GPS): por debajo de esa velocidad no hay ninguna acción que pintar.
                     </InfoTip>
                   </span>
                 </div>
-                <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo={false} />
+                <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo={false} clase="mb-2 mt-0" prefijo="color del fondo y del punto:" />
+                <Cuando lista={visibles} colorDe={colorDeCuando} sel={selEf} elige={setSel} setEncima={setEncima} corto={corto} />
               </Bloque>
             </div>
           );
@@ -1043,11 +1065,12 @@ function CampoAcciones({ lista, colorDe, sel, encima, elige, setEncima, clave }:
   );
 }
 
-function Leyenda({ prefs, fam, lista, corto, enCampo }: { prefs: Prefs; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; enCampo: boolean }) {
+function Leyenda({ prefs, fam, lista, corto, enCampo, clase = "mt-3", prefijo }: { prefs: Prefs; fam: (typeof FAMILIAS)[number]; lista: Accion[]; corto: (j: number) => string; enCampo: boolean; clase?: string; prefijo?: string }) {
   /* Con «color: jugador», quién es cada color (sólo los que salen). */
   const jugadores = prefs.color === "jugador" ? [...new Set(lista.map((a) => a.j))].sort((a, b) => a - b) : [];
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/60">
+    <div className={`${clase} flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/60`}>
+      {prefijo ? <span className="text-[11px] text-white/55">{prefijo}</span> : null}
       {prefs.color === "velocidad" && (
         <span className="inline-flex items-center gap-2">
           19,8
@@ -1463,6 +1486,7 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
 
   const dorsalDe = (id: string) => p.jugadores.find((j) => j.playerId === id)?.dorsal ?? null;
   const pctOk = (f: Fila) => (f.ok != null && f.base ? Math.round(((presion ? f.n : f.ok) / f.base) * 100) : null);
+  const conCoste = fam.k === "rupturas" && !temporada && orden.some((f) => f.coste);
   return (
     /*
     | Rediseño visual (16/12/2026, jueces: «barras anchas con dorsal y nombre, chip de
@@ -1485,7 +1509,7 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
               En la temporada no sale {quitadas.map((m) => `«${m.label}»`).join(" ni ")}: {pide.vmax === null && quitadas.some((m) => m.key === "vmax") ? "los metros en 3 s no se guardan por partido" : "algún partido se procesó antes de guardarlo y falta reprocesarlo"}.
             </span>
           )}
-          <span className="mt-1.5 block">La barra (oro), la medida elegida; la cifra con punto verde, su % de éxito; con menos de 10 acciones, punto gris y «tendencia».</span>
+          <span className="mt-1.5 block">La barra (oro), la medida elegida; la columna del %, su % de éxito: punto verde con {TEND_MEJORES} intentos o más, punto gris (tendencia) con menos, el mismo corte para todos.</span>
           <span className="mt-1.5 block text-white/60">El nombre, a su ficha individual; la barra o la cifra, a su GPS aquí; ▶, sus acciones en el mapa con su vídeo.</span>
         </>
       }
@@ -1514,11 +1538,27 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
           <Pastilla color={ESTADO.alto}>Tendencia: {lista.length} acciones</Pastilla>
         </div>
       ) : null}
-      {orden.length > 0 && fam.k === "rupturas" && !temporada && (
-        <div className="mb-1 hidden grid-cols-[18px_minmax(0,1fr)_64px_72px_28px] gap-x-2 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/40 sm:grid">
+      {/*
+      | 3.ª vuelta (16/12/2026, jueces: «un solo criterio de tendencia; la pastilla no
+      | se monta sobre el nombre; cabecera del %, también en el móvil; coste y cuántas
+      | del mismo ancho»). El % va en su columna con su cabecera; con menos de 15
+      | intentos, punto gris (la explicación, en el ⓘ de la cabecera y en el title).
+      */}
+      {orden.length > 0 && (
+        <div className={`mb-1 grid items-end gap-x-2 px-1 font-mono text-[10px] uppercase tracking-[0.12em] text-white/55 ${conCoste ? GRID_COSTE : GRID_SIN}`}>
           <span />
           <span />
-          <span className="text-right" title="Metros a más de 19,8 km/h de media en cada ruptura (GPS)">Coste</span>
+          <span className="inline-flex items-center justify-end gap-0.5 text-right normal-case tracking-normal">
+            {medida !== "exito" ? EXITO_CORTO[fam.k] : ""}
+            <InfoTip etiqueta="Qué es el % y el punto gris" lado="abajo">
+              {presion ? "% de las pérdidas cerca de él en que presiona." : `% de sus ${fam.t.toLowerCase()} que ${EXITO_ES[fam.k]}.`} Punto verde: {TEND_MEJORES} intentos o más. Punto gris: menos de {TEND_MEJORES}, tendencia, no regla (el mismo corte para todos).
+            </InfoTip>
+          </span>
+          {conCoste && (
+            <span className="hidden text-right sm:block" title="Metros a más de 19,8 km/h de media en cada ruptura (GPS)">
+              Coste
+            </span>
+          )}
           <span className="text-right">{todas.find((m) => m.key === medida)?.label ?? ""}</span>
           <span />
         </div>
@@ -1526,12 +1566,13 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
       <ol className="space-y-1.5">
         {orden.map((f, i) => {
           const ok = pctOk(f);
+          const tend = f.base < TEND_MEJORES;
           const dorsal = dorsalDe(f.id);
           const verCampo = !temporada && p.jugadores.some((j) => j.playerId === f.id && j.jugo && j.momentos);
           return (
-            <li key={f.id} className={`grid items-center gap-x-2 rounded-lg px-1 py-0.5 hover:bg-white/[0.03] ${f.coste ? "grid-cols-[18px_minmax(0,1fr)_auto_28px] sm:grid-cols-[18px_minmax(0,1fr)_64px_72px_28px]" : "grid-cols-[18px_minmax(0,1fr)_auto_28px]"}`}>
+            <li key={f.id} className={`grid items-center gap-x-2 rounded-lg px-1 py-0.5 hover:bg-white/[0.03] ${conCoste ? GRID_COSTE : GRID_SIN}`}>
               <span className={`font-mono text-xs tabular-nums ${i === 0 ? "text-[#C8A96B]" : "text-white/40"}`}>{i + 1}</span>
-              {/* La barra ancha con el dorsal y el nombre dentro; el chip, el % de éxito. */}
+              {/* La barra ancha con el dorsal y el nombre dentro; el %, en su columna. */}
               <span className="relative block h-8 min-w-0 overflow-hidden rounded-lg bg-white/[0.05]">
                 <button type="button" onClick={() => abre(f.id)} aria-label={`${f.largo}: su vista de condicional`} className="absolute inset-0" title={`${f.sub}${!presion && !temporada && f.n <= 3 ? ` · pocas acciones (${f.n})` : ""}`}>
                   {/* 2.ª vuelta (16/12/2026, jueces: «la barra azul se confunde con “le buscan, no recibe”»): una sola barra en oro, el color de lo nuestro. */}
@@ -1542,23 +1583,29 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
                   <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Ficha individual de ${f.largo}`} className="pointer-events-auto min-w-0 truncate text-sm font-semibold text-white hover:text-[#C8A96B] hover:underline">
                     {f.nombre}
                   </Link>
-                  {/* El éxito como cifra (con su punto verde); con menos de 10 acciones de base, «tendencia» y el punto en gris. */}
-                  {ok != null && (medida !== "exito" || f.base < 10) ? (
-                    <span
-                      className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5"
-                      title={`${presion ? f.n : f.ok} de ${f.base} ${presion ? "presiona si está cerca" : EXITO_ES[fam.k]}${f.base < 10 ? " · menos de 10: tendencia" : ""}`}
-                    >
-                      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: f.base < 10 ? ESTADO.neutro : MEJOR }} />
-                      {medida !== "exito" && <span className="font-mono text-sm font-bold tabular-nums text-white">{ok} %</span>}
-                      {f.base < 10 && <span className="text-[10px] font-medium text-white/60">tendencia</span>}
-                    </span>
-                  ) : null}
                 </span>
               </span>
-              {f.coste ? (
-                <span className="hidden text-right font-mono text-xs tabular-nums text-white/65 sm:block" title={`Coste: metros a más de 19,8 km/h de media en cada ruptura (GPS), sobre ${f.coste.n}`}>
-                  {fmt(f.coste.m)} m
+              {/* El % de éxito con su punto: verde con 15 intentos o más; gris (tendencia) con menos, para todos igual. */}
+              {ok != null ? (
+                <span
+                  className="inline-flex items-center justify-end gap-1.5"
+                  title={`${presion ? f.n : f.ok} de ${f.base} ${presion ? "presiona si está cerca" : EXITO_ES[fam.k]}${tend ? ` · menos de ${TEND_MEJORES} intentos: tendencia` : ""}`}
+                >
+                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: tend ? ESTADO.neutro : MEJOR }} />
+                  {medida !== "exito" ? <span className="font-mono text-sm font-bold tabular-nums text-white">{ok} %</span> : null}
+                  {tend && <span className="sr-only">tendencia</span>}
                 </span>
+              ) : (
+                <span />
+              )}
+              {conCoste ? (
+                f.coste ? (
+                  <span className="hidden text-right font-mono text-xs tabular-nums text-white/65 sm:block" title={`Coste: metros a más de 19,8 km/h de media en cada ruptura (GPS), sobre ${f.coste.n}`}>
+                    {fmt(f.coste.m)} m
+                  </span>
+                ) : (
+                  <span className="hidden sm:block" />
+                )
               ) : null}
               <button type="button" onClick={() => abre(f.id)} className="text-right" aria-label={`${f.largo}: su vista de condicional`} title={medida === "exito" && f.base ? `${presion ? f.n : (f.ok ?? 0)} de ${f.base}` : medida === "p90" && !presion ? `${f.n} en ${Math.round(f.min)}′` : undefined}>
                 <span className="font-mono text-lg font-bold text-white tabular-nums">{fmtValor(f.valor)}</span>
