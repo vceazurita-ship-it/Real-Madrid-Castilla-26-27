@@ -359,12 +359,13 @@ function NotaLamina({ nota, elegida, lamina, elige, cambia }: { nota: Nota; eleg
     if (!arrastre.current || !r) return;
     const x = ((e.clientX - r.left - arrastre.current.dx) / r.width) * 100;
     const y = ((e.clientY - r.top - arrastre.current.dy) / r.height) * 100;
-    cambia({ x: Math.min(96, Math.max(0, x)), y: Math.min(96, Math.max(0, y)) });
+    /* Dentro de la lámina entera: lo que se sale, se corta en el PNG. */
+    cambia({ x: Math.min(100 - nota.ancho, Math.max(0, x)), y: Math.min(96, Math.max(0, y)) });
   };
   return (
     <div
       className="absolute"
-      style={{ left: `${nota.x}%`, top: `${nota.y}%`, width: `${nota.ancho}%`, zIndex: elegida ? 3 : 2 }}
+      style={{ left: `${Math.max(0, Math.min(nota.x, 100 - nota.ancho))}%`, top: `${nota.y}%`, width: `${nota.ancho}%`, zIndex: elegida ? 3 : 2 }}
       onPointerDown={elige}
     >
       <span
@@ -435,7 +436,13 @@ export function VistaSencilla({ datos, zona, cierra }: { datos: DatosSencillos |
   const nombre = useMemo(() => nombreFichero(zona).replace(/\.png$/i, ""), [zona]);
 
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && cierra();
+    /* Esc mientras se escribe (título, texto, unidad) sólo deja de escribir: no cierra y no se pierde lo hecho. */
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const a = document.activeElement as HTMLElement | null;
+      if (a && (a.isContentEditable || a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA")) a.blur();
+      else cierra();
+    };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
   }, [cierra]);
