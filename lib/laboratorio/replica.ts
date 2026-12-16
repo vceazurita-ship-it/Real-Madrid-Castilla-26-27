@@ -626,7 +626,7 @@ export function controlCastigo(a: Analisis) {
 export type Nota = { k: string; nombre: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number }[] };
 export type Explicacion = { notas: Nota[]; frases: { t: number; texto: string }[]; claves: { pase: EventoGol | null; remate: EventoGol | null; perdida: EventoGol | null } };
 
-const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada", Cross: "centro" };
+const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada", Cross: "centro", FreeKick: "falta", ThrowIn: "saque de banda" };
 export const tipoEs = (t: string) => TIPO_ES[t] ?? t;
 
 function zona(x: number, y: number) {

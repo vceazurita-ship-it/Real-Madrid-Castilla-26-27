@@ -226,6 +226,18 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const n = Math.max(0, Math.min(g.pasos - 1, t * doc.hz));
   const ni = Math.round(n);
   const b = balonEn(balonEvs, t);
+  /* 16/12/2026 (el analista): gol de balón parado → el 2D a medio campo, para ver
+     bien las posiciones. Lo es si el que marca saca un córner, una falta o un
+     saque de banda en campo contrario como mucho 15 s antes del gol (en el
+     documento todo va atacando a la derecha: lo nuestro x ≥ 50, lo suyo x ≤ 50). */
+  const saqueAbp = useMemo(() => {
+    const tGol = g.segundo - g.ini;
+    const lado = g.aFavor ? 1 : 2;
+    const saques = g.balon.filter((e) => /^(Corner|FreeKick|ThrowIn)$/.test(e[3]) && e[4] === lado && e[1] != null && e[0] <= tGol + 0.5 && tGol - e[0] <= 15 && (g.aFavor ? e[1] >= 50 : e[1] <= 50));
+    return saques.length ? saques[saques.length - 1] : null;
+  }, [g]);
+  const [encuadre, setEncuadre] = useState<{ gol: Gol; medio: boolean } | null>(null);
+  const medio = encuadre?.gol === g ? encuadre.medio : Boolean(saqueAbp);
   const hechos = g.balon.filter((e) => e[0] <= t && e[1] != null && e[2] != null);
   const relato = ex.frases.map((f) => f.texto).join(" ");
   const copia = async () => {
@@ -263,7 +275,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
 
   const campo2d = (
     <div className="relative overflow-hidden">
-      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`}>
+      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`} mitad={medio ? (g.aFavor ? "derecha" : "izquierda") : undefined} altoMax={medio ? "min(72vh, 620px, 120vw)" : undefined}>
         {/* Lo que ya pasó con el balón: pases con flecha, remates hacia la portería. */}
         {hechos.map((e, k) => {
           const nos = e[4] === 1;
@@ -421,6 +433,16 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
                   </button>
                 ))}
               </span>
+            )}
+            {ver2d && (
+              <button
+                type="button"
+                onClick={() => setEncuadre({ gol: g, medio: !medio })}
+                title={saqueAbp ? `Gol a balón parado (${tipoEs(saqueAbp[3])}): por defecto, a medio campo` : "Ver sólo la mitad del campo donde acaba el gol"}
+                className={`rounded-full border px-3 py-1.5 text-xs ${medio ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/70 hover:bg-white/10"}`}
+              >
+                {medio ? "Campo entero" : "Medio campo"}
+              </button>
             )}
             <span className="ml-auto font-mono text-sm tabular-nums text-white/70">
               {Math.floor(reloj.t / 60)}:{String(Math.floor(reloj.t % 60)).padStart(2, "0")}

@@ -152,10 +152,18 @@ const sentidoFin = (t: string) => {
 
 /* --------------------------------- el campo -------------------------------- */
 
-export function Cesped({ children, etiqueta, compacto = false }: { children: ReactNode; etiqueta: string; compacto?: boolean }) {
+/** `mitad`: sólo esa mitad del campo (balón parado), con más detalle; centrado y sin pasar de `altoMax`. */
+export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }: { children: ReactNode; etiqueta: string; compacto?: boolean; mitad?: "derecha" | "izquierda"; altoMax?: string }) {
   const linea = { stroke: "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : 2, fill: "none" };
   return (
-    <svg viewBox={`-20 -20 ${W + 40} ${H + 40}`} className="block w-full" role="img" aria-label={etiqueta}>
+    <svg
+      viewBox={mitad === "derecha" ? `${W / 2 - 20} -20 ${W / 2 + 40} ${H + 40}` : mitad === "izquierda" ? `-20 -20 ${W / 2 + 40} ${H + 40}` : `-20 -20 ${W + 40} ${H + 40}`}
+      className={mitad ? "mx-auto block" : "block w-full"}
+      /* A medio campo, la caja del SVG con la proporción de esa mitad: si no, lo de fuera del encuadre se ve igual. */
+      style={mitad ? { aspectRatio: `${W / 2 + 40} / ${H + 40}`, height: altoMax ?? "auto", width: altoMax ? "auto" : "100%", maxWidth: "100%" } : altoMax ? { maxHeight: altoMax } : undefined}
+      role="img"
+      aria-label={etiqueta}
+    >
       <defs>
         <linearGradient id="cesped-sec" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#0E3B2A" />

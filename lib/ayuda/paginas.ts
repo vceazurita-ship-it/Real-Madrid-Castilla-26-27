@@ -8909,6 +8909,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (15/12/2026): con vídeo y rótulos, como Rompe líneas",
         filas: [
+          { que: "Balón parado a medio campo (16/12/2026)", es: "Si el gol es de balón parado, el 2D se abre sólo con la mitad del campo donde acaba, más grande, para ver bien dónde está cada uno. Con «Campo entero» / «Medio campo» se cambia en cualquier gol", cuenta: "Es de balón parado si el equipo que marca saca un córner, una falta o un saque de banda en campo contrario como mucho 15 s antes del gol (eventos de Opta del propio gol)" },
           { que: "Corregido (16/12/2026)", es: "Al elegir «2D» ya no desaparecen los botones «Vídeo + 2D», «Vídeo» y «2D»: se puede volver al vídeo sin recargar" },
           { que: "Vídeo y 2D", es: "Encima del 2D, el vídeo de Opta del gol siguiendo al relato: avanza con él, se para mientras habla la voz y salta con la barra y las frases. «Vídeo y 2D», «Sólo vídeo» o «Sólo 2D»; «Sonido del vídeo» y «Sincronía» (el mismo ajuste que Ruptura)", cuenta: "opta:video-partes (HLS de la parte, renovado cada 6 h); sin vídeo vigente, sólo el 2D" },
           { que: "Rótulo y portada", es: "Abajo, el minuto (amarillo a favor, rojo en contra), «Gol explicado» y el autor. Al reproducir desde el principio, 2,5 s de portada con el dorsal del autor (si es nuestro), xG, segundos y pases" },
