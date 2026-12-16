@@ -26,7 +26,7 @@ import { fmt, nombresCortos, PUESTO_ES, type FilaIndice } from "@/lib/condiciona
 import type { JugadorResumen } from "@/lib/condicional-partidos";
 import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
 import { Bloque, Pastilla, fondoCalor } from "@/components/condicional/kit";
-import { useEstrecho } from "@/components/condicional/utiles";
+import { PistaMas, useEstrecho } from "@/components/condicional/utiles";
 import {
   cargaReciente,
   decisionLunes,
@@ -162,6 +162,7 @@ export function PlantillaLunes({ filas, abre, hsrEquipo }: { filas: FilaLunes[];
   const frase = [
     sobre.length ? `${sobre.length} por encima` : null,
     largos.length ? `${largos.length} compensatorio` : null,
+    cortas.length ? `${cortas.length} ${cortas.length === 1 ? "entrada corta" : "entradas cortas"}` : null,
     nivel.length ? `${nivel.length} en su nivel` : null,
     bajo.length ? `${bajo.length} por debajo` : null,
     sinRef.length ? `${sinRef.length} sin referencia` : null,
@@ -197,7 +198,8 @@ export function PlantillaLunes({ filas, abre, hsrEquipo }: { filas: FilaLunes[];
           <span className="mt-1.5 block">
             Mapa: cada punto, un jugador con {MIN_REF_JUGADOR}′ o más; metros (→) y HSR (↑) en % de su media (sus otros partidos de {MIN_REF_JUGADOR}′ o más con GPS). La caja, su nivel ({SEMAFORO.bajo}-{SEMAFORO.alto} % en los dos). Más no es mejor ni peor: dice cuánta carga lleva a la semana.
           </span>
-          <span className="mt-1.5 block">Matriz: cada celda, en % de su media (al pasar, la cifra y la base); «Últimos 3», el HSR de sus 3 últimos partidos frente a 3 veces su media. Con menos de {MIN_REF_JUGADOR}′, sólo la cifra.</span>
+          <span className="mt-1.5 block">Fichas: el aro, del color de su semáforo, con la mayor de sus dos cifras (metros u HSR en % de su media; con menos de {MIN_REF_JUGADOR}′, sus minutos); debajo, lo que toca. Las entradas cortas, juntas en una ficha.</span>
+          <span className="mt-1.5 block">Tabla («Ver tabla»): cada celda, en % de su media (al pasar, la cifra y la base); «Últ. 3», el HSR de sus 3 últimos partidos frente a 3 veces su media. Con menos de {MIN_REF_JUGADOR}′ no hay % (la celda va en gris; la cifra, al pasar) y las entradas cortas comparten la decisión.</span>
           <span className="mt-1.5 block">
             <b className="text-white">La regla:</b> {REGLA_LUNES} Compensatorio: lo que le falta de HSR, sprints y aceleraciones + frenadas frente a la mediana de los de su línea con el partido entero ({MIN_ENTERO}′ o más): la de este partido si jugaron entero {MIN_COMPENSA_LINEA} o más de su línea; si no, la de su línea en la temporada. Con menos de {MIN_COMPENSA_N} en la base, tendencia. Sólo partidos: el entrenamiento de la semana no está aquí.
           </span>
@@ -218,10 +220,18 @@ export function PlantillaLunes({ filas, abre, hsrEquipo }: { filas: FilaLunes[];
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR_ESTADO.compensa }} aria-hidden /> compensatorio
         </span>
       </p>
-      <div className="grid gap-4 2xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <MapaNivel filas={filas} nc={nc} abre={abre} />
-        <MatrizLunes filas={filas} nc={nc} abre={abre} />
-      </div>
+      {/* 16/12/2026 (rediseño, 2.ª vuelta, los tres jueces: «la tabla de 14 × 9 repite el mapa»): mapa visible, fichas por jugador debajo y la matriz plegada tras «Ver tabla». */}
+      <MapaNivel filas={filas} nc={nc} abre={abre} />
+      <FichasLunes filas={filas} nc={nc} abre={abre} />
+      <details className="group mt-3 [&_summary::-webkit-details-marker]:hidden">
+        <summary className="inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-semibold text-white/80 hover:border-[#C8A96B]/60 hover:text-white">
+          <span className="group-open:hidden">Ver tabla ▾</span>
+          <span className="hidden group-open:inline">Ocultar tabla ▴</span>
+        </summary>
+        <div className="mt-2">
+          <MatrizLunes filas={filas} nc={nc} abre={abre} />
+        </div>
+      </details>
     </Bloque>
   );
 }
@@ -296,10 +306,75 @@ function MapaNivel({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, st
   );
 }
 
-/* La matriz de calor: nombre fijo, cada celda sólo con el % (fondoCalor), la decisión en pastilla. En el móvil, la misma con desplazamiento lateral. */
+/*
+| LAS FICHAS (16/12/2026, rediseño, 2.ª vuelta, análisis: «una fila de fichas por
+| jugador, con aro de semáforo y chip MD+1/MD+2»). Una por jugador, en el orden de la
+| plantilla: el aro del color de su estado con la mayor de sus dos cifras (metros u
+| HSR en % de su media; el compensatorio, sus minutos) y la decisión en pastilla. Las
+| entradas cortas (menos de 15′), juntas en una sola ficha con su decisión común.
+*/
+function FichasLunes({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, string>; abre: (id: string) => void }) {
+  const { cortas } = compensatorios(filas);
+  const idsCortas = new Set(cortas.map((f) => f.j.id));
+  const resto = filas.filter((f) => !idsCortas.has(f.j.id));
+  const aro = (color: string, dentro: string) => (
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-mono text-[12px] font-bold tabular-nums text-white" style={{ boxShadow: `inset 0 0 0 3px ${color}`, background: color.startsWith("#") ? `${color}14` : undefined }}>
+      {dentro}
+    </span>
+  );
+  return (
+    <ul className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="La plantilla, jugador a jugador">
+      {resto.map((f) => {
+        const max = f.d.pctM != null || f.d.pctHsr != null ? Math.max(f.d.pctM ?? 0, f.d.pctHsr ?? 0) : null;
+        const dentro = f.d.estado === "compensa" || max == null ? `${fmt(f.j.min)}′` : `${Math.round(max)}`;
+        return (
+          <li key={f.j.id} className="min-w-0">
+            <button type="button" onClick={() => abre(f.j.id)} title={`${f.j.nombre} · ${decisionLarga(f)} Toca para verle.`} className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-1.5 text-left hover:border-[#C8A96B]/60">
+              {aro(COLOR_ESTADO[f.d.estado], dentro)}
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="truncate text-[13px] font-semibold text-white">{nc.get(f.j.nombre) ?? f.j.nombre}</span>
+                <span className="min-w-0">
+                  <Pastilla color={COLOR_ESTADO[f.d.estado]}>{decisionCorta(f)}</Pastilla>
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+      {cortas.length ? (
+        <li className="col-span-2 min-w-0 sm:col-span-1">
+          <div title={`Entradas cortas (menos de ${MIN_COMPENSA_AVISO}′): MD+1 compensatorio con cifra orientativa, les falta casi el partido entero. ${cortas.map((f) => `${f.j.nombre} ${fmt(f.j.min)}′`).join(", ")}.`} className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-1.5">
+            {aro(COLOR_ESTADO.compensa, `${cortas.length}`)}
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="truncate text-[12px] text-white/85">
+                {cortas.map((f, i) => (
+                  <span key={f.j.id}>
+                    {i ? ", " : ""}
+                    <button type="button" onClick={() => abre(f.j.id)} className="font-semibold text-white underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B]">
+                      {nc.get(f.j.nombre) ?? f.j.nombre}
+                    </button>
+                  </span>
+                ))}
+              </span>
+              <span className="min-w-0">
+                <Pastilla color={COLOR_ESTADO.compensa}>Entrada corta · comp.</Pastilla>
+              </span>
+            </span>
+          </div>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+/* La matriz de calor: nombre fijo, cada celda sólo con el % (fondoCalor), la decisión en pastilla. En el móvil, la misma con desplazamiento lateral, la columna del jugador fija y la pista «›» de que hay más. */
 function MatrizLunes({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, string>; abre: (id: string) => void }) {
+  const { cortas } = compensatorios(filas);
+  const primeraCorta = cortas[0]?.j.id;
+  const idsCortas = new Set(cortas.map((f) => f.j.id));
   return (
     <div className="relative min-w-0">
+      <PistaMas />
       <div className="-mx-1 overflow-x-auto px-1">
         <table className="w-full min-w-[720px] border-separate border-spacing-[2px] text-sm">
           <thead>
@@ -329,24 +404,37 @@ function MatrizLunes({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, 
                       {nc.get(f.j.nombre) ?? f.j.nombre}
                     </button>
                   </td>
-                  <td className="px-1 py-1 text-right font-mono text-[12px] tabular-nums text-white/75">{fmt(f.j.min)}′</td>
-                  <td className="rounded-md px-1 py-1 text-center font-mono text-[12px] font-semibold tabular-nums text-white" style={{ background: fondoCalor(f.reciente?.pctHsr ?? null) }} title={f.reciente ? textoReciente(f.reciente) : "Sin sus 3 últimos partidos con GPS"}>
+                  <td className="whitespace-nowrap px-1 py-1 text-right font-mono text-[12px] tabular-nums text-white/75">{fmt(f.j.min)}′</td>
+                  <td className="whitespace-nowrap rounded-md px-1 py-1 text-center font-mono text-[12px] font-semibold tabular-nums text-white" style={{ background: fondoCalor(f.reciente?.pctHsr ?? null) }} title={f.reciente ? textoReciente(f.reciente) : "Sin sus 3 últimos partidos con GPS"}>
                     {f.reciente ? `${Math.round(f.reciente.pctHsr)} %` : ""}
                   </td>
+                  {/* 16/12/2026 (2.ª vuelta, fútbol: «nunca un número sin % en una columna de %»): con menos de 45′, la celda va vacía en gris y la cifra, al pasar. */}
                   {COLS.map((c, i) => {
                     const v = c.v(f.j);
                     const pc = corto ? null : f.pcts[i];
                     return (
-                      <td key={c.k} className="rounded-md px-1 py-1 text-center font-mono text-[12px] tabular-nums" style={{ background: fondoCalor(pc) }} title={v == null ? undefined : `${c.titulo}: ${fmt(v)}${c.u ? ` ${c.u}` : ""}${pc != null ? ` · ${Math.round(pc)} % de su media${r ? ` (${r.n} ${r.n === 1 ? "partido" : "partidos"} de ${MIN_REF_JUGADOR}′ o más)` : ""}` : corto ? " · menos de 45′: sólo la cifra" : ""}`}>
-                        {v == null ? null : pc != null ? <b className="font-semibold text-white">{Math.round(pc)} %</b> : <span className="text-white/60">{fmt(v)}</span>}
+                      <td key={c.k} className={`whitespace-nowrap rounded-md px-1 py-1 text-center font-mono text-[12px] tabular-nums ${pc == null ? "bg-white/[0.04]" : ""}`} style={{ background: fondoCalor(pc) }} title={v == null ? undefined : `${c.titulo}: ${fmt(v)}${c.u ? ` ${c.u}` : ""}${pc != null ? ` · ${Math.round(pc)} % de su media${r ? ` (${r.n} ${r.n === 1 ? "partido" : "partidos"} de ${MIN_REF_JUGADOR}′ o más)` : ""}` : corto ? ` · menos de ${MIN_REF_JUGADOR}′: sin % de su media` : ""}`}>
+                        {pc != null ? <b className="font-semibold text-white">{Math.round(pc)} %</b> : null}
                       </td>
                     );
                   })}
-                  <td className="py-1 pl-2">
-                    <Pastilla color={COLOR_ESTADO[f.d.estado]} titulo={decisionLarga(f)}>
-                      {decisionCorta(f)}
-                    </Pastilla>
-                  </td>
+                  {idsCortas.has(f.j.id) ? (
+                    f.j.id === primeraCorta ? (
+                      <td rowSpan={cortas.length} className="py-1 pl-2 align-middle">
+                        <span className="flex h-full items-center border-l-2 pl-2" style={{ borderColor: `${COLOR_ESTADO.compensa}88` }}>
+                          <Pastilla color={COLOR_ESTADO.compensa} titulo={`Menos de ${MIN_COMPENSA_AVISO}′: MD+1 compensatorio, cifra orientativa (les falta casi el partido entero). ${cortas.map((x) => `${x.j.nombre} ${fmt(x.j.min)}′`).join(", ")}.`}>
+                            Entradas cortas · comp.
+                          </Pastilla>
+                        </span>
+                      </td>
+                    ) : null
+                  ) : (
+                    <td className="py-1 pl-2">
+                      <Pastilla color={COLOR_ESTADO[f.d.estado]} titulo={decisionLarga(f)}>
+                        {decisionCorta(f)}
+                      </Pastilla>
+                    </td>
+                  )}
                 </tr>
               );
             })}

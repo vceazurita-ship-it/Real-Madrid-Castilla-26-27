@@ -32,7 +32,7 @@ import {
 } from "@/lib/condicional";
 import { calibracion, cifrasEntre, dominio, posesion, ppda, aPuertaDe, type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
 import { esProgresivo, esRecuperacion, esPerdida } from "@/lib/opta-eventos";
-import { CAIDA_PCT, decisionLunes, quienSeCae, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { CAIDA_PCT, MIN_TRAMO_CAIDA, decisionLunes, quienSeCae, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
 import { resumenComparativa, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
 
 export const TIROS = new Set(["Goal", "AttemptSaved", "Miss", "Post"]);
@@ -1053,6 +1053,15 @@ export type Conclusion = {
 
 const f0 = (n: number) => Math.round(n).toLocaleString("es-ES");
 const f1 = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/*
+| LA BASE DE «QUIÉN SE CAE», DICHA (16/12/2026, rediseño visual 2.ª vuelta, jueces:
+| «“6 de 6 se cayeron” tiene que decir quiénes son los 6»). Los medidos de
+| quienSeCae: los de campo con MIN_TRAMO_CAIDA′ o más en el 0-15′ Y en el 75-90′+.
+*/
+export const BASE_CAIDA = `con ${MIN_TRAMO_CAIDA}′ o más en el 0-15′ y en el 75-90′`;
+export function cuantosCaen(caen: number, medidos: number) {
+  return caen === medidos ? `los ${medidos} ${BASE_CAIDA}` : `${caen} de los ${medidos} ${BASE_CAIDA}`;
+}
 const sg = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${f0(Math.abs(d))} %`;
 
 /** El objetivo en la unidad del dato, con la cifra de partida y lo que es en un bloque de 4′. */
@@ -1240,7 +1249,7 @@ export function conclusionesEquipo(args: {
       clave: "final",
       t: "El tramo final",
       dato: caen.length
-        ? `${caen.length} de ${sost.length} bajaron un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+): ${listaCaen}; el que más, ${corto(peorS.nombre)} (${sg(peorS.d)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min)${refTxt ? `; ${refTxt}` : ""}`
+        ? `${cuantosCaen(caen.length, sost.length)} bajaron un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+): ${listaCaen}; el que más, ${corto(peorS.nombre)} (${sg(peorS.d)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min)${refTxt ? `; ${refTxt}` : ""}`
         : `Nadie bajó un ${CAIDA_PCT} % del primer cuarto de hora al último (${sost.length} medidos)${refTxt ? `; ${refTxt}` : ""}`,
       base: `${sost.length} jugadores de campo con 10′ o más en el 0-15′ y en el 75-90′+ (la misma lista que Equipo)`,
       md: "MD-3",
@@ -1250,10 +1259,10 @@ export function conclusionesEquipo(args: {
         : `el último bloque ≥ ${f0(100 + Math.max(med, mejores[mejores.length - 1].d))} % de los metros por minuto del primero; lo de ${mejores.map((s) => corto(s.nombre)).join(" y ")} hoy (${mejores.map((s) => sg(s.d)).join(" y ")})`,
       contar: "los metros por minuto de cada jugador en el primer y en el último bloque (GPS)",
       corto: caen.length
-        ? `${caen.length} de ${sost.length} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`
+        ? `${cuantosCaen(caen.length, sost.length)} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`
         : `Nadie bajó un ${CAIDA_PCT} % del primer al último cuarto de hora${rc ? ` (media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`,
       extra: caen.length ? `El que más, ${corto(peorS.nombre)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min (${sg(peorS.d)})` : undefined,
-      linea: caen.length ? `Último cuarto de hora: ${caen.length} de ${sost.length} caen ≥ ${CAIDA_PCT} %` : `Último cuarto de hora: nadie cae ≥ ${CAIDA_PCT} %`,
+      linea: caen.length ? `Último cuarto de hora: caen ≥ ${CAIDA_PCT} % ${caen.length === sost.length ? `los ${sost.length}` : `${caen.length} de ${sost.length}`} con ${MIN_TRAMO_CAIDA}′+ en el 0-15′ y el 75-90′` : `Último cuarto de hora: nadie cae ≥ ${CAIDA_PCT} % (de ${sost.length} ${BASE_CAIDA})`,
       cuartos: ritmoPor15(tramos),
       resalta: 5,
       meta: rc
@@ -1593,7 +1602,7 @@ export function titularEquipo(args: { p: PartidoCondicional; filas: FilaEquipo[]
   }
   /* 16/12/2026: la lista de quienSeCae (la misma que Equipo): primer cuarto de hora frente al último. */
   const caen = sost.filter((x) => x.d <= -CAIDA_PCT);
-  const cambio = caen.length >= 2 && sost.length >= 4 ? `${caen.length} de ${sost.length} se cayeron un ${CAIDA_PCT} % o más en el último cuarto de hora` : mejor ? `sobre todo ${mejor.t} (${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${sg(mejor.d)})` : "";
+  const cambio = caen.length >= 2 && sost.length >= 4 ? `se cayeron un ${CAIDA_PCT} % o más al final ${cuantosCaen(caen.length, sost.length)}` : mejor ? `sobre todo ${mejor.t} (${mejor.que === "hsr" ? "carrera rápida" : "metros"} ${sg(mejor.d)})` : "";
   const compensa = lunes.filter((x) => x.estado === "compensa");
   const sobre = lunes.filter((x) => x.estado === "sobre");
   const lista = (xs: LunesTitular[]) => {

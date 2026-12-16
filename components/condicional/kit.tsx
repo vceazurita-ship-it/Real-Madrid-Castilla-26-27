@@ -340,3 +340,38 @@ export function Desplegable({ boton, etiqueta, children, lado = "derecha", ancho
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  Fila que se desliza con fundido en los bordes                      */
+/*  (añadido 16/12/2026, segunda vuelta visual: chips de jornadas que  */
+/*  se cortaban en el borde derecho sin aviso)                         */
+/* ------------------------------------------------------------------ */
+
+/** Una fila horizontal que se desliza; el borde por el que queda contenido se funde (máscara: vale en los dos temas). */
+export function FilaConFundido({ children, etiqueta, className = "" }: { children: ReactNode; etiqueta: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lados, setLados] = useState({ izq: false, der: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const mide = () => {
+      const izq = el.scrollLeft > 2;
+      const der = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setLados((s) => (s.izq === izq && s.der === der ? s : { izq, der }));
+    };
+    mide();
+    el.addEventListener("scroll", mide, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mide);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", mide);
+      ro?.disconnect();
+    };
+  }, []);
+  const mascara = `linear-gradient(to right, ${lados.izq ? "transparent 0, #000 28px" : "#000 0"}, ${lados.der ? "#000 calc(100% - 40px), transparent 100%" : "#000 100%"})`;
+  return (
+    <div ref={ref} role="group" aria-label={etiqueta} className={`flex min-w-0 max-w-full gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] ${className}`} style={{ maskImage: mascara, WebkitMaskImage: mascara }}>
+      {children}
+    </div>
+  );
+}

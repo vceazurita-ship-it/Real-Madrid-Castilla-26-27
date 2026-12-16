@@ -68,6 +68,19 @@
 |   oro y un menú «⋯» por fila (Abrir · Post · Réplica 2D); «Cifras» deja la de antes.
 | - «Cómo llegamos»: rótulo directo (jornada, rival y caída) en el abierto, el que
 |   más se cayó y el que mejor aguantó; el rival de cada punto, al pasar.
+|
+| Segunda vuelta visual (16/12/2026, los tres jueces):
+| - «Cómo llegamos»: la cifra grande ya no es la correlación (−0,72), sino la
+|   lectura en %: la caída final media de los partidos con más y con menos de lo
+|   que traíamos (tercios de los mismos puntos), con su n y «tendencia»; el r, al ⓘ.
+|   Los tres extremos, rotulados siempre (también en el móvil); el rival de los
+|   demás al pasar el ratón o al tocar (el toque alterna).
+| - La casilla «Cara a cara» sale de la tabla: va al «⋯» de cada fila, y un punto
+|   del color de su serie al lado del nombre dice cuáles están.
+| - Pestañas de la tabla con su contador (cifras con dato) y los partidos al lado,
+|   en el mismo Segmentos que los filtros de arriba.
+| - Móvil: nombres cortos en las tarjetas (HSR, HMLD) y «m/min» una vez, arriba.
+| - Cara a cara: los chips de jornadas, en FilaConFundido (kit) con fundido.
 */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -76,7 +89,7 @@ import { ArrowDown, ArrowUp, MoreHorizontal } from "lucide-react";
 
 import { MEJOR, PEOR, tinta } from "@/components/data/graficas";
 import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
-import { Bloque, Delta, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
+import { Bloque, Delta, ESTADO, FilaConFundido, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
 import { fmt as fmtLib, type FilaIndice, type PartidoCondicional } from "@/lib/condicional";
 import { FC_MIN_JUGADORES, FC_VALIDA, type ResumenComparativa } from "@/lib/condicional-partidos";
 import { CAIDA_PCT, MIN_TRAMO_CAIDA, quienSeCae as quienSeCaeLista, refEquipo, textoRefEquipo, type Referencia } from "@/lib/condicional-referencia";
@@ -112,6 +125,8 @@ const duracion = (c: ResumenComparativa) => (c.jugadores?.length ? Math.max(...c
 type Grupo = "Ritmo" | "Partes" | "Fatiga" | "Carga acumulada" | "El juego" | "Momentos" | "Presión" | "Acciones" | "Catapult" | "Opta";
 type Metrica = {
   k: string;
+  /** Nombre corto (tarjetas del móvil, 16/12/2026: «HSR», «HMLD»; la sigla ya se explica en Método). */
+  c?: string;
   t: string;
   largo: string;
   u: string;
@@ -145,19 +160,19 @@ const fcValida = (x: Partido) => (x.c.catapult?.fcMedia != null && (x.c.catapult
 const caida2 = (c: ResumenComparativa) => (c.partes[1] && c.partes[2] && c.partes[1].mMin ? Math.round(((c.partes[2].mMin - c.partes[1].mMin) / c.partes[1].mMin) * 100) : null);
 
 const METRICAS: Metrica[] = [
-  { k: "mMin", t: "Metros/min", largo: "Metros por minuto y jugador de campo", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.mMin, tabla: true },
+  { k: "mMin", c: "Metros", t: "Metros/min", largo: "Metros por minuto y jugador de campo", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.mMin, tabla: true },
   /* Siglas con su nombre en castellano (16/12/2026, jueces). */
-  { k: "hsrMin", t: "Carrera rápida (HSR)", largo: "Carrera rápida (HSR): metros por minuto a más de 19,8 km/h", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hsrMin, tabla: true },
-  { k: "hmldMin", t: "Carga alta (HMLD)", largo: "Carga alta (HMLD): metros por minuto con potencia metabólica de más de 25,5 W/kg (correr rápido, acelerar o frenar fuerte)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hmldMin, tabla: true },
-  { k: "explMin", t: "Explosiva/min", largo: "Distancia explosiva: carga alta (HMLD) por debajo de 19,8 km/h (arrancar, cambiar de ritmo)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.explMin },
-  { k: "sprints90", t: "Sprints/90′", largo: "Sprints (más de 25,2 km/h 1 s o más) por jugador cada 90′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.sprints90, tabla: true },
-  { k: "accdec", t: "Acel.+fren./10′", largo: "Aceleraciones y frenadas de más de 3 m/s² por jugador cada 10′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.acc10 + x.c.dec10, tabla: true },
-  { k: "pico5", t: "Pico 5′", largo: "Los 5 minutos de más ritmo del equipo (m/min por jugador)", u: "m/min", dec: 0, grupo: "Ritmo", sentido: null, val: (x) => x.c.pico5?.mMin ?? null, tabla: true },
+  { k: "hsrMin", c: "HSR", t: "Carrera rápida (HSR)", largo: "Carrera rápida (HSR): metros por minuto a más de 19,8 km/h", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hsrMin, tabla: true },
+  { k: "hmldMin", c: "HMLD", t: "Carga alta (HMLD)", largo: "Carga alta (HMLD): metros por minuto con potencia metabólica de más de 25,5 W/kg (correr rápido, acelerar o frenar fuerte)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hmldMin, tabla: true },
+  { k: "explMin", c: "Explosiva", t: "Explosiva/min", largo: "Distancia explosiva: carga alta (HMLD) por debajo de 19,8 km/h (arrancar, cambiar de ritmo)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.explMin },
+  { k: "sprints90", c: "Sprints/90′", t: "Sprints/90′", largo: "Sprints (más de 25,2 km/h 1 s o más) por jugador cada 90′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.sprints90, tabla: true },
+  { k: "accdec", c: "Acel.+fren.", t: "Acel.+fren./10′", largo: "Aceleraciones y frenadas de más de 3 m/s² por jugador cada 10′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.acc10 + x.c.dec10, tabla: true },
+  { k: "pico5", c: "Pico 5′", t: "Pico 5′", largo: "Los 5 minutos de más ritmo del equipo (m/min por jugador)", u: "m/min", dec: 0, grupo: "Ritmo", sentido: null, val: (x) => x.c.pico5?.mMin ?? null, tabla: true },
   { k: "vmax", t: "Punta", largo: "La velocidad más alta del partido (el más rápido)", u: "km/h", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.vmax },
   { k: "p1", t: "1.ª parte", largo: "Metros por minuto y jugador en la 1.ª parte", u: "m/min", dec: 0, grupo: "Partes", sentido: null, val: (x) => x.c.partes[1]?.mMin ?? null },
   { k: "p2", t: "2.ª parte", largo: "Metros por minuto y jugador en la 2.ª parte", u: "m/min", dec: 0, grupo: "Partes", sentido: null, val: (x) => x.c.partes[2]?.mMin ?? null },
-  { k: "caida2", t: "2.ª frente a 1.ª", largo: "Cuánto cambia el ritmo de la 2.ª parte frente a la 1.ª (negativo = se cae)", u: "%", dec: 0, grupo: "Partes", sentido: "mas", val: (x) => caida2(x.c), tabla: true },
-  { k: "caida15", t: "Últimos 15′", largo: "Ritmo de los últimos 15′ frente a los primeros 15′ (negativo = se cae)", u: "%", dec: 0, grupo: "Partes", sentido: "mas", val: (x) => x.c.partes.caida15 },
+  { k: "caida2", c: "2.ª vs 1.ª", t: "2.ª frente a 1.ª", largo: "Cuánto cambia el ritmo de la 2.ª parte frente a la 1.ª (negativo = se cae)", u: "%", dec: 0, grupo: "Partes", sentido: "mas", val: (x) => caida2(x.c), tabla: true },
+  { k: "caida15", c: "Últ. 15′", t: "Últimos 15′", largo: "Ritmo de los últimos 15′ frente a los primeros 15′ (negativo = se cae)", u: "%", dec: 0, grupo: "Partes", sentido: "mas", val: (x) => x.c.partes.caida15 },
   {
     k: "caen",
     t: "Quién se cae",
@@ -180,34 +195,35 @@ const METRICAS: Metrica[] = [
       return q ? (q.caen.length ? `Bajan un ${CAIDA_PCT} % o más: ${q.caen.map((j) => `${j.nombre} ${num(Math.round(j.pct))} %`).join(", ")}` : `Nadie baja un ${CAIDA_PCT} % o más`) : null;
     },
   },
-  { k: "descanso", t: "Días de descanso", largo: `Días desde el partido anterior (sólo si es la jornada anterior y está en el índice; menos de ${DESCANSO_CORTO}, descanso corto)`, u: "días", dec: 0, grupo: "Carga acumulada", sentido: null, val: (x) => x.descanso, tabla: true },
-  { k: "minAnt", t: "Minutos del anterior", largo: "Lo que duró el partido anterior para quien lo jugó entero (minutos con GPS)", u: "′", dec: 0, grupo: "Carga acumulada", sentido: null, val: (x) => (x.anterior ? duracion(x.anterior.c) : null), base: (x) => (x.anterior ? `J${x.anterior.f.jornada ?? "?"}` : null) },
-  { k: "hmldAnt", t: "Carga alta (HMLD) del anterior", largo: "Carga alta (HMLD/min por jugador de campo) del partido anterior", u: "m/min", dec: 1, grupo: "Carga acumulada", sentido: null, val: (x) => x.anterior?.c.hmldMin ?? null },
-  { k: "enJuego", t: "Balón en juego", largo: "Minutos con el balón en juego", u: "′", dec: 0, grupo: "El juego", sentido: null, val: (x) => x.c.enJuegoMin, tabla: true },
+  { k: "descanso", c: "Descanso", t: "Días de descanso", largo: `Días desde el partido anterior (sólo si es la jornada anterior y está en el índice; menos de ${DESCANSO_CORTO}, descanso corto)`, u: "días", dec: 0, grupo: "Carga acumulada", sentido: null, val: (x) => x.descanso, tabla: true },
+  { k: "minAnt", c: "Min. anterior", t: "Minutos del anterior", largo: "Lo que duró el partido anterior para quien lo jugó entero (minutos con GPS)", u: "′", dec: 0, grupo: "Carga acumulada", sentido: null, val: (x) => (x.anterior ? duracion(x.anterior.c) : null), base: (x) => (x.anterior ? `J${x.anterior.f.jornada ?? "?"}` : null) },
+  { k: "hmldAnt", c: "HMLD anterior", t: "Carga alta (HMLD) del anterior", largo: "Carga alta (HMLD/min por jugador de campo) del partido anterior", u: "m/min", dec: 1, grupo: "Carga acumulada", sentido: null, val: (x) => x.anterior?.c.hmldMin ?? null },
+  { k: "enJuego", c: "En juego", t: "Balón en juego", largo: "Minutos con el balón en juego", u: "′", dec: 0, grupo: "El juego", sentido: null, val: (x) => x.c.enJuegoMin, tabla: true },
   { k: "posesion", t: "Posesión", largo: "Parte del tiempo en juego con el balón nuestro", u: "%", dec: 0, grupo: "El juego", sentido: null, val: (x) => x.c.posesion, tabla: true },
   { k: "robos", t: "Robos", largo: "Recuperaciones en juego (posesión nueva de 3 s o más)", u: "", dec: 0, grupo: "El juego", sentido: "mas", val: (x) => x.c.robos },
   { k: "perdidas", t: "Pérdidas", largo: "Pérdidas en juego (posesión nueva del rival de 3 s o más)", u: "", dec: 0, grupo: "El juego", sentido: "menos", val: (x) => x.c.perdidas },
   { k: "conBalon", t: "Con balón", largo: "Metros por minuto con el balón nuestro", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.conBalon?.mMin ?? null },
   { k: "sinBalon", t: "Sin balón", largo: "Metros por minuto con el balón del rival", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.sinBalon?.mMin ?? null },
-  { k: "sinCon", t: "Sin frente a con", largo: "Cuánto más corremos sin balón que con él (lo ideal, cerca de 0 o por debajo)", u: "%", dec: 0, grupo: "Momentos", sentido: "menos", val: (x) => sinCon(x.c), tabla: true },
-  { k: "transDef", t: "Tras perder (HMLD)", largo: "Carga alta (HMLD/min) en los 10 s tras perder", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.transDef?.hmldMin ?? null },
+  { k: "sinCon", c: "Sin vs con", t: "Sin frente a con", largo: "Cuánto más corremos sin balón que con él (lo ideal, cerca de 0 o por debajo)", u: "%", dec: 0, grupo: "Momentos", sentido: "menos", val: (x) => sinCon(x.c), tabla: true },
+  { k: "transDef", c: "Tras perder", t: "Tras perder (HMLD)", largo: "Carga alta (HMLD/min) en los 10 s tras perder", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.transDef?.hmldMin ?? null },
   { k: "transOf", t: "Tras robar", largo: "Metros por minuto en los 10 s tras robar", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.transOf?.mMin ?? null },
   { k: "ataqueOrg", t: "Ataque organizado", largo: "Metros por minuto en ataque organizado", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.ataqueOrg?.mMin ?? null },
   { k: "defensaOrg", t: "Defensa organizada", largo: "Metros por minuto en defensa organizada", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.defensaOrg?.mMin ?? null },
-  { k: "dosEncima", t: "2+ encima", largo: "Pérdidas con 2 o más de los nuestros encima en 5 s", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.dosEncima, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.dosEncima} de ${x.c.tp.perdidas}` : null) },
-  { k: "robo8", t: "Robo en 8 s", largo: "Pérdidas que recuperamos en 8 s o menos", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.robo8, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.robo8} de ${x.c.tp.perdidas}` : null) },
-  { k: "R", t: "Rupturas por 10′", largo: "Rupturas por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia delante, a la espalda", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.R, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.R, x) },
-  { k: "Rok", t: "Rupturas con pase por 10′", largo: "Rupturas en las que le buscan o recibe, por cada 10′ de balón en juego", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.Rok, x), base: (x) => baseAcc(x.c.acciones?.Rok, x) },
-  { k: "P", t: "Repliegues por 10′", largo: "Repliegues por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia nuestra portería sin balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.P, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.P, x) },
-  { k: "Q", t: "Presiones por 10′", largo: "Presiones por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia el que tiene el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.Q, x), base: (x) => baseAcc(x.c.acciones?.Q, x) },
-  { k: "C", t: "Conducciones por 10′", largo: "Conducciones por cada 10′ de balón en juego: carreras a más de 19,8 km/h con el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.C, x), base: (x) => baseAcc(x.c.acciones?.C, x) },
-  { k: "area", t: "Llegadas al área por 10′", largo: "Llegadas al área por cada 10′ de balón en juego: carreras a alta intensidad que acaban en el área rival", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.area, x), base: (x) => baseAcc(x.c.acciones?.area, x) },
-  { k: "catM", t: "Metros/min (Catapult)", largo: "Distancia oficial de Catapult por minuto y jugador de campo (Excel de los preparadores)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.mMin ?? null },
-  { k: "catPl", t: "Player Load/min", largo: "Player Load oficial de Catapult por minuto y jugador", u: "", dec: 2, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.plMin ?? null, tabla: true },
-  { k: "cat21", t: "Más de 21 km/h", largo: "Metros por minuto a más de 21 km/h (zonas de Catapult)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.hsr21Min ?? null },
-  { k: "catAcc", t: "Acel.+fren. >3 (Catapult)", largo: "Aceleraciones y frenadas de más de 3 m/s² cada 10′ por jugador (Catapult)", u: "", dec: 1, grupo: "Catapult", sentido: null, val: (x) => (x.c.catapult ? x.c.catapult.acc10 + x.c.catapult.dec10 : null) },
+  { k: "dosEncima", c: "2+ encima", t: "2+ encima", largo: "Pérdidas con 2 o más de los nuestros encima en 5 s", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.dosEncima, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.dosEncima} de ${x.c.tp.perdidas}` : null) },
+  { k: "robo8", c: "Robo 8 s", t: "Robo en 8 s", largo: "Pérdidas que recuperamos en 8 s o menos", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.robo8, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.robo8} de ${x.c.tp.perdidas}` : null) },
+  { k: "R", c: "Rupturas", t: "Rupturas por 10′", largo: "Rupturas por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia delante, a la espalda", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.R, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.R, x) },
+  { k: "Rok", c: "Rupt. con pase", t: "Rupturas con pase por 10′", largo: "Rupturas en las que le buscan o recibe, por cada 10′ de balón en juego", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.Rok, x), base: (x) => baseAcc(x.c.acciones?.Rok, x) },
+  { k: "P", c: "Repliegues", t: "Repliegues por 10′", largo: "Repliegues por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia nuestra portería sin balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.P, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.P, x) },
+  { k: "Q", c: "Presiones", t: "Presiones por 10′", largo: "Presiones por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia el que tiene el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.Q, x), base: (x) => baseAcc(x.c.acciones?.Q, x) },
+  { k: "C", c: "Conducciones", t: "Conducciones por 10′", largo: "Conducciones por cada 10′ de balón en juego: carreras a más de 19,8 km/h con el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.C, x), base: (x) => baseAcc(x.c.acciones?.C, x) },
+  { k: "area", c: "Llegadas área", t: "Llegadas al área por 10′", largo: "Llegadas al área por cada 10′ de balón en juego: carreras a alta intensidad que acaban en el área rival", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.area, x), base: (x) => baseAcc(x.c.acciones?.area, x) },
+  { k: "catM", c: "Metros Catapult", t: "Metros/min (Catapult)", largo: "Distancia oficial de Catapult por minuto y jugador de campo (Excel de los preparadores)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.mMin ?? null },
+  { k: "catPl", c: "Player Load", t: "Player Load/min", largo: "Player Load oficial de Catapult por minuto y jugador", u: "", dec: 2, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.plMin ?? null, tabla: true },
+  { k: "cat21", c: ">21 km/h", t: "Más de 21 km/h", largo: "Metros por minuto a más de 21 km/h (zonas de Catapult)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.hsr21Min ?? null },
+  { k: "catAcc", c: "Acel.+fren. Cat.", t: "Acel.+fren. >3 (Catapult)", largo: "Aceleraciones y frenadas de más de 3 m/s² cada 10′ por jugador (Catapult)", u: "", dec: 1, grupo: "Catapult", sentido: null, val: (x) => (x.c.catapult ? x.c.catapult.acc10 + x.c.catapult.dec10 : null) },
   {
     k: "catFc",
+    c: "FC media",
     t: "Frecuencia cardiaca media (FC)",
     largo: `Frecuencia cardiaca media (Catapult), ponderada por minutos, de los jugadores de campo con pulsómetro válido (${FC_VALIDA} lpm o más); sólo con ${FC_MIN_JUGADORES} o más`,
     u: "lpm",
@@ -217,9 +233,9 @@ const METRICAS: Metrica[] = [
     val: fcValida,
     base: (x) => (fcValida(x) != null && x.c.catapult ? `${x.c.catapult.nFcValida} de ${x.c.catapult.n} con banda` : null),
   },
-  { k: "xg", t: "Goles esperados (xG)", largo: "Goles esperados a favor (xG, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "mas", val: (x) => x.c.opta?.xg ?? null, tabla: true },
-  { k: "xga", t: "Goles esperados en contra (xG)", largo: "Goles esperados en contra (xG del rival, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.xga ?? null, tabla: true },
-  { k: "ppda", t: "Pases por acción defensiva (PPDA)", largo: "PPDA: pases que deja dar el rival por cada acción defensiva nuestra (Opta; menos = presión más alta)", u: "", dec: 1, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.ppda ?? null },
+  { k: "xg", c: "xG", t: "Goles esperados (xG)", largo: "Goles esperados a favor (xG, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "mas", val: (x) => x.c.opta?.xg ?? null, tabla: true },
+  { k: "xga", c: "xG contra", t: "Goles esperados en contra (xG)", largo: "Goles esperados en contra (xG del rival, de Opta)", u: "", dec: 2, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.xga ?? null, tabla: true },
+  { k: "ppda", c: "PPDA", t: "Pases por acción defensiva (PPDA)", largo: "PPDA: pases que deja dar el rival por cada acción defensiva nuestra (Opta; menos = presión más alta)", u: "", dec: 1, grupo: "Opta", sentido: "menos", val: (x) => x.c.opta?.ppda ?? null },
 ];
 const GRUPOS: Grupo[] = ["Ritmo", "Partes", "Fatiga", "Carga acumulada", "El juego", "Momentos", "Presión", "Acciones", "Catapult", "Opta"];
 const met = (k: string) => METRICAS.find((m) => m.k === k)!;
@@ -227,6 +243,11 @@ const met = (k: string) => METRICAS.find((m) => m.k === k)!;
 const enFrase = (t: string) => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /* Una métrica con dato en al menos dos partidos (la que no lo tiene no se ofrece). */
 const conDato = (m: Metrica, xs: Partido[]) => xs.filter((x) => m.val(x) != null).length >= 2;
+const nombreCorto = (m: Metrica) => m.c ?? m.t;
+/* El punto de color del cara a cara (el mismo de su tarjeta y sus barras), al lado del nombre del partido. */
+function PuntoCara({ i, className = "" }: { i: number; className?: string }) {
+  return <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full align-middle ${className}`} style={{ background: SERIE[i] }} title="En el cara a cara" aria-label="En el cara a cara" />;
+}
 const conU = (m: Metrica, v: number | null) => (v == null ? "—" : `${m.k === "caida2" || m.k === "caida15" || m.k === "sinCon" ? (v > 0 ? "+" : "") : ""}${num(v, m.dec)}${m.u === "%" ? " %" : m.u === "′" ? "′" : m.u ? ` ${m.u}` : ""}`);
 
 /* ------------------------------------------------------------------ */
@@ -259,7 +280,9 @@ const enlacesDe = (f: FilaIndice) => [
 | Post / Réplica 2D»). Se abre en una capa fija (no la recorta el desplazamiento
 | de la tabla); Esc, tocar fuera o desplazar, lo cierra.
 */
-function MenuPartido({ f }: { f: FilaIndice }) {
+/* Segunda vuelta visual (16/12/2026, jueces: «la columna Cara a cara con casillas añade ruido»): llevarlo al cara a cara, también en el «⋯». */
+type CaraMenu = { on: boolean; alterna: () => void };
+function MenuPartido({ f, cara }: { f: FilaIndice; cara?: CaraMenu }) {
   const [abierto, setAbierto] = useState<{ x: number; y: number; arriba: boolean } | null>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -288,7 +311,7 @@ function MenuPartido({ f }: { f: FilaIndice }) {
     if (abierto) return setAbierto(null);
     const r = boton.current?.getBoundingClientRect();
     if (!r) return;
-    const arriba = r.bottom + 150 > window.innerHeight;
+    const arriba = r.bottom + (cara ? 200 : 150) > window.innerHeight;
     setAbierto({ x: Math.max(232, Math.min(r.right, window.innerWidth - 8)), y: arriba ? r.top - 4 : r.bottom + 4, arriba });
   };
   return (
@@ -299,8 +322,8 @@ function MenuPartido({ f }: { f: FilaIndice }) {
         onClick={alterna}
         aria-haspopup="menu"
         aria-expanded={Boolean(abierto)}
-        aria-label={`Abrir, Post o Réplica 2D de ${etiqueta(f)}`}
-        title="Abrir · Post · Réplica 2D"
+        aria-label={`${cara ? "Cara a cara, a" : "A"}brir, Post o Réplica 2D de ${etiqueta(f)}`}
+        title={cara ? "Cara a cara · Abrir · Post · Réplica 2D" : "Abrir · Post · Réplica 2D"}
         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/65 hover:border-[#C8A96B]/50 hover:text-white"
       >
         <MoreHorizontal size={16} aria-hidden />
@@ -308,6 +331,21 @@ function MenuPartido({ f }: { f: FilaIndice }) {
       {abierto && (
         <div ref={caja} role="menu" className="fixed z-[60] w-56 rounded-xl border border-white/15 bg-[#121820] p-1 shadow-2xl" style={{ left: abierto.x, top: abierto.y, transform: `translate(-100%, ${abierto.arriba ? "-100%" : "0"})` }}>
           <p className="truncate px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">{etiqueta(f)}</p>
+          {cara && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={cara.on}
+              onClick={() => {
+                cara.alterna();
+                setAbierto(null);
+              }}
+              className="flex min-h-[38px] w-full flex-col justify-center rounded-lg px-2.5 text-left text-xs text-white hover:bg-white/[0.06]"
+            >
+              <span className="font-semibold">{cara.on ? "Quitar del cara a cara" : "Llevar al cara a cara"}</span>
+              <span className="text-[10.5px] text-white/50">{cara.on ? "Deja de compararse con los demás" : "Compararlo cifra a cifra (hasta 4)"}</span>
+            </button>
+          )}
           {enlacesDe(f).map((e) => (
             <Link key={e.t} role="menuitem" href={e.href} onClick={() => setAbierto(null)} className="flex min-h-[38px] flex-col justify-center rounded-lg px-2.5 text-xs text-white hover:bg-white/[0.06]">
               <span className="font-semibold">{e.t} ›</span>
@@ -421,7 +459,7 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
           <li>Frecuencia cardiaca media (FC): sólo los jugadores de campo con pulsómetro válido, media del partido de {FC_VALIDA} lpm o más (por debajo, la banda perdió el contacto y Catapult promedia con esos huecos), y sólo si son {FC_MIN_JUGADORES} o más; al lado, cuántos («9 de 14 con banda»).</li>
           <li>Con menos de {MIN_GRUPO} partidos en un grupo (por ejemplo, empatados), su media es tendencia y se atenúa. Con 5 por grupo no se dan diferencias en %: la media y el rango (mín-máx) de cada grupo. «Separa»: las mitades centrales (p25-p75) de los dos grupos no se cruzan y sus medias se apartan un {SEPARA_MIN} % o más ({SEPARA_MIN} puntos en las cifras que ya son un %); criterio de partida, ajustable. Con menos de {GRUPO_FIRME} partidos por grupo, tendencia.</li>
           <li>Quién se cae: de los de campo que estuvieron en el primer (0-15′) y en el último cuarto de hora (75-90′+, al menos {MIN_TRAMO_CAIDA}′ en cada uno), los que bajan un {CAIDA_PCT} % o más de metros por minuto; los nombres, al pasar por encima. Es la misma lista que Equipo y el Post.</li>
-          <li>Cómo llegamos a cada partido: los días de descanso o la carga alta (HMLD/min) del partido anterior frente a la caída de los últimos 15′ del equipo, un punto por partido; la línea es la recta que mejor se ajusta a los puntos y la «correlación» (de −1 a 1) dice cuánto se alinean. Con menos de 30 partidos, tendencia; nunca una causa.</li>
+          <li>Cómo llegamos a cada partido: los días de descanso o la carga alta (HMLD/min) del partido anterior frente a la caída de los últimos 15′ del equipo, un punto por partido. Las cifras grandes: la caída media en el tercio de partidos con más y en el de menos (si los empates no dejan tercios, en dos por el corte más equilibrado). La línea es la recta que mejor se ajusta a los puntos y la «correlación» (de −1 a 1, en el ⓘ) dice cuánto se alinean. Con menos de 30 partidos, tendencia; nunca una causa.</li>
           <li>Carga acumulada: días desde el partido anterior del índice, sólo si es la jornada anterior (si falta, no sabemos si hubo otro partido entre medias y no se calcula); minutos (los del que más jugó) y carga alta de ese partido. Descanso corto: menos de {DESCANSO_CORTO} días (criterio de partida, ajustable).</li>
         </ul>
       </details>
@@ -812,7 +850,7 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
       }
       info={
         <>
-          <span className="block">Elige el grupo de cifras. Pulsa una columna para ordenar. Marca la casilla para llevarlo al cara a cara (hasta 4). En «⋯», abrir el partido, su Post o la Réplica 2D.</span>
+          <span className="block">Elige el grupo de cifras (al lado, cuántas tiene con dato). Pulsa una columna para ordenar. En «⋯» de cada fila: llevarlo al cara a cara (hasta 4; el punto de color al lado del nombre dice cuáles están), abrir el partido, su Post o la Réplica 2D. En el móvil, siglas cortas (HSR, HMLD) y la unidad una vez, arriba.</span>
           <span className="mt-1.5 block">
             Calor: cada celda frente a la media de los otros partidos (sin ese). Naranja, por encima; azul, por debajo; verde o naranja de mejor/peor sólo donde más es claramente mejor o peor. Más intenso, más se separa (3, {UMBRAL_MARCA} y 12 %; en las cifras que ya son un %, puntos). «Cifras»: los números con ▲/▼ si se separan más de un {UMBRAL_MARCA} %.
           </span>
@@ -820,7 +858,13 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
         </>
       }
     >
-      <Segmentos pequeño valor={pestana} onCambia={setPestana} etiqueta="Qué cifras se ven en la tabla" opciones={PESTANAS_TABLA.map((x) => ({ k: x.k, t: x.t }))} />
+      {/* Segunda vuelta visual (16/12/2026, jueces): el mismo estilo que los filtros de arriba, con su contador (cifras con dato) y los partidos al lado. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Segmentos pequeño valor={pestana} onCambia={setPestana} etiqueta="Qué cifras se ven en la tabla" opciones={PESTANAS_TABLA.map((x) => ({ k: x.k, t: x.t, n: x.ks.map(met).filter((m) => conDato(m, partidos)).length }))} />
+        <span className="inline-flex items-baseline gap-1 font-mono text-[11px] tabular-nums text-white/55" title="Partidos en la tabla (según el filtro de arriba)">
+          <span className="text-sm font-bold text-white">{filas.length}</span> partidos
+        </span>
+      </div>
       {estrecho ? (
         <>
           <div className="mt-2 flex items-center gap-2 text-[11px] text-white/50">
@@ -836,15 +880,29 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
               ]}
             />
           </div>
+          {/* La unidad, una vez (jueces: «HSR» y «HMLD» a 390 px, sin «m/min» en cada celda). */}
+          {tres.some((m) => m.u === "m/min") && (
+            <p className="mt-2 font-mono text-[10.5px] text-white/50">
+              {tres
+                .filter((m) => m.u === "m/min")
+                .map(nombreCorto)
+                .join(" · ")}
+              : m/min por jugador de campo
+            </p>
+          )}
           <ul className="mt-2 space-y-2">
             {filas.map((x) => {
               const esAb = x.f.partido === abierto;
+              const iCara = cara.indexOf(x.f.partido);
               return (
                 <li key={x.f.partido} className={`rounded-xl border p-2.5 ${esAb ? "border-[#C8A96B]/70 bg-[#C8A96B]/10" : "border-white/10 bg-white/[0.02]"}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="min-w-0 truncate text-sm font-semibold text-white hover:underline">
-                      {etiqueta(x.f)}
-                    </Link>
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      {iCara >= 0 && <PuntoCara i={iCara} />}
+                      <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="min-w-0 truncate text-sm font-semibold text-white hover:underline">
+                        {etiqueta(x.f)}
+                      </Link>
+                    </span>
                     <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-semibold tabular-nums text-white">
                       {x.res && <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR_RES[x.res] }} />}
                       {marcador(x.f)}
@@ -858,21 +916,17 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
                       const c = calorDe(m, v, r);
                       return (
                         <div key={m.k} className="min-w-0 rounded-lg bg-white/[0.04] px-2 py-1.5" style={calor && c.bg ? { background: c.bg } : undefined} title={tituloCelda(m, x, v, r, c.d)}>
-                          <dt className="truncate text-[10px] leading-tight text-white/55">{m.t}</dt>
-                          <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
-                            {conU(m, v)}
+                          <dt className="truncate text-[10px] leading-tight text-white/55">{nombreCorto(m)}</dt>
+                          <dd className="mt-0.5 whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-white">
+                            {conU({ ...m, u: m.u === "m/min" ? "" : m.u }, v)}
                             {!calor && marca(m, v, x.f.partido)}
                           </dd>
                         </div>
                       );
                     })}
                   </dl>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <label className="inline-flex min-h-[32px] items-center gap-1.5 text-[11px] text-white/60">
-                      <input type="checkbox" checked={cara.includes(x.f.partido)} onChange={() => alterna(x.f.partido)} className="h-4 w-4 accent-[#C8A96B]" />
-                      Cara a cara
-                    </label>
-                    <MenuPartido f={x.f} />
+                  <div className="mt-1.5 flex items-center justify-end gap-2">
+                    <MenuPartido f={x.f} cara={{ on: iCara >= 0, alterna: () => alterna(x.f.partido) }} />
                   </div>
                 </li>
               );
@@ -899,9 +953,6 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
                       </button>
                     </th>
                   ))}
-                  <th className="sticky top-0 z-20 border-b border-white/10 bg-[#121820] px-2 py-2 text-center font-medium" title="Llevar al cara a cara">
-                    Cara a cara
-                  </th>
                   <th className="sticky top-0 z-20 border-b border-white/10 bg-[#121820] px-2 py-2">
                     <span className="sr-only">Acciones</span>
                   </th>
@@ -910,12 +961,13 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
               <tbody>
                 {filas.map((x) => {
                   const esAb = x.f.partido === abierto;
-                  const enCara = cara.includes(x.f.partido);
+                  const iCara = cara.indexOf(x.f.partido);
                   /* La fila abierta, enmarcada en oro arriba y abajo (también sobre el calor). */
                   const marco = esAb ? `inset 0 2px 0 ${ORO}, inset 0 -2px 0 ${ORO}` : "";
                   return (
                     <tr key={x.f.partido} className={esAb ? "bg-[#C8A96B]/10" : "hover:bg-white/[0.03]"}>
                       <td className="sticky left-0 z-10 border-b border-white/5 bg-[#121820] px-2 py-1.5" style={{ boxShadow: [esAb ? `inset 4px 0 0 ${ORO}` : "", marco, scroll.izq ? SOMBRA_FIJA : ""].filter(Boolean).join(", ") || undefined }}>
+                        {iCara >= 0 && <PuntoCara i={iCara} className="mr-1.5" />}
                         <Link href={hrefVista(x.f.partido, { vista: "equipo" })} className="whitespace-nowrap font-semibold text-white hover:underline" title="Abrir este partido">
                           {etiqueta(x.f)}
                         </Link>
@@ -944,11 +996,8 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
                           </td>
                         );
                       })}
-                      <td className="border-b border-white/5 px-2 py-1.5 text-center" style={marco ? { boxShadow: marco } : undefined}>
-                        <input type="checkbox" checked={enCara} onChange={() => alterna(x.f.partido)} aria-label={`Llevar ${etiqueta(x.f)} al cara a cara`} className="h-4 w-4 accent-[#C8A96B]" />
-                      </td>
                       <td className="border-b border-white/5 px-1.5 py-1" style={marco ? { boxShadow: marco } : undefined}>
-                        <MenuPartido f={x.f} />
+                        <MenuPartido f={x.f} cara={{ on: iCara >= 0, alterna: () => alterna(x.f.partido) }} />
                       </td>
                     </tr>
                   );
@@ -968,7 +1017,7 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
                       </td>
                     );
                   })}
-                  <td className="border-t border-white/15 px-2 py-2" colSpan={2} />
+                  <td className="border-t border-white/15 px-2 py-2" />
                 </tr>
               </tfoot>
             </table>
@@ -1095,16 +1144,49 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
   const med = (xs: { b: number }[]) => xs.reduce((s, q) => s + q.b, 0) / xs.length;
   /* Rival corto para el rótulo directo de los puntos clave. */
   const rivalCorto = (t: string) => (t.length > 13 ? `${t.slice(0, 12)}…` : t);
+  /*
+  | LA LECTURA EN % (segunda vuelta visual, 16/12/2026, jueces: «el −0,72 es un
+  | coeficiente que un entrenador no sabe leer»): de los MISMOS puntos, los de más
+  | y los de menos (el tercio de arriba y el de abajo de lo que traíamos) y la
+  | caída media de cada grupo. Si los tercios no se separan (empates), se parte en
+  | dos por el corte más equilibrado. El r, al ⓘ.
+  */
+  const lectura = (() => {
+    if (n < 4) return null;
+    const ord = [...pts].sort((x, y) => x.a - y.a);
+    const t = Math.max(1, Math.floor(n / 3));
+    const lo = ord[t - 1].a;
+    const hi = ord[n - t].a;
+    if (lo < hi) return { bajo: pts.filter((q) => q.a <= lo), alto: pts.filter((q) => q.a >= hi), lo, hi, dos: false };
+    /* Dos mitades: el corte (un valor) que deja el grupo más pequeño lo más grande posible. */
+    const vals = [...new Set(ord.map((q) => q.a))].slice(1);
+    const mejorCorte = vals.map((v) => ({ v, m: Math.min(pts.filter((q) => q.a < v).length, pts.filter((q) => q.a >= v).length) })).sort((x, y) => y.m - x.m)[0];
+    if (!mejorCorte || !mejorCorte.m) return null;
+    return { bajo: pts.filter((q) => q.a < mejorCorte.v), alto: pts.filter((q) => q.a >= mejorCorte.v), lo: mejorCorte.v, hi: mejorCorte.v, dos: true };
+  })();
+  const uX = eje === "descanso" ? " días" : " m/min";
+  const vX = (v: number) => num(v, eje === "descanso" ? 0 : 1);
+  const etqAlto = lectura ? `${vX(lectura.hi)}${uX} o más` : "";
+  const etqBajo = lectura ? (lectura.dos ? `menos de ${vX(lectura.lo)}` : `${vX(lectura.lo)} o menos`) : "";
+  const pocos = lectura ? Math.min(lectura.alto.length, lectura.bajo.length) < MIN_GRUPO : false;
+  const textoLectura = lectura
+    ? `Con ${etqAlto}${eje === "descanso" ? "" : " de carga alta en el anterior"}, la caída final es de ${conU(my, med(lectura.alto))} de media (${lectura.alto.length} ${lectura.alto.length === 1 ? "partido" : "partidos"}); con ${etqBajo}, de ${conU(my, med(lectura.bajo))} (${lectura.bajo.length})${pocos || tendencia ? ": tendencia" : ""}.`
+    : null;
 
   return (
     <Bloque
       titulo="Cómo llegamos a cada partido"
       frase={
-        corta && r != null ? (
+        lectura ? (
+          <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1" title={textoLectura ?? undefined}>
+            <span>Caída final con {etqAlto}</span>
+            <span className={`font-mono text-3xl font-bold leading-none tabular-nums tracking-tight sm:text-4xl ${lectura.alto.length < MIN_GRUPO ? "text-white/60" : "text-white"}`}>{conU(my, med(lectura.alto))}</span>
+            <span className="text-white/60">· con {etqBajo}</span>
+            <span className={`font-mono text-3xl font-bold leading-none tabular-nums tracking-tight sm:text-4xl ${lectura.bajo.length < MIN_GRUPO ? "text-white/60" : "text-white"}`}>{conU(my, med(lectura.bajo))}</span>
+            <Pastilla color={ESTADO.neutro}>{`${lectura.alto.length} y ${lectura.bajo.length} partidos${pocos || tendencia ? " · tendencia" : ""}`}</Pastilla>
+          </span>
+        ) : corta ? (
           <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white sm:text-4xl" title="Correlación (de −1 a 1)">
-              {num(r, 2)}
-            </span>
             <span>{corta}</span>
             <Pastilla color={ESTADO.neutro}>{`${tendencia ? "tendencia, " : ""}${n} partidos`}</Pastilla>
           </span>
@@ -1123,10 +1205,13 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
       }
       info={
         <>
-          {conclusion && <span className="block">{conclusion}</span>}
-          <span className="mt-1.5 block">Es una relación, no una causa: en el mismo partido cambian el rival, el marcador y los cambios. La cifra grande es la correlación (de −1 a 1): cuánto se alinean los puntos; con menos de {N_FIRME_LLEGADA} partidos, tendencia.</span>
+          {textoLectura && <span className="block">{textoLectura}</span>}
+          {conclusion && <span className="mt-1.5 block">{conclusion}</span>}
           <span className="mt-1.5 block">
-            Cada punto, un partido, del color de su resultado. A lo ancho, {ej.frase}; a lo alto, la caída del equipo en los últimos 15′ frente a los primeros 15′ (m/min; por debajo de 0, se cae). La raya discontinua, la tendencia de los puntos (la recta que mejor se ajusta). Al pasar por un punto, el rival.
+            Las cifras grandes: la caída media de los últimos 15′ en los partidos a los que llegamos con más {eje === "descanso" ? "días de descanso" : "carga alta en el anterior"} (el tercio de arriba) y con menos (el de abajo){lectura?.dos ? "; con tantos empates, partidos en dos por el corte más equilibrado" : ""}. Con menos de {MIN_GRUPO} partidos en un grupo, su cifra se atenúa. La correlación (r, de −1 a 1){r != null ? `, ${num(r, 2)},` : ""} dice cuánto se alinean todos los puntos. Es una relación, no una causa: en el mismo partido cambian el rival, el marcador y los cambios; con menos de {N_FIRME_LLEGADA} partidos, tendencia.
+          </span>
+          <span className="mt-1.5 block">
+            Cada punto, un partido, del color de su resultado. A lo ancho, {ej.frase}; a lo alto, la caída del equipo en los últimos 15′ frente a los primeros 15′ (m/min; por debajo de 0, se cae). La raya discontinua, la tendencia de los puntos (la recta que mejor se ajusta). Siempre rotulados el abierto, el que más se cayó y el que mejor aguantó; el rival de los demás, al pasar el ratón o al tocar el punto (en el móvil).
           </span>
           {cortos.length >= MIN_GRUPO && largos.length >= MIN_GRUPO && (
             <span className="mt-1.5 block">
@@ -1181,17 +1266,29 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
               {sitio.map(({ q, cx, cy }) => {
                 const esAb = q.x.f.partido === abierto;
                 /* Rótulo directo en los puntos clave: el abierto, el que más se cayó y (en escritorio) el que mejor aguantó. */
-                const rotula = esAb || q === peor || (!estrecho && q === mejor);
+                /* Segunda vuelta (jueces): los tres extremos siempre rotulados, también en el móvil (allí sin el rival, que va al tocar). */
+                const extremo = esAb || q === peor || q === mejor;
+                const señalado = sobre === q.x.f.partido;
+                const rotula = extremo || señalado;
                 const borde = cx > W - PD - 60 ? "end" : cx < PI + 60 ? "start" : "middle";
+                const id = q.x.f.partido;
                 return (
-                  <g key={q.x.f.partido} onMouseEnter={() => setSobre(q.x.f.partido)} onMouseLeave={() => setSobre((s) => (s === q.x.f.partido ? null : s))} onClick={() => setSobre(q.x.f.partido)} style={{ cursor: "pointer" }}>
+                  <g
+                    key={id}
+                    onPointerEnter={(e) => e.pointerType === "mouse" && setSobre(id)}
+                    onPointerLeave={(e) => e.pointerType === "mouse" && setSobre((s) => (s === id ? null : s))}
+                    onClick={() => setSobre((s) => (s === id ? null : id))}
+                    style={{ cursor: "pointer" }}
+                  >
                     <title>{`${etiqueta(q.x.f)} · ${marcador(q.x.f)} · ${conU(mx, q.a)} · últimos 15′ ${conU(my, q.b)}`}</title>
                     <circle cx={cx} cy={cy} r={R + 10} fill="transparent" />
                     {esAb && <circle cx={cx} cy={cy} r={R + 5} fill="none" stroke={ORO} strokeWidth={3} />}
+                    {señalado && !esAb && <circle cx={cx} cy={cy} r={R + 4} fill="none" stroke={tinta(0.8)} strokeWidth={2} />}
                     <circle cx={cx} cy={cy} r={R} fill={q.x.res ? COLOR_RES[q.x.res] : tinta(0.6)} stroke="var(--rmcf-surface, #0B0F14)" strokeWidth={2} />
                     {rotula && (
                       <text x={borde === "end" ? cx + R : borde === "start" ? cx - R : cx} y={q === mejor && !esAb ? cy + R + 16 : cy - R - 7} textAnchor={borde} fontSize={FS} fontWeight={800} fill={tinta(0.9)}>
-                        J{q.x.f.jornada} {rivalCorto(q.x.f.rival)} {conU(my, q.b)}
+                        J{q.x.f.jornada}
+                        {!estrecho || (señalado && !extremo) ? ` ${rivalCorto(q.x.f.rival)}` : ""} {conU(my, q.b)}
                       </text>
                     )}
                   </g>
@@ -1200,7 +1297,7 @@ function Llegada({ partidos, abierto }: { partidos: Partido[]; abierto: string }
             </svg>
             {hover && (
               <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-lg border border-white/15 bg-[#121820]/95 px-3 py-1.5 text-xs text-white shadow-xl">
-                <b>{etiqueta(hover.q.x.f)}</b> · {marcador(hover.q.x.f)} · {conU(mx, hover.q.a)}
+                <b>{etiqueta(hover.q.x.f)}</b> · {marcador(hover.q.x.f)} {hover.q.x.casa === true ? "en casa" : hover.q.x.casa === false ? "fuera" : ""} · {conU(mx, hover.q.a)}
                 {eje === "descanso" ? "" : " del anterior"} · últimos 15′ {conU(my, hover.q.b)}
               </div>
             )}
@@ -1291,14 +1388,14 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
       }
       info={
         <>
-          <span className="block">De 2 a 4 partidos, cifra a cifra. Elígelos aquí o con la casilla de la tabla (el primero, oro).</span>
+          <span className="block">De 2 a 4 partidos, cifra a cifra. Elígelos aquí o en el «⋯» de cada fila de la tabla (el primero, oro).</span>
           {separa.length > 0 && <span className="mt-1.5 block">Lo que más los separa (ritmo, juego y presión; más de un 8 %): {separa.map(textoSepara).join("; ")}.</span>}
           <span className="mt-1.5 block">Las 6 cifras clave: primero las que más los separan, luego las de siempre. Al pasar por el nombre de cada cifra, qué es; por cada valor, su base. El reloj de las fases: minutos de balón en juego en cada fase, dónde se fue el partido.</span>
         </>
       }
     >
-      {/* Los partidos: una fila que se desliza (como los Segmentos), con el color de cada uno. */}
-      <div role="group" aria-label="Partidos del cara a cara" className="flex max-w-full gap-1 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
+      {/* Los partidos: una fila que se desliza con fundido en el borde (segunda vuelta visual: se cortaban sin aviso), con el color de cada uno. */}
+      <FilaConFundido etiqueta="Partidos del cara a cara">
         {partidos.map((x) => {
           const i = cara.indexOf(x.f.partido);
           const on = i >= 0;
@@ -1316,7 +1413,7 @@ function CaraACara({ partidos, cara, alterna }: { partidos: Partido[]; cara: str
             </button>
           );
         })}
-      </div>
+      </FilaConFundido>
       {sel.length >= 2 && (
         <>
           <div className={`mt-3 grid gap-2 ${sel.length === 2 ? "sm:grid-cols-2" : sel.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"}`}>

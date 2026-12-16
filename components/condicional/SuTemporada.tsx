@@ -29,7 +29,7 @@ import { fmt, type FilaIndice, type JugadorCondicional } from "@/lib/condicional
 import type { JugadorResumen } from "@/lib/condicional-partidos";
 import { cargaReciente, percentilDe, refJugador, refPuesto, serieJugador, textoRefJugador, MIN_REF_JUGADOR, type Referencia } from "@/lib/condicional-referencia";
 import { ORO, tinta } from "@/components/data/graficas";
-import { Bloque, Delta, ORO_CP } from "@/components/condicional/kit";
+import { Bloque, Delta, ESTADO, ORO_CP, Pastilla } from "@/components/condicional/kit";
 import { EnlaceVista } from "@/components/condicional/utiles";
 import { LINEA_PLURAL } from "@/components/condicional/PlantillaLunes";
 
@@ -93,7 +93,8 @@ export function SuTemporada({ j, todos, partido }: { j: JugadorResumen; todos: F
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-mono text-3xl font-bold leading-none tracking-tight text-white tabular-nums">
                   {fmt(hoy, m.d)}
-                  {m.u ? <span className="ml-1 text-xs font-normal text-white/50">{m.u}</span> : null}
+                  {/* 16/12/2026 (2.ª vuelta, fútbol: «el punto suelto tras 99»): el ′ de los minutos, pegado y del mismo tamaño. */}
+                  {m.u === "′" ? "′" : m.u ? <span className="ml-1 text-xs font-normal text-white/50">{m.u}</span> : null}
                 </span>
                 {d != null ? <Delta pct={d} /> : null}
               </p>
@@ -209,23 +210,12 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
             {f3.maxM ? ` Qué pide la tarea: un bloque de 3′ a su exigencia máxima se mide contra ${fmt(f3.maxM.v)} m/min${f3.maxA ? ` y ${fmt(f3.maxA.v, 1)} m/min de HSR` : ""} (su pico de la temporada${esMax(f3.hoyM, f3.maxM) ? ", el de hoy" : ""}).` : ""}
           </span>
           <span className="mt-1.5 block">
-            Barra: hoy. Marca de tinta: su pico de la temporada (si hoy es su récord, ★ y la marca es su segundo mejor). Marca gris: la mediana de los {linea}. A la derecha, su percentil frente a las apariciones de {MIN_REF_JUGADOR}′ o más de los {linea} en los otros partidos con GPS (n al pasar; con menos de 10, tendencia). Pico: la mejor ventana dentro de una parte. La fase del minuto más exigente: de quién era el balón la mayor parte de ese minuto.
+            Barra dorada: hoy. Marca gruesa de tinta: su pico de la temporada (si hoy es su récord, ★ y la marca es su segundo mejor). Marca gris discontinua: la mediana de los {linea}. A la derecha, su percentil (P) frente a las apariciones de {MIN_REF_JUGADOR}′ o más de los {linea} en los otros partidos con GPS, en un chip: naranja, P75 o más (de lo más alto de su puesto); verde, de P25 a P74; azul, por debajo de P25 (n al pasar; con menos de 10, tendencia). Pico: la mejor ventana dentro de una parte. La fase del minuto más exigente: de quién era el balón la mayor parte de ese minuto.
           </span>
         </>
       }
     >
-      <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/60" aria-label="Leyenda">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-4 rounded-sm" style={{ background: ORO_CP }} aria-hidden /> hoy
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-0.5 rounded bg-white/90" aria-hidden /> su pico de la temporada
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-0.5 rounded bg-white/40" aria-hidden /> mediana de los {linea}
-        </span>
-        <span>★ récord</span>
-      </p>
+      {/* 16/12/2026 (rediseño, 2.ª vuelta, análisis: «percentiles en chips de color, marcas más visibles, leyenda al ⓘ»). */}
       <div className="space-y-2" role="list">
         {barras.map((b) => {
           if (b.hoy == null) return null;
@@ -233,7 +223,7 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
           const x = (v: number) => `${(v / tope) * 100}%`;
           const pc = b.pu ? percentilDe(b.pu.valores, b.hoy) : null;
           return (
-            <div key={b.k} role="listitem" className="grid grid-cols-[4.6rem_1fr_5.2rem] items-center gap-2 sm:grid-cols-[5.5rem_1fr_6rem]">
+            <div key={b.k} role="listitem" className="grid grid-cols-[4.6rem_1fr_6.4rem] items-center gap-2 sm:grid-cols-[5.5rem_1fr_7rem]">
               <span className="font-mono text-[11px] text-white/60">
                 {b.u === "m/min" ? <b className="mr-1 text-[13px] text-white">{b.w}</b> : <span className="mr-1 inline-block w-[1.1rem]" />}
                 {b.u === "m/min" ? "m/min" : "HSR"}
@@ -243,17 +233,21 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
                 title={`Hoy ${fmt(b.hoy, b.dec)} ${b.u}${b.ref ? ` · ${b.record ? "su 2.º mejor" : "su pico"}: ${fmt(b.ref.v, b.dec)} (${enJ(b.ref)}, ${Math.round((b.hoy / b.ref.v) * 100)} %)` : ""}${b.pu ? ` · mediana de los ${linea}: ${fmt(b.pu.mediana, b.dec)} (${b.pu.n} ${b.pu.n === 1 ? "aparición" : "apariciones"}${b.pu.tendencia ? ", tendencia" : ""})` : ""}`}
               >
                 <span className="absolute inset-y-0 left-0 rounded-md" style={{ width: x(b.hoy), background: b.u === "m/min" ? ORO_CP : `color-mix(in srgb, ${ORO_CP} 65%, transparent)` }} />
-                {b.pu ? <span aria-hidden className="absolute -inset-y-0.5 w-0.5 rounded" style={{ left: x(b.pu.mediana), background: tinta(0.4) }} /> : null}
-                {b.ref ? <span aria-hidden className="absolute -inset-y-1 w-[3px] rounded" style={{ left: x(b.ref.v), background: tinta(0.9) }} /> : null}
+                {b.pu ? <span aria-hidden className="absolute -inset-y-1 w-0 border-l-2 border-dashed" style={{ left: x(b.pu.mediana), borderColor: tinta(0.55) }} /> : null}
+                {b.ref ? <span aria-hidden className="absolute -inset-y-1.5 w-1 -translate-x-1/2 rounded-full" style={{ left: x(b.ref.v), background: tinta(0.95), boxShadow: `0 0 0 1.5px ${tinta(0.08)}` }} /> : null}
               </span>
-              <span className="flex items-baseline justify-end gap-1.5 font-mono tabular-nums">
+              <span className="flex items-center justify-end gap-1.5 font-mono tabular-nums">
                 <b className="text-sm text-white">{fmt(b.hoy, b.dec)}</b>
                 {b.record ? (
                   <span className="text-[#C8A96B]" title="Récord de la temporada" aria-label="récord">
                     ★
                   </span>
                 ) : null}
-                {pc != null ? <span className="text-[11px] text-white/55">P{pc}</span> : null}
+                {pc != null ? (
+                  <span title={b.pu ? `Percentil ${pc} de los ${linea} (${b.pu.n} ${b.pu.n === 1 ? "aparición" : "apariciones"}${b.pu.tendencia ? ", tendencia" : ""})` : undefined}>
+                    <Pastilla color={pc >= 75 ? ESTADO.alto : pc < 25 ? ESTADO.bajo : ESTADO.bien}>P{pc}</Pastilla>
+                  </span>
+                ) : null}
               </span>
             </div>
           );

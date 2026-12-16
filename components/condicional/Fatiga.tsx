@@ -23,7 +23,7 @@ import { deCampo, fmt, nombresCortos, type FilaIndice, type PartidoCondicional }
 import { TRAMOS_15, type JugadorResumen } from "@/lib/condicional-partidos";
 import { quienSeCae, refJugador, serieJugador, CAIDA_PCT, MIN_REF_JUGADOR, MIN_TRAMO_CAIDA } from "@/lib/condicional-referencia";
 import { MEJOR, PEOR } from "@/components/data/graficas";
-import { Bloque, Segmentos } from "@/components/condicional/kit";
+import { Bloque, ESTADO, Pastilla, Segmentos } from "@/components/condicional/kit";
 
 const AZUL = "#4F8FE8";
 /** Una caída de este tamaño o más se marca (criterio de partida del área, el de los jueces: «bajan un 10 % o más»). */
@@ -113,9 +113,11 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
     })
     .filter((x): x is number => x != null);
   const caidaTras = tras.length ? Math.round((tras.reduce((a, b) => a + b, 0) / tras.length) * 100) : null;
+  /* 16/12/2026 (rediseño, 2.ª vuelta, fútbol: «6 de 6 sin base: la tabla enseña 9 con 77′ o más»): la base, escrita en el titular; los nombres, en la tabla. */
   const frase = q.medidos.length
-    ? `${q.caen.length} de ${q.medidos.length} caen un ${CAIDA} % o más al final${q.caen.length ? `: ${q.caen.slice(0, 3).map((x) => nc.get(x.nombre) ?? x.nombre).join(", ")}${q.caen.length > 3 ? "…" : ""}` : ""}`
+    ? `${q.caen.length} de los ${q.medidos.length} con ${MIN_TRAMO_CAIDA}′+ en el primer y el último cuarto caen un ${CAIDA} % o más`
     : `Nadie jugó ${MIN_TRAMO_CAIDA}′ o más del primer y del último cuarto`;
+  const caenIds = new Set(q.caen.map((x) => x.id));
   return (
     <Bloque
       id="se-cae"
@@ -127,7 +129,7 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
           {q.medidos.length ? (
             <span className="mt-1.5 block">
               {q.texto[0].toUpperCase() + q.texto.slice(1)}
-              {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}. Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora (quien sale o entra con menos no se puede medir). La misma lista que el Post partido.
+              {q.caen.length ? `: ${q.caen.map((x) => `${nc.get(x.nombre) ?? x.nombre} (${Math.round(x.pct)} %)`).join(", ")}` : ""}. Base: los {q.medidos.length} de campo con {MIN_TRAMO_CAIDA}′ o más en los dos cuartos de hora (quien sale o entra con menos no se puede medir; en la tabla, atenuado). ▼, los que caen. La misma lista que el Post partido.
               {met === "hsrMin" ? ` En HSR por minuto, con la misma base: ${caenHsr.length ? `${caenHsr.length} de ${enteros.length} bajan un ${CAIDA} % o más (${caenHsr.map((x) => nc.get(x.j.nombre)).join(", ")})` : `nadie baja un ${CAIDA} % o más`}.` : ""}
             </span>
           ) : null}
@@ -173,8 +175,12 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
             </tr>
             {orden.map((j) => (
               <tr key={j.id}>
-                <td className="sticky left-0 z-[1] bg-[#0B0F14] pr-2">
-                  <button type="button" onClick={() => abre(j.id)} className="text-left text-[13px] text-white/85 underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B]" title={`Ver a ${j.nombre}`}>
+                <td className="sticky left-0 z-[1] whitespace-nowrap bg-[#0B0F14] pr-2">
+                  {/* La marca de la cuenta del titular: ▼ se cae; los que no entran en la base (menos de 10′ en el primer o el último cuarto), atenuados. */}
+                  <span className="mr-1 inline-block w-2.5 text-[10px]" style={{ color: PEOR }} aria-hidden>
+                    {caenIds.has(j.id) ? "▼" : ""}
+                  </span>
+                  <button type="button" onClick={() => abre(j.id)} className={`text-left text-[13px] underline decoration-white/20 underline-offset-2 hover:decoration-[#C8A96B] ${medidosIds.has(j.id) ? "text-white" : "text-white/50"}`} title={`Ver a ${j.nombre}${caenIds.has(j.id) ? ` · se cae (entra en la cuenta del titular)` : medidosIds.has(j.id) ? " · entra en la cuenta del titular y no se cae" : ` · no entra en la cuenta: menos de ${MIN_TRAMO_CAIDA}′ en el primer o el último cuarto de hora`}`}>
                     {nc.get(j.nombre)}
                   </button>
                   <span className="ml-1 text-[11px] tabular-nums text-white/40">{fmt(j.min)}′</span>
@@ -226,19 +232,31 @@ export function SusTramos({ j, todos }: { j: JugadorResumen; todos: FilaIndice[]
   const maxM = Math.max(1, ...j.tramos.map((x) => x?.mMin ?? 0));
   const maxH = Math.max(0.1, ...j.tramos.map((x) => x?.hsrMin ?? 0));
   const signo = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+  /* 16/12/2026 (rediseño, 2.ª vuelta, marketing: «una frase con la cifra grande, −13 % metros»): la caída, como cifra protagonista; HSR y «se repite», al lado. */
   return (
     <div className="space-y-2">
       {dm != null ? (
-        <p className="text-sm font-semibold text-white">
-          Del {TRAMOS_15[iUlt][3]} frente a su primer tramo ({TRAMOS_15[iB][3]}): {signo(dm)} % de metros{dh != null ? ` y ${signo(dh)} % de HSR` : ""}
-          {dm <= -CAIDA ? " · se cae" : ""}.
-        </p>
-      ) : null}
-      {serie.length >= 2 ? (
-        <p className="text-xs text-white/60" title={`Baja un ${CAIDA} % o más de metros por minuto en el último cuarto en ${seCae.length} de sus ${serie.length} partidos con ${MIN_TRAMO_CAIDA}′ o más en el primer y en el último cuarto de hora`}>
-          Se cae en {seCae.length} de {serie.length} partidos
-          {seCae.length ? ` (${seCae.map((x) => (x.fila.jornada ? `J${x.fila.jornada}` : x.fila.rival)).join(", ")})` : ""}
-          {serie.length < 3 ? " · tendencia" : ""}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="whitespace-nowrap font-mono text-4xl font-bold leading-none tracking-tight tabular-nums text-white">
+            {dm > 0 ? "+" : dm < 0 ? "−" : ""}
+            {Math.abs(dm)} %
+          </span>
+          <span className="text-sm font-semibold text-white">
+            metros del {TRAMOS_15[iUlt][3]} frente al {TRAMOS_15[iB][3]}
+          </span>
+          {dh != null ? <span className="whitespace-nowrap font-mono text-xs tabular-nums text-white/70">HSR {signo(dh)} %</span> : null}
+          {dm <= -CAIDA ? <Pastilla color={PEOR}>se cae</Pastilla> : null}
+          {serie.length >= 2 ? (
+            <span title={`Baja un ${CAIDA} % o más de metros por minuto en el último cuarto en ${seCae.length} de sus ${serie.length} partidos con ${MIN_TRAMO_CAIDA}′ o más en el primer y en el último cuarto de hora${seCae.length ? `: ${seCae.map((x) => (x.fila.jornada ? `J${x.fila.jornada}` : x.fila.rival)).join(", ")}` : ""}`}>
+              <Pastilla color={seCae.length * 2 > serie.length ? PEOR : ESTADO.neutro}>
+                se cae en {seCae.length} de {serie.length} partidos{serie.length < 3 ? " · tendencia" : ""}
+              </Pastilla>
+            </span>
+          ) : null}
+        </div>
+      ) : serie.length >= 2 ? (
+        <p className="text-xs text-white/60">
+          Se cae en {seCae.length} de {serie.length} partidos{serie.length < 3 ? " · tendencia" : ""}
         </p>
       ) : null}
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">

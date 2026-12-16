@@ -37,7 +37,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, BarChart3, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Crosshair, Download, Expand, Eye, GitCompareArrows, ListChecks, Loader2, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Crosshair, Download, Expand, Eye, GitCompareArrows, ListChecks, Loader2, MoreHorizontal, type LucideIcon } from "lucide-react";
 
 import { usePestanaUrl } from "@/components/analisis/Pestanas";
 import { EnlaceVista, PistaMas, useEstrecho } from "@/components/condicional/utiles";
@@ -105,7 +105,7 @@ import {
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { MIN_REF_JUGADOR, SEMAFORO, TEXTO_ESTADO, refEquipo, type Estado, type Referencia } from "@/lib/condicional-referencia";
-import { Segmentos } from "@/components/condicional/kit";
+import { Desplegable, Segmentos } from "@/components/condicional/kit";
 /* ------------------------------------------------------------------ */
 /*  LÁMINA                                                             */
 /* ------------------------------------------------------------------ */
@@ -550,7 +550,7 @@ function MicroLamina({ serie, media, ancho, alto }: { serie: PuntoTemporada[]; m
 }
 
 /** Una cifra grande de portada: el número, su cambio (neutro: la carga no es buena ni mala), «media N» y la temporada; el rango, en el tooltip. */
-function Cifra({ titulo, valor, unidad, d, media, mediaTxt, rango, serie, movil, neutro = false, lado }: { titulo: string; valor: string; unidad?: string; d?: number | null; media?: number | null; mediaTxt?: string; rango?: string; serie?: PuntoTemporada[]; movil: boolean; neutro?: boolean; lado?: ReactNode }) {
+function Cifra({ titulo, valor, unidad, d, media, mediaTxt, rango, serie, movil, neutro = false, lado }: { titulo: string; valor: ReactNode; unidad?: string; d?: number | null; media?: number | null; mediaTxt?: string; rango?: string; serie?: PuntoTemporada[]; movil: boolean; neutro?: boolean; lado?: ReactNode }) {
   const C = usePaleta();
   return (
     <div title={rango} style={{ minWidth: 0, borderTop: `2px solid ${C.borde}`, paddingTop: movil ? 10 : 18, display: "flex", flexDirection: "column", gap: movil ? 4 : 8 }}>
@@ -626,7 +626,13 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
         <div title={inf.titular.causa || undefined} style={{ borderLeft: `6px solid ${C.oro}`, paddingLeft: movil ? 14 : 24, marginTop: movil ? 6 : 22, flex: "none" }}>
           <div style={{ fontSize: movil ? 21 : 34, fontWeight: 750, lineHeight: 1.18, color: C.texto }}>{inf.titular.principal}</div>
           {/* 16/12/2026 (jueces): la decisión del lunes, en su línea. */}
-          {inf.titular.decision && <div style={{ fontSize: movil ? 15.5 : 21, color: C.oro, fontWeight: 700, marginTop: 8, lineHeight: 1.25 }}>{inf.titular.decision}</div>}
+          {/* Rediseño visual, 2.ª vuelta (16/12/2026, jueces: «el subtítulo compite con el titular»): una sola línea, con el peso de los puntos de abajo; entera, al pasar el ratón. */}
+          {inf.titular.decision && (
+            <div title={inf.titular.decision} style={{ display: "flex", alignItems: "baseline", gap: movil ? 8 : 12, marginTop: movil ? 6 : 10, minWidth: 0 }}>
+              <span style={{ color: C.oro, fontWeight: 750, fontSize: movil ? 11.5 : 14, letterSpacing: "0.12em", textTransform: "uppercase", flex: "none" }}>El lunes</span>
+              <span style={{ fontSize: movil ? 14 : 20, color: C.suave, fontWeight: 600, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{inf.titular.decision}</span>
+            </div>
+          )}
         </div>
       )}
       {inf.conc.length > 0 && (
@@ -665,14 +671,23 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
           <Cifra
             movil={movil}
             titulo="Goles esperados (xG)"
-            valor={coma(o.nuestro.xg, 2)}
-            lado={
-              <>
-                <span style={{ fontSize: movil ? 20 : 36, color: C.tenue, fontWeight: 400 }}>·</span>
-                <span style={{ fontSize: movil ? 34 : 70, fontWeight: 820, lineHeight: 1, letterSpacing: "-0.03em", color: C.texto, fontVariantNumeric: "tabular-nums", fontFamily: "var(--font-geist-mono), ui-monospace, monospace" }}>{coma(o.suyo.xg, 2)}</span>
-              </>
+            /* 2.ª vuelta (16/12/2026, jueces: «1,11 · 1,07 no dice cuál es cuál»): el nombre de cada equipo encima de su cifra, el nuestro en oro. */
+            valor={
+              <span style={{ display: "inline-flex", alignItems: "flex-end", gap: movil ? 12 : 28 }}>
+                {[
+                  { n: "Castilla", v: o.nuestro.xg, c: C.oro },
+                  { n: p.rival, v: o.suyo.xg, c: C.suave },
+                ].map((x) => (
+                  <span key={x.n} style={{ display: "inline-flex", flexDirection: "column", gap: movil ? 3 : 6, minWidth: 0 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: movil ? 11.5 : 15, fontWeight: 700, letterSpacing: "0.02em", color: C.texto, fontFamily: "var(--font-geist-sans), system-ui, sans-serif", whiteSpace: "nowrap", maxWidth: movil ? 80 : 190, overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <span aria-hidden style={{ width: movil ? 7 : 10, height: movil ? 7 : 10, borderRadius: 99, background: x.c, flex: "none" }} />
+                      {x.n}
+                    </span>
+                    <span style={{ fontSize: movil ? 34 : 70, lineHeight: 1 }}>{coma(x.v, 2)}</span>
+                  </span>
+                ))}
+              </span>
             }
-            mediaTxt={`Castilla · ${p.rival}`}
             rango={`xG de Opta. ${rango(inf.refXg, 2)}`}
             serie={inf.serieXg}
             media={inf.refXg?.media}
@@ -2511,25 +2526,56 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
     <PaletaCtx.Provider value={paleta}>
     <SelloCtx.Provider value={selloDatos}>
     <div className="min-w-0 space-y-3">
-      {/* 16/12/2026 (jueces, móvil): «PDF completo» y «Presentar» siempre a la vista, pegados arriba al bajar. */}
-      {/* 16/12/2026 (jueces, móvil en modo día: «banda oscura con botones casi invisibles»): el fondo con la clase entera, que globals.css traduce a blanco en modo día (con «max-sm:» delante no la reconocía). */}
-      <div className={`flex flex-wrap items-center gap-2 ${estrecho ? "sticky z-20 -mx-4 bg-[#0B0F14]/95 px-4 py-1.5 backdrop-blur" : ""}`} style={{ top: "var(--alto-cabecera, 0px)" }} data-export-hide>
-        <button type="button" className={principal} onClick={pantallaCompleta}>
-          <Expand size={16} aria-hidden /> Presentar
-        </button>
-        <button type="button" className={boton} onClick={() => void exporta()} disabled={bloqueado}>
-          {exportando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
-          {exportando ? `Preparando ${exportando.hecho} de ${exportando.de}…` : `PDF completo (${ids.length})`}
-        </button>
-        <button type="button" className={boton} onClick={() => void exporta(jAbierto ? grupoAbierto?.idx : lista.map((_, k) => k).filter((k) => k < N_EQ))} disabled={bloqueado}>
-          <Download size={16} aria-hidden /> {jAbierto ? `PDF de ${cortos.get(jAbierto.nombre) ?? jAbierto.nombre} (${grupoAbierto?.idx.length ?? 1})` : `PDF del equipo (${N_EQ})`}
-        </button>
-        <button type="button" className={boton} aria-expanded={eligiendo} onClick={() => setEligiendo((v) => !v)} disabled={Boolean(exportando)}>
-          <ListChecks size={16} aria-hidden /> Elegir láminas
-        </button>
-        <span className="text-xs text-white/50 max-sm:hidden">
-          {faltaBase ? "Leyendo las otras jornadas para las medias…" : cargando && !doc ? "Leyendo el evento a evento de Opta…" : !op ? "Sin el evento a evento de Opta de este partido: va sólo el GPS." : "← → para pasar"}
+      {/*
+      | Rediseño visual, 2.ª vuelta (16/12/2026, jueces: «el contador y “para pasar” sueltos»;
+      | «Presentar, el único oro»): UNA línea de control con las secciones, «1 / 38» y
+      | Presentar; los tres PDF, en un solo botón secundario con menú. En el móvil, pegada
+      | arriba al bajar (fondo con la clase entera: globals.css la traduce en modo día).
+      */}
+      <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${estrecho ? "sticky z-20 -mx-4 bg-[#0B0F14]/95 px-4 py-1.5 backdrop-blur" : ""}`} style={{ top: "var(--alto-cabecera, 0px)" }} data-export-hide>
+        <Segmentos<Seccion> etiqueta="Sección del post" valor={seccion} onCambia={(k) => ve(secciones.find((x) => x.k === k)?.idx[0] ?? 0)} opciones={secciones.map((x) => ({ k: x.k, t: x.t, n: x.idx.length }))} />
+        <div className="flex min-w-[96px] flex-1 items-center gap-2 sm:max-w-[220px]" aria-label={`Lámina ${i + 1} de ${ids.length}`} title="← → para pasar">
+          <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <span className="absolute inset-y-0 left-0 rounded-full bg-[#C8A96B]" style={{ width: `${((i + 1) / ids.length) * 100}%` }} />
+          </span>
+          <span className="font-mono text-xs tabular-nums text-white/70">
+            {i + 1} / {ids.length}
+          </span>
+        </div>
+        <span className="ml-auto flex items-center gap-2">
+          <Desplegable
+            etiqueta="Descargar en PDF"
+            boton={
+              <>
+                {exportando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
+                {exportando ? `${exportando.hecho} de ${exportando.de}…` : "PDF"}
+                <ChevronDown size={14} aria-hidden className="text-white/50" />
+              </>
+            }
+          >
+            {(cierra) => (
+              <div className="flex flex-col">
+                <button type="button" role="menuitem" className={enlaceMenu} disabled={bloqueado} onClick={() => { cierra(); void exporta(); }}>
+                  <Download size={14} aria-hidden /> PDF completo <span className="ml-auto font-mono text-white/45">{ids.length}</span>
+                </button>
+                <button type="button" role="menuitem" className={enlaceMenu} disabled={bloqueado} onClick={() => { cierra(); void exporta(jAbierto ? grupoAbierto?.idx : lista.map((_, k) => k).filter((k) => k < N_EQ)); }}>
+                  <Download size={14} aria-hidden /> {jAbierto ? `PDF de ${cortos.get(jAbierto.nombre) ?? jAbierto.nombre}` : "PDF del equipo"} <span className="ml-auto font-mono text-white/45">{jAbierto ? (grupoAbierto?.idx.length ?? 1) : N_EQ}</span>
+                </button>
+                <button type="button" role="menuitem" className={enlaceMenu} disabled={Boolean(exportando)} aria-expanded={eligiendo} onClick={() => { cierra(); setEligiendo((v) => !v); }}>
+                  <ListChecks size={14} aria-hidden /> Elegir láminas…
+                </button>
+              </div>
+            )}
+          </Desplegable>
+          <button type="button" className={principal} onClick={pantallaCompleta}>
+            <Expand size={16} aria-hidden /> Presentar
+          </button>
         </span>
+        {faltaBase || (cargando && !doc) || !op ? (
+          <span className="w-full text-xs text-white/50">
+            {faltaBase ? "Leyendo las otras jornadas para las medias…" : cargando && !doc ? "Leyendo el evento a evento de Opta…" : "Sin el evento a evento de Opta de este partido: va sólo el GPS."}
+          </span>
+        ) : null}
       </div>
 
       {eligiendo && (
@@ -2560,18 +2606,6 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
         </div>
       )}
 
-      {/* La tira (rediseño visual, 16/12/2026): las secciones arriba, las láminas de la abierta debajo y la posición siempre a la vista. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <Segmentos<Seccion> etiqueta="Sección del post" valor={seccion} onCambia={(k) => ve(secciones.find((x) => x.k === k)?.idx[0] ?? 0)} opciones={secciones.map((x) => ({ k: x.k, t: x.t, n: x.idx.length }))} />
-        <div className="ml-auto flex min-w-[120px] items-center gap-2" aria-label={`Lámina ${i + 1} de ${ids.length}`}>
-          <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
-            <span className="absolute inset-y-0 left-0 rounded-full bg-[#C8A96B]" style={{ width: `${((i + 1) / ids.length) * 100}%` }} />
-          </span>
-          <span className="font-mono text-xs tabular-nums text-white/70">
-            {i + 1} / {ids.length}
-          </span>
-        </div>
-      </div>
       {gruposSeccion.length > 1 || (gruposSeccion[0]?.idx.length ?? 0) > 1 ? (
         <div className="relative min-w-0">
           <PistaMas />
@@ -2644,7 +2678,20 @@ export function VistaPost({ p, js, otros, todos }: { p: PartidoCondicional; js: 
 }
 
 const enlace = "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 px-3 text-xs text-white/80 hover:border-white/30";
-const enlaceMenu = "flex min-h-[36px] items-center gap-2 rounded-lg px-2.5 text-xs text-white/80 hover:bg-white/[0.06]";
+const enlaceMenu = "flex min-h-[36px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs text-white/80 hover:bg-white/[0.06] disabled:opacity-40";
+/*
+| El icono con el color de su sección (2.ª vuelta, 16/12/2026, jueces: «los 4 botones
+| de abajo siguen en gris; icono con color de sección, como los chips de Acciones»).
+| El color va en el icono y en su fondo suave; el texto, en tinta (modo día).
+*/
+const COLOR_SECCION = { analisis: "#4F8FE8", jugadas: "#8E7CF0", presion: "#E5484D", comparar: "#2EC4B6", acciones: "#4F8FE8" } as const;
+function IconoSeccion({ I, c }: { I: LucideIcon; c: string }) {
+  return (
+    <span aria-hidden className="-ml-1.5 grid h-6 w-6 shrink-0 place-items-center rounded-full" style={{ background: `${c}24`, boxShadow: `inset 0 0 0 1px ${c}55` }}>
+      <I size={13} style={{ color: c }} />
+    </span>
+  );
+}
 
 function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
   const entrenar = useTextosEntrenar();
@@ -2670,16 +2717,16 @@ function DebajoEquipo({ p, inf }: { p: PartidoCondicional; inf: Informe }) {
           Rediseño visual (16/12/2026, jueces: «7 botones grises sin icono»): cuatro con icono a la vista y el resto en «Más». */}
       <div className={`${entrenar && inf.conc.length > 0 ? "mt-3 " : ""}flex flex-wrap items-center gap-2`}>
         <Link prefetch={false} href={urlPostDelPartido(p.fecha, p.rival)} className={enlace}>
-          <BarChart3 size={14} aria-hidden className="text-[#C8A96B]" /> Análisis del partido
+          <IconoSeccion I={BarChart3} c={COLOR_SECCION.analisis} /> Análisis del partido
         </Link>
         <EnlaceVista partido={p.partido} params={{ vista: "secuencias" }} className={enlace}>
-          <Clapperboard size={14} aria-hidden className="text-[#C8A96B]" /> Jugadas en vídeo
+          <IconoSeccion I={Clapperboard} c={COLOR_SECCION.jugadas} /> Jugadas en vídeo
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "acciones", familia: "presion" }} className={enlace}>
-          <Crosshair size={14} aria-hidden className="text-[#C8A96B]" /> Presión tras pérdida
+          <IconoSeccion I={Crosshair} c={COLOR_SECCION.presion} /> Presión tras pérdida
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "comparar" }} className={enlace}>
-          <GitCompareArrows size={14} aria-hidden className="text-[#C8A96B]" /> Comparar
+          <IconoSeccion I={GitCompareArrows} c={COLOR_SECCION.comparar} /> Comparar
         </EnlaceVista>
         <details className="relative [&_summary::-webkit-details-marker]:hidden">
           <summary className={`${enlace} cursor-pointer list-none`} aria-label="Más enlaces">
@@ -2714,13 +2761,13 @@ function DebajoJugador({ p, j, inf, todos }: { p: PartidoCondicional; j: Jugador
       <div className="flex flex-wrap items-center gap-2">
         <EnlacesJugador jugador={{ nombre: j.nombre }} destinos={["ficha", "seguimiento"]} />
         <EnlaceVista partido={p.partido} params={{ vista: "acciones", familia: "rupturas", jugador: j.playerId }} className={enlace}>
-          <Crosshair size={14} aria-hidden className="text-[#C8A96B]" /> Sus acciones
+          <IconoSeccion I={Crosshair} c={COLOR_SECCION.acciones} /> Sus acciones
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "secuencias", quien: j.playerId }} className={enlace}>
-          <Clapperboard size={14} aria-hidden className="text-[#C8A96B]" /> Sus jugadas
+          <IconoSeccion I={Clapperboard} c={COLOR_SECCION.jugadas} /> Sus jugadas
         </EnlaceVista>
         <EnlaceVista partido={p.partido} params={{ vista: "comparar" }} className={enlace}>
-          <GitCompareArrows size={14} aria-hidden className="text-[#C8A96B]" /> Comparar
+          <IconoSeccion I={GitCompareArrows} c={COLOR_SECCION.comparar} /> Comparar
         </EnlaceVista>
         {top && (
           <VideoOpta

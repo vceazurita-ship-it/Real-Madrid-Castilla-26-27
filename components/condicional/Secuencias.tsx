@@ -23,7 +23,7 @@ import { ChevronLeft, ChevronRight, Clapperboard, Pause, Play } from "lucide-rea
 
 import { EstadoVacio, EsqueletoPantalla } from "@/components/ui/estados";
 import { Notice } from "@/components/abp/ui";
-import { Anillo, Bloque as BloqueKit, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
+import { Anillo, Bloque as BloqueKit, Desplegable, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { MEJOR, ORO, PEOR } from "@/components/data/graficas";
@@ -409,73 +409,113 @@ function LineaPartido({ todas, visibles, sel, elige }: { todas: Secuencia[]; vis
   const fin1 = Math.max(2700, ...todas.filter((s) => s.parte === 1).map((s) => s.seg + s.dura));
   const fin2 = Math.max(5400, ...todas.filter((s) => s.parte === 2).map((s) => s.seg + s.dura));
   const fin = fin1 + 60 + (fin2 - 2700);
-  const max = Math.max(1, ...todas.map((s) => s.equipo.hmldMin));
   /* La 2.ª parte empieza un minuto después de acabar la 1.ª (con su descuento). */
   const enEje = (parte: number, seg: number) => (parte === 1 ? seg : fin1 + 60 + (seg - 2700));
-  const X0 = 46;
-  const X = (seg: number, parte = seg >= 2700 ? 2 : 1) => X0 + (enEje(parte, seg) / fin) * (990 - X0);
-  const BASE = 86;
-  const ALTO = 70;
-  const Yv = (v: number) => BASE - (v / max) * ALTO;
+  const X0 = 52;
+  const X1 = 992;
+  const X = (seg: number, parte = seg >= 2700 ? 2 : 1) => X0 + (enEje(parte, seg) / fin) * (X1 - X0);
+  const BASE = 122;
+  const ALTO = 84;
   /*
-  | Rediseño visual (16/12/2026, jueces: «250 marcas pálidas no se leen»): color por
-  | final (mal rojo, bien verde, ni una cosa gris), franjas de 15′ sombreadas, eje
-  | con valores y las tres más caras rotuladas.
+  | REHECHA (2.ª vuelta, 16/12/2026, jueces: «250 marcas finas, sólo 3 rotuladas y el
+  | eje sin escala»). Una barra por MINUTO (≥ 4 px en cualquier pantalla): la jugada
+  | más cargada de las elegidas en ese minuto, con el color de cómo acabó (mal rojo,
+  | bien verde, ni una cosa ni otra gris). Tocar un minuto abre esa jugada; volver a
+  | tocarlo pasa a la siguiente de ese minuto. Eje con escala redonda desde 0, las
+  | dos partes rotuladas en su banda y sólo las 8 más cargadas con su cifra.
   */
-  const caras = [...todas].filter((s) => visibles.has(s.i)).sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin).slice(0, 3);
-  const franjas = [0, 15, 30, 45, 60, 75].map((m, k) => {
-    const a = m < 45 ? X(m * 60, 1) : X(m * 60, 2);
-    const b = m === 30 ? X(fin1, 1) : m === 75 ? X(fin2, 2) : m + 15 < 45 ? X((m + 15) * 60, 1) : X((m + 15) * 60, 2);
-    return { a, b, k };
+  const grupos = new Map<string, Secuencia[]>();
+  for (const s of todas) {
+    const k = `${s.parte}-${Math.floor(s.seg / 60)}`;
+    const g = grupos.get(k) ?? [];
+    g.push(s);
+    grupos.set(k, g);
+  }
+  const barras = [...grupos.values()].map((g) => {
+    const orden = [...g].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin);
+    const vis = orden.filter((s) => visibles.has(s.i));
+    const conSel = vis.find((s) => s.i === sel);
+    const rep = conSel ?? vis[0] ?? orden[0];
+    const minuto = Math.floor(rep.seg / 60);
+    return { rep, vis, todas: orden, x: X(minuto * 60, rep.parte), activa: vis.length > 0, conSel: Boolean(conSel) };
   });
-  const ticks = [Math.round(max / 2), Math.floor(max)];
+  const ancho = Math.max(5, (60 / fin) * (X1 - X0) - 1.5);
+  const max = Math.max(1, ...barras.filter((b) => b.activa).map((b) => b.rep.equipo.hmldMin), ...(barras.some((b) => b.activa) ? [] : todas.map((s) => s.equipo.hmldMin)));
+  const paso = [10, 20, 25, 50, 100, 200, 500].find((p) => Math.ceil(max / p) <= 4) ?? 1000;
+  const techo = Math.ceil(max / paso) * paso;
+  const Yv = (v: number) => BASE - (Math.max(0, v) / techo) * ALTO;
+  const ticks = Array.from({ length: Math.round(techo / paso) + 1 }, (_, k) => k * paso);
+  /* Las 8 más cargadas, sin pisarse los rótulos. */
+  const rotulos: typeof barras = [];
+  for (const b of [...barras].filter((x) => x.activa).sort((a, c) => c.rep.equipo.hmldMin - a.rep.equipo.hmldMin)) {
+    if (rotulos.length >= 8) break;
+    if (rotulos.some((r) => Math.abs(r.x - b.x) < 58 && Math.abs(Yv(r.rep.equipo.hmldMin) - Yv(b.rep.equipo.hmldMin)) < 14)) continue;
+    rotulos.push(b);
+  }
+  const partes = [
+    { t: "1.ª parte", a: X(0, 1), b: X(fin1, 1) },
+    { t: "2.ª parte", a: X(2700, 2), b: X(fin2, 2) },
+  ];
+  const tocar = (b: (typeof barras)[number]) => {
+    if (!b.activa) return;
+    if (b.conSel && b.vis.length > 1) {
+      const k = b.vis.findIndex((s) => s.i === sel);
+      elige(b.vis[(k + 1) % b.vis.length].i);
+    } else elige(b.rep.i);
+  };
   return (
     <div className="relative -mx-1 px-1">
       <PistaMas />
       <div className="overflow-x-auto">
-        <svg viewBox="0 0 1000 110" className="w-full min-w-[820px] sm:min-w-[640px]" role="img" aria-label="Las jugadas a lo largo del partido; el alto, su carga alta por minuto; el color, cómo acabó">
-          {franjas.map((f) => (f.k % 2 ? <rect key={f.k} x={f.a} y={BASE - ALTO - 4} width={Math.max(0, f.b - f.a)} height={ALTO + 4} fill="rgb(var(--rmcf-ink-rgb) / .045)" /> : null))}
+        <svg viewBox="0 0 1000 150" className="w-full min-w-[820px] sm:min-w-[640px]" role="img" aria-label="Las jugadas a lo largo del partido, una barra por minuto: el alto, la carga alta por minuto de la jugada más cargada de ese minuto; el color, cómo acabó">
+          {partes.map((p) => (
+            <g key={p.t}>
+              <rect x={p.a} y={BASE - ALTO - 20} width={Math.max(0, p.b - p.a)} height={ALTO + 20} rx={4} fill="rgb(var(--rmcf-ink-rgb) / .04)" />
+              <text x={p.a + 6} y={BASE - ALTO - 7} fontSize={11} fontWeight={700} letterSpacing={1.2} fill="rgb(var(--rmcf-ink-rgb) / .6)">
+                {p.t.toUpperCase()}
+              </text>
+            </g>
+          ))}
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={X0} x2={990} y1={Yv(t)} y2={Yv(t)} stroke="rgb(var(--rmcf-ink-rgb) / .1)" strokeDasharray="2 4" />
-              <text x={X0 - 6} y={Yv(t) + 4} fontSize={11} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .55)">
+              <line x1={X0} x2={X1} y1={Yv(t)} y2={Yv(t)} stroke={`rgb(var(--rmcf-ink-rgb) / ${t === 0 ? ".3" : ".1"})`} strokeDasharray={t === 0 ? undefined : "2 4"} />
+              <text x={X0 - 6} y={Yv(t) + 4} fontSize={11} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .6)">
                 {t}
               </text>
             </g>
           ))}
-          <text x={2} y={BASE - ALTO - 8} fontSize={10} fill="rgb(var(--rmcf-ink-rgb) / .5)">
+          <text x={X0 - 6} y={BASE - ALTO - 20} fontSize={10} textAnchor="end" fill="rgb(var(--rmcf-ink-rgb) / .55)">
             m/min
           </text>
-          <line x1={X0} x2={990} y1={BASE} y2={BASE} stroke="rgb(var(--rmcf-ink-rgb) / .25)" />
           {[0, 15, 30, 45, 60, 75, 90].map((m) => (
-            <text key={m} x={X(m * 60, m < 45 ? 1 : 2)} y={104} fontSize={11} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .55)">{`${m}′`}</text>
+            <text key={m} x={X(m * 60, m < 45 ? 1 : 2)} y={142} fontSize={11} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .6)">{`${m}′`}</text>
           ))}
-          <line x1={X(fin1 + 30, 1)} x2={X(fin1 + 30, 1)} y1={BASE - ALTO - 4} y2={BASE} stroke="rgb(var(--rmcf-ink-rgb) / .3)" strokeDasharray="3 3" />
-          {todas.map((s) => {
-            const y = Yv(s.equipo.hmldMin);
-            const c = COLOR_FIN[claseFin(s)];
+          {barras.map((b) => {
+            const v = b.rep.equipo.hmldMin;
+            const y = Yv(v);
+            const otras = b.vis.length > 1 ? ` · ${b.vis.length} jugadas en este minuto (toca otra vez para pasar): ${b.vis.map((s) => `${fmt(s.equipo.hmldMin, 0)} ${textoFin(s).toLowerCase()}`).join(", ")}` : "";
             return (
               <rect
-                key={s.i}
-                x={X(s.seg, s.parte)}
+                key={b.rep.i}
+                x={b.x}
                 y={y}
-                width={Math.max(3, (s.dura / fin) * (990 - X0))}
-                height={Math.max(2, BASE - y)}
-                rx={1}
-                fill={c}
-                opacity={!visibles.has(s.i) ? 0.1 : s.i === sel ? 1 : 0.75}
-                stroke={s.i === sel ? "rgb(var(--rmcf-ink-rgb) / .9)" : "none"}
-                strokeWidth={1.5}
-                className="cursor-pointer"
-                onClick={() => elige(s.i)}
+                width={ancho}
+                height={Math.max(2.5, BASE - y)}
+                rx={1.5}
+                fill={b.activa ? COLOR_FIN[claseFin(b.rep)] : "rgb(var(--rmcf-ink-rgb) / .5)"}
+                opacity={!b.activa ? 0.12 : b.conSel ? 1 : 0.85}
+                stroke={b.conSel ? "rgb(var(--rmcf-ink-rgb) / .95)" : "none"}
+                strokeWidth={2}
+                className={b.activa ? "cursor-pointer" : undefined}
+                onClick={() => tocar(b)}
               >
-                <title>{`${enMinuto(s)} · ${NOMBRE[s.fase]} · ${fmt(s.equipo.hmldMin, 1)} m/min de carga alta · ${textoFin(s)}`}</title>
+                <title>{`${enMinuto(b.rep)} · ${NOMBRE[b.rep.fase]} · ${fmt(v, 1)} m/min de carga alta · ${textoFin(b.rep)}${otras}`}</title>
               </rect>
             );
           })}
-          {caras.map((s) => (
-            <text key={`r${s.i}`} x={X(s.seg, s.parte)} y={Yv(s.equipo.hmldMin) - 4} fontSize={11} fontWeight={700} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .85)" pointerEvents="none">
-              {`${enMinuto(s)} · ${fmt(s.equipo.hmldMin, 0)}`}
+          {rotulos.map((b) => (
+            <text key={`r${b.rep.i}`} x={b.x + ancho / 2} y={Yv(b.rep.equipo.hmldMin) - 4} fontSize={10.5} fontWeight={700} textAnchor="middle" fill="rgb(var(--rmcf-ink-rgb) / .85)" pointerEvents="none">
+              {`${enMinuto(b.rep)} · ${fmt(b.rep.equipo.hmldMin, 0)}`}
             </text>
           ))}
         </svg>
@@ -950,7 +990,9 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
           <span className="font-mono text-xs tabular-nums text-white/55">{lista.length}</span>
           <span className="text-white/50">{filtrosMovil ? "▾" : "▸"}</span>
         </button>
-        <div className={`${filtrosMovil ? "flex" : "hidden"} flex-wrap items-center gap-2 pt-1 sm:flex sm:pt-0`}>
+        {/* 2.ª vuelta (16/12/2026, jueces: «quitar un nivel de filtros: 2 filas»): arriba, lado y fase con su contador; abajo, el orden y «Más filtros» (final, jugador y dudosas). */}
+        <div className={`${filtrosMovil ? "flex" : "hidden"} flex-col gap-2 pt-1 sm:flex sm:pt-0`}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Segmentos<"CON" | "SIN" | "TODAS">
             etiqueta="Lado"
             pequeño
@@ -990,6 +1032,8 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               })),
             ]}
           />
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Segmentos<Orden>
             etiqueta="Orden"
             pequeño
@@ -1004,59 +1048,77 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               { k: "tiempo", t: "Por minuto" },
             ]}
           />
-          <select
-            value={desenlace}
-            onChange={(e) => {
-              setDesenlace(e.target.value);
-              setSelPedida(null);
-            }}
-            className="min-h-[30px] rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-white"
-            style={desenlace ? { boxShadow: "inset 0 0 0 1px rgba(200,169,107,0.55)" } : undefined}
-            aria-label="Cómo acabó la jugada (filtra)"
+          <Desplegable
+            etiqueta="Más filtros: final, jugador y dudosas"
+            lado="izquierda"
+            ancho={300}
+            boton={
+              <>
+                Más filtros
+                {[desenlace, jugador, conDudosas].filter(Boolean).length ? <span className="rounded-full bg-[#C8A96B]/25 px-1.5 font-mono text-[10px] tabular-nums text-white">{[desenlace, jugador, conDudosas].filter(Boolean).length}</span> : null}
+                <span aria-hidden className="text-white/50">▾</span>
+              </>
+            }
           >
-            <option value="">Final: cualquiera</option>
-            {desenlaces.map((d) => (
-              <option key={d} value={d}>
-                Final: sólo {(DESENLACE[d]?.t ?? d).toLowerCase()}
-              </option>
-            ))}
-          </select>
-          <select
-            value={jugador}
-            onChange={(e) => {
-              setJugador(e.target.value);
-              setSelPedida(null);
-            }}
-            className="min-h-[30px] max-w-[200px] rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-white"
-            style={jugador ? { boxShadow: "inset 0 0 0 1px rgba(200,169,107,0.55)" } : undefined}
-            aria-label="Jugador"
-          >
-            <option value="">Todos los jugadores</option>
-            {jugadoresDe.map((id) => (
-              <option key={id} value={id}>
-                {doc.jugadores[id].dorsal != null && doc.jugadores[id].dorsal !== "" ? `${doc.jugadores[id].dorsal}. ` : ""}
-                {doc.jugadores[id].nombre}
-              </option>
-            ))}
-          </select>
-          {nDudosas > 0 && (
-            <span title="Jugadas en las que la mayoría de acciones con balón de Opta son del otro equipo: Hudl y Opta no están de acuerdo en quién tenía el balón">
-              <Segmentos<"sin" | "con">
-                etiqueta="Jugadas dudosas"
-                pequeño
-                valor={conDudosas ? "con" : "sin"}
-                onCambia={(v) => {
-                  setConDudosas(v === "con");
-                  setSelPedida(null);
-                }}
-                opciones={[
-                  { k: "sin", t: "Sin dudosas" },
-                  { k: "con", t: "Con dudosas", n: nDudosas },
-                ]}
-              />
-            </span>
-          )}
+            {() => (
+              <div className="flex flex-col gap-2 p-1">
+                <select
+                  value={desenlace}
+                  onChange={(e) => {
+                    setDesenlace(e.target.value);
+                    setSelPedida(null);
+                  }}
+                  className="min-h-[34px] w-full rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-white"
+                  style={desenlace ? { boxShadow: "inset 0 0 0 1px rgba(200,169,107,0.55)" } : undefined}
+                  aria-label="Cómo acabó la jugada (filtra)"
+                >
+                  <option value="">Final: cualquiera</option>
+                  {desenlaces.map((d) => (
+                    <option key={d} value={d}>
+                      Final: sólo {(DESENLACE[d]?.t ?? d).toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={jugador}
+                  onChange={(e) => {
+                    setJugador(e.target.value);
+                    setSelPedida(null);
+                  }}
+                  className="min-h-[34px] w-full rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-white"
+                  style={jugador ? { boxShadow: "inset 0 0 0 1px rgba(200,169,107,0.55)" } : undefined}
+                  aria-label="Jugador"
+                >
+                  <option value="">Todos los jugadores</option>
+                  {jugadoresDe.map((id) => (
+                    <option key={id} value={id}>
+                      {doc.jugadores[id].dorsal != null && doc.jugadores[id].dorsal !== "" ? `${doc.jugadores[id].dorsal}. ` : ""}
+                      {doc.jugadores[id].nombre}
+                    </option>
+                  ))}
+                </select>
+                {nDudosas > 0 && (
+                  <span title="Jugadas en las que la mayoría de acciones con balón de Opta son del otro equipo: Hudl y Opta no están de acuerdo en quién tenía el balón">
+                    <Segmentos<"sin" | "con">
+                      etiqueta="Jugadas dudosas"
+                      pequeño
+                      valor={conDudosas ? "con" : "sin"}
+                      onCambia={(v) => {
+                        setConDudosas(v === "con");
+                        setSelPedida(null);
+                      }}
+                      opciones={[
+                        { k: "sin", t: "Sin dudosas" },
+                        { k: "con", t: "Con dudosas", n: nDudosas },
+                      ]}
+                    />
+                  </span>
+                )}
+              </div>
+            )}
+          </Desplegable>
           <span className="ml-auto font-mono text-xs tabular-nums text-white/55 max-sm:hidden">{lista.length} jugadas</span>
+          </div>
         </div>
       </div>
 
@@ -1065,7 +1127,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-white/60">
           <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Jugada a jugada</span>
           <InfoTip etiqueta="Cómo se lee la línea del partido">
-            Cada marca, una jugada; el alto, su carga alta por minuto (m/min, eje de la izquierda); el color, cómo acabó; las franjas, los cuartos de hora; rotuladas, las tres más caras de las elegidas. Toca una para verla. En el móvil, desliza a la derecha para ver todo el partido.
+            Una barra por minuto: la jugada más cargada de las elegidas en ese minuto. El alto, su carga alta por minuto (m/min, eje de la izquierda, desde 0); el color, cómo acabó; las bandas, la 1.ª y la 2.ª parte; rotuladas, las 8 más cargadas. Toca una barra para ver su jugada; si en ese minuto hay más, vuelve a tocarla para pasar a la siguiente. En el móvil, desliza a la derecha para ver todo el partido.
           </InfoTip>
           {(["mal", "bien", "ni"] as ClaseFin[]).map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5">
@@ -1233,7 +1295,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   );
 }
 
-const BOTON_FICHA = "inline-flex items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-2.5 py-1 text-[12px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10";
+const ITEM_MENU = "flex min-h-[36px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs text-white/80 hover:bg-white/[0.06]";
 
 function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc: DocSecuencias; p: PartidoCondicional; nombres: Record<string, string>; abre: (id: string) => void; pos: number; de: number; todos: FilaIndice[] }) {
   const d = DESENLACE[s.desenlace];
@@ -1283,20 +1345,34 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
         </span>
       </div>
       {/* 04/12/2026 (expertos): junto a la jugada, las pérdidas del partido en vídeo y la ficha de quien más carga. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: s.parte, segundo: s.video }} etiqueta={s.videoExacto === false ? "▶ Vídeo (segundo aproximado)" : "▶ Ver el vídeo en Opta"} descripcion={`${NOMBRE[s.fase]}, ${enMinuto(s)}`} />
-        <Link
-          href={enlaceConPartido("/laboratorio/perdidas", { fecha: String(p.fecha).slice(0, 10), rival: p.rival })}
-          title={s.fase === "transDef" ? `Esta pérdida (${enMinuto(s)}) en Robos, pérdidas y faltas, con este partido abierto` : `Robos, pérdidas y faltas con este partido abierto; esta jugada es la del ${enMinuto(s)}`}
-          className={BOTON_FICHA}
-        >
-          {s.fase === "transDef" ? "Esta pérdida en vídeo" : "Pérdidas en vídeo"}
-        </Link>
-        {top[0] && doc.jugadores[top[0][0]] && (
-          <Link href={hrefJugador("ficha", { nombre: doc.jugadores[top[0][0]].nombre })} className={BOTON_FICHA} title="Ficha individual de quien más carga en la jugada">
-            Ficha de {nombres[top[0][0]]}
-          </Link>
-        )}
+      {/*
+      | 2.ª vuelta (16/12/2026, jueces: «4 botones apilados antes de las cifras»): el vídeo
+      | de Opta a la vista y lo demás (la pérdida en Robos, pérdidas y faltas; la ficha de
+      | quien más carga) en un solo menú a su lado. El vídeo no va dentro del menú: abre
+      | su propio visor y el menú, al cerrarse, se lo llevaría.
+      */}
+      <div className="flex flex-wrap items-center gap-1">
+        <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: s.parte, segundo: s.video }} etiqueta={s.videoExacto === false ? "▶ Vídeo (segundo aproximado)" : "▶ Ver el vídeo"} descripcion={`${NOMBRE[s.fase]}, ${enMinuto(s)}`} />
+        <Desplegable etiqueta="Más vídeo y enlaces de esta jugada" lado="izquierda" ancho={260} boton={<span aria-hidden>▾</span>}>
+          {(cierra) => (
+            <div className="flex flex-col">
+              <Link
+                href={enlaceConPartido("/laboratorio/perdidas", { fecha: String(p.fecha).slice(0, 10), rival: p.rival })}
+                title={s.fase === "transDef" ? `Esta pérdida (${enMinuto(s)}) en Robos, pérdidas y faltas, con este partido abierto` : `Robos, pérdidas y faltas con este partido abierto; esta jugada es la del ${enMinuto(s)}`}
+                className={ITEM_MENU}
+                role="menuitem"
+                onClick={cierra}
+              >
+                {s.fase === "transDef" ? "Esta pérdida en vídeo" : "Pérdidas en vídeo"}
+              </Link>
+              {top[0] && doc.jugadores[top[0][0]] && (
+                <Link href={hrefJugador("ficha", { nombre: doc.jugadores[top[0][0]].nombre })} className={ITEM_MENU} role="menuitem" onClick={cierra} title="Ficha individual de quien más carga en la jugada">
+                  Ficha de {nombres[top[0][0]]}
+                </Link>
+              )}
+            </div>
+          )}
+        </Desplegable>
       </div>
       {/* Rediseño visual (16/12/2026, jueces): cuatro cifras héroe; las unidades, al pasar el ratón. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
@@ -1320,26 +1396,28 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
       {top.length > 0 && (
         <div>
           {/* 16/12/2026 (jueces: «49 m arriba y 64 m abajo parecen chocar»): cada cifra dice qué metros son. */}
-          <div className="mb-1 grid grid-cols-[6.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-end gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white/45">
+          {/* 2.ª vuelta (16/12/2026, jueces): las cifras en chip y la columna «× su mejor minuto» con su título; la barra, en oro (lo nuestro), no en el rojo de la fase. */}
+          <div className="mb-1 grid grid-cols-[6rem_minmax(0,1fr)_3.5rem_4.75rem] items-end gap-2 font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.1em] text-white/50">
             <span>Quién más carga</span>
             <span />
             <span className="text-right" title="Metros de carga alta (HMLD) en la jugada">m alta</span>
-            <span className="text-right" title="Su ritmo en la jugada (m/min) frente al de su mejor minuto de la temporada">× mejor 1′</span>
+            <span className="text-right" title="Su ritmo en la jugada (m/min) frente al de su mejor minuto de la temporada">× su mejor minuto</span>
           </div>
           <ul className="space-y-1">
             {top.map(([id, c]) => {
               const v = veces(id, c);
               return (
-                <li key={id} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 text-sm">
+                <li key={id} className="grid grid-cols-[6rem_minmax(0,1fr)_3.5rem_4.75rem] items-center gap-2 text-sm">
                   <button type="button" onClick={() => abre(doc.jugadores[id]?.id ?? id)} className="truncate text-left text-white/85 hover:text-[#C8A96B]" title={`Abrir a ${doc.jugadores[id]?.nombre}`}>
                     {nombres[id]}
                   </button>
                   <span className="h-2.5 rounded-full bg-white/10" title={`Punta ${fmt(c[3])} km/h`}>
-                    <span className="block h-2.5 rounded-full" style={{ width: `${(c[2] / maxH) * 100}%`, background: COLOR[s.fase] }} />
+                    <span className="block h-2.5 rounded-full" style={{ width: `${(c[2] / maxH) * 100}%`, background: ORO, opacity: 0.75 }} />
                   </span>
-                  <span className="text-right font-mono text-xs tabular-nums text-white/80">{c[2]}</span>
+                  <span className="justify-self-end rounded-md border border-white/12 bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white">{c[2]}</span>
                   <span
-                    className="text-right font-mono text-xs font-bold tabular-nums text-white"
+                    className="justify-self-end rounded-md border px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white"
+                    style={v ? { borderColor: `${v.k >= 1 ? ESTADO.alto : ESTADO.neutro}66`, background: `${v.k >= 1 ? ESTADO.alto : ESTADO.neutro}1F` } : { borderColor: "transparent" }}
                     title={v ? `${fmt(c[0])} m en ${fmt(s.dura)} s = ${fmt(v.ritmo)} m/min; su mejor minuto de la temporada, ${fmt(v.mx.v)} m/min${v.mx.jornada != null ? ` (J${v.mx.jornada})` : ""}. Unos segundos siempre salen más rápidos que un minuto entero: dice cuánto apretó, no que bata su pico.` : "Sin su mejor minuto de la temporada"}
                   >
                     {v ? `×${fmt(v.k, 1)}` : "—"}
@@ -1351,11 +1429,30 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
         </div>
       )}
       {b0 && b1 && (
-        <details className="text-sm text-white/65 [&_summary::-webkit-details-marker]:hidden">
-          <summary className="cursor-pointer list-none font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white/50 hover:text-white/80">El bloque ▾</summary>
-          <p className="mt-1">
-            Línea más atrasada a <b className="text-white">{b0.altura}</b> → <b className="text-white">{b1.altura} m</b> de nuestra portería; largo {b0.longitud} → {b1.longitud} m; ancho {b0.anchura} → {b1.anchura} m.
-          </p>
+        /* 2.ª vuelta (16/12/2026, jueces): «El bloque», plegado; al abrirlo, tres cifras de → a, sin frase. */
+        <details className="group text-sm text-white/65 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white/50 hover:text-white/80">
+            <ChevronRight size={12} aria-hidden className="transition group-open:rotate-90" /> El bloque
+          </summary>
+          <div className="mt-2 grid grid-cols-3 gap-1.5" title="De cómo empieza a cómo acaba la jugada, en metros">
+            {(
+              [
+                ["Altura", b0.altura, b1.altura, "La línea más atrasada, a cuántos metros de nuestra portería"],
+                ["Largo", b0.longitud, b1.longitud, "Del más atrasado al más adelantado de los de campo"],
+                ["Ancho", b0.anchura, b1.anchura, "De banda a banda entre los de campo"],
+              ] as const
+            ).map(([t, a, b, ti]) => (
+              <div key={t} className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1.5" title={ti}>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white/50">{t}</p>
+                <p className="font-mono text-sm font-bold tabular-nums text-white">
+                  {a}
+                  <span className="text-white/45"> → </span>
+                  {b}
+                  <span className="ml-0.5 text-[10px] font-normal text-white/50">m</span>
+                </p>
+              </div>
+            ))}
+          </div>
         </details>
       )}
     </section>

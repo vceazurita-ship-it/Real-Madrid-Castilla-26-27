@@ -24,12 +24,12 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { Crosshair, Film, Footprints, Play, Rocket, RotateCcw, SlidersHorizontal, Target, Undo2, Zap } from "lucide-react";
 
 import { Panel } from "@/components/abp/ui";
-import { Bloque, Delta, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
+import { Bloque, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/condicional/kit";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Cesped, H, W, sx, sy } from "@/components/condicional/Secuencias";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
-import { EnlaceVista, EnlacesRival, basePerdidas, hrefPlanRival, hrefVista, irAVista, useParametro } from "@/components/condicional/utiles";
+import { EnlaceVista, EnlacesRival, basePerdidas, hrefPlanRival, hrefVista, irAVista, useEstrecho, useParametro } from "@/components/condicional/utiles";
 import { ACC_OPCIONALES, deCampo, fmt, mediana, nombresCortos, type AccOpcional, type AccTemporada, type CodAccion, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
@@ -303,7 +303,7 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
 
   return (
     /* 04/12/2026 (expertos): en el móvil, el mapa antes que los filtros (orden con flex). */
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       {/* La tendencia, como cinta que se ve (jueces, 2.ª vuelta). Rediseño visual (16/12/2026): una pastilla; la fuente y la base, al ⓘ del titular. */}
       {conGps === 1 ? (
         <div role="note">
@@ -328,13 +328,15 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
       />
       <Familias todas={todas.length} linea={lineaFamilia} prefs={prefs} medias={medias} valor={valor} cambia={(k) => { cambia({ familia: k }); setSel(null); setSelPerdida(null); }} />
 
-      <div className="max-sm:order-2">
+      <div className="min-w-0 max-sm:order-2">
         <Ajustes p={p} prefs={prefs} cambia={cambia} reinicia={reinicia} n={visibles.length} />
       </div>
 
-      <div className="grid gap-5 max-sm:order-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
+      {/* 2.ª vuelta (16/12/2026, jueces: «en el móvil se sale por la derecha»): una columna de verdad (grid-cols-1 = minmax(0,1fr)) y min-w-0 en cada hijo. */}
+      <div className="grid min-w-0 grid-cols-1 gap-5 max-sm:order-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
         {/* Rediseño visual (16/12/2026, jueces: «el cuadro de texto encima del mapa repite el titular»): al ⓘ; el plan de entrenamiento (si está encendido), debajo del mapa. */}
         <Bloque
+          className="min-w-0"
           titulo={prefs.familia === "presion" ? "Dónde perdemos y quién se echa encima" : `${fam.t} · de dónde a dónde`}
           info={
             <>
@@ -352,7 +354,7 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
           {prefs.familia !== "presion" && <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo />}
           <LoQueDice p={p} fam={fam} lista={visibles} corto={corto} otros={otros} />
         </Bloque>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {prefs.familia === "presion" ? (
             <FichaPerdida p={p} i={selPerdida} corto={corto} abre={abre} />
           ) : (
@@ -367,15 +369,16 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
         (() => {
           const [titular, resto, seCae] = lecturaCuando(visibles);
           return (
-            <div className="max-sm:order-3">
+            <div className="min-w-0 max-sm:order-3">
               {/* Rediseño visual (16/12/2026, jueces): a todo el ancho, el titular en una línea, la explicación al ⓘ y la leyenda con sus colores en la propia barra. */}
               <Bloque
                 titulo="Cuándo"
-                frase={titular}
+                frase={titular || undefined}
                 info={
                   <>
                     {resto && <span className="block">{resto}</span>}
-                    <span className="mt-1.5 block">Barras = cuántas acciones en cada cuarto de hora, partidas por el mismo color que los puntos (el número, encima; el descuento de la 1.ª, en su último tramo). Puntos = cada acción en su minuto y a su punta (km/h, eje vertical); más grande, sprint (1 s a 25,2+ km/h).</span>
+                    <span className="mt-1.5 block">Barras = cuántas acciones en cada cuarto de hora, partidas por el mismo color que los puntos (el número, encima; el descuento de la 1.ª, en su último tramo); en oro, la franja con más. Puntos = cada acción en su minuto y a su punta (km/h, eje vertical); más grande, sprint (1 s a 25,2+ km/h).</span>
+                    <span className="mt-1.5 block">El eje empieza en 19,8 km/h porque una acción es una carrera de 1 s o más por encima de esa velocidad: por debajo no hay ninguna.</span>
                   </>
                 }
                 accion={
@@ -387,6 +390,21 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
                 }
               >
                 <Cuando lista={visibles} colorDe={colorDeCuando} sel={selEf} elige={setSel} setEncima={setEncima} corto={corto} />
+                {/* La leyenda corta de las franjas y del eje (jueces: «las franjas no se explican en pantalla; ¿por qué empieza en 20?»). */}
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-4 rounded-sm bg-white/10" /> franja = acciones en ese cuarto de hora
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-4 rounded-sm" style={{ background: `${ORO}33`, boxShadow: `inset 0 0 0 1px ${ORO}` }} /> la franja con más
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    eje: km/h desde 19,8
+                    <InfoTip etiqueta="Por qué el eje empieza en 19,8 km/h" lado="arriba">
+                      Sólo cuentan las carreras de 1 s o más a más de 19,8 km/h (alta intensidad, GPS): por debajo de esa velocidad no hay ninguna acción que pintar.
+                    </InfoTip>
+                  </span>
+                </div>
                 <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo={false} />
               </Bloque>
             </div>
@@ -470,6 +488,23 @@ function MiniSerie({ serie, c, pct }: { serie: MediaFam["serie"]; c: string; pct
   );
 }
 
+/** La conclusión de una tarjeta, en una línea: ▲ +48 % vs media (la presión, en puntos). Neutra: más no es mejor. */
+function ConclusionTarjeta({ v, m, esPct }: { v: number; m: MediaFam; esPct: boolean }) {
+  const d = esPct ? v - m.ref.media : m.ref.media ? (v / m.ref.media - 1) * 100 : null;
+  if (d == null || !Number.isFinite(d)) return null;
+  const r = Math.round(d);
+  return (
+    <span className="mt-1 flex min-w-0 items-center gap-1 font-mono text-xs font-semibold tabular-nums text-white/85">
+      <span aria-hidden className="text-white/55">{r > 0 ? "▲" : r < 0 ? "▼" : "="}</span>
+      <span className="truncate">
+        {r > 0 ? "+" : r < 0 ? "−" : ""}
+        {Math.abs(r)}
+        {esPct ? " pt" : " %"} <span className="font-sans font-normal text-white/55">vs media{m.ref.tendencia ? " · tendencia" : ""}</span>
+      </span>
+    </span>
+  );
+}
+
 function Familias({ prefs, cambia, medias, valor, linea, todas }: { prefs: Prefs; cambia: (k: Familia) => void; medias: Medias; valor: Record<Familia, number>; linea: (f: (typeof FAMILIAS)[number]) => [string, string]; todas: number }) {
   return (
     /* 16/12/2026 (jueces, móvil): rejilla de 2 columnas. Rediseño visual (16/12/2026): cifra héroe + una línea + micrográfico; la media y el rango, al pasar el ratón y como marcas. */
@@ -498,12 +533,13 @@ function Familias({ prefs, cambia, medias, valor, linea, todas }: { prefs: Prefs
               <I size={13} aria-hidden className="shrink-0" style={{ color: f.c }} />
               <span className="truncate">{f.t}</span>
             </span>
-            <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="mt-1.5 flex flex-wrap items-baseline gap-x-1">
               <span className="font-mono text-3xl font-bold leading-none tracking-tight text-white tabular-nums sm:text-4xl">{esPct ? `${Math.round(v)}` : v}</span>
               {esPct && <span className="font-mono text-sm text-white/55">%</span>}
-              {m ? esPct ? <Delta puntos={v - m.ref.media} /> : <Delta pct={m.ref.media ? (v / m.ref.media - 1) * 100 : null} /> : null}
             </span>
-            <span className="mt-1.5 block truncate text-xs text-white/65">{una}</span>
+            {/* 2.ª vuelta (16/12/2026, jueces: «la conclusión en una línea bajo la cifra, “+48 % vs media”; la base en una sola línea de 11 px»). */}
+            {m ? <ConclusionTarjeta v={v} m={m} esPct={esPct} /> : null}
+            <span className="mt-0.5 block truncate text-[11px] text-white/55">{una}</span>
             {m && <MiniSerie serie={m.serie} c={f.c} pct={esPct} />}
             {activa && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full" style={{ background: f.c }} />}
           </button>
@@ -838,7 +874,8 @@ function lecturaCuando(lista: Accion[]): [string, string, boolean] {
   const vacio = lista.length >= 8 ? [...tramos.slice(0, 6)].sort((a, b) => a.n - b.n || b.i - a.i)[0] : null;
   const importante = vacio && vacio.n * 10 <= lista.length ? vacio : null;
   return [
-    `${top.n} de ${lista.length} ${TRAMO_ES[top.i]}${importante ? ` · ${importante.n} de ${lista.length} ${TRAMO_ES[importante.i]}` : ""}`,
+    /* 2.ª vuelta (16/12/2026, jueces: «quitar “10 de 52 del 0′ al 15′” como titular; la franja más cargada, resaltada»): la franja con más va en el gráfico; la frase, sólo si un tramo se queda casi vacío. */
+    importante ? `Sólo ${importante.n} de ${lista.length} ${TRAMO_ES[importante.i]}` : "",
     /* 11/12/2026 (jueces): con pocas acciones es tendencia, y antes de achacarlo al cansancio se cruza con el balón del rival. */
     `El tramo con más: ${TRAMO_ES[top.i]}, ${top.n} de ${lista.length} (${pctDe(top.n, lista.length)} %). Primera parte ${p1}, segunda ${p2}${p2 < p1 * 0.75 ? `${lista.length < 30 ? ` (tendencia: ${lista.length} acciones)` : ""}: bajan en la segunda; antes de achacarlo al cansancio, cruzarlo con cuánto balón tuvo el rival en el pulso del partido.` : "."}`,
     Boolean(importante && importante.i >= 3) || p2 < p1 * 0.75,
@@ -941,7 +978,7 @@ function CampoAcciones({ lista, colorDe, sel, encima, elige, setEncima, clave }:
   /* Las más rápidas encima. */
   const orden = [...lista].sort((a, b) => a.vmax - b.vmax);
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0">
       <style>{`@keyframes acc-dibuja{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes acc-aparece{from{opacity:0}to{opacity:1}}.acc-traza{stroke-dasharray:1;animation:acc-dibuja .7s cubic-bezier(.2,.7,.2,1) both}.acc-punta{animation:acc-aparece .3s ease-out both}@media (prefers-reduced-motion:reduce){.acc-traza,.acc-punta{animation:none}}@media (max-width:640px){.acc-traza{stroke-width:7px}.acc-traza.acc-sprint{stroke-width:10px}.acc-traza.acc-foco{stroke-width:12px}}`}</style>
       <Cesped etiqueta={`${lista.length} acciones en el campo`}>
         <defs>
@@ -1102,31 +1139,42 @@ function FichaAccion({ p, a, fija, destacada, corto, abre }: { p: PartidoCondici
   const j = p.jugadores[a.j];
   const t = TIPO[a.tipo];
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-gradient-to-br from-white/[0.06] to-white/[0.015] p-4">
+    /* 2.ª vuelta (16/12/2026, jueces, móvil 390 px: «el panel de la ruptura se sale»): w-full y min-w-0; el aviso de «destacada», una pastilla que se parte; las cifras en una rejilla que cabe. */
+    <div className="relative w-full min-w-0 overflow-hidden rounded-2xl border border-white/12 bg-gradient-to-br from-white/[0.06] to-white/[0.015] p-3 sm:p-4">
       <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-30 blur-3xl" style={{ background: t.c }} />
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: t.c }}>
-            {t.t} · {minutoEs(a.parte, a.seg)} · {FASE_ES[a.fase]}
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">
+              <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: t.c }} />
+              {t.t} · {minutoEs(a.parte, a.seg)} · {FASE_ES[a.fase]}
+            </span>
+            {destacada && (
+              <span title="La más rápida con éxito; toca otra flecha para verla">
+                <Pastilla color={ORO}>la más destacada</Pastilla>
+              </span>
+            )}
           </span>
-          {destacada && <span className="ml-2 text-[11px] text-white/40">(la más destacada; toca otra para verla)</span>}
-          <button type="button" onClick={() => j && abre(j.playerId)} className="mt-0.5 block text-left text-lg font-semibold text-white hover:text-[#C8A96B]">
+          <button type="button" onClick={() => j && abre(j.playerId)} className="mt-0.5 block max-w-full truncate text-left text-lg font-semibold text-white hover:text-[#C8A96B]">
             {/* 04/12/2026 (expertos): «2 · Fortea» se leía como contador. */}
             {corto(a.j)}
             {j?.dorsal ? <span className="ml-1.5 text-sm font-normal text-white/55">(dorsal {j.dorsal})</span> : null}
           </button>
         </div>
-        {!fija && <span className="text-[11px] text-white/40">toca para fijar</span>}
+        {!fija && <span className="shrink-0 text-[11px] text-white/40">toca para fijar</span>}
       </div>
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
         {[
           ["Punta", fmt(a.vmax, 1), "km/h"],
           ["Recorre", String(a.metros), "m"],
           ["Dura", fmt(a.dura, 1), "s"],
         ].map(([k, v, u]) => (
-          <div key={k} className="rounded-xl border border-white/10 bg-black/20 px-2.5 py-2">
-            <span className="block text-[11px] uppercase tracking-[0.12em] text-white/45">{k}</span>
-            <span className="font-['Barlow_Condensed_Club',sans-serif] text-2xl font-semibold text-white tabular-nums">{v}</span> <span className="text-xs text-white/50">{u}</span>
+          <div key={k} className="min-w-0 rounded-xl border border-white/10 bg-black/20 px-2 py-1.5 sm:px-2.5 sm:py-2">
+            <span className="block truncate font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white/50">{k}</span>
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+              <span className="font-mono text-xl font-bold leading-tight text-white tabular-nums sm:text-2xl">{v}</span>
+              <span className="text-[11px] text-white/50">{u}</span>
+            </span>
           </div>
         ))}
       </div>
@@ -1138,8 +1186,8 @@ function FichaAccion({ p, a, fija, destacada, corto, abre }: { p: PartidoCondici
           </Chip>
         ))}
       </div>
-      <p className="mt-2 text-xs text-white/50">{t.que[0].toUpperCase() + t.que.slice(1)}.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p className="mt-2 text-xs text-white/50 [overflow-wrap:anywhere]">{t.que[0].toUpperCase() + t.que.slice(1)}.</p>
+      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <VideoOpta evento={{ partido: p.partido, fecha: p.fecha, parte: a.parte, segundo: a.video }} etiqueta={a.exacto ? "▶ Ver en Opta" : "▶ Opta (segundo aproximado)"} descripcion={`${t.t} de ${j?.nombre ?? ""}, ${minutoEs(a.parte, a.seg)}`} />
         <EnlaceAnalisis p={p} />
         {j && (
@@ -1437,6 +1485,7 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
               En la temporada no sale {quitadas.map((m) => `«${m.label}»`).join(" ni ")}: {pide.vmax === null && quitadas.some((m) => m.key === "vmax") ? "los metros en 3 s no se guardan por partido" : "algún partido se procesó antes de guardarlo y falta reprocesarlo"}.
             </span>
           )}
+          <span className="mt-1.5 block">La barra (oro), la medida elegida; la cifra con punto verde, su % de éxito; con menos de 10 acciones, punto gris y «tendencia».</span>
           <span className="mt-1.5 block text-white/60">El nombre, a su ficha individual; la barra o la cifra, a su GPS aquí; ▶, sus acciones en el mapa con su vídeo.</span>
         </>
       }
@@ -1485,16 +1534,23 @@ function Mejores({ p, otros, prefs, cambia, fam, lista, corto, abre, tp }: { p: 
               {/* La barra ancha con el dorsal y el nombre dentro; el chip, el % de éxito. */}
               <span className="relative block h-8 min-w-0 overflow-hidden rounded-lg bg-white/[0.05]">
                 <button type="button" onClick={() => abre(f.id)} aria-label={`${f.largo}: su vista de condicional`} className="absolute inset-0" title={`${f.sub}${!presion && !temporada && f.n <= 3 ? ` · pocas acciones (${f.n})` : ""}`}>
-                  <span className="absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500" style={{ width: `${(f.valor / max) * 100}%`, background: `color-mix(in srgb, ${fam.c} 38%, transparent)`, boxShadow: `inset -3px 0 0 ${fam.c}` }} />
+                  {/* 2.ª vuelta (16/12/2026, jueces: «la barra azul se confunde con “le buscan, no recibe”»): una sola barra en oro, el color de lo nuestro. */}
+                  <span className="absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500" style={{ width: `${(f.valor / max) * 100}%`, background: `color-mix(in srgb, ${ORO} 34%, transparent)` }} />
                 </button>
                 <span className="pointer-events-none relative flex h-full min-w-0 items-center gap-1.5 px-2">
                   {dorsal != null && dorsal !== "" ? <span className="font-mono text-[11px] font-bold tabular-nums text-white/60">{dorsal}</span> : null}
                   <Link href={hrefJugador("ficha", { nombre: f.largo })} title={`Ficha individual de ${f.largo}`} className="pointer-events-auto min-w-0 truncate text-sm font-semibold text-white hover:text-[#C8A96B] hover:underline">
                     {f.nombre}
                   </Link>
-                  {ok != null && medida !== "exito" ? (
-                    <span className="ml-auto shrink-0" title={`${presion ? f.n : f.ok} de ${f.base} ${presion ? "presiona si está cerca" : EXITO_ES[fam.k]}`}>
-                      <Pastilla color={MEJOR}>{ok} %</Pastilla>
+                  {/* El éxito como cifra (con su punto verde); con menos de 10 acciones de base, «tendencia» y el punto en gris. */}
+                  {ok != null && (medida !== "exito" || f.base < 10) ? (
+                    <span
+                      className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5"
+                      title={`${presion ? f.n : f.ok} de ${f.base} ${presion ? "presiona si está cerca" : EXITO_ES[fam.k]}${f.base < 10 ? " · menos de 10: tendencia" : ""}`}
+                    >
+                      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: f.base < 10 ? ESTADO.neutro : MEJOR }} />
+                      {medida !== "exito" && <span className="font-mono text-sm font-bold tabular-nums text-white">{ok} %</span>}
+                      {f.base < 10 && <span className="text-[10px] font-medium text-white/60">tendencia</span>}
                     </span>
                   ) : null}
                 </span>
@@ -1725,51 +1781,72 @@ function leeLider(f: Familia, l: Fila, medida: Prefs["medida"], temporada: boole
 /* --------------------------------- cuándo --------------------------------- */
 
 function Cuando({ lista, colorDe, sel, elige, setEncima, corto }: { lista: Accion[]; colorDe: (a: Accion) => string; sel: number | null; elige: (i: number | null) => void; setEncima: (i: number | null) => void; corto: (j: number) => string }) {
-  const AN = 1000;
-  const AL = 280;
-  const PAD = 62;
+  /*
+  | 2.ª vuelta (16/12/2026, jueces: «en el móvil se encoge hasta que la letra no se
+  | lee»): en el móvil, otro lienzo (más alto que ancho en proporción) para que mida
+  | 220 px o más y la letra quede en ~12 px; en el ordenador, como estaba.
+  */
+  const movil = useEstrecho(640);
+  const AN = movil ? 520 : 1000;
+  const AL = movil ? 380 : 280;
+  const PAD = movil ? 40 : 62;
+  const FS = movil ? 19 : 14;
+  const ARR = movil ? 34 : 26;
+  const ABA = movil ? 34 : 30;
   const maxMin = Math.max(95, ...lista.map((a) => a.seg / 60 + 1));
   const X = (min: number) => PAD + (min / maxMin) * (AN - PAD - 8);
   /* El techo del eje sube con la punta más alta (04/12/2026: con 34 fijo, una de 35 km/h se pintaba como de 34). */
   const techo = Math.max(34, Math.ceil(Math.max(0, ...lista.map((a) => a.vmax))) + 1);
-  const Y = (v: number) => AL - 30 - ((Math.min(techo, Math.max(19.8, v)) - 19.8) / (techo - 19.8)) * (AL - 58);
+  const alto = AL - ABA - ARR;
+  const Y = (v: number) => AL - ABA - ((Math.min(techo, Math.max(19.8, v)) - 19.8) / (techo - 19.8)) * alto;
   /* Siete tramos; el descuento de la 1.ª va al 30-45 (y su punto, pegado al descanso), el último llega al final. */
   const tramos = Array.from({ length: 7 }, (_, i) => lista.filter((a) => tramoDe(a) === i));
   const xDe = (a: Accion) => X(a.parte === 1 ? Math.min(a.seg / 60, 44.6) : Math.max(a.seg / 60, 45.4));
   const tope = Math.max(1, ...tramos.map((t) => t.length));
-  /* Rediseño visual (16/12/2026, jueces: «la leyenda con los colores en la propia barra» y «etiquetar el pico»): cada barra, partida por los colores de los puntos; la más rápida, rotulada. */
+  /* La franja más cargada, resaltada (jueces: «en vez del titular “10 de 52 del 0′ al 15′”»). */
+  const cargada = lista.length ? tramos.reduce((m, t, i) => (t.length > tramos[m].length ? i : m), 0) : -1;
   const pico = [...lista].sort((a, b) => b.vmax - a.vmax)[0];
+  const picoX = pico ? xDe(pico) : 0;
+  const picoY = pico ? Y(pico.vmax) : 0;
+  const picoAncla = picoX > AN - (movil ? 130 : 160) ? "end" : picoX < PAD + (movil ? 110 : 140) ? "start" : "middle";
+  /* Si el rótulo choca con las cifras de arriba, va debajo del punto. */
+  const picoTy = picoY - 14 < ARR + 6 ? picoY + FS + 10 : picoY - 14;
   return (
-    <svg viewBox={`0 0 ${AN} ${AL}`} className="block w-full" role="img" aria-label="Cuándo pasan las acciones">
+    <svg viewBox={`0 0 ${AN} ${AL}`} className="block w-full" style={movil ? { minHeight: 220 } : undefined} role="img" aria-label="Cuándo pasan las acciones">
       {tramos.map((t, i) => {
         const x0 = X(i * 15);
         const x1 = X(i === 6 ? maxMin : (i + 1) * 15);
-        const h = (t.length / tope) * (AL - 58);
+        const h = (t.length / tope) * alto;
         const porColor = new Map<string, number>();
         for (const a of t) porColor.set(colorDe(a), (porColor.get(colorDe(a)) ?? 0) + 1);
-        let y = AL - 30;
+        let y = AL - ABA;
+        const es = i === cargada;
+        const cx = (x0 + x1) / 2;
         return (
           <g key={i}>
+            {es && <rect x={x0 + 1} y={ARR - 4} width={x1 - x0 - 2} height={AL - ABA - ARR + 4} rx={6} fill={ORO} opacity={0.1} stroke={ORO} strokeOpacity={0.55} strokeWidth={1.5} />}
             {[...porColor.entries()].map(([c, n]) => {
               const hh = (n / Math.max(1, t.length)) * h;
               y -= hh;
               return <rect key={c} x={x0 + 3} y={y} width={x1 - x0 - 6} height={hh} fill={c} opacity={0.16} />;
             })}
-            <text x={(x0 + x1) / 2} y={16} textAnchor="middle" fontSize={15} fontWeight={700} fill={tinta(0.7)}>
+            {es && <rect x={cx - FS * 1.1} y={2} width={FS * 2.2} height={FS + 8} rx={(FS + 8) / 2} fill={ORO} opacity={0.35} />}
+            <text x={cx} y={FS + 3} textAnchor="middle" fontSize={es ? FS + 1 : FS} fontWeight={es ? 800 : 600} fill={tinta(es ? 0.95 : 0.6)}>
               {t.length}
+              <title>{`${TRAMO_ES[i]}: ${t.length} de ${lista.length}${es ? " (la franja con más)" : ""}`}</title>
             </text>
-            <text x={x0 + 2} y={AL - 8} fontSize={14} fill={tinta(0.55)}>
-              {i * 15}′
+            <text x={x0 + 2} y={AL - 8} fontSize={FS} fill={tinta(0.55)}>
+              {movil && i % 2 ? "" : `${i * 15}′`}
             </text>
           </g>
         );
       })}
-      <line x1={X(45)} x2={X(45)} y1={22} y2={AL - 30} stroke={tinta(0.3)} strokeDasharray="4 4" />
+      <line x1={X(45)} x2={X(45)} y1={ARR - 4} y2={AL - ABA} stroke={tinta(0.3)} strokeDasharray="4 4" />
       {[20, 25, 30].map((v) => (
         <g key={v}>
           <line x1={PAD - 6} x2={AN - 8} y1={Y(v)} y2={Y(v)} stroke={tinta(0.08)} />
-          <text x={2} y={Y(v) + 5} fontSize={14} fill={tinta(0.55)}>
-            {v} km/h
+          <text x={2} y={Y(v) + 5} fontSize={FS} fill={tinta(0.55)}>
+            {movil ? v : `${v} km/h`}
           </text>
         </g>
       ))}
@@ -1778,7 +1855,7 @@ function Cuando({ lista, colorDe, sel, elige, setEncima, corto }: { lista: Accio
           key={a.id}
           cx={xDe(a)}
           cy={Y(a.vmax)}
-          r={sel === a.id ? 10 : a.sprint ? 7.5 : 5.5}
+          r={(sel === a.id ? 10 : a.sprint ? 7.5 : 5.5) * (movil ? 1.25 : 1)}
           fill={colorDe(a)}
           stroke={sel === a.id ? tinta(0.9) : tinta(0.25)}
           strokeWidth={sel === a.id ? 2 : 1}
@@ -1790,8 +1867,9 @@ function Cuando({ lista, colorDe, sel, elige, setEncima, corto }: { lista: Accio
           <title>{`${corto(a.j)} · ${minutoEs(a.parte, a.seg)} · ${fmt(a.vmax, 1)} km/h`}</title>
         </circle>
       ))}
+      {/* El pico, rotulado en todas las pantallas (jueces); se pega al borde si no cabe centrado. */}
       {pico && (
-        <text x={Math.min(AN - 10, Math.max(PAD + 4, xDe(pico)))} y={Y(pico.vmax) - 14} textAnchor="middle" fontSize={14} fontWeight={700} fill={tinta(0.85)} pointerEvents="none">
+        <text x={picoX} y={picoTy} textAnchor={picoAncla} fontSize={FS} fontWeight={700} fill={tinta(0.85)} pointerEvents="none">
           {`${fmt(pico.vmax, 1)} km/h · ${corto(pico.j)}`}
         </text>
       )}
