@@ -213,7 +213,7 @@ export type ResumenPartido = {
   transDefHmld: number | null;
   jugadores?: Record<string, { min: number; m: number; mMin: number; hsr: number; hmld?: number; sprints: number; vmax: number; nombre?: string; acc?: AccTemporada }>;
 };
-export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string; resumen?: ResumenPartido; carpeta?: string; /** 07/12/2026: «opta» mientras Hudl no tenga el partido. */ momentos?: "opta" | "hudl" };
+export type FilaIndice = { partido: string; jornada: number | null; fecha: string; rival: string; rivalId: string | null; campo: string | null; goles: { nuestros: number | null; suyos: number | null }; jugadores: number; hecho: string; resumen?: ResumenPartido; carpeta?: string; /** 07/12/2026: «opta» mientras Hudl no tenga el partido. */ momentos?: "opta" | "hudl"; /** 16/12/2026: el resumen para comparar partidos (lib/condicional-partidos.ts). */ comparativa?: import("./condicional-partidos").ResumenComparativa };
 export type IndiceCondicional = { partidos: FilaIndice[] };
 
 export const HX = 16;

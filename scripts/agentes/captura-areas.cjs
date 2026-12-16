@@ -52,6 +52,8 @@ const GRUPOS = {
   /* Ronda dirigida (11/11/2026): rival y microciclo a +1. */
   foco6: ["/scout-rival-abp", "/scout-rival-area", "/rivals", "/laboratorio/microciclo", "/jugadores-sesion"],
   foco7: ["/scout-rival-abp"],
+  /* 16/12/2026: lo hecho del 15 al 16/12 (GPS de 10 Hz, comparar partidos, sala de tele del Laboratorio, ficha del rival, Sesión de hoy). */
+  semana4: ["/condicional?vista=partidos", "/condicional?vista=metodo", "/laboratorio/ruptura", "/laboratorio/gol-explicado", "/laboratorio/replica", "/rivals", "/jugadores-sesion"],
   informes: ["exportables de /abp-pizarra (PDF general, PowerPoint y PDF de cada jugador, en pizarra/)", "informe de ABP de la semana (/abp-microciclo)", "informe del partido previa y post (/microcycles)"],
   nuevo: ["/comparative_ind", "/scout-rival-individual?vista=visionados", "/data-analisis?area=todos"],
   /* Ronda 17 (16/11/2026): las tres secciones del menú. */

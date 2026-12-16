@@ -2108,7 +2108,15 @@ const resumen = {
       }),
   ),
 };
-const fila = { partido: PARTIDO, jornada, carpeta: informe.carpeta, momentos: FUENTE_MOMENTOS, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho, resumen };
+/* Comparar partidos (16/12/2026): el resumen compacto de la jornada, con la misma función que la pantalla. */
+const { resumenComparativa, contextoOpta } = require("../../lib/condicional-partidos.ts");
+let comparativa = null;
+try {
+  comparativa = resumenComparativa(informe, contextoOpta(equiposOpta.find((e) => e.teamId === CASTILLA), equiposOpta.find((e) => e.teamId !== CASTILLA)));
+} catch (e) {
+  console.log(`  (sin resumen para comparar partidos: ${e?.message ?? e})`);
+}
+const fila = { partido: PARTIDO, jornada, carpeta: informe.carpeta, momentos: FUENTE_MOMENTOS, fecha: informe.fecha, rival: informe.rival, rivalId: informe.rivalId, campo: informe.campo, goles: informe.goles, jugadores: res.filter((r) => r.jugo && r.fiable).length, hecho: informe.hecho, resumen, ...(comparativa ? { comparativa } : {}) };
 const partidos = [fila, ...indice.filter((p) => p.partido !== PARTIDO)].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 await guardaDoc("condicional:indice", "condicional", { partidos });
 fin(0, `${res.filter((r) => r.jugo).length} jugadores con el GPS repartido por momentos (momentos de ${SIN_HUDL ? "Opta, pendiente de Hudl" : "Hudl"}); guardado condicional:partido:${PARTIDO}`);

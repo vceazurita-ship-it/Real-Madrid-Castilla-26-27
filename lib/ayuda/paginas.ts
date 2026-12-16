@@ -3526,6 +3526,17 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-16",
     bloques: [
       {
+        titulo: "Partidos: comparar los partidos de la temporada (16/12/2026)",
+        filas: [
+          { que: "Dónde", es: "Pestaña «Partidos» (junto a «Comparar»). Arriba se eligen qué partidos entran: todos, los últimos 5, en casa, fuera, ganados, empatados o perdidos; el partido abierto va siempre en oro." },
+          { que: "La temporada, jornada a jornada", es: "Una cifra a elegir (ritmo, partes, el juego, momentos, presión, acciones, Catapult u Opta) en cada partido: el punto lleva el color del resultado (verde ganado, gris empate, naranja perdido), la raya es la media y la frase dice el más alto, el más bajo y en qué puesto queda el abierto. Al pasar por un punto, su partido y su cifra." },
+          { que: "Todos los partidos, cifra a cifra", es: "Una fila por partido con 17 cifras agrupadas (ritmo, partes, el juego, momentos, presión, acciones, Catapult y Opta) y la media abajo. Se ordena pulsando la columna; ▲/▼ si se separa más de un 6 % de la media (verde o naranja sólo donde más es claramente mejor o peor; en el ritmo, más no es mejor). El nombre abre el partido; la casilla lo lleva al cara a cara." },
+          { que: "Cara a cara", es: "De 2 a 4 partidos (de inicio, el abierto y el anterior): su ficha (resultado, campo, minutos en juego, xG), «lo que más los separa» en tres frases, cada cifra con una barra por partido (filtrable por grupo) y el reloj de las fases (minutos de juego en ataque organizado, tras robar, ABP, defensa organizada, tras perder)." },
+          { que: "Según el resultado y el campo", es: "La media de los ganados, empatados y perdidos (o de casa y fuera) frente a la de todos, cifra a cifra con su diferencia; con menos de 3 partidos en un grupo, atenuado (tendencia). La frase dice la cifra que más separa ganados de perdidos, como relación y no como causa." },
+          { que: "De dónde sale", es: "Sólo del índice de Condicional: cada partido deja ahí un resumen de 1,5 KB, así que no se baja ningún partido entero.", cuenta: "lib/condicional-partidos.ts (resumenComparativa): jugadores de campo con GPS fiable, metros totales entre minutos totales; sprints por jugador cada 90′, aceleraciones y frenadas cada 10′; pico de 5′ = la mejor ventana de 5 minutos seguidos del minuto a minuto del equipo; 2+ encima y robo en 8 s, de la presión tras pérdida; Catapult, del Excel de los preparadores (sin el portero); xG, xG en contra, posesión y PPDA, de Opta. La media de la temporada es la media de los partidos. Lo guarda el motor en cada jornada; las ya hechas, scripts/condicional/comparativa-indice.mjs" },
+        ],
+      },
+      {
         titulo: "Toda la temporada con el GPS de los preparadores (16/12/2026)",
         filas: [
           { que: "Las jornadas de Liga", es: "Están 15 de las 16 jornadas de Liga, de la 1 (Teruel) a la 16 (Zaragoza), todas con el mismo 10 Hz de Catapult que mandan los preparadores físicos, así que se comparan entre sí. La 14, la 15 y la 16, que estaban con la exportación de OpenField, se han rehecho con este fichero. La jornada sale del orden del calendario de Opta, no del nombre del fichero (el del Zaragoza venía como «J15»).", cuenta: "scripts/condicional/gps-10hz.mjs lee el zip sin descomprimirlo; scripts/condicional/al-dia.mjs los busca en cualquier carpeta dentro de CONDICIONAL (p. ej. raw_liga_…/10hz/) y, si un partido está en zip y en carpeta de OpenField, usa el zip" },

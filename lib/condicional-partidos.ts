@@ -1,0 +1,205 @@
+/**
+ * COMPARAR PARTIDOS (16/12/2026).
+ *
+ * El analista: «crea una subsección de comparación de partidos super completa y
+ * clara dentro del área de condicional».
+ *
+ * Cada partido deja en el índice (`condicional:indice`, fila.comparativa) un resumen
+ * compacto (≈2 KB) de lo que hace falta para compararlo con los demás sin bajarse el
+ * documento entero (≈130 KB): ritmo e intensidad del equipo, cada momento del juego,
+ * las dos partes, el pico de 5′, la presión tras pérdida, las acciones, las cifras
+ * oficiales de Catapult (si vienen del Excel de los preparadores) y el contexto de Opta
+ * (xG, posesión, PPDA).
+ *
+ * Lo calcula ESTA función y nadie más: la llama el motor (scripts/condicional/gps-partido.mjs)
+ * al guardar cada jornada y scripts/condicional/comparativa-indice.mjs para rellenar las
+ * jornadas ya hechas. Misma población que el resto del área: jugadores de campo con GPS
+ * fiable; por minuto = metros totales entre minutos totales (no la media de medias).
+ */
+import { deCampo, mediaEquipo, type ClaveMomento, type PartidoCondicional } from "@/lib/condicional";
+
+export const VERSION_COMPARATIVA = 1;
+
+/** Momentos que se comparan, en el orden de la pantalla. */
+export const MOMENTOS_COMPARA: ClaveMomento[] = ["total", "enJuego", "parado", "conBalon", "sinBalon", "ataqueOrg", "defensaOrg", "transOf", "transDef", "abpOf", "abpDef"];
+
+export type MomentoResumen = { min: number; mMin: number; hsrMin: number; hmldMin: number };
+
+export type ContextoOpta = { xg: number | null; xga: number | null; posesion: number | null; ppda: number | null; remates: number | null; rematesContra: number | null };
+
+export type ResumenComparativa = {
+  v: number;
+  /** Jugadores de campo con GPS fiable y sus minutos. */
+  n: number;
+  min: number;
+  /** Equipo entero (de campo): por minuto, y esfuerzos por jugador cada 90′ / cada 10′. */
+  mMin: number;
+  hsrMin: number;
+  hmldMin: number;
+  explMin: number;
+  sprints90: number;
+  acc10: number;
+  dec10: number;
+  vmax: number | null;
+  /** El juego: minutos de balón en juego, posesión (con balón / con + sin, según los momentos), robos y pérdidas en juego. */
+  enJuegoMin: number | null;
+  posesion: number | null;
+  robos: number | null;
+  perdidas: number | null;
+  /** Minutos de cada fase en el reloj del partido. */
+  fases: Partial<Record<ClaveMomento, number>>;
+  /** Cada momento: minutos-jugador y su ritmo. */
+  momentos: Partial<Record<ClaveMomento, MomentoResumen>>;
+  /** Las dos partes (m/min y HSR/min por jugador) y los últimos 15′ frente a los primeros 15′. */
+  partes: { 1: { mMin: number; hsrMin: number } | null; 2: { mMin: number; hsrMin: number } | null; caida15: number | null };
+  /** La mejor ventana de 5′ del equipo (m/min por jugador) y dónde empieza. */
+  pico5: { mMin: number; parte: number; minuto: number } | null;
+  /** Presión tras pérdida: pérdidas medidas, con 2 o más encima en 5 s, y recuperadas en 8 s. */
+  tp: { perdidas: number; dosEncima: number; robo8: number } | null;
+  /** Acciones del equipo (cuentas): rupturas (con pase), apoyos, laterales, se suma, conducciones, repliegues, presiones, llegadas al área. */
+  acciones: { R: number; Rok: number; A: number; L: number; S: number; C: number; P: number; Q: number; area: number } | null;
+  /** Cifras oficiales de Catapult (Excel de los preparadores), jugadores de campo. */
+  catapult: { n: number; min: number; mMin: number; plMin: number; hsr21Min: number; sprint24Min: number; acc10: number; dec10: number; fcMedia: number | null; fcMaxPct: number | null } | null;
+  opta: ContextoOpta | null;
+};
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+type Oficial = { min?: number; dist?: number | null; pl?: number | null; d21?: number | null; d24?: number | null; d28?: number | null; acc3?: number | null; acc4?: number | null; dec3?: number | null; dec4?: number | null; fcMedia?: number | null; fcMaxPct?: number | null; posicion?: string | null };
+
+/** El resumen de un partido para la comparación. `opta`: su contexto (equipos del directo o de opta:partidos). */
+export function resumenComparativa(p: PartidoCondicional & { catapultOficial?: Record<string, Oficial> }, opta: ContextoOpta | null = null): ResumenComparativa {
+  const campo = p.jugadores.filter(deCampo);
+  const tot = mediaEquipo(p.jugadores, "total");
+  let sprints = 0;
+  let vmax = 0;
+  for (const j of campo) {
+    sprints += j.momentos!.total.sprints;
+    vmax = Math.max(vmax, j.momentos!.total.vmax ?? 0);
+  }
+  const momentos: ResumenComparativa["momentos"] = {};
+  for (const k of MOMENTOS_COMPARA) {
+    if (!campo.some((j) => j.momentos?.[k])) continue;
+    const x = mediaEquipo(p.jugadores, k);
+    if (x.min > 0) momentos[k] = { min: r1(x.min), mMin: r1(x.mMin), hsrMin: r1(x.hsrMin), hmldMin: r1(x.hmldMin) };
+  }
+  const con = momentos.conBalon?.min ?? 0;
+  const sin = momentos.sinBalon?.min ?? 0;
+
+  /* Minuto a minuto del equipo: metros, alta intensidad y segundos de todos los de campo. */
+  const porMin = new Map<string, { parte: number; minuto: number; m: number; ai: number; s: number }>();
+  for (const j of campo)
+    for (const f of j.porMinuto ?? []) {
+      const [parte, minuto, m, ai, , , seg] = f;
+      const k = `${parte}-${minuto}`;
+      const x = porMin.get(k) ?? { parte, minuto, m: 0, ai: 0, s: 0 };
+      x.m += m;
+      x.ai += ai;
+      x.s += seg ?? 60;
+      porMin.set(k, x);
+    }
+  const minutos = [...porMin.values()].sort((a, b) => a.parte - b.parte || a.minuto - b.minuto);
+  const ritmo = (xs: typeof minutos) => {
+    const s = xs.reduce((a, x) => a + x.s, 0);
+    return s ? { mMin: r1((xs.reduce((a, x) => a + x.m, 0) / s) * 60), hsrMin: r1((xs.reduce((a, x) => a + x.ai, 0) / s) * 60) } : null;
+  };
+  const p1 = minutos.filter((x) => x.parte === 1);
+  const p2 = minutos.filter((x) => x.parte === 2);
+  const prim15 = ritmo(p1.filter((x) => x.minuto < 15));
+  const ult15 = ritmo(p2.filter((x) => x.minuto >= 75));
+  let pico5: ResumenComparativa["pico5"] = null;
+  for (const parte of [p1, p2])
+    for (let i = 0; i + 5 <= parte.length; i++) {
+      const v = ritmo(parte.slice(i, i + 5));
+      if (v && (!pico5 || v.mMin > pico5.mMin)) pico5 = { mMin: v.mMin, parte: parte[i].parte, minuto: parte[i].minuto };
+    }
+
+  /* Presión tras pérdida y acciones, del documento de acciones del partido. */
+  const acc = p.acciones;
+  let tp: ResumenComparativa["tp"] = null;
+  let acciones: ResumenComparativa["acciones"] = null;
+  if (acc) {
+    const per = acc.presionTrasPerdida?.perdidas ?? [];
+    tp = { perdidas: per.length, dosEncima: per.filter((x) => (x[5]?.length ?? 0) >= 2).length, robo8: per.filter((x) => x[4] != null && x[4] <= 8).length };
+    const cuenta = (t: string) => acc.lista.filter((x) => x[0] === t).length;
+    acciones = {
+      R: cuenta("R"),
+      Rok: acc.lista.filter((x) => x[0] === "R" && x[12] & 3).length,
+      A: cuenta("A"),
+      L: cuenta("L"),
+      S: cuenta("S"),
+      C: cuenta("C"),
+      P: cuenta("P"),
+      Q: cuenta("Q"),
+      area: acc.lista.filter((x) => x[12] & 8).length,
+    };
+  }
+
+  /* Catapult oficial: sólo los de campo (sin el portero) con minutos. */
+  let catapult: ResumenComparativa["catapult"] = null;
+  const of = Object.values(p.catapultOficial ?? {}).filter((x) => (x.min ?? 0) > 0 && !/goal ?keeper|portero/i.test(x.posicion ?? ""));
+  if (of.length) {
+    const m = of.reduce((a, x) => a + (x.min ?? 0), 0);
+    const suma = (f: (x: Oficial) => number | null | undefined) => of.reduce((a, x) => a + (f(x) ?? 0), 0);
+    const conFc = of.filter((x) => x.fcMedia != null);
+    const mFc = conFc.reduce((a, x) => a + (x.min ?? 0), 0);
+    const conMax = of.filter((x) => x.fcMaxPct != null);
+    catapult = {
+      n: of.length,
+      min: r1(m),
+      mMin: r1(suma((x) => x.dist) / m),
+      plMin: r2(suma((x) => x.pl) / m),
+      hsr21Min: r1(suma((x) => (x.d21 ?? 0) + (x.d24 ?? 0) + (x.d28 ?? 0)) / m),
+      sprint24Min: r2(suma((x) => (x.d24 ?? 0) + (x.d28 ?? 0)) / m),
+      acc10: r2((suma((x) => (x.acc3 ?? 0) + (x.acc4 ?? 0)) / m) * 10),
+      dec10: r2((suma((x) => (x.dec3 ?? 0) + (x.dec4 ?? 0)) / m) * 10),
+      fcMedia: mFc ? Math.round(conFc.reduce((a, x) => a + (x.fcMedia ?? 0) * (x.min ?? 0), 0) / mFc) : null,
+      fcMaxPct: conMax.length ? r1(Math.max(...conMax.map((x) => x.fcMaxPct ?? 0))) : null,
+    };
+  }
+
+  return {
+    v: VERSION_COMPARATIVA,
+    n: campo.length,
+    min: r1(tot.min),
+    mMin: r1(tot.mMin),
+    hsrMin: r1(tot.hsrMin),
+    hmldMin: r1(tot.hmldMin),
+    explMin: r1(tot.explMin),
+    sprints90: tot.min ? r2((sprints / tot.min) * 90) : 0,
+    acc10: r2(tot.acc10),
+    dec10: r2(tot.dec10),
+    vmax: vmax ? r1(vmax) : null,
+    enJuegoMin: p.equipo?.enJuegoMin ?? null,
+    posesion: con + sin ? Math.round((con / (con + sin)) * 100) : null,
+    robos: p.equipo?.robosEnJuego ?? null,
+    perdidas: p.equipo?.perdidasEnJuego ?? null,
+    fases: p.equipo?.fases ?? {},
+    momentos,
+    partes: { 1: ritmo(p1), 2: ritmo(p2), caida15: prim15 && ult15 && prim15.mMin ? Math.round(((ult15.mMin - prim15.mMin) / prim15.mMin) * 100) : null },
+    pico5,
+    tp,
+    acciones,
+    catapult,
+    opta,
+  };
+}
+
+/** El contexto de Opta de la tabla de equipos de un partido (opta:directo:<id>.equipos o filas de opta:partidos). */
+export function contextoOpta(nuestro: Record<string, unknown> | undefined, suyo: Record<string, unknown> | undefined): ContextoOpta | null {
+  if (!nuestro) return null;
+  const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : x != null && x !== "" && Number.isFinite(Number(x)) ? Number(x) : null);
+  const pos = n(nuestro["Poss%"]);
+  const xg = n(nuestro.ExpG);
+  const xga = n(nuestro.ExpGAg) ?? (suyo ? n(suyo.ExpG) : null);
+  const ppda = n(nuestro.PPDA);
+  return {
+    xg: xg == null ? null : r2(xg),
+    xga: xga == null ? null : r2(xga),
+    posesion: pos == null ? null : Math.round(pos <= 1 ? pos * 100 : pos),
+    ppda: ppda == null ? null : r1(ppda),
+    remates: n(nuestro.ShtIncBl),
+    rematesContra: n(nuestro.ShotsAg) ?? (suyo ? n(suyo.ShtIncBl) : null),
+  };
+}
