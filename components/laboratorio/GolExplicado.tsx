@@ -226,7 +226,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const n = Math.max(0, Math.min(g.pasos - 1, t * doc.hz));
   const ni = Math.round(n);
   const b = balonEn(balonEvs, t);
-  /* 16/12/2026 (el analista): gol de balón parado → el 2D a medio campo, para ver
+  /* 16/12/2026 (el analista): gol de balón parado → el 2D al último tercio, para ver
      bien las posiciones. Lo es si el que marca saca un córner, una falta o un
      saque de banda en campo contrario como mucho 15 s antes del gol (en el
      documento todo va atacando a la derecha: lo nuestro x ≥ 50, lo suyo x ≤ 50). */
@@ -238,7 +238,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   }, [g]);
   const [encuadre, setEncuadre] = useState<{ gol: Gol; medio: boolean } | null>(null);
   const medio = encuadre?.gol === g ? encuadre.medio : Boolean(saqueAbp);
-  /* De (x, y) de Opta a la lámina: a medio campo, girado con la portería arriba. */
+  /* De (x, y) de Opta a la lámina: el último tercio, girado con la portería arriba. */
   const P = aMedioCampo(medio ? (g.aFavor ? "derecha" : "izquierda") : null);
   const hechos = g.balon.filter((e) => e[0] <= t && e[1] != null && e[2] != null);
   const relato = ex.frases.map((f) => f.texto).join(" ");
@@ -367,7 +367,8 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
       <div className="min-w-0 space-y-3">
         <div className="siempre-oscuro overflow-hidden rounded-2xl" style={{ background: "#05080B", color: "#FFFFFF" }}>
           {/* Vídeo y 2D lado a lado (experto de fútbol: «nunca se ven a la vez»); en el móvil, uno debajo del otro. */}
-          <div className={verVideo && ver2d ? "grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center" : ""}>
+          {/* Con el último tercio, las dos columnas iguales y las dos en 16:9: el mismo alto que el vídeo. */}
+          <div className={verVideo && ver2d ? `grid lg:items-center ${medio ? "lg:grid-cols-2" : "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"}` : ""}>
             {verVideo && (
               <div className="relative aspect-video w-full">
                 <video ref={enganchaVideo} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-contain" onClick={alterna} />
@@ -441,10 +442,10 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
               <button
                 type="button"
                 onClick={() => setEncuadre({ gol: g, medio: !medio })}
-                title={saqueAbp ? `Gol a balón parado (${tipoEs(saqueAbp[3])}): por defecto, a medio campo` : "Ver sólo la mitad del campo donde acaba el gol"}
+                title={saqueAbp ? `Gol a balón parado (${tipoEs(saqueAbp[3])}): por defecto, el último tercio` : "Ver sólo el último tercio, donde acaba el gol"}
                 className={`rounded-full border px-3 py-1.5 text-xs ${medio ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/70 hover:bg-white/10"}`}
               >
-                {medio ? "Campo entero" : "Medio campo"}
+                {medio ? "Campo entero" : "Último tercio"}
               </button>
             )}
             <span className="ml-auto font-mono text-sm tabular-nums text-white/70">

@@ -152,6 +152,9 @@ const sentidoFin = (t: string) => {
 
 /* --------------------------------- el campo -------------------------------- */
 
+/** Alto de la caja girada: 16:9 sobre el ancho del campo (H + 40) → ~38 m desde la línea de gol. */
+const ALTO_TERCIO = ((H + 40) * 9) / 16;
+
 /** Para dibujar a medio campo girado (`mitad` de Cesped): de (x, y) de Opta a la lámina, con la portería arriba. */
 export function aMedioCampo(mitad: "derecha" | "izquierda" | undefined | null) {
   return (x: number, y: number): [number, number] => {
@@ -161,8 +164,9 @@ export function aMedioCampo(mitad: "derecha" | "izquierda" | undefined | null) {
   };
 }
 
-/** `mitad` (balón parado, 16/12/2026): sólo esa mitad, girada en horizontal con la portería
-    arriba y a todo lo ancho. Los hijos ya llegan en esas coordenadas (aMedioCampo). */
+/** `mitad` (balón parado, 16/12/2026): el último tercio de esa mitad, girado en horizontal con
+    la portería arriba, a todo lo ancho y en 16:9 como el vídeo de al lado (mismo alto). Los
+    hijos ya llegan en esas coordenadas (aMedioCampo); lo que queda más lejos no se ve. */
 export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }: { children: ReactNode; etiqueta: string; compacto?: boolean; mitad?: "derecha" | "izquierda"; altoMax?: string }) {
   const linea = { stroke: mitad ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : mitad ? 2.5 : 2, fill: "none" };
   const giro = mitad === "derecha" ? `matrix(0 -1 1 0 0 ${W})` : mitad === "izquierda" ? `matrix(0 1 -1 0 ${H} 0)` : undefined;
@@ -170,10 +174,10 @@ export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }:
   const dyArco = Math.sqrt(91.5 * 91.5 - 55 * 55);
   return (
     <svg
-      viewBox={mitad ? `-20 -20 ${H + 40} ${W / 2 + 40}` : `-20 -20 ${W + 40} ${H + 40}`}
+      viewBox={mitad ? `-20 -20 ${H + 40} ${ALTO_TERCIO}` : `-20 -20 ${W + 40} ${H + 40}`}
       className={mitad ? "mx-auto block w-full" : "block w-full"}
-      /* Girado, la caja con su proporción y sin pasar de `altoMax` de alto (el ancho se ajusta). */
-      style={mitad ? { aspectRatio: `${H + 40} / ${W / 2 + 40}`, maxWidth: altoMax ? `calc(${altoMax} * ${(H + 40) / (W / 2 + 40)})` : "100%" } : altoMax ? { maxHeight: altoMax } : undefined}
+      /* Girado, en 16:9 (como el vídeo) y sin pasar de `altoMax` de alto (el ancho se ajusta). */
+      style={mitad ? { aspectRatio: "16 / 9", maxWidth: altoMax ? `calc(${altoMax} * 16 / 9)` : "100%" } : altoMax ? { maxHeight: altoMax } : undefined}
       role="img"
       aria-label={etiqueta}
     >
@@ -210,6 +214,22 @@ export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }:
         <text x={W - 10} y={-6} fontSize={14} textAnchor="end" fill="rgba(255,255,255,0.45)">
           atacamos →
         </text>
+      )}
+      {mitad && (
+        <>
+          {/* La raya del último tercio (35 m) y el campo que sigue, fundido hacia abajo. */}
+          <line x1={0} x2={H} y1={W / 3} y2={W / 3} stroke="rgba(255,255,255,0.35)" strokeWidth={2} strokeDasharray="12 10" />
+          <text x={-12} y={W / 3 - 8} fontSize={11} fontWeight={700} fill="rgba(255,255,255,0.32)" letterSpacing={2} pointerEvents="none">
+            ÚLTIMO TERCIO
+          </text>
+          <defs>
+            <linearGradient id="cesped-funde" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#05080B" stopOpacity={0} />
+              <stop offset="1" stopColor="#05080B" stopOpacity={0.85} />
+            </linearGradient>
+          </defs>
+          <rect x={-20} y={ALTO_TERCIO - 20 - 46} width={H + 40} height={46} fill="url(#cesped-funde)" pointerEvents="none" />
+        </>
       )}
       {children}
     </svg>
