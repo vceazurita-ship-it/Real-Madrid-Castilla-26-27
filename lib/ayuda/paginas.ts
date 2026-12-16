@@ -8341,6 +8341,10 @@ export const AYUDAS: AyudaDePagina[] = [
       "La hoja RIVALES (el scouting del rival elegido y, como ejemplo, los dos planes ya escritos más recientes de otros rivales). La redacta el motor elegido en el servidor.",
     bloques: [
       {
+        titulo: "Accesos (16/12/2026)",
+        filas: [{ que: "Rompe líneas", es: "El acceso a la antigua «Ruptura» (antes «La jugada que rompe») se llama ahora «Rompe líneas»; la dirección sigue siendo /laboratorio/ruptura" }],
+      },
+      {
         titulo: "Qué se redacta",
         filas: [
           { que: "Rival que se abre", es: "La primera jornada de la hoja RIVALES después de la última que se ha jugado según BeSoccer. Si no hay calendario, la primera con fecha de hoy en adelante." },
@@ -8372,7 +8376,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Ningún texto se escribe en la hoja: lo que no se copie y se pegue en el plan, se pierde al cambiar de partido.",
       "Un rival sin scouting escrito no da borrador.",
     ],
-    revisada: "2026-12-15",
+    revisada: "2026-12-16",
   },
 
   /* ==================== LABORATORIO ABP · EL BALÓN PARADO DE CADA LIGA (12/11/2026) ==================== */
