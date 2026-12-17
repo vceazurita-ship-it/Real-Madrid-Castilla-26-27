@@ -97,8 +97,22 @@ export function ProcesarAhora() {
           : "Se procesa solo cada dos horas; con este botón, ahora.";
   const item = "flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-white/85 hover:bg-white/[0.06] disabled:opacity-50";
   return (
-    <span data-export-hide>
-      <Desplegable etiqueta={ocupado ? "Procesando la carpeta CONDICIONAL" : "Procesar ahora o rehacer todo"} boton={ocupado || pidiendo ? <Loader2 size={15} className="animate-spin text-[#C8A96B]" aria-hidden /> : <RefreshCw size={15} aria-hidden />} ancho={300}>
+    <span data-export-hide title={texto}>
+      <Desplegable
+        etiqueta={ocupado ? "Procesando la carpeta CONDICIONAL" : "Procesar ahora o rehacer todo"}
+        boton={
+          ocupado || pidiendo ? (
+            <Loader2 size={15} className="animate-spin text-[#C8A96B]" aria-hidden />
+          ) : (
+            /* El resultado del último encargo se ve sin abrir el menú: punto rojo si no salió, verde si hay que recargar. */
+            <span className="relative inline-flex">
+              <RefreshCw size={15} aria-hidden />
+              {encargo?.hechoEn && <span aria-hidden className={`absolute -right-1 -top-1 h-2 w-2 rounded-full ${encargo.ok ? "bg-[#1B9E77]" : "bg-[#D9534F]"}`} />}
+            </span>
+          )
+        }
+        ancho={300}
+      >
         {(cierra) => (
           <div className="space-y-1">
             <button

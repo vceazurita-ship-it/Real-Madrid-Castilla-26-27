@@ -49,8 +49,11 @@ export function InfoTip({ children, etiqueta = "Cómo se lee", lado = "abajo" }:
   /* Dónde cae el globo: centrado, o pegado al lado del icono si no cabe (móvil, iconos en el borde). */
   const [alinea, setAlinea] = useState<"centro" | "izq" | "der">("centro");
   const ref = useRef<HTMLSpanElement>(null);
+  /* Cuándo se abrió: en el móvil el toque trae hover y foco emulados justo antes del clic, que si no lo cerraría al instante. */
+  const abiertoEn = useRef(0);
   const id = useId();
   const abre = () => {
+    if (!abierto) abiertoEn.current = performance.now();
     const r = ref.current?.getBoundingClientRect();
     if (r) {
       const medio = Math.min(340, window.innerWidth * 0.8) / 2;
@@ -81,7 +84,7 @@ export function InfoTip({ children, etiqueta = "Cómo se lee", lado = "abajo" }:
         aria-label={etiqueta}
         aria-expanded={abierto}
         aria-describedby={abierto ? id : undefined}
-        onClick={() => (abierto ? setAbierto(false) : abre())}
+        onClick={() => (abierto ? performance.now() - abiertoEn.current > 400 && setAbierto(false) : abre())}
         onFocus={abre}
         onBlur={() => setAbierto(false)}
         className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white/45 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"

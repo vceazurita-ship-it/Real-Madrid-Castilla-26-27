@@ -1263,7 +1263,7 @@ export function conclusionesEquipo(args: {
       dato: caen.length
         ? `${cuantosCaen(caen.length, sost)} bajaron un ${CAIDA_PCT} % o más de metros por minuto del primer cuarto de hora (0-15′) al último (75-90′+): ${listaCaen}; el que más, ${corto(peorS.nombre)} (${sg(peorS.d)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min)${refTxt ? `; ${refTxt}` : ""}`
         : `Nadie bajó un ${CAIDA_PCT} % del primer cuarto de hora al último (${sost.length} medidos)${refTxt ? `; ${refTxt}` : ""}`,
-      base: `${sost.length} jugadores de campo medidos en el primer y en el último cuarto de hora (quienSeCae: la misma lista y la misma base que Equipo)`,
+      base: `${sost.length} jugadores de campo medidos en el primer y en el último cuarto de hora, con la misma lista y la misma base que «¿Quién se cae?» en Equipo`,
       md: "MD-3",
       tarea: "bloques largos al final de la sesión (3 × 6′) con la misma exigencia que el primero",
       objetivo: rc
@@ -1630,7 +1630,7 @@ export function titularEquipo(args: { p: PartidoCondicional; filas: FilaEquipo[]
   /* 16/12/2026 (jueces: «acortar el titular y la decisión de MD+2 en una línea aparte»). */
   const hacemos = sobre.length ? `${lista(sobre)}, por encima de lo suyo: MD+2 sin alta intensidad` : compensa.length ? `${lista(compensa)}, a compensatorio el MD+1` : "";
   const conDif = cabeza && d != null && Math.abs(d) >= 3 ? `${cabeza} (${sg(d)})` : cabeza;
-  const une = seCaen ? (d != null && d <= -3 ? " y " : ", pero ") : ": ";
+  const une = seCaen ? (d == null || d <= -3 ? " y " : ", pero ") : ": ";
   const principal = conDif ? `${mayus(conDif)}${cambio ? `${une}${cambio}` : ""}` : "";
 
   /* La línea de debajo: las cifras con su base. */
